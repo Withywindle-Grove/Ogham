@@ -68,16 +68,39 @@ export async function layoutProblems(page: Page): Promise<string[]> {
 /** `within` limits the check to one part (an open pop-up, whose dimmed page behind it isn't being read). */
 /** Axe reads colours as they are at that instant, so it first waits until every fade and slide has ended (a button
  *  whose text turns dark at once while its background fades from the accent would read as dark on dark). An animation
- *  that loops for ever never ends, so it is not waited for. Fails loudly after two seconds. */
+ *  that loops for ever never ends, so it is not waited for. The wait covers the whole page, even when `within` limits
+ *  axe to one part: that is the safer default (a fade anywhere can move the colours under the part being read), and
+ *  a long finite fade behind a pop-up is a fault worth knowing about. After two seconds it fails loudly, naming each
+ *  animation still running (its name or property, its element and its length). */
 export async function accessibilityProblems(page: Page, within?: string): Promise<string[]> {
-  await page.waitForFunction(
-    () =>
-      document
-        .getAnimations()
-        .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
-    undefined,
-    { timeout: 2000 },
-  );
+  try {
+    await page.waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+      undefined,
+      { timeout: 2000 },
+    );
+  } catch (error) {
+    const running = await page
+      .evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => {
+            const name = (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'unnamed';
+            const target = (a.effect as KeyframeEffect | null)?.target;
+            const duration = a.effect?.getComputedTiming().duration;
+            return `${name} on <${target?.tagName.toLowerCase() ?? '?'}>, ${duration} ms`;
+          }),
+      )
+      .catch(() => [] as string[]);
+    throw new Error(
+      `accessibilityProblems: the page did not settle in 2 s; still running: ${running.join('; ') || 'nothing found'}`,
+      { cause: error },
+    );
+  }
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   const results = await (within ? axe.include(within) : axe).analyze();
   return results.violations
