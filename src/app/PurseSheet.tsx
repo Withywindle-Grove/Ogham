@@ -84,8 +84,8 @@ export const spentWords = (name: string, amount: string, whatFor: string) => `${
 /** The toast after a give, in the log line's words: "Wren gave Moss 5 herons"; to the stash, "Wren put 10 herons in the stash". */
 export const gaveWords = (name: string, to: NamedCarrier, amount: string) => (to.locationId !== null ? `${name} put ${amount} in the stash` : `${name} gave ${to.name} ${amount}`);
 
-/** The toast after the GM gives, in the log line's words: "Your GM gave Wren 40 herons" (events.ts, purse.add). */
-export const gmGaveWords = (name: string, amount: string) => `Your GM gave ${name} ${amount}`;
+/** The toast after the GM gives, in her own log line's words: "You gave Wren 40 herons" (events.ts, purse.add; sb4-14). */
+export const gmGaveWords = (name: string, amount: string) => `You gave ${name} ${amount}`;
 /** The toast after the GM takes, in the log line's words: "Your GM took 10 herons from Wren" (pu-7). */
 export const gmTookWords = (name: string, amount: string) => `Your GM took ${amount} from ${name}`;
 
