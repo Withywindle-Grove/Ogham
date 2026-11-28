@@ -66,7 +66,18 @@ export async function layoutProblems(page: Page): Promise<string[]> {
 
 /** Serious or critical accessibility problems axe finds on the page, in short words. */
 /** `within` limits the check to one part (an open pop-up, whose dimmed page behind it isn't being read). */
+/** Axe reads colours as they are at that instant, so it first waits until every fade and slide has ended (a button
+ *  whose text turns dark at once while its background fades from the accent would read as dark on dark). An animation
+ *  that loops for ever never ends, so it is not waited for. Fails loudly after two seconds. */
 export async function accessibilityProblems(page: Page, within?: string): Promise<string[]> {
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+    undefined,
+    { timeout: 2000 },
+  );
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   const results = await (within ? axe.include(within) : axe).analyze();
   return results.violations
