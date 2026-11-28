@@ -73,6 +73,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.
 - **Merge on green** (the spec's pull request, after sitting C) under Francis's standing yes (`CLAUDE.md`, Branches and pull requests), and list the merges for him afterwards. Wait for him on: a pull request with a migration he has not pushed to the main project; a screen he has not seen; a draft.
 - Run `gh pr merge <n> --merge --repo Withywindle-Grove/Ogham` as a lone command.
+- **The build's rulings, at the spec's merge** (retro 6 of loop 2): within the hour of merging a spec's pull request, list every `09` line dated inside the loop (from sitting A to the merge) and hand the list to the design agent's `docs-sync`, so the spec, `05` and `06` catch up with what was ruled during the build (lc-3).
 - If `main` goes red, fix it before you merge anything else.
 
 ## Database
