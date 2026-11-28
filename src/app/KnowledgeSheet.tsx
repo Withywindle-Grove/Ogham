@@ -8,9 +8,13 @@
 //   Not here, by the lead's ruling: the place's tables (the Tables card, frame 1a) and the town watch (today's town
 //   screen until 5t).
 // The eye on each section (plan dec-9-the-players-scene P4; p4s-2, mc-35; frame 7b): a tap shares the section with the
-// group whose page it is, or takes it back, at once, with Undo (the caller's `sharing`); a shared section says "Shared
-// with the players, turn 9." under its heading, and the foot counts them, "1 of 3 sections shared." Without `sharing`
-// (the gallery's first frames) the sheet stays read-only, as before.
+// group whose page it is, or takes it back, at once, with Undo (the caller's `sharing`); the foot counts the shared
+// sections, "1 of 3 sections shared." Without `sharing` (the gallery's first frames) the sheet stays read-only.
+// sf-13, sf-21 (spec scene-pack, piece C; page 44, frame KN1, approved 2026-11-26): at a Location, its own knowledge
+// under its name, then its Area's under the Area's name and one quiet line ("Nothing written for this place alone."
+// when it has none). A folded section has no eye; unfolded, its own heading carries it (KnowledgeFold). A share reaches
+// the party at every place in the Area, and the lines say so: "Not shared. A share reaches the party at every place in
+// <Area>." before, "Shared with the party: all of <Area>, turn 9." after.
 // The sheet is `Dialog wide`, as the Rules sheet is (frame 7's right-hand panel is a later change to the shared part
 // for every sheet). Wired to no screen yet: 5b adds the Knowledge button. The GM's device reads the pack's entry; a
 // player's device never receives any of it.
@@ -19,30 +23,42 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { latestChange, undoChange } from '../core/undo.ts';
 import type { PlaceFacts, PlaceSection } from '../modules/expedition/placeFacts.ts';
-import { loadKnowledgeShares, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { knowledgeSections, loadKnowledgeShares, notSharedLine, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgePart, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
-import { PlaceFactLines, SectionFold } from './PlaceFacts.tsx';
-// The folds' summary and chevron are the place card's (PlaceFactsBody's folds), styled there.
-import './PlaceCard.css';
+import { KnowledgeFold, PlaceFactLines } from './PlaceFacts.tsx';
+import '../ui/bookFaces.css';
 import './KnowledgeSheet.css';
 
 /** Whether a place has any knowledge to show (its facts or its sections); the Knowledge button's caller asks this. */
 export const hasKnowledge = (facts: PlaceFacts): boolean => facts.facts.length > 0 || facts.sections.length > 0;
 
-/** The eye's side of the sheet: whether a section is shared now (its line, or null), and the tap on its eye. */
+/** Which part of the sheet a section is in (sf-13): the place's own, or its Area's; a share names that part's entry. */
+export type KnowledgeFrom = 'own' | 'area';
+
+/** The eye's side of the sheet: whether a section is shared now (its line, or null), the line before a share, the tap. */
 export interface KnowledgeSharing {
-  /** "Shared with the players, turn 9." for a shared section; null for one not shared. */
-  sharedLine: (section: PlaceSection) => string | null;
-  onEye: (section: PlaceSection, share: boolean) => void;
+  /** "Shared with the party: all of The Drowned Harbour, turn 9." for a shared section; null for one not shared. */
+  sharedLine: (section: PlaceSection, from: KnowledgeFrom) => string | null;
+  /** Under an open section not shared (KN1): "Not shared. A share reaches the party at every place in …"; null for none. */
+  notShared?: string | null;
+  onEye: (section: PlaceSection, share: boolean, from: KnowledgeFrom) => void;
 }
+
+const NONE = 'The pack gives no knowledge for this place.';
+// KN1 C: a Location whose Area has nothing either.
+const NEITHER = 'The pack gives no knowledge for this place, or for a place it is in.';
+// KN1 A.
+const NOTHING_ALONE = 'Nothing written for this place alone.';
+const AREA_LINE = 'The Area’s knowledge, at each of its places.';
 
 export function KnowledgeSheet({
   placeName,
   facts,
+  area = null,
   source,
   onClose,
   preview = false,
@@ -50,6 +66,8 @@ export function KnowledgeSheet({
 }: {
   placeName: string;
   facts: PlaceFacts;
+  /** A Location's Area (sf-13; `knowledgeParts`): its knowledge under the place's own; null for any other place. */
+  area?: KnowledgePart | null;
   /** "From your adventure: …" (knowledgeSourceLine), or null when the pack's name isn't known. */
   source: string | null;
   onClose: () => void;
@@ -58,29 +76,51 @@ export function KnowledgeSheet({
   /** The eyes (p4s-2); null for a read-only sheet. */
   sharing?: KnowledgeSharing | null;
 }) {
+  const sections = knowledgeSections({ own: facts, area, reach: null });
   // Only a section the pack lists (its place known) can carry an eye.
-  const eyed = sharing ? facts.sections.filter((s) => s.at !== undefined) : [];
-  const shared = sharing ? eyed.filter((s) => sharing.sharedLine(s) !== null).length : 0;
+  const eyed = sharing ? sections.filter((s) => s.section.at !== undefined) : [];
+  const shared = sharing ? eyed.filter((s) => sharing.sharedLine(s.section, s.from) !== null).length : 0;
+  const ownHas = hasKnowledge(facts);
+  const areaHas = !!area && hasKnowledge(area.facts);
+  const fold = ({ from, section }: (typeof sections)[number], i: number) => {
+    const key = `${from}:${i}:${section.heading}`;
+    if (!sharing || section.at === undefined) return <KnowledgeFold key={key} section={section} startOpen={sections.length === 1} />;
+    const line = sharing.sharedLine(section, from);
+    const what = section.heading || 'this section';
+    const eye = <EyeToggle label={line ? `Shared with the players: ${what}` : `Share with the players: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(section, on, from)} />;
+    return <KnowledgeFold key={key} section={section} startOpen={sections.length === 1} eye={eye} note={line} openNote={line ?? sharing.notShared ?? null} />;
+  };
+  const list = (from: KnowledgeFrom) => {
+    const mine = sections.filter((s) => s.from === from);
+    return mine.length > 0 && <div className="knowledge__sections">{mine.map(fold)}</div>;
+  };
   return (
     <Dialog wide label="Knowledge" over={placeName || undefined} onClose={onClose} preview={preview}>
       <div className="knowledge">
-        {!hasKnowledge(facts) && <p className="auth__meta">The pack gives no knowledge for this place.</p>}
-        <PlaceFactLines facts={facts} />
-        {facts.sections.length > 0 && (
-          <div className="knowledge__sections">
-            {facts.sections.map((s, i) => {
-              const fold = <SectionFold key={`${i}:${s.heading}`} section={s} open={facts.sections.length === 1} firstLine note={sharing ? sharing.sharedLine(s) : null} />;
-              if (!sharing || s.at === undefined) return fold;
-              const line = sharing.sharedLine(s);
-              const what = s.heading || 'this section';
-              return (
-                <div key={`${i}:${s.heading}`} className="knowledge__row">
-                  <div className="knowledge__fold">{fold}</div>
-                  <EyeToggle label={line ? `Shared with the players: ${what}` : `Share with the players: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(s, on)} />
-                </div>
-              );
-            })}
-          </div>
+        {!ownHas && !areaHas && <p className="auth__meta">{area ? NEITHER : NONE}</p>}
+        {areaHas ? (
+          <>
+            {ownHas ? (
+              <section className="knowledge__part" aria-label={placeName}>
+                <h3 className="book-subhead knowledge__name">{placeName}</h3>
+                <PlaceFactLines facts={facts} />
+                {list('own')}
+              </section>
+            ) : (
+              <p className="auth__meta knowledge__alone">{NOTHING_ALONE}</p>
+            )}
+            <section className="knowledge__part" aria-label={area.name}>
+              <h3 className="book-subhead knowledge__name">{area.name}</h3>
+              <p className="auth__meta knowledge__area-line">{AREA_LINE}</p>
+              <PlaceFactLines facts={area.facts} />
+              {list('area')}
+            </section>
+          </>
+        ) : (
+          <>
+            <PlaceFactLines facts={facts} />
+            {list('own')}
+          </>
         )}
         {sharing && eyed.length > 0 && <p className="auth__meta knowledge__count">{sharedCount(shared, eyed.length)}</p>}
         {source && <SourceLine>{source}</SourceLine>}
@@ -92,7 +132,9 @@ export function KnowledgeSheet({
 /**
  * The GM's eyes on a place's Knowledge (p4s-2): the campaign's shares, read while the sheet is open and again after each
  * change or log line; a tap shares the section with the group whose page it is (or takes it back) at once, with Undo.
- * `blocked` (reading ahead, B2) is called instead and nothing is written. Null with no pack place to share from.
+ * A section of the Area (sf-13) is shared under the Area's own entry, one share wherever the GM stands; its reach, the
+ * whole Area, is said before and after (sf-21). Where `blocked` says so for a part (reading ahead, B2), `explain` is
+ * called instead and nothing is written. Null with no pack place to share from.
  */
 export function useKnowledgeSharing({
   db,
@@ -101,9 +143,12 @@ export function useKnowledgeSharing({
   group,
   groupLabel,
   place,
+  area = null,
+  reach = null,
   turns,
   open,
   blocked,
+  explain,
 }: {
   db: Db;
   user: CurrentUser;
@@ -113,9 +158,16 @@ export function useKnowledgeSharing({
   groupLabel: string | null;
   /** The pack's location the sheet reads. */
   place: { packId: string; entryId: string } | null;
+  /** The Location's Area (sf-13), whose sections the sheet shows under the place's own; null for none. */
+  area?: { entryId: string } | null;
+  /** The name of the place whose every place a share reaches (`knowledgeParts`' reach); null while unread. */
+  reach?: string | null;
   turns: TurnClock | null;
   open: boolean;
-  blocked?: () => void;
+  /** Whether a tap on a part's eye writes nothing while reading ahead (B2; ppf-2 lets the party's own Area's through). */
+  blocked?: (from: KnowledgeFrom) => boolean;
+  /** Called instead of a share where `blocked` says so: the page's pop-up. */
+  explain?: () => void;
 }): KnowledgeSharing | null {
   const show = useToast();
   const logVersion = useLogVersion();
@@ -131,7 +183,7 @@ export function useKnowledgeSharing({
     };
   }, [db, campaignId, open, version, logVersion]);
   if (!place) return null;
-  const at = (section: PlaceSection) => ({ group, packId: place.packId, entryId: place.entryId, sectionAt: section.at ?? -1 });
+  const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: from === 'area' && area ? area.entryId : place.entryId, sectionAt: section.at ?? -1 });
   const undoLatest = async () => {
     const eventId = await latestChange(db, campaignId, setKnowledgeShare.name, user.id);
     const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
@@ -140,16 +192,17 @@ export function useKnowledgeSharing({
     else if (!undone.ok) show({ text: undone.message, error: true });
   };
   return {
-    sharedLine: (section) => {
-      const found = shares ? shareOf(shares, at(section)) : null;
-      return found ? sharedWithLine(found.sharedClock, turns, groupLabel) : null;
+    sharedLine: (section, from) => {
+      const found = shares ? shareOf(shares, at(section, from)) : null;
+      return found ? sharedWithLine(found.sharedClock, turns, groupLabel, reach) : null;
     },
-    onEye: (section, share) => {
-      if (blocked) return blocked();
+    notShared: notSharedLine(reach, groupLabel),
+    onEye: (section, share, from) => {
+      if (blocked?.(from)) return explain?.();
       // A tap while the last change is still being saved, or before the shares are read, says so (never does nothing).
       if (busy || shares === null) return show({ text: shares === null ? 'Still reading what is shared…' : 'Still saving…' });
       setBusy(true);
-      void runCommand(registry, db, user, setKnowledgeShare, { campaignId, ...at(section), share }).then((result) => {
+      void runCommand(registry, db, user, setKnowledgeShare, { campaignId, ...at(section, from), share }).then((result) => {
         setBusy(false);
         setVersion((v) => v + 1);
         if (!result.ok) return show({ text: result.message, error: true });

@@ -68,6 +68,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // buttons, never a field. And after the find card's "Got it" in the calls' place (K18d), where focus fell to the page:
   // the waiting call's "Got it", a button, never a field.
   '/src/app/CallCard.tsx': 2,
+  // A Knowledge section folded or unfolded by a tap (sf-13, KN1; KnowledgeFold): from its row to its "Fold" chevron and
+  // back, both buttons, only after the tap, never on open and never a field.
+  '/src/app/PlaceFacts.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

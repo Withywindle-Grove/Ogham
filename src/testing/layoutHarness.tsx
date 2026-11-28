@@ -37,7 +37,8 @@
 //   ?placeCard=1 the players' place card (P4): the Location's card and the Area's in the page's two columns; `bare` the
 //               Area never shown, `messy` long names and 999; `gm` the GM's Knowledge sheet with its eyes
 //   ?knowledge=1 a place's Knowledge sheet open (dec-7 piece 6a), wired to no screen: `one` a lone section (open at
-//               the start, set out in blocks), `empty` a place with nothing written
+//               the start, set out in blocks), `empty` a place with nothing written; sf-13 (KN1), with the eyes:
+//               `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../ui/fonts.css';

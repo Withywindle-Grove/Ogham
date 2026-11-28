@@ -64,7 +64,7 @@ import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
 import { KnowledgeSheet, useKnowledgeSharing } from './KnowledgeSheet.tsx';
-import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
@@ -357,8 +357,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The eye on each section of the Knowledge sheet (P4, p4s-2): shared with this group. Reading ahead, it works on the
   // Knowledge of a place the party's Location sits in (its Area: ppf-2, the one thing written while reading ahead);
   // anywhere else read ahead, the page's pop-up and nothing written, as every other eye there (B2).
-  const readingHolder = !!reading && !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, reading));
-  const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, turns, open: knowledgeOpen, blocked: reading && !readingHolder ? notHere : undefined });
+  const partyIn = (at: Pick<PackPlace, 'packId' | 'entryId'> | null) => !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, at));
+  const readingHolder = !!reading && partyIn(reading);
+  // sf-13 (spec scene-pack, piece C): a Location's Area's knowledge under its own, and how far a share reaches (sf-21).
+  // Read ahead, an Area section's eye works where the party stands in that Area (ppf-2), as the Area's own sheet does.
+  const { area: knowledgeArea, reach } = knowledgeParts(NO_FACTS, placeChain);
+  const knowledgeBlocked = (from: 'own' | 'area') => !!reading && !(from === 'area' ? !!knowledgeArea && !!chainOf && partyIn({ packId: chainOf.packId, entryId: knowledgeArea.entryId }) : readingHolder);
+  const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, area: knowledgeArea, reach, turns, open: knowledgeOpen, blocked: knowledgeBlocked, explain: notHere });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
@@ -770,7 +775,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {blocked.sheet}
       {hoards.sheets}
       {person.sheets}
-      {knowledgeOpen && <KnowledgeSheet placeName={reading ? reading.name : (place?.name ?? '')} facts={cardFacts ?? NO_FACTS} source={cardSource} sharing={sharing} onClose={() => setKnowledgeOpen(false)} />}
+      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={cardFacts ?? NO_FACTS} area={knowledgeArea} source={cardSource} sharing={sharing} onClose={() => setKnowledgeOpen(false)} />}
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&

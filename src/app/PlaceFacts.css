@@ -43,8 +43,8 @@
   transform: rotate(90deg);
 }
 
-/* A folded section's first line (mc-40; the Knowledge sheet, mockup december/01 frame 7): the book's words under the
-   heading, quiet, at most two lines; gone once the section is open (its full text is under it). */
+/* A folded section's heading and first line (mc-40; the Knowledge sheet's folds, KnowledgeFold): the book's words under
+   the heading, quiet, at most two lines; drawn only while folded (its full text is under it once open). */
 .place-facts__fold-heading {
   font-family: var(--font-heading);
   font-size: var(--text-20);
@@ -66,15 +66,6 @@
   overflow-wrap: anywhere;
 }
 
-.place-facts__fold[open] .place-facts__first {
-  display: none;
-}
-
-/* A section's note ("Shared with the players, turn 9.", frame 7b): one line, kept whether folded or open. */
-.place-facts__note,
-.place-facts__fold[open] .place-facts__note {
-  display: block;
-}
 
 /* The watch: a box with the accent's edge (mc-20: the edge of a person's box; the watch is the town's). */
 .place-facts__watch {

@@ -4,7 +4,7 @@
 //   * the two cards stand in the page's columns (one column on a phone, the Location first), the Area's rows each a
 //     44 px target; nothing scrolls sideways and axe finds no serious problem, in light and dark;
 //   * a known Location opens its shown pieces in the standard sheet, and the Rules row its list;
-//   * the GM's eye on a section is a 44 px switch, and a tap shares it (its line and the count change);
+//   * the GM's eye on an unfolded section is a 44 px switch, and a tap shares it (its line and the count change);
 //   * on the players' Scene itself (ppf-6; `?as=player&placePage=spot&ways=1&picture=1`): the Location's card at the
 //     left, "1. The jetty" under the trail, the shown picture a small square button at the head's right, level with the
 //     name, that opens it whole; the Area's card at the right, "Shared, turn N." where a step is known (ppf-6 a), each
@@ -69,18 +69,22 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: the GM's eye is a 44 px switch beside each section; a tap shares the section and the count follows.
+      // Purpose: the GM's eye is a 44 px switch on each unfolded section's heading, none while folded (sf-13, KN1); a tap
+      // shares the section and the count follows.
       test("the GM's eyes on Knowledge", async ({ page }) => {
         await page.goto('/layout.html?placeCard=gm');
         const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
         await sheet.waitFor();
         const eyes = sheet.getByRole('switch');
+        await expect(eyes).toHaveCount(0);
+        const folded = sheet.getByRole('button', { expanded: false });
+        for (let n = await folded.count(); n > 0; n--) await folded.first().click();
         await expect(eyes).toHaveCount(3);
         for (const box of await Promise.all((await eyes.all()).map((e) => e.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
         await expect(sheet.getByText('1 of 3 sections shared.')).toBeVisible();
         await eyes.nth(1).click();
         await expect(sheet.getByText('2 of 3 sections shared.')).toBeVisible();
-        await expect(sheet.getByText('Shared with the players, turn 9.')).toHaveCount(2);
+        await expect(sheet.getByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

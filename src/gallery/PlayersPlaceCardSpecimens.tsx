@@ -68,8 +68,10 @@ const db = {
   }),
 } as unknown as Db;
 
-/** The GM's sheet with its eyes, the first section shared at turn 9. */
-const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? 'Shared with the players, turn 9.' : null), onEye: () => undefined };
+/** The GM's sheet with its eyes, the first section shared at turn 9 (the lines sf-13 words, KN1). */
+const SHARED_LINE = `Shared with the party: all of ${AREA}, turn 9.`;
+const NOT_SHARED = `Not shared. A share reaches the party at every place in ${AREA}.`;
+const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? SHARED_LINE : null), notShared: NOT_SHARED, onEye: () => undefined };
 
 export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
@@ -88,7 +90,7 @@ export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart
         <PlayersAreaCard db={db} campaignId="gallery" card={UNNAMED} knowledge={[]} rules={ONE_LONG_RULE} turns={null} />
         <PlayersAreaCard db={db} campaignId="gallery" card={MESSY} knowledge={KNOWN} rules={RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: LONG_NAME }))} turns={TURNS} />
       </Specimen>
-      <Specimen name="The GM's Knowledge with its eyes (frame 7b): one section shared, the count at the foot">
+      <Specimen name="The GM's Knowledge with its eyes (frame 7b; sf-13, KN1): one section shared, its line under its first line; no eye while folded; the count at the foot">
         <KnowledgeSheet preview placeName={AREA} facts={harbourKnowledge()} source={null} sharing={SHARING} onClose={() => undefined} />
       </Specimen>
     </BookFaces>
@@ -109,7 +111,7 @@ export function PlayersPlaceCardLayoutPage({ state }: { state: string }) {
           placeName={AREA}
           facts={harbourKnowledge()}
           source={null}
-          sharing={{ sharedLine: (s) => (shared.includes(s.at ?? -1) ? 'Shared with the players, turn 9.' : null), onEye: (s, on) => setShared((was) => (on ? [...was, s.at ?? -1] : was.filter((a) => a !== s.at))) }}
+          sharing={{ sharedLine: (s) => (shared.includes(s.at ?? -1) ? SHARED_LINE : null), notShared: NOT_SHARED, onEye: (s, on) => setShared((was) => (on ? [...was, s.at ?? -1] : was.filter((a) => a !== s.at))) }}
           onClose={() => undefined}
         />
       </main>
