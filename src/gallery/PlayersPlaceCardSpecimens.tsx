@@ -53,6 +53,11 @@ const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units
 const KNOWN = readSharedKnowledge([
   { group_number: 1, share_id: 's1', place_name: AREA, heading: 'What everyone knows', body: 'The harbour silted in a single winter.\nNobody crosses at slack water.', shared_clock: 8 * 600 },
 ]);
+/** Two sections shared (sf-13's Area and the place's own): "What everyone knows" opens their list. */
+const KNOWN_TWO = [
+  ...KNOWN,
+  ...readSharedKnowledge([{ group_number: 1, share_id: 's2', place_name: 'The Jetty', heading: 'The jetty', body: 'The piles were driven by the old ferry guild.', shared_clock: 11 * 600 }]),
+];
 const rule = (name: string, placeName = 'The Jetty'): PlayersRule => ({ group: 1, placeName, name, blocks: [{ kind: 'p', lead: '', text: 'A boat crosses in a turn; a swimmer takes three.' }], button: null });
 const RULES = [rule('Falling into the harbour'), rule('Rowing and swimming'), rule('The tide'), rule('Weather on the island', REGION)];
 const ONE_LONG_RULE = [rule('What the piles will bear when a boat is made fast to them in a rising sea')];
@@ -76,19 +81,19 @@ const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? SHARED_LINE
 export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <BookFaces>
-      <Specimen name="The Location's card (PL1b): the trail, 1. The Jetty, the description with only a shown piece's word marked, the shown piece led by its own word">
-        <PlayersLocationCard card={HARBOUR} pieces={[DESCRIPTION, RING]} rules={[]} />
+      <Specimen name="The Location's card (PL1b; sf-10, PS1): the trail, 1. The Jetty, What everyone knows and Rules under the name, the description with only a shown piece's word marked, the shown piece led by its own word">
+        <PlayersLocationCard card={HARBOUR} pieces={[DESCRIPTION, RING]} rules={RULES} knowledge={KNOWN_TWO} turns={TURNS} />
       </Specimen>
-      <Specimen name="The Location's card (PL1c): only the description shown, nothing marked; and messy: a long name, 999">
-        <PlayersLocationCard card={UNNAMED} pieces={[DESCRIPTION]} rules={[]} />
+      <Specimen name="The Location's card (PL1c; sb4-5): only the description shown, nothing marked, one rule alone at half the row; and messy: a long name, 999, nothing shared and no rule (no pair)">
+        <PlayersLocationCard card={UNNAMED} pieces={[DESCRIPTION]} rules={ONE_LONG_RULE} />
         <PlayersLocationCard card={MESSY} pieces={[DESCRIPTION, RING, LADDER]} rules={[]} />
       </Specimen>
-      <Specimen name="The Area's card (PL1b, PR4): its name, a shared section, the Rules row with a second shown place's rules, the other Locations">
-        <PlayersAreaCard db={db} campaignId="gallery" card={HARBOUR} knowledge={KNOWN} rules={RULES} turns={TURNS} />
+      <Specimen name="The Area's card (PL1b): its name and the other Locations">
+        <PlayersAreaCard db={db} campaignId="gallery" card={HARBOUR} />
       </Specimen>
-      <Specimen name="The Area's card: the Area never shown (no heading), one rule with a long name; and messy">
-        <PlayersAreaCard db={db} campaignId="gallery" card={UNNAMED} knowledge={[]} rules={ONE_LONG_RULE} turns={null} />
-        <PlayersAreaCard db={db} campaignId="gallery" card={MESSY} knowledge={KNOWN} rules={RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: LONG_NAME }))} turns={TURNS} />
+      <Specimen name="The Area's card: the Area never shown (no heading); and messy">
+        <PlayersAreaCard db={db} campaignId="gallery" card={UNNAMED} />
+        <PlayersAreaCard db={db} campaignId="gallery" card={MESSY} />
       </Specimen>
       <Specimen name="The GM's Knowledge with its eyes (frame 7b; sf-13, KN1): one section shared, its line under its first line; no eye while folded; the count at the foot">
         <KnowledgeSheet preview placeName={AREA} facts={harbourKnowledge()} source={null} sharing={SHARING} onClose={() => undefined} />
@@ -120,8 +125,16 @@ export function PlayersPlaceCardLayoutPage({ state }: { state: string }) {
   return (
     <main className="gallery__map-page">
       <PlayersScenePage
-        left={<PlayersLocationCard card={card} pieces={state === 'bare' ? [DESCRIPTION] : [DESCRIPTION, RING, LADDER]} rules={[]} />}
-        right={<PlayersAreaCard db={db} campaignId="layout" card={card} knowledge={state === 'bare' ? [] : KNOWN} rules={state === 'bare' ? ONE_LONG_RULE : RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: card.here.name }))} turns={TURNS} />}
+        left={
+          <PlayersLocationCard
+            card={card}
+            pieces={state === 'bare' ? [DESCRIPTION] : [DESCRIPTION, RING, LADDER]}
+            rules={state === 'bare' ? ONE_LONG_RULE : RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: card.here.name }))}
+            knowledge={state === 'bare' ? [] : state === 'messy' ? KNOWN : KNOWN_TWO}
+            turns={TURNS}
+          />
+        }
+        right={<PlayersAreaCard db={db} campaignId="layout" card={card} />}
       />
     </main>
   );

@@ -424,7 +424,8 @@
 
 /* During an expedition, fewer than four (Q4; F7 a, F11 a): the same tracks as with four, each tile as wide as it is
    then; the last line that is not full moves to the row's middle by `--fact-shift` tracks (`lastLineShifts`). A
-   percentage here is of the tile's own track, so a move of one track is the track and the gap. Not on a phone (⚑ 1). */
+   percentage here is of the tile's own track, so a move of one track is the track and the gap. Not on a phone (⚑ 1),
+   where two stay two by two and a third takes the row's width (below). */
 @media (min-width: 600px) {
   .scene-facts--few > .scene-fact {
     position: relative;
@@ -437,6 +438,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     /* (two by two at any count on a phone, T8a) */
     gap: var(--space-2);
+  }
+
+  /* During an expedition a third tile takes the row's whole width under the first two (F11 a, finding 15; page 44, PS3
+     A, approved 2026-11-26): centred alone at half the row it read as a slip. */
+  .scene-facts--few > .scene-fact:nth-child(3):last-child {
+    grid-column: 1 / -1;
   }
 
   /* Centred on a phone too: each tile half the row, as two by two. */

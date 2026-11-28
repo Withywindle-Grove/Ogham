@@ -4,7 +4,8 @@
 // not one for each campaign (as the rail's fold, `src/ui/navCollapsed.ts`, and the Pack's groups, `packOpen.ts`), and
 // nothing is sent to the server. The device keeps 'open' or 'folded'; nothing kept reads open. Browser storage may be
 // missing or blocked (private browsing): then the top starts open each time and still folds while the Scene is open.
-// The GM's alone: the players' Scene has no fold, so nothing there reads this.
+// The players' top folds too (sf-11; page 44, PS2 A, approved 2026-11-26), "each device's own": the same memory, so a
+// device the GM also plays a character on keeps one fold for both tops.
 import { useState } from 'react';
 
 const STORAGE_KEY = 'grimoire.sceneTopOpen';

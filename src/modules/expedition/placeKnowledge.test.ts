@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeUnits } from './clock.ts';
 import { readPlaceFacts } from './placeFacts.ts';
-import { bookFormat, knowledgeParts, knowledgeSections, notSharedLine, numbered, readPlaceCards, readSharedKnowledge, rulesByPlace, rulesRowLine, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
+import { bookFormat, knowledgeParts, knowledgeSections, notSharedLine, numbered, readPlaceCards, readSharedKnowledge, rulesByPlace, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
 
 const units = { turn: 600, round: 10, hour: 3600, day: 86400 } as unknown as TimeUnits;
 const turns = { startedAt: 3600, step: { value: 1, unit: 'turn' }, units };
@@ -148,16 +148,12 @@ describe("a player's card, read", () => {
   });
 });
 
-describe('the Rules row (rp-7)', () => {
+describe('the Rules list (rp-7)', () => {
   const rule = (placeName: string, name: string) => ({ placeName, name });
-  // Purpose: no rule, no row; one rule, its name; several of one place, a bare count; a second shown place's rules,
-  // "3 here, 1 of Saltwick Island", the place the party is at first whatever the read's order.
-  it('says one name, a bare count, or the count of each place', () => {
-    expect(rulesRowLine([], 'The Jetty')).toBeNull();
-    expect(rulesRowLine([rule('The Jetty', 'The tide')], 'The Jetty')).toBe('The tide');
-    expect(rulesRowLine([rule('The Jetty', 'A'), rule('The Jetty', 'B'), rule('The Jetty', 'C')], 'The Jetty')).toBe('3 rules');
+  // Purpose: the rules stand under each place's name, the place the party is at first whatever the read's order.
+  // (The Rules row's line, "3 here, 1 of Saltwick Island", went with the row: "Rules" is a button since sf-10.)
+  it('puts the place the party is at first', () => {
     const two = [rule('Saltwick Island', 'Weather on the island'), rule('The Jetty', 'A'), rule('The Jetty', 'B'), rule('The Jetty', 'C')];
-    expect(rulesRowLine(two, 'The Jetty')).toBe('3 here, 1 of Saltwick Island');
     expect(rulesByPlace(two, 'The Jetty').map(([place, list]) => [place, list.length])).toEqual([
       ['The Jetty', 3],
       ['Saltwick Island', 1],

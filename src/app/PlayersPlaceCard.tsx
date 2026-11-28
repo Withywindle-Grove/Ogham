@@ -3,15 +3,17 @@
 // drawn; set 9's 09-PR1 to PR5b and 09-PR7*, approved 2026-11-13; the tap on a known Location has no frame and is
 // approved from the real screen, p4s-4). Read-only: nothing here writes.
 //   PlayersAreaCard, the right column's card: the Area's name as its heading only once the group was shown the Area (no
-//     stand-in heading), then one row per section of knowledge the GM has shared ("What everyone knows", "Shared, turn
-//     9."; a tap opens its full words), the Rules row (rp-7), and the other Locations of the Area the group knows, each
-//     with its number ("2. The Wreck") and, under it on one line, the first piece the group was shown there (ppf-4, as
-//     PL1b draws it); a tap opens its shown pieces in the standard sheet, p4s-4. Nothing to show: no card.
+//     stand-in heading), then the other Locations of the Area the group knows, each with its number ("2. The Wreck")
+//     and, under it on one line, the first piece the group was shown there (ppf-4, as PL1b draws it); a tap opens its
+//     shown pieces in the standard sheet, p4s-4. Nothing to show: no card. "What everyone knows" and the Rules row left
+//     it for the Location's card (sf-10; page 44, PS1, approved 2026-11-26).
 //   PlayersLocationCard, the left column's card (PL1b, PL1c, PL1d): the trail of shown names, "1. The Jetty", the rule's
-//     icon button and the small picture button at the right of the head, then the shown pieces in the book's format (the
-//     description first, its words naming a shown piece bold and underlined; each further piece led by its own word in
-//     bold). Approved from the real screen with three fixes (ppf-6, 2026-11-20) and on the players' Scene, in place of
-//     today's place line.
+//     icon button and the small picture button at the right of the head, then "What everyone knows" and "Rules" side by
+//     side as stacked buttons (sf-10, sb4-5; page 44, PS1 and PS3 A; each only when it has something, the one left
+//     alone at half the row, none with neither), then the shown pieces in the
+//     book's format (the description first, its words naming a shown piece bold and underlined; each further piece led
+//     by its own word in bold). Approved from the real screen with three fixes (ppf-6, 2026-11-20) and on the players'
+//     Scene, in place of today's place line.
 // Hidden means hidden: every word here comes from the players' reads (place_card_for_players, knowledge_for_players,
 // place_rules_for_players, known_places_campaign), which send only what this group was shown.
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -22,16 +24,15 @@ import { loadShownPlaces } from '../modules/expedition/placePlay.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ListRow, OpenCard, RowList } from '../ui/parts.tsx';
+import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { namedParts, PlacePicture } from './PlaceCard.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
-import { PlaceRuleButtons, usePlayersRulesRow } from './PlaceRules.tsx';
+import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
 
-/** Whether the Area's card has anything to show (a heading, a shared section, a rule or another known Location). */
-export const areaCardShows = (card: PlayersPlaceCard | null, knowledge: readonly SharedKnowledge[], rules: readonly PlayersRule[]): boolean =>
-  !!card && (card.area !== null || knowledge.length > 0 || rules.length > 0 || card.known.length > 0);
+/** Whether the Area's card has anything to show (a heading or another known Location). */
+export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card && (card.area !== null || card.known.length > 0);
 
 /**
  * The shown pieces in the book's format (p2p-24; PL1b): the description first, its words that name another shown piece
@@ -84,21 +85,27 @@ export function PlayersTrail({ trail }: { trail: readonly string[] }) {
 
 /**
  * The left column's card (PL1b, PL1c, PL1d; ppf-6): the trail, the numbered name, at the head's right the rule's icon
- * buttons and the place's picture as a small button once shown (ppf-6 c; a tap opens it whole), the shown pieces in the
- * book's format, then what follows it (`children`: P2's "Where to?"). `group` ("Group 2") stands over it where a player
- * has a card for each of their groups.
+ * buttons and the place's picture as a small button once shown (ppf-6 c; a tap opens it whole), "What everyone knows"
+ * and "Rules" under the name (sf-10), the shown pieces in the book's format, then what follows it (`children`: P2's
+ * "Where to?"). `group` ("Group 2") stands over it where a player has a card for each of their groups.
  */
 export function PlayersLocationCard({
   card,
   pieces,
   rules,
+  knowledge = [],
+  turns = null,
   picture = null,
   group = null,
   children = null,
 }: {
-  card: Pick<PlayersPlaceCard, 'here' | 'trail'>;
+  /** `area`: the Area's name once shown, over the Rules list and the shared sections' list. */
+  card: Pick<PlayersPlaceCard, 'here' | 'trail'> & { area?: string | null };
   pieces: readonly ShownPiece[];
   rules: readonly PlayersRule[];
+  /** The sections the GM has shared with this group (p4s-2), for "What everyone knows". */
+  knowledge?: readonly SharedKnowledge[];
+  turns?: TurnClock | null;
   /** The place's picture, once the GM shows it (with what PlacePicture needs). */
   picture?: { db: Db; campaignId: string; assetId: string } | null;
   group?: string | null;
@@ -116,10 +123,69 @@ export function PlayersLocationCard({
           {picture && <PlacePicture db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
         </div>
       </div>
+      <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
       <ShownPiecesText pieces={pieces} />
       {children}
     </section>
   );
+}
+
+/**
+ * "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26): two
+ * stacked buttons side by side in two halves of the row, the longer word taking its own width where a half is too
+ * narrow for it (PS3's fix). Each only when it has something: one left stands alone in the first half (sb4-5); with
+ * neither, no row. One shared section, or one rule, opens at once; more open their list. The sheets stand outside the
+ * row, so one stays open while what opened it leaves the read (rp-8).
+ */
+function PlayersPair({ here, over, knowledge, rules, turns }: { here: string; over: string | null; knowledge: readonly SharedKnowledge[]; rules: readonly PlayersRule[]; turns: TurnClock | null }) {
+  const known = usePlayersKnowledge({ knowledge, turns, over: over ?? here });
+  const ruled = usePlayersRules({ rules, here, over });
+  const buttons = [
+    known.open && { label: 'What everyone knows', icon: 'open-book' as const, onClick: known.open },
+    ruled.open && { label: 'Rules', icon: 'scales' as const, onClick: ruled.open },
+  ].filter((b) => !!b);
+  return (
+    <>
+      {buttons.length > 0 && (
+        <div className={`players-place__pair${buttons.length === 1 ? ' players-place__pair--one' : ''}`}>
+          {buttons.map((b) => (
+            <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />
+          ))}
+        </div>
+      )}
+      {known.sheets}
+      {ruled.sheets}
+    </>
+  );
+}
+
+/**
+ * "What everyone knows" (p4s-2; under the place's name since sf-10): `open` is the button's tap, null with nothing
+ * shared. One section opens its words at once; several open their list in the standard sheet, a row each (the open
+ * book, its heading, "Shared, turn N."), as the Rules list does, each row opening that section's words over it.
+ */
+function usePlayersKnowledge({ knowledge, turns, over }: { knowledge: readonly SharedKnowledge[]; turns: TurnClock | null; over: string }): { open: (() => void) | null; sheets: ReactNode } {
+  const [list, setList] = useState(false);
+  const [section, setSection] = useState<SharedKnowledge | null>(null);
+  const open = knowledge.length === 0 ? null : () => (knowledge.length === 1 ? setSection(knowledge[0]!) : setList(true));
+  const sheets = (
+    <>
+      {list && (
+        <Dialog wide label="What everyone knows" over={over || undefined} onClose={() => setList(false)}>
+          {knowledge.length === 0 && <p className="auth__meta">Nothing shared with you here now.</p>}
+          <div className="players-area__rows">
+            {knowledge.map((shared) => {
+              const line = sharedLine(shared.sharedClock, turns);
+              const title = shared.section.heading || 'What everyone knows';
+              return <OpenCard key={shared.id} icon="open-book" title={title} summary={line} label={`${title}: ${line}`} onOpen={() => setSection(shared)} />;
+            })}
+          </div>
+        </Dialog>
+      )}
+      {section && <SharedSectionSheet shared={section} onClose={() => setSection(null)} />}
+    </>
+  );
+  return { open, sheets };
 }
 
 /** A shared section opened (p4s-2): the standard sheet titled with its heading, its full words, nothing else. */
@@ -161,58 +227,34 @@ export function KnownLocationSheet({ db, campaignId, place, onClose, asPlayer }:
 }
 
 /**
- * The right column's card (PL1b; p4s-1, p4s-2, p4s-4, rp-7): the Area's name, the shared sections, the Rules row, the
- * other known Locations. `here` is the name the rules' read gives the place the party is at (rp-4). `group` names whose
- * card it is ("Group 2"), where a player has one for each of their groups.
+ * The right column's card (PL1b; p4s-1, p4s-4): the Area's name and the other known Locations ("What everyone knows"
+ * and Rules stand on the Location's card since sf-10). `group` names whose card it is ("Group 2"), where a player has
+ * one for each of their groups.
  */
 export function PlayersAreaCard({
   db,
   campaignId,
   card,
-  knowledge,
-  rules,
-  turns,
   group = null,
   asPlayer,
 }: {
   db: Db;
   campaignId: string;
   card: PlayersPlaceCard;
-  knowledge: readonly SharedKnowledge[];
-  rules: readonly PlayersRule[];
-  turns: TurnClock | null;
   group?: string | null;
   /** The GM's view as the player (C15f): whose reading a known Location opens with. */
   asPlayer?: string;
 }) {
-  const [section, setSection] = useState<SharedKnowledge | null>(null);
   const [location, setLocation] = useState<KnownPlace | null>(null);
-  const rulesRow = usePlayersRulesRow({ rules, here: card.here.name, over: card.area });
   const label = card.area ?? 'This place';
-  // The sheets stand outside the card, so one stays open while what opened it leaves the read (rp-8; a closed rule).
-  const sheets = (
-    <>
-      {rulesRow.sheets}
-      {section && <SharedSectionSheet shared={section} onClose={() => setSection(null)} />}
-      {location && <KnownLocationSheet db={db} campaignId={campaignId} place={location} onClose={() => setLocation(null)} asPlayer={asPlayer} />}
-    </>
-  );
-  if (!areaCardShows(card, knowledge, rules)) return sheets;
+  // The sheet stands outside the card, so it stays open while what opened it leaves the read (rp-8).
+  const sheets = location && <KnownLocationSheet db={db} campaignId={campaignId} place={location} onClose={() => setLocation(null)} asPlayer={asPlayer} />;
+  if (!areaCardShows(card)) return sheets;
   return (
     <>
       <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
         {group && <p className="players-page__over">{group}</p>}
         {card.area && <h3 className="players-page__heading">{card.area}</h3>}
-        {(knowledge.length > 0 || rulesRow.row) && (
-          <div className="players-area__rows">
-            {knowledge.map((shared) => {
-              const line = sharedLine(shared.sharedClock, turns);
-              const title = shared.section.heading || 'What everyone knows';
-              return <OpenCard key={shared.id} icon="open-book" title={title} summary={line} label={`${title}: ${line}`} onOpen={() => setSection(shared)} />;
-            })}
-            {rulesRow.row}
-          </div>
-        )}
         {card.known.length > 0 && (
           <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>
             {card.known.map((place) => (

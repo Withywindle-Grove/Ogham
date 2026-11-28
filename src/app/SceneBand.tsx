@@ -13,7 +13,8 @@
 //   SessionButton: Start or Resume (the session) in Next turn's place, with the campfire (ic-4, S17).
 //   FactsRow: Weather, Light, Rest, Encounter check (S4), four across, two by two on a phone; during an expedition
 //     fewer than four stand centred, each at the width it has with four (`.scene-facts--few`; F7 a, F11 a, Francis
-//     2026-11-25; plan dec-scene-quickfix Q4; the phone unchanged, ⚑ 1 there); a fact's value keeps to
+//     2026-11-25; plan dec-scene-quickfix Q4; on a phone two by two, a third taking the row's width, F11 a, page 44
+//     PS3 A); a fact's value keeps to
 //     one line (mc-39b; tv-1 as corrected by the lead, 2026-11-15): one step smaller where it would overrun its tile
 //     (never under 16), then cut with an ellipsis; its small line is one line, cut the same way; the whole of both is
 //     in the tile's accessible name and its sheet. Due takes the warm edge, a Light fact in the dark the cool glow and
@@ -139,8 +140,9 @@ export function SceneBand({
       </div>
       {/* Q3 (F3 a): with the fold mark, the menu stands after it, the band's last button, in the eye's order and the
           Tab key's. */}
-      {/* sf-18 (PS2 C, EN1): a thin rule sets the fold mark apart from the band's actions. */}
-      {fold && <span className="scene-band__rule" aria-hidden="true" />}
+      {/* sf-18 (PS2 C, EN1): a thin rule sets the fold mark apart from the band's actions; none where the band has no
+          action (the players' top, sf-11, PS1 and PS2 A: the mark alone at the band's right). */}
+      {fold && actions && <span className="scene-band__rule" aria-hidden="true" />}
       {fold && <FoldButton open={fold.open} onToggle={fold.onToggle} />}
       {fold && menu && <div className="scene-band__menu">{menu}</div>}
     </div>

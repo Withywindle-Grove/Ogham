@@ -91,21 +91,28 @@ async function factsGeometry(page: Page) {
     const box = row.getBoundingClientRect();
     const style = getComputedStyle(row);
     const tracks = style.gridTemplateColumns.split(' ').map(parseFloat);
-    return { row: { x: box.x, width: box.width }, tracks, gap: parseFloat(style.columnGap), tiles: [...row.children].map((t) => { const b = t.getBoundingClientRect(); return { x: b.x, width: b.width }; }) };
+    return { row: { x: box.x, width: box.width }, tracks, gap: parseFloat(style.columnGap), tiles: [...row.children].map((t) => { const b = t.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width }; }) };
   });
 }
 
 /**
  * Fewer than four facts (`count` of them) stand at a track's width each; on a tablet the last line, where it is not
  * full, has its middle at the row's middle, and every tile stays inside the row; on a phone the first tile is at the
- * row's left (two by two, as built).
+ * row's left (two by two, as built), and a third takes the row's whole width under the first two (F11 a; page 44, PS3
+ * A).
  */
 async function expectCentredAtATrack(page: Page, width: number, count: number) {
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
   const { row, tracks, gap, tiles } = await factsGeometry(page);
   expect(tiles.length).toBe(count);
   const track = tracks[0]!;
-  for (const tile of tiles) {
+  const third = width < 600 && count === 3 ? tiles[2]! : null;
+  if (third) {
+    expect(Math.abs(third.x - row.x)).toBeLessThan(1);
+    expect(Math.abs(third.width - row.width)).toBeLessThan(1);
+    expect(third.y).toBeGreaterThan(tiles[0]!.y);
+  }
+  for (const tile of tiles.filter((t) => t !== third)) {
     expect(Math.abs(tile.width - track)).toBeLessThan(1);
     expect(tile.x).toBeGreaterThanOrEqual(row.x - 1);
     expect(tile.x + tile.width).toBeLessThanOrEqual(row.x + row.width + 1);
@@ -172,7 +179,8 @@ for (const size of [
       test.describe(`the Scene's facts, Q4, ${count} (${size.width}, ${scheme})`, () => {
         test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-        // Purpose (Q4): one fact, and three, stand centred at a track each on a tablet, and at the row's left on a phone.
+        // Purpose (Q4, F11 a): one fact, and three, stand centred at a track each on a tablet; on a phone at the row's
+        // left, a third taking the row's whole width under the first two.
         test(`${count === 1 ? 'one fact stands' : 'three facts stand'} centred at a track each`, async ({ page }) => {
           await page.goto(`/layout.html?as=gm&placePage=spot&session=running${flags}`);
           await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();

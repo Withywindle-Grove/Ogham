@@ -2627,7 +2627,8 @@ export function SceneTime({
       onClose={() => setAsking(null)}
     />
   );
-  // Whether the GM's top shows whole (p2p-20): always between expeditions, where there is no fold mark.
+  // Whether the top shows whole (p2p-20; the players' too since sf-11): always between expeditions, where there is no
+  // fold mark.
   const topShown = !expedition || topOpen;
   const gmBand = (
     <BookFaces>
@@ -2664,7 +2665,10 @@ export function SceneTime({
   // the clock), naming only what has been shown to them: the session line without the region (it waits for a player
   // read of the place's chain, as the strip's place steps do), the heading with the last place shown to their group
   // (mc-50, T9c), else the mode's name. Paused (T9b, T9e): today's words where the GM's button stands, and the page as
-  // it was left. The same facts, the weather as its word; the strip as the mode or the rules set gives it.
+  // it was left. The same facts, the weather as its word; the strip as the mode or the rules set gives it. sf-11 (page
+  // 44, PS2 A, PS3 B): during an expedition it folds as the GM's does, with the same mark, remembered on the device
+  // (`useSceneTopOpen`) and sending nothing; folded, the facts and the strip go ("None here" with them, dg-3) and a due
+  // fact keeps one small line in the band.
   const playersBand = (
     <BookFaces>
       <SceneBand
@@ -2674,9 +2678,10 @@ export function SceneTime({
         date={{ ...bandDate, onSet: undefined }}
         under={resumed ? `${resumed}.` : null}
         actions={sessionNow === 'paused' ? <p className="scene-band__paused">Session paused, waiting for the GM</p> : null}
+        fold={expedition ? { open: topOpen, onToggle: () => setTopOpen(!topOpen), due: bandFacts } : null}
       />
-      <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />
-      <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
+      {topShown && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />}
+      {topShown && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the

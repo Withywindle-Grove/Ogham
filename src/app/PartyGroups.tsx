@@ -555,6 +555,9 @@ export function PartyGroups({
                     card={card}
                     pieces={here.pieces.map((p) => ({ id: p.id, kind: p.kind, text: p.text, lead: p.lead ?? '' }))}
                     rules={placeRules.filter((r) => r.group === n)}
+                    // sf-10: "What everyone knows" and "Rules" under the place's name, from the right column's card.
+                    knowledge={areaCards.knowledge.filter((k) => k.group === n)}
+                    turns={turns}
                     picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
                     group={cardGroup(n)}
                   >
@@ -596,11 +599,12 @@ export function PartyGroups({
             );
             return !placeLineShows(scene.get(n)) ? <NothingSharedYet key={n} group={cardGroup(n)} map={card ?? undefined} /> : card;
           })}
-          {/* The Area's card (P4; PL1b): its name once shown, what the GM has shared, the Rules row, the other Locations
-              the group knows. Only once something of the place is shown, as the read itself sends nothing before. */}
+          {/* The Area's card (P4; PL1b): its name once shown and the other Locations the group knows ("What everyone
+              knows" and Rules moved under the place's name, sf-10). Only once something of the place is shown, as the
+              read itself sends nothing before. */}
           {shown.map((n) => {
             const card = placeLineShows(scene.get(n)) ? areaCards.cards.get(n) : undefined;
-            return card ? <PlayersAreaCard key={`area-${n}`} db={db} campaignId={campaign.id} card={card} knowledge={areaCards.knowledge.filter((k) => k.group === n)} rules={placeRules.filter((r) => r.group === n)} turns={turns} group={cardGroup(n)} asPlayer={readAs} /> : null;
+            return card ? <PlayersAreaCard key={`area-${n}`} db={db} campaignId={campaign.id} card={card} group={cardGroup(n)} asPlayer={readAs} /> : null;
           })}
           {/* Today's "What we know" left this page with the players' map (p4s-3: once P4 and P5 have both landed). */}
           {/* The marching order last in the column (PL1), today's Split party under it (PL1 doesn't draw it). Split,

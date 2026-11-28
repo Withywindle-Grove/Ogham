@@ -66,6 +66,44 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
+      // Purpose (sf-11, F11 a; page 44, PS1, PS2 A, PS3 A and B): at the jetty with three facts, the third takes the
+      // row's whole width on a phone; the fold mark stands at the band's right (the heading's right on a phone) with no
+      // rule beside it; folded, the facts and the strip go, the weather's due line stays in the band, and the place's
+      // card moves up. Open and folded each pass the checks.
+      test('the fold, and three facts', async ({ page }) => {
+        await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&outdoors=1&daylight=1&weather=due&shared=2');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        const facts = page.getByRole('group', { name: 'Scene facts' });
+        await expect(facts.getByRole('button')).toHaveCount(3);
+        await page.evaluate(() => document.fonts.ready);
+        if (width < 600) {
+          const [row, first, third] = await Promise.all([facts.boundingBox(), facts.getByRole('button').nth(0).boundingBox(), facts.getByRole('button').nth(2).boundingBox()]);
+          expect(Math.abs(third!.width - row!.width)).toBeLessThan(1);
+          expect(third!.y).toBeGreaterThan(first!.y);
+        }
+        const time = page.getByRole('region', { name: 'Time' });
+        await expect(time.locator('.scene-band__rule')).toHaveCount(0);
+        const [mark, band, heading] = await Promise.all([time.getByRole('button', { name: 'Fold the top away' }).boundingBox(), time.locator('.scene-band').boundingBox(), time.locator('.scene-band__heading').boundingBox()]);
+        expect(Math.abs(mark!.x + mark!.width - (band!.x + band!.width))).toBeLessThan(2);
+        expect(mark!.height).toBeGreaterThanOrEqual(44);
+        expect(mark!.y).toBeLessThan(heading!.y + heading!.height);
+        await page.screenshot({ path: `test-results/layout-screens/players-top-open-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        const place = page.getByRole('region', { name: /^Where you are: / });
+        const before = (await place.boundingBox())!.y;
+        await time.getByRole('button', { name: 'Fold the top away' }).click();
+        await expect(facts).toHaveCount(0);
+        await expect(time.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
+        await expect(time.locator('.scene-band__due-line')).toHaveText(['Weather: To roll']);
+        await expect(time.getByRole('button', { name: 'Show the top' })).toHaveAttribute('aria-expanded', 'false');
+        expect((await place.boundingBox())!.y).toBeLessThan(before);
+        await page.screenshot({ path: `test-results/layout-screens/players-top-folded-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
       // Purpose (T9b, T9e): paused, today's words stand in the band (beside the heading on a tablet, under the date on
       // a phone); the heading has no turn count; the facts stay.
       test('paused', async ({ page }) => {

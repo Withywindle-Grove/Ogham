@@ -43,6 +43,7 @@ beforeEach(() => {
   forgetPackPlaces();
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
+  localStorage.removeItem('grimoire.sceneTopOpen');
   window.history.replaceState(null, '', '/');
 });
 
@@ -519,6 +520,62 @@ describe('a new expedition (#883’s review)', () => {
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' }, { timeout: 3000 })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
     vi.restoreAllMocks();
+  });
+});
+
+describe("the players' top folds (sf-11, dg-3; page 44, PS2 A, PS3 B)", () => {
+  // Purpose: during an expedition the players' band has the fold mark; a tap folds the facts and the strip away and
+  // keeps the band; a second tap brings them back.
+  it('folds the facts and the strip away, and the band stays', async () => {
+    const { sam } = await table();
+    const user = await openScene(sam);
+    await facts();
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(time().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    expect(time().getByRole('heading', { name: /^Creeping, turn 1/ })).toBeTruthy();
+    const show = time().getByRole('button', { name: 'Show the top' });
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    await user.click(show);
+    expect(await facts()).toBeTruthy();
+    expect(time().getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
+  });
+
+  // Purpose: folded, a due fact keeps one small line in the band (the band's own words, "Weather: To roll"); a quiet
+  // fact keeps none.
+  it('keeps a due fact as one small line', async () => {
+    const { sam } = await table({ mode: 'wade' });
+    const user = await openScene(sam);
+    await factNamed('Weather');
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    const lines = [...document.querySelectorAll('.scene-band__due-line')].map((l) => l.textContent);
+    expect(lines).toEqual(['Weather: To roll']);
+  });
+
+  // Purpose (dg-3): "None here" is a quiet fact: folded, it goes with the facts and leaves no line.
+  it('folds "None here" away', async () => {
+    const { sam, moveTo } = await table();
+    await moveTo(QUAY_STEPS, true);
+    const user = await openScene(sam);
+    await factNamed('Encounter check');
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(screen.getByRole('region', { name: 'Time' }).textContent).not.toContain('None here');
+  });
+
+  // Purpose: the fold is remembered on the device, as the GM's is, and sends nothing: the Scene opened again starts
+  // folded, and no command ran for it.
+  it('is remembered on the device and sends nothing', async () => {
+    const { sam } = await table();
+    const user = await openScene(sam);
+    await facts();
+    const events = world.tables.events.length;
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(localStorage.getItem('grimoire.sceneTopOpen')).toBe('folded');
+    expect(world.tables.events.length).toBe(events);
+    cleanup();
+    await openScene(sam);
+    expect(await time().findByRole('button', { name: 'Show the top' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
   });
 });
 

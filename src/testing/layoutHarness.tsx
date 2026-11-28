@@ -1398,6 +1398,8 @@ if (p1Flag === '1' || p1Flag === 'messy' || p1Flag === 'two' || p1Flag === 'noli
 //               to the players (S13; the players' map, P5; see below).
 //   &picture=1 with spots or spot: the place has a picture (TW13: the picture row, a tap opening it); with &ways=… too,
 //               shown to the players (the Location's card's small picture button, ppf-6 c).
+//   &shared=1|2  with spot: one or two sections of the jetty's knowledge shared with group 1 (sf-10: the players'
+//               "What everyone knows").
 //   &ids=1  with spot: the jetty's pieces name the pack's entries by id (Q7: the GM's small line names them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
@@ -1892,6 +1894,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
     if (waysFlag && row?.pieces[0]) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: row.pieces[0] });
+    // &shared=1|2 with spot (sf-10): the GM has shared one, or two, sections of the jetty's knowledge with group 1, so
+    // the players' card has "What everyone knows" beside "Rules" (written straight into the stand-in table, as the
+    // GM's eye would).
+    const sharedFlag = placePageFlag === 'spot' ? Number(new URLSearchParams(window.location.search).get('shared') ?? 0) : 0;
+    for (let at = 0; at < sharedFlag; at++)
+      world.tables.knowledge_shares.push({ id: `layout-share-${at}`, campaign_id: campaign, group_number: 1, pack_id: 'pack-reed', entry_id: 'the-jetty', section_at: at, heading: at === 0 ? 'What everyone knows' : 'The ferry guild', body: at === 0 ? 'Nobody crosses at slack water.' : 'The piles were driven by the old ferry guild.', shared: true, shared_clock: 0, place_name: 'The jetty', undone: false });
     // The map (the whole Scene's S13, page 11's frames 1a, 1b, 2c, 4a, 4b, 4d), only with &map=…: the pack names a map
     // for the harbour; `wanted` leaves it to be added ("+ Map"); `added` stores the campaign's copy, hidden, tied to the
     // place the party is at (the layout spec serves its file, the invented harbour drawing).

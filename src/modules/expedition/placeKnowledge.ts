@@ -220,20 +220,7 @@ export async function loadPlayersKnowledge(db: Db, campaignId: string, asPlayer?
   return readSharedKnowledge((data ?? []) as Record<string, unknown>[]);
 }
 
-// The Rules row (rp-7) -------------------------------------------------------------------------------------------------
-
-/**
- * The Rules row's line (rp-7; frame PR4): one rule, its name; else a bare count, "3 rules"; when a second shown place has
- * rules too, "3 here, 1 of Saltwick Island" (the place the party is at first, then the others in the read's order).
- * Null when there is no rule: no row. Pure.
- */
-export function rulesRowLine(rules: readonly Pick<PlayersRule, 'placeName' | 'name'>[], here: string): string | null {
-  if (rules.length === 0) return null;
-  if (rules.length === 1) return rules[0]!.name;
-  const byPlace = rulesByPlace(rules, here);
-  if (byPlace.length === 1) return `${rules.length} rules`;
-  return byPlace.map(([place, list], i) => (i === 0 && place === here ? `${list.length} here` : `${list.length} of ${place}`)).join(', ');
-}
+// The Rules list (rp-7) ------------------------------------------------------------------------------------------------
 
 /** The rules under each place's name, the place the party is at first, then in the read's order (PR5b). Pure. */
 export function rulesByPlace<R extends Pick<PlayersRule, 'placeName'>>(rules: readonly R[], here: string): [string, R[]][] {

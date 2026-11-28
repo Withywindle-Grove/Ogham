@@ -68,6 +68,22 @@
   justify-content: flex-end;
 }
 
+/* "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1, PS3 A): stacked buttons in two halves
+   of the row, each filling its half; one alone keeps the first half, at the leading edge (sb4-5). A half too narrow
+   for its word (a phone's) grows to the word's width and the other takes what is left (PS3's fix), so the word keeps
+   to one line. */
+.players-place__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.players-place__pair > .stacked-button {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
 /* The shown pieces in the book's format (p2p-24): one paragraph each, the description first. */
 .players-place__pieces {
   display: flex;
