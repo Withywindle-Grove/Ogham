@@ -17,7 +17,8 @@
 //   50-4 A to D. A long name, ×999 and a thing not in the packs (no id, finding 6; her name in the line, dgc-14);
 //        everything sent, "Carries nothing now."
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

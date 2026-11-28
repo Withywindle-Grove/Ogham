@@ -8,7 +8,8 @@
 //      tab bar at 375 px and a tablet's rail, in light and dark, and with Larger text.
 //   2. Past 99 the mark reads "99+" and still sits in its own place, on a phone and a tablet.
 //   3. "Got it" on the Pack takes the mark away.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

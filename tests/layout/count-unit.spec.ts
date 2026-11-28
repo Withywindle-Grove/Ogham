@@ -7,7 +7,8 @@
 //   The messy data: "999 of 999 doses" under a long name, a full count of 1 as "1 dose left" (finding 3), "2 of 4
 //   ounces"; Use stays at least 44 by 44 and nothing scrolls sideways.
 //   The At hand pop-up's fact is labelled with the unit ("Portions", "2 of 3 left").
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },

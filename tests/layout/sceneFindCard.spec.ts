@@ -7,7 +7,8 @@
 //   2. With a call due too, the find card shows and the call card does not; after the find's "Got it" the call card
 //      stands in the same place, and a keyboard's focus moves to its "Got it".
 // Each test saves its pictures for the pull request (the built screen beside FD1c C).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, query: string) {

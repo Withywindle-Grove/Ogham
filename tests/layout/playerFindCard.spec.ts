@@ -9,7 +9,8 @@
 //   3. On a tablet the left column does not move when the card arrives (p45-19).
 //   4. On a phone, a card that arrives while she has scrolled down keeps the row under her eye where it was (p45-19);
 //      at the very top it comes in where she sees it (FD10b).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };

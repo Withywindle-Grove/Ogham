@@ -6,7 +6,8 @@
 //   2. On a phone with a find card showing, the toast and the card do not touch, and the count stays the card's
 //      ("Pack, 1 new") (FD2b C).
 //   3. On a tablet's Pack tab, the toast is as wide as its words, with no card, no count and no "New" tag (FD2).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };

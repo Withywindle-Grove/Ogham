@@ -9,7 +9,8 @@
 //   3. Nothing under the hit points bar says Down.
 //   4. Down with no other status (`&down=alone`): the word "Down" beside its ring, inside the screen.
 //   5. The shared checks: no sideways scroll, 44 px targets, nothing under 14 px, axe on the head.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

@@ -8,7 +8,8 @@
 //   * sf-13 (KN1; `area`, `alone`, `neither`, `long`): a Location's own knowledge under its name, then its Area's; a
 //     folded section has no eye; unfolded, its heading's eye and its chevron are each 44 px, 8 px apart, on the
 //     heading's row; a tap shares the section and its lines say how far; with long names nothing scrolls sideways.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 for (const size of [

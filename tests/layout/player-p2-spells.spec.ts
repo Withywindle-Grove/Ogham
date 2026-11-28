@@ -9,7 +9,8 @@
 //   4. Every Cast is a 44 px target; everything stays inside its block, the page never scrolls sideways, and the page's
 //      own layout checks find nothing.
 // Each run saves a picture of At hand (`spells-<size>-<scheme>.png`, the built screen beside frame M4g).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [
