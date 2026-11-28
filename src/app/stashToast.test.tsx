@@ -4,7 +4,8 @@
 //   1. A GM's send to the stash while the player's screen is open raises one toast, with no Undo, on any tab (the
 //      Player tab, the Pack), and no card, no count on the Pack's icon and no "New" tag.
 //   2. A reload raises no second toast for the same send; a send made while the screen was closed raises none (sb4-1).
-//   3. A send made while the player was offline raises none when she comes back (sb4-1).
+//   3. A send made while the player was offline, or while her screen was hidden (locked, another app in front), raises
+//      none when she comes back (sb4-1).
 //   4. The GM's Undo of a send raises none on the player's screen (sb4-3).
 //   5. The GM's screen raises none: the GM's view of a character as the player.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -139,6 +140,31 @@ describe('The party stash’s toast (K18e)', () => {
     // Back online, the next send is told.
     await send([{ name: 'Bronze ring', qty: 1 }]);
     expect(await toastSays('Your GM put Bronze ring in the party stash.')).toBeTruthy();
+  });
+
+  it('sends made while the screen was hidden raise none when she comes back', async () => {
+    const shown = (state: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    await stashWorld();
+    await openAs(sam);
+    await settle();
+    try {
+      shown('hidden');
+      await send(lampOil);
+      await settle();
+      await send([{ name: 'Silver key', qty: 1 }]);
+      await settle();
+      shown('visible');
+      await settle();
+      expect(document.querySelector('.toast')).toBeNull();
+      // Back in front, the next send is told.
+      await send([{ name: 'Bronze ring', qty: 1 }]);
+      expect(await toastSays('Your GM put Bronze ring in the party stash.')).toBeTruthy();
+    } finally {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    }
   });
 
   it('the GM’s Undo of a send raises none', async () => {

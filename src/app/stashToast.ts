@@ -52,7 +52,8 @@ export function useStashToast(db: Db, user: CurrentUser, campaignId: string, on:
       if (!current || !lines) return;
       const since = mark.current;
       mark.current = Math.max(since ?? 0, ...lines.map((e) => e.seq));
-      if (since === null || !navigator.onLine) return;
+      // Read while away (offline, or hidden with the line still open): noted, never told (sb4-1).
+      if (since === null || !navigator.onLine || document.visibilityState === 'hidden') return;
       const sends = stashSends(lines.filter((e) => e.seq > since)).filter((send) => !told.current.has(send.main.id));
       if (sends.length === 0) return;
       // Told even if a newer reload has begun meanwhile: the mark has moved past these sends.
