@@ -134,6 +134,14 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
       const coins = readCost(denominations, price);
       const [carriers, purse] = await Promise.all([loadCarriers(db, campaign.id), coins ? loadPurse(db, campaign.id, actorId) : null]);
       const buyer = carriers?.find((c) => c.actorId === actorId) ?? null;
+      // run() shows its own failures, so nothing here can be lost.
+      const undoPurchase = async () => {
+        if (playerOnly.blocked('undoPurchase')) return;
+        const undone = await run(undoBuy, { request });
+        if (!undone) return;
+        setSeen((s) => s.filter((id) => id !== request.id));
+        setVersion((v) => v + 1);
+      };
       return show(
         purchaseToast({
           who: buyer?.name ?? 'You',
@@ -146,28 +154,28 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
             buyer &&
             purse &&
             spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => setVersion((v) => v + 1) }),
-          onUndo: async () => {
-            if (playerOnly.blocked('undoPurchase')) return;
-            const undone = await run(undoBuy, { request });
-            if (!undone) return;
-            setSeen((s) => s.filter((id) => id !== request.id));
-            setVersion((v) => v + 1);
-          },
+          onUndo: () => void undoPurchase(),
         }),
       );
     }
     const words = request.kind === 'sell' ? (accept ? `Sold for ${price}` : 'Declined the offer') : accept ? `Bought for ${price}: it's in your pack` : 'Left it';
-    show({
-      text: words,
-      onUndo: async () => {
-        const eventId = await latestChange(db, campaign.id, replyRequest.name, user.id);
-        const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        else setSeen((s) => s.filter((id) => id !== request.id));
-        setVersion((v) => v + 1);
-      },
-    });
+    // runCommand never throws and each failure is shown, so the toast can let go of the promise.
+    const undoReply = async () => {
+      const eventId = await latestChange(db, campaign.id, replyRequest.name, user.id);
+      const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+      if (!undone) show({ text: 'Nothing to undo.', error: true });
+      else if (!undone.ok) show({ text: undone.message, error: true });
+      else setSeen((s) => s.filter((id) => id !== request.id));
+      setVersion((v) => v + 1);
+    };
+    show({ text: words, onUndo: () => void undoReply() });
+  }
+
+  /** Cancel on a waiting request: run() shows a failure, and the toast says it is cancelled otherwise. */
+  async function cancelRequest(request: Request) {
+    if (playerOnly.blocked('takeBackRequest', { request: request.id })) return;
+    const gone = await run(withdrawRequest, { request });
+    if (gone) show({ text: 'Cancelled your request' });
   }
 
   // Drawn whatever the cards (outside a host only: PlayerScreen draws it above the tabs): once bought, the answer card
@@ -203,11 +211,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
             <button
               type="button"
               className="button-secondary button-secondary--small"
-              onClick={async () => {
-                if (playerOnly.blocked('takeBackRequest', { request: request.id })) return;
-                const gone = await run(withdrawRequest, { request });
-                if (gone) show({ text: 'Cancelled your request' });
-              }}
+              onClick={() => void cancelRequest(request)}
             >
               Cancel
             </button>
@@ -242,6 +246,13 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
     );
   }
   const sent = entry && !changing;
+  // onEnter is the owner's own command run (run() or enterFor), which shows its failures.
+  async function enterRoll() {
+    if (!/^\d{1,3}$/.test(text.trim())) return setProblem('Type the number you rolled.');
+    setProblem(null);
+    const done = await onEnter({ roll: Number(text.trim()), on });
+    if (done) setChanging(false);
+  }
   return (
     <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
       <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>
@@ -273,12 +284,7 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
           <button
             type="button"
             className="button-secondary"
-            onClick={async () => {
-              if (!/^\d{1,3}$/.test(text.trim())) return setProblem('Type the number you rolled.');
-              setProblem(null);
-              const done = await onEnter({ roll: Number(text.trim()), on });
-              if (done) setChanging(false);
-            }}
+            onClick={() => void enterRoll()}
           >
             Enter roll
           </button>
@@ -385,13 +391,15 @@ export function GmRequestCard({
     setRolled(outcome);
     show({
       text: `${outcome === 'hit' ? 'Hit' : 'Miss'} recorded for ${secret.activity.name}`,
-      onUndo: async () => {
-        const undone = await undoLatest('check.record');
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        else setRolled(null);
-      },
+      onUndo: () => void undoRoll(),
     });
+  }
+
+  async function undoRoll() {
+    const undone = await undoLatest('check.record');
+    if (!undone) show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.ok) show({ text: undone.message, error: true });
+    else setRolled(null);
   }
 
   async function answer(given: Answer, words: string, then?: () => void, costText?: string) {
@@ -408,14 +416,31 @@ export function GmRequestCard({
     then?.();
     show({
       text: words,
-      onUndo: async () => {
-        const undone = await undoLatest(answerRequest.name);
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        else show({ text: `Put ${possessive(who)} request back` });
-        onChanged();
-      },
+      onUndo: () => void undoAnswer(),
     });
+    onChanged();
+  }
+
+  async function undoAnswer() {
+    const undone = await undoLatest(answerRequest.name);
+    if (!undone) show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.ok) show({ text: undone.message, error: true });
+    else show({ text: `Put ${possessive(who)} request back` });
+    onChanged();
+  }
+
+  /** The Undo of a buy answer: the answer, then the stock lines its flips wrote, newest first; the first refusal stops the rest and is said. */
+  async function undoBuyAnswer(wrote: string[]) {
+    const undone = await undoLatest(answerRequest.name);
+    let back: Awaited<ReturnType<typeof undoLatest>> = null;
+    for (const eventId of undone?.ok ? [...wrote].reverse() : []) {
+      back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
+      if (!back.ok) break;
+    }
+    if (!undone) show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.ok) show({ text: undone.message, error: true });
+    else if (back && !back.ok) show({ text: back.message, error: true });
+    else show({ text: `Put ${possessive(who)} request back` });
     onChanged();
   }
 
@@ -457,20 +482,7 @@ export function GmRequestCard({
     stockLines.current = [];
     show({
       text: result === 'notHere' ? `Not here: told ${who}` : `${who}: ${item}, ${price}`,
-      onUndo: async () => {
-        const undone = await undoLatest(answerRequest.name);
-        // Then the stock lines, newest first; the first refusal stops the rest and is said.
-        let back: Awaited<ReturnType<typeof undoLatest>> = null;
-        for (const eventId of undone?.ok ? [...wrote].reverse() : []) {
-          back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
-          if (!back.ok) break;
-        }
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        else if (back && !back.ok) show({ text: back.message, error: true });
-        else show({ text: `Put ${possessive(who)} request back` });
-        onChanged();
-      },
+      onUndo: () => void undoBuyAnswer(wrote),
     });
     onChanged();
     return true;
@@ -659,14 +671,12 @@ export function GmBasePickCard({
       return onChanged();
     }
     onChanged();
-    toast({
-      text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`,
-      onUndo: async () => {
-        const eventId = await latestChange(db, line.campaignId, 'inventory.setBaseArmour', user.id);
-        if (eventId) await runCommand(registry, db, user, undoChange, { campaignId: line.campaignId, eventId, authorUserId: user.id });
-        onChanged();
-      },
-    });
+    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick() });
+  }
+  async function undoPick() {
+    const eventId = await latestChange(db, line.campaignId, 'inventory.setBaseArmour', user.id);
+    if (eventId) await runCommand(registry, db, user, undoChange, { campaignId: line.campaignId, eventId, authorUserId: user.id });
+    onChanged();
   }
   return (
     <li className="pack__item request request--gm">

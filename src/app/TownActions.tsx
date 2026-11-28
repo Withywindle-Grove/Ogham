@@ -99,17 +99,17 @@ export function TownActions(props: TownActionsProps) {
       return false;
     }
     setOpen(null);
-    show({
-      text: 'Sent to the GM',
-      onUndo: async () => {
-        const eventId = await latestChange(db, campaign.id, sendRequest.name, user.id);
-        const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        setVersion((v) => v + 1);
-      },
-    });
+    show({ text: 'Sent to the GM', onUndo: () => void undoLatestOf(sendRequest.name) });
     return true;
+  }
+
+  /** The log's own Undo of this player's newest change of a command; runCommand never throws, and each failure is shown. */
+  async function undoLatestOf(command: string) {
+    const eventId = await latestChange(db, campaign.id, command, user.id);
+    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    if (!undone) show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.ok) show({ text: undone.message, error: true });
+    setVersion((v) => v + 1);
   }
 
   /**
@@ -134,14 +134,12 @@ export function TownActions(props: TownActionsProps) {
     setOpen(null);
     if (done.value.status !== 'waiting') return true;
     const request = done.value;
-    show({
-      text: 'Sent to the GM',
-      onUndo: async () => {
-        const gone = await runCommand(registry, db, user, withdrawRequest, { request });
-        if (!gone.ok) show({ text: gone.message, error: true });
-        setVersion((v) => v + 1);
-      },
-    });
+    const withdraw = async () => {
+      const gone = await runCommand(registry, db, user, withdrawRequest, { request });
+      if (!gone.ok) show({ text: gone.message, error: true });
+      setVersion((v) => v + 1);
+    };
+    show({ text: 'Sent to the GM', onUndo: () => void withdraw() });
     return true;
   }
 
@@ -151,16 +149,7 @@ export function TownActions(props: TownActionsProps) {
     setVersion((v) => v + 1);
     if (!done.ok) return show({ text: done.message, error: true });
     setOpen(null);
-    show({
-      text: `Staying at ${name}${rate ? `, ${rate}` : ''}`,
-      onUndo: async () => {
-        const eventId = await latestChange(db, campaign.id, chooseStay.name, user.id);
-        const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
-        setVersion((v) => v + 1);
-      },
-    });
+    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoLatestOf(chooseStay.name) });
   }
 
   return (
