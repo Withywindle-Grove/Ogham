@@ -40,13 +40,14 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **Say it when the step is ready, not before.** Give no list of the steps at the start of a loop.
 - **The step's work waits for his command.** Do not call the Skill tool for one of the five, and do not do its work by another route (by hand, through a worker, or with another skill). The tool does not refuse the call in every session, so this rule is the guard. If he does not type the command, remind him once and continue with work that does not depend on it.
 - **Before each sitting, one line**: what he will see and what he decides.
+- **The spec's parts, before sitting B** (sb4-8, retro 1 of loop 2): once the spec is committed, start a `scout` with the spec's list of every existing part, command, field and words it relies on. It returns each one with the file where it lives in the code, or "not found". Give the found list to a `designer` session to write into the spec beside each part; each part not found is a ⚑ for sitting B, brought to Francis there, so no builder stops before code on a part that does not exist. The `to-spec` skill is untouched.
 
 | When | You say |
 |---|---|
 | The mockup and the draft rulings are ready | "Sitting A is next. You will see the mockup and the rulings. You decide: approve the mockup, and rule on each ⚑." |
 | Sitting A is done; the rulings are pushed | "Sitting A is done and the rulings are pushed. Type /to-spec in this session." |
 | The spec file is committed | "The spec is written: `docs/specs/<name>.md`. Type /to-tickets in this session." |
-| The tickets are filed | "Sitting B is next. You will see the spec's plain-language part and the ticket list. You decide: does the spec say what you want, and is a ticket missing or too much?" |
+| The tickets are filed, and the scout's parts are in the spec | "Sitting B is next. You will see the spec's plain-language part, the ticket list and any part the scout did not find. You decide: does the spec say what you want, is a ticket missing or too much, and each ⚑ for a part not found?" |
 | Sitting B is done; the spec is merged to `main` | "Sitting B is done and the spec is on main. Type /implement-spec in this session." |
 | Every ticket of the spec is built and reviewed | "All tickets of <name> are reviewed. Type /retro in this session." |
 | The retro is written | "Sitting C is next. You will see each built screen beside its mockup, the review result and the retro findings. You decide: merge or not, and which retro findings to act on." |
@@ -72,6 +73,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.
 - **Merge on green** (the spec's pull request, after sitting C) under Francis's standing yes (`CLAUDE.md`, Branches and pull requests), and list the merges for him afterwards. Wait for him on: a pull request with a migration he has not pushed to the main project; a screen he has not seen; a draft.
 - Run `gh pr merge <n> --merge --repo Withywindle-Grove/Ogham` as a lone command.
+- **The build's rulings, at the spec's merge** (retro 6 of loop 2): within the hour of merging a spec's pull request, list every `09` line dated inside the loop (from sitting A to the merge) and hand the list to the design agent's `docs-sync`, so the spec, `05` and `06` catch up with what was ruled during the build (lc-3).
 - If `main` goes red, fix it before you merge anything else.
 
 ## Database
