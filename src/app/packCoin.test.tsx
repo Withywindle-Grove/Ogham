@@ -352,7 +352,8 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     // Coins into a hand, Delapouite's receive-money (Francis, 2026-11-18); the player's Give to… keeps the open hand.
     expect(give.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['receive-money'].d);
     await user.click(give);
-    expect(await screen.findByText('Your GM gave Wren 40 herons')).toBeTruthy();
+    // On the GM's own screen she reads "You" (#229, sb4-14).
+    expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(purseOf(wren)).toEqual({ heron: 70 });
     await waitFor(async () => expect((await coinRow()).textContent).toBe('70 herons'));

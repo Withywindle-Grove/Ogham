@@ -762,8 +762,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
 
   // The purse lines in the approved words (Francis, 2026-11-13; plan dec-6-purse, "Piece c's pictures and words";
   // pu-7): characters' names, never players'; no closing full stop, as written there.
+  // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
+  const gm = who === 'You' ? 'You' : 'Your GM';
   switch (main.type) {
-    // A find (K28; its command is K16b's): "Your GM gave <Name> <thing>, from <hoard> at <place>." or "Your GM put
+    // A find (K28; its command is K16b's; "You" on the GM's own log, dgc-8): "Your GM gave <Name> <thing>, from <hoard> at <place>." or "Your GM put
     // <thing> in the party stash, …"; "…, at <place>." where the piece names no hoard. Coin names its amount only for a
     // reader who reads the purse's change (its line is the receiver's player's and the GM's); everyone else reads "coin".
     case 'find.give': {
@@ -777,10 +779,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       if (person && made.length === 1 && !find.coin) {
         const qty = made[0]!.after!.qty;
         const what = typeof qty === 'number' && qty > 1 ? things[0]! : `the ${things[0]!}`;
-        const giver = who === 'You' ? 'You' : 'Your GM';
         return find.to === null
-          ? `${giver} put ${what} (${possessive(person)}) in the party stash.`
-          : `${giver} gave ${named(names.characters, find.to, 'a character')} ${what} (${possessive(person)}).`;
+          ? `${gm} put ${what} (${possessive(person)}) in the party stash.`
+          : `${gm} gave ${named(names.characters, find.to, 'a character')} ${what} (${possessive(person)}).`;
       }
       const money = purseLines.some((e) => coinChange(e).length > 0) ? coinAmount() : find.coin ? 'coin' : null;
       const list = [...things, ...(money ? [money] : [])].join(', ') || 'something';
@@ -789,7 +790,7 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       const place = find.placeId ? names.placeNames?.get(find.placeId) : undefined;
       const hoard = place && find.hoardId ? names.hoards?.get(find.hoardId) : undefined;
       const where = !place ? '' : hoard ? `, from ${hoard} at ${place}` : `, at ${place}`;
-      return find.to === null ? `Your GM put ${list} in the party stash${where}.` : `Your GM gave ${named(names.characters, find.to, 'a character')} ${list}${where}.`;
+      return find.to === null ? `${gm} put ${list} in the party stash${where}.` : `${gm} gave ${named(names.characters, find.to, 'a character')} ${list}${where}.`;
     }
     // A find undone (K16b, pk-12; the GM's own Undo, public.undo_find): "Your GM took back <thing>, <coin>." Coin names
     // its amount only for a reader of the purse's change, as above. Words not yet ruled (K16b's status file asks).
@@ -805,18 +806,18 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return `${capital(purseWhose(losing) ?? 'someone')} spent ${coinAmount()}${main.reason ? `: ${main.reason}` : ''}`;
     case 'purse.add': {
       const to = purseWhose(gaining);
-      return to === 'the stash' ? `Your GM put ${coinAmount()} in the stash` : `Your GM gave ${to ?? 'someone'} ${coinAmount()}`;
+      return to === 'the stash' ? `${gm} put ${coinAmount()} in the stash` : `${gm} gave ${to ?? 'someone'} ${coinAmount()}`;
     }
     case 'purse.remove':
       return `Your GM took ${coinAmount()} from ${purseWhose(losing) ?? 'someone'}`;
     // "<Name> took 10 herons from the stash"; from a Down or dead character, "<Name> took 10 herons from <Other>".
     // The GM's moves are never credited to a character (the lead, 2026-11-13): "Your GM moved 10 herons from Wren to
-    // Moss." and "Your GM gave Moss 10 herons from the stash."
+    // Moss." and "Your GM gave Moss 10 herons from the stash." (on her own screen "You gave …", sb4-14).
     case 'purse.take': {
       const taker = side(gaining, losing);
       const from = side(losing, gaining);
       if (main.actorUserId !== null && names.gms?.has(main.actorUserId)) {
-        return from === 'the stash' ? `Your GM gave ${taker} ${coinAmount()} from the stash.` : `Your GM moved ${coinAmount()} from ${from} to ${taker}.`;
+        return from === 'the stash' ? `${gm} gave ${taker} ${coinAmount()} from the stash.` : `Your GM moved ${coinAmount()} from ${from} to ${taker}.`;
       }
       return `${capital(taker)} took ${coinAmount()} from ${from}`;
     }
