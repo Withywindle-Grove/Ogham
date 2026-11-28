@@ -357,12 +357,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The eye on each section of the Knowledge sheet (P4, p4s-2): shared with this group. Reading ahead, it works on the
   // Knowledge of a place the party's Location sits in (its Area: ppf-2, the one thing written while reading ahead);
   // anywhere else read ahead, the page's pop-up and nothing written, as every other eye there (B2).
-  const partyIn = (at: Pick<PackPlace, 'packId' | 'entryId'> | null) => !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, at));
-  const readingHolder = !!reading && partyIn(reading);
+  const readingHolder = !!reading && !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, reading));
   // sf-13 (spec scene-pack, piece C): a Location's Area's knowledge under its own, and how far a share reaches (sf-21).
-  // Read ahead, an Area section's eye works where the party stands in that Area (ppf-2), as the Area's own sheet does.
+  // Read ahead, every eye on the sheet keeps B2's pop-up but on the party's own Area's sheet (ppf-2), its Area part too.
   const { area: knowledgeArea, reach } = knowledgeParts(NO_FACTS, placeChain);
-  const knowledgeBlocked = (from: 'own' | 'area') => !!reading && !(from === 'area' ? !!knowledgeArea && !!chainOf && partyIn({ packId: chainOf.packId, entryId: knowledgeArea.entryId }) : readingHolder);
+  const knowledgeBlocked = () => !!reading && !readingHolder;
   const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, area: knowledgeArea, reach, turns, open: knowledgeOpen, blocked: knowledgeBlocked, explain: notHere });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);

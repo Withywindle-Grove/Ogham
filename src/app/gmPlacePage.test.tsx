@@ -1116,7 +1116,8 @@ describe('the trail and reading ahead (B2)', () => {
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id, k.section_at])).toEqual([[1, 'drowned-cove', 0]]);
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
-    await user.click(within(sheet).getByRole('switch', { name: 'Share with the players: What the cove knows' }));
+    // The sheet reads the shares again after the Undo; the eye is shut once it has.
+    await user.click(await within(sheet).findByRole('switch', { name: 'Share with the players: What the cove knows' }));
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1));
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
     // From another Location of the Cove, the same section reads as shared, folded, under the Area's name.
@@ -1129,9 +1130,9 @@ describe('the trail and reading ahead (B2)', () => {
     expect(within(sheet).queryAllByRole('switch')).toEqual([]);
   });
 
-  // Purpose (ppf-2 with sf-13): reading ahead a Location of the party's own Area, the eye on the Area's section works,
-  // as on the Area's own sheet: it shares under the Area and opens no pop-up.
-  it("reading ahead a Location of the party's Area, the Area's section's eye shares it", async () => {
+  // Purpose (ppf-2 and B2, as ruled: only the party's own Area's sheet writes while reading ahead): reading ahead another
+  // Location, the eye on its Area's section explains in the pop-up and shares nothing, as every eye on that sheet.
+  it("reading ahead another Location, the eye on its Area's section explains and shares nothing", async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
@@ -1141,9 +1142,8 @@ describe('the trail and reading ahead (B2)', () => {
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     await user.click(await within(sheet).findByText('What the cove knows'));
     await user.click(within(sheet).getByRole('switch', { name: 'Share with the players: What the cove knows' }));
-    expect(await within(sheet).findByText('1 of 2 sections shared.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull();
-    expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id])).toEqual([[1, 'drowned-cove']]);
+    expect(await screen.findByRole('dialog', { name: "The party isn't here" })).toBeTruthy();
+    expect(world.tables.knowledge_shares).toEqual([]);
   });
 
   // Purpose (the local review of #1044, finding 1): while reading ahead the "Checks here" switch writes nothing either:
