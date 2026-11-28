@@ -66,19 +66,18 @@ export async function layoutProblems(page: Page): Promise<string[]> {
 
 /** Serious or critical accessibility problems axe finds on the page, in short words. */
 /** `within` limits the check to one part (an open pop-up, whose dimmed page behind it isn't being read). */
-/** Axe reads colours as they are at that instant, so it first waits until every fade and slide has ended (a button
- *  whose text turns dark at once while its background fades from the accent would read as dark on dark). An animation
- *  that loops for ever never ends, so it is not waited for. The wait covers the whole page, even when `within` limits
+/** Axe reads colours as they are at that instant, so it first waits until every CSS transition has ended (a button
+ *  whose text turns dark at once while its background fades from the accent would read as dark on dark). Only
+ *  transitions are waited for, not CSS animations (keyframes): an animation is a designed running thing, such as the
+ *  toast's 6 s drain bar, a skeleton pulse or a spinner, and waiting for it would fail every page that shows one,
+ *  while it does not move the colours of the text axe reads. The wait covers the whole page, even when `within` limits
  *  axe to one part: that is the safer default (a fade anywhere can move the colours under the part being read), and
  *  a long finite fade behind a pop-up is a fault worth knowing about. After two seconds it fails loudly, naming each
- *  animation still running (its name or property, its element and its length). */
+ *  transition still running (its property, its element and its length). */
 export async function accessibilityProblems(page: Page, within?: string): Promise<string[]> {
   try {
     await page.waitForFunction(
-      () =>
-        document
-          .getAnimations()
-          .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+      () => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'),
       undefined,
       { timeout: 2000 },
     );
@@ -87,12 +86,11 @@ export async function accessibilityProblems(page: Page, within?: string): Promis
       .evaluate(() =>
         document
           .getAnimations()
-          .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+          .filter((a): a is CSSTransition => a instanceof CSSTransition && a.playState === 'running')
           .map((a) => {
-            const name = (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'unnamed';
             const target = (a.effect as KeyframeEffect | null)?.target;
             const duration = a.effect?.getComputedTiming().duration;
-            return `${name} on <${target?.tagName.toLowerCase() ?? '?'}>, ${duration} ms`;
+            return `${a.transitionProperty} on <${target?.tagName.toLowerCase() ?? '?'}>, ${duration} ms`;
           }),
       )
       .catch(() => [] as string[]);
