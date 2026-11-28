@@ -32,7 +32,8 @@
 //               `none` nothing yet; with &coin=1 (K21b), `coin` 240 herons alone (FD4),
 //               `cap` 3 crowns and 999,999,969 herons in one send, her herons at their cap (FD4b B), `hoard` 240
 //               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b). The page then offers
-//               `window.__findArrives(name)` and
+//               `window.__findArrives(name)`, `window.__stashArrives(name, qty)` (K18e: the GM's send to the party
+//               stash, told by a toast) and
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
 //               &longName=1 (K18c, page 51's 51-1): Wren's name made long, the card above it on a phone's Player tab
 //   ?placeCard=1 the players' place card (P4): the Location's card and the Area's in the page's two columns; `bare` the
@@ -571,9 +572,15 @@ if (findsFlag) {
       containerLineId: 'line-sack',
     });
   }
-  const w = window as unknown as { __findArrives: (name: string) => Promise<void>; __gmUndoesFind: () => Promise<string> };
+  const w = window as unknown as { __findArrives: (name: string) => Promise<void>; __stashArrives: (name: string, qty: number) => Promise<void>; __gmUndoesFind: () => Promise<string> };
   w.__findArrives = async (name) => {
     await give(name);
+    asPage();
+  };
+  // K18e: the GM's send to the party stash while the page is open (FD2, FD2b), told to the player by a toast.
+  w.__stashArrives = async (name, qty) => {
+    world.signInAs(gm);
+    await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: null, placeId: 'place-drowned-shrine', things: [{ name, qty }], coins: {}, rows: [] });
     asPage();
   };
   w.__gmUndoesFind = async () => {
