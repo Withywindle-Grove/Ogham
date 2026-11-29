@@ -26,6 +26,9 @@
 //      the tap opens the entry and does not fold Details. A name with no entry is plain words.
 //  16. With nothing written and nothing chosen, the Player tab draws no Details part at all; the Kindred line alone
 //      keeps it.
+//  17. An entry's name is the quiet link inside its sentence (plf-10; page 53, frame 53-3 B): not the full sheet's
+//      boxed value; it is reached with Tab and opened with Enter or Space as a button is; a name with no entry is
+//      no tap at all.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -357,6 +360,48 @@ describe("Details as frame P3 draws it (pib-3)", () => {
     );
     expect(open).toHaveBeenCalledOnce();
     expect(heading().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("draws an entry’s name as the quiet link in its sentence, not the boxed value, opened by keyboard too (plf-10)", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    render(
+      <PlayerDetails
+        part={{
+          ...p3,
+          who: [
+            {
+              key: "kindred",
+              label: "Kindred",
+              value: "Hornkin",
+              entry: entry("Hornkin", "Hill-folk who settle a quarrel head first.", open),
+            },
+            { key: "alignment", label: "Alignment", value: "Lawful" },
+          ],
+        }}
+      />,
+    );
+    await openIt(user);
+    const name = screen.getByRole("button", { name: "Hornkin: open its entry" });
+    // The quiet link's look, not the full sheet's boxed value.
+    expect(name.classList.contains("tap-value")).toBe(false);
+    expect(name.classList.contains("button-quiet")).toBe(true);
+    // Its words sit in the line's own sentence.
+    expect(name.closest(".book-line")?.textContent).toBe(
+      "Kindred Hornkin. Hill-folk who settle a quarrel head first.",
+    );
+    // Reached with Tab, opened with Enter and with Space.
+    name.focus();
+    expect(document.activeElement).toBe(name);
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(heading().getAttribute("aria-expanded")).toBe("true");
+    // A name with no entry is plain words: no tap of any kind on the Alignment line.
+    const alignment = [...document.querySelectorAll(".player-details .book-line")].find(
+      (l) => l.textContent === "Alignment Lawful",
+    )!;
+    expect(alignment.querySelector("button, [role='button'], [tabindex]")).toBeNull();
   });
 
   it("draws no Details part with nothing at all; the Kindred line alone keeps it", async () => {

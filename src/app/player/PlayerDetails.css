@@ -63,6 +63,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Frame 53-3 B (plf-10): an entry's name is the quiet link inside its line (`.button-quiet--inline`), its tap at least
+   44 px high around the words. Each line holds its words with room above and below for that tap (a one-line line is
+   then more than a tap high, as the frame's lines are), and with the lines' own 4 px between them a name's tap stays
+   8 px clear of the next line's, and of the heading row above. */
+.player-details > .book-line {
+  padding-block: calc((var(--tap) - 1lh) / 2 + var(--space-1));
+}
+
 .player-details > :last-child {
   margin-block-end: 0;
 }

@@ -1,6 +1,5 @@
-import { useId, type ReactNode } from "react";
+import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../ui/icons.tsx";
-import { TapValue } from "../../ui/parts.tsx";
 import type { DetailEntry, DetailRow, SheetDetails } from "../CharacterSheet.tsx";
 import { DetailsLedger } from "../SheetParts.tsx";
 import { useDetailsOpen } from "./detailsOpen.ts";
@@ -54,15 +53,27 @@ export function detailsItems(
   ];
 }
 
-/** "Hornkin. Hill-folk who…": the entry's name as its tap, then its own short line (P3). */
+/**
+ * "Hornkin. Hill-folk who…": the entry's name as its tap, then its own short line (P3). The name is the quiet link
+ * inside its sentence (plf-10; page 53, frame 53-3 B): underlined accent text, `.button-quiet--inline`, flowing with the
+ * line so a long name wraps underlined on each line. Not a <button>: a browser lays a button out as one box, which
+ * cannot wrap with the words around it. So it is a span with the button's role, reached with Tab, opened by a tap,
+ * Enter or Space, and drawn with the app's own focus ring (finding 6).
+ */
 function EntryWords({ entry }: { entry: DetailEntry }) {
   const line = entry.line.trim();
   const stop = /[.!?]$/.test(entry.name.trim()) ? " " : ". ";
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    entry.open();
+  };
   return (
     <>
-      <TapValue label={`${entry.name}: open its entry`} onTap={entry.open}>
+      <span role="button" tabIndex={0} aria-label={`${entry.name}: open its entry`} onClick={entry.open} onKeyDown={onKey}
+        className="button-quiet button-quiet--inline">
         {entry.name}
-      </TapValue>
+      </span>
       {entry.rolled ? `, ${entry.rolled}` : ""}
       {line ? `${stop}${line}` : ""}
     </>
