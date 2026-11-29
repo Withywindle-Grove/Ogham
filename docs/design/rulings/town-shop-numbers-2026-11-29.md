@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: December first play (loop 5b: map numbers on the places in town, from loop 5a's sitting C, C9)
-absorbed-into: docs/04-data-model.md (Place, Pack shop), docs/07-content-packs.md (`key`; §6 `shops`), docs/specs/town-ask-buy.md (the quoted words, tsn-2), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-town-shop-numbers.md`)
+absorbed-into: docs/04-data-model.md (Place, Pack shop), docs/07-content-packs.md (`key`; §6 `shops`), docs/specs/town-ask-buy.md (the quoted words, tsn-2), docs/09-decisions-log.md (2026-11-29); docs/specs/town-rest.md (pieces A, C and D; the build is pending)
 supersedes: the words "At 3 The Reed Market." in sb5-7 (`town-ask-buy-b-2026-11-28.md`) and in `docs/specs/town-ask-buy.md`, which read "At 3. The Reed Market." from tsn-2. Nothing else: p2p-3, pf-8, sh-1 and tn-3 stand
 ---
 
