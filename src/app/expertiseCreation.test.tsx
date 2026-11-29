@@ -164,7 +164,8 @@ describe('the sheet (ex-6, X6)', () => {
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
     const entry = (kind: string, data: Record<string, unknown>) =>
       world.tables.library_entries.push({ id: `entry-${kind}-${String(data.id)}`, pack_id: 'pack-fen', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
-    for (const r of pack.rulesSets!) entry('rulesSet', r);
+    // Hark without its `fill.best` link, so Keen ear keeps its own row (plf-1 folds it into Hark's otherwise).
+    for (const r of pack.rulesSets!) entry('rulesSet', { ...r, skills: (r.skills as Record<string, unknown>[]).map((s) => ({ ...s, fill: {} })) });
     for (const r of pack.races!) entry('race', r);
     for (const c of pack.classes!) entry('class', c.id === 'mire-stalker' ? { ...c, skills: { names: { EAR: 'Keen ear', WL: 'Work locks' }, die: 'd6', byLevel: [{ level: 1, EAR: 2, WL: 1 }], points: { atStart: 2, perLevel: 1, base: 1, best: 4, name: 'Expertise' } } } : c);
     for (const h of pack.hooks!) entry('hook', h);

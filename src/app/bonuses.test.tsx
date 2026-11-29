@@ -170,16 +170,16 @@ describe('save bonuses beside the saves (cs-7, as bq-8)', () => {
 });
 
 describe('the traits (cs-7)', () => {
-  // Purpose: every kindred trait, then every class trait, in the pack's order; one whose option is off is left out.
-  it('lists the kindred’s and the class’s traits, without one whose option is off', () => {
-    const off = traitsOf(thistleKin, hedgeAbbot, (t) => !t.option);
-    expect(off.map((t) => `${t.from}:${t.name}`)).toEqual(['kindred:Burr coat', 'kindred:Prickly', 'class:Armour of thorns', 'class:Vigil']);
-    expect(traitsOf(thistleKin, hedgeAbbot, () => true)).toHaveLength(5);
+  // Purpose: every kindred trait, then every class trait, in the pack's order (one whose option is off is gone before,
+  // when the campaign's setting is read: abilityOption.test.tsx, plf-11).
+  it('lists the kindred’s and the class’s traits in the pack’s order', () => {
+    expect(traitsOf(thistleKin, hedgeAbbot)).toHaveLength(5);
+    expect(traitsOf(thistleKin, hedgeAbbot).filter((t) => !t.fromOption).map((t) => `${t.from}:${t.name}`)).toEqual(['kindred:Burr coat', 'kindred:Prickly', 'class:Armour of thorns', 'class:Vigil']);
   });
 
   // Purpose: a trait's entry says what it does, whose it is, when it starts and whether it's a drawback.
   it('opens an entry with its source, its level and its kind', () => {
-    const [, prickly, , vigil] = traitsOf(thistleKin, hedgeAbbot, () => true);
+    const [, prickly, , vigil] = traitsOf(thistleKin, hedgeAbbot);
     expect(traitEntry(prickly!, 'Burr rules')).toEqual({
       key: 'trait:kindred:1',
       name: 'Prickly',

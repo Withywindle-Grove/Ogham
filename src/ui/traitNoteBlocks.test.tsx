@@ -59,7 +59,7 @@ describe('a trait note read (C9a)', () => {
 describe('the traits and their entry (C9a)', () => {
   // Purpose: a trait whose note is in blocks carries its words as `note` and its blocks for its entry.
   it('keeps a note in blocks for its entry, its words for the rest', () => {
-    const [trait] = traitsOf(null, warden(bannerNote()), () => true);
+    const [trait] = traitsOf(null, warden(bannerNote()));
     expect(trait!.note).toMatch(/^A warden of the first two levels/);
     expect(trait!.noteBlocks?.blocks).toHaveLength(4);
     expect(traitEntry(trait!).lead).toEqual(trait!.noteBlocks);
@@ -67,14 +67,14 @@ describe('the traits and their entry (C9a)', () => {
 
   // Purpose: a trait whose note is plain words is as before: no blocks, its entry's lead the words.
   it('leaves a plain note as it was', () => {
-    const [trait] = traitsOf(null, warden('Marches under a banner.'), () => true);
+    const [trait] = traitsOf(null, warden('Marches under a banner.'));
     expect(trait).not.toHaveProperty('noteBlocks');
     expect(traitEntry(trait!).lead).toBe('Marches under a banner.');
   });
 
   // Purpose: a note in blocks the reader can't use falls back to the trait's `notes`, then its blurb, as a missing note did.
   it('falls back as a missing note does', () => {
-    const [trait] = traitsOf(null, warden({ blocks: [{ p: ' ' }] }, { blurb: 'Carries a banner.' }), () => true);
+    const [trait] = traitsOf(null, warden({ blocks: [{ p: ' ' }] }, { blurb: 'Carries a banner.' }));
     expect(trait!.note).toBe('Carries a banner.');
     expect(trait).not.toHaveProperty('noteBlocks');
   });
@@ -84,7 +84,7 @@ describe('a note in blocks with no words (review of #1076)', () => {
   // Purpose: a note whose only block is a table named by its id has no words: the trait keeps no blocks, so its entry
   // falls back with its rows instead of drawing nothing.
   it('keeps no blocks and falls back', () => {
-    const [trait] = traitsOf(null, warden({ blocks: [{ tableRef: 'banner-colours' }] }, { blurb: 'Carries a banner.' }), () => true);
+    const [trait] = traitsOf(null, warden({ blocks: [{ tableRef: 'banner-colours' }] }, { blurb: 'Carries a banner.' }));
     expect(trait!.note).toBe('Carries a banner.');
     expect(trait).not.toHaveProperty('noteBlocks');
     expect(traitEntry(trait!).lead).toBe('Carries a banner.');
@@ -134,7 +134,7 @@ describe('elsewhere a note in blocks reads as words', () => {
 });
 
 describe("the trait's entry sets a note in blocks block by block (C9)", () => {
-  const entryOf = (note: unknown) => traitEntry(traitsOf(null, warden(note), () => true)[0]!, 'Reed rules');
+  const entryOf = (note: unknown) => traitEntry(traitsOf(null, warden(note))[0]!, 'Reed rules');
 
   // Purpose: in the book format (the Player tab's and the sheet's entries, creation's), each block is its own line:
   // the paragraph, each bold lead-in starting its own paragraph, the list's items; then the labelled lines.

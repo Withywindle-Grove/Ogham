@@ -1,7 +1,7 @@
 // The Player screen's figures (ruled 2026-10-26: the glance screen for play): the fields that read as AC and the
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
-import { conSaveBonus, saveKeyOf, type Filled } from '../library/fills.ts';
+import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
 import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
@@ -539,7 +539,18 @@ export interface Skill {
    * class-wide line (`skills.note`), never one skill's text.
    */
   text?: string;
+  /**
+   * The class's own skills this everyone's skill stands for (plf-1, ga-4): named in its `fill.best`, at this level, and
+   * comparable, so they have no row of their own. Kept for what reads a character's skills beyond the list (an
+   * activity's skill; `everySkill`) and for their Expertise line in this row's pop-up (pfb-4). Absent when none.
+   */
+  hides?: Skill[];
+  /** The class skill whose chance is the one used (plf-3, plf-12): its name and chance in the class's own style (pfb-1). */
+  fromClass?: { name: string; shown: string };
 }
+
+/** The skills with those the list folds into another's row (`Skill.hides`): what an activity reads of a character. */
+export const everySkill = (skills: readonly Skill[]): Skill[] => skills.flatMap((s) => [s, ...(s.hides ?? [])]);
 
 export { skillOdds };
 
@@ -548,13 +559,17 @@ export { skillOdds };
  * by its names) and then **the class's own** (the rest, in the order the class names them). Each in the pack's
  * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `notes` what the race
  * says beside each; `byRace` when the race's number is the one that counts.
+ * One row for two skills that are one (plf-1 to plf-3): a class skill an everyone's skill names in `fill.best`
+ * (`refs.bests`, fills.ts skillBests) has no row while its value is comparable; the everyone's row carries it in
+ * `hides`, is a GM roll when either is, and says `fromClass` when the class's chance is the one used. Otherwise both
+ * rows show (plf-2). Every screen reads this list, so none filters a row by itself.
  */
 export function skillsOf(
   filled: Filled,
   klass: Record<string, unknown> | null,
   notes: Readonly<Record<string, string>> = {},
   rulesSets: readonly Record<string, unknown>[] = [],
-  refs: { race?: Record<string, unknown> | null; raceRef?: string | null } = {},
+  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>> } = {},
 ): Skill[] {
   const skills = klass && isRecord(klass.skills) ? klass.skills : {};
   const names = isRecord(skills.names) ? skills.names : {};
@@ -591,7 +606,20 @@ export function skillsOf(
       ...(words ? { text: words } : {}),
     };
   };
-  return [...[...ofEveryone.keys()].filter((c) => codes.includes(c)).map((c) => one(c, 'everyone')), ...classOrder.map((c) => one(c, 'class'))];
+  const everyoneCodes = [...ofEveryone.keys()].filter((c) => codes.includes(c));
+  // The class skills an everyone's skill stands for (plf-1): at this level, and comparable (plf-2).
+  const bests = refs.bests ?? {};
+  const keptBy = new Map<string, string>();
+  for (const id of everyoneCodes)
+    for (const c of bests[id]?.classSkills ?? []) if (c.onScale !== null && classOrder.includes(c.code) && !keptBy.has(c.code)) keptBy.set(c.code, id);
+  const kept = (id: string): Skill => {
+    const own = one(id, 'everyone');
+    const hides = classOrder.filter((c) => keptBy.get(c) === id).map((c) => one(c, 'class'));
+    if (hides.length === 0) return own;
+    const from = hides.find((h) => h.code === bests[id]?.classCounted);
+    return { ...own, gmRolls: own.gmRolls || hides.some((h) => h.gmRolls), hides, ...(from ? { fromClass: { name: from.name, shown: from.shown } } : {}) };
+  };
+  return [...everyoneCodes.map(kept), ...classOrder.filter((c) => !keptBy.has(c)).map((c) => one(c, 'class'))];
 }
 
 /**

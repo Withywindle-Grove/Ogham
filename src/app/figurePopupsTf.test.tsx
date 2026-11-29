@@ -104,6 +104,10 @@ describe("a skill's pop-up starts with its one line (C12, tfs-1)", () => {
   it("a stalker's Keen ear, rolled low (\"1-2\"), keeps today's top line and still says the GM rolls it", async () => {
     // Purpose: a skill rolled another way is not given an invented line (⚑ 13); the GM's secret roll is kept.
     fenWorld('mire-stalker');
+    // Hark without its `fill.best` link, so Keen ear keeps its own row (plf-1 folds it into Hark's otherwise).
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    const ruleData = rules.data as { skills: Record<string, unknown>[] };
+    rules.data = { ...ruleData, skills: ruleData.skills.map((s) => ({ ...s, fill: {} })) };
     const user = await openSheet();
     await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: /^Keen ear/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Keen ear' });

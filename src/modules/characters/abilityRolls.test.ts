@@ -65,7 +65,7 @@ describe("a class's and a kindred's abilities keep their roll (plf-5)", () => {
   // Purpose: the sheet's traits carry a good roll with the ability, on the kindred's and the class's alike; one
   // without a roll, and one whose roll can't be read, carry none (never a guess).
   it('the traits carry a good roll and drop a bad one', () => {
-    const traits = traitsOf(marshBorn, warden, () => true);
+    const traits = traitsOf(marshBorn, warden);
     const rolls = Object.fromEntries(traits.map((t) => [t.name, t.roll ?? null]));
     expect(rolls).toEqual({
       'Water sense': { die: 'd6', target: 2 },
@@ -81,7 +81,7 @@ describe("a class's and a kindred's abilities keep their roll (plf-5)", () => {
 
   // Purpose: the traits' chips (the full sheet's rows) hand the roll on with the trait, the one not gained yet too.
   it("the chips hand the trait's roll on", () => {
-    const chips = traitGroups(traitsOf(marshBorn, warden, () => true), { level: 1, race: marshBorn, klass: warden, raceTitle: 'Kindred', classTitle: 'Class' }).flatMap((g) => g.chips);
+    const chips = traitGroups(traitsOf(marshBorn, warden), { level: 1, race: marshBorn, klass: warden, raceTitle: 'Kindred', classTitle: 'Class' }).flatMap((g) => g.chips);
     const ward = chips.find((c) => c.name === 'Ward of light')!;
     expect(ward.laterLevel).toBe(3);
     expect(ward.trait.roll).toEqual({ die: 'd6', target: 3 });

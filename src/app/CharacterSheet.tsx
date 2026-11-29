@@ -193,10 +193,8 @@ import { useWornGear } from "./EquipWarning.tsx";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
-  entryOptionSpec,
   fieldsInPlay,
   fieldsOffFor,
-  optionSpecOn,
 } from "../modules/library/optionGate.ts";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -1102,6 +1100,11 @@ function SheetView({
     const { base, best } = baseAndBest(expertise);
     return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}` };
   };
+  // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
+  const expertiseOf = (skill: Skill) =>
+    skillExpertise(skill.code) ??
+    (skill.hides ?? []).map((h) => skillExpertise(h.code)).find((line) => line !== null) ??
+    null;
   const rulesSets = setting?.rulesSets ?? [];
   const scores = setting
     ? scoresOf(setting, character.fields, character.creation)
@@ -1291,7 +1294,7 @@ function SheetView({
     figures.klass,
     figures.notes,
     rulesSets,
-    { race: figures.race, raceRef: character.raceRef },
+    { race: figures.race, raceRef: character.raceRef, bests: figures.bests },
   );
   const raceWord = stepTitle(rulesSets, "race", STEP_TITLES.race).toLowerCase();
   // A figure field shows its breakdown (its `fill`); a number written on the sheet by hand says so first.
@@ -1348,7 +1351,7 @@ function SheetView({
       tapValue
     );
   };
-  // Every kindred and class trait, each opening its entry (cs-7); a trait whose option is off is left out (optionGate.ts).
+  // Every kindred and class trait, each opening its entry (cs-7); one whose option is off is already gone (plf-11).
   const choices = setting ? campaignChoices(setting) : {};
   const packOf = (kind: string, ref: string | null) => {
     const found = setting?.all.find(
@@ -1356,11 +1359,7 @@ function SheetView({
     );
     return found && entryCtx ? entryCtx.packName(found.packId) : "";
   };
-  const traits = traitsOf(
-    figures.race,
-    figures.klass,
-    (t) => !entryOptionSpec(t) || optionSpecOn(entryOptionSpec(t), choices),
-  );
+  const traits = traitsOf(figures.race, figures.klass);
   const traitEntryOf = (key: string) => {
     const t = traits.find((x) => x.key === key);
     return t
@@ -2624,8 +2623,8 @@ function SheetView({
           skill={openSkill}
           roll={skillRollOf(openSkill.code, explaining, rulesSets)}
           source={classSource}
-          expertise={skillExpertise(openSkill.code)}
-          {...(onMovePoints && skillExpertise(openSkill.code)
+          expertise={expertiseOf(openSkill)}
+          {...(onMovePoints && expertiseOf(openSkill)
             ? {
                 onMovePoints: () => {
                   setOpenSkill(null);

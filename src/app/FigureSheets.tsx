@@ -87,8 +87,10 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
  * A skill's breakdown sheet (tfs-1, 2026-11-19): one top line on what succeeds and what to roll ("Succeeds on a 5+,",
  * the die's glyph, "roll 1d6"; a skill rolled another way keeps today's words, ⚑ 13), whether the GM rolls it, then
  * what the skill does in the pack's words (R3-13: the rules set skill's `notes`, else the class's `skills.notes` entry;
- * play.ts skillsOf), and the source. Nothing on where its number comes from. Only when the pack says nothing, the
- * ending asks the GM. No figure beside the title: the top line is its figure.
+ * play.ts skillsOf), and the source. Nothing on where its number comes from, but one labelled line when a class skill
+ * folded into this row is the chance used (plf-3, plf-12; frame 53-4): "From your class" and "Keen ear, 3-in-6.",
+ * before the Expertise line. Only when the pack says nothing, the ending asks the GM. No figure beside the title: the
+ * top line is its figure.
  */
 export function SkillSheet({
   skill,
@@ -127,6 +129,11 @@ export function SkillSheet({
       }
       onClose={onClose}
     >
+      {skill.fromClass && (
+        <p className="book-line skill-sheet__from-class">
+          <span className="book-label">From your class</span> {skill.fromClass.name}, {skill.fromClass.shown}.
+        </p>
+      )}
       {expertise && (
         <p className="book-line skill-sheet__expertise">
           <span className="book-label">{expertise.label}</span> {expertise.words}
