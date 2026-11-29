@@ -74,10 +74,11 @@ export async function addTypedToHomebrew(db: Db, user: CurrentUser, setting: Cam
 
 /**
  * The homebrew copy of a trait list with a typed entry added: it wins over the pack's in the stack, so it is the whole
- * list. Null when the list isn't in the setting any more.
+ * list, built from the list in full, its powers an option hides kept (`traitListsInFull`; hard rule 4). Null when the
+ * list isn't in the setting any more.
  */
 export function traitListCopy(setting: CampaignSetting, entry: { listId: string; name: string; note: string }): Record<string, unknown> | null {
-  const raw = setting.all.find((e) => e.kind === 'traitList' && e.packEntryId === entry.listId);
+  const raw = (setting.traitListsInFull ?? setting.all).find((e) => e.kind === 'traitList' && e.packEntryId === entry.listId);
   const list = traitListsOf(setting.all).find((l) => l.id === entry.listId);
   return raw && list ? withTraitEntry(list, raw.data, entry.name, entry.note) : null;
 }

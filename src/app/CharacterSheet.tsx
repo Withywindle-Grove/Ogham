@@ -160,7 +160,7 @@ import { SaveTiles, SkillSheet } from "./FigureSheets.tsx";
 import { savesLine, scoresLine, skillsLine } from "../modules/library/rolls.ts";
 import { targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
-import { AbilityRollWords, rollRowValue, rollSaid } from "../ui/AbilityRoll.tsx";
+import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue, rollSaid } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
@@ -2600,6 +2600,7 @@ function SheetView({
                   {
                     label: "Roll",
                     content: <AbilityRollWords roll={entry.roll} />,
+                    lineClass: ABILITY_ROLL_LINE,
                   },
                   ...entry.headings,
                 ]

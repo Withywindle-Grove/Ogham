@@ -139,7 +139,7 @@ describe('an ability gated by its option, as the campaign reads it (plf-11)', ()
 describe('a typed trait added to homebrew while a power is hidden (plf-11; hard rule 4)', () => {
   // Purpose: with the rule on, so the trait list's "Heron lamp" is hidden, the GM adds a player's typed trait to that
   // list's homebrew copy; with the rule turned off again, the power is back on the list, beside the typed trait.
-  it.fails('keeps the hidden power in the homebrew copy of its list', () => {
+  it('keeps the hidden power in the homebrew copy of its list', () => {
     const read = readPackJson(JSON.stringify(lampPack()));
     if (!read.ok) throw new Error(read.message);
     const entries = read.pack.entries.map((e) => ({ ...e, packId: 'fen' }));

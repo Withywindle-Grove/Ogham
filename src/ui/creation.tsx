@@ -745,6 +745,8 @@ export interface EntrySection {
   chips?: { id: string; name: string }[];
   /** A part as the line's value, after its words (an ability's Roll line: the figure and how to read the die, plf-9). */
   content?: ReactNode;
+  /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
+  lineClass?: string;
 }
 
 /** An entry's lead: its one line in words, or a trait's note in pf-18's blocks (tfb-5). */
@@ -785,7 +787,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
             </p>
           )}
           {h.content && (
-            <div className="book-line book-line--part">
+            <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
               <span className="book-label">{h.label}</span>
               {h.text}
               {h.content}
