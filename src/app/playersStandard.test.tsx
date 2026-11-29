@@ -476,6 +476,10 @@ describe("the skill sheet shows the pack's words on the skill (R3-13, G-210)", (
     data.skills.notes = notes;
     Object.assign(data.skills, extra);
     row.data = data;
+    // Hark without its `fill.best` link, so Keen ear keeps its own row (plf-1 folds it into Hark's otherwise).
+    const rules = world.tables.library_entries.find((e) => e.kind === "rulesSet")!;
+    const ruleData = rules.data as { skills: Record<string, unknown>[] };
+    rules.data = { ...ruleData, skills: ruleData.skills.map((s) => ({ ...s, fill: {} })) };
   }
 
   async function openSkill(user: User, name: RegExp, title: string) {

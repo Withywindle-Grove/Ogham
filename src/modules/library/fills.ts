@@ -5,7 +5,7 @@
 // the rest show in "From your setting". Creation runs the level-up fills from level 0 to the starting level, plus
 // the ability fills. A hook whose test can't run is skipped, never guessed. Pure.
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
-import { bestSkill, onScale, successChance } from './skillChance.ts';
+import { bestSkill, compareChance, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
 
 export type Filled = Record<string, Value>;
@@ -234,6 +234,11 @@ export interface BestFill {
   counted: string;
   /** Each class skill the fill names that the class has: its value as the class gives it, and on the skill's scale (null: not comparable). */
   classSkills: { code: string; name: string; value: Value; onScale: number | null }[];
+  /**
+   * The class skill whose chance is the one used, beating the general chance (plf-3, plf-12: the pop-up's "From your
+   * class" line); null when the general chance counts, and on a tie, whichever the pack lists first.
+   */
+  classCounted: string | null;
 }
 
 /**
@@ -270,8 +275,49 @@ export function bestFill(
     classSkills.push({ code, name: typeof name === 'string' && name.trim() ? name.trim() : code, value, onScale: shown });
     if (shown !== null) options.push({ counted: code, value: shown });
   }
-  const counted = bestSkill(options, (o) => successChance(o.value, scale));
-  return counted ? { value: counted.value, counted: counted.counted, classSkills } : null;
+  const chanceOf = (o: { value: number }) => successChance(o.value, scale);
+  const counted = bestSkill(options, chanceOf);
+  if (!counted) return null;
+  const won = chanceOf(counted);
+  const tied = options.some((o) => {
+    const chance = o.counted === 'base' ? chanceOf(o) : null;
+    return chance !== null && won !== null && compareChance(chance, won) >= 0;
+  });
+  return { value: counted.value, counted: counted.counted, classSkills, classCounted: counted.counted !== 'base' && !tied ? counted.counted : null };
+}
+
+type SkillsFor = { klass: Record<string, unknown> | null; race: Record<string, unknown> | null; classRef?: string | null; raceRef?: string | null };
+
+/**
+ * Each rules set skill's figure for a character (ruleFills, below): the better of the skill's `default`, the class's
+ * value, the race's `skillTargets` and the skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of
+ * that and the class's own skill (`best`, ga-4). `filled` is what the hooks gave, before the rules' own fills.
+ */
+function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, filled: Filled): { id: string; value: number | null; best: BestFill | null }[] {
+  const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
+  return (Array.isArray(merged.skills) ? merged.skills : []).filter(isRecord).flatMap((skill) => {
+    const id = typeof skill.id === 'string' ? skill.id : '';
+    if (!id) return [];
+    const lowerIsBetter = skill.rollMode === 'equal-or-over';
+    const fill = isRecord(skill.fill) ? skill.fill : {};
+    const byRace = isRecord(fill.races) && character.raceRef ? whole(fill.races[character.raceRef]) : null;
+    const byClass = isRecord(fill.classes) && character.classRef ? whole(fill.classes[character.classRef]) : null;
+    const candidates = [whole(skill.default), whole(filled[`skills.${id}`]), whole(raceTargets[id]), byRace, byClass].filter((n): n is number => n !== null);
+    const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
+    // A class's own skill standing in (ga-4): the better of the two counts.
+    const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
+    return [{ id, value: best ? best.value : base, best }];
+  });
+}
+
+/**
+ * Which class skill stands in for each everyone's skill with `fill.best` (ga-4), by the skill's id: what the Skills
+ * list reads to give the two one row (plf-1 to plf-3; play.ts skillsOf). Worked out as ruleFills works the figure,
+ * from the same `filled` (what the hooks gave).
+ */
+export function skillBests(rules: readonly Record<string, unknown>[], character: SkillsFor, filled: Filled): Record<string, BestFill> {
+  const merged = Object.assign({}, ...rules) as Record<string, unknown>;
+  return Object.fromEntries(rulesSetSkills(merged, character, filled).flatMap(({ id, best }) => (best ? [[id, best] as const] : [])));
 }
 
 /**
@@ -318,21 +364,7 @@ export function ruleFills(
     out.movement = movement.default.trim();
   }
   // Skills.
-  const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
-  for (const skill of (Array.isArray(merged.skills) ? merged.skills : []).filter(isRecord)) {
-    const id = typeof skill.id === 'string' ? skill.id : '';
-    if (!id) continue;
-    const lowerIsBetter = skill.rollMode === 'equal-or-over';
-    const fill = isRecord(skill.fill) ? skill.fill : {};
-    const byRace = isRecord(fill.races) && character.raceRef ? whole(fill.races[character.raceRef]) : null;
-    const byClass = isRecord(fill.classes) && character.classRef ? whole(fill.classes[character.classRef]) : null;
-    const candidates = [whole(skill.default), whole(filled[`skills.${id}`]), whole(raceTargets[id]), byRace, byClass].filter((n): n is number => n !== null);
-    const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
-    // A class's own skill standing in (ga-4): the better of the two counts.
-    const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
-    const value = best ? best.value : base;
-    if (value !== null) out[`skills.${id}`] = value;
-  }
+  for (const { id, value } of rulesSetSkills(merged, character, filled)) if (value !== null) out[`skills.${id}`] = value;
   // Save modifiers.
   const withOut = { ...filled, ...out };
   for (const mod of (Array.isArray(merged.saveModifiers) ? merged.saveModifiers : []).filter(isRecord)) {

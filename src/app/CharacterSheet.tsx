@@ -1087,6 +1087,11 @@ function SheetView({
     const { base, best } = baseAndBest(expertise);
     return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}` };
   };
+  // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
+  const expertiseOf = (skill: Skill) =>
+    skillExpertise(skill.code) ??
+    (skill.hides ?? []).map((h) => skillExpertise(h.code)).find((line) => line !== null) ??
+    null;
   const rulesSets = setting?.rulesSets ?? [];
   const scores = setting
     ? scoresOf(setting, character.fields, character.creation)
@@ -1276,7 +1281,7 @@ function SheetView({
     figures.klass,
     figures.notes,
     rulesSets,
-    { race: figures.race, raceRef: character.raceRef },
+    { race: figures.race, raceRef: character.raceRef, bests: figures.bests },
   );
   const raceWord = stepTitle(rulesSets, "race", STEP_TITLES.race).toLowerCase();
   // A figure field shows its breakdown (its `fill`); a number written on the sheet by hand says so first.
@@ -2582,8 +2587,8 @@ function SheetView({
           skill={openSkill}
           roll={skillRollOf(openSkill.code, explaining, rulesSets)}
           source={classSource}
-          expertise={skillExpertise(openSkill.code)}
-          {...(onMovePoints && skillExpertise(openSkill.code)
+          expertise={expertiseOf(openSkill)}
+          {...(onMovePoints && expertiseOf(openSkill)
             ? {
                 onMovePoints: () => {
                   setOpenSkill(null);

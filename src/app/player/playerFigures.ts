@@ -1,5 +1,5 @@
 import type { MyCharacter } from '../../core/myCharacters.ts';
-import { weaponBreakdown, weaponFigures, weaponRolls, NO_MAGIC, type Skill } from '../../modules/characters/play.ts';
+import { everySkill, weaponBreakdown, weaponFigures, weaponRolls, NO_MAGIC, type Skill } from '../../modules/characters/play.ts';
 import { proficiencyFor, weaponPenalty, weaponSkillsOf } from '../../modules/characters/weaponSkills.ts';
 import type { ActorFacts } from '../../modules/expedition/activities.ts';
 import type { CampaignSetting } from '../campaignSetting.ts';
@@ -82,9 +82,10 @@ export function playerFigures({
   const actorFacts: ActorFacts = {
     id: character.id,
     name: character.name,
-    skills: new Set(skills.map((k) => k.code)),
+    // Every skill, those folded into another's row too (plf-1): an activity may name a class skill the list hides.
+    skills: new Set(everySkill(skills).map((k) => k.code)),
     items: carried,
-    skillShown: new Map(skills.map((k) => [k.code, { name: k.name, shown: k.shown, odds: k.odds, chance: k.chance }])),
+    skillShown: new Map(everySkill(skills).map((k) => [k.code, { name: k.name, shown: k.shown, odds: k.odds, chance: k.chance }])),
     // Their class, for the modifiers keyed to the party (ex-2, ga-3).
     classId: character.classRef,
     className: figures.className,
