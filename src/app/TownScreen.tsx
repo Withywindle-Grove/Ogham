@@ -20,7 +20,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { loadPackPlaces, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
@@ -90,12 +91,10 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
   const townShown = visit === null || visit.pieces.some((p) => p.shown) || visit.picture?.shown === true;
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
-  const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   // One change at a time: a second tap before the first lands would be saved from an old copy (and refused).
@@ -121,7 +120,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
     const text = withTown ? `Shown: ${place.name} and ${entry.name}` : `${shown ? 'Shown to players' : 'Hidden from players'}: ${entry.name}`;
-    show({ text, onUndo: () => void undoLatest(showTownPlace.name) });
+    show({ text, onUndo: () => void undoNewest(showTownPlace.name) });
   }
 
   async function setOpen(entry: TownPlace, open: boolean) {
@@ -130,7 +129,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `${entry.name}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoLatest(openTownPlace.name) });
+    show({ text: `${entry.name}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name) });
   }
 
   async function flip(which: keyof TownSwitches, on: boolean) {
@@ -138,7 +137,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     const done = await runCommand(registry, db, user, command, { campaignId: campaign.id, on });
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: flipToastWords(switches, which, on), onUndo: () => void undoLatest(command.name) });
+    show({ text: flipToastWords(switches, which, on), onUndo: () => void undoNewest(command.name) });
   }
 
   const uses = (which: 'outDay' | 'activeNight') => checks.some((c) => c.onlyWhen === which);

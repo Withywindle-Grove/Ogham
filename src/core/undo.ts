@@ -6,7 +6,7 @@
 // of brings back what's left, and says how much was used (5b, ruled 2026-10-26). A thing that joined a same-name stack
 // (Q2, sw-4) comes back off it the same way, the stack never going below what it had; a whole line a move merged in
 // is made again (sw-9).
-import { defineCommand, failed, isGm, isMember, notAllowed, ok, type CommandResult } from './commands.ts';
+import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 /**
@@ -133,6 +133,17 @@ export function isJoin(type: string, event: { before: unknown; after: unknown })
  * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find.
  */
 export async function latestChange(db: Db, campaignId: string, type: string, userId: string): Promise<string | null> {
+  const found = await findLatestChange(db, campaignId, type, userId);
+  return found.kind === 'found' ? found.eventId : null;
+}
+
+/**
+ * The look-up alone (ub-4): this person's newest change of a kind in the campaign, told apart from none (the read
+ * worked and found nothing) and from a read that failed. The module's own small answer (arch1-3).
+ */
+export type LatestChange = { kind: 'found'; eventId: string } | { kind: 'nothing' } | { kind: 'couldNotCheck'; message: string };
+
+export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string): Promise<LatestChange> {
   const { data, error } = await db
     .from('events')
     .select('id')
@@ -141,7 +152,30 @@ export async function latestChange(db: Db, campaignId: string, type: string, use
     .eq('actor_user_id', userId)
     .order('seq', { ascending: false })
     .limit(1);
-  return error || !data?.[0] ? null : (data[0] as { id: string }).id;
+  if (error) return { kind: 'couldNotCheck', message: error.message };
+  const newest = data?.[0];
+  return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };
+}
+
+/**
+ * The Undo module's three endings (arch1-1). "Undone" means the undo ran and carries the command's own result: done
+ * (with what came back from a partly used give), or refused with its words; a refusal is not a fourth ending (ub-3).
+ */
+export type UndoLatest =
+  | { kind: 'undone'; result: CommandResult<CameBack | null> }
+  | { kind: 'nothing' }
+  | { kind: 'couldNotCheck'; message: string };
+
+/**
+ * A toast's Undo (arch1-4): finds this person's newest change of a kind in the campaign and undoes it through
+ * `runCommand` and `undoChange`, as the log's Undo does. It shows nothing and refreshes nothing: the screen does both.
+ * The registry and the database come from the caller, as for `runCommand` (hard rule 6).
+ */
+export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string): Promise<UndoLatest> {
+  const found = await findLatestChange(db, campaignId, type, user.id);
+  if (found.kind !== 'found') return found;
+  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.eventId, authorUserId: user.id });
+  return { kind: 'undone', result };
 }
 
 /** What came back when a give was undone after some of it was used (5b): `left` of `of`, held by `by`. */

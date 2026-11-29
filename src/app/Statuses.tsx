@@ -17,7 +17,8 @@ import { runCommand, type Command, type CurrentUser } from '../core/commands.ts'
 import { describeEntry, loadLogNames, loadTargetLog } from '../core/events.ts';
 import { loadCampaignHeading } from '../core/myCampaigns.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { inUnit, toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
@@ -235,11 +236,9 @@ export function CharacterStatuses({
     show({
       text: words,
       onUndo: async () => {
-        const eventId = await latestChange(db, character.campaignId, command.name, user.id);
-        const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id }) : null;
+        const notUndone = whyNotUndone(await undoLatest(registry, db, user, character.campaignId, command.name));
         onChanged();
-        if (!undone) show({ text: 'Nothing to undo.', error: true });
-        else if (!undone.ok) show({ text: undone.message, error: true });
+        if (notUndone) show({ text: notUndone, error: true });
       },
     });
     return true;
