@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: December first play (a small loop from Francis's Player screen feedback of 29 Nov; before 5 December)
-absorbed-into: docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries), docs/11-modelling-gaps.md (G-236), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-player-feedback.md`)
+absorbed-into: docs/05-features.md (Skills), docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/specs/player-sitting.md (the #163 line), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries), docs/11-modelling-gaps.md (G-236), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-player-feedback.md`)
 supersedes: the look of an entry's name in the Player tab's Details, "Standard tap look, no underline (27 Nov)" (the departure of ticket #163 in `docs/specs/player-sitting.md`, and the "no underline, Francis 2026-11-27" of 06's Details ledger row), from plf-10. Nothing else: pib-3, fl-1, fl-5 and ga-4 stand
 ---
 
@@ -63,21 +63,21 @@ fl-1 stands. A name in a Details line opens its entry and sits inside a sentence
 ## Not drawn
 
 - plf-3's line in the skill's pop-up has no frame. The hidden row and the GM mark need none. The line is built to its data and tests and stops before the screen, or the designer draws it first (the intent's ⚑ 1).
-- Finding 4's redraw (the figure on a block's second line) was drawn after Francis picked it. He picked the fix in words; he sees the redrawn 53-1 with this pull request.
+- Nothing else. Finding 4's redraw (the figure on a block's second line) and look B at 375 px were drawn after his picks; he saw both pictures after and approved them ("A: yes, both").
 
 ## Not checked
 
 - No private pack was read. How many abilities name a chance, and whether any chance grows by level, is not known; the audit (plf-6) will say.
 - No built screen was photographed. Page 53 is drawn from main's code at 329778d and from Francis's pictures of the live app.
 - Contrast was not measured again; every colour on page 53 is a token 06 already measures.
-- `impeccable critique` is the condensed port: no detector or script ran.
+- `impeccable critique` is the condensed port: no detector or script ran. Its first five findings were written before the skill was loaded in the session; it was then loaded and run, and gave findings 6 and 7, put to Francis after. He picked 6 (the builder uses the app's focus ring) and not 7 (the pop-up's small line stays): "A: 6 only".
 
-Docs to update: 06 (Details ledger; List row, the Sheet row; Skills block; Pinned block, Pinned row), 07 (classes' `abilities`; best-of skills; trait-list entries), 11 (G-236), 09, the mockup index. 04: no line changes, because nothing stored changes (a pack's entry keeps its fields as given; `roll` is one more). 05 and the Code column of 06 are left to the build.
+Docs to update: 05 (Skills), `docs/specs/player-sitting.md` (the #163 line), 06 (Details ledger; List row, the Sheet row; Skills block; Pinned block, Pinned row), 07 (classes' `abilities`; best-of skills; trait-list entries), 11 (G-236), 09, the mockup index. 04: no line changes, because nothing stored changes (a pack's entry keeps its fields as given; `roll` is one more). The Code column of 06 is left to the build.
 
 09 lines (2026-11-29):
 
-- [sheet] One row for two skills that are one: an everyone's skill that takes a class skill through `fill.best` shows alone with the better chance; the class skill has no row; when the class value cannot be compared both rows show; the kept row says "From your class: …" and takes the class skill's GM-roll mark (plf-1 to plf-3) — Francis: "only one should show"; the pack's own link is how the app knows, so no new field.
+- [sheet] Scope: one row for two skills that are one: an everyone's skill that takes a class skill through `fill.best` shows alone with the better chance; the class skill has no row; when the class value cannot be compared both rows show; the kept row says "From your class: …" and takes the class skill's GM-roll mark (plf-1 to plf-3) — Francis: "only one should show"; the pack's own link is how the app knows, so no new field.
 - [packs] Scope: an ability may carry a roll, built now, before first play: `roll` (a die, a target, the roll mode) on the abilities of classes, kindreds and trait-list entries; one fixed chance; a chance by level stays in the words (plf-4, plf-5; G-236) — Francis: "A" (Now); it touches the pack format, so it is cheaper now.
 - [packs] `pack:check`: a malformed `roll` is an error; an ability whose words name a chance with no `roll`, and one whose words and `roll` disagree, are notes; the first note is the audit, run on the PC over every pack (plf-6, plf-7) — Francis: "do an audit"; narrow patterns, so a note means a roll to show.
 - [ui] An ability's row shows its roll as a skill's row does (the die's glyph and the chance; on a block with uses, at the end of its second line), and its pop-up gains a "Roll" line; page 53, frames 53-1 and 53-2, approved 2026-11-29 with findings 1 and 4 (plf-8, plf-9) — Francis: "other traits abilities offering dice rolls should show them".
-- [ui] An entry's name in the Player tab's Details is underlined accent text, the quiet link's look (fl-1: it goes to its entry, inside a sentence); the full sheet keeps its boxes; replaces the 27 Nov "no underline" of #163 (plf-10; page 53, frame 53-3 B, approved 2026-11-29) — Francis: "i've changed my mind: race/class/alignment can be underlined".
+- [ui] Scope: an entry's name in the Player tab's Details is underlined accent text, the quiet link's look (fl-1: it goes to its entry, inside a sentence); the full sheet keeps its boxes; replaces the 27 Nov "no underline" of #163 (plf-10; page 53, frame 53-3 B, approved 2026-11-29) — Francis: "i've changed my mind: race/class/alignment can be underlined".

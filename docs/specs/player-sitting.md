@@ -239,7 +239,7 @@ Three test points, all in use today (Francis, 2026-11-27: "Yes"):
 | Ticket | Departure from the spec |
 |---|---|
 | #162 | None |
-| #163 | Standard tap look, no underline (27 Nov); P3's order, not the spec's; a Class line in the "almost nothing" panel (psc-4) |
+| #163 | Standard tap look, no underline (27 Nov; from 2026-11-29 the name is underlined accent text, plf-10, `docs/design/rulings/player-feedback-2026-11-29.md`, not built); P3's order, not the spec's; a Class line in the "almost nothing" panel (psc-4) |
 | #164 | None; a book spell not ready today is pinned once prepared (psc-1) |
 | #165 | No tap until M6; symbol the skull; the word "Down" hidden in a full head (psc-9) |
 | #166 | P5b's Horns row has Attack (pib-1) and the frame's one block is three (pib-2); the frame's "5 more" is not built |
