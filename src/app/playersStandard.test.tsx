@@ -1081,10 +1081,8 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     expect(within(languages).getByText("Reads.")).toBeTruthy();
   });
 
-  it("adds Kindred, Class and the alignment as P3 draws them, each name a tap to its entry, after the player's words (pib-3)", async () => {
-    // Purpose: the sheet hands Details who the character is, in the pack's words (its word for kindred, its alignment
-    // field's label), each name opening its entry and followed by the entry's own short line; the backstory is
-    // labelled. Invented pack: "Bog folk", "Lantern Warden", "Lantern".
+  /** Wren with P3's lines: a motto, the alignment, a Background from the kindred's list and a backstory. */
+  function p3World() {
     const { wren, campaign } = fenWorld();
     // The layout's Background, fed by the kindred's list (the fixture's `from`), which fenWorld leaves out.
     world.tables.field_definitions.push({
@@ -1114,7 +1112,10 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
       },
       backstory: "Wren cut reeds on the Ash Barrows.",
     });
-    const user = userEvent.setup();
+  }
+
+  /** Opens the Player tab's Details, its lines drawn. */
+  async function openDetails(user: User) {
     render(<Root db={world.db} />);
     await openPlayer(user);
     const details = await screen.findByRole("region", { name: "Details" });
@@ -1122,7 +1123,17 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     await waitFor(() =>
       expect(details.querySelector(".book-line")).not.toBeNull(),
     );
-    const lines = [...details.querySelectorAll(".book-line")].map(
+    return details;
+  }
+
+  it("adds Kindred, Class and the alignment as P3 draws them, each name a tap to its entry, after the player's words (pib-3)", async () => {
+    // Purpose: the sheet hands Details who the character is, in the pack's words (its word for kindred, its alignment
+    // field's label), each name opening its entry and followed by the entry's own short line; the backstory is
+    // labelled. Invented pack: "Bog folk", "Lantern Warden", "Lantern".
+    p3World();
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    const lines =[...details.querySelectorAll(".book-line")].map(
       (l) => l.textContent,
     );
     expect(lines).toEqual([
@@ -1138,6 +1149,35 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
       within(details).getByRole("button", { name: "Bog folk: open its entry" }),
       "Bog folk",
     );
+  });
+
+  it("draws each entry's name on the Player tab as the quiet link, while the full sheet keeps its boxed values (plf-10)", async () => {
+    // Purpose: on the Player tab's Details the kindred's, class's, alignment's and background's names are the quiet
+    // link (underlined accent text, page 53 frame 53-3 B), no longer the boxed value; the full sheet's own values keep
+    // their box. Invented pack.
+    p3World();
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    for (const name of ["Bog folk", "Lantern Warden", "Lantern", "Eel catcher"]) {
+      const tap = within(details).getByRole("button", { name: `${name}: open its entry` });
+      expect(tap.classList.contains("tap-value")).toBe(false);
+      expect(tap.classList.contains("button-quiet")).toBe(true);
+    }
+    await opensSheet(
+      user,
+      within(details).getByRole("button", { name: "Lantern Warden: open its entry" }),
+      "Lantern Warden",
+    );
+    await closeTop(user);
+    // The full sheet: its names still wear the boxed value.
+    await openFullSheetFromMenu(user);
+    await screen.findByRole("button", { name: "Back to Wren" });
+    await screen.findByRole("button", { name: "Bog folk: open its entry" });
+    // The identity line's kindred and class, and the Details ledger's Background: every entry's name, boxed.
+    const boxed = screen.getAllByRole("button", { name: /: open its entry$/ });
+    expect(boxed.length).toBeGreaterThanOrEqual(3);
+    expect(boxed.filter((t) => t.closest(".sheet__ledger")).length).toBeGreaterThan(0);
+    for (const tap of boxed) expect(tap.classList.contains("tap-value")).toBe(true);
   });
 
   it("is open again when the Player tab is opened again after Details was left open (euf-1, P1)", async () => {

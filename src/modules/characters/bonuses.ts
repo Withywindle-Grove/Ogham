@@ -12,6 +12,7 @@
 //    2026-11-25 (plan dec-15-save-bonus): one that always holds is counted into the save's number and one at times
 //    gives its own; saveWorking.ts does that counting, and the screens read it from the plan's batch B on. Until
 //    then these words stay beside the number, not added in.
+import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import { readTraitNote, type RuleTextBlocks } from '../library/ruleText.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -193,6 +194,8 @@ export interface Trait {
   kind: 'advantage' | 'disadvantage';
   /** It carries an `option` (shown only while that option is on): the Traits section groups it under "From options" (tc-1). */
   fromOption: boolean;
+  /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
+  roll?: AbilityRoll;
 }
 
 /**
@@ -206,6 +209,7 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
       const name = text(a.name);
       if (!name || !isOn(a)) return [];
       const note = readTraitNote(a.note);
+      const roll = abilityRollOf(a.roll);
       return [
         {
           key: `${from}:${n}`,
@@ -220,6 +224,7 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
           fromLevel: whole(a.fromLevel),
           kind: a.kind === 'disadvantage' ? 'disadvantage' : 'advantage',
           fromOption: a.option !== undefined || a.onlyWithOption !== undefined,
+          ...(roll ? { roll } : {}),
         },
       ];
     });

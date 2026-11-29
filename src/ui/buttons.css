@@ -91,6 +91,17 @@
   align-self: flex-start;
 }
 
+/* The quiet link inside a sentence (plf-10; page 53, frame 53-3 B: an entry's name in the Player tab's Details): the
+   quiet look flowing with its line, in the line's own type, so a long name wraps underlined on each line. The underline
+   is solid, in the accent, as the frame draws it. The tap is at least 44 px high on each of its lines: an inline box's
+   padding grows its tap area above and below the words (whose own box is taller than 1em) without moving the line. */
+.button-quiet--inline {
+  display: inline;
+  padding: calc((var(--tap) - 1em) / 2) 0;
+  font-size: inherit;
+  text-decoration-thickness: var(--line-control);
+}
+
 /* A destructive action is a secondary button with its danger word ("Delete", "Remove"; fl-1), never filled red; the
    warning variant (danger edge and words) is for the rare stronger case. */
 .button-secondary--warning {

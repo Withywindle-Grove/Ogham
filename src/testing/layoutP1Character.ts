@@ -45,6 +45,7 @@ const TURN = 600;
  * ready today; and a pin whose spell has left the book (ignored). Invented spells and figures.
  * `details`, Details as frame P3 draws it (pib-3): a long motto, a Background from the kindred's list (the field the
  * others leave out) and a long backstory, so Kindred, Class, the alignment and the Background each carry an entry tap.
+ * `detailslong`, the same with the kindred named at 64 characters (page 53, frame 53-3 B at 375 px; plf-10).
  * `lituse`, the lantern pinned with 2 charges, lit: one row, its ring with Use (Player sitting piece 9, frame 47-3);
  * `lituselong`, the same named at length with 999 turns, 999 refills and 999 charges (47-3's messy data).
  * `units`, counts that name their unit (G-233, page 49 frame 49-1): a Glow wand with no unit (3 of 5 charges), a Rum
@@ -64,6 +65,8 @@ export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, calle
 export const P1_LONG_LIGHT = 'Hooded lantern of the drowned bell';
 /** The long-named counted thing (`unitsmessy`, page 49 frame 49-1's messy data). */
 export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infirmary';
+/** The kindred named at length (`detailslong`, frame 53-3 B's messy data): 64 characters. */
+export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 export type P1Head =
   | 'four'
   | 'messy'
@@ -87,6 +90,7 @@ export type P1Head =
   | 'longlight'
   | 'armour'
   | 'details'
+  | 'detailslong'
   | 'spells'
   | 'lituse'
   | 'lituselong'
@@ -181,7 +185,9 @@ export async function addP1Character(
   ];
   const withMoreSkills = (data: Record<string, unknown>) =>
     head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : data);
+  // `detailslong`: the kindred named at length (frame 53-3 B's messy data). Invented.
+  const withLongKindred = (data: Record<string, unknown>) => (head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : data);
+  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data);
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
@@ -220,7 +226,7 @@ export async function addP1Character(
   // The sheet's fields, from the fixture's template (as ?full=1).
   type Field = { key: string; label: string; type: string; group?: string; fill?: string; choices?: string[]; required?: boolean; from?: string };
   ((fenPack.fieldTemplates?.[0]?.fields ?? []) as Field[])
-    .filter((f) => f.key !== 'hp' && (!f.from || (head === 'details' && f.key === 'background')))
+    .filter((f) => f.key !== 'hp' && (!f.from || ((head === 'details' || head === 'detailslong') && f.key === 'background')))
     .forEach((f, order) => {
       const type = f.type === 'list' && !f.choices?.length ? 'text' : f.type;
       // The speed's field is named "Speed", as frame P1 names it ("Speed, 40 paces in a fight").
@@ -238,8 +244,9 @@ export async function addP1Character(
     ...(head === 'spells' ? { spell_book: ['marsh-light', 'lady-lanterns', 'hush', 'reed-whisper'] } : {}),
     ...(fromClass ? { expertise: { EAR: 2 } } : {}),
   });
+  const details = head === 'details' || head === 'detailslong';
   // Details as P3 draws it (pib-3), its messy data: long words, and a Background with an entry. Invented.
-  if (head === 'details') {
+  if (details) {
     const actor = world.tables.actors.find((a) => a.id === brannoch)!;
     Object.assign(actor, {
       fields: { ...(actor.fields as Record<string, unknown>), motto: 'Keep the beacon burning on the causeway, whatever the fen sends up out of the dark water, and never ask its name.', background: 'eel-catcher' },
