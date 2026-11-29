@@ -171,11 +171,11 @@ describe('reordering with a mouse', () => {
     fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'touch' });
     expect(onMove).not.toHaveBeenCalled();
     // A mouse: the same movement lifts the row at once; it follows the pointer from where it was pressed.
-    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 2, pointerType: 'mouse' });
-    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 2, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 2, pointerType: 'mouse', buttons: 1 });
     expect(screen.getAllByRole('listitem')[0]!.style.transform).toBe('translateY(60px)');
-    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse' });
-    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse', buttons: 1 });
     expect(onMove).toHaveBeenCalledWith(0, 2);
   });
 
@@ -185,11 +185,40 @@ describe('reordering with a mouse', () => {
     const onBlocked = vi.fn();
     render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} blocked onBlocked={onBlocked} render={(row) => <span>{row.label}</span>} />);
     const items = laidOut();
-    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
-    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'mouse' });
-    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse' });
-    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse', buttons: 1 });
     expect(onBlocked).toHaveBeenCalledTimes(1);
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  // Purpose: a mouse that is released off the list leaves no hold behind; a later hover with no button down lifts nothing.
+  it.fails('a mouse moving with no button pressed lifts nothing, even after a press that ended elsewhere', () => {
+    const onMove = vi.fn();
+    render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const items = laidOut();
+    // The press, then the release happens off the list (no pointerUp reaches the list).
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    // Later the pointer hovers over the row, no button down, further than the wander distance.
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'mouse', buttons: 0 });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse', buttons: 0 });
+    expect(screen.getAllByRole('listitem')[0]!.style.transform).toBe('');
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse', buttons: 0 });
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  // Purpose: with moves blocked, a mouse held still for the hold time explains once, and moving afterwards does not explain again.
+  it.fails('a blocked list explains once when a held mouse then moves', () => {
+    const onBlocked = vi.fn();
+    render(<SortableList items={rows} label="Setting rules, top first" onMove={vi.fn()} blocked onBlocked={onBlocked} render={(row) => <span>{row.label}</span>} />);
+    const items = laidOut();
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    expect(onBlocked).toHaveBeenCalledTimes(1);
   });
 });
