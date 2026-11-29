@@ -69,12 +69,15 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 
 ## Review and merge
 - **Each finished ticket:** merge its branch into the integration branch (or have a Sonnet worker do it), comment on the ticket with the merge commit, close it (`docs/agents/issue-tracker.md`). After the first merge, open the spec's one draft pull request into `main`, titled `Spec: <name> (Rows: #a, #b, …)`; its text gathers each ticket's `pr-text.md` (status, departures, ⚑, the gallery line, the built screen beside its picture). A ticket still blocked when the rest are done leaves the pull request and follows from `main` after the merge.
+- **After each visible ticket merges** into the integration branch, Home One runs in WebKit the layout specs that show what the ticket changed, and reports by the bridge in one line. A failure goes back to a fresh worker before the next visible ticket starts. Cloud builders have no WebKit.
 - **A ticket's gallery line:** when you add its `pr-text.md` to the spec's pull request, rename its gallery line "Gallery pictures this row expects to change". The one top line, `Gallery pictures expected to change:`, lists the union.
+- **Before the review:** read every ticket's "Not done" list and turn each hand-off into a ticket or a fix-round line. Then fetch the branches, and save the pull request's text and each ticket's text as files in the review's scratch folder. The reviewer stays read-only: its brief names those files, not `git fetch` or `gh`.
 - **Once the last ticket is merged:** run the local review on the whole integration branch (`.claude/README.md`, Review before a merge), start one fresh fix worker, then look at the pictures (`CLAUDE.md`, Mockups first).
 - **Pictures for sitting C** come from the labelled run's `layout-screens-<n>` artifacts (`gh run download <run> --name layout-screens-<n>`). Render locally only a screen no layout spec draws.
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.
 - **Merge on green** (the spec's pull request, after sitting C) under Francis's standing yes (`CLAUDE.md`, Branches and pull requests), and list the merges for him afterwards. Wait for him on: a pull request with a migration he has not pushed to the main project; a screen he has not seen; a draft.
 - Run `gh pr merge <n> --merge --repo Withywindle-Grove/Ogham` as a lone command.
+- Commit through the check slot in the background, never in the foreground: the slot can wait past the 10-minute tool limit.
 - If `main` goes red, fix it before you merge anything else.
 - **A pull request that adds a lint rule:** before it merges, run the new lint on every open integration branch. A branch with hits gets a fresh worker, who fixes them on that branch first.
 
