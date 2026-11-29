@@ -1,7 +1,7 @@
 ---
-status: draft for sitting B
+status: approved at sitting B, 29 Nov 2026; tickets #236, #237, #238 (parent #234); rulings ub-1 to ub-5
 loop: architecture pass 1, candidate 1
-rulings: docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-1 to arch1-4; arch1-8 and arch1-10 only for how candidate 3 later takes over the module's answer)
+rulings: docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-1 to arch1-4; arch1-8 and arch1-10 only for how candidate 3 later takes over the module's answer); docs/design/rulings/undo-module-b-2026-11-29.md (ub-1 to ub-5)
 intents: docs/intents/2026-11-28-arch-undo-module.md
 mockups: none: data and logic only (arch1-2: no screen changes)
 callers counted: 2026-11-29 at f5b8d7e, 29 files and 37 calls outside the undo file and the tests, as the intent says
@@ -27,7 +27,7 @@ One module in core, in the undo file beside the undo rules (arch1-4), does "undo
 
 | Ending | When |
 |---|---|
-| undone | the change was found and the undo ran (see ⚑ U1 for a refused undo) |
+| undone | the change was found and the undo ran; it carries the command's own result: done, or refused with its words (ub-3) |
 | nothing to undo | the read worked and found no change of that kind by this person |
 | could not check | the read failed |
 
@@ -54,7 +54,7 @@ The screen keeps its toast, its words and its refresh. On "could not check" each
 14. As a builder, I want each shape's today's words on each ending written down, so that I keep them word for word.
 15. As a builder, I want a caller that refreshes before its toast to keep refreshing before it, and one that acts only on success to keep acting only on success, so that no screen's order changes.
 16. As a builder, I want the callers that say nothing today to keep saying nothing, so that no new toast appears (arch1-2).
-17. As a builder, I want the callers whose shape the rulings leave open (⚑ U2, ⚑ U3) left as they are until sitting B rules, so that I don't decide them.
+17. As a builder, I want the callers that look the change up at another moment (S6, S7) to use the module's look-up alone and keep their own undo step and timing, and the messages command's call (S8) left as it is, so that I don't decide them (ub-4, ub-5).
 18. As a builder, I want a stop and a report to the driver if a caller cannot move without a visible change, so that no screen changes by accident.
 
 **The reviewer**
@@ -78,8 +78,10 @@ The screen keeps its toast, its words and its refresh. On "could not check" each
 
 **The module (ticket 1).**
 - It lives in the undo file in core, beside `latestChange`, `undoChange` and the undo rules (arch1-4). The builder names it.
-- It takes the registry, the database, the person, the campaign and the kind of change (a command's name), and answers one ending: undone, nothing to undo, could not check (arch1-1). What "undone" carries is ⚑ U1.
+- It takes the registry, the database, the person, the campaign and the kind of change (a command's name), and answers one ending: undone, nothing to undo, could not check (arch1-1). "Undone" means the undo ran and carries the command's own result: done (with what came back from a partly used give), or refused with its words. A refusal is not a fourth ending (ub-3).
 - Its look-up is the same read as `latestChange` (this campaign, this kind, this person, newest first, one row), with the read's error kept: an error is "could not check", no row is "nothing to undo". The answer type is the module's own (arch1-3).
+- It also offers that look-up alone, with the same three-way answer (the change found, nothing to undo, could not check), for the S6 and S7 callers, which keep their own undo step and its timing (ub-4).
+- `latestChange` stays, for the messages command's own call (S8) and its two module tests (ub-5).
 - It runs the undo through `runCommand` with `undoChange`, the person as the change's author, as every caller does today.
 - It shows no toast and refreshes nothing (arch1-4).
 - No caller moves in ticket 1.
@@ -97,12 +99,12 @@ The screen keeps its toast, its words and its refresh. On "could not check" each
 | S7 Handed to another undo path | 1 | The look-up's answer goes to the added map's own undo, shared with the log's Undo (hides a shown copy first) | "Nothing to undo." or the map's hide-only words | that path's words |
 | S8 Inside a command | 1 | A message whose picture failed to upload undoes its own send through the database's undo, then fails | nothing (the send stays) | nothing |
 
-S1 to S5 move to the module (tickets 2 and 3). S6 and S7 are ⚑ U2; S8 is ⚑ U3. Until sitting B rules them they stay as built.
+S1 to S5 move to the module (tickets 2 and 3). S6 and S7 move to its look-up alone and keep their own undo step and its timing; their words on each ending stay as the row says (ub-4). S8 stays on `latestChange`, out of scope (ub-5).
 
 **Tickets.** The intent's three, unchanged.
-1. The module and its tests. No caller moves.
-2. The first half of the callers (Further Notes, "The callers, for the tickets").
-3. The second half. With 2, `latestChange` stops being called from a screen (but see ⚑ U2, ⚑ U3).
+1. The module, its look-up alone (ub-4) and its tests (#236). No caller moves.
+2. The first half of the callers (Further Notes, "The callers, for the tickets"), S8 excepted (ub-5) (#237).
+3. The second half (#238). With 2, `latestChange` stops being called from a screen; it stays for S8 (ub-5).
 
 Tickets 2 and 3 share no file and run side by side after ticket 1.
 
@@ -121,6 +123,7 @@ The two seams Francis approved ("Yes, two seams"). There is no layout seam (noth
 - Each test's purpose is written first, as a plain sentence.
 - Seam 1 asks the module through its interface only, so that candidate 3 can take its answer over and leave the tests unchanged (arch1-10: the undo module's tests are kept).
 - Seam 1 also holds: a change by another person, or of another kind, is not undone ("nothing to undo"); a refused undo comes back with the command's own words; what came back from a partly used give comes back with it.
+- Seam 1 also asks the look-up alone for its three answers: the change found, nothing to undo, could not check (ub-4).
 - Seam 2: no screen test is edited or deleted (arch1-4). Each ticket's `pr-text.md` names the screen tests it ran.
 - Not covered, honestly: today no screen test checks the words "There was nothing to undo." or "Couldn't undo that. …", and only one checks around "Nothing to undo.". Seam 2 proves the undone ending and the refresh; the words on the other two endings are proved by the reviewer reading each moved caller against today's code. A screen test for them is not in the approved seams.
 - The examples are invented ("Wren", "a coil of rope"): no game IP (hard rule 2).
@@ -132,16 +135,17 @@ The two seams Francis approved ("Yes, two seams"). There is no layout seam (noth
 - A general three-way answer for every read: candidate 3 (arch1-8, arch1-10), which runs after this spec merges and takes the module's answer over.
 - Any change to the undo rules, `undoChange`, the database's undo, or which changes can be undone.
 - Callers that undo through something other than a look-up of the newest change (for example the starting gear's Undo last).
+- The messages command's own undo call (S8, `src/modules/messages/messages.ts`): it stays on `latestChange` (ub-5).
 
 ## Further Notes
 
-**⚑ for sitting B.** Each is a gap the rulings leave open; none is decided here.
+**Ruled at sitting B** (29 Nov 2026, `docs/design/rulings/undo-module-b-2026-11-29.md`). Each was the lean, "A".
 
-| ⚑ | Question | Options | Lean |
+| Was | Question | Ruling | ID |
 |---|---|---|---|
-| U1 | The ruled endings are undone, nothing to undo, could not check. A change found whose undo the database refuses (something changed since, already undone, a player who left) or whose undo fails is none of them. Where does it go? | A: three endings; "undone" means the undo ran and carries the command's own result (done, with what came back; or refused, with its words). B: a fourth ending, "refused", with the command's words | A: it keeps the ruled three, and every caller already reads the command's result as it is |
-| U2 | Three calls (S6, S7) look the change up but do not undo at once: two find it when the change is made, so a later change of the same kind is never the one undone; one hands it to the added map's undo, shared with the log's. The module "finds the change, runs the undo" (arch1-4). Do they move? | A: the module also offers its look-up alone, with the same three-way answer; these callers keep their own undo step. B: they stay on `latestChange` and out of this spec | A: a failed read is then told apart there too, and the timing of each stays as built |
-| U3 | One call (S8) is inside the messages command, not a screen; it undoes through the database directly, as a command's own clean-up. The intent's ticket 3 ends "`latestChange` stops being called from a screen". Does it move? | A: it stays on `latestChange`, out of scope; `latestChange` stays, and its two module tests (`shopStock`, `redo`) stand. B: it moves to the module's look-up (with U2's A) | A: it is not a screen and shows no Undo |
+| U1 | A change found whose undo the database refuses (something changed since, already undone, a player who left) or whose undo fails | Three endings; "undone" means the undo ran and carries the command's own result (done, with what came back; or refused, with its words) | ub-3 |
+| U2 | The three calls that look the change up at another moment (S6, S7) | The module also offers its look-up alone, with the same three-way answer; these callers keep their own undo step and its timing | ub-4 |
+| U3 | The messages command's own call (S8) | Stays on `latestChange`, out of scope; `latestChange` stays, and its two module tests (`shopStock`, `redo`) stand | ub-5 |
 
 **The callers, for the tickets** (counted 29 November at `f5b8d7e`; `git grep -n "latestChange(" -- src` gives 39 lines: these 37 and two in module tests). The two halves share no file. Shapes as in Implementation Decisions.
 
@@ -160,15 +164,15 @@ The two seams Francis approved ("Yes, two seams"). There is no layout seam (noth
 | `src/app/Messages.tsx` | 1 | S1 (one line for none and refused) |
 | `src/app/Characters.tsx` | 1 | S4 |
 | `src/app/player/PlayerVitals.tsx` | 1 | S5 |
-| `src/app/FinishCreation.tsx` | 1 | S6 (⚑ U2) |
-| `src/modules/messages/messages.ts` | 1 | S8 (⚑ U3) |
+| `src/app/FinishCreation.tsx` | 1 | S6 (look-up alone, ub-4) |
+| `src/modules/messages/messages.ts` | 1 | S8 (stays, ub-5) |
 | 15 files | 17 | |
 
 | Ticket 3: the scene, places, the town, requests | Calls | Shape |
 |---|---|---|
 | `src/app/RequestCard.tsx` | 4 | S1, S1, S1, S5 |
 | `src/app/SceneTime.tsx` | 2 | S1, S5 |
-| `src/app/MarchingOrder.tsx` | 2 | S1, S6 (⚑ U2) |
+| `src/app/MarchingOrder.tsx` | 2 | S1, S6 (look-up alone, ub-4) |
 | `src/app/TownActions.tsx` | 2 | S1, S1 |
 | `src/app/TownScreen.tsx` | 1 | S1 |
 | `src/app/CampCard.tsx` | 1 | S1 |
@@ -179,7 +183,7 @@ The two seams Francis approved ("Yes, two seams"). There is no layout seam (noth
 | `src/app/placeActions.ts` | 1 | S1 |
 | `src/app/TravelCard.tsx` | 1 | S1 |
 | `src/app/WeatherCard.tsx` | 1 | S1 |
-| `src/app/PlaceMap.tsx` | 1 | S7 (⚑ U2) |
+| `src/app/PlaceMap.tsx` | 1 | S7 (look-up alone, ub-4) |
 | 14 files | 20 | |
 
 Shape totals: S1 23, S2 1, S3 5, S4 1, S5 3, S6 2, S7 1, S8 1 (37). The ruling's "22 show 'Nothing to undo.'" counted files and strings differently; the shapes above are by call.
