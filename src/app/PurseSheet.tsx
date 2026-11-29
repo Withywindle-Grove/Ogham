@@ -20,7 +20,7 @@
 import { useId, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
 import { addCoin, AMOUNT, giveCoin, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
@@ -177,11 +177,10 @@ export function PurseSheet({
         : `Give${chosen ? ` ${chosen.name}` : ''}${amount ? ` ${amount}` : ''}`;
 
   async function undo(type: string) {
-    const eventId = await latestChange(db, carrier.campaignId, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: carrier.campaignId, eventId, authorUserId: user.id }) : null;
+    const undone = await undoLatest(registry, db, user, carrier.campaignId, type);
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   }
 
   async function confirm() {

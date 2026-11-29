@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Compone
 import { createPortal } from 'react-dom';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
 import { carriedLoad, toLoadLine, wornArmour, type CarriedLoad } from '../modules/inventory/encumbrance.ts';
@@ -415,24 +415,22 @@ function PackTab({
   }
 
   async function undoTreasure() {
-    const eventId = await latestChange(db, campaign.id, setCarryingTreasure.name, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name);
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   }
 
   /** Undo from the toast after Add item (K7): the generic Undo of the newest add, as the log's (a joined add today). */
   async function undoAdd() {
-    const eventId = await latestChange(db, campaign.id, 'inventory.add', user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await undoLatest(registry, db, user, campaign.id, 'inventory.add');
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   }
 
   /** Back to the top of the Pack: after an action on an item, or adding one (ruled 2026-10-24). */
@@ -785,14 +783,13 @@ function PackTab({
         undoIcon: true,
         onUndo: () =>
           void (async () => {
-            const eventId = await latestChange(db, campaign.id, moveItem.name, user.id);
-            const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+            const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
             const back = await load();
             if (back) setLoaded(back);
             setStashVersion((v) => v + 1);
             onChanged?.();
-            if (!undone) show({ text: 'There was nothing to undo.', error: true });
-            else if (!undone.ok) show({ text: undone.message, error: true });
+            if (undone.kind !== 'undone') show({ text: 'There was nothing to undo.', error: true });
+            else if (!undone.result.ok) show({ text: undone.result.message, error: true });
           })(),
       });
     };

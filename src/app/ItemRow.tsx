@@ -21,7 +21,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, ModeSheet, SpentSheet, type AtHandFact } from './AtHandSheets.tsx';
 import { amountText, atHandAction, isWeapon, markerOf, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { usedWords } from '../core/useWords.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -257,11 +257,10 @@ export function ItemRow({
   const [sheet, setSheet] = useState<'attack' | 'modes' | 'spent' | null>(null);
   const modes = modeView && hasModeButton(modeView.modes) ? modeView : null;
   /** Undo from a toast: the log's Undo of this person's newest change of that kind. */
-  const undoLatest = (type: string) => () =>
+  const undoNewest = (type: string) => () =>
     void run(async () => {
-      const eventId = await latestChange(db, campaign.id, type, user.id);
-      if (!eventId) return { ok: false as const, message: 'There was nothing to undo.' };
-      return runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
+      const undone = await undoLatest(registry, db, user, campaign.id, type);
+      return undone.kind === 'undone' ? undone.result : { ok: false as const, message: 'There was nothing to undo.' };
     });
   /**
    * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged in the same words as the
@@ -280,7 +279,7 @@ export function ItemRow({
     if (!done) return;
     const said = usedWords(word, target.name, target.details, left);
     const spent = spentMode && modeView ? `. ${modeLine({ ...modeView, engaged: false, why: 'spent' })}` : '';
-    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoLatest('item.use') });
+    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest('item.use') });
   }
   /**
    * Wield (ah-2): in hand at once, through the item sheet's own equip check: a class that can't hold it says why; a
@@ -306,7 +305,7 @@ export function ItemRow({
     }
     const done = await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true }));
     if (!done) return;
-    toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLatest('inventory.equip') });
+    toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest('inventory.equip') });
   }
   // The Player tab's At hand (tfh-1 to tfh-5, page M2): a row's name opens the short At hand pop-up, not the item's
   // sheet with its details; a weapon's name and its Attack open the same one. The Pack tab keeps the item's sheet and
@@ -348,7 +347,7 @@ export function ItemRow({
     setSheet(null);
     if (modeView.chosen && modeView.mode?.id === modeId) return;
     const done = await run(() => runCommand(registry, db, user, setWeaponMode, { line: ref, modeId }));
-    if (done) toast({ text: `${shownName(line.name)}: ${picked.name}`, onUndo: undoLatest('item.setMode') });
+    if (done) toast({ text: `${shownName(line.name)}: ${picked.name}`, onUndo: undoNewest('item.setMode') });
   }
   const pinned = line.pinned && carrier.actorId !== null;
   // The pop-up's top (tfh-1, tfh-3): a weapon's whole Attack view (page M2, frame M2l: "all of the Attack view stays"),

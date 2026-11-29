@@ -37,7 +37,7 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { countWords, shownName } from '../modules/inventory/packView.ts';
-import { cameBackText, latestChange, undoChange, type CameBack } from '../core/undo.ts';
+import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
@@ -291,11 +291,10 @@ export function ItemSheet(props: ItemSheetProps) {
         void (async () => {
           let back = null as CameBack | null;
           const undone = await run(async () => {
-            const eventId = await latestChange(db, campaign.id, type, user.id);
-            if (!eventId) return { ok: false as const, message: 'There was nothing to undo.' };
-            const result = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
-            if (result.ok) back = result.value;
-            return result;
+            const undone = await undoLatest(registry, db, user, campaign.id, type);
+            if (undone.kind !== 'undone') return { ok: false as const, message: 'There was nothing to undo.' };
+            if (undone.result.ok) back = undone.result.value;
+            return undone.result;
           });
           const said = undone ? cameBackText(back) : null;
           if (said) toast({ text: said });

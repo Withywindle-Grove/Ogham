@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { latestChange, undoChange } from '../../core/undo.ts';
+import { undoLatest } from '../../core/undo.ts';
 import { acCaption, explainAttack } from '../../modules/characters/explain.ts';
 import type { FieldDefinition } from '../../modules/characters/fields.ts';
 import { readHpInput } from '../../modules/characters/hp.ts';
@@ -135,8 +135,7 @@ export function PlayerVitals({
     toast({
       text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
       onUndo: async () => {
-        const eventId = await latestChange(db, character.campaignId, 'inventory.setBaseArmour', user.id);
-        if (eventId) await runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id });
+        await undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour');
         onAcSaved?.();
       },
     });

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import {
   anotherLight,
@@ -149,19 +149,18 @@ export function useCharacterLight({
   }
 
   /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoLatest = (type: string) => async () => {
-    const eventId = await latestChange(db, carrier.campaignId, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: carrier.campaignId, eventId, authorUserId: user.id }) : null;
+  const undoNewest = (type: string) => async () => {
+    const undone = await undoLatest(registry, db, user, carrier.campaignId, type);
     setVersion((v) => v + 1);
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   };
 
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 
   async function lightIt(option: LightOption) {
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoLatest('light.light')() });
+    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light')() });
     return !!lit;
   }
 
@@ -173,13 +172,13 @@ export function useCharacterLight({
 
   async function refill() {
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoLatest('light.refill')() });
+    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
   }
 
   async function refillAndLight(option: LightOption) {
     const left = fuelLeft(lines, option.type.fuel);
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoLatest('light.refill')() });
+    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
     return !!done;
   }
 
@@ -226,12 +225,12 @@ export function useCharacterLight({
     refillAndLight,
     douse: async () => {
       const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoLatest('light.douse')() });
+      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse')() });
     },
     keepLit: async (on: boolean) => {
       const done = await run(keepLightLit, { character, light: row, keep: on });
       // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoLatest('light.keepLit')() });
+      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit')() });
     },
     reload: () => setVersion((v) => v + 1),
   };

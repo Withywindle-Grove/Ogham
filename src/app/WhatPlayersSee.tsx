@@ -7,7 +7,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { editItemLook, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName, withThe } from '../modules/inventory/packView.ts';
 import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -64,9 +64,8 @@ export function WhatPlayersSee({
         text: words,
         onUndo: () =>
           void run(async () => {
-            const eventId = await latestChange(db, campaign.id, 'inventory.editLook', user.id);
-            if (!eventId) return { ok: false as const, message: 'There was nothing to undo.' };
-            return runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
+            const undone = await undoLatest(registry, db, user, campaign.id, 'inventory.editLook');
+            return undone.kind === 'undone' ? undone.result : { ok: false as const, message: 'There was nothing to undo.' };
           }),
       });
     });

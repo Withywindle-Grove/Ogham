@@ -53,7 +53,7 @@ import { layoutHelp, layoutHints, notAskedAtCreation, ownedByTraitList, traitLis
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, rolledSpellOf, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
@@ -1866,9 +1866,9 @@ function CreateCharacterSteps({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
         void (async () => {
-          const eventId = await latestChange(db, campaign.id, 'creation.redo', user.id);
-          const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-          if (!undone?.ok) return toast({ text: undone?.message ?? "Couldn't undo that. Check your connection and try again." });
+          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo');
+          if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
+          if (!undone.result.ok) return toast({ text: undone.result.message });
           // Back to the draft as it was: the old choice, the review read again.
           if (was) setChosen(was);
           setLater(null);
