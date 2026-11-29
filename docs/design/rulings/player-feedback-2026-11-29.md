@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (a small loop from Francis's Player screen feedback of 29 Nov; before 5 December)
-absorbed-into: docs/05-features.md (Skills), docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/specs/player-sitting.md (the #163 line), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries; `option`), docs/11-modelling-gaps.md (G-236, G-237), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-player-feedback.md`)
+absorbed-into: docs/05-features.md (Skills), docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/specs/player-sitting.md (the #163 line), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries; `option`), docs/11-modelling-gaps.md (G-236, G-237), docs/09-decisions-log.md (2026-11-29); built in PR #257 (`docs/intents/2026-11-29-player-feedback.md`)
 supersedes: the look of an entry's name in the Player tab's Details, "Standard tap look, no underline (27 Nov)" (the departure of ticket #163 in `docs/specs/player-sitting.md`, and the "no underline, Francis 2026-11-27" of 06's Details ledger row), from plf-10. Nothing else: pib-3, fl-1, fl-5 and ga-4 stand
 ---
 

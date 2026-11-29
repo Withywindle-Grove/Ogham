@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (the Player screen feedback of 29 Nov: sitting B of its spec; before 5 December)
-absorbed-into: docs/specs/player-feedback.md (Piece A, Piece C, Further Notes), docs/09-decisions-log.md (2026-11-29); 05 and 06 at the build
+absorbed-into: docs/specs/player-feedback.md (Piece A, Piece C, Further Notes), docs/05-features.md (Player screen, Pinned abilities and traits, Details), docs/06-screens-and-design.md (List row; Skills block; Pinned block, Pinned row), docs/09-decisions-log.md (2026-11-29)
 supersedes: pfb-4's first ruling here ("A"), by its revision the same day ("B"); nothing else. pfb-1 to pfb-4 settle the four ⚑ left open in `docs/specs/player-feedback.md` (Further Notes, B1 to B4); sitting A's rulings (plf-1 to plf-12, `player-feedback-2026-11-29.md`) stand
 ---
 
