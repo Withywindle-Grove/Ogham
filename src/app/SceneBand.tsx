@@ -205,11 +205,18 @@ export function DepartButton({ label, accent, onTap }: { label: string; accent: 
   );
 }
 
+/** The band's three marks. */
+export type BandMark = 'camp' | 'encounter' | 'leave';
+
 /**
- * The band's marks' short words (sf-18; page 44, PS2 D), by the mark's whole name: each is part of that name, so the
- * button read aloud by the name holds the word it shows.
+ * Each mark's whole name, read aloud, and its short word (sf-18; page 44, PS2 D), keyed by the mark, not by its words:
+ * each word is part of its name, so the button read aloud by the name holds the word it shows.
  */
-const BAND_WORDS: Readonly<Record<string, string>> = { 'Make camp': 'Camp', 'Encounter check': 'Encounter', 'Leave the dungeon': 'Leave' };
+const BAND_MARKS: Readonly<Record<BandMark, { label: string; word: string }>> = {
+  camp: { label: 'Make camp', word: 'Camp' },
+  encounter: { label: 'Encounter check', word: 'Encounter' },
+  leave: { label: 'Leave the dungeon', word: 'Leave' },
+};
 
 /**
  * The band's icon buttons (S2, st-4; page 16, T6b): Make camp, Encounter check, Leave the dungeon. Read aloud by their
@@ -218,11 +225,12 @@ const BAND_WORDS: Readonly<Record<string, string>> = { 'Make camp': 'Camp', 'Enc
  * `BandTools` holds them left of Next turn on a tablet and on a row of their own under the date on a phone (T8a). A
  * blocked one stays tappable and says why (the caller's tap).
  */
-export function BandTool({ label, icon, onTap, word = BAND_WORDS[label] }: { label: string; icon: ReactNode; onTap: () => void; word?: string }) {
+export function BandTool({ mark, icon, onTap }: { mark: BandMark; icon: ReactNode; onTap: () => void }) {
+  const { label, word } = BAND_MARKS[mark];
   return (
     <button type="button" className="button-secondary scene-band__tool" aria-label={label} title={label} onClick={onTap}>
       {icon}
-      {word && <span className="scene-band__tool-word">{word}</span>}
+      <span className="scene-band__tool-word">{word}</span>
     </button>
   );
 }

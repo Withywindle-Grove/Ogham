@@ -9,7 +9,7 @@
 //   5. Each row has a name, never a machine id; a thing the packs lack on a pack-made place says so.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { cardLinesAtHand, pieceRefsOf, type AtHandRead } from './placeLinesAtHand.ts';
+import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -43,22 +43,24 @@ const wreckPieces = [
 const wreck = { packId: PACK, entryId: 'the-wreck', data: { contents: [{ statBlockId: 'reed-ferryman', count: 3, appearance: 'Three men' }, { statBlockId: 'reed-eel', count: 1 }], treasure: [{ text: 'Bronze ring', hoard: 'Ring', itemId: 'reed-bronze-ring' }] } };
 
 describe('1, 2. what a piece names', () => {
+  // One piece's rows on a card, read through `cardLinesAtHand` as the screen reads them.
+  const rowsOf = (gm: Partial<Piece['gm']>, place: typeof wreck | null) =>
+    cardLinesAtHand([piece('person', 'Someone stands here.', gm)], place, read).pieces[0]!.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count]);
+
   // Purpose: a creature's piece names its stat block with the piece's count; a character and a thing are named alone.
   it('reads a creature with its count, a character and a thing', () => {
-    const known = () => true;
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'reed-ferryman ×3 (asleep)' }, true, known)).toEqual([{ ref: 'statBlock/reed-ferryman', count: '3' }]);
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'reed-ferryman ×1d4' }, true, known)).toEqual([{ ref: 'statBlock/reed-ferryman', count: '1d4' }]);
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'NPC: reed-old-harl' }, true, known)).toEqual([{ ref: 'npc/reed-old-harl', count: null }]);
-    expect(pieceRefsOf({ value: '40 gp, Item: reed-lamp-oil', trigger: '', statLine: '' }, true, known)).toEqual([{ ref: 'item/reed-lamp-oil', count: null }]);
+    expect(rowsOf({ statLine: 'reed-ferryman ×3 (asleep)' }, wreck)).toEqual([['full', 'Ferryman', '3']]);
+    expect(rowsOf({ statLine: 'reed-ferryman ×1d4' }, wreck)).toEqual([['full', 'Ferryman', '1d4']]);
+    expect(rowsOf({ statLine: 'NPC: reed-old-harl' }, wreck)).toEqual([['full', 'Old Harl', null]]);
+    expect(rowsOf({ value: '40 gp, Item: reed-lamp-oil' }, wreck)).toEqual([['full', 'Lamp oil', null]]);
   });
 
   // Purpose: on a place made by hand, a typed word no pack knows ("asleep", "wolves ×3") is no row, so the card never
   // says "Not in your packs" over the GM's own words.
   it("leaves a hand-made place's typed words alone", () => {
-    const none = () => false;
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'asleep' }, false, none)).toEqual([]);
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'wolves ×3' }, false, none)).toEqual([]);
-    expect(pieceRefsOf({ value: '', trigger: '', statLine: 'NPC: someone' }, false, none)).toEqual([]);
+    expect(rowsOf({ statLine: 'asleep' }, null)).toEqual([]);
+    expect(rowsOf({ statLine: 'wolves ×3' }, null)).toEqual([]);
+    expect(rowsOf({ statLine: 'NPC: someone' }, null)).toEqual([]);
   });
 });
 

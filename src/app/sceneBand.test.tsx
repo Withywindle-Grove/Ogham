@@ -215,7 +215,7 @@ describe("the band's icon buttons (S2)", () => {
     const onTap = vi.fn();
     render(
       <BandTools>
-        <BandTool label="Make camp" icon={<svg />} onTap={onTap} />
+        <BandTool mark="camp" icon={<svg />} onTap={onTap} />
       </BandTools>,
     );
     const button = screen.getByRole('button', { name: 'Make camp' });
@@ -237,9 +237,9 @@ describe("the band's icon buttons (S2)", () => {
   it('gives the three marks their short words, each part of the name', () => {
     render(
       <BandTools>
-        <BandTool label="Make camp" icon={<svg />} onTap={() => undefined} />
-        <BandTool label="Encounter check" icon={<svg />} onTap={() => undefined} />
-        <BandTool label="Leave the dungeon" icon={<svg />} onTap={() => undefined} />
+        <BandTool mark="camp" icon={<svg />} onTap={() => undefined} />
+        <BandTool mark="encounter" icon={<svg />} onTap={() => undefined} />
+        <BandTool mark="leave" icon={<svg />} onTap={() => undefined} />
       </BandTools>,
     );
     const buttons = screen.getAllByRole('button');

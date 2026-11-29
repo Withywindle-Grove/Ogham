@@ -36,7 +36,7 @@
 // has no copy; under the head at a place that holds spots, in the right column at a spot, a "The map" button on a
 // phone; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot (5s), the facts row (5f), the pack's facts, headed sections and town watch on
 // the card (they are in Knowledge, 6a). A town keeps today's town screen (5t). Drawn in the book's faces (po-3).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -384,14 +384,19 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // card's foot line and its lone kind word went, LA1's fixes).
   const source = current ? knowledgeSourceLine(current.packKind, current.packName, readEntry?.data.source) : null;
   // The pieces in the book's order (p2p-10); the other pieces' own words are what the description marks.
-  const ordered = bookOrder(pieces);
+  const ordered = useMemo(() => bookOrder(pieces), [pieces]);
   const named = namedIn(pieces);
   // The pack entries' names for the GM's small line (Q7): read on this device, the stored ids kept.
   const names = usePieceNames(db, campaign.id, pieces, place?.pack?.packId ?? null);
   // Spec scene-pack, piece B (#205; sf-6b, ⚑ 9; page 44, DT1, DT2): where each stat line and item line stands, on the
   // piece that names it or in the book's fold. The party's place only; read ahead, the card is as before.
   const packData = readEntry?.data ?? null;
-  const linesPlace = place?.pack ? { packId: place.pack.packId, entryId: place.pack.entryId, data: packData ?? {} } : null;
+  const linesPackId = place?.pack?.packId ?? null;
+  const linesEntryId = place?.pack?.entryId ?? null;
+  const linesPlace = useMemo(
+    () => (linesPackId !== null && linesEntryId !== null ? { packId: linesPackId, entryId: linesEntryId, data: packData ?? {} } : null),
+    [linesPackId, linesEntryId, packData],
+  );
   const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
   const foldRows = !reading && cardLines ? { statLines: cardLines.fold.statLines, items: cardLines.fold.items, onPieces: cardLines.onPieces } : null;
   const foldHasRows = !!foldRows && foldRows.statLines.length + foldRows.items.length > 0;

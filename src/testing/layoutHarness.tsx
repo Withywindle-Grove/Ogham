@@ -1799,7 +1799,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
     });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
-  const started =(await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
+  const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
     // B15's pictures (page 30): the party at the wreck; &b15=sent or shown, the hoard sent to Wren, then the lantern named.

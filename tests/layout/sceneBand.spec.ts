@@ -456,3 +456,39 @@ for (const size of [
     });
   }
 }
+
+// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet with the rail open.
+test.describe("the GM's band beside the place's page (1180 px, the rail open)", () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+
+  // Purpose (sf-18, review of #219 B): at 1180 px with the rail open and the place's page in the right column, the
+  // GM's band is too narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name
+  // with its turn keeps at least one control's width, a long name too, and every control stays inside the band.
+  test('keeps the place name beside the marks, a long name too, and the controls inside the band', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
+    await page.goto('/layout.html?as=gm');
+    await page.getByRole('button', { name: /The Long Fen Road/ }).click();
+    await expect(page.getByRole('region', { name: 'Where the party is' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
+    const heading = page.getByRole('heading', { name: /^Fen trek, day/ }).first();
+    await expect(heading).toBeVisible();
+    const marks = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
+    await expect(marks.first()).toBeVisible();
+    const squares = await marks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => [Math.round(b.width), Math.round(b.height)]));
+    for (const square of squares) expect(square).toEqual([BAND_CONTROL, BAND_CONTROL]);
+    await expect(page.locator('.scene-band__tool-word').first()).toBeHidden();
+    // The name as built, then a long one.
+    for (const words of [null, 'The Long Sedge Causeway of the Nine Drowned Steps, day 12']) {
+      const fit = await heading.evaluate((el, words) => {
+        if (words) ((el.querySelector('button') ?? el) as HTMLElement).textContent = words;
+        const band = el.closest('.scene-band')!.getBoundingClientRect();
+        const controls = [...el.closest('.scene-band')!.querySelectorAll('button')].filter((b) => !el.contains(b)).map((b) => b.getBoundingClientRect());
+        return { width: el.getBoundingClientRect().width, inside: controls.every((b) => b.left >= band.left - 0.5 && b.right <= band.right + 0.5), controls: controls.length };
+      }, words);
+      expect(fit.width).toBeGreaterThanOrEqual(BAND_CONTROL);
+      expect(fit.controls).toBeGreaterThan(2);
+      expect(fit.inside).toBe(true);
+    }
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+});

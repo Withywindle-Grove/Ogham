@@ -290,7 +290,7 @@ for (const size of [
       await hit.tap(page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }));
       await hit.tap(page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }));
       await hit.tap(page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }));
-      await expect(page.getByText(/^Rolled: 1–4, Pilgrims lost/)).toBeVisible();
+      await expect(page.getByText(/^1–4: Pilgrims lost/)).toBeVisible();
       hit.expectWithin({ taps: 4, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();

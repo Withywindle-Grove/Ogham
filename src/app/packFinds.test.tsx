@@ -30,7 +30,7 @@
 //      The Pack's own read (`readPackFinds`) asks it so: as the GM on his own character, the mark, the log, the
 //      members and the purse are never asked for.
 //  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -39,7 +39,7 @@ import { addItem, moveItem } from '../modules/inventory/inventory.ts';
 import { giveFind, sendOf, undoFind } from '../modules/expedition/findSend.ts';
 import type { HoardRow } from '../modules/expedition/hoard.ts';
 import { loadFindsRead } from '../modules/characters/findsSeen.ts';
-import { readPackFinds } from './packFinds.ts';
+import { readPackFinds, usePackFinds } from './packFinds.ts';
 import { addCoin } from '../modules/inventory/purse.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -446,6 +446,27 @@ describe('The local review of #158', () => {
     const read = await loadFindsRead(world.db, campaign, gmOwn, () => false);
     expect(read).toBeNull();
     expect(tables).toEqual(['actors']);
+  });
+
+  // Purpose (piece D): for another player's character the Player screen reads nothing at all, so there is no count;
+  // her own character's read runs and finds the send.
+  it('the Player screen reads nothing for another player’s character', async () => {
+    await findsWorld();
+    await send('Bronze ring');
+    const asSam = { id: sam, roles: { [campaign]: 'player' as const } };
+    const tables: string[] = [];
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      tables.push(table);
+      return from(table as never);
+    }) as never);
+    const theirs = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: moss, ownerUserId: tess }));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(theirs.result.current[0]).toBeNull();
+    expect(tables).toEqual([]);
+    const own = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: wren, ownerUserId: sam }));
+    await waitFor(() => expect(own.result.current[0]?.entries).toHaveLength(1));
+    expect(tables).toContain('events');
   });
 
   it('the Pack’s read reads nothing past the GM’s own character', async () => {

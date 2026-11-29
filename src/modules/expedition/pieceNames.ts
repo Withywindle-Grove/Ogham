@@ -125,6 +125,9 @@ export interface LinesAtHand<D> {
 /** What a ref no line names reads as, so its id is never shown. */
 const UNNAMED: Record<NamedKind, string> = { statBlock: 'a creature', npc: 'a character', item: 'a thing' };
 
+/** Whether a pack entry's kind is one a line names (a stat block, a character, a thing). */
+export const isNamedKind = (kind: string): kind is NamedKind => Object.hasOwn(UNNAMED, kind);
+
 /**
  * Where each stat line and item line stands on one place's card (sf-6b; ⚑ 9, "Home Two's fix"; spec scene-pack,
  * piece A). A line a piece names stands on that piece, in full; a line no piece names, in the fold, in full; the same
@@ -151,8 +154,8 @@ export function linesAtHand<D>(pieces: readonly (readonly PieceRef[])[], lines: 
       named.add(r.ref);
       const line = byRef.get(r.ref);
       if (line) return row(line, r.count ?? null);
-      const given = r.ref.split('/')[0] as NamedKind;
-      const kind = given in UNNAMED ? given : 'statBlock';
+      const given = r.ref.split('/')[0] ?? '';
+      const kind = isNamedKind(given) ? given : 'statBlock';
       return { form: 'missing', kind, count: r.count ?? null, words: `Not in your packs: ${UNNAMED[kind]}` };
     }),
   );

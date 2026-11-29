@@ -55,8 +55,9 @@ export const recentWhen = (move: StashMove) => capital(whenWords(move.when));
 function toStash(e: LogEvent): boolean {
   if (e.type !== 'find.give' || e.revertsEventId || !e.reason?.startsWith('{')) return false;
   try {
-    const find = (JSON.parse(e.reason) as { find?: { to?: unknown } }).find;
-    return !!find && typeof find === 'object' && find.to === null;
+    const reason: unknown = JSON.parse(e.reason);
+    const find = reason && typeof reason === 'object' && 'find' in reason ? reason.find : undefined;
+    return !!find && typeof find === 'object' && 'to' in find && find.to === null;
   } catch {
     return false; // Not a find's reason.
   }

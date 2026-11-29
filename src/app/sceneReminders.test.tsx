@@ -249,7 +249,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(screen.queryByLabelText(/enter the roll/)).toBeNull();
     await user.click(shallows.getByRole('radio', { name: /Bog lurkers/ }));
     await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'shallows', roll: '1–3', row_text: 'Shallow things: Bog lurkers, 1d4' }));
-    expect(await screen.findByText('Rolled: 1–3, Bog lurkers, 1d4')).toBeTruthy();
+    expect(await screen.findByText('1–3: Bog lurkers, 1d4')).toBeTruthy();
     // Back to the list, then back to the console: one encounter, one card (sf-4, F5 a), the hit's own item gone.
     await user.click(shallows.getByRole('button', { name: 'Back' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
@@ -286,7 +286,7 @@ describe('the reminder card (M5 step 6)', () => {
     // Nothing is put on a check: no hit was open.
     expect(world.tables.check_results).toEqual([]);
     expect(deeps.getByRole('radio', { name: /Lantern eels/ }).getAttribute('aria-checked')).toBe('true');
-    await user.click(await toastUndo('Rolled by hand: 1–6, Lantern eels'));
+    await user.click(await toastUndo('1–6: Lantern eels'));
     await waitFor(() => expect(world.tables.table_reads[0]!.undone).toBe(true));
     await waitFor(() => expect(deeps.getByRole('radio', { name: /Lantern eels/ }).getAttribute('aria-checked')).toBe('false'));
   });

@@ -48,6 +48,25 @@ function scrolledDown(el: Element): boolean {
   return (document.scrollingElement?.scrollTop ?? 0) > 0;
 }
 
+/**
+ * The first element after the card's host that has a box of its own, the row the hold keeps in place. A wrapper drawn
+ * as `display: contents` (the host itself, the tab's pop-up host) or hidden has none, so its own first child with a box
+ * stands in for it.
+ */
+function boxAfter(host: Element | null): Element | null {
+  const first = (from: Element | null): Element | null => {
+    for (let el = from; el; el = el.nextElementSibling) {
+      const display = getComputedStyle(el).display;
+      if (display === 'none') continue;
+      if (display !== 'contents') return el;
+      const inner = first(el.firstElementChild);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  return first(host?.nextElementSibling ?? null);
+}
+
 /** The nearest box around `el` that has been scrolled (a column that scrolls by itself), or the page. */
 function scrollerOf(el: Element): Element | null {
   for (let box = el.parentElement; box; box = box.parentElement) if (box.scrollTop > 0) return box;
@@ -78,17 +97,17 @@ export function useTabFindCard({
 }): ReactNode {
   const { gotIt, offlineBox } = useFindsGotIt(db, user, onSeen);
   const box = useRef<HTMLDivElement | null>(null);
-  // The row after the card (the tab's own content) and where it stood, noted after each draw and each scroll; when the
+  // The first row after the card with a box (the tab's own content) and where it stood, noted after each draw and each scroll; when the
   // card changes, that row is put back where it was. The browser's own anchoring (where it has it) may have done it
   // already; this moves only what is left, as the Pack's hold does (`anchorIn`).
   const anchor = useRef<{ el: Element; top: number } | null>(null);
   const note = useCallback(() => {
-    const el = box.current?.nextElementSibling;
+    const el = boxAfter(box.current);
     anchor.current = el ? { el, top: el.getBoundingClientRect().top } : null;
   }, []);
   useLayoutEffect(() => {
     const was = anchor.current;
-    if (was?.el.isConnected && was.el === box.current?.nextElementSibling && scrolledDown(was.el)) {
+    if (was?.el.isConnected && was.el === boxAfter(box.current) && scrolledDown(was.el)) {
       const moved = was.el.getBoundingClientRect().top - was.top;
       const scroller = scrollerOf(was.el);
       if (moved !== 0 && scroller) scroller.scrollTop += moved;
@@ -104,7 +123,7 @@ export function useTabFindCard({
     <div className="find-card-host" ref={box}>
       <FindCard
         entries={finds.entries}
-        words={{ names: finds.names, coinWords: finds.coinWords, when: finds.when, now: new Date().toISOString() }}
+        words={{ names: finds.names, coinWords: finds.coinWords, when: finds.when, now: finds.readAt }}
         onGotIt={() => gotIt(finds)}
         onMore={onOpenPack}
         offlineBox={offlineBox}

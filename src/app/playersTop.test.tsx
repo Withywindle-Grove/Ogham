@@ -44,6 +44,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
   localStorage.removeItem('grimoire.sceneTopOpen');
+  localStorage.removeItem('grimoire.playersTopOpen');
   window.history.replaceState(null, '', '/');
 });
 
@@ -562,15 +563,16 @@ describe("the players' top folds (sf-11, dg-3; page 44, PS2 A, PS3 B)", () => {
     expect(screen.getByRole('region', { name: 'Time' }).textContent).not.toContain('None here');
   });
 
-  // Purpose: the fold is remembered on the device, as the GM's is, and sends nothing: the Scene opened again starts
-  // folded, and no command ran for it.
+  // Purpose: the fold is remembered on the device, as the GM's is, in its own memory, and sends nothing: the Scene
+  // opened again starts folded, the GM's top on the same device is left as it was, and no command ran for it.
   it('is remembered on the device and sends nothing', async () => {
     const { sam } = await table();
     const user = await openScene(sam);
     await facts();
     const events = world.tables.events.length;
     await user.click(time().getByRole('button', { name: 'Fold the top away' }));
-    expect(localStorage.getItem('grimoire.sceneTopOpen')).toBe('folded');
+    expect(localStorage.getItem('grimoire.playersTopOpen')).toBe('folded');
+    expect(localStorage.getItem('grimoire.sceneTopOpen')).toBeNull();
     expect(world.tables.events.length).toBe(events);
     cleanup();
     await openScene(sam);

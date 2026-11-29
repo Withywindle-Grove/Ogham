@@ -172,7 +172,7 @@ import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
-import { EncounterTables, TableRoll, TablesLibrary, type TableTap } from './EncounterTables.tsx';
+import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -324,8 +324,9 @@ export function SceneTime({
   // The strip's step whose text is open (S7, mc-55).
   const [stepOpen, setStepOpen] = useState<StripStep | null>(null);
   // The top's fold (p2p-20; page 24, TF1, TF1b): the GM's, during an expedition. Open the first time on this device,
-  // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10).
-  const [topOpen, setTopOpen] = useSceneTopOpen();
+  // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10). The players' top
+  // (sf-11) keeps its own memory, so a device used both ways keeps each as it was left.
+  const [topOpen, setTopOpen] = useSceneTopOpen(gm ? 'gm' : 'players');
   // What survives going to another GM screen and back (DG2: the compact strip and Scene share one card).
   const sticky = (name: string) => `${user.id}:${campaign.id}:time:${name}`;
   // "Which season?" (ruled 2026-10-29): the advance waiting for the answer, and the clock time it lands on (the
@@ -1240,7 +1241,7 @@ export function SceneTime({
       setHit({ line: hit.line, result: saved });
       setRecorded((m) => new Map(m).set(hit.line.key, `Hit: ${tap.rowText}`));
       show({
-        text: `Rolled: ${tap.roll}, ${tap.words}`,
+        text: tapToast(tap),
         onUndo: () =>
           void undoLatest('check.setRoll', () => {
             unlight();
@@ -1252,7 +1253,7 @@ export function SceneTime({
     }
     const read = await act(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
-    show({ text: `Rolled by hand: ${tap.roll}, ${tap.words}`, onUndo: () => void undoLatest('tables.readByHand', unlight) });
+    show({ text: tapToast(tap), onUndo: () => void undoLatest('tables.readByHand', unlight) });
   }
 
   /** B2: a pin in the Table library › (prep), for this session, or the next between sessions; Undo from the toast. */
@@ -2226,10 +2227,10 @@ export function SceneTime({
           where the setting has a camp rule, the check on every expedition, the door where it has the leaving rule. */}
       {sessionNow === 'running' && expedition && mode && (
         <BandTools>
-          {campRule && <BandTool label="Make camp" icon={<UiIcon name="camping-tent" size={24} />} onTap={() => !bandHeld && campTap()} />}
-          <BandTool label="Encounter check" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />
+          {campRule && <BandTool mark="camp" icon={<UiIcon name="camping-tent" size={24} />} onTap={() => !bandHeld && campTap()} />}
+          <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />
           {/* No Leave in point to point (p2p-22, B10): leaving is Move on's "End expedition" at a way out. */}
-          {exitRule && !isPointToPoint(mode) && <BandTool label="Leave the dungeon" icon={<UiIcon name="exit-door" size={24} />} onTap={() => !bandHeld && void leaveTap()} />}
+          {exitRule && !isPointToPoint(mode) && <BandTool mark="leave" icon={<UiIcon name="exit-door" size={24} />} onTap={() => !bandHeld && void leaveTap()} />}
         </BandTools>
       )}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
@@ -2667,8 +2668,8 @@ export function SceneTime({
   // (mc-50, T9c), else the mode's name. Paused (T9b, T9e): today's words where the GM's button stands, and the page as
   // it was left. The same facts, the weather as its word; the strip as the mode or the rules set gives it. sf-11 (page
   // 44, PS2 A, PS3 B): during an expedition it folds as the GM's does, with the same mark, remembered on the device
-  // (`useSceneTopOpen`) and sending nothing; folded, the facts and the strip go ("None here" with them, dg-3) and a due
-  // fact keeps one small line in the band.
+  // with its own memory (`useSceneTopOpen('players')`) and sending nothing; folded, the facts and the strip go ("None
+  // here" with them, dg-3) and a due fact keeps one small line in the band.
   const playersBand = (
     <BookFaces>
       <SceneBand

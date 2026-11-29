@@ -136,6 +136,21 @@ describe('one announcing line (sb4-10)', () => {
     expect(result.lines.filter((line) => line === '- Gallery pictures expected to change: a.png')).toHaveLength(2);
   });
 
+  // Purpose (the spec's counts 0, 1, 2 and 10): ten announcing lines fail and are counted as ten, each named.
+  it('fails a text with ten announcing lines, counting ten', () => {
+    const body = Array.from({ length: 10 }, (_, i) => `Gallery pictures expected to change: p${i}.png`).join('\n');
+    const result = runOneLine(body);
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toContain('has 10 "Gallery pictures expected to change" lines');
+    expect(result.lines.filter((line) => line.startsWith('- Gallery pictures expected to change: p'))).toHaveLength(10);
+  });
+
+  // Purpose: a line inside a quote ("> ...") carries the words too, so it counts as an announcing line.
+  it('counts a line inside a quote', () => {
+    expect(announcingLines('> Gallery pictures expected to change: a.png')).toEqual(['> Gallery pictures expected to change: a.png']);
+    expect(runOneLine('Gallery pictures expected to change: a.png\n> Gallery pictures expected to change: b.png').ok).toBe(false);
+  });
+
   it('fails from the command line with exit code 1, reading the text from a file', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'one-line-'));
     const body = path.join(dir, 'text.md');

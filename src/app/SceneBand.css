@@ -12,11 +12,14 @@
   border-bottom: var(--divider);
 }
 
+/* The words take the room the band's controls leave, never less than one control's width (review of #219, B): where
+   the band is too narrow for both, the actions give way and wrap, so the place's name never shrinks to nothing. */
 .scene-band__words {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
+  min-width: var(--band-control);
 }
 
 .scene-band__over {
@@ -138,7 +141,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  flex: none;
+  flex: 0 1 auto;
   max-width: 100%;
 }
 
@@ -205,27 +208,37 @@
 /* The band's words line (sf-18; page 44, PS2 D; ◈ widescreen stays open in 10): from 1180 px wide each mark has its
    word under it, as the stacked button (its icon over a 14 px word on one line, at least two taps wide), the three at
    one width (as the stacked button's Group); narrower, the marks stand alone. 1180 px is written here only: every
-   rule that hangs on the line sits in this one block. */
+   rule that hangs on the line sits in this one block. The words come only where the band itself has room for them
+   beside the place's name (review of #219, B): the GM's band beside the place's page is about 480 px wide on a
+   landscape tablet, where the words would press the name to nothing, so there the marks stand alone too. The room
+   is the three marks with their words, Next turn, the fold mark and the menu (about 590 px), and the name with its
+   turn: 50rem, which grows with Larger text. */
 @media (min-width: 1180px) {
-  .scene-band__tools {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+  .scene-band {
+    container: scene-band / inline-size;
   }
 
-  .scene-band__tool {
-    flex-direction: column;
-    inline-size: auto;
-    min-inline-size: calc(var(--tap) * 2);
-    block-size: auto;
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--text-14);
-    line-height: var(--line-heading);
-    white-space: nowrap;
-  }
+  @container scene-band (min-width: 50rem) {
+    .scene-band__tools {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+    }
 
-  .scene-band__tool-word {
-    display: block;
+    .scene-band__tool {
+      flex-direction: column;
+      inline-size: auto;
+      min-inline-size: calc(var(--tap) * 2);
+      block-size: auto;
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-14);
+      line-height: var(--line-heading);
+      white-space: nowrap;
+    }
+
+    .scene-band__tool-word {
+      display: block;
+    }
   }
 }
 

@@ -91,6 +91,8 @@ export interface PlayerFinds extends PackFinds {
   names: ReadonlyMap<string, string>;
   /** Coin as the coin line says it (`coinLine`), never the book's printed words. */
   coinWords: (coins: Record<string, number>) => string;
+  /** When this was read: the card's "when" words are said against it, taken here, never while drawing (cs-24). */
+  readAt: string;
 }
 
 /**
@@ -110,18 +112,26 @@ export async function loadPlayerFinds(db: Db, user: CurrentUser, campaignId: str
     ...packFindsOf(found, inventory.lines, setting.rulesSets),
     names: new Map(carriers.flatMap((c) => (c.actorId ? [[c.actorId, c.name] as const] : []))),
     coinWords: (coins) => coinLine(denominations, coins),
+    readAt: new Date().toISOString(),
   };
 }
 
 /**
  * The Player screen's one read of what is new for its character (K19b's count and K18c's card): K20a's entries, read
  * beside the inventory, the carriers and the rules, and again at each log version, so a find sent while the screen is
- * open and "Got it" on any tab both reach it. `characterId` null reads nothing (the GM's view as the player, #158 ⚑ 4);
- * for anyone but the character's own player `readPackFinds` reads nothing past the character. Null until read, for
+ * open and "Got it" on any tab both reach it. `character` null reads nothing (the GM's view as the player, #158 ⚑ 4),
+ * nor does anyone's but the character's own player's (piece D: no read, no count). Null until read, for
  * anyone else, and on a failed read (no count, never a failed screen). The second value empties the entries at once,
  * after "Got it" is written and before the log's reload brings the same.
  */
-export function usePackFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string | null): [PlayerFinds | null, () => void] {
+export function usePackFinds(
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  character: { id: string; ownerUserId: string | null } | null,
+): [PlayerFinds | null, () => void] {
+  // Only the character's own player reads (piece D): for anyone else there is no read and no count.
+  const characterId = character && character.ownerUserId === user.id ? character.id : null;
   const logVersion = useLogVersion();
   const [finds, setFinds] = useState<PlayerFinds | null>(null);
   useEffect(() => {

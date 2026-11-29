@@ -4,37 +4,42 @@
 // not one for each campaign (as the rail's fold, `src/ui/navCollapsed.ts`, and the Pack's groups, `packOpen.ts`), and
 // nothing is sent to the server. The device keeps 'open' or 'folded'; nothing kept reads open. Browser storage may be
 // missing or blocked (private browsing): then the top starts open each time and still folds while the Scene is open.
-// The players' top folds too (sf-11; page 44, PS2 A, approved 2026-11-26), "each device's own": the same memory, so a
-// device the GM also plays a character on keeps one fold for both tops.
+// The players' top folds too (sf-11; page 44, PS2 A, approved 2026-11-26), "each device's own", with its own memory
+// (the spec's Further Notes; 09, 2026-11-28): a device used both as GM and as a player keeps each top as it was left.
 import { useState } from 'react';
 
-const STORAGE_KEY = 'grimoire.sceneTopOpen';
+/** Which top: the GM's band, or the players' (theirs, and the GM's view as a player). */
+export type SceneTop = 'gm' | 'players';
+
+const STORAGE_KEYS: Record<SceneTop, string> = { gm: 'grimoire.sceneTopOpen', players: 'grimoire.playersTopOpen' };
 
 /** Whether the top opens: as it was left on this device, else open. */
-export function getSceneTopOpen(): boolean {
+export function getSceneTopOpen(top: SceneTop = 'gm'): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) !== 'folded';
+    return localStorage.getItem(STORAGE_KEYS[top]) !== 'folded';
   } catch {
     return true;
   }
 }
 
-export function setSceneTopOpen(open: boolean): void {
+export function setSceneTopOpen(open: boolean, top: SceneTop = 'gm'): void {
   try {
-    localStorage.setItem(STORAGE_KEY, open ? 'open' : 'folded');
+    localStorage.setItem(STORAGE_KEYS[top], open ? 'open' : 'folded');
   } catch {
     // Not remembered on this device; the fold still applies until the Scene is left.
   }
 }
 
-/** The top's fold and its setter (which also remembers it on this device). */
-export function useSceneTopOpen(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(getSceneTopOpen);
+/** The top's fold and its setter (which also remembers it on this device), for the GM's top or the players'. */
+export function useSceneTopOpen(top: SceneTop = 'gm'): [boolean, (open: boolean) => void] {
+  const [kept, setKept] = useState(() => ({ top, open: getSceneTopOpen(top) }));
+  // The other top read afresh if the screen turns from one to the other.
+  const open = kept.top === top ? kept.open : getSceneTopOpen(top);
   return [
     open,
     (next: boolean) => {
-      setSceneTopOpen(next);
-      setOpen(next);
+      setSceneTopOpen(next, top);
+      setKept({ top, open: next });
     },
   ];
 }

@@ -157,7 +157,7 @@ describe('Encounter tables, full screen (B2)', () => {
     expect(setRoll.map((e) => e.level)).toEqual(['simple']);
     // The tapped row is washed and ticked (sf-14): a checked radio.
     expect(abbey.getByRole('radio', { name: /Reed cutters/ }).getAttribute('aria-checked')).toBe('true');
-    await user.click(await toastUndo('Rolled: 2–3, Reed cutters, 2d4'));
+    await user.click(await toastUndo('2–3: Reed cutters, 2d4'));
     await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: null, roll: null, row_text: null }));
     await waitFor(() => expect(abbey.getByRole('radio', { name: /Reed cutters/ }).getAttribute('aria-checked')).toBe('false'));
     // The result itself stays (a hit), only the row came off; another tap records again.

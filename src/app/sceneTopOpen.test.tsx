@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 // B12b (Francis 2026-11-19, "Yes, remember it"; d5-10): the Scene top's fold is remembered on the device. Open the
-// first time on every device, then as the GM left it; one memory for the device; nothing sent to the server.
+// first time on every device, then as the GM left it; one memory for the device, the players' top its own (sf-11);
+// nothing sent to the server.
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSceneTopOpen, setSceneTopOpen, useSceneTopOpen } from './sceneTopOpen.ts';
 
 const KEY = 'grimoire.sceneTopOpen';
+const PLAYERS_KEY = 'grimoire.playersTopOpen';
 
-beforeEach(() => localStorage.removeItem(KEY));
+beforeEach(() => {
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(PLAYERS_KEY);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.removeItem(KEY);
+  localStorage.removeItem(PLAYERS_KEY);
 });
 
 describe("the Scene top's fold on this device (B12b)", () => {
@@ -43,6 +49,26 @@ describe("the Scene top's fold on this device (B12b)", () => {
     setSceneTopOpen(true);
     expect(localStorage.getItem(KEY)).toBe('open');
     expect(Object.keys(localStorage).filter((k) => k.startsWith('grimoire.sceneTop'))).toEqual([KEY]);
+  });
+
+  // Purpose (the spec's Further Notes): the players' top keeps its own memory, so on a device used both as GM and as a
+  // player, folding one top leaves the other open, each opening as it was left.
+  it("keeps the players' top apart from the GM's: folding one leaves the other open", () => {
+    const gm = renderHook(() => useSceneTopOpen('gm'));
+    const players = renderHook(() => useSceneTopOpen('players'));
+    act(() => gm.result.current[1](false));
+    expect(gm.result.current[0]).toBe(false);
+    expect(players.result.current[0]).toBe(true);
+    gm.unmount();
+    players.unmount();
+    expect(renderHook(() => useSceneTopOpen('players')).result.current[0]).toBe(true);
+    const again = renderHook(() => useSceneTopOpen('players'));
+    act(() => again.result.current[1](false));
+    expect(localStorage.getItem(PLAYERS_KEY)).toBe('folded');
+    expect(localStorage.getItem(KEY)).toBe('folded');
+    act(() => again.result.current[1](true));
+    expect(getSceneTopOpen('players')).toBe(true);
+    expect(getSceneTopOpen('gm')).toBe(false);
   });
 
   // Purpose: a word the app did not write reads open, as nothing kept does.

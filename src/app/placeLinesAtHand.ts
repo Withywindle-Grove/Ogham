@@ -7,7 +7,7 @@
 // read on the GM's device from the campaign's entries, and never sent.
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { idsInFacts, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type NamedKind, type PieceRef } from '../modules/expedition/pieceNames.ts';
+import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { sourceLine } from '../modules/library/describe.ts';
@@ -46,7 +46,7 @@ const COUNT = /^\S+ ×(\S+)/;
  * The lines a piece's GM facts name (`idsInFacts`), each with the piece's count for a creature. On a place the GM made
  * by hand (`fromPack` false) only an id some pack knows is a line: a typed "asleep" or "wolves ×3" stays the GM's words.
  */
-export function pieceRefsOf(gm: GmFacts, fromPack: boolean, known: (ref: string) => boolean): PieceRef[] {
+function pieceRefsOf(gm: GmFacts, fromPack: boolean, known: (ref: string) => boolean): PieceRef[] {
   return idsInFacts(gm).flatMap((w): PieceRef[] => {
     const ref = `${w.kind}/${w.id}`;
     if (!fromPack && !known(ref)) return [];
@@ -89,8 +89,8 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 
   const lineOf = (ref: string): HandLine<BookDetail> | null => {
     const found = byRef(ref);
-    if (!found) return null;
-    const kind = found.kind as NamedKind;
+    const kind = found?.kind ?? '';
+    if (!found || !isNamedKind(kind)) return null;
     const name = found.name.trim() && found.name.trim() !== found.packEntryId ? found.name.trim() : null;
     if (!name) return null;
     if (kind === 'statBlock') return { ref, kind, name, line: ref, detail: { name, shown: blockOf(found), source: sourceOf(found) } };
@@ -132,8 +132,9 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
       : [];
   const refs = pieces.map((p) => {
     const own = pieceRefsOf(p.gm, fromPack, (ref) => byRef(ref) !== null);
-    const more = hoardRefs(p).filter((h) => !own.some((o) => o.ref === h.ref));
-    return [...own.map((o) => ({ ...o, count: o.count ?? hoardRefs(p).find((h) => h.ref === o.ref)?.count ?? null })), ...more];
+    const hoard = hoardRefs(p);
+    const more = hoard.filter((h) => !own.some((o) => o.ref === h.ref));
+    return [...own.map((o) => ({ ...o, count: o.count ?? hoard.find((h) => h.ref === o.ref)?.count ?? null })), ...more];
   });
   const wanted = [...refs.flat().map((r) => r.ref), ...(place ? placeRefsOf(place, read) : [])];
   const lines = [...new Set(wanted)].flatMap((ref) => lineOf(ref) ?? []);

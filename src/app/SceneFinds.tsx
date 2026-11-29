@@ -33,7 +33,7 @@ export function useSceneFinds({ db, user, campaignId, characterId, onOpenPack }:
   return (
     <FindCard
       entries={loaded.entries}
-      words={{ names: loaded.names, coinWords: loaded.coinWords, when: loaded.when, now: new Date().toISOString() }}
+      words={{ names: loaded.names, coinWords: loaded.coinWords, when: loaded.when, now: loaded.readAt }}
       onGotIt={() => gotIt(loaded)}
       onMore={() => onOpenPack?.()}
       offlineBox={offlineBox}

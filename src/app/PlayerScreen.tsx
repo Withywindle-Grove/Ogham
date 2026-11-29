@@ -135,7 +135,7 @@ export function PlayerScreen({
   }, [view, campaign.id, tab]);
   const phone = usePhone();
   // What is new for the character (K19b, K18c): the screen's one read, its own player's only; none in the GM's view (#158 ⚑ 4).
-  const [finds, findsSeen] = usePackFinds(db, user, campaign.id, view ? null : character.id);
+  const [finds, findsSeen] = usePackFinds(db, user, campaign.id, view ? null : character);
   const packNew = finds ? findsCount(finds.entries) : 0;
   // The GM's sends to the party stash, told by a toast on any tab (K18e): a player's own screen only, never the GM's.
   useStashToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');

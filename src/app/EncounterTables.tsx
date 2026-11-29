@@ -194,8 +194,8 @@ export function TableRows({
   // The row found (N2) is marked, brought into view and given the focus, so Enter taps it; each Go brings it up again.
   useEffect(() => {
     if (!found) return;
-    const cell = bookRows.current?.querySelector('.table-sheet__rows')?.children[found.index] as HTMLElement | undefined;
-    const radio = cell?.matches('[role="radio"]') ? cell : cell?.querySelector<HTMLElement>('[role="radio"]');
+    const cell = bookRows.current?.querySelector('.table-sheet__rows')?.children[found.index];
+    const radio = cell instanceof HTMLElement && cell.matches('[role="radio"]') ? cell : cell?.querySelector<HTMLElement>('[role="radio"]');
     radio?.scrollIntoView?.({ block: 'center' });
     radio?.focus({ preventScroll: true });
   }, [found]);
@@ -235,7 +235,7 @@ export function TableRows({
           }}
         />
       )}
-      {inBook ? (
+      {inBook && onTap ? (
         <div ref={bookRows} className="table-rows__book">
           <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
           <BookType>
@@ -255,7 +255,7 @@ export function TableRows({
                   ...(line ? { line } : {}),
                   picked: index === lit,
                   found: index === found?.index,
-                  onPick: () => onTap!(tap, column),
+                  onPick: () => onTap(tap, column),
                 };
               })}
             />
