@@ -29,11 +29,14 @@ const SEDGE = /^A tall woman in a salt-stiff coat/;
 const WREN = 'Wren of the Lantern Wardens';
 const LONG = 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay';
 
-/** Each "Sent before" row on her sheet is a whole target of 44 px or more, and no two overlap (rows of one list, t44-1). */
+/** Each "Sent before" row on her sheet is a whole target of 44 px or more, and no two overlap (rows of one list, t44-1).
+ * Measured on the risen sheet, all rows in one frame: a phone's sheet rises from the foot, and rows read one by one
+ * while it moves came out a few pixels apart in WebKit (#219). */
 async function beforeRows(page: Page, count: number) {
   const rows = page.getByRole('dialog', { name: /Mother Sedge$/ }).getByRole('button', { name: /^Sent before: / });
   await expect(rows).toHaveCount(count);
-  const boxes = await Promise.all((await rows.all()).map(async (r) => (await r.boundingBox())!));
+  await settled(page);
+  const boxes = await rows.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.y, height: r.height }; }));
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
   for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
   return rows;
@@ -49,15 +52,19 @@ async function open(page: Page, scheme: 'light' | 'dark', carries: string) {
 }
 
 
-async function shot(page: Page, frame: string, width: number, scheme: string) {
-  // A phone's sheet rises from the foot: the picture waits until it has.
-  // Only animations that end (a looping one never does), and never more than a second.
+/** A phone's sheet rises from the foot: wait until it has. Only animations that end (a looping one never does), and
+ * never more than a second. */
+async function settled(page: Page) {
   await page.evaluate(() =>
     Promise.race([
       Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))),
       new Promise((done) => setTimeout(done, 1000)),
     ]),
   );
+}
+
+async function shot(page: Page, frame: string, width: number, scheme: string) {
+  await settled(page);
   await page.screenshot({ path: `test-results/layout-screens/carries-${frame}-${width}-${scheme}.png` });
 }
 
