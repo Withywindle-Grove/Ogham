@@ -130,7 +130,12 @@ export function SortableList<T extends { key: string; label: string }>({
       mouse: event.pointerType === 'mouse',
       target,
       pointerId,
-      timer: setTimeout(() => (blocked ? onBlocked?.() : lift(target, pointerId, index, clientY)), HOLD),
+      timer: setTimeout(() => {
+        // The hold is over: a mouse moving after it must not explain (or lift) a second time.
+        holding.current = null;
+        if (blocked) onBlocked?.();
+        else lift(target, pointerId, index, clientY);
+      }, HOLD),
     };
   }
 
@@ -144,7 +149,13 @@ export function SortableList<T extends { key: string; label: string }>({
       // A finger moving before the hold is up is a scroll, not a drag; a mouse moving is a drag at once (it never
       // scrolls the page), or, while moves can't happen, says why as a hold does.
       const hold = holding.current;
-      if (!hold || Math.hypot(event.clientX - hold.x, event.clientY - hold.y) <= WANDER) return;
+      if (!hold) return;
+      // A mouse with no button down is only hovering (its press ended off the list): no drag.
+      if (hold.mouse && event.buttons === 0) {
+        cancelHold();
+        return;
+      }
+      if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) <= WANDER) return;
       cancelHold();
       if (hold.mouse) {
         if (blocked) onBlocked?.();

@@ -38,7 +38,7 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
   });
 
   // Purpose: only labels that are attack figures leave Details; a field such as "Attacks per round" stays there.
-  it.fails('keeps a field like "Attacks per round" in Details, and moves every real attack figure out', () => {
+  it('keeps a field like "Attacks per round" in Details, and moves every real attack figure out', () => {
     const keys = combatFieldKeys([field('ac', 'AC'), field('thac0', 'THAC0 [attack bonus]'), field('bonus', 'Attack bonus'), field('rate', 'Attacks per round'), field('move', 'Movement')]);
     expect([...keys].sort()).toEqual(['ac', 'bonus', 'thac0']);
   });

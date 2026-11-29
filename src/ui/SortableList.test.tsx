@@ -194,7 +194,7 @@ describe('reordering with a mouse', () => {
   });
 
   // Purpose: a mouse that is released off the list leaves no hold behind; a later hover with no button down lifts nothing.
-  it.fails('a mouse moving with no button pressed lifts nothing, even after a press that ended elsewhere', () => {
+  it('a mouse moving with no button pressed lifts nothing, even after a press that ended elsewhere', () => {
     const onMove = vi.fn();
     render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
     const items = laidOut();
@@ -209,7 +209,7 @@ describe('reordering with a mouse', () => {
   });
 
   // Purpose: with moves blocked, a mouse held still for the hold time explains once, and moving afterwards does not explain again.
-  it.fails('a blocked list explains once when a held mouse then moves', () => {
+  it('a blocked list explains once when a held mouse then moves', () => {
     const onBlocked = vi.fn();
     render(<SortableList items={rows} label="Setting rules, top first" onMove={vi.fn()} blocked onBlocked={onBlocked} render={(row) => <span>{row.label}</span>} />);
     const items = laidOut();

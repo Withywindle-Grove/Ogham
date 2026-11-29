@@ -29,8 +29,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 const isAcField = (f: FieldDefinition) => /^(ac|armou?r class)$/i.test(f.key) || /^(ac|armou?r class)$/i.test(f.label);
-/** A field that reads as an attack figure: linked to the attack fill, or labelled as an attack or a THAC0. */
-const isAttackField = (f: FieldDefinition) => /^attack(\.|$)/.test(f.fill ?? '') || /^(attack|thac0)/i.test(f.label);
+/** A field that reads as an attack figure: linked to the attack fill, or labelled as the attack, the attack bonus or a THAC0 (a note in brackets is allowed; "Attacks per round" is not an attack figure). */
+const isAttackField = (f: FieldDefinition) => /^attack(\.|$)/.test(f.fill ?? '') || /^(attack( bonus)?|thac0)(\s*\[.*\])?$/i.test(f.label.trim());
 
 /** The fields that read as AC and as the attack figure (a sheet layout's AC, or one linked to the attack fill). */
 export function combatFields(fieldDefs: readonly FieldDefinition[]): { ac: FieldDefinition | undefined; attack: FieldDefinition | undefined } {
