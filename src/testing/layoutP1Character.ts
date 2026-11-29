@@ -13,6 +13,7 @@
 // Every name and number is invented (hard rule 2). Made before the screens start; the lantern is lit through the
 // stand-in database's own light_light, as the app lights one.
 import type { FakeWorld } from './fakeDb.ts';
+import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -52,6 +53,10 @@ const TURN = 600;
  * bottle (2 of 3 portions) and a Rum flask whose count is hidden (Portions: ?), all pinned; `unitsmessy`, 49-1's messy
  * data: a long-named physic at 999 of 999 doses, a Salve tin whose full count is 1 (1 dose left) and a Lamp oil can
  * counted in a vowel unit (2 of 4 ounces).
+ * `rolls`, abilities with a roll (page 53, frames 53-1 and 53-2; plf-8, plf-9): the kindred's Water sense (2-in-6),
+ * Marsh sight (no roll) and a 57-character one rolled the target or higher (5+ on d6); the class's Lantern oath (3 uses
+ * a day, one spent, 35%) and Ward of light (at level 5, a roll not shown). Water sense, Marsh sight, Lantern oath and
+ * the long one pinned; Ward of light on the foot's rows. Invented names and numbers.
  * `1`, the four of P1. */
 /** The long-named pinned spell (`spells`, frame M4g's right panel). */
 export const P1_LONG_SPELL = 'The Lady of the Lanterns’ light on drowned stone';
@@ -90,7 +95,8 @@ export type P1Head =
   | 'lituse'
   | 'lituselong'
   | 'units'
-  | 'unitsmessy';
+  | 'unitsmessy'
+  | 'rolls';
 
 export async function addP1Character(
   world: FakeWorld,
@@ -129,6 +135,8 @@ export async function addP1Character(
           ...(head === 'pins' && Array.isArray(data.abilities)
             ? { abilities: [...(data.abilities as unknown[]), { name: 'Beacon call', note: 'Calls the lost toward the light.', blurb: 'Calls the lost toward the light.', uses: { count: 2, per: 'day' } }] }
             : {}),
+          // For `rolls`, two abilities with a roll (plf-8; layoutP1Rolls.ts).
+          ...(head === 'rolls' && Array.isArray(data.abilities) ? { abilities: [...(data.abilities as unknown[]), ...ROLL_CLASS_ABILITIES] } : {}),
           // A long level title for the screen's messy data (dec-13 C11), at level 3.
           ...(head === 'bare' && Array.isArray(data.levelTitles) ? { levelTitles: [...(data.levelTitles as string[]).slice(0, 2), 'Warden of the Long Causeway and the Seven Drowned Cairns'] } : {}),
         };
@@ -175,7 +183,9 @@ export async function addP1Character(
   const withMoreSkills = (data: Record<string, unknown>) =>
     head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };
   // `detailslong`: the kindred named at length (frame 53-3 B's messy data). Invented.
-  const withLongKindred = (data: Record<string, unknown>) => (head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : data);
+  // `rolls`: the kindred's abilities with a roll (frame 53-1; layoutP1Rolls.ts).
+  const withLongKindred = (data: Record<string, unknown>) =>
+    head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
   for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data);
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
@@ -260,6 +270,7 @@ export async function addP1Character(
     form_id: null,
     version: 1,
     ...(head === 'pins' ? { pins: [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: 'Steady flame' }] } : {}),
+    ...(head === 'rolls' ? ROLL_PLAY : {}),
     // `spells`: Marsh light ready twice, one cast; the long-named spell ready twice, both cast; Hush once; Reed whisper
     // only in the book; a pin whose spell is gone (ignored).
     ...(head === 'spells'

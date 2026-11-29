@@ -2136,3 +2136,9 @@ details[open] > summary > .disclosure::before {
 .pinned-box > .list-row {
   border-block-end: none;
 }
+
+/* A Pinned row with an ability's roll (plf-8; frame 53-1) wears the Sheet row's figure, but its name keeps the pinned
+   list's 20 px, as the frame draws it beside the rows without one (the Sheet row's own name stays 16, pq-1). */
+.book-type .pinned-box > .list-row.list-row--figure .list-row__title {
+  font-size: var(--text-20);
+}

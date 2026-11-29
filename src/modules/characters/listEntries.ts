@@ -14,6 +14,7 @@ import { entryRollPlan, rolledSpellOf, rolledSpellWords } from './traitSpellRoll
 import { alignmentLine, alignmentRows } from './whoTheyAre.ts';
 import type { Trait } from './bonuses.ts';
 import type { RuleTextBlocks } from '../library/ruleText.ts';
+import type { AbilityRoll } from '../library/abilityRoll.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
 export interface ListedEntry {
@@ -40,6 +41,8 @@ export interface ValueEntry {
   headings: EntryHeading[];
   /** A trait entry's spell rolled under its pick (bq3-18): "Spark · cantrip, rolled 10 on d12"; absent without. */
   rolled?: string;
+  /** An ability's one fixed chance (07 `roll`, plf-5): its pop-up's Roll line (plf-9); absent without one. */
+  roll?: AbilityRoll;
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */
@@ -166,5 +169,5 @@ export function traitEntry(trait: Trait, packName = ''): ValueEntry {
   const headings: EntryHeading[] = [{ label: 'From', text: trait.sourceName ? `${whose}, ${trait.sourceName}` : whose }];
   if (trait.fromLevel !== null && trait.fromLevel > 1) headings.push({ label: 'When', text: `At level ${trait.fromLevel}` });
   if (trait.kind === 'disadvantage') headings.push({ label: 'Kind', text: 'A drawback' });
-  return { key: `trait:${trait.key}`, name: trait.name, meta: join(packName, trait.source), lead: trait.noteBlocks ?? trait.note, headings };
+  return { key: `trait:${trait.key}`, name: trait.name, meta: join(packName, trait.source), lead: trait.noteBlocks ?? trait.note, headings, ...(trait.roll ? { roll: trait.roll } : {}) };
 }

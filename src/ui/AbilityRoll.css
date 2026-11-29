@@ -1,0 +1,38 @@
+/* An ability's roll (plf-8, plf-9; page 53, frames 53-1 and 53-2): the List row's figure placed where a row's own place
+   doesn't hold it. Tokens only (hard rule 7). */
+
+/* A row's second line with the figure at its end (finding 4; pfb-2): the words wrap at the left, the figure stays whole
+   at the right, in ink and at the figure's own size, on the line's middle. */
+.roll-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.roll-sub__words {
+  min-inline-size: 0;
+}
+
+.roll-sub .list-row__value {
+  color: var(--ink);
+}
+
+/* The Roll line's words (53-2): the figure, then how to read the die beside it, or under it where the pop-up is narrow.
+   In a book line (`book-line--part`) its pieces join the line's own row, beside the label. */
+.ability-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.ability-roll .list-row__value {
+  color: var(--ink);
+  text-align: start;
+}
+
+.book-line--part > .ability-roll {
+  display: contents;
+}

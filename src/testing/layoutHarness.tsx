@@ -1342,12 +1342,14 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=icons: Fire, Eat, Drink and Stance at hand (p47-2's icons; tests/layout/player-icons.spec.ts).
 // ?p1=lituse|lituselong: a lit lantern with charges pinned At hand, one row with Use (piece 9; frame 47-3).
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
+// ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 if (p1Flag === '1' || p1Flag === 'messy' || p1Flag === 'two' || p1Flag === 'noline' || p1Flag === 'classless' || p1Flag === 'heavy' || p1Flag === 'modes' || p1Flag === 'weapon' || p1Flag === 'arms' || p1Flag === 'bare' || p1Flag === 'packless' || p1Flag === 'skills' || p1Flag === 'finish' || p1Flag === 'pins' || p1Flag === 'unlit' || p1Flag === 'several' || p1Flag === 'burnt' || p1Flag === 'burntnone' || p1Flag === 'longlight' || p1Flag === 'armour' || p1Flag === 'details' || p1Flag === 'detailslong' ||
   p1Flag === 'spells' ||
   p1Flag === 'icons' ||
   p1Flag === 'lituse' || p1Flag === 'lituselong' ||
-  p1Flag === 'units' || p1Flag === 'unitsmessy'
+  p1Flag === 'units' || p1Flag === 'unitsmessy' ||
+  p1Flag === 'rolls'
 ) {
   const { addP1Character } = await import('./layoutP1Character.ts');
   const p1Id = await addP1Character(world, { gm, sam, fenPack, head: p1Flag === '1' ? 'four' : p1Flag });

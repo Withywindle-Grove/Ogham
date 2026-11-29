@@ -4,7 +4,8 @@
 //   Allowed: inside a Roll row (`.roll-row`; a table with no die the app draws reads "Roll on the table" there, without
 //   a glyph); a button that carries the die's glyph ("Roll for a name"); a status or alert line answering a tap
 //   ("Roll d4 again…", feedback, not the ask); an entry's own heading ("Roll: 1–3 on d6" in an open entry is the
-//   pack's text about the row, not an ask).
+//   pack's text about the row, not an ask), its small-caps `dt` or, in the book format, a labelled line's label (an
+//   ability's "Roll" line, plf-9: the label alone; the line's words sit in a Roll row).
 
 /** The words "Roll …" found outside a Roll row in `root`, each with a little of its text; [] when there are none. */
 export function rollWordsOutsideRollRows(root: ParentNode): string[] {
@@ -19,7 +20,7 @@ export function rollWordsOutsideRollRows(root: ParentNode): string[] {
     if (at.closest('.roll-row')) continue;
     const button = at.closest('button');
     if (button?.querySelector('.die-glyph')) continue;
-    if (at.closest('[role="status"], [role="alert"], .toast, .entry-panel__list dt')) continue;
+    if (at.closest('[role="status"], [role="alert"], .toast, .entry-panel__list dt, .book-line > .book-label')) continue;
     if (at.closest('[aria-hidden="true"]')) continue;
     found.push(text.trim().slice(0, 80));
   }

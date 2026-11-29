@@ -159,6 +159,8 @@ import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import { SaveTiles, SkillSheet } from "./FigureSheets.tsx";
 import { savesLine, scoresLine, skillsLine } from "../modules/library/rolls.ts";
 import { targetFigure } from "../modules/characters/skillOdds.ts";
+import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
+import { AbilityRollWords, rollRowValue, rollSaid } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
@@ -247,8 +249,21 @@ export type SheetParts = {
   pinnable: PinnableRow[];
 };
 
-/** An ability or a trait on the foot's rows (euf-2): its row's key, its name (its pin key) and what opens it. */
-export type PinnableRow = { key: string; name: string; onOpen?: () => void };
+/**
+ * An ability or a trait on the foot's rows (euf-2): its row's key, its name (its pin key) and what opens it; its roll
+ * once gained (plf-8), for the Pinned row's figure.
+ */
+export type PinnableRow = { key: string; name: string; onOpen?: () => void; roll?: AbilityRoll };
+
+/** A row of the foot's Abilities and Traits: the place's words (`figure`), or a gained ability's roll in their stead. */
+type FootRow = {
+  key: string;
+  name: string;
+  figure: string;
+  said: string;
+  onOpen?: (() => void) | undefined;
+  roll?: AbilityRoll;
+};
 
 /**
  * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the names pinned, which leave
@@ -1382,17 +1397,27 @@ function SheetView({
       .filter(Boolean)
       .join(", ");
   };
-  const traitRows = (ids: readonly string[]) =>
+  // A gained ability with a roll (plf-8; frame 53-1) shows the skill row's figure in the place, alone (pfb-3): its uses
+  // and "drawback" stay in its pop-up and in what is heard, the chance after the name. Not gained yet: "at level N".
+  const traitRows = (ids: readonly string[]): FootRow[] =>
     traitChipGroups
       .filter((g) => ids.includes(g.id))
       .flatMap((g) => g.chips)
-      .map((chip) => ({
-        key: `trait:${chip.key}`,
-        name: chip.name,
-        figure: traitFigure(chip),
-        said: chipLabel(chip),
-        onOpen: () => setEntry(traitEntryOf(chip.key)),
-      }));
+      .map((chip) => {
+        const roll = chip.laterLevel === null ? chip.trait.roll : undefined;
+        return {
+          key: `trait:${chip.key}`,
+          name: chip.name,
+          figure: roll ? "" : traitFigure(chip),
+          said: roll
+            ? [chip.name, rollSaid(roll), chipLabel({ ...chip, name: "" })]
+                .filter(Boolean)
+                .join(", ")
+            : chipLabel(chip),
+          onOpen: () => setEntry(traitEntryOf(chip.key)),
+          ...(roll ? { roll } : {}),
+        };
+      });
   // Advancement (sr-5): the experience bar under Level, the prime bonus as an Abilities row, the title by the name.
   const advancement = advancementOf({
     xp: character.xp ?? null,
@@ -2022,6 +2047,7 @@ function SheetView({
       name: p.name,
       meta: `${p.entry.name}, ${p.list.name}`,
       lead: p.note,
+      ...(p.roll ? { roll: p.roll } : {}),
       headings: [
         ...(p.uses
           ? [{ label: "Uses", text: usesWords(p.uses.count, p.uses.per) }]
@@ -2036,16 +2062,20 @@ function SheetView({
           : []),
       ],
     };
+    // A power with a roll shows it alone in the place, its uses heard (plf-8, pfb-3), as a kindred's or class's.
     return {
       key,
       name: p.name,
-      figure,
-      said: [p.name, figure].filter(Boolean).join(", "),
+      figure: p.roll ? "" : figure,
+      said: [p.name, p.roll ? rollSaid(p.roll) : "", figure]
+        .filter(Boolean)
+        .join(", "),
       onOpen: () => setEntry(opened),
+      ...(p.roll ? { roll: p.roll } : {}),
     };
   });
   // Abilities (A2): the class's abilities (and those from options), the experience bonus, the secondary skill.
-  const abilityRows = [
+  const abilityRows: FootRow[] = [
     ...traitRows(["class", "options"]),
     ...traitPowerRows,
     ...figureRows,
@@ -2110,7 +2140,7 @@ function SheetView({
           fieldDefs,
         )[0]
       : undefined;
-  const traitsRows = [
+  const traitsRows: FootRow[] = [
     ...traitRows(["kindred"]),
     ...(alignmentField && alignmentValue !== "—"
       ? [
@@ -2141,7 +2171,7 @@ function SheetView({
           figure
           {...(pinnedHere.has(r.name) ? { lead: <PinnedMark /> } : {})}
           title={r.name}
-          value={r.figure || undefined}
+          {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
           openLabel={pinnedHere.has(r.name) ? `${r.said}, pinned` : r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
         />
@@ -2530,6 +2560,7 @@ function SheetView({
         key: r.key,
         name: r.name,
         ...(r.onOpen ? { onOpen: r.onOpen } : {}),
+        ...(r.roll ? { roll: r.roll } : {}),
       })),
     })
   ) : (
@@ -2563,7 +2594,18 @@ function SheetView({
           meta={entry.meta}
           lead={entry.lead}
           description={entry.description}
-          headings={entry.headings}
+          // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
+          headings={
+            entry.roll
+              ? [
+                  {
+                    label: "Roll",
+                    content: <AbilityRollWords roll={entry.roll} />,
+                  },
+                  ...entry.headings,
+                ]
+              : entry.headings
+          }
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           backLabel="Got it"

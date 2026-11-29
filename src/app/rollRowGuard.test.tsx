@@ -102,4 +102,21 @@ describe('every roll in its Roll row (S1)', () => {
     );
     expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll 1d6 at the table, then tap — or pick.']);
   });
+
+  // Purpose: a book line's label "Roll" (an ability's Roll line, plf-9) is an entry's own heading, as a `dt` is, and
+  // passes; the same words loose in the line still don't.
+  it('lets a book line’s label "Roll" pass, but not loose words in the line', () => {
+    render(
+      <div>
+        <div className="book-line">
+          <span className="book-label">Roll</span>
+          <p className="roll-row">Roll d6: 2 or lower succeeds.</p>
+        </div>
+        <p className="book-line">
+          <span className="book-label">Kind</span> Roll d6 each turn.
+        </p>
+      </div>,
+    );
+    expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll d6 each turn.']);
+  });
 });

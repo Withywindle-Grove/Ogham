@@ -1,5 +1,6 @@
 // A skill's value in the pack's own style, and its odds both ways (CS-5a; sr-2). Its own file so the Player screen's
 // skills (play.ts) and a skill's breakdown (explain.ts) write a number the same way without importing each other.
+import type { AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
 
@@ -57,4 +58,27 @@ export function targetFigure(shown: string, sides: number | undefined): TargetFi
   if (!target || die === null) return null;
   const before = `${target[1]}+ on `;
   return { words: `${before}d${die}`, target: before.trimEnd(), die: `d${die}`, sides: die, markAt: before.length };
+}
+
+/** A chance as a row's figure: its words, the die's sides for the glyph, where the glyph sits (0: before), what is heard. */
+export interface ChanceFigure {
+  words: string;
+  sides: RollSides;
+  /** The List row's `valueMarkAt`: 0 puts the glyph before the words, as "2-in-6" and "35%" have it. */
+  markAt: number;
+  /** What a screen reader hears: the words, but "5 or more on d6" for "5+ on d6" (plf-8; finding 6's walk). */
+  said: string;
+}
+
+/**
+ * An ability's `roll` as the skill row's figure (plf-8, 2026-11-29; page 53, frame 53-1): the chance in a skill's style
+ * (skillOdds: "2-in-6", "35%"; a target, targetFigure: "5+ on d6"), composed from the same two functions the Skills
+ * list's rows are drawn from, so every chance on the sheet reads one way.
+ */
+export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {
+  const sides: RollSides = roll.die === '%' ? 100 : 6;
+  const { shown } = skillOdds(roll.target, roll.die, roll.rollMode);
+  const target = targetFigure(shown, sides);
+  if (target) return { words: target.words, sides, markAt: target.markAt, said: `${target.target.replace(/\+ on$/, ' or more on')} ${target.die}` };
+  return { words: shown, sides, markAt: 0, said: shown };
 }

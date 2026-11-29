@@ -40,6 +40,16 @@
   margin-inline-start: var(--space-4);
 }
 
+/* A labelled line whose value is a part, not words (an ability's Roll line, plf-9; frame 53-2): the label and the
+   part's pieces side by side, the last under them where the line is narrow. */
+.book-line--part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
 .book-subhead {
   margin: var(--space-3) 0 var(--space-1);
   font-family: var(--font-book-text);

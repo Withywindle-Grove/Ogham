@@ -4,6 +4,7 @@ import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
+import { AbilityRollLine, RollSubLine, rollRowValue, rollSaid } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots, UsePips } from '../../ui/parts.tsx';
@@ -208,10 +209,17 @@ export function PlayerTraits({
         // The pips before "1 of 1 left" (frame P1; Francis's fix 8 of 19 Nov 2026): the uses left filled, the spent ones
         // rings, in ink as P1 draws them (the ink pips), hidden from screen readers, which hear the words. In a block,
         // each pip up to ten and none past (pg28-8).
+        // A roll (plf-8): its figure at the end of this second line, pinned or not (finding 4, pfb-2).
         sub={
-          <>
-            <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
-          </>
+          a.roll ? (
+            <RollSubLine roll={a.roll}>
+              <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
+            </RollSubLine>
+          ) : (
+            <>
+              <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
+            </>
+          )
         }
         onOpen={() => setOpen(key)}
         action="Use"
@@ -239,11 +247,17 @@ export function PlayerTraits({
               </PinnedBox>
             ));
           }
-          // Only something to read: a row, its own pop-up the sheet's (its entry, with Move up and Move down).
+          // Only something to read: a row, its own pop-up the sheet's (its entry, with Move up and Move down). A roll shows
+          // the skill row's figure before the chevron, heard after the name (plf-8; frame 53-1).
           const row = plain.find((r) => r.name === name);
           return (
             <PinnedBox>
-              <ListRow title={<PinnedName>{name}</PinnedName>} openLabel={`${name}, pinned`} {...(row?.onOpen ? { onOpen: row.onOpen } : {})} />
+              <ListRow
+                title={<PinnedName>{name}</PinnedName>}
+                {...(row?.roll ? { figure: true, ...rollRowValue(row.roll) } : {})}
+                openLabel={row?.roll ? `${name}, ${rollSaid(row.roll)}, pinned` : `${name}, pinned`}
+                {...(row?.onOpen ? { onOpen: row.onOpen } : {})}
+              />
             </PinnedBox>
           );
         }}
@@ -254,6 +268,8 @@ export function PlayerTraits({
   const sheet = shown && (
     <Dialog label={shown.a.name} onClose={() => setOpen(null)} headAction={<PinStar pinned={pinnedNow(shown.a.name)} onToggle={() => void pin(shown.a.name, !pinnedNow(shown.a.name))} />}>
       {shown.a.note ? <p className="reading">{shown.a.note}</p> : <p className="reading auth__meta">Your setting doesn't describe this ability.</p>}
+      {/* Its roll (plf-9; frame 53-2): the Roll line after the ability's words. */}
+      {shown.a.roll && <AbilityRollLine roll={shown.a.roll} />}
       <p className="reading">
         {shown.a.uses === 1 ? '1 use' : `${shown.a.uses} uses`}
         {shown.a.refill ? `, back each ${shown.a.refill}.` : '. Your GM says when they come back.'}

@@ -743,6 +743,8 @@ export interface EntrySection {
    */
   lines?: boolean;
   chips?: { id: string; name: string }[];
+  /** A part as the line's value, after its words (an ability's Roll line: the figure and how to read the die, plf-9). */
+  content?: ReactNode;
 }
 
 /** An entry's lead: its one line in words, or a trait's note in pf-18's blocks (tfb-5). */
@@ -777,10 +779,17 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
       ))}
       {lines.map((h) => (
         <Fragment key={h.label}>
-          {(h.text || h.lines) && (
+          {(h.text || h.lines) && !h.content && (
             <p className="book-line">
               <span className="book-label">{h.label}</span> {h.text}
             </p>
+          )}
+          {h.content && (
+            <div className="book-line book-line--part">
+              <span className="book-label">{h.label}</span>
+              {h.text}
+              {h.content}
+            </div>
           )}
           {h.lines &&
             h.bullets?.map((b, n) => (
@@ -1103,6 +1112,7 @@ export function EntryPanel({
               <dt>{h.label}</dt>
               <dd>
                 {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
+                {h.content}
                 {h.bullets && h.bullets.length > 0 && (
                   <ul className="entry-panel__bullets">
                     {h.bullets.map((b, n) => (
