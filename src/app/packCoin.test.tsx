@@ -363,7 +363,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await waitFor(async () => expect((await coinRow()).textContent).toBe('30 herons'));
   });
 
-  it('takes: "Take 10 herons", the toast "Your GM took 10 herons from Wren", a log line, and Undo puts it back', async () => {
+  it('takes: "Take 10 herons", the toast "You took 10 herons from Wren" (⚑ 11), a log line, and Undo puts it back', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
     await user.click(await coinRow());
@@ -375,7 +375,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     const take = within(sheet()).getByRole('button', { name: 'Take 10 herons' });
     expect(take.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.grab.d);
     await user.click(take);
-    expect(await screen.findByText('Your GM took 10 herons from Wren')).toBeTruthy();
+    expect(await screen.findByText('You took 10 herons from Wren')).toBeTruthy();
     expect(purseOf(wren)).toEqual({ heron: 20 });
     // Out of play: no other purse gains it.
     expect(world.tables.purses.filter((p) => p.actor_id !== wren).every((p) => Object.keys(p.coins as object).length === 0)).toBe(true);

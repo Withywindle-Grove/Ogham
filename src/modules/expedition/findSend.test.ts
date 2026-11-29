@@ -228,7 +228,7 @@ describe('the GM sends a find, through the stand-in database (pk-12)', () => {
     expect(reversals.filter((e) => e.target_table === 'inventory_lines').map((e) => (e.before as { name: string }).name)).toEqual(['Moon opal', 'A silver hook']);
     // The log reads the Undo as one line, newest first: what was taken back; the amount only for a reader of the purse.
     const gmLines = await logLines(t, t.gm);
-    expect(gmLines[0]).toBe('Your GM took back Moon opal ×2, A silver hook, 40 heron.');
+    expect(gmLines[0]).toBe('You took back Moon opal ×2, A silver hook, 40 heron.');
     const tamLines = await logLines(t, t.tam);
     expect(tamLines[0]).toMatch(/^Your GM took back /);
     expect(tamLines[0]).not.toContain('40');

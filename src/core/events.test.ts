@@ -875,6 +875,19 @@ describe('purse lines', () => {
     expect(read([line('purse.remove', 'user-priya', 'purse-stash', 20, 10, 'req-r3')])).toBe('Your GM took 10 herons from the stash');
   });
 
+  // Purpose (sitting C of loop 4, ⚑ 11): on the GM's own log her take and her move say "You": "You took 10 herons from
+  // Wren", "You moved 10 herons from Wren to Moss."; a player reads "Your GM …" for the same events.
+  it('the GM reads "You" for her own take and move; a player reads "Your GM"', () => {
+    const gmReads = { me: 'user-priya' };
+    const take = line('purse.remove', 'user-priya', 'purse-wren', 30, 20, 'req-c11-take');
+    expect(read([take], gmReads)).toBe('You took 10 herons from Wren');
+    expect(read([take])).toBe('Your GM took 10 herons from Wren');
+    const from = line('purse.take', 'user-priya', 'purse-wren', 30, 20, 'req-c11-move', 'with:actor-moss');
+    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-c11-move', 'with:actor-wren');
+    expect(read([from, to], gmReads)).toBe('You moved 10 herons from Wren to Moss.');
+    expect(read([from, to])).toBe('Your GM moved 10 herons from Wren to Moss.');
+  });
+
   // Purpose (#229, sb4-14): on the GM's own log her coin lines that are not finds say "You": "You gave Wren 40 herons",
   // "You put 20 herons in the stash", "You gave Moss 10 herons from the stash."; a player reads "Your GM …" for the
   // same events. Only the subject changes.

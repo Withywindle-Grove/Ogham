@@ -95,6 +95,7 @@ export function PlayersWhereTo({ read, group, step, wayOut = false }: { read: Wa
         <AreaRows rows={destinations} level={4}>
           {(d) => (
             <DestinationRow
+              fixedWays
               key={d.id}
               number={d.number}
               name={d.name}

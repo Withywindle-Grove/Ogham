@@ -240,6 +240,7 @@ export function TableRows({
           <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
           <BookType>
             <BookTapTable
+              dash
               title={table.name}
               die={table.die ?? ''}
               column={column ?? 'Encounter'}

@@ -185,6 +185,22 @@ describe('Take from the party stash (K28, pk-3)', () => {
     expect(say([whole('line-lantern')])).toBe('Wren took Hooded lantern from the party stash.');
   });
 
+  // Purpose (sitting C of loop 4, ⚑ 12): the GM reading her own take from the party stash reads "You took …"; a
+  // player reads "Your GM took …" for the same take.
+  it('reads the GM’s own take as "You took …" on her own log', () => {
+    const gmTake = event('inventory.move', { actorUserId: 'user-priya', targetId: 'line-lantern', before: { actor_id: null, location_id: 'place-stash' }, after: { actor_id: 'actor-wren', location_id: null } });
+    expect(say([gmTake], { ...names, me: 'user-priya' })).toBe('You took Hooded lantern from the party stash.');
+    expect(say([gmTake])).toBe('Your GM took Hooded lantern from the party stash.');
+  });
+
+  // Purpose (sitting C of loop 4, ⚑ 10): a find the GM undid reads "You took back …" on the GM's own log, and "Your
+  // GM took back …" on a player's.
+  it('reads a find the GM undid as "You took back …" on her own log', () => {
+    const undone = event('find.undo', { targetId: 'line-wand', before: { name: 'Glow wand', qty: 1, actor_id: 'actor-wren', location_id: null }, after: null });
+    expect(say([undone], { ...names, me: 'user-priya' })).toBe('You took back Glow wand.');
+    expect(say([undone])).toBe('Your GM took back Glow wand.');
+  });
+
   // Purpose (the lead, 2026-11-14): the GM's own take reads "Your GM took <thing> from the party stash.", never the
   // GM's own name and never "gave".
   it('reads the GM’s take as "Your GM took …"', () => {

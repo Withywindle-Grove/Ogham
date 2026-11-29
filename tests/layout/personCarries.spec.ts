@@ -146,14 +146,18 @@ for (const size of SIZES) {
         await open(page, scheme, 'sent');
         await expect(page.locator('.person-carries')).toHaveText(`Carries: Iron key. Warden’s lantern sent to ${WREN}.`);
         await page.getByRole('button', { name: SEDGE }).click();
-        await expect(page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText(`Sent to ${WREN}.`)).toBeVisible();
+        const row = page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText(`Sent to ${WREN}.`);
+        await expect(row).toBeVisible();
+        // Her row keeps its bold line; only the thing's own sheet is plain (C9).
+        expect(await row.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('700');
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'sent', size.width, scheme);
       });
 
       // Purpose: 50-3 A, sent at another place: her line says so and her sheet lists it under "Sent before"; the line is a
       // row of 44 px or more that opens the thing's sheet, which says where it went (sb4-13), with Take it back (dgc-5);
-      // Take it back's toast keeps the capitals and has Undo (sb4-12), and her line follows.
+      // Take it back's toast keeps the capitals and has Undo (sb4-12), and her line follows. Sitting C of loop 4, C9 (50-1):
+      // on the thing's own sheet "Sent to …" is plain, not bold, while her sheet's rows keep their bold "Sent to …".
       test('a thing sent at another place reads under Sent before, and is taken back from there', async ({ page }) => {
         await open(page, scheme, 'before');
         await expect(page.locator('.person-carries')).toHaveText(`Carries: Iron key. Warden’s lantern sent to ${WREN}.`);
@@ -167,7 +171,9 @@ for (const size of SIZES) {
         await shot(page, 'before', size.width, scheme);
         await line.click();
         const one = page.getByRole('dialog', { name: /Warden’s lantern$/ });
-        await expect(one.getByText(new RegExp(`^Sent to ${WREN} at 1\\. The jetty(, [a-z]+ \\d+)?\\.$`))).toBeVisible();
+        const went = one.getByText(new RegExp(`^Sent to ${WREN} at 1\\. The jetty(, [a-z]+ \\d+)?\\.$`));
+        await expect(went).toBeVisible();
+        expect(await went.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
         await expect(one.getByRole('button', { name: 'Take it back' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

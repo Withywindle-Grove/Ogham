@@ -103,6 +103,18 @@ describe("a table's page, the book's tapped table (sf-14)", () => {
     expect(onTap).not.toHaveBeenCalled();
   });
 
+  // Purpose (sitting C of loop 4, C4; ET1): each row writes its range with a dash, "15–16", as the toast does, never
+  // "15 to 16".
+  it('writes each row\'s range with a dash, as the toast does', () => {
+    const { page } = openPage(harbour, [tide]);
+    const ranges = [...document.querySelectorAll('.book-tap-table .option-row__range')].map((r) => r.textContent);
+    expect(ranges).toEqual(['1–8', '9–14', '15–16', '17–20']);
+    const lurkers = page.getByRole('radio', { name: /Two bog lurkers/ });
+    expect(lurkers.textContent).toMatch(/^15–16 /);
+    expect(lurkers.textContent).not.toContain(' to ');
+    expect(tapToast(tapOf(harbour, [harbour.name], harbour.rows[2]!, null))).toMatch(/^15–16: /);
+  });
+
   // Purpose: a d20 table of a few rows has no "Go to number".
   it('a short d20 table has no Go to number', () => {
     const { page } = openPage(harbour, [tide]);
@@ -131,11 +143,11 @@ describe('every row shape still shows its words on the page (sf-14, 07)', () => 
   // Purpose: a rolled row with cells shows one cell per column, with its header.
   it('a rolled row with cells: one per column', () => {
     const table = readTable('mire-names', 'Mire names', { die: 'd6', columns: ['First name', 'Surname'], rows: [{ min: 1, max: 6, result: 'Brindle, Ashcombe', cells: ['Brindle', 'Ashcombe'] }] })!;
-    expect(words(table)).toEqual(['1 to 6 First name: Brindle, Surname: Ashcombe']);
+    expect(words(table)).toEqual(['1–6 First name: Brindle, Surname: Ashcombe']);
   });
 
   // Purpose: a row with items and no words shows its item list.
   it('a row with items: its item list', () => {
-    expect(words(readTable('peat-finds', 'Peat finds', { die: 'd4', rows: [{ min: 1, max: 4, items: [{ name: 'Reed lantern', qty: 2 }] }] })!)).toEqual(['1 to 4 Reed lantern ×2']);
+    expect(words(readTable('peat-finds', 'Peat finds', { die: 'd4', rows: [{ min: 1, max: 4, items: [{ name: 'Reed lantern', qty: 2 }] }] })!)).toEqual(['1–4 Reed lantern ×2']);
   });
 });

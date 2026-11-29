@@ -172,7 +172,7 @@ describe('Encounter tables, full screen (B2)', () => {
     await user.click(which.getByRole('button', { name: /^Abbey/ }));
     const abbey = within(await screen.findByRole('dialog', { name: 'Abbey' }));
     expect(abbey.getByRole('radio', { name: /Drowned acolytes/ }).textContent).toBe('1 Drowned acolytes, 1d4Bloated dead in robes; slow, silent, afraid of fire.');
-    expect(abbey.getByRole('radio', { name: /Mortal/ }).textContent).toBe('4 to 5 Mortalopens Mortal › People of the marsh: pilgrims, smugglers, a patrol.');
+    expect(abbey.getByRole('radio', { name: /Mortal/ }).textContent).toBe('4–5 Mortalopens Mortal › People of the marsh: pilgrims, smugglers, a patrol.');
     expect(abbey.getByRole('radio', { name: /Bog lurker/ }).textContent).toBe('6 Bog lurker, 1');
   });
 

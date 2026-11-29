@@ -9,6 +9,7 @@
 //     "Unexplored" with no number, after the harbour's rows; the headings stay inside the list;
 //   * before anything is shown: "Where to?" says there is nothing to choose from yet, and no way is on the page;
 //   * shown with no ways (&ways=none): no "Where to?" at all (d5-1);
+//   * each way button one fixed width, its word at body size (sitting C of loop 4, C8; PS3);
 //   * messy data (&ways=messy): a long far end's name and 999 turns keep inside the row at 375 px;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem, at 375,
 //     834 and 1024 px, in light and dark. Each test saves its picture.
@@ -52,6 +53,29 @@ for (const width of [375, 834, 1024] as const) {
         await expect(popup.getByText('Your GM moves the party. Say where you want to go.')).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/players-where-to-tap-${width}-${scheme}.png` });
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (sitting C of loop 4, C8; PS3): every way button on a player's rows is one fixed width (96 px at
+      // Standard), never stretched across a phone's row, its word at body size (16 px) and whole inside it; the word
+      // stays the pack's own ("Rowing", "Swimming").
+      test('the way buttons are one fixed width, their words at body size', async ({ page }) => {
+        await openScene(page, '1');
+        const where = left(page).getByRole('region', { name: 'Where to?' });
+        await expect(where.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' })).toContainText('Rowing');
+        const buttons = await where.locator('.way-button').all();
+        expect(buttons.length).toBeGreaterThan(2);
+        const widths = await Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox())!.width)));
+        expect(new Set(widths)).toEqual(new Set([96]));
+        for (const b of buttons) {
+          const word = b.locator('.way-button__word');
+          expect(await word.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+          expect(await b.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        }
+        // A row's lone button keeps its width: it doesn't take the row's.
+        const lone = where.getByRole('group', { name: '3. The breakwater' });
+        const [row, button] = await Promise.all([lone.boundingBox(), lone.locator('.way-button').boundingBox()]);
+        expect(button!.width).toBeLessThan(row!.width / 2);
+        await page.screenshot({ path: `test-results/layout-screens/players-where-to-ways-${width}-${scheme}.png`, fullPage: true });
       });
 
       // Purpose (sf-9; WT1 B, PS1, PS3 C): a way into an Area nobody has been to stands under "Elsewhere", last, its row

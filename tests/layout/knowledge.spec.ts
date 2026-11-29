@@ -66,14 +66,17 @@ for (const size of [
       });
 
       // Purpose (sf-13; KN1 B): a Location's own knowledge stands under its name, then the Area's under the Area's name
-      // and its quiet line; folded sections carry no eye; the shared one says how far it reached; the foot counts both.
+      // and its quiet line; the place's lone own section starts open with its eye, counted per part (sitting C of loop
+      // 4, ⚑ 8); the Area's folded sections carry no eye; the shared one says how far it reached; the foot counts both.
       test("a Location's own, then its Area's", async ({ page }) => {
         await page.goto('/layout.html?knowledge=area');
         const sheet = page.getByRole('dialog', { name: '2. The Wreck: Knowledge' });
         await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['2. The Wreck', 'The Drowned Harbour']);
         await expect(sheet.getByText('The Area’s knowledge, at each of its places.')).toBeVisible();
-        // The place's lone own section is not alone on the sheet: every section starts folded, and no eye shows.
-        await expect(sheet.getByRole('switch')).toHaveCount(0);
+        // The place's lone own section starts open, its eye the only one; the Area's three stay folded.
+        await expect(sheet.getByRole('switch')).toHaveCount(1);
+        await expect(sheet.getByRole('button', { name: 'Fold Who strips her', expanded: true })).toBeVisible();
+        await expect(sheet.locator('.place-facts__first')).toHaveCount(3);
         await expect(sheet.getByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toBeVisible();
         await expect(sheet.getByText('1 of 4 sections shared.')).toBeVisible();
         if (size.name === 'phone') expect(Math.round((await sheet.boundingBox())!.width)).toBe(size.width);
@@ -88,7 +91,7 @@ for (const size of [
         await page.goto('/layout.html?knowledge=area');
         const sheet = page.getByRole('dialog', { name: '2. The Wreck: Knowledge' });
         await sheet.getByText('The wreck’s cargo', { exact: true }).click();
-        const eye = sheet.getByRole('switch', { name: 'Share with the players: The wreck’s cargo' });
+        const eye = sheet.getByRole('switch', { name: 'Share with the party: The wreck’s cargo' });
         const fold = sheet.getByRole('button', { name: 'Fold The wreck’s cargo' });
         const heading = sheet.locator('.knowledge-fold__head .place-facts__fold-heading').filter({ hasText: 'The wreck’s cargo' });
         const [e, f, h] = await Promise.all([eye.boundingBox(), fold.boundingBox(), heading.boundingBox()]);
@@ -96,11 +99,12 @@ for (const size of [
         expect(f!.x - (e!.x + e!.width)).toBeGreaterThanOrEqual(8);
         expect(Math.abs(e!.y + e!.height / 2 - (h!.y + h!.height / 2))).toBeLessThanOrEqual(4);
         expect(h!.x + h!.width).toBeLessThanOrEqual(e!.x);
-        await expect(sheet.getByText('Not shared. A share reaches the party at every place in The Drowned Harbour.')).toBeVisible();
+        // Under both open sections, the place's own (open from the start) and this one.
+        await expect(sheet.getByText('Not shared. A share reaches the party at every place in The Drowned Harbour.')).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await eye.click();
-        await expect(sheet.getByRole('switch', { name: 'Shared with the players: The wreck’s cargo' })).toHaveAttribute('aria-checked', 'true');
+        await expect(sheet.getByRole('switch', { name: 'Shared with the party: The wreck’s cargo' })).toHaveAttribute('aria-checked', 'true');
         await expect(sheet.getByText('2 of 4 sections shared.')).toBeVisible();
         await expect(sheet.getByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toHaveCount(2);
       });
@@ -121,7 +125,8 @@ for (const size of [
         await page.goto('/layout.html?knowledge=long');
         const long = page.getByRole('dialog', { name: /Knowledge$/ });
         await long.getByText('How the harbour silted', { exact: true }).click();
-        await expect(long.getByRole('switch')).toHaveCount(1);
+        // The place's lone own section open from the start (⚑ 8), and this one.
+        await expect(long.getByRole('switch')).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

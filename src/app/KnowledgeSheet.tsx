@@ -3,7 +3,7 @@
 // approved 2026-11-12). Read-only: the book's words as its pack gives them, nothing written by the app.
 //   The place's facts open at the top (bold lead-ins, as the place card has them); then each headed section folded
 //   under its heading with the book's own first line (mc-40); a tap opens it in place, full length; several may be
-//   open at once, and a lone section starts open. A section the pack sets out in blocks (pf-18) is drawn by the shared
+//   open at once, and a lone section starts open (counted per part since sitting C of loop 4, ⚑ 8). A section the pack sets out in blocks (pf-18) is drawn by the shared
 //   rule-text part; plain text stays paragraphs. The source line last.
 //   Not here, by the lead's ruling: the place's tables (the Tables card, frame 1a) and the town watch (today's town
 //   screen until 5t).
@@ -82,13 +82,17 @@ export function KnowledgeSheet({
   const shared = sharing ? eyed.filter((s) => sharing.sharedLine(s.section, s.from) !== null).length : 0;
   const ownHas = hasKnowledge(facts);
   const areaHas = !!area && hasKnowledge(area.facts);
+  // A lone section starts open, counted per part (sitting C of loop 4, ⚑ 8; KN1 B): the place's own lone section opens
+  // even when its Area has sections of its own.
+  const lone = (from: KnowledgeFrom) => sections.filter((s) => s.from === from).length === 1;
   const fold = ({ from, section }: (typeof sections)[number], i: number) => {
     const key = `${from}:${i}:${section.heading}`;
-    if (!sharing || section.at === undefined) return <KnowledgeFold key={key} section={section} startOpen={sections.length === 1} />;
+    if (!sharing || section.at === undefined) return <KnowledgeFold key={key} section={section} startOpen={lone(from)} />;
     const line = sharing.sharedLine(section, from);
     const what = section.heading || 'this section';
-    const eye = <EyeToggle label={line ? `Shared with the players: ${what}` : `Share with the players: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(section, on, from)} />;
-    return <KnowledgeFold key={key} section={section} startOpen={sections.length === 1} eye={eye} note={line} openNote={line ?? sharing.notShared ?? null} />;
+    // "the party", as the lines and the toast say it (sf-21; sitting C of loop 4, ⚑ 5).
+    const eye = <EyeToggle label={line ? `Shared with the party: ${what}` : `Share with the party: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(section, on, from)} />;
+    return <KnowledgeFold key={key} section={section} startOpen={lone(from)} eye={eye} note={line} openNote={line ?? sharing.notShared ?? null} />;
   };
   const list = (from: KnowledgeFrom) => {
     const mine = sections.filter((s) => s.from === from);
@@ -154,7 +158,7 @@ export function useKnowledgeSharing({
   user: CurrentUser;
   campaignId: string;
   group: number;
-  /** "Group 2" when the party is split, else null ("the players"). */
+  /** "Group 2" when the party is split, else null ("the party"). */
   groupLabel: string | null;
   /** The pack's location the sheet reads. */
   place: { packId: string; entryId: string } | null;
@@ -207,7 +211,7 @@ export function useKnowledgeSharing({
         setVersion((v) => v + 1);
         if (!result.ok) return show({ text: result.message, error: true });
         const what = section.heading || 'A section';
-        const whom = groupLabel ?? 'the players';
+        const whom = groupLabel ?? 'the party';
         show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoLatest() });
       });
     },

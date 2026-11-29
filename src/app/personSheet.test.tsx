@@ -122,6 +122,15 @@ describe('2. her sheet, and a thing’s sheet (page 50, findings 1 and 6)', () =
     expect(within(sheet).getByText('To the party stash')).toBeTruthy();
     expect(within(sheet).queryByText(/Edit the piece/)).toBeNull();
   });
+
+  // Purpose (sitting C of loop 4, C9; 50-1): once sent, the thing's own sheet says where it went in plain type, its
+  // tick kept, never the bold a row's "Sent to …" has.
+  it('says where a sent thing went in plain type on its own sheet', () => {
+    render(<FoundThingSheet hoard={{ name: 'Warden’s lantern', words: 'A lantern on a pole.', rows: [] }} over="Mother Sedge" went="Sent to Wren, turn 6." onCharacter={() => {}} onStash={() => {}} onTakeBack={() => {}} onClose={() => {}} preview />);
+    const line = within(screen.getByRole('group', { name: 'Warden’s lantern (preview)' })).getByText('Sent to Wren, turn 6.');
+    expect(line.className).toBe('hoard-sent hoard-sent--plain');
+    expect(line.querySelector('svg')).not.toBeNull();
+  });
 });
 
 describe('3. on the GM’s place page, through the stand-in database', () => {

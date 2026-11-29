@@ -80,7 +80,9 @@ export type RowProposal = { wayKey: string; by: 'you'; onCancel: () => void } | 
 /**
  * One destination (mc-36): its map number and name at the left (the pin before them), a quiet line under the name
  * where it has one, its ways as way buttons at the right. A row with a proposal standing is washed, the proposed way
- * ticked, and a line under it says whose proposal waits.
+ * ticked, and a line under it says whose proposal waits. Variant **fixed ways** (`fixedWays`; the players' Where to?,
+ * page 44, PS3; sitting C of loop 4, C8): every way button one fixed width, its word at body size, never stretched to
+ * share a phone's row; the way's word stays the pack's own ("Rowing").
  */
 export function DestinationRow({
   number,
@@ -89,6 +91,7 @@ export function DestinationRow({
   ways,
   onWay,
   proposal,
+  fixedWays = false,
 }: {
   /** The spot's number on the map's key ("2"), as the key writes it; none for a place without one. */
   number?: string | null;
@@ -98,6 +101,8 @@ export function DestinationRow({
   ways: WayChoice[];
   onWay: (key: string) => void;
   proposal?: RowProposal | null;
+  /** The players' rows (PS3): each way button one fixed width, its word at body size. */
+  fixedWays?: boolean;
 }) {
   // p2p-3: "3. The Breakwater", the number with its full stop, by the place page's own rule (`keyedName`): a name that
   // already starts with its number isn't doubled, and a name that is only its number stays as it is (no number drawn).
@@ -105,7 +110,7 @@ export function DestinationRow({
   const numbered = !!number && full.startsWith(`${number}. `);
   const rest = numbered ? full.slice(number.length + 2) : full;
   return (
-    <div className={`destination-row${proposal ? ' destination-row--proposed' : ''}`} role="group" aria-label={full}>
+    <div className={`destination-row${proposal ? ' destination-row--proposed' : ''}${fixedWays ? ' destination-row--fixed-ways' : ''}`} role="group" aria-label={full}>
       <div className="destination-row__main">
         <span className="destination-row__pin" aria-hidden="true">
           <Icon name="pin" size={20} />

@@ -142,6 +142,19 @@ describe("a Location's Knowledge with its Area's (sf-13; KN1)", () => {
     expect(within(sheet).queryAllByRole('heading', { level: 3 })).toEqual([]);
   });
 
+  // Purpose (sitting C of loop 4, ⚑ 8; KN1 B): a lone section starts open counted per part: the place's one section
+  // opens while its Area's two stay folded; an Area's one section opens under a place with none, and under a place with
+  // one of its own both open.
+  it('opens a lone section per part', () => {
+    const openOnes = (sheet: HTMLElement) => within(sheet).queryAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'));
+    expect(openOnes(atTheWreck(WRECK, HARBOUR_AREA))).toEqual(['Fold Who strips her']);
+    cleanup();
+    const oneArea: KnowledgePart = { ...HARBOUR_AREA, facts: readPlaceFacts({ gm: { sections: [{ heading: 'How the harbour silted', text: 'In a single winter.' }] } }) };
+    expect(openOnes(atTheWreck(NOTHING, oneArea))).toEqual(['Fold How the harbour silted']);
+    cleanup();
+    expect(openOnes(atTheWreck(WRECK, oneArea))).toEqual(['Fold Who strips her', 'Fold How the harbour silted']);
+  });
+
   // Purpose: a Location whose Area has nothing keeps its own knowledge as before, with no headings.
   it("keeps its own as before when the Area has nothing", () => {
     const sheet = atTheWreck(WRECK, { ...HARBOUR_AREA, facts: NOTHING });
@@ -162,12 +175,14 @@ describe("the Knowledge sheet's eyes (P4, p4s-2; sf-13, KN1)", () => {
   }
 
   // Purpose (KN1): a folded section is one row with the chevron and no eye, so a slip beside the fold shares nothing; a
-  // folded shared section says so under its first line; the foot counts the shared sections of both parts.
+  // folded shared section says so under its first line; the foot counts the shared sections of both parts. The
+  // place's lone section starts open (⚑ 8), so its eye is the only one.
   it('draws no eye on a folded section, the shared line, and the count', () => {
     const { sheet } = withEyes([['area', 0]]);
-    expect(within(sheet).queryAllByRole('switch')).toEqual([]);
+    expect(within(sheet).getAllByRole('switch').map((e) => e.getAttribute('aria-label'))).toEqual(['Share with the party: Who strips her']);
     expect(within(sheet).getAllByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toHaveLength(1);
-    expect(sheet.textContent).not.toContain('Not shared.');
+    // Only the open section says it is not shared; the folded ones say nothing of it.
+    expect(within(sheet).getAllByText(/^Not shared\./)).toHaveLength(1);
     expect(sheet.textContent).toContain('1 of 3 sections shared.');
   });
 
@@ -178,23 +193,24 @@ describe("the Knowledge sheet's eyes (P4, p4s-2; sf-13, KN1)", () => {
     const user = userEvent.setup();
     const { sheet, taps } = withEyes([['area', 0]]);
     await user.click(within(sheet).getByText('The wreck’s cargo'));
-    const eye = within(sheet).getByRole('switch');
-    expect([eye.getAttribute('aria-label'), eye.getAttribute('aria-checked')]).toEqual(['Share with the players: The wreck’s cargo', 'false']);
-    expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Drowned Harbour.')).toBeTruthy();
+    const eye = within(sheet).getByRole('switch', { name: /The wreck’s cargo/ });
+    expect([eye.getAttribute('aria-label'), eye.getAttribute('aria-checked')]).toEqual(['Share with the party: The wreck’s cargo', 'false']);
+    // Under each open section not shared (the place's own, open from the start, and this one).
+    expect(within(sheet).getAllByText('Not shared. A share reaches the party at every place in The Drowned Harbour.')).toHaveLength(2);
     await user.click(eye);
     expect(taps).toEqual([['The wreck’s cargo', true, 'area']]);
-    expect(within(sheet).getAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Fold The wreck’s cargo']);
+    expect(within(sheet).getAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Fold Who strips her', 'Fold The wreck’s cargo']);
     await user.click(within(sheet).getByText('How the harbour silted'));
     const eyes = within(sheet).getAllByRole('switch');
     expect(eyes.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-checked')])).toEqual([
-      ['Shared with the players: How the harbour silted', 'true'],
-      ['Share with the players: The wreck’s cargo', 'false'],
+      ['Share with the party: Who strips her', 'false'],
+      ['Shared with the party: How the harbour silted', 'true'],
+      ['Share with the party: The wreck’s cargo', 'false'],
     ]);
-    await user.click(eyes[0]!);
+    await user.click(eyes[1]!);
     expect(taps.at(-1)).toEqual(['How the harbour silted', false, 'area']);
-    // The place's own section shares under its own part.
-    await user.click(within(sheet).getByText('Who strips her'));
-    await user.click(within(sheet).getByRole('switch', { name: 'Share with the players: Who strips her' }));
+    // The place's own section (open from the start, ⚑ 8) shares under its own part.
+    await user.click(within(sheet).getByRole('switch', { name: 'Share with the party: Who strips her' }));
     expect(taps.at(-1)).toEqual(['Who strips her', true, 'own']);
   });
 
@@ -203,11 +219,13 @@ describe("the Knowledge sheet's eyes (P4, p4s-2; sf-13, KN1)", () => {
   it('folds again on its chevron, taking the eye away', async () => {
     const user = userEvent.setup();
     const { sheet } = withEyes([]);
-    await user.click(within(sheet).getByText('Who strips her'));
+    // The place's lone section starts open (⚑ 8), its eye on its heading.
     expect(within(sheet).getAllByRole('switch')).toHaveLength(1);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Fold Who strips her');
     await user.click(within(sheet).getByRole('button', { name: 'Fold Who strips her' }));
     expect(within(sheet).queryAllByRole('switch')).toEqual([]);
     expect(document.activeElement?.textContent).toMatch(/^Who strips her/);
+    await user.click(within(sheet).getByText('Who strips her'));
+    expect(within(sheet).getAllByRole('switch')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Fold Who strips her');
   });
 });
