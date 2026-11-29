@@ -9,6 +9,7 @@ import {
   attackLine,
   baseArmourChoices,
   bonusHidden,
+  combatFieldKeys,
   combatFields,
   hpSegments,
   saveRules,
@@ -34,6 +35,12 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
     expect(found.attack?.key).toBe('thac0');
     expect(combatFields([field('hit', 'To hit', { fill: 'attack' })]).attack?.key).toBe('hit');
     expect(combatFields([field('ac', 'AC', { hidden: true })]).ac).toBeUndefined();
+  });
+
+  // Purpose: only labels that are attack figures leave Details; a field such as "Attacks per round" stays there.
+  it('keeps a field like "Attacks per round" in Details, and moves every real attack figure out', () => {
+    const keys = combatFieldKeys([field('ac', 'AC'), field('thac0', 'THAC0 [attack bonus]'), field('bonus', 'Attack bonus'), field('rate', 'Attacks per round'), field('move', 'Movement')]);
+    expect([...keys].sort()).toEqual(['ac', 'bonus', 'thac0']);
   });
 
   it('the HP bar: one segment per HP up to 12, one per 5 above, a part-lost segment partly filled', () => {
