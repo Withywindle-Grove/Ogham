@@ -21,7 +21,8 @@
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { PlaceFacts, PlaceSection } from '../modules/expedition/placeFacts.ts';
 import { knowledgeSections, loadKnowledgeShares, notSharedLine, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgePart, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -188,12 +189,10 @@ export function useKnowledgeSharing({
   }, [db, campaignId, open, version, logVersion]);
   if (!place) return null;
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: from === 'area' && area ? area.entryId : place.entryId, sectionAt: section.at ?? -1 });
-  const undoLatest = async () => {
-    const eventId = await latestChange(db, campaignId, setKnowledgeShare.name, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
+  const undoNewest = async () => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name));
     setVersion((v) => v + 1);
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
   return {
     sharedLine: (section, from) => {
@@ -212,7 +211,7 @@ export function useKnowledgeSharing({
         if (!result.ok) return show({ text: result.message, error: true });
         const what = section.heading || 'A section';
         const whom = groupLabel ?? 'the party';
-        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoLatest() });
+        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoNewest() });
       });
     },
   };

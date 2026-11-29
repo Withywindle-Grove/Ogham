@@ -14,7 +14,7 @@ import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange } from '../core/undo.ts';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHints, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
@@ -358,7 +358,8 @@ export function ExpertisePopUp({
       toast({ text: saved.message });
       return false;
     }
-    const eventId = await latestChange(db, character.campaignId, 'character.edit', user.id);
+    const found = await findLatestChange(db, character.campaignId, 'character.edit', user.id);
+    const eventId = found.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);
       if (!done.ok) toast({ text: done.message });

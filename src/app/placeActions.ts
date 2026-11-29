@@ -5,7 +5,8 @@
 import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { loadPackPlaceEntry } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
@@ -63,12 +64,10 @@ export function usePlaceActions({
   const pieces = row?.pieces ?? [];
   const who = groupLabel ?? 'the party';
 
-  const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   async function togglePiece(piece: Piece) {
@@ -79,7 +78,7 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${piece.shown ? `Hidden from ${who}` : `Shown to ${who}`}: ${short(piece.text)}`, onUndo: () => void undoLatest(command.name) });
+    show({ text: `${piece.shown ? `Hidden from ${who}` : `Shown to ${who}`}: ${short(piece.text)}`, onUndo: () => void undoNewest(command.name) });
   }
 
   async function hideAll() {
@@ -92,7 +91,7 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `Hidden from ${who}: ${result.value === 1 ? '1 piece' : `${result.value} pieces`}`, onUndo: () => void undoLatest(hideAllPieces.name) });
+    show({ text: `Hidden from ${who}: ${result.value === 1 ? '1 piece' : `${result.value} pieces`}`, onUndo: () => void undoNewest(hideAllPieces.name) });
   }
 
   async function add(kind: PieceKind, text: string): Promise<boolean> {
@@ -109,7 +108,7 @@ export function usePlaceActions({
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Piece added (hidden): ${short(text)}`, onUndo: () => void undoLatest(addPiece.name) });
+    show({ text: `Piece added (hidden): ${short(text)}`, onUndo: () => void undoNewest(addPiece.name) });
     return true;
   }
 
@@ -132,7 +131,7 @@ export function usePlaceActions({
       return false;
     }
     setEditing(null);
-    show({ text: `Piece changed: ${short(text)}`, onUndo: () => void undoLatest(editPiece.name) });
+    show({ text: `Piece changed: ${short(text)}`, onUndo: () => void undoNewest(editPiece.name) });
     return true;
   }
 
@@ -144,7 +143,7 @@ export function usePlaceActions({
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
     setEditing(null);
-    show({ text: `Piece removed: ${short(piece.text)}`, onUndo: () => void undoLatest(removePiece.name) });
+    show({ text: `Piece removed: ${short(piece.text)}`, onUndo: () => void undoNewest(removePiece.name) });
   }
 
   /**
@@ -174,7 +173,7 @@ export function usePlaceActions({
     if (!result.ok) return show({ text: result.message, error: true });
     const where = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : picked.kind === 'pack' ? wordsFor(packPlaces ?? [picked.place], picked.place) : 'somewhere unnamed';
     const again = shownAgainWords(result.value.backShown);
-    show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoLatest('place.set') });
+    show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoNewest('place.set') });
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {
@@ -184,5 +183,5 @@ export function usePlaceActions({
     onChanged();
   }
 
-  return { busy, editing, setEditing, who, undoLatest, togglePiece, hideAll, add, edit, remove, move, save };
+  return { busy, editing, setEditing, who, undoNewest, togglePiece, hideAll, add, edit, remove, move, save };
 }

@@ -41,6 +41,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **The step's work waits for his command.** Do not call the Skill tool for one of the five, and do not do its work by another route (by hand, through a worker, or with another skill). The tool does not refuse the call in every session, so this rule is the guard. If he does not type the command, remind him once and continue with work that does not depend on it.
 - **Before each sitting, one line**: what he will see and what he decides.
 - **The spec's parts, before sitting B** (sb4-8, retro 1 of loop 2): once the spec is committed, start a `scout` with the spec's list of every existing part, command, field and words it relies on. It returns each one with the file where it lives in the code, or "not found". Give the found list to a `designer` session to write into the spec beside each part; each part not found is a ⚑ for sitting B, brought to Francis there, so no builder stops before code on a part that does not exist. The `to-spec` skill is untouched.
+- **A shared helper for moved callers** (retro 1 of the undo module): when a spec for an architecture pass moves callers, and the moved callers will repeat the same lines three times or more, the spec has the first ticket add the shared caller-side helper and later tickets use it. The reviewer keeps cs-7.
 
 | When | You say |
 |---|---|
@@ -73,6 +74,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **After each visible ticket merges** into the integration branch, Home One runs in WebKit the layout specs that show what the ticket changed, and reports by the bridge in one line. A failure goes back to a fresh worker before the next visible ticket starts. Cloud builders have no WebKit.
 - **A ticket's gallery line:** when you add its `pr-text.md` to the spec's pull request, rename its gallery line "Gallery pictures this row expects to change". The one top line, `Gallery pictures expected to change:`, lists the union.
 - **Before the review:** read every ticket's "Not done" list and turn each hand-off into a ticket or a fix-round line. Then fetch the branches, and save the pull request's text and each ticket's text as files in the review's scratch folder. The reviewer stays read-only: its brief names those files, not `git fetch` or `gh`.
+- **A red `layout` on a pull request without `ready`** is the guard ("Pictures not checked yet"). Check its first error line once per pull request, not on every push (retro 4 of the undo module).
 - **Once the last ticket is merged:** run the local review on the whole integration branch (`.claude/README.md`, Review before a merge), start one fresh fix worker, then look at the pictures (`CLAUDE.md`, Mockups first).
 - **Pictures for sitting C** come from the labelled run's `layout-screens-<n>` artifacts (`gh run download <run> --name layout-screens-<n>`). Render locally only a screen no layout spec draws.
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.

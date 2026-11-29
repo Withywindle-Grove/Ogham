@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange } from '../core/undo.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
@@ -87,7 +87,8 @@ export function AddPlaceMap({
   const [failedHere, setFailedHere] = useState(false);
 
   const undo = async (assetId: string): Promise<void> => {
-    const eventId = await latestChange(db, campaignId, setPlaceMap.name, user.id);
+    const found = await findLatestChange(db, campaignId, setPlaceMap.name, user.id);
+    const eventId = found.kind === 'found' ? found.eventId : null;
     const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
     onChanged();
     // "Try again." carries its Undo, so trying again is one tap (#958's re-review).

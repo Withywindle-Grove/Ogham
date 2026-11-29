@@ -10,7 +10,8 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { withoutThe, withTheStart } from '../core/nameWords.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from '../modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf, namedThings, oneThing, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
@@ -290,11 +291,9 @@ export function useHoards({
       text: truthToastWords(magic.name, thing, holders),
       onUndo: () =>
         void (async () => {
-          const eventId = await latestChange(db, campaign.id, showItemTruth.name, user.id);
-          const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+          const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, showItemTruth.name));
           refresh();
-          if (!undone) show({ text: 'Nothing to undo.', error: true });
-          else if (!undone.ok) show({ text: undone.message, error: true });
+          if (notUndone) show({ text: notUndone, error: true });
         })(),
     });
   }

@@ -9,7 +9,8 @@
 import { useEffect, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp } from '../modules/characters/hp.ts';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
@@ -120,12 +121,10 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, camp.group]);
 
-  const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   async function write<I>(command: { name: string }, input: I, done: string): Promise<boolean> {
@@ -139,7 +138,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       return false;
     }
     setSheet(null);
-    show({ text: done, onUndo: () => void undoLatest(command.name) });
+    show({ text: done, onUndo: () => void undoNewest(command.name) });
     return true;
   }
 
@@ -278,7 +277,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     });
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoLatest('status.add') });
+    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add') });
   }
 
   async function talkNow(outcome: 'worked' | 'failed') {
