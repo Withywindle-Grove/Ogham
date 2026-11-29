@@ -24,6 +24,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, settingFrom } from './campaignSetting.ts';
+import { traitListCopy } from './homebrewAdds.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -132,6 +133,24 @@ describe('an ability gated by its option, as the campaign reads it (plf-11)', ()
     expect(off.classPopUp).toContain('Old lamp rite');
     expect(off.racePopUp).toContain('Reed whistle');
     expect(off.sheetTraits.filter((t) => t.fromOption).map((t) => t.name)).toEqual(['Reed whistle', 'Old lamp rite', 'Lamp lore']);
+  });
+});
+
+describe('a typed trait added to homebrew while a power is hidden (plf-11; hard rule 4)', () => {
+  // Purpose: with the rule on, so the trait list's "Heron lamp" is hidden, the GM adds a player's typed trait to that
+  // list's homebrew copy; with the rule turned off again, the power is back on the list, beside the typed trait.
+  it.fails('keeps the hidden power in the homebrew copy of its list', () => {
+    const read = readPackJson(JSON.stringify(lampPack()));
+    if (!read.ok) throw new Error(read.message);
+    const entries = read.pack.entries.map((e) => ({ ...e, packId: 'fen' }));
+    const fen = (choice: 'on' | 'off'): CampaignPack => ({ id: 'link-1', campaignId: 'c-1', packId: 'fen', name: 'Fen sample', shortName: 'Fen', version: '0.1', kind: 'setting', optionChoices: { 'fen-lamp-skills': choice }, priority: 1, overrides: {}, campaignHomebrew: false });
+    const homebrew: CampaignPack = { id: 'link-hb', campaignId: 'c-1', packId: 'hb', name: 'The Ash Barrows homebrew', shortName: 'Homebrew', version: '1', kind: 'homebrew', optionChoices: {}, priority: 2, overrides: {}, campaignHomebrew: true };
+    const copy = traitListCopy(settingFrom([fen('on')], entries, {}), { listId: 'heron-signs', name: 'Marsh heron', note: '' });
+    if (!copy) throw new Error('No copy of the list.');
+    const after = settingFrom([homebrew, fen('off')], [...entries, { kind: 'traitList', packEntryId: 'heron-signs', name: 'Heron signs', data: copy, packId: 'hb' }], {});
+    const [list] = traitListsOf(after.all);
+    expect(list?.entries.map((e) => e.name)).toEqual(['Grey heron', 'Marsh heron']);
+    expect(list?.entries[0]?.abilities?.map((a) => a.name)).toEqual(["Heron's patience", 'Heron lamp']);
   });
 });
 

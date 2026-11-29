@@ -63,12 +63,21 @@ export async function addTypedToHomebrew(db: Db, user: CurrentUser, setting: Cam
     const saved = await runCommand(registry, db, user, saveHomebrewEntry, { ...input, kind: 'item', data: withWeapon(items, entry.name) });
     if (!saved.ok) return { ok: false, message: saved.message };
   } else {
-    const raw = setting.all.find((e) => e.kind === 'traitList' && e.packEntryId === entry.listId);
-    const list = traitListsOf(setting.all).find((l) => l.id === entry.listId);
-    if (!raw || !list) return { ok: false, message: "That list isn't in this campaign's setting rules any more." };
-    const saved = await runCommand(registry, db, user, saveHomebrewEntry, { ...input, kind: 'traitList', data: withTraitEntry(list, raw.data, entry.name, entry.note) });
+    const data = traitListCopy(setting, entry);
+    if (!data) return { ok: false, message: "That list isn't in this campaign's setting rules any more." };
+    const saved = await runCommand(registry, db, user, saveHomebrewEntry, { ...input, kind: 'traitList', data });
     if (!saved.ok) return { ok: false, message: saved.message };
   }
   forgetCampaignSetting(campaign.id);
   return { ok: true };
+}
+
+/**
+ * The homebrew copy of a trait list with a typed entry added: it wins over the pack's in the stack, so it is the whole
+ * list. Null when the list isn't in the setting any more.
+ */
+export function traitListCopy(setting: CampaignSetting, entry: { listId: string; name: string; note: string }): Record<string, unknown> | null {
+  const raw = setting.all.find((e) => e.kind === 'traitList' && e.packEntryId === entry.listId);
+  const list = traitListsOf(setting.all).find((l) => l.id === entry.listId);
+  return raw && list ? withTraitEntry(list, raw.data, entry.name, entry.note) : null;
 }

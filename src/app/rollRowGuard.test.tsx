@@ -119,4 +119,25 @@ describe('every roll in its Roll row (S1)', () => {
     );
     expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll d6 each turn.']);
   });
+
+  // Purpose: only an ability's own Roll line (its own class, plf-9; frame 53-2) lets its label pass; another book line
+  // labelled "Roll…" (a trait list's "Roll 1–3 on d6", a part's "Roll for it") still fails the guard.
+  it.fails('finds a "Roll" label on a book line that isn’t an ability’s Roll line', () => {
+    render(
+      <div>
+        <div className="book-line book-line--part ability-roll-line">
+          <span className="book-label">Roll</span>
+          <p className="roll-row">Roll d6: 2 or lower succeeds.</p>
+        </div>
+        <p className="book-line">
+          <span className="book-label">Roll</span> 1–3 on d6
+        </p>
+        <div className="book-line book-line--part">
+          <span className="book-label">Roll for it</span>
+          <span>Heron lamp</span>
+        </div>
+      </div>,
+    );
+    expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll', 'Roll for it']);
+  });
 });
