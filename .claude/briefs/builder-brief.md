@@ -29,6 +29,7 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 - Hard rules in `CLAUDE.md` in full: every command through `can()` and an event; tokens only; never a disabled button; the Components inventory's Code column kept current.
 - The smallest change that fully delivers the row (`docs/12-coding-standards.md`); say in `pr-text.md` what you skipped and any risk. With a ticket, use `tdd`.
 - Stay inside the row's files. Another builder works on another row at the same time: if you need a file outside your row, stop and say which.
+- **A shared guard or checker that fails your change is a stop:** report it. Change a guard only when the ticket says so (retro player feedback).
 - **No decisions are yours:** collect ⚑. A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`): write it and stop.
 - **A migration:** stop and report before writing one; the driver says how it goes (`.claude/agents/builder.md`, Database).
 - Self-review (`CLAUDE.md`, Components): every state, 375 px, long names, 0 and 999, light and dark.
@@ -45,4 +46,4 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 
 **Before you report,** stop every Monitor and background command you started.
 
-**Output** (to the driver, under 100 words): your branch and head commit (plan work: the pull request's number too), files changed, pictures expected to change, departures, ⚑, your last commit's `end … rc=` line from `/tmp/ogham-check-times.log`, quoted exactly (and the check's own end line if you re-ran it after the merge), and what you could not test. Then stop; don't wait for CI, and don't expect to be resumed.
+**Output** (to the driver, under 100 words): your branch and head commit (plan work: the pull request's number too), files changed, pictures expected to change, departures, ⚑, your last commit's `end … rc=` line from `/tmp/ogham-check-times.log`, quoted exactly (and the check's own end line if you re-ran it after the merge), and what you could not test. List a fix you saw outside your row under "Seen, not fixed" in `pr-text.md`; the driver files it. Never call a tool that needs Francis (a task queue, a prompt). Then stop; don't wait for CI, and don't expect to be resumed.
