@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest as runUndoLatest } from '../core/undo.ts';
 import { checkPrompt, type CheckPrompt } from '../modules/expedition/checks.ts';
 import { moveCheckLines } from '../modules/expedition/card.ts';
 import { iconForCheck } from '../modules/expedition/eventChecks.ts';
@@ -120,13 +120,12 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const activityButtons = !gm && row && activities ? activities(row) : null;
 
   const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
     onChanged();
     // As after the move itself: the time strip reads the party's ground again.
     logChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   };
 
   // The GM's device starts a group's first day, and, as a fallback, a day the clock reached without starting it (Next

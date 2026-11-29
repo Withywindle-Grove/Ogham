@@ -16,7 +16,7 @@
 import { useEffect, useId, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
@@ -105,10 +105,9 @@ export function TownActions(props: TownActionsProps) {
 
   /** The log's own Undo of this player's newest change of a command; runCommand never throws, and each failure is shown. */
   async function undoLatestOf(command: string) {
-    const eventId = await latestChange(db, campaign.id, command, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    const undone = await undoLatest(registry, db, user, campaign.id, command);
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
     setVersion((v) => v + 1);
   }
 

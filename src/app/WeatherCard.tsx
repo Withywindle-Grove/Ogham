@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { campaignUnits, loadScene } from '../modules/expedition/play.ts';
@@ -139,11 +139,10 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   const busy = useRef(false);
 
   async function undo(campaignId: string, type: string) {
-    const eventId = await latestChange(db, campaignId, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
+    const undone = await undoLatest(registry, db, user, campaignId, type);
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   }
 
   async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string): Promise<boolean> {

@@ -29,7 +29,7 @@ import { isGm, runCommand, type Command, type CurrentUser } from '../core/comman
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoChange, undoLatest as runUndoLatest } from '../core/undo.ts';
 import { setHp } from '../modules/characters/hp.ts';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -831,12 +831,11 @@ export function SceneTime({
 
   /** Undoes this person's newest change of a kind (the same Undo as the log). */
   async function undoLatest(type: string, then?: () => void) {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
     setVersion((v) => v + 1);
     logChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
     else then?.();
   }
 
@@ -3452,8 +3451,7 @@ function FullRestPanel({
                 show({
                   text: heal ? `Healed ${amount}, HP ${hp}` : `Took ${amount} damage, HP ${hp}`,
                   onUndo: async () => {
-                    const eventId = await latestChange(db, campaign.id, 'character.setHp', user.id);
-                    if (eventId) await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
+                    await runUndoLatest(registry, db, user, campaign.id, 'character.setHp');
                   },
                 });
             }}

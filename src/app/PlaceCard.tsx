@@ -42,7 +42,7 @@ import { CallsLine } from './CallsToAdventure.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest as runUndoLatest } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { addPlacePicture, PLACE_PICTURE_SIZE, setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
@@ -427,11 +427,10 @@ export function PictureSection({
   const [opened, setOpened] = useState(false);
 
   const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   };
 
   async function pick(file: File | undefined) {

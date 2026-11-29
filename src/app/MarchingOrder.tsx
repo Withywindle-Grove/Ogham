@@ -21,7 +21,7 @@ import type { Json } from '../core/database.types.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange, undoLatest as runUndoLatest } from '../core/undo.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
   applyMarchingPreset,
@@ -186,7 +186,12 @@ export function MarchingOrder({
   const seesHp = (m: Marcher) => seesAsGm || m.ownerUserId === (player ?? user.id) || playersSeeHpOf(settings);
 
   /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoLatest = async (type: string) => undoEvent(await latestChange(db, campaign.id, type, user.id));
+  const undoLatest = async (type: string) => {
+    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
+    setVersion((v) => v + 1);
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+  };
   /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
   const undoEvent = async (eventId: string | null) => {
     const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
@@ -211,7 +216,8 @@ export function MarchingOrder({
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     // This change's own event, kept for its Undo.
-    const eventId = await latestChange(db, campaign.id, 'campaign.update', user.id);
+    const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id);
+    const eventId = found.kind === 'found' ? found.eventId : null;
     const who = callers.find((m) => m.id === id)?.name;
     show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });
   }

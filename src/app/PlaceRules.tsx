@@ -17,7 +17,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest as runUndoLatest } from '../core/undo.ts';
 import {
   GM_ONLY_RULE_WHY,
   loadRuleSwitches,
@@ -326,11 +326,10 @@ export function useStandInCheck({
     onChanged();
   };
   const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaignId, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaignId, type);
     reread();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   };
   // A tap while the last change is still being saved says so, rather than doing nothing (review of a5e54923).
   const stillSaving = () => show({ text: 'Still saving…' });

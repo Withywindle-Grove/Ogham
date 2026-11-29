@@ -14,7 +14,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange, undoLatest as runUndoLatest } from '../core/undo.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
 import { recordCheck } from '../modules/expedition/reminderPlay.ts';
@@ -161,10 +161,9 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const words = request.kind === 'sell' ? (accept ? `Sold for ${price}` : 'Declined the offer') : accept ? `Bought for ${price}: it's in your pack` : 'Left it';
     // runCommand never throws and each failure is shown, so the toast can let go of the promise.
     const undoReply = async () => {
-      const eventId = await latestChange(db, campaign.id, replyRequest.name, user.id);
-      const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-      if (!undone) show({ text: 'Nothing to undo.', error: true });
-      else if (!undone.ok) show({ text: undone.message, error: true });
+      const undone = await runUndoLatest(registry, db, user, campaign.id, replyRequest.name);
+      if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+      else if (!undone.result.ok) show({ text: undone.result.message, error: true });
       else setSeen((s) => s.filter((id) => id !== request.id));
       setVersion((v) => v + 1);
     };
@@ -355,8 +354,8 @@ export function GmRequestCard({
 
   /** The log's own Undo of this GM's newest event of a command; null when there is none to undo. */
   async function undoLatest(command: string) {
-    const eventId = await latestChange(db, campaign.id, command, user.id);
-    return eventId ? runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaign.id, command);
+    return undone.kind === 'undone' ? undone.result : null;
   }
 
   async function enterFor(entry: EscapeEntry) {
@@ -465,11 +464,13 @@ export function GmRequestCard({
       if (stock && prompt?.serviceId && prompt.itemId) {
         const seconds = units ? await loadClockNow(db, campaign.id) : null;
         if (!units || seconds === null) return "Couldn't read the campaign's clock. Nothing was sent. Try again.";
-        const before = await latestChange(db, campaign.id, setStock.name, user.id);
+        const was = await findLatestChange(db, campaign.id, setStock.name, user.id);
+        const before = was.kind === 'found' ? was.eventId : null;
         const set = await runCommand(registry, db, user, setStock, { campaignId: campaign.id, serviceId: prompt.serviceId, itemId: prompt.itemId, day: readClock(seconds, units).day, answer: stock });
         if (!set.ok) return set.message;
         // A stock line made by this flip (none when the day's answer was already this one: nothing changed to undo).
-        const after = await latestChange(db, campaign.id, setStock.name, user.id);
+        const now = await findLatestChange(db, campaign.id, setStock.name, user.id);
+        const after = now.kind === 'found' ? now.eventId : null;
         if (after && after !== before) stockLines.current = [...stockLines.current, after];
       }
       const answered = await runCommand(registry, db, user, answerRequest, { request, answer: { kind: 'buy', result, price, note: '' } });
@@ -676,8 +677,7 @@ export function GmBasePickCard({
     toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick() });
   }
   async function undoPick() {
-    const eventId = await latestChange(db, line.campaignId, 'inventory.setBaseArmour', user.id);
-    if (eventId) await runCommand(registry, db, user, undoChange, { campaignId: line.campaignId, eventId, authorUserId: user.id });
+    await runUndoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour');
     onChanged();
   }
   return (

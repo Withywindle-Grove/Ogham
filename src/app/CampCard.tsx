@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { latestChange, undoChange } from '../core/undo.ts';
+import { undoLatest as runUndoLatest } from '../core/undo.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp } from '../modules/characters/hp.ts';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
@@ -121,11 +121,10 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
   }, [db, campaign.id, camp.group]);
 
   const undoLatest = async (type: string) => {
-    const eventId = await latestChange(db, campaign.id, type, user.id);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
+    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
     onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
+    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
+    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
   };
 
   async function write<I>(command: { name: string }, input: I, done: string): Promise<boolean> {
