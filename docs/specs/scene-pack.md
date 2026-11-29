@@ -1,5 +1,5 @@
 ---
-status: approved at sitting B, 2026-11-28; tickets #200-#209 (parent #198); rulings sb4-1 to sb4-5 (docs/design/rulings/scene-pack-b-2026-11-28.md); pieces K to P approved at a short sitting B the same day: tickets #212-#217, rulings sb4-6 to sb4-10 (same file); piece Q added at loop 3's sitting C the same day (dgc-5, dgc-6, dgc-8, dgc-14): tickets #228 and #229, rulings sb4-11 to sb4-14 (same file)
+status: approved at sitting B, 2026-11-28; tickets #200-#209 (parent #198); rulings sb4-1 to sb4-5 (docs/design/rulings/scene-pack-b-2026-11-28.md); pieces K to P approved at a short sitting B the same day: tickets #212-#217, rulings sb4-6 to sb4-10 (same file); piece Q added at loop 3's sitting C the same day (dgc-5, dgc-6, dgc-8, dgc-14): tickets #228 and #229, rulings sb4-11 to sb4-14 (same file); built, PR #219 merged 2026-11-29; sitting C held 2026-11-29 (09, `[scene-pack]` lines of that day)
 loop: 4
 rulings: docs/design/rulings/loop4-scene-pack-2026-11-28.md (l4-1 to l4-6; 09, 2026-11-28); the rows' own rulings stand as written: sf-6b, sf-10, sf-11, sf-13, sf-14, sf-18, sf-21, sf-24, sf-27, sf-5 and its three ⚑ (docs/design/rulings/scene-feedback-2026-11-25.md); p45-1 to p45-29 (docs/design/rulings/page-45-find-flow-2026-11-26.md); #158 ⚑ 4 (09, 2026-11-28); ap-6 (2026-11-14); dg-10, dg-12, dg-16, dg-19 (docs/design/rulings/dec5-gaps-2026-11-28.md); dgc-5, dgc-6, dgc-8, dgc-14 (docs/design/rulings/dec5-gaps-c-2026-11-28.md), piece Q
 intents: docs/intents/scene-feedback-2026-11-25.md (the Scene rows); the Pack rows come from the pack rework's rulings (pk-5, 2026-11-11) and have no intent file
@@ -201,6 +201,7 @@ Every row is visible and has an approved frame. None changes what is stored or w
 - The fold (`BookTextFold`) ends with only the rows A leaves for it, under "Stat line" or "Stat lines" (by count) and "Items". Where pieces carry lines, its quiet line reads "The other stat lines and the items are on their own rows.". A fold with nothing left shows its quiet line alone. The fold keeps no eye (F17) and stays whole (F18).
 - A person's piece keeps dg-10's "Carries" line (page 50) under the same label; on a phone above the stat line, on a tablet after it (dg-19's finding 5).
 - Sitting B (sb4-4): a shown person piece's "Carries" line goes under "Only you see these details." (l4-2 over page 50).
+- Sitting C (⚑ 1 to 3): the short row's words, the fold's line and a creature's note line beside its row stay as built; a better look for the note line needs a drawing.
 - Nothing here is sent: the rows move only where the GM reads a line. A piece's eye still shows only the piece's own words.
 
 **Piece C: Knowledge (sf-13, sf-21)**
@@ -208,6 +209,7 @@ Every row is visible and has an approved frame. None changes what is stored or w
 - The Knowledge sheet draws the place's own sections under the place's name as a heading, then the Area's under the Area's name and one quiet line. A Location with nothing of its own: "Nothing written for this place alone.", then the Area's. Neither: KN1 C's one line.
 - A folded section (`SectionFold`) is one row with the chevron and no eye. Unfolded, its heading carries its eye.
 - The share line (`sharedWithLine`) says "the party", not "the players". Before a share: "Not shared. A share reaches the party at every place in <Area>."; after: "Shared with the party: all of <Area>, turn N.". A place's own section reads the Area's line (sf-21, a word change; KN1 B's "at 2. The Wreck only" is not built).
+- Sitting C (⚑ 5 to 8, as built): the share's toast and the eye's spoken label say "the party" ("Shared with the party: <heading>", "Group 2" for a split party); reading ahead another Location of the party's Area, the eye on that Area's section shares it, while the Location's own sections keep the "The party isn't here" pop-up; a lone section starts open, counted per part, so the place's own lone section opens beside its Area's.
 - One section, one eye, one share: sharing writes one share for that section, wherever the GM stood. No eye shares more than its own section. The share is at once with Undo, as built. The foot counts sections shared.
 
 **Piece D: the count (K19b, p45-10, #158 ⚑ 4)**
@@ -231,6 +233,7 @@ Every row is visible and has an approved frame. None changes what is stored or w
 - The GM's own screen raises none (the GM's send has its own toast, with Undo, as built). Only a GM's send counts: a player's "Put in" raises none.
 - A long name and ×999 wrap and are never cut.
 - Sitting B (sb4-1 to sb4-3): no toast for a send made while the app was closed or offline; the toast replaces any toast showing, as tr-7 rules (the player's Undo stays in the Log); the GM's Undo of a send goes to the Log only, with no toast.
+- Sitting C (⚑ 9, ⚑ 15): a locked phone counts as closed; the stash's recent lines say "Someone" where the log cannot say who.
 
 **Piece G: the Scene's slot (K18d, built)**
 - As its `pr-text.md` says: K18b's card in the calls' one place in the prompt slot (`CallsInPromptSlot` gains a `find`), one live region, focus to the waiting call's "Got it", no calls group around a find card alone, "Got it" writing the mark once with no toast. The card is for the player's own active character among the Scene's marchers. The GM's view and another player's Scene draw none.
@@ -240,17 +243,20 @@ Every row is visible and has an approved frame. None changes what is stored or w
 - The band's fold button draws the chevron (down while folded, up while open) in place of "−" and "+". On the GM's band it stands after a thin rule; "…" stays last. Its name stays "Fold the top away" or "Show the top", with its expanded state.
 - From 1180 px wide each of the band's three marks has its word under it ("Camp", "Encounter", "Leave"), as the shared stacked button. Narrower, the marks stand alone, as built, named by their words.
 - The 1180 px line is one named value in the stylesheet, not a number repeated (◈ widescreen stays open in `10`).
+- Sitting C (⚑ 16): with the rail open at 1180 px the GM's band keeps its built look, "Next turn" wrapping; a frame from the designer is to come.
 
 **Piece I: the players' Scene (sf-10, sf-11)**
 - sf-10: the players' place card (`PlayersPlaceCard`) draws "What everyone knows" and "Rules" under the place's name, in the main column, as stacked buttons. At 375 px they stand side by side at one width. Each shows when it has something, as today; with neither, the row is left out. They leave the right-hand card, which keeps "Places you know".
 - sf-11: the players' top gets the band's fold (H's chevron). Folded: the facts and the strip go, the band stays, a due fact keeps one small line with its sign (the band's `dueWords`). "None here" folds away (dg-3). The fold is remembered on the device (as `sceneTopOpen` does for the GM) and sends nothing.
 - At 375 px a third tile takes the row's whole width.
 - Sitting B (sb4-5): with only one of the pair to show, it stands alone at half the row's width, at the leading edge.
+- Sitting C (C8, ⚑ 13): the players' way buttons (`DestinationRow`'s `fixedWays`) are one fixed width (96 px at Standard), the word at body size, the pack's own word (a route's `travel[].name`); the GM's Move on sheet keeps its buttons. Several shared sections open a list, as built. The players' fold key is `grimoire.playersTopOpen`, through `useSceneTopOpen('players')`.
 
 **Piece J: the tables' pages (sf-14, sf-5)**
 - The page's rows (`EncounterTables`' `TableRows`) are drawn by the shared tapped table (`BookTapTable`), as sf-5's pop-up (`TableRollPopUp`) draws them: the roll row, the table's name on its bar, the die over its column, banded rows 44 px high.
 - A tap on a row is the answer, logged, with Undo. The tapped row is washed and ticked. The toast is sf-5's form: the range, a colon and the row's words ("15–16: Two bog lurkers…"), never "Rolled:" and never a number nobody entered.
 - "Go to number" as sf-5's ⚑ 2 built it (more than 20 numbers, or more than 20 rows). The row's other tables stay chips over it; column chips stay only where the table has columns. The page keeps its back link and "Rolled by hand". Capped at 640 px.
+- Sitting C (C4): the pages write each row's range with a dash ("57–58"), as ET1 draws and the toast says it (`BookTapTable`'s `dash`); the "Roll…" pop-up and creation's tapped tables keep "57 to 58".
 - Every row shape 07 allows still shows its words (a lookup's key, cells, items). If the tapped table needs a variant for this, it is named in 06's Components, not copied.
 
 **Pieces K onward: the build's own tools (added 28 Nov)**
@@ -315,6 +321,7 @@ Francis added these to loop 4 on 28 Nov ("Yes", to "add #210 and the retro items
   - sb4-12 (#228): the take-back toast keeps the pack's capitals: "Taken back from Wren: Warden’s lantern."
   - sb4-13 (#228): the one-thing sheet a "Sent before" line opens says where it was sent: "Sent to Wren at 4. The Customs Shed, turn 3." A thing sent here keeps "Sent to Wren, turn 3."
   - sb4-14 (#229): dgc-8 widens to the GM's coin lines that are not finds. On the GM's own screen `purse.add`'s lines ("You gave Wren 40 herons", "You put 20 herons in the stash"), the stash coin's line ("You gave Moss 10 herons from the stash.") and the GM's give toast (`gmGaveWords`, "You gave Wren 40 herons") say "You"; a player's keep "Your GM …". Only the subject changes.
+- Sitting C: "Sent to …" on a thing's own sheet is plain, not bold, as 50-1 draws (C9, `SentLine`'s `plain`); a thing sent to the party stash at another place keeps both lines (⚑ 4); a find the GM undid reads "You took back …" on his own log (⚑ 10); his other coin lines say "You took 10 herons from Wren" (log and toast) and "You moved 10 herons from Wren to Moss." (⚑ 11); his own take from the party stash reads "You took 2 torches from the party stash." (⚑ 12); a player keeps "Your GM …" in each.
 - Done: the built screen beside frames 50-1 and 50-3 in `pr-text.md`; 05 (What a person carries) and 06 (Hoard sheet, the person's dress, its Code column) say it as built.
 
 **Docs in the same pull requests.**
@@ -401,6 +408,23 @@ The three seams Francis approved (28 Nov, "Yes"). There is no database seam: no 
 **sf-13's database test.** The plan named a database test for the Area's share. The seams Francis approved have none, since the read is as built (sf-21). The built database tests of `knowledge_for_players` stand. If the drawn test in seam 2 shows the Area's share is not read at the Area's other places, that is a scope check, not a silent migration.
 
 **The players' fold memory (sf-11).** The GM's fold is remembered once per device. The players' fold keeps its own memory, so a device used both as GM and as a player keeps each top as it was left. A technical choice, logged by the builder; no one else sees it.
+
+**Ruled at sitting C (2026-11-29, 09 `[scene-pack]` lines, PR #219).** Each was the lean, "Yes", or "approved with the fix".
+
+| Id | Ticket | Ruling | Where above |
+|---|---|---|---|
+| C1 to C3, C5 to C7 | #205, #202, #203, #206, #207, #208 | The built screens approved as built; #202's red mark kept (flag 1, "B"); #208's toast dress comes later with every toast | Pieces B, D, H, C, E, F |
+| C4 | #204 | The tables' pages write a range with a dash, built | Piece J |
+| C8 | #209 | The players' way buttons one fixed width, built | Piece I |
+| C9 | #228 | "Sent to …" plain; the arrow on "Sent before" kept (flag 1) | Piece Q |
+| ⚑ 1, 2, 3 | #200, #205 | Short row words, the fold's line and a creature's note line kept as built | Piece B |
+| ⚑ 4 | #228 | A thing sent to the stash at another place keeps both lines | Piece Q |
+| ⚑ 5 to 8 | #206 | "the party"; "Group 2"; reading ahead the Area's other Location; a lone section per part | Piece C |
+| ⚑ 9, 15 | #208 | A locked phone counts as closed; "Someone" kept | Piece F |
+| ⚑ 10 to 12 | #229 | "You took back …", "You took …", the reader's own stash take | Piece Q |
+| ⚑ 13 | #209 | Several shared sections open a list | Piece I |
+| ⚑ 14 | #213 | The Seats line, one check at a time on the PC, kept; its home is `.claude/README.md` | Piece M |
+| ⚑ 16 | #203 | The GM's band at 1180 px with the rail open kept; a frame to come | Piece H |
 
 **K18d joins as built.** Its branch has no pull request; the driver merges it into the integration branch. Its pictures (`k18d-*.png`) and its manual checks are in its `pr-text.md`, which the spec's pull request text gathers.
 

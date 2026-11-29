@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (loop 4: sitting B of the Scene's and the Pack's remaining rows)
-absorbed-into: none yet
+absorbed-into: docs/specs/scene-pack.md, docs/05-features.md (A find arrives, What a person carries, The Scene feedback of 25 November), docs/06-screens-and-design.md (Components), 2026-11-29
 supersedes: nothing. sb4-1 to sb4-5 settle the five ⚑ left open in `docs/specs/scene-pack.md` (Further Notes); sb4-6 to sb4-10 settle the five ⚑ of pieces K to P (short sitting B, same day); sb4-11 to sb4-14 settle piece Q's four ⚑, Q1 to Q4 (piece Q's sitting B, same day); sitting A's rulings (l4-1 to l4-6) stand
 ---
 
