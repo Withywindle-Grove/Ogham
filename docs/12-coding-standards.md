@@ -85,6 +85,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-34 | **A unit test is fast and alone:** no network, no real clock, no order it depends on, no state left for the next. One slower than 300 ms is reported by the runner and needs a reason | A slow suite is run less, by people and by agents |
 | cs-35 | **A test file asks for a browser environment only if it draws something.** Logic is tested as logic | The browser stand-in costs 200 to 500 ms for each file that loads it |
 | cs-36 | **A stand-in is checked against the real thing.** A change to the fake database (`src/testing/fakeDb.ts`) names the migration or database test it mirrors | A fake that drifts makes green tests mean nothing |
+| cs-37 | **A layout harness fixture holds the data, not the words.** The harness draws it with the same function the app uses. A typed final string in a fixture is a finding | A typed string draws what the app never shows: loop 5a's pictures showed a shop number no shop has |
 
 ## Automated checks
 
