@@ -52,7 +52,12 @@ const TURN = 600;
  * bottle (2 of 3 portions) and a Rum flask whose count is hidden (Portions: ?), all pinned; `unitsmessy`, 49-1's messy
  * data: a long-named physic at 999 of 999 doses, a Salve tin whose full count is 1 (1 dose left) and a Lamp oil can
  * counted in a vowel unit (2 of 4 ounces).
+ * `fromclass`, one row for two skills (ticket #250; frame 53-4, pfb-4): the Warden given a class skill with a long name,
+ * which the fixture's Hark names in `fill.best`, at 3-in-6 from 2 Expertise points, so Hark's row stands for both and
+ * its pop-up carries "From your class" and the Expertise line.
  * `1`, the four of P1. */
+/** The long-named class skill that Hark stands for (`fromclass`, frame 53-4's messy data). */
+export const P1_LONG_CLASS_SKILL = 'Keen ear of the long night watches on the weir';
 /** The long-named pinned spell (`spells`, frame M4g's right panel). */
 export const P1_LONG_SPELL = 'The Lady of the Lanterns’ light on drowned stone';
 export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, called the Unbowed';
@@ -90,13 +95,15 @@ export type P1Head =
   | 'lituse'
   | 'lituselong'
   | 'units'
-  | 'unitsmessy';
+  | 'unitsmessy'
+  | 'fromclass';
 
 export async function addP1Character(
   world: FakeWorld,
   { gm, sam, fenPack, head = 'four' }: { gm: string; sam: string; fenPack: Record<string, Record<string, unknown>[]>; head?: P1Head },
 ): Promise<string> {
   const campaign = world.addCampaign(P1_CAMPAIGN, gm);
+  const fromClass = head === 'fromclass';
   // The load tracked in coins (dec-13 C10), by the fixture's own tiers, so Movement shows its load card as P1 draws it.
   // `armour`: the load by armour worn and treasure carried (pss-12), by invented armour rules below.
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: head === 'armour' ? 'armour' : 'coin' } } });
@@ -128,6 +135,10 @@ export async function addP1Character(
           // and traits" (plan dec-14, fix 4's "not drawn together" case). Invented.
           ...(head === 'pins' && Array.isArray(data.abilities)
             ? { abilities: [...(data.abilities as unknown[]), { name: 'Beacon call', note: 'Calls the lost toward the light.', blurb: 'Calls the lost toward the light.', uses: { count: 2, per: 'day' } }] }
+            : {}),
+          // For `fromclass` (ticket #250): a class skill Hark names in `fill.best`, under Expertise points. Invented.
+          ...(fromClass
+            ? { skills: { names: { EAR: P1_LONG_CLASS_SKILL, WL: 'Work locks' }, die: 'd6', byLevel: [{ level: 1, EAR: 1, WL: 1 }], points: { atStart: 2, perLevel: 1, base: 1, best: 4, name: 'Expertise' } } }
             : {}),
           // A long level title for the screen's messy data (dec-13 C11), at level 3.
           ...(head === 'bare' && Array.isArray(data.levelTitles) ? { levelTitles: [...(data.levelTitles as string[]).slice(0, 2), 'Warden of the Long Causeway and the Seven Drowned Cairns'] } : {}),
@@ -231,6 +242,7 @@ export async function addP1Character(
     fields: { MUS: 15, NIM: 12, GRT: 13, WIT: 10, LORE: 9, CHARM: 11, alignment: 'Lantern', languages: 'Reedish, Common', motto: 'The beacon before the bed.' },
     classes: head === 'classless' ? [] : [{ classRef: 'lantern-warden', level: 3, xp: 3400 }],
     ...(head === 'spells' ? { spell_book: ['marsh-light', 'lady-lanterns', 'hush', 'reed-whisper'] } : {}),
+    ...(fromClass ? { expertise: { EAR: 2 } } : {}),
   });
   const details = head === 'details' || head === 'detailslong';
   // Details as P3 draws it (pib-3), its messy data: long words, and a Background with an entry. Invented.
