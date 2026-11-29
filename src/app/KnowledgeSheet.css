@@ -1,5 +1,6 @@
-/* A place's Knowledge (dec-7 piece 6a; mockup december/01 frames 7 and 7b). Tokens only. The facts at the top, then
-   the folded sections, each under a rule, then the source line. */
+/* A place's Knowledge (dec-7 piece 6a; mockup december/01 frames 7 and 7b; sf-13, page 44 KN1). Tokens only. The facts
+   at the top, then the folded sections, each under a rule; at a Location the Area's after the place's own; then the
+   count and the source line. */
 .knowledge {
   display: flex;
   flex-direction: column;
@@ -13,37 +14,129 @@
   min-width: 0;
 }
 
-.knowledge__sections > .place-facts__fold,
-.knowledge__sections > div {
-  padding-block: var(--space-2);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-/* The chevron beside the heading's line, not the middle of the heading and its first line. */
-.knowledge__sections .place-card__summary {
-  align-items: flex-start;
-}
-
-.knowledge__sections .place-card__chevron {
-  font-size: var(--text-20);
-  line-height: var(--line-heading);
-}
-
-.knowledge__sections > :last-child {
-  border-block-end: var(--line-hair) solid var(--rule);
-}
-
-/* A section with its eye (p4s-2; frame 7b): the fold takes the row, the bare eye at its right, level with the heading. */
-.knowledge__row {
+/* sf-13 (KN1): the place's own knowledge under its name, then its Area's under the Area's name and one quiet line. */
+.knowledge__part {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.knowledge__fold {
-  flex: 1 1 auto;
+.knowledge__part + .knowledge__part,
+.knowledge__alone + .knowledge__part {
+  margin-block-start: var(--space-2);
+}
+
+.knowledge__name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.knowledge__alone,
+.knowledge__area-line {
+  margin: 0;
+}
+
+.knowledge__part > .knowledge__area-line {
+  margin-block-start: calc(var(--space-1) * -1);
+}
+
+/* Each section between hair rules (over the folded row's own button reset). */
+.knowledge__sections > .knowledge-fold {
+  padding-block: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.knowledge__sections > .knowledge-fold:last-child {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* KnowledgeFold (KN1): folded, one row and one tap, the chevron at its right in a 44 px box; no eye. */
+.knowledge-fold__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.knowledge-fold__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.knowledge-fold__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* The chevron points down folded, up open (as the book's own fold, BookTextFold). */
+.knowledge-fold__chevron .icon {
+  transform: rotate(90deg);
+}
+
+.knowledge-fold__chevron--open .icon {
+  transform: rotate(-90deg);
+}
+
+/* Unfolded: the heading, its eye, then its chevron as its own button, each 44 px, 8 px apart. */
+.knowledge-fold__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap);
+}
+
+.knowledge-fold__head--eye {
+  grid-template-columns: minmax(0, 1fr) var(--tap) var(--tap);
+}
+
+.knowledge-fold--bare .knowledge-fold__head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.knowledge-fold__body {
+  margin-block-start: var(--space-1);
   min-width: 0;
+}
+
+/* The line a share leaves (KN1): under a folded section's first line, after a small eye; under an open one's words. */
+.knowledge-fold__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: normal;
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.knowledge-fold__note .icon {
+  flex: none;
+  margin-block-start: var(--space-1);
 }
 
 .knowledge__count {

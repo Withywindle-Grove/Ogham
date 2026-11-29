@@ -377,9 +377,9 @@ export function useHoards({
 }
 
 /** "✓ Sent to Wren" under a hoard's piece or row (PK5b): the tick and the words; a half-sent count has no tick. */
-export function SentLine({ text, tick }: { text: string; tick: boolean }) {
+export function SentLine({ text, tick, plain = false }: { text: string; tick: boolean; plain?: boolean }) {
   return (
-    <span className="hoard-sent">
+    <span className={plain ? 'hoard-sent hoard-sent--plain' : 'hoard-sent'}>
       {tick && <Icon name="tick" size={16} />}
       {text}
     </span>
@@ -499,7 +499,8 @@ export function FoundThingSheet({
     <Dialog label={hoard.name ?? 'Treasure'} over={over} side={side} onClose={onClose} preview={preview}>
       <div className="hoard-sheet" data-toast-above>
         {hoard.words && <p className="hoard-sheet__words">{hoard.words}</p>}
-        {went !== null && <SentLine text={went} tick />}
+        {/* Plain, not bold, on the thing's own sheet (page 50, 50-1; page 44, TR2; sitting C of loop 4, C9). */}
+        {went !== null && <SentLine text={went} tick plain />}
         <RowList label={went === null ? 'Where it goes' : 'Where it went'} dotted>
           {went === null ? (
             <>

@@ -127,6 +127,7 @@ import { PromptSlot } from './PromptSlot.tsx';
 import { CallsInPromptSlot, RevealedCard } from './CallCard.tsx';
 import { useRevealedWords } from './useRevealedWords.ts';
 import { usePlayerCalls } from './usePlayerCalls.ts';
+import { useSceneFinds } from './SceneFinds.tsx';
 import { darkMode, inDarkness } from '../modules/expedition/darkness.ts';
 import { loadTownSwitches, resetTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
 import { ACTIVE_NIGHT, afterFlip, anyOn, endedWords, flipToastWords, OUT_DAY, reachesMorning, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
@@ -171,7 +172,7 @@ import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
-import { EncounterTables, TableRoll, TablesLibrary, type TableTap } from './EncounterTables.tsx';
+import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -201,6 +202,7 @@ export function SceneTime({
   onOpenScene,
   tableView,
   player,
+  onOpenPack,
 }: {
   db: Db;
   user: CurrentUser;
@@ -211,6 +213,8 @@ export function SceneTime({
   compact?: boolean;
   /** The compact strip's way to Scene, when something waits on the reminder card. */
   onOpenScene?: () => void;
+  /** The find card's "and N more" on the players' Scene (K18d): the host opens the Pack at the new rows. */
+  onOpenPack?: () => void;
   /**
    * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the rest prompt
    * and the weather card are the strip's own); `body` is the marching order and the place, given the Rest button
@@ -320,8 +324,9 @@ export function SceneTime({
   // The strip's step whose text is open (S7, mc-55).
   const [stepOpen, setStepOpen] = useState<StripStep | null>(null);
   // The top's fold (p2p-20; page 24, TF1, TF1b): the GM's, during an expedition. Open the first time on this device,
-  // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10).
-  const [topOpen, setTopOpen] = useSceneTopOpen();
+  // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10). The players' top
+  // (sf-11) keeps its own memory, so a device used both ways keeps each as it was left.
+  const [topOpen, setTopOpen] = useSceneTopOpen(gm ? 'gm' : 'players');
   // What survives going to another GM screen and back (DG2: the compact strip and Scene share one card).
   const sticky = (name: string) => `${user.id}:${campaign.id}:time:${name}`;
   // "Which season?" (ruled 2026-10-29): the advance waiting for the answer, and the clock time it lands on (the
@@ -411,6 +416,10 @@ export function SceneTime({
   // The calls to adventure and rumours sent to this player (P7; page 40): read again with the log, last in the slot;
   // read only while the players' slot is drawn (its table view, once the time has loaded).
   const playerCalls = usePlayerCalls(db, user, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version);
+  // K18d: the find card for the player's own active character, in the calls' place (p45-3, p45-23). None in the GM's
+  // view of a player's Scene (⚑ F5's lean, as on the Pack).
+  const findsFor = gm || compact || !tableView || player !== undefined ? null : (marchers.find((m) => m.kind === 'pc' && m.ownerUserId === user.id)?.id ?? null);
+  const findCard = useSceneFinds({ db, user, campaignId: campaign.id, characterId: findsFor, onOpenPack });
   // The encounter results the GM revealed (sf-7b; EN5): the words alone, a card each in the slot until "Got it" puts it
   // away on this device (sf-23); read, like the calls, only while the players' slot is drawn.
   const revealed = useRevealedWords(db, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version);
@@ -1232,7 +1241,7 @@ export function SceneTime({
       setHit({ line: hit.line, result: saved });
       setRecorded((m) => new Map(m).set(hit.line.key, `Hit: ${tap.rowText}`));
       show({
-        text: `Rolled: ${tap.roll}, ${tap.words}`,
+        text: tapToast(tap),
         onUndo: () =>
           void undoLatest('check.setRoll', () => {
             unlight();
@@ -1244,7 +1253,7 @@ export function SceneTime({
     }
     const read = await act(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
-    show({ text: `Rolled by hand: ${tap.roll}, ${tap.words}`, onUndo: () => void undoLatest('tables.readByHand', unlight) });
+    show({ text: tapToast(tap), onUndo: () => void undoLatest('tables.readByHand', unlight) });
   }
 
   /** B2: a pin in the Table library › (prep), for this session, or the next between sessions; Undo from the toast. */
@@ -2218,10 +2227,10 @@ export function SceneTime({
           where the setting has a camp rule, the check on every expedition, the door where it has the leaving rule. */}
       {sessionNow === 'running' && expedition && mode && (
         <BandTools>
-          {campRule && <BandTool label="Make camp" icon={<UiIcon name="camping-tent" size={24} />} onTap={() => !bandHeld && campTap()} />}
-          <BandTool label="Encounter check" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />
+          {campRule && <BandTool mark="camp" icon={<UiIcon name="camping-tent" size={24} />} onTap={() => !bandHeld && campTap()} />}
+          <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />
           {/* No Leave in point to point (p2p-22, B10): leaving is Move on's "End expedition" at a way out. */}
-          {exitRule && !isPointToPoint(mode) && <BandTool label="Leave the dungeon" icon={<UiIcon name="exit-door" size={24} />} onTap={() => !bandHeld && void leaveTap()} />}
+          {exitRule && !isPointToPoint(mode) && <BandTool mark="leave" icon={<UiIcon name="exit-door" size={24} />} onTap={() => !bandHeld && void leaveTap()} />}
         </BandTools>
       )}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
@@ -2619,7 +2628,8 @@ export function SceneTime({
       onClose={() => setAsking(null)}
     />
   );
-  // Whether the GM's top shows whole (p2p-20): always between expeditions, where there is no fold mark.
+  // Whether the top shows whole (p2p-20; the players' too since sf-11): always between expeditions, where there is no
+  // fold mark.
   const topShown = !expedition || topOpen;
   const gmBand = (
     <BookFaces>
@@ -2656,7 +2666,10 @@ export function SceneTime({
   // the clock), naming only what has been shown to them: the session line without the region (it waits for a player
   // read of the place's chain, as the strip's place steps do), the heading with the last place shown to their group
   // (mc-50, T9c), else the mode's name. Paused (T9b, T9e): today's words where the GM's button stands, and the page as
-  // it was left. The same facts, the weather as its word; the strip as the mode or the rules set gives it.
+  // it was left. The same facts, the weather as its word; the strip as the mode or the rules set gives it. sf-11 (page
+  // 44, PS2 A, PS3 B): during an expedition it folds as the GM's does, with the same mark, remembered on the device
+  // with its own memory (`useSceneTopOpen('players')`) and sending nothing; folded, the facts and the strip go ("None
+  // here" with them, dg-3) and a due fact keeps one small line in the band.
   const playersBand = (
     <BookFaces>
       <SceneBand
@@ -2666,9 +2679,10 @@ export function SceneTime({
         date={{ ...bandDate, onSet: undefined }}
         under={resumed ? `${resumed}.` : null}
         actions={sessionNow === 'paused' ? <p className="scene-band__paused">Session paused, waiting for the GM</p> : null}
+        fold={expedition ? { open: topOpen, onToggle: () => setTopOpen(!topOpen), due: bandFacts } : null}
       />
-      <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />
-      <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
+      {topShown && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />}
+      {topShown && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
@@ -2711,8 +2725,9 @@ export function SceneTime({
             <>
               {/* B18: the prompt slot, between the time band and the marching order (space reserved), newest on top
                   (SC-g6-4): the rest prompt, the screen's other prompts (a request, a message, No light), the weather;
-                  what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9). */}
-              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} />}>
+                  what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
+                  find card takes their one place, one of the two at a time (K18d, p45-23). */}
+              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />}>
                 {restViews.map((flow) => (
                   <RestPrompt
                     key={`rest-${flow.group}`}

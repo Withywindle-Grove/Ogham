@@ -28,15 +28,19 @@
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
-//               more"); `long` one long name; `none` nothing yet; with &coin=1 (K21b), `coin` 240 herons alone (FD4),
+//               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
+//               `none` nothing yet; with &coin=1 (K21b), `coin` 240 herons alone (FD4),
 //               `cap` 3 crowns and 999,999,969 herons in one send, her herons at their cap (FD4b B), `hoard` 240
 //               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b). The page then offers
-//               `window.__findArrives(name)` and
+//               `window.__findArrives(name)`, `window.__stashArrives(name, qty)` (K18e: the GM's send to the party
+//               stash, told by a toast) and
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
+//               &longName=1 (K18c, page 51's 51-1): Wren's name made long, the card above it on a phone's Player tab
 //   ?placeCard=1 the players' place card (P4): the Location's card and the Area's in the page's two columns; `bare` the
 //               Area never shown, `messy` long names and 999; `gm` the GM's Knowledge sheet with its eyes
 //   ?knowledge=1 a place's Knowledge sheet open (dec-7 piece 6a), wired to no screen: `one` a lone section (open at
-//               the start, set out in blocks), `empty` a place with nothing written
+//               the start, set out in blocks), `empty` a place with nothing written; sf-13 (KN1), with the eyes:
+//               `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../ui/fonts.css';
@@ -518,6 +522,7 @@ if (findsFlag) {
   const { addItem } = await import('../modules/inventory/inventory.ts');
   const { giveFind, undoFind } = await import('../modules/expedition/findSend.ts');
   world.tables.places.push({ id: 'place-drowned-shrine', campaign_id: campaign, name: 'The drowned shrine', description: '', pack_entry_id: null, version: 1, undone: false, created_by: gm, created_at: '2026-10-23T09:00:00Z', updated_at: '2026-10-23T09:00:00Z' });
+  if (new URLSearchParams(window.location.search).get('longName')) world.tables.actors.find((a) => a.id === wren)!.name = 'Wren Fenward of the Seven Drowned Cairns, called the Unbowed';
   const sent: string[] = [];
   const registry = createAppRegistry();
   const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
@@ -535,11 +540,13 @@ if (findsFlag) {
   const names =
     findsFlag === 'many'
       ? ['Silver key', 'Boat hooks', 'Hooded lantern', 'Moon opals', 'Bronze ring', 'Eel trap']
-      : findsFlag === 'long'
-        ? ['The Old Lantern of the Drowned and of the Nine Tides']
-        : findsFlag === 'none'
-          ? []
-          : ['Bronze ring'];
+      : findsFlag === 'hundred'
+        ? Array.from({ length: 100 }, (_, n) => `Reed token ${n + 1}`)
+        : findsFlag === 'long'
+          ? ['The Old Lantern of the Drowned and of the Nine Tides']
+          : findsFlag === 'none'
+            ? []
+            : ['Bronze ring'];
   // Coin in a send (K21b): the GM's send of a hoard's coin, alone or with things (FD4, FD4b B, FD5b).
   const coinSends: Record<string, { things: { name: string; qty: number }[]; coins: Record<string, number> }> = {
     coin: { things: [], coins: { heron: 240 } },
@@ -565,9 +572,15 @@ if (findsFlag) {
       containerLineId: 'line-sack',
     });
   }
-  const w = window as unknown as { __findArrives: (name: string) => Promise<void>; __gmUndoesFind: () => Promise<string> };
+  const w = window as unknown as { __findArrives: (name: string) => Promise<void>; __stashArrives: (name: string, qty: number) => Promise<void>; __gmUndoesFind: () => Promise<string> };
   w.__findArrives = async (name) => {
     await give(name);
+    asPage();
+  };
+  // K18e: the GM's send to the party stash while the page is open (FD2, FD2b), told to the player by a toast.
+  w.__stashArrives = async (name, qty) => {
+    world.signInAs(gm);
+    await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: null, placeId: 'place-drowned-shrine', things: [{ name, qty }], coins: {}, rows: [] });
     asPage();
   };
   w.__gmUndoesFind = async () => {
@@ -1392,6 +1405,8 @@ if (p1Flag === '1' || p1Flag === 'messy' || p1Flag === 'two' || p1Flag === 'noli
 //               to the players (S13; the players' map, P5; see below).
 //   &picture=1 with spots or spot: the place has a picture (TW13: the picture row, a tap opening it); with &ways=… too,
 //               shown to the players (the Location's card's small picture button, ppf-6 c).
+//   &shared=1|2  with spot: one or two sections of the jetty's knowledge shared with group 1 (sf-10: the players'
+//               "What everyone knows").
 //   &ids=1  with spot: the jetty's pieces name the pack's entries by id (Q7: the GM's small line names them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
@@ -1412,11 +1427,17 @@ if (p1Flag === '1' || p1Flag === 'messy' || p1Flag === 'two' || p1Flag === 'noli
 //                ?as=player, HM4: Wren's Pack and the item's sheet read "Lantern of the Drowned").
 //   &sf8=1|sent  with wreck (sf-8, page 44, TR1 and TR2): also a Bronze ring, one thing with its own words, and a
 //                Crate of lamp oil ×8, a count; `sent`: the ring sent to Wren (TR1's sent piece).
-//   &carries=1|sent|all|before|messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
+//   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
 //                lantern sent to Wren at the jetty, before the party came here (50-3 A); `messy`: a long-named lantern,
-//                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C).
+//                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C); `before-messy` (#228):
+//                `messy`'s things, the long-named lantern and the oil flask ×999 sent to Wren at the jetty.
+//   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
+//                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
+//                Ferryman's block (the fold's short row); `own`: Old Harl with a block of his own; `messy`: a long name,
+//                ×999 and a creature no attached pack has. The crate is shown (its label "Only you see these details.").
+//                With &sf8 too, the Crate's lamp oil ×8 and the Bronze ring are the pack's items, on their hoards' pieces.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -1588,7 +1609,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (carries) {
       const wreckView = (spots[1] as unknown as { playerView: Record<string, unknown> }).playerView;
       wreckView.people = [{ npcId: 'reed-mother-sedge', description: 'A tall woman in a salt-stiff coat, a lantern on a pole at her side.' }];
-      const messy = carries === 'messy';
+      const messy = carries === 'messy' || carries === 'before-messy';
       const holds = [
         { itemId: 'reed-wardens-lantern', note: messy ? 'Carried on a pole; it never goes out' : 'A lantern on a pole' },
         ...(messy ? [{ itemId: 'reed-oil-flask', qty: 999, note: 'In a crate under the desk' }] : []),
@@ -1608,6 +1629,42 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
       wreckData.hoards.push({ name: 'Bronze ring', text: 'A plain band of old bronze, on a hook by the cabin door.' }, { name: 'Crate', text: 'Eight flasks of lamp oil, dry.' });
       wreckData.treasure.push({ text: 'Bronze ring', hoard: 'Bronze ring' }, { text: 'Lamp oil', qty: 8, hoard: 'Crate' });
+    }
+    // &details (spec scene-pack, piece B, #205; page 44, DT1, DT2): pieces that name creatures and a thing, a creature
+    // no piece shows, Old Harl who lives here on the Ferryman's block (`own`: a block of his own), the book's text.
+    // `messy`: long names, ×999 and a creature no attached pack has. Invented.
+    const details = new URLSearchParams(window.location.search).get('details');
+    if (details) {
+      const messy = details === 'messy';
+      const longFerry = 'Ferryman of the Nine Drowned Tides and the Long Sedge Causeway';
+      Object.assign(spots[1]!, {
+        contents: [
+          { statBlockId: 'reed-ferryman', count: messy ? 999 : 3, appearance: 'Three men sleep under the sailcloth, a boat hook beside them.' },
+          { statBlockId: 'reed-mud-crab', count: 4, appearance: 'Black water to the knee. Something moves in it.' },
+          { statBlockId: 'reed-eel', count: 1 },
+          ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
+        ],
+        gm: { text: { blocks: [{ p: 'A cog on her side on the bar, decks awash. Three ferrymen sleep under the sailcloth by day and strip her by night. Old Harl comes for them at dusk.' }, { p: 'Below. The hold is flooded to the knee. Four mud crabs have the run of it.' }] } },
+      });
+      // With &sf8 (44-5 B, 44-7): the Crate's lamp oil and the Bronze ring are the pack's items, carried on their hoard's
+      // pieces; without it, a crate of its own.
+      const treasure = (spots[1] as unknown as { treasure: Record<string, unknown>[] }).treasure;
+      const sf8Oil = treasure.find((t) => t.hoard === 'Crate');
+      if (sf8Oil) {
+        sf8Oil.itemId = 'reed-lamp-oil';
+        treasure.find((t) => t.hoard === 'Bronze ring')!.itemId = 'reed-bronze-ring';
+      } else treasure.push({ text: 'Eight flasks of lamp oil, dry, in a crate.', itemId: 'reed-lamp-oil' });
+      const level = (l: string, a: string, hp: string, attacks: string, speed: string, morale: string) => ({ fields: { Level: l, Armour: a, Attacks: attacks, Speed: speed, Morale: morale }, hp, hpAverage: 3 });
+      for (const [kind, id, name, data] of [
+        ['statBlock', 'reed-ferryman', messy ? longFerry : 'Ferryman', level('1', '9', '1d6', 'Boat hook (+0, 1d6)', '40', '7')],
+        ['statBlock', 'reed-mud-crab', 'Mud crab', level('1', '8', '1d8', 'Pinch (+0, 1d4)', '20', '6')],
+        ['statBlock', 'reed-eel', 'Eel', level('2', '7', '2d8', 'Bite (+1, 1d6)', '30', '8')],
+        ['statBlock', 'reed-old-harl-stats', 'Old Harl', level('2', '8', '2d6', 'Boat hook (+1, 1d6)', '40', '9')],
+        ['item', 'reed-lamp-oil', 'Lamp oil', { description: 'One flask fills a lantern once. Thrown and lit, it burns where it lands.' }],
+        ['item', 'reed-bronze-ring', 'Bronze ring', { description: 'A plain band of old bronze.' }],
+        ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
+      ] as const)
+        world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
     }
   }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -1734,6 +1791,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')
     (daylightRules.data as Record<string, unknown>).weather = { tables: { any: 'fen-sky' } };
+  // &marks=all with &daylight=1 (sf-18; page 44, PS2 D): the setting's own turn mode with a camp, and the leaving rule, so the band holds
+  // all three marks (Make camp, Encounter check, Leave the dungeon) and their words from 1180 px can be measured.
+  if (!outdoors && daylightRules && new URLSearchParams(window.location.search).get('marks') === 'all')
+    Object.assign(daylightRules.data as Record<string, unknown>, {
+      exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [] } }] },
+      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
+    });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
@@ -1743,13 +1807,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // &carries (page 50): her things sent before the party reached the wreck, at the jetty (`before`), or here (below).
     const carries = new URLSearchParams(window.location.search).get('carries');
     const { giveFind: giveHeld, heldKey } = await import('../modules/expedition/findSend.ts');
-    const sendHeld = async (placeId: string, to: string | null, item: string) =>
-      runCommand(registry, world.db, asGm, giveHeld, { campaignId: campaign, to, placeId, things: [{ libraryEntryId: `entry-${item}`, qty: 1 }], coins: {}, rows: [heldKey('reed-mother-sedge', item)!] });
-    if (carries === 'before') {
+    const sendHeld = async (placeId: string, to: string | null, item: string, qty = 1) =>
+      runCommand(registry, world.db, asGm, giveHeld, { campaignId: campaign, to, placeId, things: [{ libraryEntryId: `entry-${item}`, qty }], coins: {}, rows: [heldKey('reed-mother-sedge', item)!] });
+    if (carries === 'before' || carries === 'before-messy') {
       const jetty = spots[0]!;
       await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: jetty.id, name: jetty.name, data: jetty } });
       const atJetty = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);
       if (atJetty?.place) await sendHeld(atJetty.place.id, wren, 'reed-wardens-lantern');
+      if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
     const b15 = new URLSearchParams(window.location.search).get('b15');
@@ -1757,6 +1822,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // HM1: the description shown, every other piece hidden.
     const description = row?.pieces.find((p) => p.kind === 'description');
     if (row && description) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: description });
+    // &details (#205): the crate shown too, so its label reads "Only you see these details." (l4-2).
+    const crate = new URLSearchParams(window.location.search).get('details') ? row?.pieces.find((p) => p.text.startsWith('Eight flasks')) : null;
+    const shownRow = crate ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : null;
+    if (shownRow && crate) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row: shownRow, piece: crate });
     if ((b15 === 'sent' || b15 === 'shown') && row?.place) {
       const { hoardRows } = await import('../modules/expedition/hoard.ts');
       const { giveFind, sendOf } = await import('../modules/expedition/findSend.ts');
@@ -1832,6 +1901,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
     if (waysFlag && row?.pieces[0]) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: row.pieces[0] });
+    // &shared=1|2 with spot (sf-10): the GM has shared one, or two, sections of the jetty's knowledge with group 1, so
+    // the players' card has "What everyone knows" beside "Rules" (written straight into the stand-in table, as the
+    // GM's eye would).
+    const sharedFlag = placePageFlag === 'spot' ? Number(new URLSearchParams(window.location.search).get('shared') ?? 0) : 0;
+    for (let at = 0; at < sharedFlag; at++)
+      world.tables.knowledge_shares.push({ id: `layout-share-${at}`, campaign_id: campaign, group_number: 1, pack_id: 'pack-reed', entry_id: 'the-jetty', section_at: at, heading: at === 0 ? 'What everyone knows' : 'The ferry guild', body: at === 0 ? 'Nobody crosses at slack water.' : 'The piles were driven by the old ferry guild.', shared: true, shared_clock: 0, place_name: 'The jetty', undone: false });
     // The map (the whole Scene's S13, page 11's frames 1a, 1b, 2c, 4a, 4b, 4d), only with &map=…: the pack names a map
     // for the harbour; `wanted` leaves it to be added ("+ Map"); `added` stores the campaign's copy, hidden, tied to the
     // place the party is at (the layout spec serves its file, the invented harbour drawing).

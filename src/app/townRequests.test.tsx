@@ -1058,7 +1058,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect((await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, addCoin, { to: { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false }, coins: { heron: 5 } })).ok).toBe(true);
     world.signInAs(sam);
     const again = await sceneOf(sam);
-    await again.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await again.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
     await screen.findByRole('button', { name: /^Coin: .*, new$/ });
     expect(screen.getByText('Coil of rope').closest('li')!.querySelector('.pack__new')).toBeNull();
   });

@@ -7,7 +7,8 @@
 //   At the normal and the Larger text size, at 1180 and 375 px, in light and dark: each is a 44 px target at least,
 //   88 px wide at least, its word on one line, inside At hand; the page never scrolls sideways, and the layout and
 //   accessibility checks find nothing.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fails.ts';
 import { ICON_SET, type SetIconName } from '../../src/ui/iconSet.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 

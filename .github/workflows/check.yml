@@ -242,6 +242,17 @@ jobs:
           if grep -qx 'layout_plan=wait' "$GITHUB_OUTPUT"; then
             echo "Pictures could change: layout waits for the **ready** label." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # One gallery line (sb4-10, Francis 2026-11-28: "A"): a pull request's text with more than one "Gallery pictures
+      # expected to change" line fails here, and with it check, database and layout (scripts/ci-redraws.mjs --one-line).
+      # The text is the pull request's as it was when the run started; after mending it, push or add the label again.
+      # Last in the job, so the plan above is still written (it reads nothing this step decides).
+      - name: One gallery line
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pull-request-text.md"
+          node scripts/ci-redraws.mjs --one-line --body "$RUNNER_TEMP/pull-request-text.md"
 
   # A required check. It runs even when the changes job failed, and then goes red: a skipped job would count as a pass.
   check:

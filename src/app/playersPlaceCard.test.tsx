@@ -36,19 +36,18 @@ const db = {
 } as unknown as Db;
 
 function area(props: Partial<Parameters<typeof PlayersAreaCard>[0]> = {}) {
-  render(<PlayersAreaCard db={db} campaignId="c1" card={harbourCard} knowledge={knowledge} rules={[rule('The tide')]} turns={null} {...props} />);
+  render(<PlayersAreaCard db={db} campaignId="c1" card={harbourCard} {...props} />);
 }
 
 describe("the Area's card (the right column)", () => {
-  // Purpose: the card is headed with the Area's name once the group was shown it, and lists a row per shared section
-  // ("Shared." with no turn known), the Rules row, and the other known Locations with their numbers (PL1b).
-  it("shows the Area's name, each shared section, the Rules row and the known Locations", () => {
+  // Purpose: the card is headed with the Area's name once the group was shown it and lists the other known Locations
+  // with their numbers (PL1b); "What everyone knows" and "Rules" left it for the place's own card (sf-10, PS1).
+  it("shows the Area's name and the known Locations, and no longer the shared sections or Rules", () => {
     area();
     const section = screen.getByRole('region', { name: 'The Drowned Harbour' });
     expect(within(section).getByRole('heading', { name: 'The Drowned Harbour' })).toBeTruthy();
-    expect(within(section).getByRole('button', { name: 'What everyone knows: Shared.' })).toBeTruthy();
-    expect(within(section).getByRole('button', { name: 'Rules: The tide' })).toBeTruthy();
     expect(within(section).getByRole('button', { name: /2\. The Wreck/ })).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: /What everyone knows|Rules/ })).toBeNull();
   });
 
   // Purpose: an Area the group was never shown gives no heading and no stand-in words ("This place" is never drawn).
@@ -69,9 +68,6 @@ describe("the Area's card (the right column)", () => {
           { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: 'A cog on her side on the bar.' },
           { group_number: 1, kind: 'known', at: 2, place_id: 'q3', key: '3', name: 'The Breakwater', line: '' },
         ])}
-        knowledge={[]}
-        rules={[]}
-        turns={null}
       />,
     );
     const rows = [...container.querySelectorAll('.players-area .list-row')];
@@ -81,21 +77,13 @@ describe("the Area's card (the right column)", () => {
     ]);
   });
 
-  // Purpose: nothing shared, no rule and no other known Location, and no Area shown: no card at all.
+  // Purpose: no other known Location and no Area shown: no card at all, whatever is shared or ruled (those stand on the
+  // place's own card now, sf-10).
   it('draws nothing with nothing to show', () => {
     const bare = card([]);
-    expect(areaCardShows(bare, [], [])).toBe(false);
-    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={bare} knowledge={[]} rules={[]} turns={null} />);
+    expect(areaCardShows(bare)).toBe(false);
+    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={bare} />);
     expect(container.textContent).toBe('');
-  });
-
-  // Purpose: a tap on a shared section opens its full words in the standard sheet, titled with its heading.
-  it("opens a shared section's full words", async () => {
-    const user = userEvent.setup();
-    area();
-    await user.click(screen.getByRole('button', { name: 'What everyone knows: Shared.' }));
-    const sheet = screen.getByRole('dialog', { name: /What everyone knows/ });
-    expect(sheet.textContent).toContain('Nobody crosses at slack water.');
   });
 
   // Purpose (p4s-4): a tap on a known Location opens the standard sheet titled with its numbered name, holding only its
@@ -113,12 +101,71 @@ describe("the Area's card (the right column)", () => {
   });
 });
 
-describe('the Rules row (rp-7)', () => {
+const jettyPieces = [{ id: 'p1', kind: 'description', text: 'Past the mooring ring, a skiff rocks under the ladder.', lead: '' }];
+
+/** The Location's card at the Jetty with what is shared and ruled there (sf-10: the pair under the place's name). */
+function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}) {
+  return render(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={knowledge} turns={null} {...props} />);
+}
+
+/** The pair's buttons, by their words, in the order they stand. */
+const pairWords = () => [...document.querySelectorAll('.players-place__pair button')].map((b) => b.textContent);
+
+describe('"What everyone knows" and "Rules" under the place\'s name (sf-10, sb4-5; page 44, PS1, PS3 A)', () => {
+  // Purpose: with something shared and a rule, the two stand side by side under the place's name, before its words.
+  it('stands under the name with both, "What everyone knows" first', () => {
+    location();
+    expect(pairWords()).toEqual(['What everyone knows', 'Rules']);
+    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const pair = cardEl.querySelector('.players-place__pair')!;
+    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pair.compareDocumentPosition(cardEl.querySelector('.players-place__pieces')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose: each shows only when it has something (sb4-5: the one left stands alone), and with neither the row is
+  // left out.
+  it('shows only what has something, and leaves the row out with neither', () => {
+    const { rerender } = location({ rules: [] });
+    expect(pairWords()).toEqual(['What everyone knows']);
+    expect(document.querySelector('.players-place__pair--one')).toBeTruthy();
+    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={[]} turns={null} />);
+    expect(pairWords()).toEqual(['Rules']);
+    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
+    expect(document.querySelector('.players-place__pair')).toBeNull();
+  });
+
+  // Purpose: one shared section opens its full words at once, in the standard sheet titled with its heading.
+  it('opens a lone shared section at once', async () => {
+    const user = userEvent.setup();
+    location();
+    await user.click(screen.getByRole('button', { name: 'What everyone knows' }));
+    const sheet = screen.getByRole('dialog', { name: /What everyone knows/ });
+    expect(sheet.textContent).toContain('Nobody crosses at slack water.');
+  });
+
+  // Purpose: several shared sections open their list, a row each with "Shared." (no turn known), as the Rules list;
+  // a row opens that section's words over it.
+  it('lists several shared sections, and opens one', async () => {
+    const user = userEvent.setup();
+    const two = readSharedKnowledge([
+      { group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: 'What everyone knows', body: 'Nobody crosses at slack water.', shared_clock: 0 },
+      { group_number: 1, share_id: 's2', place_name: 'The Drowned Harbour', heading: 'The silting', body: 'The harbour silted in a single winter.', shared_clock: 0 },
+    ]);
+    location({ knowledge: two });
+    await user.click(screen.getByRole('button', { name: 'What everyone knows' }));
+    const list = screen.getByRole('dialog', { name: /What everyone knows/ });
+    expect(within(list).getByRole('button', { name: 'What everyone knows: Shared.' })).toBeTruthy();
+    await user.click(within(list).getByRole('button', { name: 'The silting: Shared.' }));
+    expect(screen.getByRole('dialog', { name: /The silting/ }).textContent).toContain('The harbour silted in a single winter.');
+  });
+});
+
+describe('the Rules button (rp-7, under the place since sf-10)', () => {
   // Purpose: one rule opens at once (no list of one); its words show.
   it('opens a lone rule at once', async () => {
     const user = userEvent.setup();
-    area();
-    await user.click(screen.getByRole('button', { name: 'Rules: The tide' }));
+    location();
+    await user.click(screen.getByRole('button', { name: 'Rules' }));
     expect(screen.getByRole('dialog', { name: 'The tide' }).textContent).toContain("The tide: the book's words.");
   });
 
@@ -126,8 +173,8 @@ describe('the Rules row (rp-7)', () => {
   // party is at first; a rule from the list opens over it.
   it('lists several under their places, and opens one', async () => {
     const user = userEvent.setup();
-    area({ rules: [rule('Weather on the island', 'Saltwick Island'), rule('The tide'), rule('Rowing and swimming')] });
-    await user.click(screen.getByRole('button', { name: 'Rules: 2 here, 1 of Saltwick Island' }));
+    location({ rules: [rule('Weather on the island', 'Saltwick Island'), rule('The tide'), rule('Rowing and swimming')] });
+    await user.click(screen.getByRole('button', { name: 'Rules' }));
     const list = screen.getByRole('dialog', { name: /Rules/ });
     expect([...list.querySelectorAll('.players-rules__heading')].map((h) => h.textContent)).toEqual(['The Jetty', 'Saltwick Island']);
     await user.click(within(list).getByRole('button', { name: 'Rowing and swimming' }));
@@ -137,9 +184,9 @@ describe('the Rules row (rp-7)', () => {
   // Purpose (rp-8): a rule the GM closes while its sheet is open loses its words at once and says so.
   it('says a rule is closed when it leaves the read while open', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<PlayersAreaCard db={db} campaignId="c1" card={harbourCard} knowledge={[]} rules={[rule('The tide')]} turns={null} />);
-    await user.click(screen.getByRole('button', { name: 'Rules: The tide' }));
-    rerender(<PlayersAreaCard db={db} campaignId="c1" card={harbourCard} knowledge={[]} rules={[]} turns={null} />);
+    const { rerender } = location({ knowledge: [] });
+    await user.click(screen.getByRole('button', { name: 'Rules' }));
+    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
     const sheet = screen.getByRole('dialog', { name: 'The tide' });
     expect(sheet.textContent).toContain('Your GM has closed this rule.');
     expect(sheet.textContent).not.toContain("the book's words");

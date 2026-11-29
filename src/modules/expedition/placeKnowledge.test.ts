@@ -2,7 +2,8 @@
 // Pure parts only; the database's own rule is tested in supabase/tests/p4-players-place-card.test.ts. Invented words.
 import { describe, expect, it } from 'vitest';
 import type { TimeUnits } from './clock.ts';
-import { bookFormat, numbered, readPlaceCards, readSharedKnowledge, rulesByPlace, rulesRowLine, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
+import { readPlaceFacts } from './placeFacts.ts';
+import { bookFormat, knowledgeParts, knowledgeSections, notSharedLine, numbered, readPlaceCards, readSharedKnowledge, rulesByPlace, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
 
 const units = { turn: 600, round: 10, hour: 3600, day: 86400 } as unknown as TimeUnits;
 const turns = { startedAt: 3600, step: { value: 1, unit: 'turn' }, units };
@@ -18,12 +19,19 @@ describe('the "Shared, turn N." words', () => {
     expect(sharedLine(5000, null)).toBe('Shared.');
   });
 
-  // Purpose: the GM's line (frame 7b) says with whom: "the players", or the group's name when the party is split; and
-  // the sheet's foot counts the shared sections, "1 of 3 sections shared.", one section in the singular.
-  it("gives the GM's line and the foot's count", () => {
-    expect(sharedWithLine(100, null)).toBe('Shared with the players.');
-    expect(sharedWithLine(100, null, 'Group 2')).toBe('Shared with Group 2.');
-    expect(sharedWithLine(3600 + 600 * 8, turns)).toBe(`Shared with the players, ${sharedStep(3600 + 600 * 8, turns)}.`);
+  // Purpose (sf-13, sf-21; KN1): the GM's line says "the party" (or the group's name when the party is split) and how
+  // far a share reaches, the whole Area, before a share and after it; with no Area to name it says no reach; and the
+  // sheet's foot counts the shared sections, "1 of 3 sections shared.", one section in the singular.
+  it("gives the GM's lines and the foot's count", () => {
+    const step = sharedStep(3600 + 600 * 8, turns);
+    expect(sharedWithLine(3600 + 600 * 8, turns, null, 'The Drowned Harbour')).toBe(`Shared with the party: all of The Drowned Harbour, ${step}.`);
+    expect(sharedWithLine(100, null, null, 'The Drowned Harbour')).toBe('Shared with the party: all of The Drowned Harbour.');
+    expect(sharedWithLine(100, null, 'Group 2', 'The Drowned Harbour')).toBe('Shared with Group 2: all of The Drowned Harbour.');
+    expect(sharedWithLine(100, null)).toBe('Shared with the party.');
+    expect(sharedWithLine(3600 + 600 * 8, turns)).toBe(`Shared with the party, ${step}.`);
+    expect(notSharedLine('The Drowned Harbour')).toBe('Not shared. A share reaches the party at every place in The Drowned Harbour.');
+    expect(notSharedLine('The Drowned Harbour', 'Group 2')).toBe('Not shared. A share reaches Group 2 at every place in The Drowned Harbour.');
+    expect(notSharedLine(null)).toBeNull();
     expect(sharedCount(1, 3)).toBe('1 of 3 sections shared.');
     expect(sharedCount(0, 1)).toBe('0 of 1 section shared.');
   });
@@ -41,6 +49,49 @@ describe('the "Shared, turn N." words', () => {
     expect(shareOf(shares, at(1, 1))).toBeNull();
     expect(shareOf(shares, at(1, 2))).toBeNull();
     expect(shareOf(shares, at(2, 2))).not.toBeNull();
+  });
+});
+
+describe("a Location's Knowledge with its Area's (sf-13, sf-21; KN1)", () => {
+  const AREA = { entryId: 'drowned-harbour', name: 'The Drowned Harbour', data: { type: 'site', parentId: 'saltwick', facts: [{ lead: 'Tides', text: 'Two a day.' }], gm: { sections: [{ heading: 'How the harbour silted', text: 'In a single winter.' }, { heading: 'The wreck’s cargo', text: 'Salt and a chest.' }] } } };
+  const WRECK = { entryId: 'the-wreck', name: '2. The Wreck', data: { type: 'area', parentId: 'drowned-harbour', gm: { sections: [{ heading: 'Who strips her', text: 'Three ferrymen.' }] } } };
+  const REGION = { entryId: 'saltwick', name: 'Saltwick Island', data: { type: 'region', gm: { sections: [{ heading: 'The island', text: 'Not here.' }] } } };
+  const own = readPlaceFacts(WRECK.data);
+
+  // Purpose: at a Location the Area's sections come after the place's own, each named by the entry a share names, the
+  // Area's counted from 0 in the Area's own list; the Region's are never added; a share reaches the whole Area.
+  it("puts the Area's sections under the place's own, and names the Area as the share's reach", () => {
+    const parts = knowledgeParts(own, [WRECK, AREA, REGION]);
+    expect(parts.area?.name).toBe('The Drowned Harbour');
+    expect(parts.reach).toBe('The Drowned Harbour');
+    expect(knowledgeSections(parts).map((s) => [s.from, s.section.heading, s.section.at])).toEqual([
+      ['own', 'Who strips her', 0],
+      ['area', 'How the harbour silted', 0],
+      ['area', 'The wreck’s cargo', 1],
+    ]);
+  });
+
+  // Purpose: a Location with nothing of its own still has its Area's part (the sheet says "Nothing written for this
+  // place alone."); one whose Area has nothing keeps an Area part with no knowledge (the sheet's "neither" line).
+  it("keeps the Area's part when the place has nothing, and when the Area has nothing", () => {
+    const bare = knowledgeParts(readPlaceFacts({}), [{ ...WRECK, data: { type: 'area', parentId: 'drowned-harbour' } }, AREA]);
+    expect(knowledgeSections(bare).map((s) => s.from)).toEqual(['area', 'area']);
+    const quiet = knowledgeParts(own, [WRECK, { ...AREA, data: { type: 'site' } }]);
+    expect(quiet.area?.facts.sections).toEqual([]);
+    expect(knowledgeSections(quiet).map((s) => s.from)).toEqual(['own']);
+  });
+
+  // Purpose: an Area's own sheet, a place whose parent is not an Area, and a chain not read yet carry no Area part;
+  // an Area's own share reaches the Area itself, and a chain not read yet names no reach.
+  it('adds no Area part to an Area, to a place in no Area, or before the chain is read', () => {
+    const area = knowledgeParts(readPlaceFacts(AREA.data), [AREA, REGION]);
+    expect(area.area).toBeNull();
+    expect(area.reach).toBe('The Drowned Harbour');
+    expect(knowledgeParts(own, [{ ...WRECK, data: { ...WRECK.data, parentId: 'saltwick' } }, REGION]).area).toBeNull();
+    const unread = knowledgeParts(own, []);
+    expect(unread.area).toBeNull();
+    expect(unread.reach).toBeNull();
+    expect(knowledgeSections(unread).map((s) => s.from)).toEqual(['own']);
   });
 });
 
@@ -97,16 +148,12 @@ describe("a player's card, read", () => {
   });
 });
 
-describe('the Rules row (rp-7)', () => {
+describe('the Rules list (rp-7)', () => {
   const rule = (placeName: string, name: string) => ({ placeName, name });
-  // Purpose: no rule, no row; one rule, its name; several of one place, a bare count; a second shown place's rules,
-  // "3 here, 1 of Saltwick Island", the place the party is at first whatever the read's order.
-  it('says one name, a bare count, or the count of each place', () => {
-    expect(rulesRowLine([], 'The Jetty')).toBeNull();
-    expect(rulesRowLine([rule('The Jetty', 'The tide')], 'The Jetty')).toBe('The tide');
-    expect(rulesRowLine([rule('The Jetty', 'A'), rule('The Jetty', 'B'), rule('The Jetty', 'C')], 'The Jetty')).toBe('3 rules');
+  // Purpose: the rules stand under each place's name, the place the party is at first whatever the read's order.
+  // (The Rules row's line, "3 here, 1 of Saltwick Island", went with the row: "Rules" is a button since sf-10.)
+  it('puts the place the party is at first', () => {
     const two = [rule('Saltwick Island', 'Weather on the island'), rule('The Jetty', 'A'), rule('The Jetty', 'B'), rule('The Jetty', 'C')];
-    expect(rulesRowLine(two, 'The Jetty')).toBe('3 here, 1 of Saltwick Island');
     expect(rulesByPlace(two, 'The Jetty').map(([place, list]) => [place, list.length])).toEqual([
       ['The Jetty', 3],
       ['Saltwick Island', 1],

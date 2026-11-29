@@ -7,7 +7,8 @@
 //      (its control border, no underline: Francis, 27 Nov 2026), and the line's words follow it on the same line.
 //   3. Long words stay inside the column: nothing spills sideways, and the page's own checks find nothing.
 //   4. A tap on an entry name opens its entry, and Details stays open under it.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

@@ -25,6 +25,11 @@
 //
 // After --write, in the checkout: exits 0 only when `git status` shows exactly the accepted pictures' approved files
 // modified, and nothing else (no other change, no untracked file); otherwise it says what it found and exits 1.
+//
+//   node scripts/ci-redraws.mjs --one-line --body <file>
+//
+// One announcing line (sb4-10, Francis 2026-11-28: "A"): exits 1, naming the lines, when the pull request's text has
+// more than one line carrying the announcing words; one line, or none, passes. check.yml's changes job runs it.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -34,14 +39,34 @@ import { pathToFileURL } from 'node:url';
 export const ANNOUNCE_LINE = 'Gallery pictures expected to change:';
 
 /** A gallery picture's file name: lowercase words and dashes, then .png. Nothing with a slash or a dot in it. */
-const PICTURE = /^[a-z0-9][a-z0-9-]*\.png$/;
+export const PICTURE = /^[a-z0-9][a-z0-9-]*\.png$/;
+
+/** Every line of the pull request's text that carries the announcing words, in any case. */
+export function announcingLines(body) {
+  return String(body ?? '')
+    .split(/\r?\n/)
+    .filter((line) => line.toLowerCase().includes(ANNOUNCE_LINE.toLowerCase()));
+}
+
+/** --one-line (sb4-10): ok unless the text has more than one announcing line. Returns { ok, lines } to print. */
+export function runOneLine(body) {
+  const found = announcingLines(body);
+  if (found.length <= 1) return { ok: true, lines: ['One "Gallery pictures expected to change" line, or none: fine.'] };
+  const words = ANNOUNCE_LINE.replace(/:$/, '');
+  return {
+    ok: false,
+    lines: [
+      `::error::The pull request's text has ${found.length} "${words}" lines; keep one, with every picture on it (sb4-10).`,
+      ...found.map((line) => `- ${line.trim()}`),
+    ],
+  };
+}
 
 /** The announced pictures: every name.png on the pull request text's announcing line(s). */
 export function announcedPictures(body) {
   const names = new Set();
-  for (const line of String(body ?? '').split(/\r?\n/)) {
+  for (const line of announcingLines(body)) {
     const at = line.toLowerCase().indexOf(ANNOUNCE_LINE.toLowerCase());
-    if (at < 0) continue;
     // Words split at spaces, commas and semicolons, shorn of quotes, brackets and a closing full stop; a word counts
     // only when it is a whole picture name (so "../x.png" or "gallery/x.png" never does).
     for (const word of line.slice(at + ANNOUNCE_LINE.length).split(/[\s,;]+/)) {
@@ -228,6 +253,7 @@ function argsOf(argv) {
     const key = argv[i];
     if (key === '--write') args.write = true;
     else if (key === '--verify-status') args.verifyStatus = true;
+    else if (key === '--one-line') args.oneLine = true;
     else if (key.startsWith('--')) args[key.slice(2)] = argv[++i];
   }
   return args;
@@ -283,7 +309,12 @@ function gitStatus() {
 }
 
 const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
-if (isMain && process.argv.includes('--verify-status')) {
+if (isMain && process.argv.includes('--one-line')) {
+  const { body } = argsOf(process.argv.slice(2));
+  const result = runOneLine(existsSync(body ?? '') ? readFileSync(body, 'utf8') : '');
+  console.log(result.lines.join('\n'));
+  if (!result.ok) process.exit(1);
+} else if (isMain && process.argv.includes('--verify-status')) {
   const result = runVerifyStatus(process.argv.slice(2));
   console.log(result.lines.join('\n'));
   if (!result.ok) process.exit(1);

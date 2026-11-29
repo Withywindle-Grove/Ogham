@@ -13,7 +13,8 @@
 // approved. A row opens that place to read ahead: its own card, with the line "Reading ahead. The party is at …" and
 // "Back to the party" (on a phone, in the fixed bar); the top and the right column stay the party's. The eyes are drawn,
 // and a tap on one (or on any change to the place) explains in a pop-up that the party isn't there: nothing is written
-// while reading ahead, but for the eye on the Knowledge of the Area the party is in (ppf-2, 2026-11-20).
+// while reading ahead, but for the eye on the Knowledge of the Area the party is in (ppf-2, 2026-11-20), on its own
+// sheet or under another of its Locations (sitting C of loop 4, ⚑ 7).
 // The page is otherwise the place the party is in. Every part of today's place card has its place:
 //   the card at the left: the trail (each place up it a tap that opens its Locations panel), the name numbered as the key
 //   writes it with no line under it, the rule's icon buttons and Move on (the footprints, ⚑ 2; the accent, or plain
@@ -36,7 +37,7 @@
 // has no copy; under the head at a place that holds spots, in the right column at a spot, a "The map" button on a
 // phone; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot (5s), the facts row (5f), the pack's facts, headed sections and town watch on
 // the card (they are in Knowledge, 6a). A town keeps today's town screen (5t). Drawn in the book's faces (po-3).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -63,13 +64,14 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
-import { KnowledgeSheet, useKnowledgeSharing } from './KnowledgeSheet.tsx';
-import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './KnowledgeSheet.tsx';
+import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, PlaceTable } from './PlaceFacts.tsx';
+import { useCardLines } from './placeLinesAtHand.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
@@ -102,7 +104,7 @@ export interface GmPlacePageProps {
   oneColumn?: boolean;
   /** The marching order, the last thing in the right column. */
   marching?: ReactNode;
-  /** The expedition's step on the clock, for the Knowledge sheet's "Shared with the players, turn 9." (P4). */
+  /** The expedition's step on the clock, for the Knowledge sheet's "Shared with the party: all of The Drowned Harbour, turn 9." (P4). */
   turns?: TurnClock | null;
   onChanged: () => void;
 }
@@ -357,7 +359,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Knowledge of a place the party's Location sits in (its Area: ppf-2, the one thing written while reading ahead);
   // anywhere else read ahead, the page's pop-up and nothing written, as every other eye there (B2).
   const readingHolder = !!reading && !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, reading));
-  const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, turns, open: knowledgeOpen, blocked: reading && !readingHolder ? notHere : undefined });
+  // sf-13 (spec scene-pack, piece C): a Location's Area's knowledge under its own, and how far a share reaches (sf-21).
+  // Read ahead, every eye on the sheet keeps B2's pop-up but on the party's own Area's sheet (ppf-2), its Area part too,
+  // and the party's Area's part on another of its Locations' sheets (⚑ 7).
+  const { area: knowledgeArea, reach } = knowledgeParts(NO_FACTS, placeChain);
+  // Sitting C of loop 4, ⚑ 7: reading ahead another Location of the party's own Area, that Area's sections share too
+  // (the same share as at the party's place); the Location's own sections keep B2's pop-up.
+  const readingPartyArea = !!reading && !!current && !!packPlaces && !!knowledgeArea && ancestorsOf(packPlaces, current).some((p) => samePlace(p, { packId: reading.packId, entryId: knowledgeArea.entryId }));
+  const knowledgeBlocked = (from: KnowledgeFrom) => !!reading && !readingHolder && !(from === 'area' && readingPartyArea);
+  const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, area: knowledgeArea, reach, turns, open: knowledgeOpen, blocked: knowledgeBlocked, explain: notHere });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
@@ -379,10 +389,22 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // card's foot line and its lone kind word went, LA1's fixes).
   const source = current ? knowledgeSourceLine(current.packKind, current.packName, readEntry?.data.source) : null;
   // The pieces in the book's order (p2p-10); the other pieces' own words are what the description marks.
-  const ordered = bookOrder(pieces);
+  const ordered = useMemo(() => bookOrder(pieces), [pieces]);
   const named = namedIn(pieces);
   // The pack entries' names for the GM's small line (Q7): read on this device, the stored ids kept.
   const names = usePieceNames(db, campaign.id, pieces, place?.pack?.packId ?? null);
+  // Spec scene-pack, piece B (#205; sf-6b, ⚑ 9; page 44, DT1, DT2): where each stat line and item line stands, on the
+  // piece that names it or in the book's fold. The party's place only; read ahead, the card is as before.
+  const packData = readEntry?.data ?? null;
+  const linesPackId = place?.pack?.packId ?? null;
+  const linesEntryId = place?.pack?.entryId ?? null;
+  const linesPlace = useMemo(
+    () => (linesPackId !== null && linesEntryId !== null ? { packId: linesPackId, entryId: linesEntryId, data: packData ?? {} } : null),
+    [linesPackId, linesEntryId, packData],
+  );
+  const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
+  const foldRows = !reading && cardLines ? { statLines: cardLines.fold.statLines, items: cardLines.fold.items, onPieces: cardLines.onPieces } : null;
+  const foldHasRows = !!foldRows && foldRows.statLines.length + foldRows.items.length > 0;
 
   // The card's own place while reading ahead (B2): its name, its entry, its facts and its source line. The party's
   // stand as they are for the top, the right column and the line that says where the party is.
@@ -590,11 +612,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {total > 0 && (
         <ul className="place-page__rows place-page__pieces">
           <PictureSection key={`picture:${place.id}`} page="row" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />
-          {ordered.map((piece) => (
+          {ordered.map((piece, at) => (
             <PieceRow
               key={piece.id}
               page
               piece={piece}
+              details={cardLines?.pieces[at]}
               names={names}
               named={named}
               onToggle={() => void (!piece.shown && hoards.isMagic(piece) ? hoards.showTruth(piece) : actions.togglePiece(piece))}
@@ -706,7 +729,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
       {aheadLine}
       {head}
-      {cardFacts?.text && <BookTextFold key={chainKey} text={cardFacts.text} />}
+      {(cardFacts?.text || foldHasRows) && <BookTextFold key={chainKey} text={cardFacts?.text ?? null} atHand={foldRows} />}
       {mapInCard && !reading && mapPart}
       {book}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}
@@ -761,7 +784,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {blocked.sheet}
       {hoards.sheets}
       {person.sheets}
-      {knowledgeOpen && <KnowledgeSheet placeName={reading ? reading.name : (place?.name ?? '')} facts={cardFacts ?? NO_FACTS} source={cardSource} sharing={sharing} onClose={() => setKnowledgeOpen(false)} />}
+      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={cardFacts ?? NO_FACTS} area={knowledgeArea} source={cardSource} sharing={sharing} onClose={() => setKnowledgeOpen(false)} />}
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&
