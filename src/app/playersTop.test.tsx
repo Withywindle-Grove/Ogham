@@ -43,6 +43,8 @@ beforeEach(() => {
   forgetPackPlaces();
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
+  localStorage.removeItem('grimoire.sceneTopOpen');
+  localStorage.removeItem('grimoire.playersTopOpen');
   window.history.replaceState(null, '', '/');
 });
 
@@ -81,6 +83,22 @@ const GROTTO = {
   type: 'site',
   parentId: 'drowned-harbour',
   playerView: { text: 'Dripping stone.' },
+};
+// G-27 (dg-3): a quay where the pack says no encounters, and a step inside it the players are shown.
+const QUAY_NOTE = 'The harbour watch keeps the quay quiet.';
+const QUAY = {
+  id: 'the-quay',
+  name: 'The Quay',
+  type: 'region',
+  playerView: { text: 'Stone steps and a watch-house.' },
+  encounterCheck: { none: true, note: QUAY_NOTE },
+};
+const QUAY_STEPS = {
+  id: 'quay-steps',
+  name: '2 The quay steps',
+  type: 'site',
+  parentId: 'the-quay',
+  playerView: { name: 'Worn steps', text: 'Slick with weed.' },
 };
 
 /**
@@ -202,7 +220,7 @@ async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wad
     months: [{ name: 'Thawmonth', days: 28, season: 'spring' }],
     defaultStart: { month: 1, day: 1 },
   });
-  for (const data of [HARBOUR, JETTY, GROTTO])
+  for (const data of [HARBOUR, JETTY, GROTTO, QUAY, QUAY_STEPS])
     world.tables.library_entries.push({
       id: `entry-${data.id}`,
       pack_id: 'pack-reed',
@@ -409,11 +427,72 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
         eachMove: true,
         every: null,
         chance: { die: 'd6', on: [1, 2] },
+        none: false,
       },
     ]);
     expect(await loadLastShownPlaces(world.db, campaign)).toEqual(new Map([[1, 'A jetty']]));
     const known = await world.db.rpc('known_places_campaign', { campaign });
     expect(JSON.stringify(known.data)).not.toMatch(/Tidewife|1 The jetty/);
+  });
+});
+
+describe('a place with no encounters, for a player (G-27 piece B, dg-3; page 48, 48-2 B)', () => {
+  // Purpose: a player at a shown place inside a "none" place reads "None here", "Its own rule." on the Encounter check
+  // tile, as the GM does; neither the pack's sentence nor the place's own (GM's) name reaches their screen.
+  it('reads “None here” while the place’s “none” is in force', async () => {
+    const { sam, campaign, moveTo } = await table();
+    await moveTo(QUAY_STEPS, true);
+    world.signInAs(sam);
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([{ group: 1, placeName: 'Worn steps', eachMove: false, every: null, chance: null, none: true }]);
+    await openScene(sam);
+    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: None here. Its own rule.');
+    const text = document.body.textContent ?? '';
+    for (const hidden of [QUAY_NOTE, '2 The quay steps']) expect(text).not.toContain(hidden);
+  });
+
+  // Purpose: a tap on that tile says whose rule it is, by the name the player knows: "None here. Worn steps' own rule."
+  it('opens a pop-up that says whose rule it is', async () => {
+    const { sam, moveTo } = await table();
+    await moveTo(QUAY_STEPS, true);
+    const user = await openScene(sam);
+    await user.click(await factNamed('Encounter check'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Encounter check' }));
+    expect(sheet.getByText('None here.')).toBeTruthy();
+    expect(sheet.getByText('Worn steps’ own rule.')).toBeTruthy();
+    expect(sheet.queryByText(/When\.|Chance\./)).toBeNull();
+  });
+
+  // Purpose: with the GM's switch off, the player reads the setting's check again (every 2 turns, 1 in 6).
+  it('reads the setting’s check while the GM has the “none” switched off', async () => {
+    const { gm, sam, campaign, moveTo } = await table();
+    await moveTo(QUAY_STEPS, true);
+    world.tables.place_rule_switches.push({
+      id: 'quay-off',
+      campaign_id: campaign,
+      pack_id: 'pack-reed',
+      entry_id: 'the-quay',
+      rule_id: 'encounterCheck',
+      which: 'inForce',
+      value: false,
+      undone: false,
+      rule_name: '',
+      place_name: '',
+      created_by: gm,
+      created_at: '2026-11-28T10:00:00Z',
+      updated_at: '2026-11-28T10:00:00Z',
+    });
+    world.signInAs(sam);
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
+    await openScene(sam);
+    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+  });
+
+  // Purpose: before the quay steps are shown, the player still reads the check of the last place shown to them.
+  it('keeps the last shown place’s check until the steps are shown', async () => {
+    const { sam, moveTo } = await table();
+    await moveTo(QUAY_STEPS, false);
+    await openScene(sam);
+    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
   });
 });
 
@@ -442,6 +521,63 @@ describe('a new expedition (#883’s review)', () => {
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' }, { timeout: 3000 })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
     vi.restoreAllMocks();
+  });
+});
+
+describe("the players' top folds (sf-11, dg-3; page 44, PS2 A, PS3 B)", () => {
+  // Purpose: during an expedition the players' band has the fold mark; a tap folds the facts and the strip away and
+  // keeps the band; a second tap brings them back.
+  it('folds the facts and the strip away, and the band stays', async () => {
+    const { sam } = await table();
+    const user = await openScene(sam);
+    await facts();
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(time().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    expect(time().getByRole('heading', { name: /^Creeping, turn 1/ })).toBeTruthy();
+    const show = time().getByRole('button', { name: 'Show the top' });
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    await user.click(show);
+    expect(await facts()).toBeTruthy();
+    expect(time().getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
+  });
+
+  // Purpose: folded, a due fact keeps one small line in the band (the band's own words, "Weather: To roll"); a quiet
+  // fact keeps none.
+  it('keeps a due fact as one small line', async () => {
+    const { sam } = await table({ mode: 'wade' });
+    const user = await openScene(sam);
+    await factNamed('Weather');
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    const lines = [...document.querySelectorAll('.scene-band__due-line')].map((l) => l.textContent);
+    expect(lines).toEqual(['Weather: To roll']);
+  });
+
+  // Purpose (dg-3): "None here" is a quiet fact: folded, it goes with the facts and leaves no line.
+  it('folds "None here" away', async () => {
+    const { sam, moveTo } = await table();
+    await moveTo(QUAY_STEPS, true);
+    const user = await openScene(sam);
+    await factNamed('Encounter check');
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(screen.getByRole('region', { name: 'Time' }).textContent).not.toContain('None here');
+  });
+
+  // Purpose: the fold is remembered on the device, as the GM's is, in its own memory, and sends nothing: the Scene
+  // opened again starts folded, the GM's top on the same device is left as it was, and no command ran for it.
+  it('is remembered on the device and sends nothing', async () => {
+    const { sam } = await table();
+    const user = await openScene(sam);
+    await facts();
+    const events = world.tables.events.length;
+    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
+    expect(localStorage.getItem('grimoire.playersTopOpen')).toBe('folded');
+    expect(localStorage.getItem('grimoire.sceneTopOpen')).toBeNull();
+    expect(world.tables.events.length).toBe(events);
+    cleanup();
+    await openScene(sam);
+    expect(await time().findByRole('button', { name: 'Show the top' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
   });
 });
 

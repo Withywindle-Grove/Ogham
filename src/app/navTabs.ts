@@ -8,25 +8,31 @@ const MAGIC_TAB: NavTab<PlayerTab> = { id: 'magic', name: 'Magic', icon: 'magic'
 
 // The player's sections, the same on every device (ruled 2026-10-23), with the same icons on every device (06; Design
 // on #549, 2026-11-07: Francis's crown, campfire and tied sack, no fork by width).
-export const TABS: NavTab<PlayerTab>[] = [
-  { id: 'player', name: 'Player', icon: 'crown' },
-  { id: 'scene', name: 'Scene', icon: 'scene' },
-  { id: 'pack', name: 'Pack', icon: 'sack' },
-];
+const PACK_TAB: NavTab<PlayerTab> = { id: 'pack', name: 'Pack', icon: 'sack' };
+export const TABS: NavTab<PlayerTab>[] = [{ id: 'player', name: 'Player', icon: 'crown' }, { id: 'scene', name: 'Scene', icon: 'scene' }, PACK_TAB];
 
-/** The player's sections on a tablet: Player, Scene, Pack, and Magic for a character with spells (mp-20). */
-export const playerTabs = (magic: boolean): NavTab<PlayerTab>[] => (magic ? [...TABS, MAGIC_TAB] : TABS);
+/**
+ * The Pack's tab, with what is new for the character as its badge (K19b, p45-10; page 45's FD7): none at 0, "99+" past
+ * 99 (the nav's own), read aloud "Pack, 12 new". Only the character's own player is given a count (#158 ⚑ 4).
+ */
+const packTab = (packNew: number): NavTab<PlayerTab> => (packNew > 0 ? { ...PACK_TAB, badge: packNew, badgeLabel: 'new' } : PACK_TAB);
+
+/** The player's sections on a tablet: Player, Scene, Pack (with its count), and Magic for a character with spells (mp-20). */
+export const playerTabs = (magic: boolean, packNew = 0): NavTab<PlayerTab>[] => {
+  const tabs = packNew > 0 ? TABS.map((tab) => (tab.id === 'pack' ? packTab(packNew) : tab)) : TABS;
+  return magic ? [...tabs, MAGIC_TAB] : tabs;
+};
 
 /**
  * The phone's tab bar (final drafts A11, slice E; mockup creation/17): Player, Scene, Pack and Log, with Francis's
  * icons (a crown, a campfire, a tied sack, an open book); a character with spells has Magic before Log (mm-2). Scene's badge counts what waits there that the app knows
- * of: the GM's unread messages (their card is on Scene). A tablet keeps its three sections and the top row's Log.
+ * of: the GM's unread messages (their card is on Scene); Pack's, what is new for the character (K19b). A tablet keeps its three sections and the top row's Log.
  */
-export function phoneTabs(waiting: number, magic = false): NavTab<PlayerTab>[] {
+export function phoneTabs(waiting: number, magic = false, packNew = 0): NavTab<PlayerTab>[] {
   return [
     { id: 'player', name: 'Player', icon: 'crown' },
     { id: 'scene', name: 'Scene', icon: 'scene', badge: waiting, badgeLabel: waiting === 1 ? 'message waiting' : 'messages waiting' },
-    { id: 'pack', name: 'Pack', icon: 'sack' },
+    packTab(packNew),
     // A caster's bar is five (mm-2): Magic before Log. Five is the limit; a sixth tab needs a new answer first.
     ...(magic ? [MAGIC_TAB] : []),
     { id: 'log', name: 'Log', icon: 'open-book' },

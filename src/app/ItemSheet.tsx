@@ -6,10 +6,12 @@
 import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
+import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type ChargeUnit } from '../core/chargeUnit.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { diceRange, recordRoll } from '../core/rolls.ts';
-import { chargesOf, recharge, seemsSpent, setCharges, useCharge, type ChargeRules } from '../modules/inventory/charges.ts';
+import { chargesOf, recharge, setCharges, type ChargeRules } from '../modules/inventory/charges.ts';
+import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import {
   emptyContainer,
@@ -46,7 +48,7 @@ import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
-import { chargeWords, homebrewItem, type Run } from './packHelpers.ts';
+import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -86,11 +88,11 @@ export type ItemSheetState = ReturnType<typeof useItemSheetState>;
  * figure and hidden notes first, then each hidden field not yet revealed by its value (a yes-or-no field by its name,
  * "cursed"; a "no" left out), then the hidden charge count ("3 charges left"), joined by commas.
  */
-export function gmLineWords(hidden: readonly Line[], charges: { total: number | null; spent: boolean; used: number } | null, figures: readonly string[]): string | null {
+export function gmLineWords(hidden: readonly Line[], charges: { total: number | null; spent: boolean; used: number } | null, figures: readonly string[], unit: ChargeUnit = chargeUnitOf({})): string | null {
   const leaves = (all: readonly Line[]): string[] =>
     all.flatMap((l) => (l.lines ? leaves(l.lines) : l.value === 'No' ? [] : l.value === 'Yes' ? [l.label.toLowerCase()] : [l.value ?? l.label]));
   const left = charges && charges.total !== null ? Math.max(0, charges.total - charges.used) : null;
-  const count = !charges ? [] : [left === null ? 'charges not set' : charges.spent || left === 0 ? 'spent' : left === 1 ? '1 charge left' : `${left} charges left`];
+  const count = !charges ? [] : [left === null ? `${unit.many} not set` : charges.spent || left === 0 ? 'spent' : `${countOf(left, unit)} left`];
   const facts = [...new Set([...figures, ...leaves(hidden), ...count].map((f) => f.trim().replace(/\.$/, '')).filter((f) => f !== ''))];
   return facts.length === 0 ? null : `Only you see this: ${facts.join(', ')}.`;
 }
@@ -226,7 +228,11 @@ export function ItemSheet(props: ItemSheetProps) {
   // The GM's own sheet outside the view reads the true name, "Players see: …" under it (K22g, 4; ⚑ 10, the driver's call).
   const title = shownName(gmHere && unidentified && entry ? entry.name : line.name);
   const charged = chargesOf(line, chargeRules, rechargeDefault);
-  const chargeText = !charged ? '' : chargeWords(line, gmHere ? secret : null);
+  // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
+  // else the line's, on the GM's own sheet and the GM's line (piece C: the GM always sees the unit).
+  const unit = gmHere ? gmChargeUnitOf(entry?.data, line.details) : chargeUnitOf(line.details);
+  const gmUnit = gmTruth ? gmChargeUnitOf(entry?.data, line.details) : unit;
+  const chargeCount = !charged ? null : chargeFact(line, gmHere ? secret : null, unit);
   const waiting = line.approval === 'pending';
   // Give to: the Party stash first (the default), then the other characters.
   const recipients = [...others.filter((o) => o.locationId !== null), ...others.filter((o) => o.locationId === null)];
@@ -261,7 +267,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const hiddenLines = gm ? hiddenOf(unrevealed) : [];
   const facts = gmTruth ? factsOf(line, entry, secret) : [];
   // The GM's line shrinks to what is still hidden (K22g 1 to 3): the facts, then any other hidden field (his notes).
-  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key)))], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts) : null;
+  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key)))], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
   // "Reveal…" above the player's own rows (M3g), on every item with a fact still hidden (k22-8; pg32-4: none, no row);
   // "Edit what players see…" under it while the item is unidentified (pick 1). Both the GM's alone.
   const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
@@ -335,18 +341,8 @@ export function ItemSheet(props: ItemSheetProps) {
       });
     });
   }
-  /** Use a charge (today's action, reached from the sheet on the Pack; At hand's row carries it too). */
-  function spendCharge() {
-    if (busy) return;
-    if (offReason) return onNote(offReason);
-    if (!line.chargesHidden && (line.chargesLeft ?? 0) <= 0) return onNote(`${line.name} has no charges left.`);
-    void run(async () => {
-      const used = await runCommand(registry, db, user, useCharge, { line: ref, hidden: line.chargesHidden });
-      // With none left, nothing happens, and now the holder knows (ruled 2026-10-24).
-      if (used.ok && line.chargesHidden && !gmHere && (await seemsSpent(db, line.id))) onNote(`Nothing happens. ${line.name} seems spent.`);
-      return used;
-    });
-  }
+  /** Use a charge (today's action, reached from the sheet on the Pack; At hand's row carries it too): a toast with Undo. */
+  const spendCharge = useSpendCharge({ db, user, campaign, line, carrier, busy, run, offReason, onNote, gmHere });
   // The star in the head (plan C): where today's sheet offered Pin or Unpin. An item that shows At hand by itself keeps
   // Hide from At hand / Show in At hand as a row instead. In the At hand pop-up the star shows on everything, a weapon
   // in hand too (tfh-4; page M2's pick, "the star on everything At hand"): pinned, it stays At hand when put away.
@@ -462,16 +458,16 @@ export function ItemSheet(props: ItemSheetProps) {
           </Dialog>
         )}
         {charged && (
-          <div className="pack__charges" role="group" aria-label="Charges">
+          <div className="pack__charges" role="group" aria-label={chargeCount?.label}>
             <p>
-              <strong>Charges:</strong> {chargeText}
+              <strong>{chargeCount?.label}:</strong> {chargeCount?.value}
               {charged.rechargeable ? ', rechargeable' : ''}
             </p>
             {/* Starting charges, from the roll: the holder for visible ones, the GM for hidden ones. */}
             {((!line.chargesHidden && line.chargesLeft === null && may && !(chargeRules.hidden && !gmHere)) ||
               (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
               <RollPrompt
-                label="Charges"
+                label={capitalised(unit.many)}
                 expression={charged.dice}
                 busy={busy}
                 onRolled={(value) => {
@@ -599,7 +595,7 @@ export function ItemSheet(props: ItemSheetProps) {
                 (for a stack) and where (B19, B24). */}
             <RowList label="Item actions">
               {revealRow}
-              {counted && <ListRow title="Use a charge" onOpen={spendCharge} chevron={false} />}
+              {counted && <ListRow title={spendOneWords(unit)} onOpen={spendCharge} chevron={false} />}
               {stackable(line) && (
                 // How many (today's − and +, moved from the row to the sheet): one fewer stops at one, never greyed.
                 <div className="pack__count-row" role="group" aria-label="How many">

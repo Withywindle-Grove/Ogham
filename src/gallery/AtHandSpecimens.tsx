@@ -6,7 +6,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
 import { ItemRow } from '../app/ItemRow.tsx';
-import { AtHandFacts, AttackSheet, AttackView, chargeFact, ModeSheet, SpentSheet } from '../app/AtHandSheets.tsx';
+import { AtHandFacts, AttackSheet, AttackView, ModeSheet, SpentSheet } from '../app/AtHandSheets.tsx';
 import { ItemSheet, useItemSheetState } from '../app/ItemSheet.tsx';
 import '../app/PackScreen.css';
 import { BookPopUpScope } from '../ui/Dialog.tsx';
@@ -96,7 +96,7 @@ const BOW_STATE = stateOf(BOW_LINE, null);
 const SPENT_STATE = stateOf(BOW_LINE, 'ember');
 const EMPTY_STATE = stateOf(BOW_LINE, null, [BOW_LINE]);
 // The Player screen's rows (dec-13 C6): the bow and spear at hand, not in hand (Quiver, Grip beside Wield); a wand with
-// charges (Use); a draught to use one up (Drink, the generic mark until an icon is ruled).
+// charges (Use); a draught to use one up (Drink, the round flask, p47-2).
 const BOW_AT_HAND = { ...BOW_LINE, id: 'gallery-at-hand-bow-pinned', equipped: false };
 const SPEAR_AT_HAND = { ...SPEAR_LINE, id: 'gallery-at-hand-spear-pinned', equipped: false };
 const WAND_LINE = line('Heron wand', { category: 'wand', details: { charges: { initial: '2d4' } }, chargesLeft: 5 });
@@ -281,10 +281,10 @@ export function AtHandSpecimens({ Specimen }: { Specimen: (props: { name: string
       <Specimen name="The Grip sheet: a weapon with modes and no stack, melee or thrown">
         <ModeSheet preview weaponName="Eel spear" state={stateOf(SPEAR_LINE, null)} lines={ALL} actorId={DORN.actorId} weaponDamage="1d6" onPick={() => undefined} onClose={() => undefined} />
       </Specimen>
-      <Specimen name="A blocked Attack: the mode's stack is spent; why, and Open the quiver">
+      <Specimen name="A blocked Attack: the mode's stack is spent; why, and Quiver (ic-3)">
         <SpentSheet preview weaponName="Reed bow" state={SPENT_STATE} onOpenModes={() => undefined} onClose={() => undefined} />
       </Specimen>
-      <Specimen name="At hand rows on the Player screen (dec-13 C6; frames P1, P2): stacked buttons with their icons, one size at the right; the weapon in hand's block (C14) with Quiver beside Attack on their own line; Quiver and Grip beside Wield, Use on a wand, Drink with the generic mark, a long name">
+      <Specimen name="At hand rows on the Player screen (dec-13 C6; frames P1, P2): stacked buttons with their icons, one size at the right; the weapon in hand's block (C14) with Quiver beside Attack on their own line; Quiver and Grip beside Wield, Use on a wand, Drink with the round flask, a long name">
         <section className="pack pack--in-hand" aria-label="The weapon in hand on the Player screen, in the gallery">
           <ul className="pack__rows">
             <Row item={BOW_LINE} figure="+0, 1d6" state={BOW_STATE} stacked inHand rolls={BOW_ROLLS} />
@@ -317,7 +317,7 @@ export function AtHandSpecimens({ Specimen }: { Specimen: (props: { name: string
       </Specimen>
       <Specimen name="The At hand pop-up, a wand worn (tfh-3; frame M2n): its charges, its own description and source, the star; a long name">
         <BookPopUpScope.Provider value>
-          <Popup item={WAND_WORN} top={<AtHandFacts facts={[{ label: 'Charges', value: chargeFact('5 charges left') }]} />} describe />
+          <Popup item={WAND_WORN} top={<AtHandFacts facts={[{ label: 'Charges', value: '5 left' }]} />} describe />
         </BookPopUpScope.Provider>
       </Specimen>
       <Specimen name="The At hand pop-up, a lit lantern (frame M2n): its light and refills, its own description and source">

@@ -21,18 +21,20 @@ import { latestChange, undoChange } from '../core/undo.ts';
 import {
   GM_ONLY_RULE_WHY,
   loadRuleSwitches,
+  noEncountersWords,
   placeCheckOf,
   placeRulesOf,
   setCheckInForce,
   setRuleEye,
   type ChainEntry,
+  type PlaceCheck,
   type PlaceRuleRow,
   type PlayersRule,
   type RuleBlock,
   type RuleButton,
   type RuleSwitch,
 } from '../modules/expedition/placeRules.ts';
-import { rulesByPlace, rulesRowLine } from '../modules/expedition/placeKnowledge.ts';
+import { rulesByPlace } from '../modules/expedition/placeKnowledge.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { isSetIconName, type SetIconName } from '../ui/iconSet.ts';
@@ -145,22 +147,20 @@ export function PlayersRuleSheet({ open, rules, onClose }: { open: { placeName: 
 }
 
 /**
- * The Rules row on a player's place card (rp-7; frames 09-PR1 to PR5b, PL1b): "Rules" with the scales and the row's line
- * (`rulesRowLine`: one rule's name, a bare count, or "3 here, 1 of Saltwick Island"). One rule opens at once; more open
- * the list in the panel a rule opens in, each rule by its name with the information mark, under each place's name only
- * when two shown places have rules (the place the party is at first). No rule: no row. `here` is the place's name as
- * the read gives it (the rules of a place never shown come under it, rp-4). Every rule the player may read is listed,
- * those with a button of their own too.
+ * "Rules" on a player's place card (rp-7; frames 09-PR1 to PR5b; under the place's name since sf-10, page 44, PS1):
+ * `open` is the button's tap, null with no rule (no button). One rule opens at once; more open the list in the panel
+ * a rule opens in, each rule by its name with the information mark, under each place's name only when two shown places
+ * have rules (the place the party is at first). `here` is the place's name as the read gives it (the rules of a place
+ * never shown come under it, rp-4). Every rule the player may read is listed, those with a button of their own too.
+ * The sheets are the caller's to place where they stay while the button leaves (rp-8).
  */
-export function usePlayersRulesRow({ rules, here, over = null }: { rules: readonly PlayersRule[]; here: string; over?: string | null }): { row: ReactNode; sheets: ReactNode } {
+export function usePlayersRules({ rules, here, over = null }: { rules: readonly PlayersRule[]; here: string; over?: string | null }): { open: (() => void) | null; sheets: ReactNode } {
   const [list, setList] = useState(false);
   const [open, setOpen] = useState<{ placeName: string; name: string } | null>(null);
-  // The row counts what the read gives now; the sheets are the caller's to place outside it, so a sheet stays open while
-  // its rule (or the last rule, and with it the row) leaves the read (rp-8).
-  const line = rulesRowLine(rules, here);
+  // The button follows what the read gives now; the sheets stay open while their rule (or the last rule, and with it the
+  // button) leaves the read (rp-8).
   const places = rulesByPlace(rules, here);
-  const onRow = () => (rules.length === 1 ? setOpen({ placeName: rules[0]!.placeName, name: rules[0]!.name }) : setList(true));
-  const row = line && <OpenCard icon="scales" title="Rules" summary={line} label={`Rules: ${line}`} onOpen={onRow} />;
+  const onTap = rules.length === 0 ? null : () => (rules.length === 1 ? setOpen({ placeName: rules[0]!.placeName, name: rules[0]!.name }) : setList(true));
   const sheets = (
     <>
       {list && (
@@ -179,7 +179,7 @@ export function usePlayersRulesRow({ rules, here, over = null }: { rules: readon
       {open && <PlayersRuleSheet open={open} rules={rules} onClose={() => setOpen(null)} />}
     </>
   );
-  return { row, sheets };
+  return { open: onTap, sheets };
 }
 
 /**
@@ -239,7 +239,8 @@ export function PlaceRulesSheet({
         {!switches && !failed && <p className="auth__meta">Loading the rules…</p>}
         {switches && (
           <div className="place-rules">
-            {standIn && (
+            {standIn?.none && <NoEncountersCard home="sheet" standIn={standIn} setting={setting} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
+            {standIn && !standIn.none && (
               <div className="place-rules__stand-in">
                 <Switch label={standIn.name} on={standIn.inForce} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />
                 <StandInSentence standIn={standIn} setting={setting} />
@@ -337,8 +338,9 @@ export function useStandInCheck({
   const check = switches ? placeCheckOf(chain, switches) : null;
   const standIn = check?.replaces ? check : null;
   const setting = settingCheck ? `the setting's ${settingCheck}` : "the setting's encounter check";
-  // The pack's own name for its check as written; only the app's default is lowered inside a sentence.
-  const checkWords = (name: string) => (name === 'Encounter check' ? 'encounter check' : name);
+  // The pack's own name for its check as written; only the app's default is lowered inside a sentence; a "none" check's
+  // name in quotes (G-27, page 48: The Quay’s “No encounters here” is off.).
+  const checkWords = (name: string) => (standIn?.none ? `“${name}”` : name === 'Encounter check' ? 'encounter check' : name);
 
   async function toggleCheck(on: boolean) {
     if (!standIn) return;
@@ -355,6 +357,21 @@ export function useStandInCheck({
   }
 
   return { switches, failed, busy, setBusy, reread, undoLatest, stillSaving, check, standIn, setting, toggleCheck };
+}
+
+/**
+ * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, on the place page's "Checks here" and
+ * the Rules sheet alike. The same switch as any stand-in check (rg-5), at once, with Undo.
+ */
+export function NoEncountersCard({ standIn, setting, onChange, home }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; home: 'page' | 'sheet' }) {
+  const words = noEncountersWords(standIn, setting);
+  // Each home keeps its own stand-in card's look: the place page's box (LA1) or the Rules sheet's.
+  return (
+    <div className={home === 'page' ? 'place-page__check' : 'place-rules__stand-in'}>
+      <Switch label={words.title} on={standIn.inForce} onChange={onChange} />
+      <p className={home === 'page' ? 'place-page__check-sentence' : 'place-rules__sentence'}>{words.line}</p>
+    </div>
+  );
 }
 
 /** The sentence under the stand-in check: whose rule it is and what it stands in for, or that it is not in force. */

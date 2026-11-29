@@ -61,6 +61,8 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
 - **Home One** (the PC session) is a fourth builder seat, one batch at a time, through its own builder subagent from the driver's brief (sent in full with `send_message`; it reports by the bridge). It runs the PC checks: audits, TEST runs, WebKit layout.
+  - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
+  - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database goes to a PC session in manual mode, with Francis's Allow each time.
 - Two checks may run at once while free memory is 12 GB or more; one below 10 GB. The second runs only with three test workers, only with 13 GB free at its start, and is dropped below 9 GB. A layout run counts as a heavy job (ln-1, `docs/design/rulings/dec-pack-town-players-2026-11-14.md`).
 
@@ -74,9 +76,9 @@ The branch rule (one integration branch per spec, a fresh worker per ticket and 
 - **Context.** A worker and its ticket are sized to stay near 150,000 tokens (`docs/agents/issue-tracker.md`). No hook counts a worker. A worker past the limit finishes its task and keeps its replies lean (Short conversations).
 - **Push.** A branch with no pull request is pushed each time its check passes (a branch push alone starts no CI run); a ticket's builder opens none. Plan work, once its pull request is open: one push per row, and one per round of review fixes. On a spec's pull request the driver's merges and the fix round are the pushes.
 - **Builders do not wait for CI.** A builder pushes, reports and stops. A Sonnet or Haiku worker watches CI and fetches the pictures. If something fails, the driver starts a fresh worker with the findings.
-- **The check slot.** In a cloud container a worker runs the full check through `scripts/check-slot.sh <command>`, and only the tests it touches while it works; before it queues for the full check it runs `npm run check:quick` (types, lint and related tests on its changes, a few minutes, outside the slot; `docs/testing.md`, The quick check). One slot, unless `OGHAM_CHECK_SLOTS` says more; each run's time is logged to `/tmp/ogham-check-times.log`. A second slot is a trial: time it, and keep it only if it gains time.
+- **The check slot.** In a cloud container a worker runs the full check through `scripts/check-slot.sh <command>`, and only the tests it touches while it works; before it queues for the full check it runs `npm run check:quick` (types, lint and related tests on its changes, a few minutes, outside the slot; `docs/testing.md`, The quick check). One slot; each run's time is logged to `/tmp/ogham-check-times.log`. The second slot (`OGHAM_CHECK_SLOTS=2`) was timed on Home One on 28 Nov and dropped: under the PC's memory rule (Seats) the second check was stopped both times, so it gained no time (#213, `docs/09-decisions-log.md`). Leave `OGHAM_CHECK_SLOTS` unset.
 - **The commit hook is the check.** A worker commits through `scripts/check-slot.sh git commit …` and does not run the full check by hand first. The slot refuses a commit when the hooks are off in its worktree, and says to run `npm run hooks:install`.
-- **Docs only.** A change of docs or mockups only runs `npm run docs:check`, not the full check.
+- **Docs only.** A change of docs or mockups only runs `npm run docs:check`, not the full check. Committed through the slot as any other commit, it doesn't wait for the slot's lock: the slot lets it straight through (`docs/testing.md`, The docs fast lane).
 - **Worktrees.** In a new worktree, cloud ones included, a worker runs `npm run hooks:install` once: it turns the hooks on in that worktree only (`docs/testing.md`, Git hooks). The check slot removes a `node_modules/node_modules` link left by `cp -al` before it runs.
 
 ## Skills
@@ -216,11 +218,4 @@ A test-only correction, where the test is wrong and the app is right, goes on a 
 
 ## Work begun from a plan
 
-Work begun from a `docs/plans/` file before 27 November 2026 finishes from that plan. New work has a spec and tickets.
-
-| For that work | Rule |
-|---|---|
-| What a builder reads first | the plan file, as it is on `main`; its row is one row of the plan |
-| What a review compares the diff with | the plan, and the departures in the pull request's own text. A plan's own Departures section is history |
-| Mockups first | each plan piece names its mockup's file and approval date, or says "none: data and logic only" (`CLAUDE.md`) |
-| A new plan | none is written. New work goes through the loop |
+None from 28 November 2026: a plan's unbuilt rows enter a loop (`CLAUDE.md`, The build loop); their approved mockups and rulings carry into sitting A. Work already merged from a plan is unaffected.

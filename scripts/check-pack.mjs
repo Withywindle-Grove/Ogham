@@ -13,7 +13,7 @@ import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherEr
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
-import { manualNotes, manualOptions } from './pack-manual.mjs';
+import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
 import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, sheetFieldsOf, ungatedHomes } from './pack-sheet-fields.mjs';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
@@ -26,7 +26,7 @@ import { weaponModeDrawsNotes } from './pack-weapon-modes.mjs';
 import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
-import { ruledFieldFindings } from './pack-ruled-fields.mjs';
+import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs';
 import { procedureErrors } from './pack-procedure.mjs';
 import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
@@ -104,7 +104,7 @@ async function checkOne(path) {
   // (An overlay's field for a class of the pack it requires isn't wrong alone: only the stack shows the class.)
   notes.push(...fieldGateNotes(entries, false, requiredIds(file).length > 0));
   // An option's `manual` that isn't true or false (ex-7).
-  notes.push(...manualNotes(entries));
+  notes.push(...manualNotes(entries), ...manualAppliedNotes([{ entries, file }]));
   // The printed sheet's fields (sr-10): the list's shape and its option gates.
   notes.push(...sheetFieldNotes(file, entries.filter((e) => e.kind === 'option')));
   // A gated printed field homed in a layout field with no gate: the sheet would show it with the option off (of-9).
@@ -220,6 +220,10 @@ const libraryErrors = [];
 // Weapon modes' draws.itemId against the items of every file given (G-211): notes, the exit code stays.
 const drawNotes = weaponModeDrawsNotes(packs);
 if (drawNotes.length > 0) console.log(`\nWeapon mode notes (${drawNotes.length}):\n${drawNotes.map((n) => `  - ${n}`).join('\n')}`);
+// A person's holds naming another file given here by its meta id, checked against its items (G-228, #192): warnings,
+// the exit code stays.
+const heldNotes = holdsRefNotes(packs);
+if (heldNotes.length > 0) console.log(`\nWhat people carry (${heldNotes.length}):\n${heldNotes.map((n) => `  - Warning: ${n}`).join('\n')}`);
 if (packs.length > 1) {
   // Same-named options across packs without a ruleKey (07, ruleKey; ruled 2026-11-02). A warning: the exit code stays.
   // A class's raceMaxLevels against every pack's races (pg-2): notes the files alone couldn't show (a race in another
@@ -251,7 +255,10 @@ if (packs.length > 1) {
   const uncommon = uncommonReferenceNotes(packs.map((p) => p.file), true);
   // A save modifier's raceField no kindred in the stack carries (pf-21).
   const raceFields = saveModifierNotes(packs.map((p) => p.file), true);
-  const library = [...sameNameOptionNotes(packs), ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...raceFields];
+  // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
+  const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
+  const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
+  const library = [...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...raceFields];
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { knowledgeSourceLine, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import type { PlaceSection } from '../modules/expedition/placeFacts.ts';
+import type { KnowledgePart } from '../modules/expedition/placeKnowledge.ts';
 import { KnowledgeSheet, type KnowledgeSharing } from './KnowledgeSheet.tsx';
 
 afterEach(cleanup);
@@ -37,9 +38,9 @@ describe('the Knowledge sheet', () => {
   it('opens with the facts showing and the sections folded with their first lines', () => {
     const sheet = open();
     expect(within(sheet).getByRole('group', { name: 'Facts' }).textContent).toContain('Owed to. The Heron Wardens, in name.');
-    const folds = sheet.querySelectorAll('details');
-    expect(folds).toHaveLength(2);
-    expect([...folds].every((d) => !d.open)).toBe(true);
+    // Each section folded is one row, a single tap (KN1).
+    expect(within(sheet).getAllByRole('button', { expanded: false })).toHaveLength(2);
+    expect(within(sheet).queryAllByRole('button', { expanded: true })).toEqual([]);
     expect(within(sheet).getByText('The harbour silted in a single winter. The old men say the river changed its mind…')).toBeTruthy();
     expect(within(sheet).getByText('The manifest lists her cargo…')).toBeTruthy();
     expect(sheet.textContent).toContain('From your adventure: The Reed Marches, p. 38.');
@@ -52,8 +53,7 @@ describe('the Knowledge sheet', () => {
     const sheet = open();
     await user.click(within(sheet).getByText('What everyone knows'));
     await user.click(within(sheet).getByText('The wreck’s cargo'));
-    const folds = [...sheet.querySelectorAll('details')];
-    expect(folds.map((d) => d.open)).toEqual([true, true]);
+    expect(within(sheet).getAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Fold What everyone knows', 'Fold The wreck’s cargo']);
     expect(within(sheet).getByText('Nobody crosses at slack water.')).toBeTruthy();
     // A section in blocks keeps its list, drawn by the shared rule-text part.
     const list = within(sheet).getByRole('list');
@@ -63,7 +63,8 @@ describe('the Knowledge sheet', () => {
   // Purpose: a place with a lone section shows it open from the start.
   it('opens a lone section from the start', () => {
     const sheet = open(readPlaceFacts({ gm: { sections: [{ heading: 'Alone', text: 'Only this.' }] } }));
-    expect(sheet.querySelector('details')!.open).toBe(true);
+    expect(within(sheet).getByRole('button', { name: 'Fold Alone', expanded: true })).toBeTruthy();
+    expect(within(sheet).getByText('Only this.')).toBeTruthy();
   });
 
   // Purpose: Knowledge carries no tables and no town watch (the lead's rulings); without the eyes' side (`sharing`) it
@@ -73,8 +74,9 @@ describe('the Knowledge sheet', () => {
     expect(sheet.textContent).not.toContain('Tables');
     expect(sheet.textContent).not.toContain('Six Wardens');
     expect(sheet.textContent).not.toMatch(/shared/i);
-    // The only button is the ✕.
-    expect(within(sheet).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close']);
+    // No eye: the buttons are the ✕ and the two folded rows.
+    expect(within(sheet).queryAllByRole('switch')).toEqual([]);
+    expect(within(sheet).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('aria-expanded'))).toEqual(['Close', 'false', 'false']);
   });
 
   // Purpose: a place with nothing written says so in one line, rather than an empty sheet.
@@ -84,42 +86,146 @@ describe('the Knowledge sheet', () => {
   });
 });
 
-describe("the Knowledge sheet's eyes (P4, p4s-2; frame 7b)", () => {
-  function withEyes(shared: number[]) {
-    const taps: [string, boolean][] = [];
-    const sharing: KnowledgeSharing = {
-      sharedLine: (section: PlaceSection) => (shared.includes(section.at ?? -1) ? 'Shared with the players, turn 9.' : null),
-      onEye: (section, share) => taps.push([section.heading, share]),
-    };
-    render(<KnowledgeSheet placeName="The Drowned Harbour" facts={harbour} source={source} sharing={sharing} onClose={() => undefined} />);
-    return { sheet: screen.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' }), taps };
-  }
+// sf-13 (spec scene-pack, piece C; KN1, approved 2026-11-26): a Location's own knowledge under its name, then its Area's.
+const WRECK = readPlaceFacts({
+  facts: [{ lead: 'Sank', text: 'Nine winters ago, at night.' }],
+  gm: { sections: [{ heading: 'Who strips her', text: 'Three ferrymen work the wreck by night.' }] },
+});
+const HARBOUR_AREA: KnowledgePart = {
+  entryId: 'drowned-harbour',
+  name: 'The Drowned Harbour',
+  facts: readPlaceFacts({
+    facts: [{ lead: 'Tides', text: 'Two a day; the bar dries at low water.' }],
+    gm: {
+      sections: [
+        { heading: 'How the harbour silted', text: 'The harbour silted in a single winter.' },
+        { heading: 'The wreck’s cargo', text: 'The manifest lists her cargo plainly.' },
+      ],
+    },
+  }),
+};
+const NOTHING = readPlaceFacts({});
 
-  // Purpose: each section carries the bare eye, open for a shared one, shut for one not shared; a shared section says
-  // "Shared with the players, turn 9." under its heading; the foot counts them, "1 of 2 sections shared."
-  it('draws an eye on each section, the shared line, and the count', () => {
-    const { sheet } = withEyes([0]);
-    const eyes = within(sheet).getAllByRole('switch');
-    expect(eyes.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-checked')])).toEqual([
-      ['Shared with the players: What everyone knows', 'true'],
-      ['Share with the players: The wreck’s cargo', 'false'],
-    ]);
-    expect(within(sheet).getAllByText('Shared with the players, turn 9.')).toHaveLength(1);
-    expect(sheet.textContent).toContain('1 of 2 sections shared.');
+function atTheWreck(facts: ReturnType<typeof readPlaceFacts>, area: KnowledgePart | null, sharing: KnowledgeSharing | null = null) {
+  render(<KnowledgeSheet placeName="2. The Wreck" facts={facts} area={area} source={source} sharing={sharing} onClose={() => undefined} />);
+  return screen.getByRole('dialog', { name: '2. The Wreck: Knowledge' });
+}
+
+describe("a Location's Knowledge with its Area's (sf-13; KN1)", () => {
+  // Purpose (KN1 B): the place's own knowledge stands under the place's name, then the Area's under the Area's name
+  // and one quiet line; the sections in that order.
+  it("shows its own under its name, then the Area's under the Area's name", () => {
+    const sheet = atTheWreck(WRECK, HARBOUR_AREA);
+    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['2. The Wreck', 'The Drowned Harbour']);
+    expect(sheet.textContent).toContain('The Area’s knowledge, at each of its places.');
+    const text = sheet.textContent!;
+    expect(text.indexOf('Sank.')).toBeLessThan(text.indexOf('Who strips her'));
+    expect(text.indexOf('Who strips her')).toBeLessThan(text.indexOf('The Drowned Harbour'));
+    expect(text.indexOf('Tides.')).toBeGreaterThan(text.indexOf('The Drowned Harbour'));
+    expect([...sheet.querySelectorAll('.place-facts__fold-heading')].map((h) => h.textContent)).toEqual(['Who strips her', 'How the harbour silted', 'The wreck’s cargo']);
+    expect(sheet.textContent).not.toContain('Nothing written for this place alone.');
   });
 
-  // Purpose: a tap on an eye asks to share a section not shared, and to take back a shared one; it never opens or
-  // folds the section (the eye is its own control).
-  it('asks to share or take back, and leaves the fold as it was', async () => {
+  // Purpose (KN1 A): a Location with nothing of its own says so in one line, then shows the Area's knowledge.
+  it('says "Nothing written for this place alone." and then the Area\'s', () => {
+    const sheet = atTheWreck(NOTHING, HARBOUR_AREA);
+    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['The Drowned Harbour']);
+    const text = sheet.textContent!;
+    expect(text.indexOf('Nothing written for this place alone.')).toBeGreaterThan(-1);
+    expect(text.indexOf('Nothing written for this place alone.')).toBeLessThan(text.indexOf('The Drowned Harbour'));
+  });
+
+  // Purpose (KN1 C): a Location whose Area has nothing either says so in one line; never a blank sheet.
+  it('says so in one line when neither has knowledge', () => {
+    const sheet = atTheWreck(NOTHING, { ...HARBOUR_AREA, facts: NOTHING });
+    expect(sheet.textContent).toContain('The pack gives no knowledge for this place, or for a place it is in.');
+    expect(within(sheet).queryAllByRole('heading', { level: 3 })).toEqual([]);
+  });
+
+  // Purpose (sitting C of loop 4, ⚑ 8; KN1 B): a lone section starts open counted per part: the place's one section
+  // opens while its Area's two stay folded; an Area's one section opens under a place with none, and under a place with
+  // one of its own both open.
+  it('opens a lone section per part', () => {
+    const openOnes = (sheet: HTMLElement) => within(sheet).queryAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'));
+    expect(openOnes(atTheWreck(WRECK, HARBOUR_AREA))).toEqual(['Fold Who strips her']);
+    cleanup();
+    const oneArea: KnowledgePart = { ...HARBOUR_AREA, facts: readPlaceFacts({ gm: { sections: [{ heading: 'How the harbour silted', text: 'In a single winter.' }] } }) };
+    expect(openOnes(atTheWreck(NOTHING, oneArea))).toEqual(['Fold How the harbour silted']);
+    cleanup();
+    expect(openOnes(atTheWreck(WRECK, oneArea))).toEqual(['Fold Who strips her', 'Fold How the harbour silted']);
+  });
+
+  // Purpose: a Location whose Area has nothing keeps its own knowledge as before, with no headings.
+  it("keeps its own as before when the Area has nothing", () => {
+    const sheet = atTheWreck(WRECK, { ...HARBOUR_AREA, facts: NOTHING });
+    expect(within(sheet).queryAllByRole('heading', { level: 3 })).toEqual([]);
+    expect(sheet.textContent).toContain('Who strips her');
+  });
+});
+
+describe("the Knowledge sheet's eyes (P4, p4s-2; sf-13, KN1)", () => {
+  function withEyes(shared: [string, number][]) {
+    const taps: [string, boolean, string][] = [];
+    const sharing: KnowledgeSharing = {
+      sharedLine: (section: PlaceSection, from) => (shared.some(([f, at]) => f === from && at === section.at) ? 'Shared with the party: all of The Drowned Harbour, turn 9.' : null),
+      notShared: 'Not shared. A share reaches the party at every place in The Drowned Harbour.',
+      onEye: (section, share, from) => taps.push([section.heading, share, from]),
+    };
+    return { sheet: atTheWreck(WRECK, HARBOUR_AREA, sharing), taps };
+  }
+
+  // Purpose (KN1): a folded section is one row with the chevron and no eye, so a slip beside the fold shares nothing; a
+  // folded shared section says so under its first line; the foot counts the shared sections of both parts. The
+  // place's lone section starts open (⚑ 8), so its eye is the only one.
+  it('draws no eye on a folded section, the shared line, and the count', () => {
+    const { sheet } = withEyes([['area', 0]]);
+    expect(within(sheet).getAllByRole('switch').map((e) => e.getAttribute('aria-label'))).toEqual(['Share with the party: Who strips her']);
+    expect(within(sheet).getAllByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toHaveLength(1);
+    // Only the open section says it is not shared; the folded ones say nothing of it.
+    expect(within(sheet).getAllByText(/^Not shared\./)).toHaveLength(1);
+    expect(sheet.textContent).toContain('1 of 3 sections shared.');
+  });
+
+  // Purpose (KN1, "Yes, per section"): unfolded, a section's own heading carries its eye, and the line under its words
+  // says how far a share reaches; a tap on that eye shares that one section, named by its own part, and leaves the
+  // fold open; a second section opened carries its own eye.
+  it("puts the eye on an unfolded section's heading, and shares that section alone", async () => {
     const user = userEvent.setup();
-    const { sheet, taps } = withEyes([0]);
-    const [shared, unshared] = within(sheet).getAllByRole('switch');
-    await user.click(unshared!);
-    await user.click(shared!);
-    expect(taps).toEqual([
-      ['The wreck’s cargo', true],
-      ['What everyone knows', false],
+    const { sheet, taps } = withEyes([['area', 0]]);
+    await user.click(within(sheet).getByText('The wreck’s cargo'));
+    const eye = within(sheet).getByRole('switch', { name: /The wreck’s cargo/ });
+    expect([eye.getAttribute('aria-label'), eye.getAttribute('aria-checked')]).toEqual(['Share with the party: The wreck’s cargo', 'false']);
+    // Under each open section not shared (the place's own, open from the start, and this one).
+    expect(within(sheet).getAllByText('Not shared. A share reaches the party at every place in The Drowned Harbour.')).toHaveLength(2);
+    await user.click(eye);
+    expect(taps).toEqual([['The wreck’s cargo', true, 'area']]);
+    expect(within(sheet).getAllByRole('button', { expanded: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Fold Who strips her', 'Fold The wreck’s cargo']);
+    await user.click(within(sheet).getByText('How the harbour silted'));
+    const eyes = within(sheet).getAllByRole('switch');
+    expect(eyes.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-checked')])).toEqual([
+      ['Share with the party: Who strips her', 'false'],
+      ['Shared with the party: How the harbour silted', 'true'],
+      ['Share with the party: The wreck’s cargo', 'false'],
     ]);
-    expect([...sheet.querySelectorAll('details')].map((d) => d.open)).toEqual([false, false]);
+    await user.click(eyes[1]!);
+    expect(taps.at(-1)).toEqual(['How the harbour silted', false, 'area']);
+    // The place's own section (open from the start, ⚑ 8) shares under its own part.
+    await user.click(within(sheet).getByRole('switch', { name: 'Share with the party: Who strips her' }));
+    expect(taps.at(-1)).toEqual(['Who strips her', true, 'own']);
+  });
+
+  // Purpose (KN1): an open section's chevron is its own "Fold" button; a tap folds the section again, its eye going
+  // with its words, and the focus stays on the row that takes its place.
+  it('folds again on its chevron, taking the eye away', async () => {
+    const user = userEvent.setup();
+    const { sheet } = withEyes([]);
+    // The place's lone section starts open (⚑ 8), its eye on its heading.
+    expect(within(sheet).getAllByRole('switch')).toHaveLength(1);
+    await user.click(within(sheet).getByRole('button', { name: 'Fold Who strips her' }));
+    expect(within(sheet).queryAllByRole('switch')).toEqual([]);
+    expect(document.activeElement?.textContent).toMatch(/^Who strips her/);
+    await user.click(within(sheet).getByText('Who strips her'));
+    expect(within(sheet).getAllByRole('switch')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Fold Who strips her');
   });
 });

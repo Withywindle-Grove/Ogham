@@ -21,7 +21,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { announcedPictures, artifactPath, judge, run, runVerifyStatus, staleReport, summaryLines, verifyStatus } from './ci-redraws.mjs';
+import {
+  announcedPictures,
+  announcingLines,
+  artifactPath,
+  judge,
+  run,
+  runOneLine,
+  runVerifyStatus,
+  staleReport,
+  summaryLines,
+  verifyStatus,
+} from './ci-redraws.mjs';
 
 const ROOT = '/__w/Tome/Tome';
 /** The run attempt and commit every report below was drawn in, unless a test says otherwise. */
@@ -97,6 +108,79 @@ describe('the announcing line', () => {
     expect(announcedPictures(undefined).size).toBe(0);
     expect(announcedPictures('Gallery pictures expected to change: ../x.png, gallery/x.png, Phone.png, a.png.png').size).toBe(0);
     expect([...announcedPictures('Gallery pictures expected to change: "a.png"; (b.png).')]).toEqual(['a.png', 'b.png']);
+  });
+});
+
+// Purposes (sb4-10, Francis 2026-11-28: "A"): a pull request's text holds at most one announcing line; with two or
+// more, CI fails the pull request and says which lines; one line, or none, passes.
+describe('one announcing line (sb4-10)', () => {
+  it('finds every line that carries the announcing words, in any case', () => {
+    const body = ['Gallery pictures expected to change: a.png', 'other words', '- gallery PICTURES expected to change: none'].join('\r\n');
+    expect(announcingLines(body)).toEqual(['Gallery pictures expected to change: a.png', '- gallery PICTURES expected to change: none']);
+    expect(announcingLines('')).toEqual([]);
+    expect(announcingLines(undefined)).toEqual([]);
+  });
+
+  it('passes a text with one announcing line, or none', () => {
+    expect(runOneLine('Gallery pictures expected to change: none').ok).toBe(true);
+    expect(runOneLine('No pictures here.').ok).toBe(true);
+  });
+
+  it('fails a text with two announcing lines, naming each, even when they agree', () => {
+    const body = 'Gallery pictures expected to change: a.png\n\nGallery pictures expected to change: a.png\n';
+    const result = runOneLine(body);
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toBe(
+      '::error::The pull request\'s text has 2 "Gallery pictures expected to change" lines; keep one, with every picture on it (sb4-10).',
+    );
+    expect(result.lines.filter((line) => line === '- Gallery pictures expected to change: a.png')).toHaveLength(2);
+  });
+
+  // Purpose (the spec's counts 0, 1, 2 and 10): ten announcing lines fail and are counted as ten, each named.
+  it('fails a text with ten announcing lines, counting ten', () => {
+    const body = Array.from({ length: 10 }, (_, i) => `Gallery pictures expected to change: p${i}.png`).join('\n');
+    const result = runOneLine(body);
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toContain('has 10 "Gallery pictures expected to change" lines');
+    expect(result.lines.filter((line) => line.startsWith('- Gallery pictures expected to change: p'))).toHaveLength(10);
+  });
+
+  // Purpose: a line inside a quote ("> ...") carries the words too, so it counts as an announcing line.
+  it('counts a line inside a quote', () => {
+    expect(announcingLines('> Gallery pictures expected to change: a.png')).toEqual(['> Gallery pictures expected to change: a.png']);
+    expect(runOneLine('Gallery pictures expected to change: a.png\n> Gallery pictures expected to change: b.png').ok).toBe(false);
+  });
+
+  it('fails from the command line with exit code 1, reading the text from a file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'one-line-'));
+    const body = path.join(dir, 'text.md');
+    const script = fileURLToPath(new URL('./ci-redraws.mjs', import.meta.url));
+    writeFileSync(body, 'Gallery pictures expected to change: a.png\nGallery pictures expected to change: b.png\n');
+    let failed = null;
+    try {
+      execFileSync(process.execPath, [script, '--one-line', '--body', body], { encoding: 'utf8' });
+    } catch (error) {
+      failed = error;
+    }
+    expect(failed?.status).toBe(1);
+    expect(failed?.stdout).toContain('has 2 "Gallery pictures expected to change" lines');
+    writeFileSync(body, 'Gallery pictures expected to change: a.png, b.png\n');
+    expect(execFileSync(process.execPath, [script, '--one-line', '--body', body], { encoding: 'utf8' })).toContain(
+      'One "Gallery pictures expected to change" line, or none: fine.',
+    );
+  });
+
+  // Purpose: the check runs on every pull request in the changes job, so two lines fail check, database and layout
+  // with it, and the pull request's text reaches the script through the environment, never pasted into the command.
+  it('runs in check.yml on every pull request, in the changes job', () => {
+    const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    const changes = workflow.slice(workflow.indexOf('\n  changes:\n'), workflow.indexOf('\n  check:\n'));
+    const step = changes.slice(changes.indexOf('- name: One gallery line'));
+    expect(changes.indexOf('- name: One gallery line')).toBeGreaterThan(changes.indexOf('- id: plan'));
+    expect(step).toContain("if: github.event_name == 'pull_request'");
+    expect(step).toContain('BODY: ${{ github.event.pull_request.body }}');
+    expect(step).toContain('node scripts/ci-redraws.mjs --one-line --body "$RUNNER_TEMP/pull-request-text.md"');
+    expect(step.slice(step.indexOf('run: |'))).not.toContain('${{');
   });
 });
 

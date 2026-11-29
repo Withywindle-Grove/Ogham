@@ -375,3 +375,120 @@ test.describe('a fact value in a narrow tile (1024 px)', () => {
     await expect.poll(measure).toMatchObject({ lines: 1, inside: true, smaller: true, cut: true });
   });
 });
+
+/** The band's marks' short words (sf-18; page 44, PS2 D), by the mark's whole name. */
+const MARK_WORDS: Record<string, string> = { 'Make camp': 'Camp', 'Encounter check': 'Encounter', 'Leave the dungeon': 'Leave' };
+
+// sf-18 (page 44, PS2 C and D, EN1, approved 2026-11-26): the band's words from 1180 px, and the chevron after its rule.
+for (const size of [
+  { width: 1180, height: 820, words: true },
+  { width: 1179, height: 820, words: false },
+  { width: 375, height: 812, words: false },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the band's words (${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
+
+      // Purpose (sf-18): from 1180 px each of the band's marks has its word under it ("Camp", "Encounter", "Leave"), the
+      // marks at one width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
+      // the marks stand alone, 52 px squares. Nothing scrolls sideways, and axe finds no serious problem.
+      test('the marks and their words', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        const buttons = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
+        // The setting's rules arrive after the band: wait for all three marks.
+        await expect(buttons).toHaveCount(Object.keys(MARK_WORDS).length);
+        const marks = await buttons.evaluateAll((els) =>
+          els.map((el) => {
+            const word = el.querySelector<HTMLElement>('.scene-band__tool-word');
+            const shown = word !== null && word.getBoundingClientRect().height > 0;
+            const box = el.getBoundingClientRect();
+            const icon = el.querySelector('svg')!.getBoundingClientRect();
+            return {
+              name: el.getAttribute('aria-label')!,
+              word: shown ? word.textContent : null,
+              under: shown ? word.getBoundingClientRect().top >= icon.bottom - 1 : null,
+              oneLine: shown ? Math.round(word.getBoundingClientRect().height / parseFloat(getComputedStyle(word).lineHeight)) === 1 : null,
+              width: Math.round(box.width),
+              height: Math.round(box.height),
+            };
+          }),
+        );
+        expect(marks.map((m) => m.name)).toEqual(Object.keys(MARK_WORDS));
+        for (const mark of marks) {
+          if (size.words) {
+            expect(mark).toMatchObject({ word: MARK_WORDS[mark.name], under: true, oneLine: true });
+            expect(mark.width).toBe(marks[0]!.width);
+            expect(mark.width).toBeGreaterThanOrEqual(88);
+          } else expect(mark).toMatchObject({ word: null, width: 52, height: 52 });
+        }
+        if (size.words) {
+          // The place's name with its turn on one line, beside the marks (it ends before the first of them).
+          const heading = page.locator('.scene-band__heading');
+          const fit = await heading.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), right: el.getBoundingClientRect().right }));
+          expect(fit.lines).toBe(1);
+          const first = (await buttons.first().boundingBox())!;
+          expect(fit.right).toBeLessThanOrEqual(first.x);
+        }
+        await page.screenshot({ path: `test-results/layout-screens/scene-band-words-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (sf-18; PS2 C, EN1): on a tablet the fold mark stands after a thin rule, 8 px from Next turn and 8 px from
+      // the mark, the menu button last; on a phone the mark stands alone at the heading's right, with no rule.
+      test('the fold mark after its rule', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        const fold = page.getByRole('button', { name: 'Fold the top away' });
+        await expect(fold).toBeVisible();
+        const rule = page.locator('.scene-band__rule');
+        if (size.width < 600) {
+          await expect(rule).toBeHidden();
+          return;
+        }
+        const [next, line, mark] = await Promise.all([page.getByRole('button', { name: 'Next turn' }).boundingBox(), rule.boundingBox(), fold.boundingBox()]);
+        expect(Math.round(line!.x - (next!.x + next!.width))).toBe(8);
+        expect(Math.round(mark!.x - (line!.x + line!.width))).toBe(8);
+        expect(Math.round(line!.height)).toBe(BAND_CONTROL);
+        expect(Math.round(line!.y)).toBe(Math.round(mark!.y));
+      });
+    });
+  }
+}
+
+// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet with the rail open.
+test.describe("the GM's band beside the place's page (1180 px, the rail open)", () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+
+  // Purpose (sf-18, review of #219 B): at 1180 px with the rail open and the place's page in the right column, the
+  // GM's band is too narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name
+  // with its turn keeps at least one control's width, a long name too, and every control stays inside the band.
+  test('keeps the place name beside the marks, a long name too, and the controls inside the band', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
+    await page.goto('/layout.html?as=gm');
+    await page.getByRole('button', { name: /The Long Fen Road/ }).click();
+    await expect(page.getByRole('region', { name: 'Where the party is' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
+    const heading = page.getByRole('heading', { name: /^Fen trek, day/ }).first();
+    await expect(heading).toBeVisible();
+    const marks = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
+    await expect(marks.first()).toBeVisible();
+    const squares = await marks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => [Math.round(b.width), Math.round(b.height)]));
+    for (const square of squares) expect(square).toEqual([BAND_CONTROL, BAND_CONTROL]);
+    await expect(page.locator('.scene-band__tool-word').first()).toBeHidden();
+    // The name as built, then a long one.
+    for (const words of [null, 'The Long Sedge Causeway of the Nine Drowned Steps, day 12']) {
+      const fit = await heading.evaluate((el, words) => {
+        if (words) ((el.querySelector('button') ?? el) as HTMLElement).textContent = words;
+        const band = el.closest('.scene-band')!.getBoundingClientRect();
+        const controls = [...el.closest('.scene-band')!.querySelectorAll('button')].filter((b) => !el.contains(b)).map((b) => b.getBoundingClientRect());
+        return { width: el.getBoundingClientRect().width, inside: controls.every((b) => b.left >= band.left - 0.5 && b.right <= band.right + 0.5), controls: controls.length };
+      }, words);
+      expect(fit.width).toBeGreaterThanOrEqual(BAND_CONTROL);
+      expect(fit.controls).toBeGreaterThan(2);
+      expect(fit.inside).toBe(true);
+    }
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+});

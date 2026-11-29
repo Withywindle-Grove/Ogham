@@ -874,6 +874,38 @@ describe('purse lines', () => {
     expect(read([line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-r2')])).toBe('Your GM put 20 herons in the stash');
     expect(read([line('purse.remove', 'user-priya', 'purse-stash', 20, 10, 'req-r3')])).toBe('Your GM took 10 herons from the stash');
   });
+
+  // Purpose (sitting C of loop 4, ⚑ 11): on the GM's own log her take and her move say "You": "You took 10 herons from
+  // Wren", "You moved 10 herons from Wren to Moss."; a player reads "Your GM …" for the same events.
+  it('the GM reads "You" for her own take and move; a player reads "Your GM"', () => {
+    const gmReads = { me: 'user-priya' };
+    const take = line('purse.remove', 'user-priya', 'purse-wren', 30, 20, 'req-c11-take');
+    expect(read([take], gmReads)).toBe('You took 10 herons from Wren');
+    expect(read([take])).toBe('Your GM took 10 herons from Wren');
+    const from = line('purse.take', 'user-priya', 'purse-wren', 30, 20, 'req-c11-move', 'with:actor-moss');
+    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-c11-move', 'with:actor-wren');
+    expect(read([from, to], gmReads)).toBe('You moved 10 herons from Wren to Moss.');
+    expect(read([from, to])).toBe('Your GM moved 10 herons from Wren to Moss.');
+  });
+
+  // Purpose (#229, sb4-14): on the GM's own log her coin lines that are not finds say "You": "You gave Wren 40 herons",
+  // "You put 20 herons in the stash", "You gave Moss 10 herons from the stash."; a player reads "Your GM …" for the
+  // same events. Only the subject changes.
+  it('the GM reads "You" for her own coin lines; a player reads "Your GM"', () => {
+    const gm = { me: 'user-priya' };
+    const gave = [line('purse.add', 'user-priya', 'purse-wren', 0, 40, 'req-q1')];
+    const put = [line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-q2')];
+    const fromStash = [
+      line('purse.take', 'user-priya', 'purse-stash', 10, 0, 'req-q3', 'with:actor-moss'),
+      line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-q3', 'with:stash'),
+    ];
+    expect(read(gave, gm)).toBe('You gave Wren 40 herons');
+    expect(read(put, gm)).toBe('You put 20 herons in the stash');
+    expect(read(fromStash, gm)).toBe('You gave Moss 10 herons from the stash.');
+    expect(read(gave)).toBe('Your GM gave Wren 40 herons');
+    expect(read(put)).toBe('Your GM put 20 herons in the stash');
+    expect(read(fromStash)).toBe('Your GM gave Moss 10 herons from the stash.');
+  });
 });
 
 describe('a told fact, by reader (K22b; K22h picture 6, K22c picture 4)', () => {
@@ -972,5 +1004,44 @@ describe('a deleted player’s Got it line', () => {
   // Purpose: a Got it line whose author is still there but whose name the log hasn't loaded reads as today, "Someone marked a call as seen."
   it('a name not loaded still reads “Someone”', () => {
     expect(say(seen({ actorUserId: 'user-not-loaded' }))).toBe('Someone marked a call as seen.');
+  });
+});
+
+// G-233 (piece C of docs/specs/dec5-gaps.md; dg-6): the log says a count in the unit the reader's copy of the line names
+// ("used a portion of Rum bottle"), and "charge" where it names none.
+describe('a count’s unit in the log', () => {
+  const rum = { targetTable: 'inventory_lines', targetId: 'line-rum' };
+  const withRum = (details: Record<string, unknown>): LogNames => ({
+    ...names,
+    items: new Map([...names.items, ['line-rum', 'Rum bottle']]),
+    itemKinds: new Map([['line-rum', { category: 'gear', details, stack: 1 }]]),
+  });
+  const portions = withRum({ charges: { initial: 3, unit: 'portion' } });
+  const plain = withRum({ charges: { initial: 3 } });
+  const read = (who: LogNames, ...e: LogEvent[]) => describeEntry(groupEntries(e)[0]!, who);
+
+  // Purpose: Use a charge's line names the unit, with "an" before a vowel, and "a charge" with no unit.
+  it('used a portion, an ounce, a charge', () => {
+    const used = event('inventory.useCharge', { ...rum, before: { charges_left: 3 }, after: { charges_left: 2 } });
+    expect(read(portions, used)).toBe('Priya used a portion of Rum bottle (2 left).');
+    expect(read(withRum({ charges: { initial: 4, unit: 'ounce' } }), used)).toBe('Priya used an ounce of Rum bottle (2 left).');
+    expect(read(plain, used)).toBe('Priya used a charge of Rum bottle (2 left).');
+  });
+
+  // Purpose: setting the count, and showing it, name the unit's plural.
+  it('set the portions, showed how many portions', () => {
+    expect(read(portions, event('inventory.setCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 3, last_roll: '' } }))).toBe('Priya set the portions of Rum bottle to 3.');
+    expect(read(portions, event('inventory.revealCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 2 } }))).toBe('Priya showed how many portions Rum bottle has left (2).');
+    expect(read(plain, event('inventory.setCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 3, last_roll: '' } }))).toBe('Priya set the charges of Rum bottle to 3.');
+  });
+
+  // Purpose: a tell of the count says it in the unit the line's copy names after the tell.
+  it('a tell: "has 2 portions left"', () => {
+    const told = event('inventory.tell', {
+      ...rum,
+      before: { revealed_fields: [], charges_hidden: true, charges_left: null, item_data: { charges: { initial: 3, unit: 'portion' } } },
+      after: { revealed_fields: ['charges'], charges_hidden: false, charges_left: 2, item_data: { charges: { initial: 3, unit: 'portion' } } },
+    });
+    expect(read({ ...portions, itemPlaces: new Map([['line-rum', { actor_id: 'actor-wren', location_id: null, container_line_id: null }]]) }, told)).toBe('Wren learned the Rum bottle has 2 portions left.');
   });
 });

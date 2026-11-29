@@ -2,8 +2,44 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-/** Problems with the page as it stands: sideways scrolling, small tap targets, small text. */
+/** Waits until the page has settled: no CSS transition still running anywhere on it (#246). Every shared measuring
+ *  helper here calls it before it reads a box or a colour, so no check measures a sheet still rising or a button
+ *  still fading (a box read mid-move has the wrong size or place; a colour read mid-fade can be dark on dark). Only
+ *  transitions are waited for, not CSS animations (keyframes): an animation is a designed running thing, such as the
+ *  toast's 6 s drain bar, a skeleton pulse or a spinner, and waiting for it would fail every page that shows one. The
+ *  wait covers the whole page, even when a check reads one part: a move anywhere can shift or recolour the part being
+ *  read, and a long finite transition is a fault worth knowing about. After two seconds it fails loudly, naming the
+ *  helper and each transition still running (its property, its element and its length). */
+export async function waitForSettled(page: Page, helper: string): Promise<void> {
+  try {
+    await page.waitForFunction(
+      () => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'),
+      undefined,
+      { timeout: 2000 },
+    );
+  } catch (error) {
+    const running = await page
+      .evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a): a is CSSTransition => a instanceof CSSTransition && a.playState === 'running')
+          .map((a) => {
+            const target = (a.effect as KeyframeEffect | null)?.target;
+            const duration = a.effect?.getComputedTiming().duration;
+            return `${a.transitionProperty} on <${target?.tagName.toLowerCase() ?? '?'}>, ${duration} ms`;
+          }),
+      )
+      .catch(() => [] as string[]);
+    throw new Error(`${helper}: the page did not settle in 2 s; still running: ${running.join('; ') || 'nothing found'}`, {
+      cause: error,
+    });
+  }
+}
+
+/** Problems with the page as it stands: sideways scrolling, small tap targets, small text. It first waits for the
+ *  page to settle (waitForSettled), so each box is measured where it comes to rest. */
 export async function layoutProblems(page: Page): Promise<string[]> {
+  await waitForSettled(page, 'layoutProblems');
   return page.evaluate(() => {
     const problems: string[] = [];
     const root = document.documentElement;
@@ -66,7 +102,11 @@ export async function layoutProblems(page: Page): Promise<string[]> {
 
 /** Serious or critical accessibility problems axe finds on the page, in short words. */
 /** `within` limits the check to one part (an open pop-up, whose dimmed page behind it isn't being read). */
+/** Axe reads colours as they are at that instant, so it first waits for the page to settle (waitForSettled: a button
+ *  whose text turns dark at once while its background fades from the accent would read as dark on dark). The wait
+ *  covers the whole page, even when `within` limits axe to one part. */
 export async function accessibilityProblems(page: Page, within?: string): Promise<string[]> {
+  await waitForSettled(page, 'accessibilityProblems');
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   const results = await (within ? axe.include(within) : axe).analyze();
   return results.violations
