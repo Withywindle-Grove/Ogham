@@ -1,7 +1,7 @@
 ---
-status: draft for sitting B; no tickets yet
+status: ruled at sitting B; tickets #250–#254
 loop: Player screen feedback of 29 November (a small loop before first play, 5 December)
-rulings: docs/design/rulings/player-feedback-2026-11-29.md (plf-1 to plf-12). Standing and unchanged: ga-4 (best-of skills, 2026-11-03), fl-1 and fl-5 (links, 2026-11-03 and 2026-11-04), pib-3 (Details, frame P3), tc-1 (traits by source), G-40 (`option`, 2026-11-01), pg28-1 to pg28-8 (pinned abilities and traits)
+rulings: docs/design/rulings/player-feedback-2026-11-29.md (plf-1 to plf-12); docs/design/rulings/player-feedback-b-2026-11-29.md (pfb-1 to pfb-4, sitting B). Standing and unchanged: ga-4 (best-of skills, 2026-11-03), fl-1 and fl-5 (links, 2026-11-03 and 2026-11-04), pib-3 (Details, frame P3), tc-1 (traits by source), G-40 (`option`, 2026-11-01), pg28-1 to pg28-8 (pinned abilities and traits)
 intents: docs/intents/2026-11-29-player-feedback.md
 mockups: december/53-a-roll-on-an-ability-and-details-names.html, approved 2026-11-29: frames 53-1 and 53-2 with findings 1, 4 and 6 (plf-7 to plf-9); frame 53-3, look B, on the Player tab only (plf-10); frame 53-4 (plf-12). Pictures under december/png/, `53-1` to `53-4`, light and dark
 estimate (plf-4's scope check): about 1 day of building; it pushes loop 5b back by that day
@@ -123,8 +123,9 @@ Nothing stored changes: no migration, no new command, no new permission case, no
 - The kept row shows what it shows today: the better chance on its own scale, on a tie its own (ga-4).
 - The kept row is a GM roll when the pack says so for either skill.
 - The list tells the pop-up which class skill counted: its name as the class names it, and its chance. The pop-up shows "From your class" and "<name>, <chance>." after the setting's words and before the source, where the built pop-up puts its Expertise line (53-4). No line when the skill's own chance counted, or on a tie.
+- The chance in that line is in the class's own style, as its row read before it was hidden, even when the kept row's figure is in another ("3-in-6" on the row, "Keen ear, 35 %." in the line) (pfb-1).
 - The class skill's own words (`skills.notes`) are shown nowhere for a hidden row (plf-3).
-- Expertise points on a hidden class skill: not ruled, and not changed here (Further Notes, ⚑ B4).
+- Expertise points on a hidden class skill: nothing changes where the points are spent (the Expertise step lists the class's skills, the hidden one too). The hidden row's Expertise line is shown nowhere for now, and the kept row's pop-up does not carry it; the GM's Move points for that skill, reached from that row today, has no way in while it is hidden (pfb-4; Further Notes, To check).
 
 **Piece B: `roll` on an ability, and the checker (plf-5 to plf-7)**
 - The shape is 07's (classes' `abilities`): `roll: { die, target, rollMode? }`, a die of `d6` or `%`, a whole-number target (hard rule 8), the skill's two roll modes. One fixed chance.
@@ -139,7 +140,9 @@ Nothing stored changes: no migration, no new command, no new permission case, no
 - The figure is the Sheet row's built figure for a skill (06, List row: the value's mark, the die's glyph, the chance in the pack's style), composed, never copied. What a screen reader hears follows the skill row ("5 or more on d6").
 - A **Pinned row** (Player tab): the figure at the right, before the chevron; it never wraps, the name does.
 - A **Pinned block** (an ability with uses): the figure at the end of its second line, after "N of M left, back each <refill>" (finding 4, the redraw Francis approved).
+- An ability with uses that is **not pinned** (the Player tab's plain row with Use): the figure at the end of its second line, as the block; it is the same row without the box (pfb-2).
 - The **full sheet's Abilities and Traits rows** (the Player tab's own full-sheet section too): the figure in the place where "at level N" sits. An ability not yet gained shows "at level N" and no figure.
+- On that row, an ability with a roll that also has uses, or is a drawback, shows the roll alone, as frame 53-1 draws Lantern oath: "1 use a day" and "drawback" leave the place, and stay in its pop-up and in what a screen reader hears. With no roll the place is as built (pfb-3).
 - A trait-list entry's power is drawn by the same row.
 - The **pop-up**: one labelled line, "Roll", between the ability's words and "From": the figure, then "Roll <die>: <target> or lower succeeds." or "… or higher succeeds.", the Skills list's own words, from the same function that writes them for a skill. No roll: no line, no gap. The pop-up of an ability with uses (the block's own, with its dots) gets the same line after the ability's words.
 - The line passes the Roll row guard (06, Roll row): the words about a roll sit in a part the guard allows. If frame 53-2 and the guard cannot both hold, stop and report.
@@ -164,7 +167,7 @@ Nothing stored changes: no migration, no new command, no new permission case, no
 - The full sheet's Details and backstory keep the boxed value. The boxed value part is not changed; the Player tab stops using it for these names.
 - 06's Details ledger row (Code column) and `docs/specs/player-sitting.md`'s #163 line are brought up to the build in the same pull request.
 
-**Docs at the build.** 05 (Skills), 06 (Skills block; List row; Pinned block, Pinned row; Details ledger) and 07 (classes' `abilities`; `option`; best-of skills) lose their "not built" and "not read yet"; 11's G-236 and G-237 are marked built.
+**Docs at the build.** 05 (Skills), 06 (Skills block; List row; Pinned block, Pinned row; Details ledger) and 07 (classes' `abilities`; `option`; best-of skills) lose their "not built" and "not read yet"; 11's G-236 and G-237 are marked built. The same lines take sitting B's rulings: 06's Skills block (pfb-1), List row and Pinned block, Pinned row (pfb-2, pfb-3), and 05's Skills, the Expertise line (pfb-4).
 
 ## Testing Decisions
 
@@ -179,8 +182,8 @@ The three seams Francis approved (29 Nov, "Yes").
 - A good test checks what a person sees or hears, or what the checker prints and returns; never how a part is built inside.
 - Each test's purpose is written first, as a plain sentence.
 - There is no database seam: nothing stored changes and no command is added.
-- Seam 1 holds the one row: Wren's class has Keen ear at 3-in-6 and everyone's Listening is 1-in-6, linked by `fill.best`. The Skills list shows Listening at 3-in-6 and no Keen ear row, on the Player tab and the full sheet; the pop-up reads "From your class" and "Keen ear, 3-in-6."; with the class's value worse or equal, Listening shows its own chance and no line, and Keen ear still has no row; with the class's value written in words that cannot be compared, both rows show; a class skill the GM rolls makes Listening a GM roll; the class's other skills keep their rows.
-- Seam 1 holds the roll: Water sense (`roll` d6, 2) reads "2-in-6" with the d6's glyph on its pinned row and on the full sheet's row; Lantern oath (uses, `roll` 35 on `%`) reads "35 %" at the end of its block's second line; Bog footing (equal or over, 5 on d6) reads "5+ on d6" and is heard as "5 or more on d6"; Marsh sight (no roll) is as built; Ward of light (gained at level 3) reads "at level 3" and no figure; a picked trait-list entry's power shows its roll. Each pop-up carries "Roll", the figure and "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"), between the words and "From"; Marsh sight's pop-up has no such line. No "Roll" words sit outside a Roll row (the built guard).
+- Seam 1 holds the one row: Wren's class has Keen ear at 3-in-6 and everyone's Listening is 1-in-6, linked by `fill.best`. The Skills list shows Listening at 3-in-6 and no Keen ear row, on the Player tab and the full sheet; the pop-up reads "From your class" and "Keen ear, 3-in-6."; with the class's value worse or equal, Listening shows its own chance and no line, and Keen ear still has no row; with the class's value written in words that cannot be compared, both rows show; a class skill the GM rolls makes Listening a GM roll; the class's other skills keep their rows; a class skill written in another style than Listening's reads in its own style in the line (pfb-1).
+- Seam 1 holds the roll: Water sense (`roll` d6, 2) reads "2-in-6" with the d6's glyph on its pinned row and on the full sheet's row; Lantern oath (uses, `roll` 35 on `%`) reads "35 %" at the end of its block's second line; Bog footing (equal or over, 5 on d6) reads "5+ on d6" and is heard as "5 or more on d6"; Marsh sight (no roll) is as built; Ward of light (gained at level 3) reads "at level 3" and no figure; a picked trait-list entry's power shows its roll. Each pop-up carries "Roll", the figure and "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"), between the words and "From"; Marsh sight's pop-up has no such line. Lantern oath not pinned reads "35 %" at the end of its plain row's second line (pfb-2); on the full sheet's row it reads "35 %" alone, its uses heard and in its pop-up (pfb-3). No "Roll" words sit outside a Roll row (the built guard).
 - Seam 1 holds the hidden ability: with the optional rule on, an ability carrying `"option": "<id>=off"` is on no list (the full sheet's Abilities and Traits, the Player tab's list, its pinned list, creation's class step, the class's entry pop-up); pinned and with a use spent beforehand, it leaves no box; with the rule off again it is back, pinned in its place, the use still spent.
 - Seam 1 holds Details: the kindred's name is a tap named "<name>: open its entry" and opens the entry; it no longer wears the boxed value's look; a value with no entry is plain words; the full sheet's Details still wears the box.
 - Seam 2 runs the checker as the command does, on fixture packs written for it: one with a good `roll` (clean), one with each malformed `roll` (exit 1, the entry named), one with words naming a chance and no `roll` (a note, exit 0), one with words and `roll` disagreeing (a note, exit 0), one with "save" and "chance" alone (no note), one with a `fill.best` class skill written in words (a note), one with an unknown option on an ability (the built note).
@@ -203,16 +206,17 @@ The three seams Francis approved (29 Nov, "Yes").
 
 ## Further Notes
 
-**For sitting B.** Four points the rulings and the frames do not settle. Each has a lean; none is decided here. A piece builds up to the point and stops there if it is not ruled.
+**Ruled at sitting B** (29 Nov 2026, `docs/design/rulings/player-feedback-b-2026-11-29.md`). Each was the lean, "A".
 
-| ⚑ | Piece | Question | Options and the lean |
-|---|---|---|---|
-| B1 | A | The chance in "From your class: Keen ear, 3-in-6." when the class writes its skill in another style than everyone's (a class skill at "35 %", everyone's on a d6) | A: the class's own style, as its row read before it was hidden. B: the kept row's style, the same number as the figure above it. **Lean A:** the line says whose it is, in the book's words for it. Frame 53-4 draws the two alike |
-| B2 | C | An ability with uses that is **not** pinned (the Player tab's plain row with Use) and carries a roll | A: the figure at the end of its second line, as the pinned block (it is the same row, without the box). B: no figure until it is drawn. **Lean A.** Frame 53-1 draws the block only |
-| B3 | C | On the full sheet's row, an ability that has uses, or is a drawback, **and** a roll: the place holds "1 use a day" or "drawback" today | A: the roll alone, as frame 53-1 draws Lantern oath; the uses and "drawback" are in its pop-up and in what a screen reader hears. B: both, the words then the figure. **Lean A:** the frame shows it, and the place never wraps |
-| B4 | A | Expertise points on a class skill whose row is hidden: its Expertise line and the GM's Move points are reached from that row today | A: unchanged where the points are spent (the Expertise step lists the class's skills); the hidden row's Expertise line is not shown anywhere for now. B: the kept row's pop-up carries the Expertise line too. **Lean A**, and the designer checks with the Pack Creator whether any class has both before it matters |
+| Was | Piece | Question | Ruling | ID |
+|---|---|---|---|---|
+| B1 | A | The chance in "From your class: Keen ear, 3-in-6." when the class writes its skill in another style than everyone's (a class skill at "35 %", everyone's on a d6) | The class's own style, as its row read before it was hidden. Frame 53-4 draws the two alike | pfb-1 |
+| B2 | C | An ability with uses that is **not** pinned (the Player tab's plain row with Use) and carries a roll | The figure at the end of its second line, as the pinned block. Frame 53-1 draws the block only | pfb-2 |
+| B3 | C | On the full sheet's row, an ability that has uses, or is a drawback, **and** a roll: the place holds "1 use a day" or "drawback" today | The roll alone, as frame 53-1 draws Lantern oath; the uses and "drawback" are in its pop-up and in what a screen reader hears | pfb-3 |
+| B4 | A | Expertise points on a class skill whose row is hidden: its Expertise line and the GM's Move points are reached from that row today | Unchanged where the points are spent (the Expertise step lists the class's skills); the hidden row's Expertise line is shown nowhere for now | pfb-4 |
 
 **To check, not to ask.**
+- pfb-4: whether any class has both Expertise points and a class skill named in an everyone's skill's `fill.best`. The driver has asked the Pack Creator. If one does, it is brought to Francis before it matters.
 - The full sheet already hides an ability by its `option`; piece D's work is the other lists. The builder confirms each list against seam 1's test before changing it.
 - A shown ability that carries an `option` is listed with the class's abilities even when it is a kindred's (tc-1, as built). A kindred's ability gated "=off" would so sit under Abilities while shown. Left as built; told here so it is not a surprise.
 - plf-11's case came from the driver's message, not from a pack read at the sitting. The Pack Creator confirms the two abilities and writes the field.
