@@ -63,14 +63,20 @@ export function detailsItems(
 function EntryWords({ entry }: { entry: DetailEntry }) {
   const line = entry.line.trim();
   const stop = /[.!?]$/.test(entry.name.trim()) ? " " : ". ";
-  const onKey = (e: KeyboardEvent) => {
+  // As a native button: Enter opens on its press, Space on its release, and a held key opens it once.
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    if (e.key === "Enter" && !e.repeat) entry.open();
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.key !== " ") return;
     e.preventDefault();
     entry.open();
   };
   return (
     <>
-      <span role="button" tabIndex={0} aria-label={`${entry.name}: open its entry`} onClick={entry.open} onKeyDown={onKey}
+      <span role="button" tabIndex={0} aria-label={`${entry.name}: open its entry`} onClick={entry.open} onKeyDown={onKeyDown} onKeyUp={onKeyUp}
         className="button-quiet button-quiet--inline">
         {entry.name}
       </span>

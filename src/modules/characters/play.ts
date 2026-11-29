@@ -516,7 +516,7 @@ export function weaponRolls(
   return rolls;
 }
 
-export interface Skill {
+interface SkillRow {
   code: string;
   name: string;
   /** In the pack's own style: "2-in-6", "35%", or the value as the pack gives it. */
@@ -539,17 +539,31 @@ export interface Skill {
    * class-wide line (`skills.note`), never one skill's text.
    */
   text?: string;
-  /**
-   * The class's own skills this everyone's skill stands for (plf-1, ga-4): named in its `fill.best`, at this level, and
-   * comparable, so they have no row of their own. Kept for what reads a character's skills beyond the list (an
-   * activity's skill; `everySkill`) and for their Expertise line in this row's pop-up (pfb-4). Absent when none.
-   */
-  hides?: Skill[];
-  /** The class skill whose chance is the one used (plf-3, plf-12): its name and chance in the class's own style (pfb-1). */
-  fromClass?: { name: string; shown: string };
 }
 
-/** The skills with those the list folds into another's row (`Skill.hides`): what an activity reads of a character. */
+/**
+ * A skill's row: on its own, or an everyone's skill standing for class skills (plf-1, ga-4). `fromClass` comes only
+ * with `hides`: a row that stands for no class skill can't take its chance from one.
+ */
+export type Skill = SkillRow &
+  (
+    | { hides?: undefined; fromClass?: undefined }
+    | {
+        /**
+         * The class's own skills it stands for: named in its `fill.best`, at this level, and comparable, so they have
+         * no row of their own. Kept for what reads a character's skills beyond the list (an activity's skill;
+         * `everySkill`) and for their Expertise line in this row's pop-up (pfb-4).
+         */
+        hides: Skill[];
+        /** The class skill whose chance is the one used (plf-3, plf-12): its name and chance in the class's own style (pfb-1). */
+        fromClass?: { name: string; shown: string };
+      }
+  );
+
+/**
+ * The skills with those the list folds into another's row (`Skill.hides`): what an activity reads of a character. A
+ * class skill two everyone's skills stand for comes twice; its readers key it by code.
+ */
 export const everySkill = (skills: readonly Skill[]): Skill[] => skills.flatMap((s) => [s, ...(s.hides ?? [])]);
 
 export { skillOdds };
@@ -607,19 +621,20 @@ export function skillsOf(
     };
   };
   const everyoneCodes = [...ofEveryone.keys()].filter((c) => codes.includes(c));
-  // The class skills an everyone's skill stands for (plf-1): at this level, and comparable (plf-2).
+  // The class skills an everyone's skill stands for (plf-1): at this level, and comparable (plf-2). Each everyone's
+  // skill reads its own, so two that name the same class skill both carry it.
   const bests = refs.bests ?? {};
-  const keptBy = new Map<string, string>();
-  for (const id of everyoneCodes)
-    for (const c of bests[id]?.classSkills ?? []) if (c.onScale !== null && classOrder.includes(c.code) && !keptBy.has(c.code)) keptBy.set(c.code, id);
+  const standsFor = (id: string): string[] => (bests[id]?.classSkills ?? []).filter((c) => c.onScale !== null && classOrder.includes(c.code)).map((c) => c.code);
+  const folded = new Set(everyoneCodes.flatMap(standsFor));
   const kept = (id: string): Skill => {
     const own = one(id, 'everyone');
-    const hides = classOrder.filter((c) => keptBy.get(c) === id).map((c) => one(c, 'class'));
+    const codesHidden = standsFor(id);
+    const hides = classOrder.filter((c) => codesHidden.includes(c)).map((c) => one(c, 'class'));
     if (hides.length === 0) return own;
     const from = hides.find((h) => h.code === bests[id]?.classCounted);
     return { ...own, gmRolls: own.gmRolls || hides.some((h) => h.gmRolls), hides, ...(from ? { fromClass: { name: from.name, shown: from.shown } } : {}) };
   };
-  return [...everyoneCodes.map(kept), ...classOrder.filter((c) => !keptBy.has(c)).map((c) => one(c, 'class'))];
+  return [...everyoneCodes.map(kept), ...classOrder.filter((c) => !folded.has(c)).map((c) => one(c, 'class'))];
 }
 
 /**

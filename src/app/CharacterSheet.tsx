@@ -158,9 +158,9 @@ import {
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import { SaveTiles, SkillSheet } from "./FigureSheets.tsx";
 import { savesLine, scoresLine, skillsLine } from "../modules/library/rolls.ts";
-import { targetFigure } from "../modules/characters/skillOdds.ts";
+import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
-import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue, rollSaid } from "../ui/AbilityRoll.tsx";
+import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
@@ -1408,11 +1408,7 @@ function SheetView({
           key: `trait:${chip.key}`,
           name: chip.name,
           figure: roll ? "" : traitFigure(chip),
-          said: roll
-            ? [chip.name, rollSaid(roll), chipLabel({ ...chip, name: "" })]
-                .filter(Boolean)
-                .join(", ")
-            : chipLabel(chip),
+          said: chipLabel(chip, roll),
           onOpen: () => setEntry(traitEntryOf(chip.key)),
           ...(roll ? { roll } : {}),
         };
@@ -2066,9 +2062,7 @@ function SheetView({
       key,
       name: p.name,
       figure: p.roll ? "" : figure,
-      said: [p.name, p.roll ? rollSaid(p.roll) : "", figure]
-        .filter(Boolean)
-        .join(", "),
+      said: saidWithRoll(p.name, p.roll, [figure]),
       onOpen: () => setEntry(opened),
       ...(p.roll ? { roll: p.roll } : {}),
     };

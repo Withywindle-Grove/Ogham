@@ -3,8 +3,9 @@ import { runCommand, type CommandResult, type CurrentUser } from '../../core/com
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
+import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
 import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
-import { AbilityRollLine, RollSubLine, rollRowValue, rollSaid } from '../../ui/AbilityRoll.tsx';
+import { AbilityRollLine, RollSubLine, rollRowValue } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots, UsePips } from '../../ui/parts.tsx';
@@ -202,6 +203,11 @@ export function PlayerTraits({
   const traitRow = ({ a, key }: { a: LimitedAbility; key: string }, pinned: boolean) => {
     const left = a.uses - spentOf(a);
     const sub = `${left === 0 ? 'None' : left} of ${a.uses} left${a.refill ? `, back each ${a.refill}` : ''}`;
+    const usesLine = (
+      <>
+        <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
+      </>
+    );
     return (
       <ListRow
         key={key}
@@ -210,17 +216,7 @@ export function PlayerTraits({
         // rings, in ink as P1 draws them (the ink pips), hidden from screen readers, which hear the words. In a block,
         // each pip up to ten and none past (pg28-8).
         // A roll (plf-8): its figure at the end of this second line, pinned or not (finding 4, pfb-2).
-        sub={
-          a.roll ? (
-            <RollSubLine roll={a.roll}>
-              <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
-            </RollSubLine>
-          ) : (
-            <>
-              <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
-            </>
-          )
-        }
+        sub={a.roll ? <RollSubLine roll={a.roll}>{usesLine}</RollSubLine> : usesLine}
         onOpen={() => setOpen(key)}
         action="Use"
         // The stacked button with the pointing hand (dec-13 C6; sb-2, ic-3).
@@ -255,7 +251,7 @@ export function PlayerTraits({
               <ListRow
                 title={<PinnedName>{name}</PinnedName>}
                 {...(row?.roll ? { figure: true, ...rollRowValue(row.roll) } : {})}
-                openLabel={row?.roll ? `${name}, ${rollSaid(row.roll)}, pinned` : `${name}, pinned`}
+                openLabel={saidWithRoll(name, row?.roll, ['pinned'])}
                 {...(row?.onOpen ? { onOpen: row.onOpen } : {})}
               />
             </PinnedBox>

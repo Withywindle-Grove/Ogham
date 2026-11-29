@@ -1,6 +1,6 @@
 // A skill's value in the pack's own style, and its odds both ways (CS-5a; sr-2). Its own file so the Player screen's
 // skills (play.ts) and a skill's breakdown (explain.ts) write a number the same way without importing each other.
-import type { AbilityRoll } from '../library/abilityRoll.ts';
+import { facesOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
 
@@ -76,9 +76,18 @@ export interface ChanceFigure {
  * list's rows are drawn from, so every chance on the sheet reads one way.
  */
 export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {
-  const sides: RollSides = roll.die === '%' ? 100 : 6;
+  const sides: RollSides = facesOf(roll.die);
   const { shown } = skillOdds(roll.target, roll.die, roll.rollMode);
   const target = targetFigure(shown, sides);
   if (target) return { words: target.words, sides, markAt: target.markAt, said: `${target.target.replace(/\+ on$/, ' or more on')} ${target.die}` };
   return { words: shown, sides, markAt: 0, said: shown };
+}
+
+/**
+ * What a row for an ability says to a screen reader (plf-8; pfb-3): its name, then its roll's chance when it has one
+ * ("5 or more on d6"), then the rest of what the row says; the one order for every such row. Where the roll takes the
+ * figure's place, the figure is still heard among the rest.
+ */
+export function saidWithRoll(name: string, roll: AbilityRoll | undefined, rest: readonly string[] = []): string {
+  return [name, roll ? abilityRollFigure(roll).said : '', ...rest].filter(Boolean).join(', ');
 }

@@ -49,4 +49,15 @@ describe('one row for two skills that are one (plf-1 to plf-3)', () => {
     const skills = listOf([{ skills: [listening(1)] }], { EAR: 3, WL: 2 });
     expect(everySkill(skills).map((s) => `${s.code} ${s.shown}`)).toEqual(['listen 3-in-6', 'EAR 3-in-6', 'WL 2-in-6']);
   });
+
+  it('folds one class skill into both everyone’s skills that name it', () => {
+    // Purpose: two everyone's skills naming Keen ear in `fill.best` each say "from Keen ear" and are a GM roll; the
+    // second is not left without them (review nit 3), and Keen ear still has no row.
+    const spotting = { id: 'spot', name: 'Spotting', die: 'd6', default: 1, fill: { best: ['base', { classSkill: 'EAR' }] } };
+    expect(rows(listOf([{ skills: [listening(1), spotting] }], { EAR: 3, WL: 2 }))).toEqual([
+      'Listening 3-in-6 (from Keen ear, 3-in-6) GM',
+      'Spotting 3-in-6 (from Keen ear, 3-in-6) GM',
+      'Work locks 2-in-6',
+    ]);
+  });
 });

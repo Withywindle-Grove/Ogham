@@ -6,7 +6,7 @@
 //
 // Pure, shared by the app and the pack checker (scripts/pack-rolls.mjs). The ruled words live here and only here; a
 // screen gets the parts (the die's name and sides for the glyph, the words), never a string glued to a glyph.
-import type { AbilityRoll } from './abilityRoll.ts';
+import { facesOf, type AbilityRoll } from './abilityRoll.ts';
 
 /** The roll types `rolls` is keyed by today (pf-20; `skill` by tfs-2, 2026-11-19; others later). */
 export const ROLL_TYPES = ['save', 'abilityCheck', 'skill'] as const;
@@ -94,9 +94,9 @@ export const skillsLine = (rulesSets: readonly Record<string, unknown>[]): RollL
  * `equal-or-over` "Roll d6: 5 or higher succeeds.".
  */
 export function abilityRollLine(roll: AbilityRoll): RollLine {
-  const percent = roll.die === '%';
-  const die = percent ? 'd100' : 'd6';
-  return { die, sides: percent ? 100 : 6, words: lineWords(die, String(roll.target), roll.rollMode === 'equal-or-over' ? 'atOrOver' : 'atOrUnder') };
+  const sides = facesOf(roll.die);
+  const die = `d${sides}`;
+  return { die, sides, words: lineWords(die, String(roll.target), roll.rollMode === 'equal-or-over' ? 'atOrOver' : 'atOrUnder') };
 }
 
 /**

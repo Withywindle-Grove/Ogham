@@ -11,7 +11,7 @@
 //
 // Used by scripts/check-pack.mjs (errors) and scripts/pack-format.mjs (notes); tested in
 // scripts/pack-ability-rolls.test.mjs.
-import { abilityRollChance, abilityRollOf, abilityRollProblems } from '../src/modules/library/abilityRoll.ts';
+import { abilityRollChance, abilityRollOf, abilityRollProblems, facesOf } from '../src/modules/library/abilityRoll.ts';
 import { traitNoteWords } from '../src/modules/library/ruleText.ts';
 import { compareChance, onScale, successChance } from '../src/modules/library/skillChance.ts';
 
@@ -42,7 +42,7 @@ function abilitiesOf(file) {
  * "35 %" (not after a sign: "+10 %" is a bonus), "5+ on d6" (or "on a d6"). Only these: "roll", "chance" or "save" alone
  * name none.
  */
-export function chancesNamed(words) {
+function chancesNamed(words) {
   const text = words.replace(/[‐‑–—]/g, '-').replace(/ /g, ' ');
   const found = [];
   for (const m of text.matchAll(/(?<![\d.])(\d+)(?:\s*-\s*|\s+)in(?:\s*-\s*|\s+)(\d+)(?!\.?\d)/gi)) {
@@ -62,8 +62,8 @@ export function chancesNamed(words) {
 
 /** A roll as the checker says it: "2-in-6", "35 %", "5+ on d6". */
 const rollWords = (roll) => {
-  if (roll.rollMode === 'equal-or-over') return `${roll.target}+ on ${roll.die === '%' ? 'd100' : roll.die}`;
-  return roll.die === '%' ? `${roll.target} %` : `${roll.target}-in-6`;
+  if (roll.rollMode === 'equal-or-over') return `${roll.target}+ on d${facesOf(roll.die)}`;
+  return facesOf(roll.die) === 100 ? `${roll.target} %` : `${roll.target}-in-6`;
 };
 
 /** An ability's words: its `note` (plain or in blocks), `notes` and `blurb`. */
@@ -105,7 +105,7 @@ function uncomparedClassSkillNotes(file) {
 }
 
 /** Every ability's roll checked, and the notes: `{ errors, notes }`. Never throws on odd input. */
-export function abilityRollCheck(file) {
+function abilityRollCheck(file) {
   const errors = [];
   const notes = [];
   for (const { where, ability } of abilitiesOf(file)) {

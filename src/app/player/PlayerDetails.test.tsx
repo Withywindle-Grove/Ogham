@@ -29,7 +29,7 @@
 //  17. An entry's name is the quiet link inside its sentence (plf-10; page 53, frame 53-3 B): not the full sheet's
 //      boxed value; it is reached with Tab and opened with Enter or Space as a button is; a name with no entry is
 //      no tap at all.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { literacySentence, type SheetDetails } from "../CharacterSheet.tsx";
@@ -402,6 +402,33 @@ describe("Details as frame P3 draws it (pib-3)", () => {
       (l) => l.textContent === "Alignment Lawful",
     )!;
     expect(alignment.querySelector("button, [role='button'], [tabindex]")).toBeNull();
+  });
+
+  // Purpose: as a native button, a held Enter opens the entry once, not again on each repeat, and Space opens it on
+  // its release, not its press (review nit 4).
+  it("opens an entry’s name once for a held Enter, and on Space’s release (plf-10)", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    render(
+      <PlayerDetails
+        part={{
+          ...p3,
+          who: [{ key: "kindred", label: "Kindred", value: "Hornkin", entry: entry("Hornkin", "Hill-folk who settle a quarrel head first.", open) }],
+        }}
+      />,
+    );
+    await openIt(user);
+    const name = screen.getByRole("button", { name: "Hornkin: open its entry" });
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.keyDown(name, { key: "Enter", repeat: true });
+    fireEvent.keyDown(name, { key: "Enter", repeat: true });
+    fireEvent.keyUp(name, { key: "Enter" });
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(name, { key: " " });
+    fireEvent.keyDown(name, { key: " ", repeat: true });
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.keyUp(name, { key: " " });
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("draws no Details part with nothing at all; the Kindred line alone keeps it", async () => {

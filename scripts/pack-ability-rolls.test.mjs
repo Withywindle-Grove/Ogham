@@ -5,8 +5,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { abilityRollCheck } from './pack-ability-rolls.mjs';
+import { abilityRollErrors, abilityRollNotes } from './pack-ability-rolls.mjs';
 import { formatNotes } from './pack-format.mjs';
+
+/** The check as its two callers read it: the errors (check-pack.mjs) and the notes (pack-format.mjs). */
+const abilityRollCheck = (file) => ({ errors: abilityRollErrors(file), notes: abilityRollNotes(file) });
 
 const FIXTURE = 'scripts/fixtures/ability-rolls.fixture.json';
 /** The clean fixture pack, a fresh copy each time, for a test to change. */

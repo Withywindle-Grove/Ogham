@@ -188,10 +188,11 @@ function abilitiesOn(list: unknown, choices: Choices): unknown {
 /**
  * Every class's, kindred's and trait-list entry's `abilities` without those whose `option` names a choice not in
  * force (plf-11, ticket #254): the one rule every list of abilities reads (the full sheet's Abilities and Traits, the
- * Player tab's rows and pinned list, a trait-list entry's powers, creation's lists, an entry's pop-up, the rules
- * browser), applied once when the campaign's entries are read. A kept ability keeps its `option` (tc-1 groups it under
- * "From options"). Nothing stored changes: a hidden ability's pin and uses spent stay as stored, and it is back, as it
- * was, when the choice is in force again. The same entry back when nothing goes. Pure.
+ * Player tab's rows and pinned list, a trait-list entry's powers, creation's lists, an entry's pop-up), applied once
+ * when the campaign's entries are read. The rules browser and the GM reference read the pack's entries, not these, so
+ * they keep the book (X3). A kept ability keeps its `option` (tc-1 groups it under "From options"). Nothing stored
+ * changes: a hidden ability's pin and uses spent stay as stored, and it is back, as it was, when the choice is in force
+ * again. The same entry back when nothing goes. Pure.
  */
 export function withAbilitiesInPlay<T extends { kind: string; data: Record<string, unknown> }>(entries: readonly T[], choices: Choices): T[] {
   return entries.map((entry) => {
@@ -199,9 +200,9 @@ export function withAbilitiesInPlay<T extends { kind: string; data: Record<strin
       const abilities = abilitiesOn(entry.data.abilities, choices);
       return abilities === entry.data.abilities ? entry : { ...entry, data: { ...entry.data, abilities } };
     }
-    if (entry.kind !== 'traitList' || !Array.isArray(entry.data.entries)) return entry;
-    const listed = entry.data.entries as unknown[];
-    const each = listed.map((e) => {
+    const listed: unknown = entry.data.entries;
+    if (entry.kind !== 'traitList' || !Array.isArray(listed)) return entry;
+    const each = listed.map((e: unknown) => {
       if (!isRecord(e)) return e;
       const abilities = abilitiesOn(e.abilities, choices);
       return abilities === e.abilities ? e : { ...e, abilities };

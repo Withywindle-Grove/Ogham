@@ -20,16 +20,13 @@ export function rollRowValue(roll: AbilityRoll): { value: string; valueLead: Rea
   return { value: figure.words, valueLead: <DieGlyph die={figure.sides} size={16} />, valueMarkAt: figure.markAt };
 }
 
-/** What a row's spoken name carries after the ability's name: "2-in-6", "35%", "5 or more on d6" (plf-8). */
-export const rollSaid = (roll: AbilityRoll): string => abilityRollFigure(roll).said;
-
 /**
  * The figure alone, where a row's own place doesn't hold it: at the end of a Pinned block's second line, and of the
- * plain row with Use (finding 4, pfb-2), and in the Roll line. Heard as `rollSaid` ("5 or more on d6").
+ * plain row with Use (finding 4, pfb-2), and in the Roll line. Heard as the figure's `said` ("5 or more on d6").
  */
 export function RollFigure({ roll }: { roll: AbilityRoll }) {
   const { value, valueLead, valueMarkAt } = rollRowValue(roll);
-  return <RowValue figure value={value} lead={valueLead} markAt={valueMarkAt} said={rollSaid(roll)} />;
+  return <RowValue figure value={value} lead={valueLead} markAt={valueMarkAt} said={abilityRollFigure(roll).said} />;
 }
 
 /**
