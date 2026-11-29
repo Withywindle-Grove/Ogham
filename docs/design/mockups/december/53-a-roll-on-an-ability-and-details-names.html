@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>December: page 53, a roll on an ability, and the names in Details (drawn 2026-11-29 for the player feedback sitting; approved 2026-11-29)</title>
+<link rel="stylesheet" href="../creation/final/final.css">
+<link rel="stylesheet" href="december.css">
+<link rel="stylesheet" href="../shared/book.css">
+<style>
+  /* This page's own rules. Every value is a token from docs/06: spacing 4/8/12/16/24/32, type 14/16/20/24, the tap 44,
+     corners 4 and 20. The parts are the built ones: the Pinned row and block (page 28), the Sheet row (players/05), the
+     entry pop-up, the skill's die glyph and figure, the Details lines (frame P3). The only new things are the figure on
+     an ability's row, the "Roll" line in its pop-up, and the look of a name in Details. */
+  body { padding:var(--space-4); }
+  .fr53 { margin:0 0 var(--space-5); }
+  .fr53 > .cap { max-width:1100px; font-size:16px; color:var(--ink); }
+  .note { max-width:1100px; }
+  .pane { background:var(--page); color:var(--ink); padding:var(--space-4); border-radius:4px; display:flex; flex-wrap:wrap; gap:var(--space-5); align-items:flex-start; font-family:"T Bitter", Georgia, serif; font-size:16px; line-height:1.5; }
+  .lbl { font-family:"Atkinson Hyperlegible", Arial, sans-serif; font-size:14px; color:var(--muted); margin:0 0 var(--space-2); }
+  .lbl b { color:var(--ink); }
+  table.sc { border-collapse:collapse; font-size:14px; margin:var(--space-2) 0 var(--space-4); max-width:1100px; background:#fff; color:#191714; }
+  table.sc td, table.sc th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  ol.crit { font-size:16px; max-width:1100px; padding-left:var(--space-5); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  .doc { background:#fff; color:#191714; padding:var(--space-4); border-radius:4px; max-width:1140px; }
+  .doc .note, .doc .cap { color:#5E574C; }
+
+  /* the heading of a list on the Player tab */
+  .hd { font-family:"T Alegreya Sans SC", sans-serif; font-weight:700; font-size:14px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 var(--space-2); }
+  /* Pinned row and block (page 28): a box around one List row */
+  .pin { display:flex; align-items:center; gap:var(--space-2); min-height:52px; box-sizing:border-box; padding:var(--space-2) var(--space-3); border:1px solid var(--control); border-radius:4px; background:var(--sheet); margin-bottom:var(--space-2); }
+  .pin.block { border-left:4px solid var(--ink); flex-wrap:wrap; }
+  .pin .nm { flex:1; min-width:0; font-weight:700; font-size:20px; line-height:1.3; overflow-wrap:anywhere; }
+  .pin .sub { flex-basis:100%; font-size:14px; color:var(--muted); display:flex; align-items:center; gap:var(--space-2); }
+  .pin .sub .fig { color:var(--ink); }
+  .pips { display:inline-flex; gap:var(--space-1); }
+  .pips i { width:12px; height:12px; border-radius:50%; border:1.5px solid var(--accent); background:var(--accent); box-sizing:border-box; }
+  .pips i.sp { background:none; border-color:var(--muted); }
+  /* the figure: the skill row's own (the die glyph, then the chance); it never wraps */
+  .fig { flex:none; display:inline-flex; align-items:center; gap:var(--space-1); font-weight:700; font-size:20px; white-space:nowrap; }
+  .fig svg * { stroke:currentColor; }
+  .chev { flex:none; color:var(--muted); display:inline-flex; }
+  /* Sheet row (the full sheet's Abilities and Traits; the Skills list): a dotted rule under each */
+  .srow { display:flex; align-items:center; gap:var(--space-2); min-height:44px; padding:var(--space-1) 0; border-bottom:1px dotted var(--rule); }
+  .srow .nm { flex:1; min-width:0; font-weight:700; overflow-wrap:anywhere; }
+  .srow .wf { flex:none; font-size:16px; color:var(--muted); white-space:nowrap; }
+  /* the entry pop-up */
+  .pop { width:440px; max-width:100%; box-sizing:border-box; background:var(--popup); border:1px solid var(--rule); border-radius:20px; padding:var(--space-4); box-shadow:0 4px 16px rgb(0 0 0 / 25%); }
+  .pop .ph { display:flex; align-items:flex-start; gap:var(--space-2); }
+  .pop h3 { flex:1; min-width:0; margin:0; font-family:"T Bitter", Georgia, serif; font-weight:900; font-size:20px; line-height:1.3; text-transform:uppercase; color:var(--book-label); overflow-wrap:anywhere; }
+  .sq { flex:none; width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px; color:var(--ink); }
+  .sq.on { background:var(--wash); }
+  .pop p { margin:var(--space-2) 0; }
+  .ln { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; margin:var(--space-2) 0; }
+  .ln .lb { color:var(--book-label); }
+  .ln .fig { font-size:20px; }
+  .ln small { font-size:14px; color:var(--muted); }
+  .prow { min-height:44px; display:flex; align-items:center; border-top:1px solid var(--rule); font-size:20px; }
+  .src { font-size:14px; color:var(--muted); border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:var(--space-2) 0; margin:0; }
+  .foot { display:flex; justify-content:flex-end; margin-top:var(--space-3); }
+  .btnp { display:inline-flex; align-items:center; min-height:44px; padding:0 var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); font-weight:700; font-size:20px; box-shadow:0 1px 2px rgb(0 0 0 / 20%); }
+  /* Details (frame P3): the accent rule at the lines' start; a line is the label, the name, then the entry's short line */
+  .det { border-left:3px solid var(--accent); padding-left:var(--space-3); }
+  .det p { margin:0 0 var(--space-1); min-height:44px; align-content:center; }
+  .det .lb { color:var(--book-label); margin-right:var(--space-1); }
+  /* the name as a tap: 44 px high in every look (the line's own height); the look alone differs */
+  .nmA { text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:3px; color:var(--ink); display:inline; padding:var(--space-3) 0; }
+  .nmB { text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:3px; color:var(--accent); display:inline; padding:var(--space-3) 0; }
+  .nmC { text-decoration:underline dotted; text-decoration-thickness:1.5px; text-underline-offset:3px; color:var(--ink); display:inline; padding:var(--space-3) 0; }
+  .nmD { display:inline-flex; align-items:center; min-height:44px; box-sizing:border-box; padding:var(--space-1) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); max-width:100%; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<div class="doc">
+<p style="margin:0 0 1rem;padding:.75rem 1rem;border:1px solid currentColor"><strong>Drawn 2026-11-29 for the player feedback sitting. Approved by Francis 2026-11-29: 53-1 and 53-2 with findings 1 and 4 (finding 4 redrawn here); 53-3, look B, on the Player tab only.</strong> Two visible pieces from Francis's feedback of 29 Nov on the live Player screen: an ability or trait that offers a roll shows it (plf-4 to plf-9), and the names in Details may be underlined (plf-10). Ruling file: <code>docs/design/rulings/player-feedback-2026-11-29.md</code>. Every name on this page is invented.</p>
+<div id="out"></div>
+</div>
+<script src="../creation/final/final.js"></script>
+<script>
+(() => {
+const S = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const chev = `<span class="chev">${svg(`<path d="M9 5l7 7-7 7" ${S}/>`, 20)}</span>`;
+const star = (w = 16) => svg('<path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="currentColor"/>', w);
+const cross = svg(`<path d="M5 5l14 14M19 5L5 19" ${S}/>`, 24);
+const fig = (words, n = 6, said = words) => `<span class="fig" aria-label="${said}"><span role="img" aria-label="Die">${die(n, 20)}</span>${words}</span>`;
+const both = (inner) => `<div class="wall"><div class="light pane">${inner}</div><div class="dark pane">${inner}</div></div>`;
+const frame = (id, cap, inner) => `<div class="fr53" data-f="${id}"><p class="cap">${cap}</p>${both(inner)}</div>`;
+const col = (label, html, w) => `<div style="width:${w}px"><p class="lbl">${label}</p>${html}</div>`;
+
+// ---- 53-1: the row ----
+const pinRow = (name, figure) => `<div class="pin" role="button"><span role="img" aria-label="pinned">${star()}</span><span class="nm">${name}</span>${figure}${chev}</div>`;
+const pinBlock = (name, figure) => `<div class="pin block"><span role="img" aria-label="pinned">${star()}</span><span class="nm" role="button">${name}</span><span class="btnp" role="button" style="font-size:16px">Use</span><span class="sub"><span class="pips" role="img" aria-label="2 of 3 left"><i></i><i></i><i class="sp"></i></span><span style="flex:1">2 of 3 left, back each day</span>${figure}</span></div>`;
+const sheetRow = (name, right) => `<div class="srow" role="button"><span class="nm">${name}</span>${right}${chev}</div>`;
+const LONG = 'Sense of the deep and drowned stonework of the elder weirs';
+const pinned = (w) => `<p class="hd">Abilities and traits</p>${pinRow('Water sense', fig('2-in-6'))}${pinRow('Marsh sight', '')}${pinBlock('Lantern oath', fig('35 %', 100))}${pinRow(LONG, fig('5+ on d6', 6, '5 or more on d6'))}`;
+const full = `<p class="hd">Abilities</p>${sheetRow('Water sense', fig('2-in-6'))}${sheetRow('Marsh sight', '')}${sheetRow('Lantern oath', fig('35 %', 100))}${sheetRow('Ward of light', '<span class="wf">at level 3</span>')}`;
+const k1 = frame('53-1', `<b>53-1. An ability's row with a roll.</b> The figure is the skill row's own: the die glyph, then the chance, at the right, before the chevron. It never wraps; the name wraps instead. An ability with no roll keeps its row as built (“Marsh sight”). A pinned <b>block</b> (an ability with uses) carries the figure at the end of its second line, after the uses (finding 4, picked). On the full sheet's Abilities and Traits rows the figure takes the place where “at level 3” sits; an ability not yet gained shows “at level 3” and no figure. Three ways a chance reads: “2-in-6”, “35 %”, “5+ on d6”, as skills read today.`,
+  `${col('<b>Player tab</b>, the pinned list, a tablet’s column.', pinned(), 420)}${col('<b>The same at 375 px</b>, a long name.', pinned(), 343)}${col('<b>Full sheet</b>, the Abilities rows.', full, 343)}`);
+
+// ---- 53-2: the pop-up ----
+const pop = (name, text, roll, from, source, w) => `<div class="pop" role="dialog" aria-label="${name}" style="width:${w}px"><div class="ph"><h3>${name}</h3><span class="sq on" role="button" aria-pressed="true" aria-label="Unpin">${star(24)}</span><span class="sq" role="button" aria-label="Close">${cross}</span></div><p>${text}</p>${roll}<div class="ln"><span class="lb">From</span><span>${from}</span></div><div class="prow" role="button">Move up</div><p class="src">${source}</p><div class="foot"><span class="btnp" role="button">Got it</span></div></div>`;
+const rollLine = (figure, how) => `<div class="ln"><span class="lb">Roll</span>${figure}<small>${how}</small></div>`;
+const k2 = frame('53-2', `<b>53-2. The ability's pop-up with a roll.</b> One new labelled line, <b>Roll</b>, between the ability's words and “From”: the same figure as the row, then how to read the die in the words the Skills list already uses. The ability's own words stay whole, as the pack writes them. With no roll the pop-up is as built (no line, no gap). Nothing here rolls a die: the line is to read.`,
+  `${col('<b>A d6 chance.</b>', pop('Water sense', 'Marsh-born hear water moving behind a wall when they stop and listen.', rollLine(fig('2-in-6'), 'Roll d6: 2 or lower succeeds.'), 'Your kindred, Marsh-born', 'From your setting’s rules: Fen Rules, p. 22, Marsh-born.', 440), 440)}${col('<b>A percent chance at 375 px</b>, a long name.', pop(LONG, 'A Lantern Warden reads old weir-marks.', rollLine(fig('35 %', 100), 'Roll d100: 35 or lower succeeds.'), 'Your class, Lantern Warden', 'From your setting’s rules: Fen Rules, p. 41.', 343), 343)}${col('<b>Equal or over.</b>', pop('Bog footing', 'Keeps their feet on wet ground.', rollLine(fig('5+ on d6', 6, '5 or more on d6'), 'Roll d6: 5 or higher succeeds.'), 'Your kindred, Marsh-born', 'From your setting’s rules: Fen Rules, p. 22, Marsh-born.', 343), 343)}`);
+
+// ---- 53-3: Details ----
+const det = (c, longName) => `<p class="hd">Details</p><div class="det"><p><span class="lb">Kindred</span><span class="${c}" role="button">${longName || 'Marsh-born'}</span>. Small, sure-footed folk of the fens.</p><p><span class="lb">Class</span><span class="${c}" role="button">Lantern Warden</span>. Keeper of lights: wards, oaths and a steady hand.</p><p><span class="lb">Alignment</span><span class="${c}" role="button">Neutral</span>. Holds to no banner.</p><p><span class="lb">Backstory</span>Left the weir at fifteen with a borrowed lamp.</p></div>`;
+const k3 = frame('53-3', `<b>53-3. The names in Details: four looks, Francis picked B (2026-11-29, plf-10), on the Player tab only.</b> A name opens its entry. <b>A</b>: a solid underline in the ink colour. <b>B</b>: a solid underline in the accent, the quiet link's look. <b>C</b>: the dotted underline of a heading you tap to open (fl-5). <b>D</b>: the box, as built (27 Nov). In A, B and C the tap is the name's own line, 44 px high; nothing else on the line is a tap. The last column is look B at 375 px with a long name.`,
+  `${col('<b>A.</b> Solid underline, ink. The designer’s lean.', det('nmA'), 343)}${col('<b>B.</b> Solid underline, accent. <b>Picked.</b>', det('nmB'), 343)}${col('<b>C.</b> Dotted underline.', det('nmC'), 343)}${col('<b>D.</b> The box, as built.', det('nmD'), 343)}${col('<b>B at 375 px</b>, a long name.', det('nmB', 'Marsh-born of the Seven Drowned Lanterns below the Old Water Gate'), 311)}`);
+
+document.getElementById('out').innerHTML = `
+  <h1>53-1. The row</h1>
+  ${k1}
+  <h1>53-2. The pop-up</h1>
+  ${k2}
+  <h1>53-3. The names in Details</h1>
+  ${k3}
+
+  <h1>The ⚑ for Francis</h1>
+  <table class="sc">
+    <tr><th>⚑</th><th>Frame</th><th>The question</th><th>Options and the designer's lean</th><th>Ruled</th></tr>
+    <tr><td>F1</td><td>53-1, 53-2</td><td>Approve the figure on the row and the Roll line in the pop-up?</td><td>Approve; approve with findings (by number, below); or redraw. <b>Lean: approve with finding 1.</b></td><td><b>Approved with findings 1 and 4</b> (plf-7, plf-8, plf-9)</td></tr>
+    <tr><td>F2</td><td>53-3</td><td>Which look for a name in Details?</td><td>A, B, C or D. <b>Lean A</b>: the label beside it is already in the accent, so an accent name (B) reads as one run with its label; the dotted line (C) is ruled for headings; A reads as a link inside a sentence, which fl-1 allows.</td><td><b>B</b>, on the Player tab only (plf-10). The designer leaned A</td></tr>
+  </table>
+
+  <h1>Critique</h1>
+  <p class="note"><code>impeccable critique</code> on this page (the condensed port in this session: its ten heuristics scored 0 to 4; no detector or script ran). Francis picks findings by number.</p>
+  <table class="sc">
+    <tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+    <tr><td>Visibility of system status</td><td>3</td><td>The chance is on the row, with no tap. A chance that grows by level is not shown (ruled: text only for now).</td></tr>
+    <tr><td>Match to the user's language</td><td>4</td><td>“2-in-6” and “Roll d6: 2 or lower succeeds.” are the Skills list's own words.</td></tr>
+    <tr><td>User control and freedom</td><td>4</td><td>Nothing new to undo; the line is to read.</td></tr>
+    <tr><td>Consistency</td><td>3</td><td>The figure is the skill row's. The pop-up's line is labelled “Roll”; a skill's sheet has no such label (finding 2). Details: an underlined name adds a third tap look beside the box and the row (finding 3).</td></tr>
+    <tr><td>Error prevention</td><td>3</td><td>The figure and the ability's words can disagree if the pack is wrong (finding 1).</td></tr>
+    <tr><td>Recognition over recall</td><td>4</td><td>The player no longer opens the ability to find its chance.</td></tr>
+    <tr><td>Flexibility and efficiency</td><td>3</td><td>No tap to roll; the table rolls real dice (as skills).</td></tr>
+    <tr><td>Minimalist design</td><td>3</td><td>A pinned block with a figure, Use and pips is the fullest row on the tab (finding 4).</td></tr>
+    <tr><td>Error recovery</td><td>3</td><td>Nothing can fail on this screen.</td></tr>
+    <tr><td>Help and documentation</td><td>4</td><td>The Roll line says how to read the die.</td></tr>
+    <tr><th>Total</th><th>34 of 40</th><th></th></tr>
+  </table>
+  <ol class="crit">
+    <li><b>The figure and the words can disagree.</b> The pack writes the chance twice: in the ability's words and in the new field. Fix: the pack checker notes an ability whose words name one chance and whose field gives another. A note; it never fails a pack. (<code>harden</code>) <b>Picked, 2026-11-29 (plf-7).</b></li>
+    <li><b>“Roll” as a label is new.</b> A skill's sheet shows its chance in its head, with no label. An ability's head holds the pin star and ✕, so the chance sits on a labelled line. Kept as drawn; noted. (<code>layout</code>)</li>
+    <li><b>53-3 A, B and C are a third tap look in the Player tab.</b> The box (values), the row with a chevron, and now an underlined name. An underlined name is the look fl-1 keeps for “a link inside a sentence”, and a Details line is a sentence. Kept; noted. (<code>quieter</code>)</li>
+    <li><b>The pinned block gets crowded at 375 px.</b> The star, a long name, the figure and Use on one line. Fix: on a block, the figure goes on the block's second line, after the uses (“2 of 3 left, back each day · 35 %”), when the name wraps past two lines. Simpler: on a block the figure always sits at the end of the second line. (<code>layout</code>) <b>Picked, 2026-11-29 (plf-8): the simpler form, redrawn in 53-1.</b></li>
+    <li><b>The underline under a name that wraps</b> runs under each line of it. Normal for a link; noted. (<code>typeset</code>)</li>
+  </ol>
+
+  <h1>Self-review</h1>
+  <p class="note"><b>Checked.</b> Targets: a pinned row 52 px, a sheet row 44, the pop-up's star, ✕, Move up and Got it 44; a name in Details is its line, 44 px high, and the lines sit apart by their own height. Widths: a tablet's column 420, the pop-up 440, and each at 375 px (343 inside the margins). Messy data: a 57-character ability name on the row and in the pop-up's head; a 64-character kindred name in Details; “35 %” and “5+ on d6” beside “2-in-6”. One accent button per screen: none added. Colour never alone: the underline is a shape; the figure has its glyph and words. States: with a roll, without a roll, an ability with uses, an ability not yet gained. Empty, loading, error and offline do not change: the row reads what the sheet already holds.</p>
+  <p class="note"><b>Not checked, honestly.</b> No built screen: the frames are drawn from main's code and from Francis's pictures of the live app, not photographed. Contrast is not measured again: every colour is a token already measured in 06 (the ink and the accent on the page and on the sheet). Larger text is not drawn (06's rule). The Sheet row's built figure is Garamond 24 by 06; the live Skills list draws it in the book's bold, as here; the builder follows the built skill row. A trait list entry's ability is drawn by the same row; it is not drawn apart.</p>
+`;
+})();
+</script>
+</body>
+</html>
