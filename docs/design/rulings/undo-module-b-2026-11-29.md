@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (architecture pass 1, candidate 1: sitting B of the Undo module)
-absorbed-into: none yet
+absorbed-into: docs/specs/undo-module.md (Implementation Decisions, Further Notes)
 supersedes: nothing. ub-3 to ub-5 settle the three ⚑ left open in `docs/specs/undo-module.md` (Further Notes); sitting A's rulings (arch1-1 to arch1-4, `arch-pass-1-2026-11-28.md`) stand
 ---
 

@@ -1,5 +1,5 @@
 ---
-status: approved at sitting B, 29 Nov 2026; tickets #236, #237, #238 (parent #234); rulings ub-1 to ub-5
+status: built and merged 29 Nov 2026 (PR #241 into `main`, cafa1db); approved at sitting B, 29 Nov 2026; tickets #236, #237, #238 (parent #234); rulings ub-1 to ub-5
 loop: architecture pass 1, candidate 1
 rulings: docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-1 to arch1-4; arch1-8 and arch1-10 only for how candidate 3 later takes over the module's answer); docs/design/rulings/undo-module-b-2026-11-29.md (ub-1 to ub-5)
 intents: docs/intents/2026-11-28-arch-undo-module.md
