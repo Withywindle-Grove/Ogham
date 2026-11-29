@@ -1,6 +1,8 @@
 // A reorderable list with no drag handles (ruled 2026-10-25, replacing the handle on the right): hold a row about
 // half a second to lift it, then drag; the row follows the finger and the others make room. A quick tap still
-// reaches what's in the row, and moving before the hold lets the page scroll. Each row also has an invisible
+// reaches what's in the row, and moving before the hold lets the page scroll. A mouse never scrolls by dragging, so a
+// mouse drag lifts the row at once, with no hold (Francis, 29 Nov 2026: click and drag did nothing in Chrome on a PC);
+// touch and pen keep the hold. Each row also has an invisible
 // adjustable control (role "slider") that screen readers move with their own up and down gestures (VoiceOver:
 // swipe up or down) and keyboards with the arrow keys. Used by Arrange this screen, the Setting rules order and
 // the character fields.
@@ -57,7 +59,8 @@ export function SortableList<T extends { key: string; label: string }>({
   const [dragging, setDragging] = useState<{ from: number; over: number; by: number; height: number; tops: number[]; heights: number[]; gap: number } | null>(null);
   const start = useRef<{ y: number; middles: number[]; heights: number[] } | null>(null);
   // A hold in progress: where it began and its timer; and whether the last pointer-up ended a drag (its click is eaten).
-  const holding = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; index: number } | null>(null);
+  // A mouse's hold also keeps its row and pointer, to lift the row as soon as the mouse moves.
+  const holding = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; index: number; mouse: boolean; target: Element; pointerId: number } | null>(null);
   const dragged = useRef(false);
   // Once a row is lifted, a finger's movement drags it instead of scrolling the page (touch screens).
   const lifted = dragging !== null;
@@ -100,14 +103,15 @@ export function SortableList<T extends { key: string; label: string }>({
     if (to >= 0 && to < items.length) onMove(index, to);
   }
 
-  function lift(target: Element, pointerId: number, index: number, y: number) {
+  /** Lifts the row pressed at `y`; `by` is how far the pointer has already moved (a mouse lifts it while moving). */
+  function lift(target: Element, pointerId: number, index: number, y: number, by = 0) {
     (target as HTMLElement).setPointerCapture?.(pointerId);
     const rects = rowsNow();
     start.current = { y, middles: rects.map((r) => r.top + r.height / 2), heights: rects.map((r) => r.height) };
     // The landing box's places, from the list's own top, and the gap between rows (the landing variant).
     const top = list.current?.getBoundingClientRect().top ?? 0;
     const gap = rects.length > 1 ? Math.max(0, rects[1]!.top - rects[0]!.bottom) : 0;
-    setDragging({ from: index, over: index, by: 0, height: rects[index]?.height ?? 0, tops: rects.map((r) => r.top - top), heights: rects.map((r) => r.height), gap });
+    setDragging({ from: index, over: landing(index, by), by, height: rects[index]?.height ?? 0, tops: rects.map((r) => r.top - top), heights: rects.map((r) => r.height), gap });
   }
 
   function down(event: PointerEvent, index: number) {
@@ -119,7 +123,15 @@ export function SortableList<T extends { key: string; label: string }>({
     const { pointerId, clientX, clientY } = event;
     dragged.current = false;
     if (holding.current) clearTimeout(holding.current.timer);
-    holding.current = { x: clientX, y: clientY, index, timer: setTimeout(() => (blocked ? onBlocked?.() : lift(target, pointerId, index, clientY)), HOLD) };
+    holding.current = {
+      x: clientX,
+      y: clientY,
+      index,
+      mouse: event.pointerType === 'mouse',
+      target,
+      pointerId,
+      timer: setTimeout(() => (blocked ? onBlocked?.() : lift(target, pointerId, index, clientY)), HOLD),
+    };
   }
 
   function cancelHold() {
@@ -129,9 +141,15 @@ export function SortableList<T extends { key: string; label: string }>({
 
   function move(event: PointerEvent) {
     if (!dragging || !start.current) {
-      // Moving before the hold is up is a scroll, not a drag.
+      // A finger moving before the hold is up is a scroll, not a drag; a mouse moving is a drag at once (it never
+      // scrolls the page), or, while moves can't happen, says why as a hold does.
       const hold = holding.current;
-      if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > WANDER) cancelHold();
+      if (!hold || Math.hypot(event.clientX - hold.x, event.clientY - hold.y) <= WANDER) return;
+      cancelHold();
+      if (hold.mouse) {
+        if (blocked) onBlocked?.();
+        else lift(hold.target, hold.pointerId, hold.index, hold.y, event.clientY - hold.y);
+      }
       return;
     }
     const by = event.clientY - start.current.y;

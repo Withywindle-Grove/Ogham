@@ -160,7 +160,7 @@ describe('the landing box variant', () => {
 describe('reordering with a mouse', () => {
   // Purpose: a mouse pressed on a row and moved past the wander distance lifts the row at once, with no hold, and the
   // drop moves it; a finger making the same movement without the hold still scrolls instead.
-  it.fails('a mouse drags a row at once, with no hold; a finger moving before the hold still does not', () => {
+  it('a mouse drags a row at once, with no hold; a finger moving before the hold still does not', () => {
     const onMove = vi.fn();
     render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
     const items = laidOut();
@@ -180,7 +180,7 @@ describe('reordering with a mouse', () => {
   });
 
   // Purpose: while moves are blocked, a mouse drag says why at once (as a hold does), and moves nothing.
-  it.fails('a mouse drag while moves are blocked says why, and moves nothing', () => {
+  it('a mouse drag while moves are blocked says why, and moves nothing', () => {
     const onMove = vi.fn();
     const onBlocked = vi.fn();
     render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} blocked onBlocked={onBlocked} render={(row) => <span>{row.label}</span>} />);

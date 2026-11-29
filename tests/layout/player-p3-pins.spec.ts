@@ -105,7 +105,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose 9 (Francis, 29 Nov 2026, row fix-player-feedback item 8): a mouse pressed on a pinned one and dragged
       // at once, with no hold, lifts it, shows the landing box and moves it where it is dropped.
-      it.fails(`9. a mouse drags a pinned one at once, with no hold (${size.name}, ${scheme})`, async ({ page }) => {
+      it(`9. a mouse drags a pinned one at once, with no hold (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page);
         const first = list(page).locator('.pinned-box').first();

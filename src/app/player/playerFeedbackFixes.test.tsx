@@ -76,7 +76,7 @@ function withThreeAttackFields(): Pack {
 
 describe("Francis's Player screen feedback, 29 Nov 2026 (items 2 and 4)", () => {
   // Purpose 2a.
-  it.fails('puts none of a layout’s attack fields in the Player tab’s Details', async () => {
+  it('puts none of a layout’s attack fields in the Player tab’s Details', async () => {
     const { user } = await brannoch(withThreeAttackFields(), (actor) => {
       actor.fields = { ...(actor.fields as Record<string, unknown>), thac0: 19, attackBonus: 0 };
     });
@@ -90,7 +90,7 @@ describe("Francis's Player screen feedback, 29 Nov 2026 (items 2 and 4)", () => 
   });
 
   // Purpose 2b.
-  it.fails('leaves them out of the full sheet’s Details and backstory too', async () => {
+  it('leaves them out of the full sheet’s Details and backstory too', async () => {
     const { user } = await brannoch(withThreeAttackFields(), (actor) => {
       actor.fields = { ...(actor.fields as Record<string, unknown>), thac0: 19, attackBonus: 0 };
     });
@@ -100,7 +100,7 @@ describe("Francis's Player screen feedback, 29 Nov 2026 (items 2 and 4)", () => 
   });
 
   // Purpose 4a.
-  it.fails('shows "+0" under a score whose row holds only plain figures and words, and says it', async () => {
+  it('shows "+0" under a score whose row holds only plain figures and words, and says it', async () => {
     const pack = freshPack();
     // Wit's row (10: one more language, "Reads") read as a plain figure and words, as a book prints them: no modifier.
     pack.rulesSets![0]!.abilityModifierColumns = { extraLanguages: 'value' };
@@ -113,7 +113,7 @@ describe("Francis's Player screen feedback, 29 Nov 2026 (items 2 and 4)", () => 
   });
 
   // Purpose 4b.
-  it.fails('shows "+0" under a score the modifier table has no row for, on the Player tab and the full sheet’s page', async () => {
+  it('shows "+0" under a score the modifier table has no row for, on the Player tab and the full sheet’s page', async () => {
     const pack = freshPack();
     const table = pack.rulesSets![0]!.abilityModifiers as Record<string, unknown>;
     delete table.CHARM;
