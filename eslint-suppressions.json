@@ -221,9 +221,6 @@
     }
   },
   "src/app/RequestCard.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 7
-    },
     "tome/max-lines": {
       "count": 1
     }
@@ -301,9 +298,6 @@
     }
   },
   "src/app/TownActions.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "tome/max-lines": {
       "count": 1
     }
