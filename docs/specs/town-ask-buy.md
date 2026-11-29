@@ -47,7 +47,7 @@ The map's failed line reads "The map's picture couldn't load."
 
 **The GM answers**
 8. As the GM, I want each ask that reaches me as a card in Waiting for you headed "Wren asks for: a coil of rope", so that I see who wants what (TW8g).
-9. As the GM, I want the card's next line to give the place by its numbered name ("At 3 The Reed Market.") and then the thing's chance as the stock table writes it (the die's glyph and "4-in-6", or "Always"), so that I can roll at the table if I wish.
+9. As the GM, I want the card's next line to give the place by its numbered name ("At 3. The Reed Market.") and then the thing's chance as the stock table writes it (the die's glyph and "4-in-6", or "Always"), so that I can roll at the table if I wish.
 10. As the GM, I want a thing with no chance to show its place only, so that the card never shows an empty chance.
 11. As the GM, I want "Stocked?" and its toggle at the card's right, the toggle last, resting on "?", so that I answer with the control the stock table uses (ap-14, tn-4).
 12. As the GM, I want a flip to the right to answer "In stock" at the pack's price, at once, so that one tap answers the player.
@@ -133,7 +133,7 @@ A and B go one after the other (same module), C after B (same card file). D runs
 - "Spend <amount>" shows only when the price reads as the setting's coins (`readCost`) and the amount is more than 0; otherwise the toast says the cost and offers no Spend (#108 ⚑ 2).
 - "Spend <amount>" opens the purse's Spend sheet (`PurseSheet` in its spend form, PK10b) with the amount and "What for" filled with the thing's name as the toast says it (#108 ⚑ 3). It opens over the Scene, where the player is (sb5-5).
 - The toast's Undo is the buyer's own `request.undoBuy` (bu-1), as built: it takes the bought line back out while untouched, refused in plain words after (bu-2a, bu-2b). A spend made from the toast is a line of its own, undone on its own.
-- The player's answer card is built as TW4a step 3 draws it (sb5-7): "For you", "In stock: <thing>", the price and the place ("1 heron. At 3 The Reed Market."), Buy it as the accent, and Leave it; the built card's "The GM says" and the ask in quotes go. 06's Components row "Buy request" says so.
+- The player's answer card is built as TW4a step 3 draws it (sb5-7): "For you", "In stock: <thing>", the price and the place ("1 heron. At 3. The Reed Market."), Buy it as the accent, and Leave it; the built card's "The GM says" and the ask in quotes go. 06's Components row "Buy request" says so.
 - The toast's dress is page 43's (tr-1 to tr-16): nothing new to build.
 - Buy it writes no "New": the find card, the tag and the Pack's count read others' acts only (p45-21), and the buyer's own reply is not one. The test proves it; nothing new to build.
 
@@ -162,7 +162,7 @@ The two seams Francis approved (28 Nov, "Yes, two seams"). There is no database 
 - Seam 2 holds at 375 px and tablet width (as the layout suite sets it), light and dark, and Larger text: the card's heading wraps; "Price…", "Stocked?" and the toggle keep one line, right-justified; each target is 44 px with at least 8 px between; the toggle's focus ring is never painted over; the card has no accent. The Buy toast with a long thing's name ("a bundle of tallow candles wrapped in oilcloth for the Lantern Warden") and 999 coins keeps "Spend" and Undo whole, under 600 px full width and from 600 px as wide as its words (tr-13); two asks waiting stack without overlap; a card with no chance and a card with "Always".
 - New layout fixtures go in the layout harness as a flag: Waiting for you with an ask on "?" with a chance, one with no chance, one Something not listed…, and one with a long name; the player's Scene after Buy it with a long name and a price of 999.
 - Gallery pictures expected to change: the map's failed pictures (`mapParts.spec.ts`), and any picture of the GM's Waiting for you that holds a buy card. Each pull request says which.
-- The examples are invented ("Wren", "a coil of rope", "3 The Reed Market", "herons", "the Lantern Warden"): no game IP (hard rule 2).
+- The examples are invented ("Wren", "a coil of rope", "3. The Reed Market", "herons", "the Lantern Warden"): no game IP (hard rule 2).
 
 ## Out of Scope
 
