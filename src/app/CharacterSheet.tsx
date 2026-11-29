@@ -191,10 +191,8 @@ import { useWornGear } from "./EquipWarning.tsx";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
-  entryOptionSpec,
   fieldsInPlay,
   fieldsOffFor,
-  optionSpecOn,
 } from "../modules/library/optionGate.ts";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -1333,7 +1331,7 @@ function SheetView({
       tapValue
     );
   };
-  // Every kindred and class trait, each opening its entry (cs-7); a trait whose option is off is left out (optionGate.ts).
+  // Every kindred and class trait, each opening its entry (cs-7); one whose option is off is already gone (plf-11).
   const choices = setting ? campaignChoices(setting) : {};
   const packOf = (kind: string, ref: string | null) => {
     const found = setting?.all.find(
@@ -1341,11 +1339,7 @@ function SheetView({
     );
     return found && entryCtx ? entryCtx.packName(found.packId) : "";
   };
-  const traits = traitsOf(
-    figures.race,
-    figures.klass,
-    (t) => !entryOptionSpec(t) || optionSpecOn(entryOptionSpec(t), choices),
-  );
+  const traits = traitsOf(figures.race, figures.klass);
   const traitEntryOf = (key: string) => {
     const t = traits.find((x) => x.key === key);
     return t

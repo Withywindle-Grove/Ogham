@@ -11,7 +11,7 @@ import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
-import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
+import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -175,7 +175,9 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // Every source names its book, never a code (07 meta.sourceTitles, G-212; retest 4 T6): titled once here, so every
   // screen that prints an entry's source prints the title.
   const titlesOf = new Map(packs.map((p) => [p.packId, p.sourceTitles ?? {}]));
-  const resolved = withClassReach(withRaceOptions(gated, choices)).map((entry) => {
+  // Then each class's, kindred's and trait-list entry's abilities whose option isn't in force are left out (plf-11): the
+  // one rule every list of abilities reads, after a race's optional abilities have joined it.
+  const resolved = withAbilitiesInPlay(withClassReach(withRaceOptions(gated, choices)), choices).map((entry) => {
     const data = titledData(entry.data, titlesOf.get(entry.packId) ?? {});
     return data === entry.data ? entry : { ...entry, data };
   });

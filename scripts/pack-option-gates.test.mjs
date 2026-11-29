@@ -1,6 +1,9 @@
 // npm run pack:check's notes on gates with several choices (of-12) and overlay patches (of-13), ruled 2026-11-03
 // (docs/design/rulings/m5b-options-format-2-2026-11-03.md). Every name is invented.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldGateNotes, optionGateNotes, patchLibraryNotes, patchNotes } from './pack-option-gates.mjs';
 
@@ -202,5 +205,44 @@ describe('a patch on a field players never read (look-back review of #437, 2026-
     expect(notes({ kind: 'item', ids: ['eel-lamp'] }, { curse: 'Smells of mud' })).toEqual([expect.stringMatching(/^Mire zine: patches #1: change "curse": eel-lamp .*reaches only the GM\.$/)]);
     expect(notes({ kind: 'item', category: 'gear' }, { curse: 'Smells of reeds' })).toHaveLength(1);
     expect(notes({ kind: 'item', category: 'gear' }, { cost: { delta: 1 } })).toEqual([]);
+  });
+});
+
+describe("an ability's option (plf-11, ticket #254)", () => {
+  const lamp = { kind: 'option', packEntryId: 'lamp-skills', data: { choices: [{ id: 'off' }, { id: 'on' }] } };
+  const warden = (abilities) => ({ kind: 'class', packEntryId: 'lantern-warden', data: { abilities } });
+
+  // Purpose: a class's, a kindred's and a trait-list entry's ability whose option names a known choice gives no note.
+  it('gives no note for a known choice', () => {
+    const kin = { kind: 'race', packEntryId: 'marsh-born', data: { abilities: [{ name: 'Reed whistle', onlyWithOption: 'lamp-skills=off' }] } };
+    const signs = { kind: 'traitList', packEntryId: 'heron-signs', data: { entries: [{ id: 'grey-heron', abilities: [{ name: 'Heron lamp', option: 'lamp-skills=off' }] }] } };
+    expect(optionGateNotes([lamp, warden([{ name: 'Old lamp rite', option: 'lamp-skills=off' }]), kin, signs])).toEqual([]);
+  });
+
+  // Purpose: an unknown choice, an unknown option (in a library) and an option that isn't words are each named, with the ability.
+  it('names an unknown choice or option, and a bad shape, with the ability', () => {
+    const signs = { kind: 'traitList', packEntryId: 'heron-signs', data: { entries: [{ id: 'grey-heron', abilities: [{ name: 'Heron lamp', option: 'lamp-skills=of' }] }] } };
+    expect(optionGateNotes([lamp, warden([{ name: 'Old lamp rite', option: 'lamp-skills=offf' }, { name: 'Lamp lore', option: [] }]), signs])).toEqual([
+      `classes: "lantern-warden": ability "Old lamp rite": option names choice "offf", which isn't one of option "lamp-skills"'s choices (off, on).`,
+      `classes: "lantern-warden": ability "Lamp lore": option should be "<option>=<choice>" or a list of them (any of them, 07 of-12).`,
+      `traitLists: "heron-signs": entry "grey-heron": ability "Heron lamp": option names choice "of", which isn't one of option "lamp-skills"'s choices (off, on).`,
+    ]);
+    expect(optionGateNotes([warden([{ name: 'Old lamp rite', option: 'lamp-skils=off' }])], true)).toEqual([
+      `classes: "lantern-warden": ability "Old lamp rite": option names option "lamp-skils", which isn't in any of these packs.`,
+    ]);
+  });
+
+  // Purpose: npm run pack:check, run as the command is on an invented pack, prints the note and keeps exit code 0.
+  it('is a note from the command line, the exit code kept', () => {
+    const pack = JSON.parse(readFileSync('scripts/fixtures/ability-rolls.fixture.json', 'utf8'));
+    pack.options = [{ id: 'lamp-skills', name: 'Lamp skills', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }];
+    pack.classes[0].abilities.push({ name: 'Old lamp rite', note: 'Lights a lamp with a word.', option: 'lamp-skills=offf' });
+    const dir = mkdtempSync(join(tmpdir(), 'pack-ability-option-'));
+    const path = join(dir, 'ability-option.pack.json');
+    writeFileSync(path, JSON.stringify(pack));
+    const out = spawnSync('node', ['scripts/check-pack.mjs', path], { encoding: 'utf8' });
+    rmSync(dir, { recursive: true, force: true });
+    expect(out.stdout).toContain(`classes: "lantern-warden": ability "Old lamp rite": option names choice "offf"`);
+    expect(out.status).toBe(0);
   });
 });
