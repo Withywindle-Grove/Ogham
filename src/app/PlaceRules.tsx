@@ -17,7 +17,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest as runUndoLatest } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import {
   GM_ONLY_RULE_WHY,
   loadRuleSwitches,
@@ -212,7 +213,7 @@ export function PlaceRulesSheet({
   const show = useToast();
   const blocked = useBlockedSheet();
   const [opened, setOpened] = useState<PlaceRuleRow | null>(null);
-  const { switches, failed, busy, setBusy, reread, undoLatest, stillSaving, standIn, toggleCheck, setting } = useStandInCheck({ db, user, campaignId, chain, settingCheck, onChanged });
+  const { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, standIn, toggleCheck, setting } = useStandInCheck({ db, user, campaignId, chain, settingCheck, onChanged });
 
   const here = chain[0]?.name ?? '';
   const rows = switches ? placeRulesOf(chain, switches) : [];
@@ -228,7 +229,7 @@ export function PlaceRulesSheet({
     setBusy(false);
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoLatest(setRuleEye.name) });
+    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name) });
   }
 
   return (
@@ -325,11 +326,10 @@ export function useStandInCheck({
     setVersion((v) => v + 1);
     onChanged();
   };
-  const undoLatest = async (type: string) => {
-    const undone = await runUndoLatest(registry, db, user, campaignId, type);
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));
     reread();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
   // A tap while the last change is still being saved says so, rather than doing nothing (review of a5e54923).
   const stillSaving = () => show({ text: 'Still saving…' });
@@ -351,11 +351,11 @@ export function useStandInCheck({
     if (!result.ok) return show({ text: result.message, error: true });
     show({
       text: on ? `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is in force again.` : `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is off. ${capital(setting)} applies here.`,
-      onUndo: () => void undoLatest(setCheckInForce.name),
+      onUndo: () => void undoNewest(setCheckInForce.name),
     });
   }
 
-  return { switches, failed, busy, setBusy, reread, undoLatest, stillSaving, check, standIn, setting, toggleCheck };
+  return { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, check, standIn, setting, toggleCheck };
 }
 
 /**

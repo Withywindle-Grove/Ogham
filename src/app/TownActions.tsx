@@ -17,6 +17,7 @@ import { useEffect, useId, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
@@ -99,15 +100,14 @@ export function TownActions(props: TownActionsProps) {
       return false;
     }
     setOpen(null);
-    show({ text: 'Sent to the GM', onUndo: () => void undoLatestOf(sendRequest.name) });
+    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name) });
     return true;
   }
 
   /** The log's own Undo of this player's newest change of a command; runCommand never throws, and each failure is shown. */
-  async function undoLatestOf(command: string) {
-    const undone = await undoLatest(registry, db, user, campaign.id, command);
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+  async function undoNewest(command: string) {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, command));
+    if (notUndone) show({ text: notUndone, error: true });
     setVersion((v) => v + 1);
   }
 
@@ -148,7 +148,7 @@ export function TownActions(props: TownActionsProps) {
     setVersion((v) => v + 1);
     if (!done.ok) return show({ text: done.message, error: true });
     setOpen(null);
-    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoLatestOf(chooseStay.name) });
+    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name) });
   }
 
   return (

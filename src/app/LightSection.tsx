@@ -11,6 +11,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import {
   anotherLight,
@@ -150,10 +151,9 @@ export function useCharacterLight({
 
   /** Undoes this person's newest change of a kind (the same Undo as the log). */
   const undoNewest = (type: string) => async () => {
-    const undone = await undoLatest(registry, db, user, carrier.campaignId, type);
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type));
     setVersion((v) => v + 1);
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };

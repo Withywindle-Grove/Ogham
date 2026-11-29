@@ -22,6 +22,7 @@ import { AtHandFacts, AttackSheet, AttackView, ModeSheet, SpentSheet, type AtHan
 import { amountText, atHandAction, isWeapon, markerOf, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
+import { undoRunResult } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -259,8 +260,7 @@ export function ItemRow({
   /** Undo from a toast: the log's Undo of this person's newest change of that kind. */
   const undoNewest = (type: string) => () =>
     void run(async () => {
-      const undone = await undoLatest(registry, db, user, campaign.id, type);
-      return undone.kind === 'undone' ? undone.result : { ok: false as const, message: 'There was nothing to undo.' };
+      return undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
     });
   /**
    * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged in the same words as the

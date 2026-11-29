@@ -21,7 +21,8 @@
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest as runUndoLatest } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { PlaceFacts, PlaceSection } from '../modules/expedition/placeFacts.ts';
 import { knowledgeSections, loadKnowledgeShares, notSharedLine, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgePart, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -188,11 +189,10 @@ export function useKnowledgeSharing({
   }, [db, campaignId, open, version, logVersion]);
   if (!place) return null;
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: from === 'area' && area ? area.entryId : place.entryId, sectionAt: section.at ?? -1 });
-  const undoLatest = async () => {
-    const undone = await runUndoLatest(registry, db, user, campaignId, setKnowledgeShare.name);
+  const undoNewest = async () => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name));
     setVersion((v) => v + 1);
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
   return {
     sharedLine: (section, from) => {
@@ -211,7 +211,7 @@ export function useKnowledgeSharing({
         if (!result.ok) return show({ text: result.message, error: true });
         const what = section.heading || 'A section';
         const whom = groupLabel ?? 'the party';
-        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoLatest() });
+        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoNewest() });
       });
     },
   };

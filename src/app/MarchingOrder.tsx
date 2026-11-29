@@ -21,7 +21,8 @@ import type { Json } from '../core/database.types.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, undoLatest as runUndoLatest } from '../core/undo.ts';
+import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
   applyMarchingPreset,
@@ -185,20 +186,17 @@ export function MarchingOrder({
   const lightTypes = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
   const seesHp = (m: Marcher) => seesAsGm || m.ownerUserId === (player ?? user.id) || playersSeeHpOf(settings);
 
+  /** After either Undo below: reads again, then says why nothing was undone. */
+  const afterUndo = (undone: UndoLatest) => {
+    setVersion((v) => v + 1);
+    const notUndone = whyNotUndone(undone);
+    if (notUndone) show({ text: notUndone, error: true });
+  };
   /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoLatest = async (type: string) => {
-    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
-    setVersion((v) => v + 1);
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
-  };
+  const undoNewest = async (type: string) => afterUndo(await undoLatest(registry, db, user, campaign.id, type));
   /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
-  const undoEvent = async (eventId: string | null) => {
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-    setVersion((v) => v + 1);
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
-  };
+  const undoEvent = async (eventId: string | null) =>
+    afterUndo(eventId ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) } : { kind: 'nothing' });
 
   // The caller (mc-76): the party's characters, no hirelings (a caller is a person); kept in the campaign's settings,
   // written by the GM through the settings' own command (the lead, 2026-11-14), with its Undo.
@@ -234,7 +232,7 @@ export function MarchingOrder({
     setMoving(null);
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoLatest('marching.set') });
+    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set') });
   }
 
   // The overview's marching moves for one character (only for those who may move it).
@@ -407,7 +405,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
             setVersion((v) => v + 1);
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Marching as “${name}”`, onUndo: () => void undoLatest('marching.usePreset') });
+            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset') });
           }}
           onSave={async (name) => {
             if (why) {
@@ -421,7 +419,7 @@ export function MarchingOrder({
               return false;
             }
             setSaved(false);
-            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoLatest('marching.savePreset') });
+            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset') });
             return true;
           }}
           onDelete={async (name) => {
@@ -429,7 +427,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
             setVersion((v) => v + 1);
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Deleted “${name}”`, onUndo: () => void undoLatest('marching.deletePreset') });
+            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset') });
           }}
         />
       )}

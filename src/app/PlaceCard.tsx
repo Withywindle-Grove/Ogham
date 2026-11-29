@@ -42,7 +42,8 @@ import { CallsLine } from './CallsToAdventure.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest as runUndoLatest } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { addPlacePicture, PLACE_PICTURE_SIZE, setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
@@ -426,11 +427,10 @@ export function PictureSection({
   // The place page's picture opened large in the standing pop-up (TW13, ic-4).
   const [opened, setOpened] = useState(false);
 
-  const undoLatest = async (type: string) => {
-    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
     onChanged();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   async function pick(file: File | undefined) {
@@ -453,7 +453,7 @@ export function PictureSection({
     onChanged();
     if (!linked.ok) return show({ text: linked.message, error: true });
     setOpened(false);
-    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoLatest(setPlacePicture.name) });
+    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name) });
   }
 
   async function takeOff() {
@@ -465,7 +465,7 @@ export function PictureSection({
     if (!result.ok) return show({ text: result.message, error: true });
     setOpened(false);
     // The place page's words (TW13); today's card keeps its own.
-    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoLatest(setPlacePicture.name) });
+    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name) });
   }
 
   async function toggle() {
@@ -476,7 +476,7 @@ export function PictureSection({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoLatest(command.name) });
+    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name) });
   }
 
   const input = (

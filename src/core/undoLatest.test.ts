@@ -55,6 +55,9 @@ function failLogReads() {
         key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing,
     },
   );
+  // Two casts, both true here: `from` is typed by the database's table names, and this stand-in takes any name and hands
+  // every one but the log's to the real `from` unchanged (`as never`); and it answers the log's reads with the failing
+  // chain above, a shape the real overloads can't name, so the whole stand-in is typed as `from` itself.
   return vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'events' ? failing : from(table as never))) as typeof world.db.from);
 }
 
@@ -142,8 +145,9 @@ describe('findLatestChange: the look-up alone (ub-4)', () => {
   it('the change found: the newest of the kind', async () => {
     await as(sam, addSome, 4);
     await as(sam, addSome, 5);
-    const newest = world.tables.events.filter((e) => e.type === 'inventory.add').sort((a, b) => Number(b.seq) - Number(a.seq))[0]!;
-    expect(await findAs(sam, 'inventory.add')).toEqual({ kind: 'found', eventId: newest.id });
+    const newest = world.tables.events.filter((e) => e.type === 'inventory.add').sort((a, b) => Number(b.seq) - Number(a.seq))[0];
+    expect(newest).toBeDefined();
+    expect(await findAs(sam, 'inventory.add')).toEqual({ kind: 'found', eventId: newest?.id });
     expect(rope().qty).toBe(5);
   });
 

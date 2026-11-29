@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
 import { carriedLoad, toLoadLine, wornArmour, type CarriedLoad } from '../modules/inventory/encumbrance.ts';
@@ -415,22 +416,20 @@ function PackTab({
   }
 
   async function undoTreasure() {
-    const undone = await undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name);
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   }
 
   /** Undo from the toast after Add item (K7): the generic Undo of the newest add, as the log's (a joined add today). */
   async function undoAdd() {
-    const undone = await undoLatest(registry, db, user, campaign.id, 'inventory.add');
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, 'inventory.add'));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   }
 
   /** Back to the top of the Pack: after an action on an item, or adding one (ruled 2026-10-24). */

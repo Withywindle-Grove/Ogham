@@ -16,6 +16,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { campaignUnits, loadScene } from '../modules/expedition/play.ts';
@@ -139,10 +140,9 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   const busy = useRef(false);
 
   async function undo(campaignId: string, type: string) {
-    const undone = await undoLatest(registry, db, user, campaignId, type);
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));
     onChanged();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   }
 
   async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string): Promise<boolean> {

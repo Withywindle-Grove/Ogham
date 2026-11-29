@@ -18,6 +18,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import {
   ATTACHMENT_MAX_BYTES,
   attachmentPath,
@@ -108,10 +109,9 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
       show({
         text: user.roles[campaign.id] === 'gm' ? `Sent to ${names.join(', ') || 'the character'}` : 'Sent to the GM',
         onUndo: async () => {
-          const undone = await undoLatest(registry, db, user, campaign.id, 'message.send');
+          const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, 'message.send'));
           reload();
-          if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-          else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+          if (notUndone) show({ text: notUndone, error: true });
         },
       });
       return true;

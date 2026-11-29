@@ -11,7 +11,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest as runUndoLatest } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { checkPrompt, type CheckPrompt } from '../modules/expedition/checks.ts';
 import { moveCheckLines } from '../modules/expedition/card.ts';
 import { iconForCheck } from '../modules/expedition/eventChecks.ts';
@@ -119,13 +120,12 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const forcedNow = row ? forcedMarchOf(mode, row, budget) : null;
   const activityButtons = !gm && row && activities ? activities(row) : null;
 
-  const undoLatest = async (type: string) => {
-    const undone = await runUndoLatest(registry, db, user, campaign.id, type);
+  const undoNewest = async (type: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
     onChanged();
     // As after the move itself: the time strip reads the party's ground again.
     logChanged();
-    if (undone.kind !== 'undone') show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+    if (notUndone) show({ text: notUndone, error: true });
   };
 
   // The GM's device starts a group's first day, and, as a fallback, a day the clock reached without starting it (Next
@@ -191,7 +191,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: done, onUndo: () => void undoLatest(command.name) });
+    show({ text: done, onUndo: () => void undoNewest(command.name) });
   }
 
   async function move(input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) {
@@ -234,7 +234,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
       text: lines.join(', '),
       onUndo: () => {
         if (onCard) sendToCard({ remove: checkLines.map((l) => l.key) });
-        void undoLatest(travelMove.name);
+        void undoNewest(travelMove.name);
       },
     });
   }
@@ -263,7 +263,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     parts.push('rest due this evening');
     // Whoever marched can take it back (fm-1; Undo over confirm): the same Undo as the log line's. The database
     // refuses, and the toast says why, once the points are spent or the day has moved on.
-    show({ text: parts.join(', '), onUndo: () => void undoLatest(forceMarch.name).then(logChanged) });
+    show({ text: parts.join(', '), onUndo: () => void undoNewest(forceMarch.name).then(logChanged) });
   }
 
   async function markLost() {
@@ -272,7 +272,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${capital(who)} is lost`, onUndo: () => void undoLatest(setLost.name) });
+    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name) });
   }
 
   async function enterRoll() {
@@ -293,7 +293,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoLatest(resolveLost.name) });
+    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name) });
   }
 
   // The lost check's chance here (the pack's recovery chance is the same check, ruled S2-5: each morning until found).

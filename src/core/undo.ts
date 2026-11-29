@@ -153,7 +153,8 @@ export async function findLatestChange(db: Db, campaignId: string, type: string,
     .order('seq', { ascending: false })
     .limit(1);
   if (error) return { kind: 'couldNotCheck', message: error.message };
-  return data?.[0] ? { kind: 'found', eventId: (data[0] as { id: string }).id } : { kind: 'nothing' };
+  const newest = data?.[0];
+  return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };
 }
 
 /**
