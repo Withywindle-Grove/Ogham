@@ -28,13 +28,24 @@ const skillParts = (skill: SkillOption) => ({
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+const isAcField = (f: FieldDefinition) => /^(ac|armou?r class)$/i.test(f.key) || /^(ac|armou?r class)$/i.test(f.label);
+/** A field that reads as an attack figure: linked to the attack fill, or labelled as the attack, the attack bonus or a THAC0 (a note in brackets is allowed; "Attacks per round" is not an attack figure). */
+const isAttackField = (f: FieldDefinition) => /^attack(\.|$)/.test(f.fill ?? '') || /^(attack( bonus)?|thac0)(\s*\[.*\])?$/i.test(f.label.trim());
+
 /** The fields that read as AC and as the attack figure (a sheet layout's AC, or one linked to the attack fill). */
 export function combatFields(fieldDefs: readonly FieldDefinition[]): { ac: FieldDefinition | undefined; attack: FieldDefinition | undefined } {
   const byLabel = (test: (f: FieldDefinition) => boolean) => fieldDefs.find((f) => !f.hidden && test(f));
-  return {
-    ac: byLabel((f) => /^(ac|armou?r class)$/i.test(f.key) || /^(ac|armou?r class)$/i.test(f.label)),
-    attack: byLabel((f) => f.fill === 'attack' || /^(attack|thac0)/i.test(f.label)),
-  };
+  return { ac: byLabel(isAcField), attack: byLabel(isAttackField) };
+}
+
+/**
+ * The keys of every field the Armour class and Attack boxes show, kept out of Details: the AC field and every attack
+ * field, not only the first (a layout may carry a THAC0 and an attack bonus both; Francis, 29 Nov 2026: "Attack does not
+ * belong on details").
+ */
+export function combatFieldKeys(fieldDefs: readonly FieldDefinition[]): Set<string> {
+  const { ac } = combatFields(fieldDefs);
+  return new Set([...(ac ? [ac.key] : []), ...fieldDefs.filter((f) => !f.hidden && isAttackField(f)).map((f) => f.key)]);
 }
 
 /** The most segments the hit-point bar draws; past it, one continuous bar. */
