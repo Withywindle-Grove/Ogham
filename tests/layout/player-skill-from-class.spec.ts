@@ -9,7 +9,7 @@
 //   No text under 14 px, no sideways scroll, no serious accessibility problem in the pop-up.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -30,6 +30,8 @@ async function openHark(page: Page): Promise<Locator> {
   const dialog = page.getByRole('dialog', { name: 'Hark' });
   await expect(dialog).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  // The phone's sheet rises by a CSS transition: measure its lines once it has come to rest (WebKit read them mid-rise).
+  await waitForSettled(page, 'openHark');
   return dialog;
 }
 
