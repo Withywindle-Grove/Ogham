@@ -3,8 +3,9 @@
 // standing in for a book's at a real length (the mockup's own example); never a pack's. Wired to no screen until 5b.
 // New pictures for Design.
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { KnowledgeSheet } from '../app/KnowledgeSheet.tsx';
+import { KnowledgeSheet, type KnowledgeFrom, type KnowledgeSharing } from '../app/KnowledgeSheet.tsx';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
+import { notSharedLine, sharedWithLine, type KnowledgePart, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -63,6 +64,47 @@ const SOURCE = knowledgeSourceLine('adventure', 'The Reed Marches', 'p. 38'); //
 const NO_PAGE = knowledgeSourceLine('adventure', 'The Reed Marches', undefined); // words: names
 const NOTHING: PlaceFacts = readPlaceFacts({});
 
+// sf-13 (spec scene-pack, piece C; page 44, frame KN1, approved 2026-11-26): a Location of the harbour, with its own
+// knowledge and its Area's.
+const WRECK = '2. The Wreck'; // words: names
+const ANCHORAGE = '0. The Anchorage'; // words: names
+const LONG_PLACE = '9. The Harbourmaster’s Landing Stage below the Old Lantern Tower, Seaward Side'; // words: names
+const LONG_AREA = 'The Drowned Harbour of the Lower Reach, below the Customs House and the Old Lantern Tower'; // words: names
+const WRECK_KNOWS = readPlaceFacts({
+  facts: [
+    { lead: 'Sank', text: 'Nine winters ago, at night.' },
+    { lead: 'Owned by', text: 'Nobody living.' },
+  ],
+  gm: { sections: [{ heading: 'Who strips her', text: 'Three ferrymen work the wreck by night and sell what they lift at the customs shed. Old Harl takes a third.' }] },
+});
+const HOW_IT_SILTED = { heading: 'How the harbour silted', text: EVERYONE_KNOWS.text };
+const harbourArea = (name = PLACE): KnowledgePart => ({ entryId: 'drowned-harbour', name, facts: harbourKnowledge([HOW_IT_SILTED, CARGO, TIDEWIFE]) });
+const NO_AREA_KNOWLEDGE: KnowledgePart = { entryId: 'fenwick', name: MADE_BY_HAND, facts: NOTHING };
+const ADVENTURE = knowledgeSourceLine('adventure', 'Saltwick Island', 'p. 10'); // words: names
+
+/** An expedition's turns, so a share at TURN_9 reads "turn 9" as the strip counts it. */
+const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units: { turn: 600, hour: 3600, day: 86400 } };
+const TURN_9 = 600 * 8;
+
+/** The eyes as the place page gives them, the shares kept here: the Area's first section shared at turn 9. */
+function useSharing(reach: string, first: [KnowledgeFrom, number][] = [['area', 0]]): KnowledgeSharing {
+  const [shared, setShared] = useState(first);
+  const has = (from: KnowledgeFrom, at: number | undefined) => shared.some(([f, a]) => f === from && a === at);
+  return {
+    sharedLine: (s, from) => (has(from, s.at) ? sharedWithLine(TURN_9, TURNS, null, reach) : null),
+    notShared: notSharedLine(reach),
+    onEye: (s, on, from) => setShared((was) => (on ? [...was, [from, s.at ?? -1]] : was.filter(([f, a]) => !(f === from && a === s.at)))),
+  };
+}
+
+function Kn1({ state }: { state: 'own' | 'alone' | 'neither' | 'long' }) {
+  const reach = state === 'long' ? LONG_AREA : state === 'neither' ? MADE_BY_HAND : PLACE;
+  const sharing = useSharing(reach);
+  if (state === 'neither') return <KnowledgeSheet preview placeName={MADE_BY_HAND} facts={NOTHING} area={NO_AREA_KNOWLEDGE} source={null} sharing={sharing} onClose={() => undefined} />;
+  const name = state === 'alone' ? ANCHORAGE : state === 'long' ? LONG_PLACE : WRECK;
+  return <KnowledgeSheet preview placeName={name} facts={state === 'alone' ? NOTHING : WRECK_KNOWS} area={harbourArea(state === 'long' ? LONG_AREA : PLACE)} source={ADVENTURE} sharing={sharing} onClose={() => undefined} />;
+}
+
 export function KnowledgeSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
@@ -76,6 +118,13 @@ export function KnowledgeSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <KnowledgeSheet preview placeName={PLACE} facts={harbourKnowledge([LONG, TIDEWIFE])} source={NO_PAGE} onClose={() => undefined} />
         <KnowledgeSheet preview placeName={MADE_BY_HAND} facts={NOTHING} source={null} onClose={() => undefined} />
       </Specimen>
+      <Specimen name="Knowledge at a Location (sf-13, KN1 B): its own under its name, then the Area’s under the Area’s name and one quiet line; the Area’s first section shared; no eye while folded">
+        <Kn1 state="own" />
+      </Specimen>
+      <Specimen name="Knowledge at a Location with nothing of its own (KN1 A), and one whose Area has nothing either (KN1 C)">
+        <Kn1 state="alone" />
+        <Kn1 state="neither" />
+      </Specimen>
     </>
   );
 }
@@ -86,6 +135,13 @@ export function KnowledgeSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
  */
 export function KnowledgeLayoutPage({ state }: { state: string }) {
   const [open, setOpen] = useState(true);
+  // sf-13 (KN1): `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names.
+  if (state === 'area' || state === 'alone' || state === 'neither' || state === 'long')
+    return (
+      <main className="gallery__map-page">
+        <Kn1Page state={state === 'area' ? 'own' : state} open={open} onOpen={setOpen} />
+      </main>
+    );
   const facts = state === 'empty' ? NOTHING : state === 'one' ? harbourKnowledge([CARGO]) : harbourKnowledge();
   return (
     <main className="gallery__map-page">
@@ -98,5 +154,25 @@ export function KnowledgeLayoutPage({ state }: { state: string }) {
       </div>
       {open && <KnowledgeSheet placeName={PLACE} facts={facts} source={state === 'empty' ? null : SOURCE} onClose={() => setOpen(false)} />}
     </main>
+  );
+}
+
+/** The layout page's KN1 sheet, open over the page (not drawn in place), with its eyes. */
+function Kn1Page({ state, open, onOpen }: { state: 'own' | 'alone' | 'neither' | 'long'; open: boolean; onOpen: (open: boolean) => void }) {
+  const reach = state === 'long' ? LONG_AREA : state === 'neither' ? MADE_BY_HAND : PLACE;
+  const sharing = useSharing(reach);
+  const name = state === 'alone' ? ANCHORAGE : state === 'long' ? LONG_PLACE : state === 'neither' ? MADE_BY_HAND : WRECK;
+  const facts = state === 'own' || state === 'long' ? WRECK_KNOWS : NOTHING;
+  const area = state === 'neither' ? NO_AREA_KNOWLEDGE : harbourArea(state === 'long' ? LONG_AREA : PLACE);
+  return (
+    <>
+      <h1>{name}</h1>
+      <div>
+        <button type="button" className="button-secondary" onClick={() => onOpen(true)}>
+          Knowledge
+        </button>
+      </div>
+      {open && <KnowledgeSheet placeName={name} facts={facts} area={area} source={state === 'neither' ? null : ADVENTURE} sharing={sharing} onClose={() => onOpen(false)} />}
+    </>
   );
 }

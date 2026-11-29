@@ -113,6 +113,7 @@ import {
   acLines,
   acShown,
   classSkillsNote,
+  combatFieldKeys,
   combatFields,
   saveModifierLines,
   saveRules,
@@ -1428,9 +1429,8 @@ function SheetView({
     onTap: () => setOpen(key),
     tapLabel: `${name} ${value}: how it's worked out`,
   });
-  const combatKeys = new Set(
-    [acField?.key, attackField?.key].filter(Boolean) as string[],
-  );
+  // Every field the Armour class and Attack boxes show leaves Details, each attack field and not only the first.
+  const combatKeys = combatFieldKeys(fieldDefs);
   const saves = savesOf(figures.filled, rulesSets, figures.notes);
   const inSaveTiles = (f: FieldDefinition) =>
     saves.length > 0 &&
@@ -1543,21 +1543,24 @@ function SheetView({
         s.name !== "Hidden fields",
     )
     .flatMap((s) => s.rows);
-  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07): the first modifier its row gives, "+0" where
-  // it is nothing (tfr-3, 19 Nov 2026, which reversed dec-13 C15's "none"), none without a modifier table. The
-  // breakdown names each.
+  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07): the first modifier its row gives, and "+0"
+  // where it is nothing (tfr-3, 19 Nov 2026, which reversed dec-13 C15's "none"): a row of plain figures and words
+  // only, or no row for that score, reads "+0" too (Francis, 29 Nov 2026). A setting with no modifier table at all
+  // shows none (row C11). The breakdown names each.
   const kinds = columnKinds(rulesSets);
+  const hasModifierTable = rulesSets.some(
+    (r) =>
+      !!r.abilityModifiers &&
+      typeof r.abilityModifiers === "object" &&
+      Object.keys(r.abilityModifiers).length > 0,
+  );
   const modifierOf = (key: string): { shown: string; said: string } => {
-    const row = figures.filled[`abilityModifiers.${key}`];
-    if (!row || typeof row !== "object" || Array.isArray(row))
-      return { shown: "", said: "" };
-    const numbered = Object.entries(row).some(
-      ([column, value]) =>
-        column !== "range" &&
-        typeof value === "number" &&
-        (kinds[column] ?? "modifier") === "modifier",
-    );
-    if (!numbered) return { shown: "", said: "" };
+    if (!hasModifierTable) return { shown: "", said: "" };
+    const filled = figures.filled[`abilityModifiers.${key}`];
+    const row: Record<string, unknown> =
+      filled && typeof filled === "object" && !Array.isArray(filled)
+        ? (filled as Record<string, unknown>)
+        : {};
     const first = modifierCells(row, kinds).find(
       (c) => c.kind === "modifier" && typeof c.value === "number",
     );
@@ -1567,7 +1570,7 @@ function SheetView({
       const zero = Object.keys(row).find(
         (column) =>
           column !== "range" &&
-          typeof (row as Record<string, unknown>)[column] === "number" &&
+          typeof row[column] === "number" &&
           (kinds[column] ?? "modifier") === "modifier",
       );
       const shownZero = signedNumber(0);

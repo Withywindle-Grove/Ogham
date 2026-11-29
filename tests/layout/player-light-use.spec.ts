@@ -7,7 +7,8 @@
 //   The line ends with the charges in words.
 //   A long name with 999 turns, refills and charges wraps between the ring and Use; nothing overlaps.
 //   At Larger text the same row holds. No sideways scroll anywhere.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },

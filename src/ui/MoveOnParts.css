@@ -180,6 +180,24 @@
   }
 }
 
+/* Variant fixed ways (the players' Where to?; page 44, PS3; sitting C of loop 4, C8): every way button one fixed width,
+   six body-text sizes (96 px at Standard, growing with Larger text), its word at body size, side by side from the
+   leading edge and never stretched across a phone's row. */
+.destination-row--fixed-ways .destination-row__ways {
+  grid-auto-columns: max-content;
+  justify-content: start;
+}
+
+.destination-row--fixed-ways .destination-row__ways > .way-button {
+  inline-size: calc(var(--text-16) * 6);
+  min-inline-size: 0;
+  max-width: none;
+}
+
+.destination-row--fixed-ways .way-button__word {
+  font-size: var(--text-16);
+}
+
 .destination-row__proposed {
   display: flex;
   flex-wrap: wrap;

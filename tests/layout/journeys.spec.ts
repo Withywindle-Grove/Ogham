@@ -4,7 +4,8 @@
 // remove the fixme and fill in the steps.
 //   A tap is any click or selection the person makes; typing isn't counted.
 //   A screen change is the page's main heading (h1) changing; a sheet or dialog over the page isn't one.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { departStart } from './depart.ts';
 
 interface Budget {
@@ -288,8 +289,8 @@ for (const size of [
       // Since S8b the check is a row of "Waiting for you" (its one button is Hit), the reminder's card the open item.
       await hit.tap(page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }));
       await hit.tap(page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }));
-      await hit.tap(page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: /Pilgrims lost/ }));
-      await expect(page.getByText(/^Rolled: 1–4, Pilgrims lost/)).toBeVisible();
+      await hit.tap(page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }));
+      await expect(page.getByText(/^1–4: Pilgrims lost/)).toBeVisible();
       hit.expectWithin({ taps: 4, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();

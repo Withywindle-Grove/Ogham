@@ -9,7 +9,8 @@
 // And a player's side (G-27 piece B, #190; page 48, 48-2 B), at 375 px, light and dark, with a long name too
 // (`?as=player&placePage=spots&check=quiet`, the party at the harbour, shown): the same tile, "None here", "Its own
 // rule.", whole; its pop-up says whose rule it is.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openQuiet(page: Page, name: '' | 'long') {

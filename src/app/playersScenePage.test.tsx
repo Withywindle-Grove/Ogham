@@ -341,11 +341,11 @@ describe("the players' place card on the page (P4)", () => {
     return { ...t, registry };
   }
 
-  // Purpose (ppf-6, ppf-1, ppf-6 a): once the jetty is shown and the GM has shared one section of the Area, the left
-  // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) and the right the
-  // Area's card, headed by the Area's name (shown with its Location), with the section's row and its turn ("Shared,
-  // turn N."), and nothing of the section not shared.
-  it("shows the Location's card, and the shared section on the Area card, and nothing of what was not shared", async () => {
+  // Purpose (ppf-6, ppf-1, sf-10): once the jetty is shown and the GM has shared one section of the Area, the left
+  // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with "What
+  // everyone knows" under its name, which opens the section's words; the right holds the Area's card, headed by the
+  // Area's name (shown with its Location), without the shared row; nothing of the section not shared is anywhere.
+  it("shows the Location's card with What everyone knows, the Area card, and nothing of what was not shared", async () => {
     const t = await packTable();
     const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
     expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row: visit, piece: visit.pieces[0]! })).ok).toBe(true);
@@ -358,11 +358,14 @@ describe("the players' place card on the page (P4)", () => {
     expect(within(location).getByRole('navigation', { name: 'Where this is' }).textContent).toBe('The Drowned Harbour');
     expect(within(location).getByText('Black piles and a slick deck.')).toBeTruthy();
     expect(container.querySelector('.place-line')).toBeNull();
-    const right = within(column(container, 'right'));
-    expect(await right.findByRole('button', { name: /^What everyone knows: Shared, turn \d+\.$/ })).toBeTruthy();
+    const known = await within(location).findByRole('button', { name: 'What everyone knows' });
     const card = container.querySelector<HTMLElement>('.players-area')!;
     expect(within(card).getByRole('heading', { name: 'The Drowned Harbour' })).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: /What everyone knows/ })).toBeNull();
     expect(container.textContent).not.toContain('eel-mother');
+    await userEvent.setup().click(known);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('eel-mother');
   });
 
   // Purpose (ppf-4; p4s-1): a Location of the Area the group was shown before stands on the Area card by number, its

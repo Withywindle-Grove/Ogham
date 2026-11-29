@@ -267,6 +267,20 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     expect(await newestLine(sam)).toBe('Moss took 10 heron from Wren');
   });
 
+  // Purpose (#229, sb4-14): the GM reads "You" for her own coin lines that are not finds ("You gave Wren 40 heron",
+  // "You put 20 heron in the stash", "You gave Moss 10 heron from the stash."); a player reads "Your GM …".
+  it('the GM reads "You" for her own gives, put-ins and gifts from the stash; a player reads "Your GM"', async () => {
+    await as(gm, addCoin, { to: wren, coins: { heron: 40 } });
+    expect(await newestLine(gm)).toBe('You gave Wren 40 heron');
+    expect(await newestLine(sam)).toBe('Your GM gave Wren 40 heron');
+    await as(gm, addCoin, { to: stash, coins: { heron: 20 } });
+    expect(await newestLine(gm)).toBe('You put 20 heron in the stash');
+    expect(await newestLine(tess)).toBe('Your GM put 20 heron in the stash');
+    await as(gm, takeCoin, { from: from(stash), to: moss, coins: { heron: 10 } });
+    expect(await newestLine(gm)).toBe('You gave Moss 10 heron from the stash.');
+    expect(await newestLine(tess)).toBe('Your GM gave Moss 10 heron from the stash.');
+  });
+
   it('a spend with nothing said: "<Name> spent 2 herons"', async () => {
     await as(gm, addCoin, { to: wren, coins: { heron: 30 } });
     await as(sam, spendCoin, { from: wren, coins: { heron: 2 } });

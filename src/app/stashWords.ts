@@ -1,6 +1,8 @@
 // The party stash's own screen in words (K11; pk-4; mockup pack/08, frames PK1, PK4, PK9b, approved 2026-11-14): the
 // Pack's "Party stash" row, the three facts, who put each thing in and when, and the stash's recent lines. Words only,
-// read from the stash's history (`stashHistory.ts`, K14), so the screen and its tests say the same.
+// read from the stash's history (`stashHistory.ts`, K14), so the screen and its tests say the same. And the stash
+// toast's words (K18e of docs/specs/scene-pack.md, piece F; page 45's FD2, FD2b), read from the log's find lines.
+import { describeEntry, groupEntries, type LogEntry, type LogEvent } from '../core/events.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { countWords, stackable } from '../modules/inventory/packView.ts';
 import { whenWords, type StashMove } from '../modules/inventory/stashHistory.ts';
@@ -48,3 +50,37 @@ export function recentWords(move: StashMove, who: string | null, thing: string):
 
 /** When a recent line happened, under it: "Today", "Day 2", "6 Nov". */
 export const recentWhen = (move: StashMove) => capital(whenWords(move.when));
+
+/** Whether a log line is part of a find sent to the party stash (K28's reason: `{"find":{"to":null,…}}`). */
+function toStash(e: LogEvent): boolean {
+  if (e.type !== 'find.give' || e.revertsEventId || !e.reason?.startsWith('{')) return false;
+  try {
+    const reason: unknown = JSON.parse(e.reason);
+    const find = reason && typeof reason === 'object' && 'find' in reason ? reason.find : undefined;
+    return !!find && typeof find === 'object' && 'to' in find && find.to === null;
+  } catch {
+    return false; // Not a find's reason.
+  }
+}
+
+/**
+ * The GM's sends to the party stash among these log lines (K18e), oldest first, each whole (every line of its request
+ * read here). A send undone among them is left out (sb4-3: the Undo is the Log's alone). `find.give` is the GM's
+ * command only, so a player's "Put in" is never one.
+ */
+export function stashSends(events: readonly LogEvent[]): LogEntry[] {
+  const undone = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
+  return groupEntries(events.filter((e) => e.type === 'find.give' && !e.revertsEventId))
+    .filter((entry) => entry.events.some(toStash) && !entry.events.some((e) => undone.has(e.id)))
+    .reverse();
+}
+
+/**
+ * The stash toast's words (K18e, FD2, FD2b): "Your GM put Lamp oil ×8 in the party stash.", the things as the log's
+ * line lists them (each as it appears, a stack with ×N, coin as the log says it, `coinAmount` the setting's coin
+ * words), with no place: the log's own sentence, read with no place's or hoard's name to give.
+ */
+export function stashToastWords(send: LogEntry, coinAmount?: (key: string, n: number) => string): string {
+  const none = new Map<string, string>();
+  return describeEntry(send, { me: '', people: none, characters: none, companies: none, fields: none, packs: none, items: none, places: none, ...(coinAmount ? { coinAmount } : {}) });
+}

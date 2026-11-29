@@ -34,7 +34,7 @@ import {
   type RuleButton,
   type RuleSwitch,
 } from '../modules/expedition/placeRules.ts';
-import { rulesByPlace, rulesRowLine } from '../modules/expedition/placeKnowledge.ts';
+import { rulesByPlace } from '../modules/expedition/placeKnowledge.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { isSetIconName, type SetIconName } from '../ui/iconSet.ts';
@@ -147,22 +147,20 @@ export function PlayersRuleSheet({ open, rules, onClose }: { open: { placeName: 
 }
 
 /**
- * The Rules row on a player's place card (rp-7; frames 09-PR1 to PR5b, PL1b): "Rules" with the scales and the row's line
- * (`rulesRowLine`: one rule's name, a bare count, or "3 here, 1 of Saltwick Island"). One rule opens at once; more open
- * the list in the panel a rule opens in, each rule by its name with the information mark, under each place's name only
- * when two shown places have rules (the place the party is at first). No rule: no row. `here` is the place's name as
- * the read gives it (the rules of a place never shown come under it, rp-4). Every rule the player may read is listed,
- * those with a button of their own too.
+ * "Rules" on a player's place card (rp-7; frames 09-PR1 to PR5b; under the place's name since sf-10, page 44, PS1):
+ * `open` is the button's tap, null with no rule (no button). One rule opens at once; more open the list in the panel
+ * a rule opens in, each rule by its name with the information mark, under each place's name only when two shown places
+ * have rules (the place the party is at first). `here` is the place's name as the read gives it (the rules of a place
+ * never shown come under it, rp-4). Every rule the player may read is listed, those with a button of their own too.
+ * The sheets are the caller's to place where they stay while the button leaves (rp-8).
  */
-export function usePlayersRulesRow({ rules, here, over = null }: { rules: readonly PlayersRule[]; here: string; over?: string | null }): { row: ReactNode; sheets: ReactNode } {
+export function usePlayersRules({ rules, here, over = null }: { rules: readonly PlayersRule[]; here: string; over?: string | null }): { open: (() => void) | null; sheets: ReactNode } {
   const [list, setList] = useState(false);
   const [open, setOpen] = useState<{ placeName: string; name: string } | null>(null);
-  // The row counts what the read gives now; the sheets are the caller's to place outside it, so a sheet stays open while
-  // its rule (or the last rule, and with it the row) leaves the read (rp-8).
-  const line = rulesRowLine(rules, here);
+  // The button follows what the read gives now; the sheets stay open while their rule (or the last rule, and with it the
+  // button) leaves the read (rp-8).
   const places = rulesByPlace(rules, here);
-  const onRow = () => (rules.length === 1 ? setOpen({ placeName: rules[0]!.placeName, name: rules[0]!.name }) : setList(true));
-  const row = line && <OpenCard icon="scales" title="Rules" summary={line} label={`Rules: ${line}`} onOpen={onRow} />;
+  const onTap = rules.length === 0 ? null : () => (rules.length === 1 ? setOpen({ placeName: rules[0]!.placeName, name: rules[0]!.name }) : setList(true));
   const sheets = (
     <>
       {list && (
@@ -181,7 +179,7 @@ export function usePlayersRulesRow({ rules, here, over = null }: { rules: readon
       {open && <PlayersRuleSheet open={open} rules={rules} onClose={() => setOpen(null)} />}
     </>
   );
-  return { row, sheets };
+  return { open: onTap, sheets };
 }
 
 /**

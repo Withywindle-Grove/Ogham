@@ -1,7 +1,7 @@
 ---
-status: approved at sitting B, 2026-11-28; tickets #222-#225 (parent #221); rulings sb5-1 to sb5-7 (docs/design/rulings/town-ask-buy-b-2026-11-28.md)
+status: built; tickets #222-#225 (parent #221) merged in #226 at 5c49e77 (2026-11-29). Approved at sitting B, 2026-11-28 (rulings sb5-1 to sb5-7, docs/design/rulings/town-ask-buy-b-2026-11-28.md); sitting C ruled tac-1 to tac-12 (docs/design/rulings/town-ask-buy-c-2026-11-29.md); C6 (tac-6) and C9 (tac-9, the shops' map numbers) moved to loop 5b
 loop: 5a
-rulings: docs/design/rulings/loop5-town-2026-11-28.md (l5-1, l5-4; its "To check" and "Technical, for the spec"); the row's own rulings stand as written: ap-14, tn-4, tn-7, tn-8 (2026-11-14), tn-1, ap-8, ap-12 (2026-11-14), bu-1, bu-2a, bu-2b (2026-11-14, 2026-11-15), ap-7 (2026-11-14), #108's three ⚑ (2026-11-26), p45-21 (2026-11-26), the toast's tr-1 to tr-16 (2026-11-25 and 2026-11-26; not the town's tr-1 of 2026-11-14)
+rulings: docs/design/rulings/loop5-town-2026-11-28.md (l5-1, l5-4; its "To check" and "Technical, for the spec"); the row's own rulings stand as written: ap-14, tn-4, tn-7, tn-8 (2026-11-14), tn-1, ap-8, ap-12 (2026-11-14), bu-1, bu-2a, bu-2b (2026-11-14, 2026-11-15), ap-7 (2026-11-14), #108's three ⚑ (2026-11-26), p45-21 (2026-11-26), the toast's tr-1 to tr-16 (2026-11-25 and 2026-11-26; not the town's tr-1 of 2026-11-14); F1 and tac-1 to tac-12 (docs/design/rulings/town-ask-buy-c-2026-11-29.md)
 intents: none; the row comes from the town's rulings of 2026-11-14 (page 19) and the plan below
 plans left: docs/plans/dec-16-town-carry.md (TC13; kept for the record only)
 mockups: december/19-the-town-whole.html, frames TW8g (the ask card with the toggle, approved 2026-11-14, ap-14, with its two fixes drawn), TW4a (buying end to end, approved 2026-11-14, ap-8; its card at step 2 is TW8g's), TW4c (Ask for… and Price…, approved 2026-11-14, ap-12), TW8f (the toggle, approved in the stock table 2026-11-14, ap-13; built as TC9). pack/08-the-pack-tab-whole.html, frame PK10b (the toast after a purchase and the Spend sheet filled in, approved 2026-11-14, ap-7). december/43-the-toast-restyled.html, frames 43D and 43H (the toast's dress, approved 2026-11-25). december/52-a-picture-that-fails-to-load.html (approved 2026-11-28 with finding 1, l5-4: the map's words only). Pictures under each page's png/ folder
@@ -47,7 +47,7 @@ The map's failed line reads "The map's picture couldn't load."
 
 **The GM answers**
 8. As the GM, I want each ask that reaches me as a card in Waiting for you headed "Wren asks for: a coil of rope", so that I see who wants what (TW8g).
-9. As the GM, I want the card's next line to give the place by its numbered name ("At 3 The Reed Market.") and then the thing's chance as the stock table writes it (the die's glyph and "4-in-6", or "Always"), so that I can roll at the table if I wish.
+9. As the GM, I want the card's next line to give the place by its numbered name ("At 3. The Reed Market.") and then the thing's chance as the stock table writes it (the die's glyph and "4-in-6", or "Always"), so that I can roll at the table if I wish.
 10. As the GM, I want a thing with no chance to show its place only, so that the card never shows an empty chance.
 11. As the GM, I want "Stocked?" and its toggle at the card's right, the toggle last, resting on "?", so that I answer with the control the stock table uses (ap-14, tn-4).
 12. As the GM, I want a flip to the right to answer "In stock" at the pack's price, at once, so that one tap answers the player.
@@ -62,7 +62,7 @@ The map's failed line reads "The map's picture couldn't load."
 21. As the GM, I want the card only for a thing still on "?" or not listed, so that I am never asked about what is decided (tn-7).
 22. As the GM, I want a later flip in the stock table never to unsend an answer given, so that a player's answer stays as it was given (tn-8).
 23. As the GM with two asks waiting, I want each card to stand on its own, so that I can answer them in turn.
-24. As the GM on a phone at 375 px, I want the heading to wrap and "Price…", "Stocked?" and the toggle to keep one line, right-justified, each target 44 px with at least 8 px between, so that I can answer with a thumb (TW8g).
+24. As the GM on a phone at 375 px, I want the heading to wrap and "Price…", "Stocked?" and the toggle to keep one line, right-justified, each target 44 px with at least 8 px between, so that I can answer with a thumb (TW8g). As built (tac-1): the gap from "Stocked?" to the toggle's pill is about 30 px, not TW8g's 13, so the toggle's focus ring stays clear of the word (the driver's call, kept; Francis has not ruled on it).
 25. As the GM, I want a failed flip to say so in an error toast and leave the card on "?", so that I can flip it again.
 
 **The player buys**
@@ -75,9 +75,9 @@ The map's failed line reads "The map's picture couldn't load."
 32. As a player, I want a price the setting's coins can't read ("a favour owed") said in the toast with no "Spend", so that nothing is filled in wrongly (#108 ⚑ 2).
 33. As a player, I want the toast's Undo to take the bought thing back out while nobody has touched it, the log keeping a copy, so that a mistaken purchase has a way back (bu-1).
 34. As a player, I want that Undo refused in plain words once the thing was touched (used, moved, lit, filled, or changed by the GM), so that nothing I've used vanishes (bu-2a, bu-2b).
-35. As a player who spent and then undid the purchase, I want the spend undone on its own, so that each line is taken back by its own Undo (TW4a).
+35. As a player who spent and then undid the purchase, I want the spend undone on its own, so that each line is taken back by its own Undo (TW4a). **Ruled out for now (F1):** once Spend is tapped the purchase's Undo has gone; the spend is undone on its own toast, and the GM removes the thing.
 36. As a player, I want no find card, no "New" tag and no count on the Pack's icon for a thing I bought, so that my own act never reads as news (p45-21).
-37. As a player, I want the toast in page 43's dress (rounded, solid, 5 seconds, paused while touched; the bar; Action and Undo), so that it looks like every other toast (tr-1 to tr-16).
+37. As a player, I want the toast in page 43's dress (rounded, solid, 5 seconds, paused while touched; the bar; Action and Undo), so that it looks like every other toast (tr-1 to tr-16). Approved in today's dress (tac-3): page 43's (Spend as a button with the coin icon) waits for plan dec-17.
 38. As a player, I want a new toast to replace the one showing, so that the Spend toast follows the Buy toast cleanly (tr-7).
 39. As a player, I want Leave it to keep today's toast and Undo, so that nothing changes for leaving a thing.
 40. As a player, I want a thing with a very long name to wrap in the toast and on the cards without hiding "Spend" or Undo, so that a long name never costs me a button.
@@ -133,7 +133,7 @@ A and B go one after the other (same module), C after B (same card file). D runs
 - "Spend <amount>" shows only when the price reads as the setting's coins (`readCost`) and the amount is more than 0; otherwise the toast says the cost and offers no Spend (#108 ⚑ 2).
 - "Spend <amount>" opens the purse's Spend sheet (`PurseSheet` in its spend form, PK10b) with the amount and "What for" filled with the thing's name as the toast says it (#108 ⚑ 3). It opens over the Scene, where the player is (sb5-5).
 - The toast's Undo is the buyer's own `request.undoBuy` (bu-1), as built: it takes the bought line back out while untouched, refused in plain words after (bu-2a, bu-2b). A spend made from the toast is a line of its own, undone on its own.
-- The player's answer card is built as TW4a step 3 draws it (sb5-7): "For you", "In stock: <thing>", the price and the place ("1 heron. At 3 The Reed Market."), Buy it as the accent, and Leave it; the built card's "The GM says" and the ask in quotes go. 06's Components row "Buy request" says so.
+- The player's answer card is built as TW4a step 3 draws it (sb5-7): "For you", "In stock: <thing>", the price and the place ("1 heron. At 3. The Reed Market."), Buy it as the accent, and Leave it; the built card's "The GM says" and the ask in quotes go. 06's Components row "Buy request" says so.
 - The toast's dress is page 43's (tr-1 to tr-16): nothing new to build.
 - Buy it writes no "New": the find card, the tag and the Pack's count read others' acts only (p45-21), and the buyer's own reply is not one. The test proves it; nothing new to build.
 
@@ -162,7 +162,7 @@ The two seams Francis approved (28 Nov, "Yes, two seams"). There is no database 
 - Seam 2 holds at 375 px and tablet width (as the layout suite sets it), light and dark, and Larger text: the card's heading wraps; "Price…", "Stocked?" and the toggle keep one line, right-justified; each target is 44 px with at least 8 px between; the toggle's focus ring is never painted over; the card has no accent. The Buy toast with a long thing's name ("a bundle of tallow candles wrapped in oilcloth for the Lantern Warden") and 999 coins keeps "Spend" and Undo whole, under 600 px full width and from 600 px as wide as its words (tr-13); two asks waiting stack without overlap; a card with no chance and a card with "Always".
 - New layout fixtures go in the layout harness as a flag: Waiting for you with an ask on "?" with a chance, one with no chance, one Something not listed…, and one with a long name; the player's Scene after Buy it with a long name and a price of 999.
 - Gallery pictures expected to change: the map's failed pictures (`mapParts.spec.ts`), and any picture of the GM's Waiting for you that holds a buy card. Each pull request says which.
-- The examples are invented ("Wren", "a coil of rope", "3 The Reed Market", "herons", "the Lantern Warden"): no game IP (hard rule 2).
+- The examples are invented ("Wren", "a coil of rope", "3. The Reed Market", "herons", "the Lantern Warden"): no game IP (hard rule 2).
 
 ## Out of Scope
 
@@ -192,7 +192,7 @@ The two seams Francis approved (28 Nov, "Yes, two seams"). There is no database 
 **To check, not to ask** (from the rulings file).
 - TC12's migration (`20261125180000_dec16_tc12_ask_answered_at_once.sql`) on the main database: the driver confirms it before TC13 ships. Piece A calls it.
 - "Buy it" is the player's own act: no find card, no "New" tag, no count (p45-21). Seam 1 proves it.
-- The Buy toast's "Spend N" reuses the built `purchaseToast`; its dress is page 43's.
+- The Buy toast's "Spend N" reuses the built `purchaseToast`; its dress is today's, approved at sitting C (tac-3); page 43's waits for plan dec-17.
 - Two rulings share the id tr-1: the town's of 14 November (a player reads a place's shown parts, not used here) and the toast's of 25 November (dress D, used here).
 - TW4a step 4 draws a "New" tag on the bought line: p45-21 (2026-11-26) is newer, and it wins.
 
@@ -202,4 +202,23 @@ The two seams Francis approved (28 Nov, "Yes, two seams"). There is no database 
 
 **The words row (Piece D) stands apart.** It changes one sentence in `MapWait` and its tests; TC8's change to the shared picture (loop 5b) does not wait for it, nor it for TC8.
 
-**Pictures owed.** Pieces B and C show their built screens beside TW8g, TW4a and PK10b in their `pr-text.md`; Piece D beside page 52's words.
+**Ruled at sitting C (2026-11-29, `docs/design/rulings/town-ask-buy-c-2026-11-29.md`, tac-1 to tac-12).** The four screens approved; #226 merged at 5c49e77 with C1, C2 and C8 built.
+
+| ⚑ | Piece | Ruling | Francis |
+|---|---|---|---|
+| C1 (tac-1) | B | Approved with "Price…" beside "Stocked?" and the toggle, right-justified, as TW8g draws; built (the gap is story 24's note) | "Approved" |
+| C2 (tac-2) | C | Approved with the "For you" card's plain grey border, as TW4a draws; "For you" inside the card and the Scene's sans faces kept; built | "Approved" |
+| C3 (tac-3) | C | The Buy toast approved as built; page 43's dress waits for plan dec-17 | "Approved" |
+| C4 (tac-4) | D | The map's failed line approved as built | "Approved" |
+| C5 (tac-5) | A | The dialog's button keeps "Send to the GM" when the ask is answered at once | "A" |
+| C6 (tac-6) | A | Plain-words availability counts as "?" and waits for the GM (changes w12-2's default for that case); a migration, so loop 5b (tac-12) | "B" |
+| C7 (tac-7) | C | A price from the GM's Price… reads "In stock: <thing>" too: one card | "A" |
+| C8 (tac-8) | C | Two "In stock" answers: the first card's Buy it keeps the accent, the others are plain (hard rule 7); built | "A" |
+| C9 (tac-9) | B, C | Shops get map numbers, after a short design sitting (tsn-1 to tsn-6, pull request #239); loop 5b | "B" |
+| C10 (tac-10) | — | The retro's six changes, in a builder's pull request | "All" |
+| C11, C12 (tac-11, tac-12) | — | One fix worker, one picture run, merge on green; C6 moved to loop 5b with the shop-number migration | "A", "A" |
+| F1 (28 Nov) | C | Story 35 ruled out for now: the spend is undone on its own toast; the GM removes the thing | "B" |
+
+**Moved to loop 5b.** C6 (tac-6): the at-once answer reading plain-words availability as "?" (a migration replacing `private.stock_default`, with `stockDefault` in `shopStock.ts` in step). C9 (tac-9): the shop's numbered name on the GM's ask card and the player's answer card (story 9, and the place on the answer card, as TW8g and TW4a draw them). Until then both cards read the shop's plain name, as built.
+
+**Pictures owed.** None: the built screens of pieces B, C and D were shown beside TW8g, TW4a, PK10b and page 52's words and approved at sitting C (tac-1 to tac-4).

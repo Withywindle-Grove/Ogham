@@ -1590,8 +1590,8 @@ export interface BookTapRow {
  * The range column's width for a whole table, in characters (dec-10 F-a, the lead on #786): its widest range in words
  * ("11 to 12"), so every row's words start at one place; the column's own least width (6ch) below that.
  */
-export function rangeWidthOf(ranges: readonly string[]): number | undefined {
-  const widest = Math.max(0, ...ranges.map((range) => range.replace('–', ' to ').length));
+export function rangeWidthOf(ranges: readonly string[], dash = false): number | undefined {
+  const widest = Math.max(0, ...ranges.map((range) => (dash ? range : range.replace('–', ' to ')).length));
   return widest > 6 ? widest : undefined;
 }
 
@@ -1601,15 +1601,17 @@ export function rangeWidthOf(ranges: readonly string[]): number | undefined {
  * ✓ when picked; a closed row stays in its place with its ▲ reason and its tap explains. The rows are radios (one pick)
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
+ * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
+ * "57–58", not "57 to 58".
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean }) {
-  const rangeWidth = rangeWidthOf(rows.map((row) => row.range));
+export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean }) {
+  const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
   return (
     <div className="book-tap-table">
       <BookTapHead title={title} die={die} column={column} />
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
-          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} />
+          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />
         ))}
       </div>
     </div>
@@ -1621,8 +1623,8 @@ export function BookTapTable({ title, die, column, label, rows, multiple = false
  * compact row, ✓ a time it is taken or marked (the count said aloud only), with its − square and ⓘ beside it when it
  * has them. Built once, drawn by both.
  */
-export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean }) {
-  const range = row.range.replace('–', ' to ');
+export function BookTapCell({ row, rangeWidth, multiple, dash = false }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean; dash?: boolean }) {
+  const range = dash ? row.range : row.range.replace('–', ' to ');
   const times = row.times ?? 0;
   // Taken more than once: one ✓ a time, the count read aloud only ("1 to 2 Eel knife, picked twice").
   const spoken = times > 1 ? [`${range} ${row.name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;

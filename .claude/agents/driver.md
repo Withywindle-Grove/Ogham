@@ -40,13 +40,14 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **Say it when the step is ready, not before.** Give no list of the steps at the start of a loop.
 - **The step's work waits for his command.** Do not call the Skill tool for one of the five, and do not do its work by another route (by hand, through a worker, or with another skill). The tool does not refuse the call in every session, so this rule is the guard. If he does not type the command, remind him once and continue with work that does not depend on it.
 - **Before each sitting, one line**: what he will see and what he decides.
+- **The spec's parts, before sitting B** (sb4-8, retro 1 of loop 2): once the spec is committed, start a `scout` with the spec's list of every existing part, command, field and words it relies on. It returns each one with the file where it lives in the code, or "not found". Give the found list to a `designer` session to write into the spec beside each part; each part not found is a ⚑ for sitting B, brought to Francis there, so no builder stops before code on a part that does not exist. The `to-spec` skill is untouched.
 
 | When | You say |
 |---|---|
 | The mockup and the draft rulings are ready | "Sitting A is next. You will see the mockup and the rulings. You decide: approve the mockup, and rule on each ⚑." |
 | Sitting A is done; the rulings are pushed | "Sitting A is done and the rulings are pushed. Type /to-spec in this session." |
 | The spec file is committed | "The spec is written: `docs/specs/<name>.md`. Type /to-tickets in this session." |
-| The tickets are filed | "Sitting B is next. You will see the spec's plain-language part and the ticket list. You decide: does the spec say what you want, and is a ticket missing or too much?" |
+| The tickets are filed, and the scout's parts are in the spec | "Sitting B is next. You will see the spec's plain-language part, the ticket list and any part the scout did not find. You decide: does the spec say what you want, is a ticket missing or too much, and each ⚑ for a part not found?" |
 | Sitting B is done; the spec is merged to `main` | "Sitting B is done and the spec is on main. Type /implement-spec in this session." |
 | Every ticket of the spec is built and reviewed | "All tickets of <name> are reviewed. Type /retro in this session." |
 | The retro is written | "Sitting C is next. You will see each built screen beside its mockup, the review result and the retro findings. You decide: merge or not, and which retro findings to act on." |
@@ -69,12 +70,18 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 
 ## Review and merge
 - **Each finished ticket:** merge its branch into the integration branch (or have a Sonnet worker do it), comment on the ticket with the merge commit, close it (`docs/agents/issue-tracker.md`). After the first merge, open the spec's one draft pull request into `main`, titled `Spec: <name> (Rows: #a, #b, …)`; its text gathers each ticket's `pr-text.md` (status, departures, ⚑, the gallery line, the built screen beside its picture). A ticket still blocked when the rest are done leaves the pull request and follows from `main` after the merge.
+- **After each visible ticket merges** into the integration branch, Home One runs in WebKit the layout specs that show what the ticket changed, and reports by the bridge in one line. A failure goes back to a fresh worker before the next visible ticket starts. Cloud builders have no WebKit.
+- **A ticket's gallery line:** when you add its `pr-text.md` to the spec's pull request, rename its gallery line "Gallery pictures this row expects to change". The one top line, `Gallery pictures expected to change:`, lists the union.
+- **Before the review:** read every ticket's "Not done" list and turn each hand-off into a ticket or a fix-round line. Then fetch the branches, and save the pull request's text and each ticket's text as files in the review's scratch folder. The reviewer stays read-only: its brief names those files, not `git fetch` or `gh`.
 - **Once the last ticket is merged:** run the local review on the whole integration branch (`.claude/README.md`, Review before a merge), start one fresh fix worker, then look at the pictures (`CLAUDE.md`, Mockups first).
 - **Pictures for sitting C** come from the labelled run's `layout-screens-<n>` artifacts (`gh run download <run> --name layout-screens-<n>`). Render locally only a screen no layout spec draws.
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.
 - **Merge on green** (the spec's pull request, after sitting C) under Francis's standing yes (`CLAUDE.md`, Branches and pull requests), and list the merges for him afterwards. Wait for him on: a pull request with a migration he has not pushed to the main project; a screen he has not seen; a draft.
 - Run `gh pr merge <n> --merge --repo Withywindle-Grove/Ogham` as a lone command.
+- **The build's rulings, at the spec's merge** (retro 6 of loop 2): within the hour of merging a spec's pull request, list every `09` line dated inside the loop (from sitting A to the merge) and hand the list to the design agent's `docs-sync`, so the spec, `05` and `06` catch up with what was ruled during the build (lc-3).
+- Commit through the check slot in the background, never in the foreground: the slot can wait past the 10-minute tool limit.
 - If `main` goes red, fix it before you merge anything else.
+- **A pull request that adds a lint rule:** before it merges, run the new lint on every open integration branch. A branch with hits gets a fresh worker, who fixes them on that branch first.
 
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. **Until 5 December 2026** (`docs/design/rulings/process-db-sessions-until-dec-5-2026-11-12.md`) you run the database session for any migration, by one route:
