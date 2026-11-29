@@ -1,6 +1,6 @@
 # Intent: map numbers on the places in town
 
-Author: Francis (written by the design agent from his rulings) · Date: 2026-11-29 · Status: ruled (tsn-1 to tsn-6); waiting for the driver to make a spec or a ticket of loop 5b
+Author: Francis (written by the design agent from his rulings) · Date: 2026-11-29 · Status: ruled (tsn-1 to tsn-6); in the spec `docs/specs/town-rest.md` (loop 5b, pieces A, C and D)
 
 ## Problem
 The GM's ask card and the player's answer card name a shop without its map number: "At The Reed Market." Frames TW8g and TW4a draw the number. The GM and the players find a shop on the town's map by its number, so the card makes them search by name. At loop 5a's sitting C, Francis ruled "B" on C9: give the places in town their numbers.
