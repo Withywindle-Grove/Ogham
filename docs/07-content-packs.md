@@ -959,7 +959,7 @@ One kind for every place, nested through `parentId`: region → site → floor o
 ```
 
 - **`type`** is `region`, `site`, `area`, `floor`, `room` or `building`. It's informational only.
-- **`key`** is the map label. **`hex`** is an optional grid coordinate; point-crawl adventures leave it null and use routes.
+- **`key`** is the map label. It is also the number a place in town is named by ("3. The Reed Market"): a shop takes its place's, through `locationId` (tsn-1; §6). **`hex`** is an optional grid coordinate; point-crawl adventures leave it null and use routes.
 - **`playerView`** is what players notice: a few short lines, never a secret.
   - **`name`** is the name players see. Without one, players see "Unknown place" until the GM names it.
   - **`people`** are described, never named, until the GM introduces them.
@@ -1056,6 +1056,7 @@ It sits on a location and covers everything inside it unless a child location ha
 - **A price can be text.** The GM confirms those sales by hand.
 - **Services** take coin and write a log line. **Selling** follows `buys`, and the GM confirms the amount.
 - **Players browse an open shop** until the GM closes it. `gm` never shows.
+- **A shop's map number is its place's** (tsn-1 to tsn-5, 2026-11-29, `design/rulings/town-shop-numbers-2026-11-29.md`): `locationId` names a location of the same pack, and that location's `key` is the number the app names the shop by ("At 3. The Reed Market."; the stop is the app's, p2p-3). A shop entry carries no number of its own. A place with no `key` reads by its plain name. `pack:check` (not built yet): a `locationId` that names no location of the pack is an error; a shop's place with no `key` while another place under the same town has one is a note; two places under the same town with the same `key` is a note.
 - **Read from dec-3** (2026-11-15, town row W9; sh-1, sh-2): the importer keeps each of `shops` as a GM-only library entry (kind `shop`; never sent to a player), its fields as written (each stock line's `itemRef`, price and availability unchanged). A stock line's item is read as the bare item id (the `<pack>:` prefix dropped) in one place, `src/modules/library/packShops.ts`. No screen shows them yet.
 
 ### 7. Rumours (ruling 7)
