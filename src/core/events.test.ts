@@ -874,6 +874,38 @@ describe('purse lines', () => {
     expect(read([line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-r2')])).toBe('Your GM put 20 herons in the stash');
     expect(read([line('purse.remove', 'user-priya', 'purse-stash', 20, 10, 'req-r3')])).toBe('Your GM took 10 herons from the stash');
   });
+
+  // Purpose (sitting C of loop 4, ⚑ 11): on the GM's own log her take and her move say "You": "You took 10 herons from
+  // Wren", "You moved 10 herons from Wren to Moss."; a player reads "Your GM …" for the same events.
+  it('the GM reads "You" for her own take and move; a player reads "Your GM"', () => {
+    const gmReads = { me: 'user-priya' };
+    const take = line('purse.remove', 'user-priya', 'purse-wren', 30, 20, 'req-c11-take');
+    expect(read([take], gmReads)).toBe('You took 10 herons from Wren');
+    expect(read([take])).toBe('Your GM took 10 herons from Wren');
+    const from = line('purse.take', 'user-priya', 'purse-wren', 30, 20, 'req-c11-move', 'with:actor-moss');
+    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-c11-move', 'with:actor-wren');
+    expect(read([from, to], gmReads)).toBe('You moved 10 herons from Wren to Moss.');
+    expect(read([from, to])).toBe('Your GM moved 10 herons from Wren to Moss.');
+  });
+
+  // Purpose (#229, sb4-14): on the GM's own log her coin lines that are not finds say "You": "You gave Wren 40 herons",
+  // "You put 20 herons in the stash", "You gave Moss 10 herons from the stash."; a player reads "Your GM …" for the
+  // same events. Only the subject changes.
+  it('the GM reads "You" for her own coin lines; a player reads "Your GM"', () => {
+    const gm = { me: 'user-priya' };
+    const gave = [line('purse.add', 'user-priya', 'purse-wren', 0, 40, 'req-q1')];
+    const put = [line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-q2')];
+    const fromStash = [
+      line('purse.take', 'user-priya', 'purse-stash', 10, 0, 'req-q3', 'with:actor-moss'),
+      line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-q3', 'with:stash'),
+    ];
+    expect(read(gave, gm)).toBe('You gave Wren 40 herons');
+    expect(read(put, gm)).toBe('You put 20 herons in the stash');
+    expect(read(fromStash, gm)).toBe('You gave Moss 10 herons from the stash.');
+    expect(read(gave)).toBe('Your GM gave Wren 40 herons');
+    expect(read(put)).toBe('Your GM put 20 herons in the stash');
+    expect(read(fromStash)).toBe('Your GM gave Moss 10 herons from the stash.');
+  });
 });
 
 describe('a told fact, by reader (K22b; K22h picture 6, K22c picture 4)', () => {

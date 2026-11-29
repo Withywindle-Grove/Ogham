@@ -11,7 +11,8 @@
 //   5. A 64-character kindred's name (`p1=detailslong`) wraps with its sentence, underlined on each of its lines, inside
 //      the column, its tap still 44 px on each line, and the line's words follow it (53-3 B at 375 px).
 //   6. Reached with Tab, a name shows the app's own focus ring (finding 6), and Enter opens its entry.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

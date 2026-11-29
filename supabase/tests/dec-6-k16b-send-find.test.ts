@@ -165,6 +165,22 @@ describe('2. hidden means hidden (pu-9)', () => {
     }
     expect(JSON.stringify(await readBy(world.gm))).toContain(placeId);
   });
+
+  // Purpose (K18e, the stash toast of docs/specs/scene-pack.md, piece F): every player reads a send to the party stash,
+  // the thing's line and the stash's coin, so each player's open screen can tell it; never the GM's line or the place.
+  it("every player reads a send to the stash: the thing's line and the coin, never the place", async () => {
+    const sent = await send(world.gm, null, [HOOK], { bit: 5 });
+    expect(sent.error).toBeNull();
+    for (const player of [world.playerA, world.playerB]) {
+      const read = must(await player.db.from('events').select('*').eq('request_id', sent.requestId).eq('type', 'find.give')) as Record<string, unknown>[];
+      const thing = read.find((e) => e.target_table === 'inventory_lines');
+      expect((thing?.after as { name?: string } | undefined)?.name).toBe('A silver hook');
+      expect(JSON.parse(String(thing?.reason))).toEqual({ find: { to: null, coin: true } });
+      expect(read.some((e) => e.target_table === 'purses')).toBe(true);
+      expect(JSON.stringify(read)).not.toContain(placeId);
+      expect(read.some((e) => e.audience === 'gm')).toBe(false);
+    }
+  });
 });
 
 describe('3. the GM undoes a send (pk-12; hard rule 4, 2026-11-03)', () => {

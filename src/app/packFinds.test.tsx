@@ -30,7 +30,7 @@
 //      The Pack's own read (`readPackFinds`) asks it so: as the GM on his own character, the mark, the log, the
 //      members and the purse are never asked for.
 //  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -39,7 +39,7 @@ import { addItem, moveItem } from '../modules/inventory/inventory.ts';
 import { giveFind, sendOf, undoFind } from '../modules/expedition/findSend.ts';
 import type { HoardRow } from '../modules/expedition/hoard.ts';
 import { loadFindsRead } from '../modules/characters/findsSeen.ts';
-import { readPackFinds } from './packFinds.ts';
+import { readPackFinds, usePackFinds } from './packFinds.ts';
 import { addCoin } from '../modules/inventory/purse.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -134,7 +134,8 @@ async function openPack(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  // The tab's name carries the count once it is read ("Pack, 1 new", K19b).
+  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -447,6 +448,27 @@ describe('The local review of #158', () => {
     expect(tables).toEqual(['actors']);
   });
 
+  // Purpose (piece D): for another player's character the Player screen reads nothing at all, so there is no count;
+  // her own character's read runs and finds the send.
+  it('the Player screen reads nothing for another player’s character', async () => {
+    await findsWorld();
+    await send('Bronze ring');
+    const asSam = { id: sam, roles: { [campaign]: 'player' as const } };
+    const tables: string[] = [];
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      tables.push(table);
+      return from(table as never);
+    }) as never);
+    const theirs = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: moss, ownerUserId: tess }));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(theirs.result.current[0]).toBeNull();
+    expect(tables).toEqual([]);
+    const own = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: wren, ownerUserId: sam }));
+    await waitFor(() => expect(own.result.current[0]?.entries).toHaveLength(1));
+    expect(tables).toContain('events');
+  });
+
   it('the Pack’s read reads nothing past the GM’s own character', async () => {
     await findsWorld();
     const gmOwn = world.addCharacter(campaign, 'Lantern Warden', { ownerId: gm });
@@ -480,7 +502,11 @@ describe('The local review of #158', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
+    // Only what the Pack asks for: the Player screen's own read of the count (K19b) asked before it opened.
+    await waitFor(() => expect(asked).toContain('finds_seen'));
+    asked.length = 0;
+    await user.click(packTab);
     await waitFor(() => expect(asked).toContain('finds_seen'));
     release();
     expect(await screen.findByRole('heading', { name: 'New in your pack' })).toBeTruthy();

@@ -12,8 +12,8 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { clockShown, type Amount, type TimeUnits } from './clock.ts';
-import { readPlaceFacts, type PlaceSection } from './placeFacts.ts';
-import type { PlayersRule } from './placeRules.ts';
+import { readPlaceFacts, type PlaceFacts, type PlaceSection } from './placeFacts.ts';
+import type { ChainEntry, PlayersRule } from './placeRules.ts';
 import { keyedName } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
 
@@ -88,12 +88,56 @@ export const sharedLine = (clock: number, turns: TurnClock | null): string => {
   return step ? `Shared, ${step}.` : 'Shared.';
 };
 
-/** The GM's line under a shared section (frame 7b): "Shared with the players, turn 9." ("Group 2" for a split party). */
-export const sharedWithLine = (clock: number, turns: TurnClock | null, group: string | null = null): string => {
+/**
+ * The GM's line under a shared section (KN1; sf-13, sf-21): "Shared with the party: all of The Drowned Harbour, turn 9."
+ * ("Group 2" for a split party); with no reach to name, "Shared with the party, turn 9.". Pure.
+ */
+export const sharedWithLine = (clock: number, turns: TurnClock | null, group: string | null = null, reach: string | null = null): string => {
   const step = sharedStep(clock, turns);
-  const whom = group ?? 'the players';
-  return step ? `Shared with ${whom}, ${step}.` : `Shared with ${whom}.`;
+  const whom = group ?? 'the party';
+  const head = reach ? `Shared with ${whom}: all of ${reach}` : `Shared with ${whom}`;
+  return step ? `${head}, ${step}.` : `${head}.`;
 };
+
+/** The GM's line under an open section not shared (KN1): how far a share would reach; null with no reach to name. Pure. */
+export const notSharedLine = (reach: string | null, group: string | null = null): string | null =>
+  reach ? `Not shared. A share reaches ${group ?? 'the party'} at every place in ${reach}.` : null;
+
+/** One part of a place's Knowledge: the pack entry a share of its sections names, its name, its facts. */
+export interface KnowledgePart {
+  entryId: string;
+  name: string;
+  facts: PlaceFacts;
+}
+
+/** A place's Knowledge (sf-13): its own; a Location's Area's, kept apart; and how far a share reaches. */
+export interface PlaceKnowledgeParts {
+  own: PlaceFacts;
+  /** A Location's Area (the pack's `site` it sits in directly), with or without knowledge; null for any other place. */
+  area: KnowledgePart | null;
+  /** The place whose every place a share reaches (sf-21): a Location's Area (its parent), else the place itself; null unread. */
+  reach: string | null;
+}
+
+/**
+ * A place's Knowledge from its own facts and its chain (the place, then the places it sits in; [] while unread): at a
+ * Location, its Area's part under its own (sf-13; the Region's is never added). A share of a place's own section reaches
+ * every place of its parent, and of an Area's section every place in it, as `knowledge_for_players` reads (sf-21). Pure.
+ */
+export function knowledgeParts(own: PlaceFacts, chain: readonly Pick<ChainEntry, 'entryId' | 'name' | 'data'>[]): PlaceKnowledgeParts {
+  const [here, parent] = chain;
+  if (!here) return { own, area: null, reach: null };
+  const location = here.data.type === 'area' && !here.data.hex;
+  const area = location && parent && parent.data.type === 'site' ? { entryId: parent.entryId, name: parent.name, facts: readPlaceFacts(parent.data) } : null;
+  const holder = here.data.type === 'site' || here.data.type === 'region';
+  return { own, area, reach: !holder && parent ? parent.name : here.name };
+}
+
+/** The sections a sheet shows, the place's own first, then its Area's, each with the part a share of it names. Pure. */
+export const knowledgeSections = (parts: PlaceKnowledgeParts): { from: 'own' | 'area'; section: PlaceSection }[] => [
+  ...parts.own.sections.map((section) => ({ from: 'own' as const, section })),
+  ...(parts.area?.facts.sections ?? []).map((section) => ({ from: 'area' as const, section })),
+];
 
 /** The sheet's foot (frame 7b): "1 of 3 sections shared." */
 export const sharedCount = (shared: number, of: number): string => `${shared} of ${of} ${of === 1 ? 'section' : 'sections'} shared.`;
@@ -176,20 +220,7 @@ export async function loadPlayersKnowledge(db: Db, campaignId: string, asPlayer?
   return readSharedKnowledge((data ?? []) as Record<string, unknown>[]);
 }
 
-// The Rules row (rp-7) -------------------------------------------------------------------------------------------------
-
-/**
- * The Rules row's line (rp-7; frame PR4): one rule, its name; else a bare count, "3 rules"; when a second shown place has
- * rules too, "3 here, 1 of Saltwick Island" (the place the party is at first, then the others in the read's order).
- * Null when there is no rule: no row. Pure.
- */
-export function rulesRowLine(rules: readonly Pick<PlayersRule, 'placeName' | 'name'>[], here: string): string | null {
-  if (rules.length === 0) return null;
-  if (rules.length === 1) return rules[0]!.name;
-  const byPlace = rulesByPlace(rules, here);
-  if (byPlace.length === 1) return `${rules.length} rules`;
-  return byPlace.map(([place, list], i) => (i === 0 && place === here ? `${list.length} here` : `${list.length} of ${place}`)).join(', ');
-}
+// The Rules list (rp-7) ------------------------------------------------------------------------------------------------
 
 /** The rules under each place's name, the place the party is at first, then in the read's order (PR5b). Pure. */
 export function rulesByPlace<R extends Pick<PlayersRule, 'placeName'>>(rules: readonly R[], here: string): [string, R[]][] {

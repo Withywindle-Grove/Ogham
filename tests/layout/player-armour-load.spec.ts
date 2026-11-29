@@ -5,7 +5,8 @@
 //   it says "Carrying treasure", once, with "Treasure 120 of 1,600 coins’ weight" under it.
 //   The top line stays a 44 px tap that opens the burden's levels in a pop-up.
 //   No text under 14 px, no sideways scroll, no serious accessibility problem, at 375 px and on a tablet, light and dark.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

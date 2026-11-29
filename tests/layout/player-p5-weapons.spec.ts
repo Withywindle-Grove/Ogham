@@ -7,7 +7,8 @@
 //   3. The bow, pinned and not in hand, is an At hand row with Wield and Quiver (its mode button kept).
 //   4. Every button there is a 44 px target; everything stays inside its block, the page never scrolls sideways, and
 //      the page's own layout checks find nothing.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [

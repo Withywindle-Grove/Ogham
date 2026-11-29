@@ -125,8 +125,26 @@ describe('3. the log’s words for a held send (dg-16)', () => {
   it('never prints an unknown person’s id', () => {
     const { party, gm } = heldSend('actor-wren', { name: 'iron key', qty: 1 }, 'held:old-tobin:iron-key');
     const words = say([party, gm], gmNames);
-    expect(words).toBe('Your GM gave Wren iron key, at The Quay.');
+    expect(words).toBe('You gave Wren iron key, at The Quay.');
     expect(words).not.toContain('tobin');
+  });
+
+  // Purpose (#229, dgc-8): on the GM's own log every find says "You", as the held line does: a find to a character, a
+  // coin find and a send to the party stash; a player reads "Your GM …" for the same events, and the held line is
+  // unchanged. Only the subject changes.
+  it('reads "You" for every find on the GM’s log, "Your GM" on a player’s', () => {
+    const find = (to: string | null) => JSON.stringify({ find: { to, placeId: 'place-quay' } });
+    const toWren = [line({ after: { actor_id: 'actor-wren', location_id: null, name: 'Eel trap', qty: 1 }, reason: find('actor-wren') })];
+    const coin = [line({ targetTable: 'purses', targetId: 'purse-wren', before: { coins: {} }, after: { coins: { heron: 40 } }, reason: find('actor-wren') })];
+    const toStash = [line({ after: { actor_id: null, location_id: 'place-stash', name: 'Lamp oil', qty: 8 }, reason: find(null) })];
+    expect(say(toWren, gmNames)).toBe('You gave Wren Eel trap, at The Quay.');
+    expect(say(coin, gmNames)).toBe('You gave Wren 40 heron, at The Quay.');
+    expect(say(toStash, gmNames)).toBe('You put Lamp oil ×8 in the party stash, at The Quay.');
+    expect(say(toWren, playerNames)).toBe('Your GM gave Wren Eel trap.');
+    expect(say(coin, playerNames)).toBe('Your GM gave Wren 40 heron.');
+    expect(say(toStash, playerNames)).toBe('Your GM put Lamp oil ×8 in the party stash.');
+    const { party, gm } = heldSend('actor-wren', { name: 'iron key', qty: 1 });
+    expect(say([party, gm], gmNames)).toBe('You gave Wren the iron key (Mother Sedge’s).');
   });
 });
 

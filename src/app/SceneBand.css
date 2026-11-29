@@ -12,11 +12,14 @@
   border-bottom: var(--divider);
 }
 
+/* The words take the room the band's controls leave, never less than one control's width (review of #219, B): where
+   the band is too narrow for both, the actions give way and wrap, so the place's name never shrinks to nothing. */
 .scene-band__words {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
+  min-width: var(--band-control);
 }
 
 .scene-band__over {
@@ -138,7 +141,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  flex: none;
+  flex: 0 1 auto;
   max-width: 100%;
 }
 
@@ -184,6 +187,59 @@
 
 .scene-band__menu {
   display: flex;
+}
+
+/* sf-18 (page 44, PS2 C, EN1): a thin rule sets the fold mark apart from the actions, 8 px from Next turn and 8 px
+   from the mark (the band's gap of 16 stepped back one 8 px step on each side), the band's controls' height. */
+.scene-band__rule {
+  flex: none;
+  align-self: flex-start;
+  inline-size: var(--line-hair);
+  block-size: var(--band-control);
+  margin-inline-start: calc(var(--space-2) - var(--space-4));
+  background: var(--rule);
+}
+
+/* A mark's short word (sf-18) shows only from the band's words line, below. */
+.scene-band__tool-word {
+  display: none;
+}
+
+/* The band's words line (sf-18; page 44, PS2 D; ◈ widescreen stays open in 10): from 1180 px wide each mark has its
+   word under it, as the stacked button (its icon over a 14 px word on one line, at least two taps wide), the three at
+   one width (as the stacked button's Group); narrower, the marks stand alone. 1180 px is written here only: every
+   rule that hangs on the line sits in this one block. The words come only where the band itself has room for them
+   beside the place's name (review of #219, B): the GM's band beside the place's page is about 480 px wide on a
+   landscape tablet, where the words would press the name to nothing, so there the marks stand alone too. The room
+   is the three marks with their words, Next turn, the fold mark and the menu (about 590 px), and the name with its
+   turn: 50rem, which grows with Larger text. */
+@media (min-width: 1180px) {
+  .scene-band {
+    container: scene-band / inline-size;
+  }
+
+  @container scene-band (min-width: 50rem) {
+    .scene-band__tools {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+    }
+
+    .scene-band__tool {
+      flex-direction: column;
+      inline-size: auto;
+      min-inline-size: calc(var(--tap) * 2);
+      block-size: auto;
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-14);
+      line-height: var(--line-heading);
+      white-space: nowrap;
+    }
+
+    .scene-band__tool-word {
+      display: block;
+    }
+  }
 }
 
 /* With the mark as the band's third part, the actions keep to the right beside it (the free space goes before them). */
@@ -327,6 +383,11 @@
     margin-inline-start: 0;
   }
 
+  /* The mark stands alone at the heading's right (TF1b): no rule beside it. */
+  .scene-band__rule {
+    display: none;
+  }
+
   .scene-band__fold {
     grid-column: -2 / -1;
     grid-row: 1;
@@ -376,7 +437,8 @@
 
 /* During an expedition, fewer than four (Q4; F7 a, F11 a): the same tracks as with four, each tile as wide as it is
    then; the last line that is not full moves to the row's middle by `--fact-shift` tracks (`lastLineShifts`). A
-   percentage here is of the tile's own track, so a move of one track is the track and the gap. Not on a phone (⚑ 1). */
+   percentage here is of the tile's own track, so a move of one track is the track and the gap. Not on a phone (⚑ 1),
+   where two stay two by two and a third takes the row's width (below). */
 @media (min-width: 600px) {
   .scene-facts--few > .scene-fact {
     position: relative;
@@ -389,6 +451,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     /* (two by two at any count on a phone, T8a) */
     gap: var(--space-2);
+  }
+
+  /* During an expedition a third tile takes the row's whole width under the first two (F11 a, finding 15; page 44, PS3
+     A, approved 2026-11-26): centred alone at half the row it read as a slip. */
+  .scene-facts--few > .scene-fact:nth-child(3):last-child {
+    grid-column: 1 / -1;
   }
 
   /* Centred on a phone too: each tile half the row, as two by two. */

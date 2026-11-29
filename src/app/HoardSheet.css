@@ -16,6 +16,11 @@
   flex: none;
 }
 
+/* On a thing's own sheet the line is plain (page 50, 50-1; sitting C of loop 4, C9); a row's keeps its bold. */
+.hoard-sent--plain {
+  font-weight: normal;
+}
+
 .hoard-sheet {
   display: flex;
   flex-direction: column;

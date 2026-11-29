@@ -5,7 +5,8 @@
 //      and not pressed; the long name wraps beside them, never under or over them.
 //   2. A tap pins the spell: the star is filled and pressed, the toast says "<name> pinned to the top".
 //   3. Nothing spills sideways, and the page's layout and accessibility checks find nothing, pinned or not.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 test.use({ viewport: { width: 375, height: 812 } });

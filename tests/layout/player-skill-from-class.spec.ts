@@ -7,7 +7,8 @@
 //   The player sees no Move points. (The GM's Move points beside Got it is checked in src/app/skillOneRow.test.tsx: the
 //   GM reaches his own sheet of an active character by no screen today, so no browser check opens it.)
 //   No text under 14 px, no sideways scroll, no serious accessibility problem in the pop-up.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [

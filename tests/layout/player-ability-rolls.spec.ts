@@ -11,7 +11,8 @@
 //      pop-up, the long name's included; the block's own pop-up carries it after the words.
 //   5. Reached with Tab, a row with a figure shows the app's own focus ring (finding 6).
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
