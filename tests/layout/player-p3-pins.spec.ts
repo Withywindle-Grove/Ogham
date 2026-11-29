@@ -13,6 +13,7 @@
 //   8. A pinned one moves by keyboard: its hidden slider, focused, takes the arrow keys (the review's finding 2 on #23).
 import { expect, test, type Page } from '@playwright/test';
 import { layoutProblems } from './checks.ts';
+import { it } from './expectedFailure.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -100,6 +101,25 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.mouse.up();
         await expect(landing).toHaveCount(0);
         await expect(list(page).locator('.pinned-box').first()).toHaveClass(/pinned-box--block/);
+      });
+
+      // Purpose 9 (Francis, 29 Nov 2026, row fix-player-feedback item 8): a mouse pressed on a pinned one and dragged
+      // at once, with no hold, lifts it, shows the landing box and moves it where it is dropped.
+      it.fails(`9. a mouse drags a pinned one at once, with no hold (${size.name}, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openPlayer(page);
+        const first = list(page).locator('.pinned-box').first();
+        await first.scrollIntoViewIfNeeded();
+        const box = (await first.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 30, { steps: 4 });
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height * 2 + 60, { steps: 6 });
+        await expect(list(page).locator('.sortable__landing')).toBeVisible();
+        await page.mouse.up();
+        await expect(list(page).locator('.sortable__landing')).toHaveCount(0);
+        await expect(list(page).locator('.pinned-box').first()).toHaveClass(/pinned-box--block/);
+        await expect(list(page).locator('.pinned-box').nth(1)).toHaveText(/Oath of light/);
       });
 
       test(`7. an ability's entry carries the Pin star beside ✕ (${size.name}, ${scheme})`, async ({ page }) => {

@@ -154,3 +154,42 @@ describe('the landing box variant', () => {
     expect(screen.getAllByRole('listitem')[1]!.style.transform).toBe('translateY(-50px)');
   });
 });
+
+// Francis, 29 Nov 2026 (row fix-player-feedback, item 8): "click and drag to reorder rules does not work on pc in
+// chrome". A mouse never scrolls the page by dragging, so a mouse drag starts at once; touch keeps the hold.
+describe('reordering with a mouse', () => {
+  // Purpose: a mouse pressed on a row and moved past the wander distance lifts the row at once, with no hold, and the
+  // drop moves it; a finger making the same movement without the hold still scrolls instead.
+  it.fails('a mouse drags a row at once, with no hold; a finger moving before the hold still does not', () => {
+    const onMove = vi.fn();
+    render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const items = laidOut();
+    // A finger: moved straight away, no hold. Nothing moves.
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'touch' });
+    expect(onMove).not.toHaveBeenCalled();
+    // A mouse: the same movement lifts the row at once; it follows the pointer from where it was pressed.
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 2, pointerType: 'mouse' });
+    expect(screen.getAllByRole('listitem')[0]!.style.transform).toBe('translateY(60px)');
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 2, pointerType: 'mouse' });
+    expect(onMove).toHaveBeenCalledWith(0, 2);
+  });
+
+  // Purpose: while moves are blocked, a mouse drag says why at once (as a hold does), and moves nothing.
+  it.fails('a mouse drag while moves are blocked says why, and moves nothing', () => {
+    const onMove = vi.fn();
+    const onBlocked = vi.fn();
+    render(<SortableList items={rows} label="Setting rules, top first" onMove={onMove} blocked onBlocked={onBlocked} render={(row) => <span>{row.label}</span>} />);
+    const items = laidOut();
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 70, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerMove(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerUp(items[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse' });
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+});
