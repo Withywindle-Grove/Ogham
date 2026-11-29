@@ -73,7 +73,7 @@
 </head>
 <body>
 <div class="doc">
-<p style="margin:0 0 1rem;padding:.75rem 1rem;border:1px solid currentColor"><strong>Drawn 2026-11-29 for the player feedback sitting. Approved by Francis 2026-11-29: 53-1 and 53-2 with findings 1, 4 and 6; 53-3, look B, on the Player tab only. He saw the redrawn block (finding 4) and look B at 375 px and approved both.</strong> Two visible pieces from Francis's feedback of 29 Nov on the live Player screen: an ability or trait that offers a roll shows it (plf-4 to plf-9), and the names in Details may be underlined (plf-10). Ruling file: <code>docs/design/rulings/player-feedback-2026-11-29.md</code>. Every name on this page is invented.</p>
+<p style="margin:0 0 1rem;padding:.75rem 1rem;border:1px solid currentColor"><strong>Drawn 2026-11-29 for the player feedback sitting. Approved by Francis 2026-11-29: 53-1 and 53-2 with findings 1, 4 and 6; 53-3, look B, on the Player tab only. He saw the redrawn block (finding 4) and look B at 375 px and approved both. 53-4, drawn after, approved 2026-11-29 (plf-12).</strong> Two visible pieces from Francis's feedback of 29 Nov on the live Player screen: an ability or trait that offers a roll shows it (plf-4 to plf-9), and the names in Details may be underlined (plf-10). Ruling file: <code>docs/design/rulings/player-feedback-2026-11-29.md</code>. Every name on this page is invented.</p>
 <div id="out"></div>
 </div>
 <script src="../creation/final/final.js"></script>
@@ -109,6 +109,12 @@ const det = (c, longName) => `<p class="hd">Details</p><div class="det"><p><span
 const k3 = frame('53-3', `<b>53-3. The names in Details: four looks, Francis picked B (2026-11-29, plf-10), on the Player tab only.</b> A name opens its entry. <b>A</b>: a solid underline in the ink colour. <b>B</b>: a solid underline in the accent, the quiet link's look. <b>C</b>: the dotted underline of a heading you tap to open (fl-5). <b>D</b>: the box, as built (27 Nov). In A, B and C the tap is the name's own line, 44 px high; nothing else on the line is a tap. The last column is look B at 375 px with a long name.`,
   `${col('<b>A.</b> Solid underline, ink. The designer’s lean.', det('nmA'), 343)}${col('<b>B.</b> Solid underline, accent. <b>Picked.</b>', det('nmB'), 343)}${col('<b>C.</b> Dotted underline.', det('nmC'), 343)}${col('<b>D.</b> The box, as built.', det('nmD'), 343)}${col('<b>B at 375 px</b>, a long name.', det('nmB', 'Marsh-born of the Seven Drowned Lanterns below the Old Water Gate'), 311)}`);
 
+// ---- 53-4: the skill's pop-up when the class's chance is the one used (plf-3) ----
+const spop = (name, figure, how, text, from, source, w) => `<div class="pop" role="dialog" aria-label="${name}" style="width:${w}px"><div class="ph"><h3>${name}</h3><span class="sq" role="button" aria-label="Close">${cross}</span></div><div class="ln">${figure}<small>${how}</small></div><p>${text}</p>${from}<p class="src">${source}</p><div class="foot"><span class="btnp" role="button">Got it</span></div></div>`;
+const fromClass = (words) => `<div class="ln"><span class="lb">From your class</span><span>${words}</span></div>`;
+const k4 = frame('53-4', `<b>53-4. The skill's pop-up when the class's chance is the one used (plf-3).</b> The pop-up is the built one: the name, the figure, the setting's words, the source, Got it. One new labelled line, <b>From your class</b>, after the setting's words and before the source, where the built pop-up puts its other labelled line (Expertise): the class skill's name and its chance. When the skill's own chance is the one used, there is no line (the middle column). The class skill has no row of its own in the Skills list (plf-1).`,
+  `${col('<b>The class’s chance is used.</b>', spop('Listening', fig('3-in-6'), 'Roll d6: 3 or lower succeeds.', 'Stop, keep still and listen at a door or a wall.', fromClass('Keen ear, 3-in-6.'), 'From your setting’s rules: Fen Rules, p. 30.', 440), 440)}${col('<b>The skill’s own chance is used</b>: as built, no line.', spop('Listening', fig('1-in-6'), 'Roll d6: 1 or lower succeeds.', 'Stop, keep still and listen at a door or a wall.', '', 'From your setting’s rules: Fen Rules, p. 30.', 343), 343)}${col('<b>At 375 px</b>, a long class skill name.', spop('Listening', fig('3-in-6'), 'Roll d6: 3 or lower succeeds.', 'Stop, keep still and listen at a door or a wall.', fromClass('Keen ear of the long night watches on the weir, 3-in-6.'), 'From your setting’s rules: Fen Rules, p. 30.', 343), 343)}`);
+
 document.getElementById('out').innerHTML = `
   <h1>53-1. The row</h1>
   ${k1}
@@ -116,12 +122,15 @@ document.getElementById('out').innerHTML = `
   ${k2}
   <h1>53-3. The names in Details</h1>
   ${k3}
+  <h1>53-4. The skill's pop-up, “From your class”</h1>
+  ${k4}
 
   <h1>The ⚑ for Francis</h1>
   <table class="sc">
     <tr><th>⚑</th><th>Frame</th><th>The question</th><th>Options and the designer's lean</th><th>Ruled</th></tr>
     <tr><td>F1</td><td>53-1, 53-2</td><td>Approve the figure on the row and the Roll line in the pop-up?</td><td>Approve; approve with findings (by number, below); or redraw. <b>Lean: approve with finding 1.</b></td><td><b>Approved with findings 1, 4 and 6</b> (plf-7, plf-8, plf-9); the redrawn block approved</td></tr>
     <tr><td>F2</td><td>53-3</td><td>Which look for a name in Details?</td><td>A, B, C or D. <b>Lean A</b>: the label beside it is already in the accent, so an accent name (B) reads as one run with its label; the dotted line (C) is ruled for headings; A reads as a link inside a sentence, which fl-1 allows.</td><td><b>B</b>, on the Player tab only (plf-10), seen at 375 px. The designer leaned A</td></tr>
+    <tr><td>F3</td><td>53-4</td><td>Approve the “From your class” line in the skill's pop-up? (Drawn after the first sitting, for the intent's ⚑ 1.)</td><td>Approve, or redraw. <b>Lean: approve.</b> Critique of this frame: the line follows the built pop-up's other labelled line; the chance is said twice (the figure and the line), which is the point: the line says whose it is. No finding to act on.</td><td><b>Approved</b>, 2026-11-29 (plf-12)</td></tr>
   </table>
 
   <h1>Critique</h1>

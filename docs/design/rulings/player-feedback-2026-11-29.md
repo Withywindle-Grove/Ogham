@@ -1,13 +1,13 @@
 ---
 status: pending
 milestone: December first play (a small loop from Francis's Player screen feedback of 29 Nov; before 5 December)
-absorbed-into: docs/05-features.md (Skills), docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/specs/player-sitting.md (the #163 line), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries), docs/11-modelling-gaps.md (G-236), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-player-feedback.md`)
+absorbed-into: docs/05-features.md (Skills), docs/06-screens-and-design.md (Details ledger; List row; Skills block; Pinned block, Pinned row), docs/specs/player-sitting.md (the #163 line), docs/07-content-packs.md (classes' `abilities`; best-of skills; trait-list entries; `option`), docs/11-modelling-gaps.md (G-236, G-237), docs/09-decisions-log.md (2026-11-29); the build is pending (`docs/intents/2026-11-29-player-feedback.md`)
 supersedes: the look of an entry's name in the Player tab's Details, "Standard tap look, no underline (27 Nov)" (the departure of ticket #163 in `docs/specs/player-sitting.md`, and the "no underline, Francis 2026-11-27" of 06's Details ledger row), from plf-10. Nothing else: pib-3, fl-1, fl-5 and ga-4 stand
 ---
 
 # Player screen feedback of 29 November (2026-11-29)
 
-A short design sitting with Francis on 29 Nov 2026, one question at a time. He tested the live Player screen and sent eight points. This sitting rules on three: the names in Details, two skills that are one, and abilities that offer a roll. The other five go elsewhere (a code fix in progress; pack data; loop 5b). The ids are `plf-1` to `plf-10`. The examples are invented.
+A short design sitting with Francis on 29 Nov 2026, one question at a time. He tested the live Player screen and sent eight points. This sitting rules on three: the names in Details, two skills that are one, and abilities that offer a roll. The other five go elsewhere (a code fix in progress; pack data; loop 5b). The ids are `plf-1` to `plf-12`: plf-11 and plf-12 were added the same day, after the driver passed on one more point (an ability that an optional rule replaces) and the frame the first ten left undrawn. The examples are invented.
 
 ## What was found first
 
@@ -35,6 +35,8 @@ A short design sitting with Francis on 29 Nov 2026, one question at a time. He t
 | plf-8 | The row | Frame 53-1, approved: the skill row's figure (the die's glyph, then the chance) at the right of the ability's row, before the chevron, on the Player tab's pinned rows and the full sheet's Abilities and Traits rows. It never wraps. On a pinned block (an ability with uses) the figure ends the second line, after the uses (finding 4). An ability not yet gained shows "at level N" and no figure | "should display a 2-in-6 die roll"; "A: approve with findings 1 and 4" |
 | plf-9 | The pop-up | Frame 53-2, approved: one labelled line, "Roll", between the ability's words and "From": the figure, then how to read the die in the Skills list's words ("Roll d6: 2 or lower succeeds."). No roll, no line. Nothing rolls a die | "A: approve with findings 1 and 4" |
 | plf-10 | The names in Details | Frame 53-3, look B: an entry's name (kindred, class, alignment, background) is underlined accent text, the quiet link's look. On the Player tab's Details only; the full sheet keeps its boxes. It replaces the 27 Nov "no underline" | "i've changed my mind: race/class/alignment can be underlined"; "B"; "A" (Player tab only) |
+| plf-11 | An ability that an optional rule replaces (a class whose optional rule turns two of its abilities into skills still shows the old abilities' words) | An ability may carry the format's own `option` ("<option id>[=<choice id>]", 07): it shows only while that choice is the one in force, so `"option": "<id>=off"` hides it while the rule is on. No new field; abilities are one more place that reads it. The app leaves the ability out everywhere it lists abilities. `pack:check` checks it as it does elsewhere. Built now, in the same loop. It only hides a row, so it needs no frame | "A: reuse `option`, Now" |
+| plf-12 | plf-3's line in the skill's pop-up | Frame 53-4, approved: a labelled line, "From your class", then the class skill's name and its chance ("Keen ear, 3-in-6."), after the setting's words and before the source, where the pop-up's Expertise line sits. No line when the skill's own chance is used | "A: I draw it now"; "A: approve" |
 
 ## The scope check (plf-4)
 
@@ -62,10 +64,16 @@ fl-1 stands. A name in a Details line opens its entry and sits inside a sentence
 
 ## Not drawn
 
-- plf-3's line in the skill's pop-up has no frame. The hidden row and the GM mark need none. The line is built to its data and tests and stops before the screen, or the designer draws it first (the intent's ⚑ 1).
+- plf-3's line was not drawn at first (the intent's ⚑ 1). It is frame 53-4 now, approved (plf-12).
 - Nothing else. Finding 4's redraw (the figure on a block's second line) and look B at 375 px were drawn after his picks; he saw both pictures after and approved them ("A: yes, both").
 
+## The designer's choice, for Francis to object to (plf-11)
+
+- An ability hidden by its `option` keeps what the character stored for it: its pin, its place in the pinned order and its uses spent. They show again if the rule changes back. Nothing is erased (hard rule 4).
+
 ## Not checked
+
+- plf-11's case came from the driver's message, not from a pack read here. The Pack Creator confirms the two abilities and writes the field.
 
 - No private pack was read. How many abilities name a chance, and whether any chance grows by level, is not known; the audit (plf-6) will say.
 - No built screen was photographed. Page 53 is drawn from main's code at 329778d and from Francis's pictures of the live app.
@@ -80,4 +88,6 @@ Docs to update: 05 (Skills), `docs/specs/player-sitting.md` (the #163 line), 06 
 - [packs] Scope: an ability may carry a roll, built now, before first play: `roll` (a die, a target, the roll mode) on the abilities of classes, kindreds and trait-list entries; one fixed chance; a chance by level stays in the words (plf-4, plf-5; G-236) — Francis: "A" (Now); it touches the pack format, so it is cheaper now.
 - [packs] `pack:check`: a malformed `roll` is an error; an ability whose words name a chance with no `roll`, and one whose words and `roll` disagree, are notes; the first note is the audit, run on the PC over every pack (plf-6, plf-7) — Francis: "do an audit"; narrow patterns, so a note means a roll to show.
 - [ui] An ability's row shows its roll as a skill's row does (the die's glyph and the chance; on a block with uses, at the end of its second line), and its pop-up gains a "Roll" line; page 53, frames 53-1 and 53-2, approved 2026-11-29 with findings 1 and 4 (plf-8, plf-9) — Francis: "other traits abilities offering dice rolls should show them".
+- [packs] Scope: an ability may carry the format's `option`, and shows only while that choice is in force, so an optional rule that turns an ability into a skill hides the old ability; no new field; built now; the pin and the uses of a hidden ability are kept (plf-11; G-237) — Francis: "A: reuse `option`, Now"; a patch cannot take an entry out of a list.
+- [ui] The skill's pop-up says "From your class", the class skill's name and its chance, when the class's chance is the one used; page 53, frame 53-4, approved 2026-11-29 (plf-12) — the frame plf-3 lacked; no ticket stops short.
 - [ui] Scope: an entry's name in the Player tab's Details is underlined accent text, the quiet link's look (fl-1: it goes to its entry, inside a sentence); the full sheet keeps its boxes; replaces the 27 Nov "no underline" of #163 (plf-10; page 53, frame 53-3 B, approved 2026-11-29) — Francis: "i've changed my mind: race/class/alignment can be underlined".
