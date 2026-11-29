@@ -149,7 +149,7 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           <RowList>
             <ListRow title="Hark" value="6+" onOpen={none} />
             <ListRow title="Slip through reeds" value="2-in-6" onOpen={none} />
-            <ListRow title="Read the water where the old causeway sank below the marsh" value="87 %" onOpen={none} />
+            <ListRow title="Read the water where the old causeway sank below the marsh" value="87%" onOpen={none} />
           </RowList>
         </div>
       </Specimen>

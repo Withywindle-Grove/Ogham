@@ -41,11 +41,11 @@ describe('the prime experience table (R3-7)', () => {
   it('is the pack’s rows; the lower prime’s band is marked; no data, no table', () => {
     const bands = primeXpBands(rules, warden, { CHA: 11, MUS: 13 })!;
     expect(bands.map((b) => [b.range, b.xp, b.you])).toEqual([
-      ['3–5', '−20 %', false],
-      ['6–8', '−10 %', false],
-      ['9–12', '+0 %', true],
-      ['13–15', '+5 %', false],
-      ['16–18', '+10 %', false],
+      ['3–5', '−20%', false],
+      ['6–8', '−10%', false],
+      ['9–12', '+0%', true],
+      ['13–15', '+5%', false],
+      ['16–18', '+10%', false],
     ]);
     // One prime, at the top band.
     expect(primeXpBands(rules, { ...warden, data: { ...warden.data, primeRequisites: ['MUS'] } }, { MUS: 17 })!.find((b) => b.you)?.range).toBe('16–18');
@@ -58,7 +58,7 @@ describe('the prime experience table (R3-7)', () => {
     render(<PrimeXpTable bands={primeXpBands(rules, warden, { CHA: 11, MUS: 13 })} />);
     const table = screen.getByRole('table', { name: 'Prime score and experience' });
     const you = table.querySelector('.prime-xp__you')!;
-    expect(you.textContent).toBe('9–12, you+0 %');
+    expect(you.textContent).toBe('9–12, you+0%');
     expect(within(table).getAllByRole('row')).toHaveLength(6);
     cleanup();
     render(<PrimeXpTable bands={null} />);

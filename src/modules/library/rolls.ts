@@ -6,6 +6,8 @@
 //
 // Pure, shared by the app and the pack checker (scripts/pack-rolls.mjs). The ruled words live here and only here; a
 // screen gets the parts (the die's name and sides for the glyph, the words), never a string glued to a glyph.
+import { facesOf, type AbilityRoll } from './abilityRoll.ts';
+
 /** The roll types `rolls` is keyed by today (pf-20; `skill` by tfs-2, 2026-11-19; others later). */
 export const ROLL_TYPES = ['save', 'abilityCheck', 'skill'] as const;
 export type RollType = (typeof ROLL_TYPES)[number];
@@ -85,6 +87,17 @@ export const scoresLine = (rulesSets: readonly Record<string, unknown>[]): RollL
  * other.
  */
 export const skillsLine = (rulesSets: readonly Record<string, unknown>[]): RollLine | null => lineOf(rollInForce(rulesSets, 'skill'), 'target');
+
+/**
+ * An ability's Roll line (plf-9, 2026-11-29; page 53, frame 53-2): how to read the die for the pack's `roll` on an
+ * ability, in the Skills list's words, "Roll d6: 2 or lower succeeds.", "Roll d100: 35 or lower succeeds.", or with
+ * `equal-or-over` "Roll d6: 5 or higher succeeds.".
+ */
+export function abilityRollLine(roll: AbilityRoll): RollLine {
+  const sides = facesOf(roll.die);
+  const die = `d${sides}`;
+  return { die, sides, words: lineWords(die, String(roll.target), roll.rollMode === 'equal-or-over' ? 'atOrOver' : 'atOrUnder') };
+}
 
 /**
  * A single save's own sheet (sv-1): "Roll d20: 16 or higher succeeds.", carrying that save's number; null when the rules

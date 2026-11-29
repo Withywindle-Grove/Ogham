@@ -12,6 +12,7 @@
 //    2026-11-25 (plan dec-15-save-bonus): one that always holds is counted into the save's number and one at times
 //    gives its own; saveWorking.ts does that counting, and the screens read it from the plan's batch B on. Until
 //    then these words stay beside the number, not added in.
+import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import { readTraitNote, type RuleTextBlocks } from '../library/ruleText.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -193,19 +194,22 @@ export interface Trait {
   kind: 'advantage' | 'disadvantage';
   /** It carries an `option` (shown only while that option is on): the Traits section groups it under "From options" (tc-1). */
   fromOption: boolean;
+  /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
+  roll?: AbilityRoll;
 }
 
 /**
  * Every kindred and class trait (cs-7: "a traits section exists on the full sheet, every kindred and class trait,
- * each opening its entry"): the race's `abilities` as the class plays it, then the class's, in the pack's order.
- * `isOn` says whether a trait's option is on (optionGate.ts): a trait with an `option` that's off is left out.
+ * each opening its entry"): the race's `abilities` as the class plays it, then the class's, in the pack's order. An
+ * ability whose `option` isn't in force is already gone from them (optionGate.ts `withAbilitiesInPlay`, plf-11).
  */
-export function traitsOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, isOn: (trait: Record<string, unknown>) => boolean): Trait[] {
+export function traitsOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null): Trait[] {
   const read = (owner: Record<string, unknown> | null, from: Trait['from']): Trait[] =>
     (Array.isArray(owner?.abilities) ? owner.abilities : []).filter(isRecord).flatMap((a, n) => {
       const name = text(a.name);
-      if (!name || !isOn(a)) return [];
+      if (!name) return [];
       const note = readTraitNote(a.note);
+      const roll = abilityRollOf(a.roll);
       return [
         {
           key: `${from}:${n}`,
@@ -220,6 +224,7 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
           fromLevel: whole(a.fromLevel),
           kind: a.kind === 'disadvantage' ? 'disadvantage' : 'advantage',
           fromOption: a.option !== undefined || a.onlyWithOption !== undefined,
+          ...(roll ? { roll } : {}),
         },
       ];
     });

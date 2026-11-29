@@ -29,7 +29,7 @@ function quietButtons(text) {
     while (j < lines.length && !/>\s*$/.test(lines[j].replace(/=>/g, ''))) j++;
     const opening = lines.slice(i, j + 1).join(' ');
     const body = [];
-    for (let k = j + 1; k < lines.length && !/<\/(button|label)>/.test(lines[k]); k++) body.push(lines[k].trim());
+    for (let k = j + 1; k < lines.length && !/<\/(button|label|span)>/.test(lines[k]); k++) body.push(lines[k].trim());
     found.push({ label: body.join(' ').trim(), opening, line: i + 1 });
   });
   return found;
@@ -62,6 +62,9 @@ function allowed(path, label, opening) {
   // "+ Map from the pack / or choose a file…" after a failed fetch of the pack's picture (Francis, 2026-11-25, B14's
   // re-audit, "I take your recommendations"): the quiet second way, read as the end of the button's sentence.
   if (path.endsWith('MapParts.tsx') && label === 'or choose a file…') return "the retry's sentence, its second way (2026-11-25)";
+  // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
+  // inside its sentence, opening its entry: going somewhere.
+  if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";
   return null;
 }
 

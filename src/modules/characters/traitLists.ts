@@ -6,6 +6,7 @@
 // off, a per-race list (the field's `from` as a pattern, "backgrounds-{race}") is chosen by the character's race, a
 // list may leave out some races (`excludeRaces`), and an entry may grant starting gear (`entries[].items`, 07).
 import type { FieldDefinition, TraitLookup } from './fields.ts';
+import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import { layoutKeys, optionSpecOn as sharedSpecOn, specText } from '../library/optionGate.ts';
 import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
@@ -56,6 +57,8 @@ export interface TraitAbility {
   note: string;
   uses?: { count: number; per: string };
   spellId?: string;
+  /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
+  roll?: AbilityRoll;
 }
 
 /** An entry's `abilities` as the pack gives them; ones without a name are left out. */
@@ -66,7 +69,8 @@ function traitAbilitiesOf(raw: unknown): TraitAbility[] {
     const uses = isRecord(a.uses) ? a.uses : null;
     const count = uses ? whole(uses.count) : null;
     const spellId = text(a.spellId);
-    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}) }];
+    const roll = abilityRollOf(a.roll);
+    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}), ...(roll ? { roll } : {}) }];
   });
 }
 

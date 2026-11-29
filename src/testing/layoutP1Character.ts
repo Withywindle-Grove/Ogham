@@ -13,6 +13,7 @@
 // Every name and number is invented (hard rule 2). Made before the screens start; the lantern is lit through the
 // stand-in database's own light_light, as the app lights one.
 import type { FakeWorld } from './fakeDb.ts';
+import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -45,13 +46,23 @@ const TURN = 600;
  * ready today; and a pin whose spell has left the book (ignored). Invented spells and figures.
  * `details`, Details as frame P3 draws it (pib-3): a long motto, a Background from the kindred's list (the field the
  * others leave out) and a long backstory, so Kindred, Class, the alignment and the Background each carry an entry tap.
+ * `detailslong`, the same with the kindred named at 64 characters (page 53, frame 53-3 B at 375 px; plf-10).
  * `lituse`, the lantern pinned with 2 charges, lit: one row, its ring with Use (Player sitting piece 9, frame 47-3);
  * `lituselong`, the same named at length with 999 turns, 999 refills and 999 charges (47-3's messy data).
  * `units`, counts that name their unit (G-233, page 49 frame 49-1): a Glow wand with no unit (3 of 5 charges), a Rum
  * bottle (2 of 3 portions) and a Rum flask whose count is hidden (Portions: ?), all pinned; `unitsmessy`, 49-1's messy
  * data: a long-named physic at 999 of 999 doses, a Salve tin whose full count is 1 (1 dose left) and a Lamp oil can
  * counted in a vowel unit (2 of 4 ounces).
+ * `fromclass`, one row for two skills (ticket #250; frame 53-4, pfb-4): the Warden given a class skill with a long name,
+ * which the fixture's Hark names in `fill.best`, at 3-in-6 from 2 Expertise points, so Hark's row stands for both and
+ * its pop-up carries "From your class" and the Expertise line.
+ * `rolls`, abilities with a roll (page 53, frames 53-1 and 53-2; plf-8, plf-9): the kindred's Water sense (2-in-6),
+ * Marsh sight (no roll) and a 57-character one rolled the target or higher (5+ on d6); the class's Lantern oath (3 uses
+ * a day, one spent, 35%) and Ward of light (at level 5, a roll not shown). Water sense, Marsh sight, Lantern oath and
+ * the long one pinned; Ward of light on the foot's rows. Invented names and numbers.
  * `1`, the four of P1. */
+/** The long-named class skill that Hark stands for (`fromclass`, frame 53-4's messy data). */
+export const P1_LONG_CLASS_SKILL = 'Keen ear of the long night watches on the weir';
 /** The long-named pinned spell (`spells`, frame M4g's right panel). */
 export const P1_LONG_SPELL = 'The Lady of the Lanterns’ light on drowned stone';
 export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, called the Unbowed';
@@ -59,40 +70,20 @@ export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, calle
 export const P1_LONG_LIGHT = 'Hooded lantern of the drowned bell';
 /** The long-named counted thing (`unitsmessy`, page 49 frame 49-1's messy data). */
 export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infirmary';
-export type P1Head =
-  | 'four'
-  | 'messy'
-  | 'two'
-  | 'noline'
-  | 'classless'
-  | 'heavy'
-  | 'modes'
-  | 'weapon'
-  | 'arms'
-  | 'icons'
-  | 'bare'
-  | 'packless'
-  | 'skills'
-  | 'finish'
-  | 'pins'
-  | 'unlit'
-  | 'several'
-  | 'burnt'
-  | 'burntnone'
-  | 'longlight'
-  | 'armour'
-  | 'details'
-  | 'spells'
-  | 'lituse'
-  | 'lituselong'
-  | 'units'
-  | 'unitsmessy';
+/** The kindred named at length (`detailslong`, frame 53-3 B's messy data): 64 characters. */
+export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
+/** The heads the page can ask for (`?p1=`), one each above. */
+export const P1_HEADS = [
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls',
+] as const;
+export type P1Head = (typeof P1_HEADS)[number];
 
 export async function addP1Character(
   world: FakeWorld,
   { gm, sam, fenPack, head = 'four' }: { gm: string; sam: string; fenPack: Record<string, Record<string, unknown>[]>; head?: P1Head },
 ): Promise<string> {
   const campaign = world.addCampaign(P1_CAMPAIGN, gm);
+  const fromClass = head === 'fromclass';
   // The load tracked in coins (dec-13 C10), by the fixture's own tiers, so Movement shows its load card as P1 draws it.
   // `armour`: the load by armour worn and treasure carried (pss-12), by invented armour rules below.
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: head === 'armour' ? 'armour' : 'coin' } } });
@@ -125,6 +116,12 @@ export async function addP1Character(
           ...(head === 'pins' && Array.isArray(data.abilities)
             ? { abilities: [...(data.abilities as unknown[]), { name: 'Beacon call', note: 'Calls the lost toward the light.', blurb: 'Calls the lost toward the light.', uses: { count: 2, per: 'day' } }] }
             : {}),
+          // For `fromclass` (ticket #250): a class skill Hark names in `fill.best`, under Expertise points. Invented.
+          ...(fromClass
+            ? { skills: { names: { EAR: P1_LONG_CLASS_SKILL, WL: 'Work locks' }, die: 'd6', byLevel: [{ level: 1, EAR: 1, WL: 1 }], points: { atStart: 2, perLevel: 1, base: 1, best: 4, name: 'Expertise' } } }
+            : {}),
+          // For `rolls`, two abilities with a roll (plf-8; layoutP1Rolls.ts).
+          ...(head === 'rolls' && Array.isArray(data.abilities) ? { abilities: [...(data.abilities as unknown[]), ...ROLL_CLASS_ABILITIES] } : {}),
           // A long level title for the screen's messy data (dec-13 C11), at level 3.
           ...(head === 'bare' && Array.isArray(data.levelTitles) ? { levelTitles: [...(data.levelTitles as string[]).slice(0, 2), 'Warden of the Long Causeway and the Seven Drowned Cairns'] } : {}),
         };
@@ -170,7 +167,11 @@ export async function addP1Character(
   ];
   const withMoreSkills = (data: Record<string, unknown>) =>
     head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : data);
+  // `detailslong`: the kindred named at length (frame 53-3 B's messy data). Invented.
+  // `rolls`: the kindred's abilities with a roll (frame 53-1; layoutP1Rolls.ts).
+  const withLongKindred = (data: Record<string, unknown>) =>
+    head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
+  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data);
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
@@ -209,7 +210,7 @@ export async function addP1Character(
   // The sheet's fields, from the fixture's template (as ?full=1).
   type Field = { key: string; label: string; type: string; group?: string; fill?: string; choices?: string[]; required?: boolean; from?: string };
   ((fenPack.fieldTemplates?.[0]?.fields ?? []) as Field[])
-    .filter((f) => f.key !== 'hp' && (!f.from || (head === 'details' && f.key === 'background')))
+    .filter((f) => f.key !== 'hp' && (!f.from || ((head === 'details' || head === 'detailslong') && f.key === 'background')))
     .forEach((f, order) => {
       const type = f.type === 'list' && !f.choices?.length ? 'text' : f.type;
       // The speed's field is named "Speed", as frame P1 names it ("Speed, 40 paces in a fight").
@@ -225,9 +226,11 @@ export async function addP1Character(
     fields: { MUS: 15, NIM: 12, GRT: 13, WIT: 10, LORE: 9, CHARM: 11, alignment: 'Lantern', languages: 'Reedish, Common', motto: 'The beacon before the bed.' },
     classes: head === 'classless' ? [] : [{ classRef: 'lantern-warden', level: 3, xp: 3400 }],
     ...(head === 'spells' ? { spell_book: ['marsh-light', 'lady-lanterns', 'hush', 'reed-whisper'] } : {}),
+    ...(fromClass ? { expertise: { EAR: 2 } } : {}),
   });
+  const details = head === 'details' || head === 'detailslong';
   // Details as P3 draws it (pib-3), its messy data: long words, and a Background with an entry. Invented.
-  if (head === 'details') {
+  if (details) {
     const actor = world.tables.actors.find((a) => a.id === brannoch)!;
     Object.assign(actor, {
       fields: { ...(actor.fields as Record<string, unknown>), motto: 'Keep the beacon burning on the causeway, whatever the fen sends up out of the dark water, and never ask its name.', background: 'eel-catcher' },
@@ -253,6 +256,7 @@ export async function addP1Character(
     form_id: null,
     version: 1,
     ...(head === 'pins' ? { pins: [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: 'Steady flame' }] } : {}),
+    ...(head === 'rolls' ? ROLL_PLAY : {}),
     // `spells`: Marsh light ready twice, one cast; the long-named spell ready twice, both cast; Hush once; Reed whisper
     // only in the book; a pin whose spell is gone (ignored).
     ...(head === 'spells'

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { isDieSize } from '../../ui/dice.tsx';
 import { ROLL_DICE, readRoll, rollDie, rollInForce, saveOwnLine, savesLine, scoresLine } from './rolls.ts';
-import { ROLL_TYPES, skillsLine } from './rolls.ts';
+import { abilityRollLine, ROLL_TYPES, skillsLine } from './rolls.ts';
 
 /** An invented rules set, with `rolls` when given. */
 const reed = (rolls?: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id: 'reed-rules', name: 'Reed rules', ...(rolls !== undefined ? { rolls } : {}), ...extra });
@@ -127,5 +127,20 @@ describe('the Skills line (tfs-2)', () => {
   // Purpose: the pack checker checks `skill` as it checks the others (it walks ROLL_TYPES).
   it('is one of the roll types the checker walks', () => {
     expect(ROLL_TYPES).toEqual(['save', 'abilityCheck', 'skill']);
+  });
+});
+
+describe('an ability’s Roll line (plf-9; page 53, frame 53-2)', () => {
+  // Purpose: a d6 chance reads "Roll d6: 2 or lower succeeds.", the Skills list's own words, with the d6.
+  it('a d6 chance: "Roll d6: 2 or lower succeeds."', () => {
+    expect(abilityRollLine({ die: 'd6', target: 2 })).toEqual({ die: 'd6', sides: 6, words: 'Roll d6: 2 or lower succeeds.' });
+  });
+  // Purpose: a percentage chance reads on the d100.
+  it('a percentage: "Roll d100: 35 or lower succeeds."', () => {
+    expect(abilityRollLine({ die: '%', target: 35 })).toEqual({ die: 'd100', sides: 100, words: 'Roll d100: 35 or lower succeeds.' });
+  });
+  // Purpose: equal or over reads "or higher".
+  it('equal or over: "Roll d6: 5 or higher succeeds."', () => {
+    expect(abilityRollLine({ die: 'd6', target: 5, rollMode: 'equal-or-over' }).words).toBe('Roll d6: 5 or higher succeeds.');
   });
 });

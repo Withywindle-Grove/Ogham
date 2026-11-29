@@ -11,7 +11,7 @@ import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
-import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
+import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -29,6 +29,12 @@ export interface CampaignSetting {
    * character already has still reads; every list keeps only `entriesInPlay`).
    */
   all: ResolvedEntry[];
+  /**
+   * The trait lists as in `all`, but with every entry's abilities, those whose option isn't in force kept: what a
+   * homebrew copy of a list is built from, since the copy wins in the stack and a power left out of it would be lost
+   * for good (hard rule 4). Absent in fixtures built by hand: read as `all`.
+   */
+  traitListsInFull?: ResolvedEntry[];
   /**
    * Every attached pack's copy of every XP table, not stacked, each with its pack (cs-13, dec-10 X1), as the campaign
    * plays it (its byOption, the patches, `optionOff`, as in `all`): a class reads its own pack's table, else the
@@ -175,10 +181,14 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // Every source names its book, never a code (07 meta.sourceTitles, G-212; retest 4 T6): titled once here, so every
   // screen that prints an entry's source prints the title.
   const titlesOf = new Map(packs.map((p) => [p.packId, p.sourceTitles ?? {}]));
-  const resolved = withClassReach(withRaceOptions(gated, choices)).map((entry) => {
+  // Then each class's, kindred's and trait-list entry's abilities whose option isn't in force are left out (plf-11): the
+  // one rule every list of abilities reads, after a race's optional abilities have joined it.
+  const titled = <T extends ResolvedEntry>(entry: T): T => {
     const data = titledData(entry.data, titlesOf.get(entry.packId) ?? {});
     return data === entry.data ? entry : { ...entry, data };
-  });
+  };
+  const inFull = withClassReach(withRaceOptions(gated, choices));
+  const resolved = withAbilitiesInPlay(inFull, choices).map(titled);
   // One choice per ruleKey group (07): the GM's pick, else the pack on top; each pack then reads its choices in play.
   // An option extending another pack's (of-1) joins its base's choices first, so the group reads every choice.
   const sources: RuleSource[] = withExtends(stackOrder(packs).map((pack) => ({
@@ -209,6 +219,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     packs,
     calendar: calendar && typeof calendar === 'object' && !Array.isArray(calendar) ? (calendar as Record<string, unknown>) : null,
     all: resolved,
+    traitListsInFull: inFull.filter((e) => e.kind === 'traitList').map(titled),
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,

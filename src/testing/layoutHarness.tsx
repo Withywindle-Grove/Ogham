@@ -1350,19 +1350,19 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // in the notices box (row C1); ?p1=pins: an ability and a trait pinned, a row and a block in the right column's list
 // (row P3 of plan test-feedback-2026-11-19; page 28); ?p1=unlit|several|burnt|burntnone|longlight: the light's states
 // (plan light-tap, page 35); ?p1=armour: the load in armour mode, carrying treasure (pss-12).
+// ?p1=details|detailslong: Details as frame P3 draws it; detailslong with the kindred named at 64 characters (plf-10).
 // ?p1=spells: a caster with pinned spells At hand (Player sitting piece 2; frame M4g).
 // ?p1=icons: Fire, Eat, Drink and Stance at hand (p47-2's icons; tests/layout/player-icons.spec.ts).
 // ?p1=lituse|lituselong: a lit lantern with charges pinned At hand, one row with Use (piece 9; frame 47-3).
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
+// ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
+// ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
+// ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
-if (p1Flag === '1' || p1Flag === 'messy' || p1Flag === 'two' || p1Flag === 'noline' || p1Flag === 'classless' || p1Flag === 'heavy' || p1Flag === 'modes' || p1Flag === 'weapon' || p1Flag === 'arms' || p1Flag === 'bare' || p1Flag === 'packless' || p1Flag === 'skills' || p1Flag === 'finish' || p1Flag === 'pins' || p1Flag === 'unlit' || p1Flag === 'several' || p1Flag === 'burnt' || p1Flag === 'burntnone' || p1Flag === 'longlight' || p1Flag === 'armour' || p1Flag === 'details' ||
-  p1Flag === 'spells' ||
-  p1Flag === 'icons' ||
-  p1Flag === 'lituse' || p1Flag === 'lituselong' ||
-  p1Flag === 'units' || p1Flag === 'unitsmessy'
-) {
-  const { addP1Character } = await import('./layoutP1Character.ts');
-  const p1Id = await addP1Character(world, { gm, sam, fenPack, head: p1Flag === '1' ? 'four' : p1Flag });
+const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
+const p1Head = p1Flag === '1' ? 'four' : p1Page?.P1_HEADS.find((h) => h === p1Flag);
+if (p1Page && p1Head) {
+  const p1Id = await p1Page.addP1Character(world, { gm, sam, fenPack, head: p1Head });
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);

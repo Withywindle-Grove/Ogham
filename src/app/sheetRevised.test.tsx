@@ -413,6 +413,20 @@ describe("the title and the experience bonus", () => {
       sheet.getByRole("table", { name: "Prime score and experience" }),
     ).toBeTruthy();
   });
+
+  // Purpose (sitting C, C1): the experience bonus row writes its percentage with no space before the sign ("+5%"), as
+  // every other percentage in the app, and so does the prime table its pop-up opens.
+  it("writes the experience bonus as \"+5%\", no space before the sign, on its row and in its table", async () => {
+    const { me } = fenWorld();
+    const user = await openSheet(me);
+    const abilities = within(screen.getByRole("region", { name: "Abilities" }));
+    const row = abilities.getByRole("button", { name: /^Experience bonus/ });
+    expect(row.querySelector(".list-row__value")?.textContent).toMatch(/^[+−]\d+%$/);
+    await user.click(row);
+    const table = await screen.findByRole("table", { name: "Prime score and experience" });
+    expect(table.textContent).toMatch(/\d%/);
+    expect(table.textContent).not.toMatch(/\d %/);
+  });
 });
 
 describe("rows open their text", () => {
@@ -461,7 +475,8 @@ describe("rows open their text", () => {
   });
 
   // Purpose: a skill rolled the target or higher on a d6 shows the d6's glyph inside its figure, "6+ on", the glyph,
-  // "d6" (tfs-3, page M1; it sat before the odds, ch-1), and what a screen reader hears is the figure's words.
+  // "d6" (tfs-3, page M1; it sat before the odds, ch-1), and a screen reader hears it as an ability's roll is heard,
+  // "6 or more on d6" (sitting C, F2), while the screen still reads "6+ on d6".
   it("a skill on a d6 shows the d6's glyph beside its odds", async () => {
     const { me } = fenWorld();
     await openSheet(me);
@@ -474,7 +489,7 @@ describe("rows open their text", () => {
     expect(glyph?.getAttribute("aria-hidden")).toBe("true");
     expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "d6"]);
     expect(value.textContent).toBe("6+ on d6");
-    expect(hark.getAttribute("aria-label")).toMatch(/^Hark.* 6\+ on d6: where it comes from$/);
+    expect(hark.getAttribute("aria-label")).toMatch(/^Hark.* 6 or more on d6: where it comes from$/);
   });
 
   // Purpose: a percentage skill shows the d100's glyph (two d10s) before its odds, read from the skill's own odds.

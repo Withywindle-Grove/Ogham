@@ -384,7 +384,7 @@ describe("the Player screen on the standard (A, B)", () => {
     );
     // The full sheet's Skills, hosted (dec-13 C1): the kindred's change is in the row's name.
     const hark = skills.getByRole("button", {
-      name: /^Hark, 4 when wading 6\+ on d6: where it comes from$/,
+      name: /^Hark, 4 when wading 6 or more on d6: where it comes from$/,
     });
     const sheet = within(await opensSheet(user, hark, "Hark"));
     expect(sheet.getByText("Succeeds on a 6+,")).toBeTruthy();
@@ -476,6 +476,10 @@ describe("the skill sheet shows the pack's words on the skill (R3-13, G-210)", (
     data.skills.notes = notes;
     Object.assign(data.skills, extra);
     row.data = data;
+    // Hark without its `fill.best` link, so Keen ear keeps its own row (plf-1 folds it into Hark's otherwise).
+    const rules = world.tables.library_entries.find((e) => e.kind === "rulesSet")!;
+    const ruleData = rules.data as { skills: Record<string, unknown>[] };
+    rules.data = { ...ruleData, skills: ruleData.skills.map((s) => ({ ...s, fill: {} })) };
   }
 
   async function openSkill(user: User, name: RegExp, title: string) {
@@ -495,7 +499,7 @@ describe("the skill sheet shows the pack's words on the skill (R3-13, G-210)", (
     render(<Root db={world.db} />);
     const sheet = await openSkill(
       user,
-      /^Hark, 4 when wading 6\+ on d6: where it comes from$/,
+      /^Hark, 4 when wading 6 or more on d6: where it comes from$/,
       "Hark",
     );
     expect(
@@ -1077,10 +1081,8 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     expect(within(languages).getByText("Reads.")).toBeTruthy();
   });
 
-  it("adds Kindred, Class and the alignment as P3 draws them, each name a tap to its entry, after the player's words (pib-3)", async () => {
-    // Purpose: the sheet hands Details who the character is, in the pack's words (its word for kindred, its alignment
-    // field's label), each name opening its entry and followed by the entry's own short line; the backstory is
-    // labelled. Invented pack: "Bog folk", "Lantern Warden", "Lantern".
+  /** Wren with P3's lines: a motto, the alignment, a Background from the kindred's list and a backstory. */
+  function p3World() {
     const { wren, campaign } = fenWorld();
     // The layout's Background, fed by the kindred's list (the fixture's `from`), which fenWorld leaves out.
     world.tables.field_definitions.push({
@@ -1110,7 +1112,10 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
       },
       backstory: "Wren cut reeds on the Ash Barrows.",
     });
-    const user = userEvent.setup();
+  }
+
+  /** Opens the Player tab's Details, its lines drawn. */
+  async function openDetails(user: User) {
     render(<Root db={world.db} />);
     await openPlayer(user);
     const details = await screen.findByRole("region", { name: "Details" });
@@ -1118,7 +1123,17 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     await waitFor(() =>
       expect(details.querySelector(".book-line")).not.toBeNull(),
     );
-    const lines = [...details.querySelectorAll(".book-line")].map(
+    return details;
+  }
+
+  it("adds Kindred, Class and the alignment as P3 draws them, each name a tap to its entry, after the player's words (pib-3)", async () => {
+    // Purpose: the sheet hands Details who the character is, in the pack's words (its word for kindred, its alignment
+    // field's label), each name opening its entry and followed by the entry's own short line; the backstory is
+    // labelled. Invented pack: "Bog folk", "Lantern Warden", "Lantern".
+    p3World();
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    const lines =[...details.querySelectorAll(".book-line")].map(
       (l) => l.textContent,
     );
     expect(lines).toEqual([
@@ -1133,6 +1148,52 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
       user,
       within(details).getByRole("button", { name: "Bog folk: open its entry" }),
       "Bog folk",
+    );
+  });
+
+  it("draws each entry's name on the Player tab as the quiet link, while the full sheet keeps its boxed values (plf-10)", async () => {
+    // Purpose: on the Player tab's Details the kindred's, class's, alignment's and background's names are the quiet
+    // link (underlined accent text, page 53 frame 53-3 B), no longer the boxed value; the full sheet's own values keep
+    // their box. Invented pack.
+    p3World();
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    for (const name of ["Bog folk", "Lantern Warden", "Lantern", "Eel catcher"]) {
+      const tap = within(details).getByRole("button", { name: `${name}: open its entry` });
+      expect(tap.classList.contains("tap-value")).toBe(false);
+      expect(tap.classList.contains("button-quiet")).toBe(true);
+    }
+    await opensSheet(
+      user,
+      within(details).getByRole("button", { name: "Lantern Warden: open its entry" }),
+      "Lantern Warden",
+    );
+    await closeTop(user);
+    // The full sheet: its names still wear the boxed value.
+    await openFullSheetFromMenu(user);
+    await screen.findByRole("button", { name: "Back to Wren" });
+    await screen.findByRole("button", { name: "Bog folk: open its entry" });
+    // The identity line's kindred and class, and the Details ledger's Background: every entry's name, boxed.
+    const boxed = screen.getAllByRole("button", { name: /: open its entry$/ });
+    expect(boxed.length).toBeGreaterThanOrEqual(3);
+    expect(boxed.filter((t) => t.closest(".sheet__ledger")).length).toBeGreaterThan(0);
+    for (const tap of boxed) expect(tap.classList.contains("tap-value")).toBe(true);
+  });
+
+  it("names the Background picked from the kindred's list on the full sheet, as the Player tab does (sitting C, F4)", async () => {
+    // Purpose: the full sheet's Details ledger shows the entry's name ("Eel catcher"), never its id ("eel-catcher"),
+    // for a Background chosen from the kindred's list, and the name opens its entry. Invented pack.
+    p3World();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await openPlayer(user);
+    await openFullSheetFromMenu(user);
+    const details = await screen.findByRole("region", { name: "Details and backstory" });
+    expect(details.textContent).not.toContain("eel-catcher");
+    await opensSheet(
+      user,
+      within(details).getByRole("button", { name: "Eel catcher: open its entry" }),
+      "Eel catcher",
     );
   });
 

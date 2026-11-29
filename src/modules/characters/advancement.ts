@@ -1,6 +1,7 @@
 // The full sheet's Advancement section (sr-5, ruled 2026-11-04): the XP with a bar to the next level and the words
 // beside it, the prime-requisite XP bonus with its reason (rc-1), and the level title. Replaces the lone "XP
 // modifier". Pure: from the XP, the class's XP table, the class and the scores.
+import { percent } from '../library/percent.ts';
 import { primeXpBonus } from './creationSteps.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,7 +58,7 @@ export function advancementOf(input: {
   const primes = Array.isArray(raw) ? raw.map(String) : isRecord(raw) ? Object.keys(raw) : [];
   if (klass && primes.length > 0) {
     const value = primeXpBonus({ packEntryId: '', name: '', data: klass }, input.rulesSets, input.scores);
-    if (value !== null) bonus = { value: `${signed(value)}%`, reason: `prime ${primes.map((p) => `${input.shortName(p)} ${input.scores[p] ?? '?'}`).join(', ')}` };
+    if (value !== null) bonus = { value: percent(signed(value)), reason: `prime ${primes.map((p) => `${input.shortName(p)} ${input.scores[p] ?? '?'}`).join(', ')}` };
   }
   return {
     level: input.level,

@@ -7,6 +7,8 @@
 // (x + px × scale, y + py × scale) in the frame. A pack's map keys are fractions of the picture (pf-8,
 // `images[].keys[].x/y`); the caller multiplies them by the picture's width and height before passing a point in.
 
+import { percent } from '../library/percent.ts';
+
 export interface Size {
   width: number;
   height: number;
@@ -126,7 +128,7 @@ export function touchKind(start: TouchMark, end: TouchMark): 'tap' | 'drag' {
 
 /** The figure beside the magnifiers (M4): the picture's own size is 100%, one picture pixel to one screen pixel. */
 export function zoomPercent(view: View): string {
-  return `${Math.round((Number.isFinite(view.scale) ? view.scale : 1) * 100)}%`;
+  return percent(Math.round((Number.isFinite(view.scale) ? view.scale : 1) * 100));
 }
 
 /** Whether a view is Fit's (Fit then shows as the current view, M3): at Fit's zoom, within a hair. */

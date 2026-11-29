@@ -8,6 +8,7 @@ import { classLevelCap, raceAsPlayed, replacesKindredTraits, type CreationEntry,
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
+import { percent } from '../library/percent.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -251,7 +252,7 @@ export function classFit(klass: CreationEntry, picked: CreationEntry | null, met
   if (have.length > 0) lists.push([{ text: have.length > 1 ? `${have.slice(0, -1).join(', ')} and ${have.at(-1)}` : have[0]! }]);
   if (text(klass.data.hitDie)) lists.push([{ text: text(klass.data.hitDie) }]);
   const bonus = primes.length > 0 ? primeXpBonus(klass, rulesSets, scores) : null;
-  if (bonus !== null) lists.push([{ text: `${bonus === 0 ? '+0' : signed(bonus)}% experience` }]);
+  if (bonus !== null) lists.push([{ text: `${percent(bonus === 0 ? '+0' : signed(bonus))} experience` }]);
   const cap = classLevelCap(klass, race);
   if (cap !== null) lists.push([{ text: `to level ${cap}${race && limit.maxLevel === cap ? ` as ${race.name}` : ''}` }]);
   if (isRecord(klass.data.spellcasting)) lists.push([{ text: 'casts' }]);
@@ -371,7 +372,7 @@ export function classHeadings(
     // Several primes (P10, 2026-11-06): the pack's own line on how they count (`primeRequisiteNote`, e.g. the lowest
     // decides), after the bonus. Without one the app adds nothing of its own.
     const note = primes.length > 1 ? text(fromRules(rulesSets, 'primeRequisiteNote')) : '';
-    add('Prime requisite', `${primes.map(label).join(', ')}${bonus === null ? '' : `, ${signed(bonus)}% XP with your scores`}${note ? `. ${note}` : ''}`);
+    add('Prime requisite', `${primes.map(label).join(', ')}${bonus === null ? '' : `, ${percent(signed(bonus))} XP with your scores`}${note ? `. ${note}` : ''}`);
   }
   add('Hit die', text(d.hitDie));
   add('Armour and weapons', [text(d.armour) && `Armour: ${text(d.armour)}`, text(d.weapons) && `Weapons: ${text(d.weapons)}`].filter(Boolean).join('. '));
@@ -607,7 +608,7 @@ export interface PrimeXpBand {
 
 /**
  * The rules set's prime-requisite experience table as rows (R3-7, mockup creation/final/11): each `primeRequisiteXp`
- * row's range ("13–15") and experience ("+5 %"), in the pack's order. With a class whose experience follows the table
+ * row's range ("13–15") and experience ("+5%"), in the pack's order. With a class whose experience follows the table
  * (`primeXp.type` "standard") and its primes entered, the band the character's prime falls in is marked: with two
  * primes, the one the rules set's rule reads (`primeRequisiteRule`: "lowest" the lower prime). Null without the data.
  */
@@ -620,7 +621,7 @@ export function primeXpBands(rulesSets: readonly Record<string, unknown>[], klas
   const standard = !!klass && isRecord(klass.data.primeXp) && klass.data.primeXp.type === 'standard';
   const score = standard && have.length > 0 && have.every((n) => typeof n === 'number') ? (fromRules(rulesSets, 'primeRequisiteRule') === 'lowest' ? Math.min(...(have as number[])) : Math.max(...(have as number[]))) : null;
   const at = score === null ? -1 : rows.findIndex((r) => inRange(r.range, score));
-  return rows.map((r, n) => ({ range: String(r.range).trim().replace(/-/g, '–'), xp: `${signedNumber(r.xp as number)} %`, you: n === at }));
+  return rows.map((r, n) => ({ range: String(r.range).trim().replace(/-/g, '–'), xp: percent(signedNumber(r.xp as number)), you: n === at }));
 }
 
 /**
@@ -635,12 +636,12 @@ export function primeXpLine(klass: CreationEntry, key: string, rulesSets: readon
   if (!primesOf(klass).includes(key) || typeof score !== 'number') return '';
   const now = primeXpBonus(klass, rulesSets, scores);
   if (now === null) return '';
-  const parts = [`${signedNumber(now)}% experience now`];
+  const parts = [`${percent(signedNumber(now))} experience now`];
   for (let n = score + 1; n <= score + 30; n++) {
     const then = primeXpBonus(klass, rulesSets, { ...scores, [key]: n });
     if (then === null) break;
     if (then !== now) {
-      parts.push(`${signedNumber(then)}% at ${n}`);
+      parts.push(`${percent(signedNumber(then))} at ${n}`);
       break;
     }
   }

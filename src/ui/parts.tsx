@@ -491,6 +491,37 @@ export function PinStar({ pinned, onToggle }: { pinned: boolean; onToggle: () =>
 }
 
 /**
+ * A List row's value (06, List row): the words at the right, never wrapping, with the value's mark (a skill's die
+ * glyph) before them (ch-1) or inside them at `markAt` (tfs-3); with `figure`, the Sheet row's figure. `ListRow` draws
+ * it; a chance's figure placed outside the row's own place uses it too, so it reads one way everywhere: at the end of a
+ * Pinned block's second line and in an ability's Roll line (plf-8, plf-9; page 53). With `said`, a screen reader hears
+ * that in place of the words ("5 or more on d6" for "5+ on d6"). Nothing when there is no value.
+ */
+export function RowValue({ value, lead, markAt = 0, figure = false, said }: { value: ReactNode; lead?: ReactNode; markAt?: number; figure?: boolean; said?: string }) {
+  if (value === undefined || value === null || value === '') return null;
+  // The mark inside the words (tfs-3) when a place is given in a value in words; else before them (ch-1). The words keep
+  // their spaces, so what is read and copied is the value whole; the row's gap draws the space beside the mark.
+  const at = lead && typeof value === 'string' && markAt > 0 && markAt < value.length ? markAt : 0;
+  const className = `${figure ? (isWordFigure(value) ? 'list-row__value list-row__value--figure list-row__value--word' : 'list-row__value list-row__value--figure') : 'list-row__value'}${lead ? ' list-row__value--lead' : ''}`;
+  return (
+    <span className={className} {...(said ? { role: 'img', 'aria-label': said } : {})}>
+      {at > 0 && typeof value === 'string' ? (
+        <>
+          {value.slice(0, at)}
+          {lead}
+          {value.slice(at)}
+        </>
+      ) : (
+        <>
+          {lead}
+          {value}
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
  * A list row (plan m5b-players-screens-standard A2, the mockup's rows): its words at the left (a name, and a quiet line
  * under it), a value at the right where it has one, then either the row's own action (a button: Cast, Use, Fire), or a
  * chevron when the row opens something. With an action, a tap on the words still opens the row's sheet; a row that
@@ -582,26 +613,7 @@ export function ListRow({
       {sub && <span className="list-row__sub">{sub}</span>}
     </span>
   );
-  // The mark inside the words (tfs-3) when a place is given in a value in words; else before them (ch-1). The words keep
-  // their spaces, so what is read and copied is the value whole; the row's gap draws the space beside the mark.
-  const markAt = valueLead && typeof value === 'string' && valueMarkAt && valueMarkAt > 0 && valueMarkAt < value.length ? valueMarkAt : 0;
-  const end =
-    value !== undefined && value !== null && value !== '' ? (
-      <span className={`${figure ? (isWordFigure(value) ? 'list-row__value list-row__value--figure list-row__value--word' : 'list-row__value list-row__value--figure') : 'list-row__value'}${valueLead ? ' list-row__value--lead' : ''}`}>
-        {markAt > 0 && typeof value === 'string' ? (
-          <>
-            {value.slice(0, markAt)}
-            {valueLead}
-            {value.slice(markAt)}
-          </>
-        ) : (
-          <>
-            {valueLead}
-            {value}
-          </>
-        )}
-      </span>
-    ) : null;
+  const end = <RowValue value={value} figure={figure} {...(valueLead ? { lead: valueLead } : {})} {...(valueMarkAt ? { markAt: valueMarkAt } : {})} />;
   // What a screen reader hears for the row: its words in order, a comma between, unless the caller names it.
   const said = openLabel ?? ([title, sub, value].every((p) => p === undefined || typeof p === 'string' || typeof p === 'number') ? [title, sub, value].filter((p) => p !== undefined && p !== '').join(', ') : undefined);
   if (control) {

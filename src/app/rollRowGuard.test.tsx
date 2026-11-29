@@ -102,4 +102,42 @@ describe('every roll in its Roll row (S1)', () => {
     );
     expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll 1d6 at the table, then tap — or pick.']);
   });
+
+  // Purpose: an ability's Roll line's label "Roll" (plf-9) is an entry's own heading, as a `dt` is, and passes; the
+  // same words loose in a line still don't.
+  it('lets an ability’s Roll line label "Roll" pass, but not loose words in a line', () => {
+    render(
+      <div>
+        <div className="book-line book-line--part ability-roll-line">
+          <span className="book-label">Roll</span>
+          <p className="roll-row">Roll d6: 2 or lower succeeds.</p>
+        </div>
+        <p className="book-line">
+          <span className="book-label">Kind</span> Roll d6 each turn.
+        </p>
+      </div>,
+    );
+    expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll d6 each turn.']);
+  });
+
+  // Purpose: only an ability's own Roll line (its own class, plf-9; frame 53-2) lets its label pass; another book line
+  // labelled "Roll…" (a trait list's "Roll 1–3 on d6", a part's "Roll for it") still fails the guard.
+  it('finds a "Roll" label on a book line that isn’t an ability’s Roll line', () => {
+    render(
+      <div>
+        <div className="book-line book-line--part ability-roll-line">
+          <span className="book-label">Roll</span>
+          <p className="roll-row">Roll d6: 2 or lower succeeds.</p>
+        </div>
+        <p className="book-line">
+          <span className="book-label">Roll</span> 1–3 on d6
+        </p>
+        <div className="book-line book-line--part">
+          <span className="book-label">Roll for it</span>
+          <span>Heron lamp</span>
+        </div>
+      </div>,
+    );
+    expect(rollWordsOutsideRollRows(document.body)).toEqual(['Roll', 'Roll for it']);
+  });
 });

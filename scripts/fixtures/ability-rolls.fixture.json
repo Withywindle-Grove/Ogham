@@ -1,0 +1,59 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": {
+    "id": "fixture-ability-rolls",
+    "name": "Invented fen rules (ability rolls)",
+    "shortName": "Fen Rules",
+    "version": "0.1",
+    "kind": "setting",
+    "author": "Invented for the app's tests",
+    "description": "An invented pack for the pack checker's ability rolls (plf-5 to plf-7, ticket #251): a good roll on a class's, a kindred's and a trait-list entry's abilities, words that say save or chance alone, and a class skill that everyone's skill takes through fill.best."
+  },
+  "rulesSets": [
+    {
+      "id": "fen-rules",
+      "name": "Fen Rules",
+      "skills": [
+        { "id": "listening", "name": "Listening", "die": "d6", "default": 1, "fill": { "best": ["base", { "classSkill": "keen-ear" }] }, "notes": "Hearing what waits behind a door." }
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "id": "lantern-warden",
+      "name": "Lantern Warden",
+      "blurb": "Keeps the lamps of the causeway lit.",
+      "hitDie": "d6",
+      "xpTableId": "lantern-warden-xp",
+      "skills": { "die": "d6", "names": { "keen-ear": "Keen ear" }, "byLevel": [{ "level": 1, "keen-ear": 3 }] },
+      "abilities": [
+        { "name": "Lantern oath", "note": "Holds the light against the dark: a 35 % chance it stays lit.", "uses": { "count": 1, "per": "day" }, "roll": { "die": "%", "target": 35 } },
+        { "name": "Ward of light", "fromLevel": 3, "note": "A ward of lamplight.", "roll": { "die": "d6", "target": 3 } },
+        { "name": "Steady hand", "note": "Make a save to keep the lamp from spilling; a fair chance to roll well." }
+      ]
+    }
+  ],
+  "races": [
+    {
+      "id": "marsh-born",
+      "name": "Marsh-born",
+      "blurb": "Small, sure-footed folk of the fens.",
+      "abilities": [
+        { "name": "Water sense", "note": "Hears water behind a wall on a 2-in-6.", "roll": { "die": "d6", "target": 2 } },
+        { "name": "Bog footing", "blurb": "Keeps its feet on a 5+ on d6.", "roll": { "die": "d6", "target": 5, "rollMode": "equal-or-over" } },
+        { "name": "Marsh sight", "note": "Sees in the reed-dark." }
+      ]
+    }
+  ],
+  "traitLists": [
+    {
+      "id": "heron-signs",
+      "name": "Heron signs",
+      "entries": [
+        { "id": "grey-heron", "name": "Grey heron", "abilities": [{ "name": "Still water", "note": "Stands unseen on a 1-in-6.", "uses": { "count": 2, "per": "day" }, "roll": { "die": "d6", "target": 1 } }] }
+      ]
+    }
+  ],
+  "xpTables": [{ "id": "lantern-warden-xp", "levels": [{ "level": 2, "xp": 1500 }, { "level": 3, "xp": 3000 }] }]
+}

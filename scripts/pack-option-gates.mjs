@@ -58,9 +58,18 @@ function byOptionTables(value, path, out = []) {
   return out;
 }
 
+/** A class's, a kindred's or a trait-list entry's abilities, each with where it sits ('ability "Old rite"'). */
+function gatedAbilities(entry) {
+  const named = (list, at) => (Array.isArray(list) ? list : []).filter(isObject).map((ability) => ({ at: `${at}ability "${isText(ability.name) ? ability.name.trim() : '?'}"`, ability }));
+  if (entry.kind === 'class' || entry.kind === 'race') return named(entry.data.abilities, '');
+  if (entry.kind !== 'traitList') return [];
+  return (Array.isArray(entry.data.entries) ? entry.data.entries : []).filter(isObject).flatMap((e) => named(e.abilities, `entry "${isText(e.id) ? e.id.trim() : '?'}": `));
+}
+
 /**
- * Entries' `option` and `byOption` choices (of-3, of-12). entries: as the app's reader returns them ({ kind,
- * packEntryId, data }). Races' byOption keys are raceOptions.ts's; tables' onlyWithOption is pack-exploration.mjs's.
+ * Entries' `option` and `byOption` choices (of-3, of-12), and a class's, a kindred's or a trait-list entry's ability's
+ * `option` (plf-11). entries: as the app's reader returns them ({ kind, packEntryId, data }). Races' byOption keys are
+ * raceOptions.ts's; tables' onlyWithOption is pack-exploration.mjs's.
  */
 export function optionGateNotes(entries, library = false) {
   const known = choicesById(entries, library);
@@ -68,13 +77,24 @@ export function optionGateNotes(entries, library = false) {
   // Patches' `byOption` and `option: null` are their own (patchNotes, patchLibraryNotes), not gates.
   for (const entry of entries.filter((e) => e.kind !== 'option' && e.kind !== 'patch')) {
     const where = `${PART_OF.get(entry.kind) ?? entry.kind}: "${entry.packEntryId}"`;
+    const shapeNote = (at, option) => {
+      if (option !== undefined && !isText(option) && !(Array.isArray(option) && option.length > 0 && option.every(isText))) {
+        notes.push(`${at}: option should be "<option>=<choice>" or a list of them (any of them, 07 of-12).`);
+      }
+    };
     const { option } = entry.data;
-    if (option !== undefined && !isText(option) && !(Array.isArray(option) && option.length > 0 && option.every(isText))) {
-      notes.push(`${where}: option should be "<option>=<choice>" or a list of them (any of them, 07 of-12).`);
-    }
+    shapeNote(where, option);
     for (const part of specParts(entry.kind === 'table' ? option : entryOptionSpec(entry.data))) {
       const note = partNote(`${where}: option`, part, known, library);
       if (note) notes.push(note);
+    }
+    // An ability's `option` (plf-11): a class's, a kindred's or a trait-list entry's, read as an entry's is.
+    for (const { at, ability } of gatedAbilities(entry)) {
+      shapeNote(`${where}: ${at}`, ability.option);
+      for (const part of specParts(entryOptionSpec(ability))) {
+        const note = partNote(`${where}: ${at}: option`, part, known, library);
+        if (note) notes.push(note);
+      }
     }
     if (entry.kind === 'race') continue;
     const tables = entry.kind === 'rulesSet' ? byOptionTables(entry.data, '') : isObject(entry.data.byOption) ? [{ at: 'byOption', table: entry.data.byOption }] : [];

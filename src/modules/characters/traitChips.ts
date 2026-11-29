@@ -1,7 +1,9 @@
 // The Traits section as chips (tc-1 … tc-4, ruled 2026-11-04, amending sr-3): every kindred and class trait as a chip,
 // grouped by where it comes from (the kindred or race, the class, the options), with what sr-3 carried inside the chip
 // in words: its uses as dots, ", drawback", and ", lv N" for a trait the character hasn't reached yet. Pure.
+import type { AbilityRoll } from '../library/abilityRoll.ts';
 import type { Trait } from './bonuses.ts';
+import { saidWithRoll } from './skillOdds.ts';
 import { limitedAbilities } from './playState.ts';
 
 /** One trait as its chip shows it. */
@@ -38,11 +40,12 @@ export function usesWords(uses: number, per: string): string {
 
 /**
  * The chip's name for a screen reader: "Steady flame, 1 use a day, a drawback, from level 3"; with a use spent, what's
- * left as the use dots say it ("Ward the light, 3 uses each rest, 1 of 3 left").
+ * left as the use dots say it ("Ward the light, 3 uses each rest, 1 of 3 left"); with its roll, the chance after the
+ * name (`saidWithRoll`).
  */
-export function chipLabel(chip: TraitChip): string {
+export function chipLabel(chip: TraitChip, roll?: AbilityRoll): string {
   const left = chip.spent > 0 ? `${chip.uses - chip.spent} of ${chip.uses} left` : '';
-  return [chip.name, chip.usesWords, left, chip.drawback ? 'a drawback' : '', chip.laterLevel !== null ? `from level ${chip.laterLevel}` : ''].filter(Boolean).join(', ');
+  return saidWithRoll(chip.name, roll, [chip.usesWords, left, chip.drawback ? 'a drawback' : '', chip.laterLevel !== null ? `from level ${chip.laterLevel}` : '']);
 }
 
 /**

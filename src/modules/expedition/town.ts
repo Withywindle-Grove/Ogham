@@ -7,6 +7,7 @@
 //   others, and the lodgings with their rates. Things to do: the services of kind `other` (07: offered as a town
 //   activity). M8b adds named shops, temples, people and rumours from adventures.
 
+import { percent } from '../library/percent.ts';
 import { optionGate, type Choices } from '../library/optionGate.ts';
 import { keyedName } from './placeTree.ts';
 
@@ -183,7 +184,7 @@ function serviceWords(s: TownService): string {
     case 'buy':
       return 'sells';
     case 'sell':
-      return s.rate !== null ? `buys at ${s.rate}% of the price` : 'buys';
+      return s.rate !== null ? `buys at ${percent(s.rate)} of the price` : 'buys';
     case 'identify':
       return 'identifies and values';
     case 'store':

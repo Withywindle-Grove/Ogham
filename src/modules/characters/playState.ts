@@ -5,6 +5,7 @@
 import { defineCommand, failed, fromWrite, isGm, isMember, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
@@ -161,6 +162,8 @@ export interface LimitedAbility {
   note: string;
   /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213), picked or rolled. */
   from: 'class' | 'race' | 'trait';
+  /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
+  roll?: AbilityRoll;
 }
 
 function limited(entries: unknown, level: number, from: 'class' | 'race'): LimitedAbility[] {
@@ -174,7 +177,8 @@ function limited(entries: unknown, level: number, from: 'class' | 'race'): Limit
     if (!Number.isInteger(uses) || uses < 1) return [];
     const refill = isRecord(usesField) ? text(usesField.per) || text(usesField.refill) : text(a.refill);
     // A note in pf-18's blocks reads as its words on the trait's row and pop-up (tfb-5).
-    return [{ name, uses, refill, note: traitNoteWords(a.note) || text(a.notes), from }];
+    const roll = abilityRollOf(a.roll);
+    return [{ name, uses, refill, note: traitNoteWords(a.note) || text(a.notes), from, ...(roll ? { roll } : {}) }];
   });
 }
 
@@ -210,8 +214,8 @@ export function limitedAbilities(klass: Record<string, unknown> | null, race: Re
  * The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9), as the Traits rows read
  * them. Pure.
  */
-export function powersWithUses(picked: readonly { name: string; note: string; uses?: { count: number; per: string } }[]): LimitedAbility[] {
-  return picked.flatMap((p) => (p.uses ? [{ name: p.name, uses: p.uses.count, refill: p.uses.per, note: p.note, from: 'trait' as const }] : []));
+export function powersWithUses(picked: readonly { name: string; note: string; uses?: { count: number; per: string }; roll?: AbilityRoll }[]): LimitedAbility[] {
+  return picked.flatMap((p) => (p.uses ? [{ name: p.name, uses: p.uses.count, refill: p.uses.per, note: p.note, from: 'trait' as const, ...(p.roll ? { roll: p.roll } : {}) }] : []));
 }
 
 /**

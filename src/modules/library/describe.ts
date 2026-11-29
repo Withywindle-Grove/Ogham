@@ -2,6 +2,7 @@
 // Packs vary a lot between systems, so this reads whatever an entry holds: known keys get plain labels, ids
 // become the names of the entries they point to, and anything else shows as "Label: value". Formulas stay as
 // text; working them out is the formula evaluator's job.
+import { percent } from './percent.ts';
 import { packAndPage, titledSource, type SourceTitles } from './sourceTitles.ts';
 import { workOut } from './formula.ts';
 import type { PackEntry } from './packFile.ts';
@@ -131,7 +132,7 @@ function rowLabel(row: Record<string, unknown>, index: number): [string, string[
   if (typeof row.name === 'string') return [row.name, ['name']];
   if (typeof row.level === 'number') return [`Level ${row.level}`, ['level']];
   if (typeof row.min === 'number' && typeof row.max === 'number') return [row.min === row.max ? String(row.min) : `${row.min}–${row.max}`, ['min', 'max']];
-  if (typeof row.chance === 'number') return [`${row.chance}%`, ['chance']];
+  if (typeof row.chance === 'number') return [percent(row.chance), ['chance']];
   for (const key of ['label', 'key', 'letter']) if (typeof row[key] === 'string') return [row[key] as string, [key]];
   return [String(index + 1), []];
 }
