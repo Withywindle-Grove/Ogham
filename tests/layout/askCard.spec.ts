@@ -12,7 +12,8 @@
 //   * Price… opens its pop-up with Send price as its one accent;
 //   * nothing scrolls sideways, and axe finds no serious problem, at 375 px and tablet width, light and dark, and at
 //     375 px with Larger text.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, asks: '1' | 'long', larger = false) {
