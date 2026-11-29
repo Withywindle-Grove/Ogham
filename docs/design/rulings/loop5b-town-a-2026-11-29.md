@@ -44,7 +44,7 @@ Checked and still fitting: TW1b, TW12, TW1d, TW2, TW2 at 375, TW3, TW8, TW8j, TW
 
 ## The new page
 
-`design/mockups/december/54-the-players-town-and-a-place.html` (frames 54-1 to 54-7; pictures `december/png/54-*`, light and dark). **Approved by Francis 2026-11-29, with findings 1 and 2** (l5b-5). Redrawn after the sitting, to his rulings: "Closed today." on a closed place's sheet (finding 1), no count beside "Places you know" (finding 2), "In town" as TW5's three tiles (l5b-4). **He has not seen the redrawn parts; frame 54-7 ("In town") is shown to him before the screen is built.** Page 53 was taken by the player feedback page, so l5-2's "page 53" is page 54.
+`design/mockups/december/54-the-players-town-and-a-place.html` (frames 54-1 to 54-7; pictures `december/png/54-*`, light and dark). **Approved by Francis 2026-11-29, with findings 1 and 2** (l5b-5). Redrawn after the sitting, to his rulings: "Closed today." on a closed place's sheet (finding 1), no count beside "Places you know" (finding 2), "In town" as TW5's three tiles (l5b-4). Frame 54-7 ("In town") was shown to him the same day and **approved, one tile a row at 375 px** (l5b-5a). He has not seen the other redrawn parts, each drawn to a pick of his. Page 53 was taken by the player feedback page, so l5-2's "page 53" is page 54.
 
 | Frame | Shows |
 |---|---|
@@ -55,9 +55,9 @@ Checked and still fitting: TW1b, TW12, TW1d, TW2, TW2 at 375, TW3, TW8, TW8j, TW
 | 54-4 | At 375 px: unfolded, folded, a place opened, long names and a closed place |
 | 54-5 | The list's states: nothing shown yet, one place, loading, twelve places, a failed read |
 | 54-6 | The sheet's states at 375 px: a picture only, everything hidden again, opening, a failed read, a long name, a closed place |
-| 54-7 | **To show Francis.** "In town" as TW5's three tiles: a tablet's column, 375 px two across (B) and one a row (E), no shop shown, nothing listed to do |
+| 54-7 | "In town" as TW5's three tiles: a tablet's column, 375 px one a row (E), no shop shown, nothing listed to do; 375 px two across (B) is not chosen. **Approved by Francis 2026-11-29** (l5b-5a) |
 
-The `impeccable critique` is on the page: **31 of 40**, seven findings, of the page as first drawn. Francis picked 1 (a closed place's sheet says "Closed today.") and 2 (no count beside "Places you know"). Findings 3 to 7: none to act on now. The redrawn "In town" has three more, 8 to 10, for him to pick from when he sees 54-7.
+The `impeccable critique` is on the page: **31 of 40**, seven findings, of the page as first drawn. Francis picked 1 (a closed place's sheet says "Closed today.") and 2 (no count beside "Places you know"). Findings 3 to 7: none to act on now. The redrawn "In town" has three more, 8 to 10: he took 8 (one tile a row on a phone, l5b-5a) and picked neither 9 nor 10.
 
 ## The rows that join 5b
 
@@ -76,24 +76,23 @@ Francis, one at a time, with the driver. Ids `l5b-1` to `l5b-7` follow ⚑ B1 to
 
 | Id | ⚑ | Row | Ruling | His word |
 |---|---|---|---|---|
-| l5b-1 | B1 | all | A: if time runs short the new rows go first: the save notes, then TC8, then TC4. Never TC5, TC10 or TC14. This adds to l5-1 and is stricter for TC14 (l5-1 sent a cut reaching it back to Francis) | "A" |
+| l5b-1 | B1 | all | A, as this file put it: if time runs short the new rows go first: the save notes, then TC8, then TC4. Never TC5, TC10, or the map numbers with C6 (they are one database push). A cut reaching TC14 comes back to Francis, as l5-1 says. **Corrected the same day:** the driver had first put option A to him in other words ("never TC5, TC10, TC14"), and this row was first written from that record; re-asked with this file's text, he chose it | "A", both times |
 | l5b-2 | B2 | TC1 | For 5 December the town's facts, "About the town" and the watch stay in Knowledge only, as built; the GM's card does not repeat them. The card adds what Knowledge lacks: "Overview" (Safe or Hostile, the cost of living) and the Tables. The rest of TW1 after 5 December. This is the file's option B, the designer's lean; the driver put it first | "A" |
 | l5b-3 | B3 | TC14 | A: "Places you know" stands in the town's card, at the left, as TW5 drew it (54-1). 54-2 is not chosen | "A" |
 | l5b-4 | B4 | TC14 | B: "In town" for a player is TW5's three tiles now ("Ask for…", "Sell…", "Things to do"), about one more builder turn. "Where you stay" and the stay line leave the screen. Against the designer's lean (A, as built) | "B" |
 | l5b-5 | B5 (page 54) | TC14 | Approved with findings 1 ("Closed today." on a closed place's sheet) and 2 (no count beside "Places you know"). "In town" is redrawn with TW5's tiles (l5b-4) and shown to him before the screen is built. Taken with the approval: the sheet with no keeper's box until TC6; "Your GM hasn't shown any places here yet."; eight rows before "Show all" on a phone too; Try again on a sheet that failed to open | "A" |
+| l5b-5a | 54-7 | TC14 | Shown the redrawn "In town" (frame 54-7) after the sitting: approved. At 375 px, one tile a row (the frame's E; the designer's lean and finding 8); two across (B, TW5 at 375) is not chosen. Findings 9 and 10: not picked | "A" |
 | l5b-6 | B6 | the save notes | A: the slice. The save's own line at the top of its sheet, and the general rule said once behind the ⓘ (row 6 of `plans/dec-15-save-bonus.md`). The counted numbers and "Only at times" (rows 3 to 5, and the rest of row 7) after 5 December. A departure from that plan's order ("B, C and D go to `main` in one sitting"), with his yes | "A" |
 | l5b-7 | B7 | #179 | A: hiding one field of an item (G-70) is built after 5 December, as its own row with a migration. Now 07 says "not built yet: hide the whole block", and the checker's message is to say the same | "A" |
 
-### To confirm, not decided here
+### For the spec, not decided here
 
-- **l5b-1 and the map numbers with C6.** Option A as this file put it also kept the map numbers with C6 off the cut list (they are one database push), and sent a cut reaching TC14 back to Francis. The driver's record of his answer reads "never TC5, TC10, TC14" and does not repeat the map numbers. Recorded as the record has it. The driver confirms whether the map numbers with C6 may be cut; until then the spec treats them as never cut, as the option said.
 - **l5b-7 and the checker's message.** The message is code, in `src/modules/library/packFile.ts` (the importer's warning, which `pack:check` prints): "…hides "<field>", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields"." The designer edits no code: its new words are listed for the spec ("Technical", 9).
 
-### Still to show Francis
+### Shown to Francis after the sitting
 
-- **Frame 54-7**, "In town" as TW5's tiles, before the screen is built (l5b-5). Picture: `docs/design/mockups/december/png/54-7-in-town-as-tiles-light.png` (and `-dark`).
-- **One question on it:** at 375 px, two tiles across (B: TW5 at 375 as approved; "Ask for…" and "Things to do" break over two lines) or one a row (E: each name on one line; the card 7 px taller). The designer's lean: E.
-- **Findings 8 to 10** on the page: one tile a row on a phone (the same question); "Ask for…" and "Sell…" carry the same mark; "Where you stay" leaves a screen that has it today, so nobody can choose a lodging from the screen until lodging is drawn.
+- **Frame 54-7**, "In town" as TW5's tiles: shown and **approved 2026-11-29, one tile a row at 375 px** (l5b-5a). Picture: `docs/design/mockups/december/png/54-7-in-town-as-tiles-light.png` (and `-dark`). Frame 54-4's phones were redrawn to it after.
+- **Findings 8 to 10** on the page: 8 (one tile a row on a phone) taken with the approval; 9 ("Ask for…" and "Sell…" carry the same mark) and 10 ("Where you stay" leaves a screen that has it today, so nobody can choose a lodging from the screen until lodging is drawn) not picked. 10 stands as a thing to say at the table.
 
 ## The ⚑ as put at sitting A, in the order asked
 
@@ -210,7 +209,7 @@ Builder turns, before review rounds. The plan's sizes are a designer's guess of 
 7. **The save slice (⚑ B6, A)** touches `RuleHeading.tsx`, `FigureSheets.tsx`, `CharacterSheet.tsx` and `BreakdownSheet.tsx`, none of them the town's: it runs beside the chain. Its own line reads `saveCategories[].notes`, which no screen reads today.
 8. Every carried screen is a port by hand, never a merge (the plan's "How it is built").
 9. **l5b-7, the importer's warning** (`src/modules/library/packFile.ts`; `pack:check` prints it). For a `gmOnly` entry of the form `"fields.<label>"` it should say that hiding one field is not built yet and to hide the whole block, in place of "which isn't one of its own fields". A words-only change with its test; it may ride with any ticket that touches the pack scripts (the map numbers' checker ticket), or wait with G-70's build.
-10. **l5b-4, the tiles.** Three tiles in two columns (one a row on a phone if Francis picks E). "Ask for…" shows only once a shop is shown, as today; "Sell…" and "Things to do" always. The tile's quiet lines are TW5's ("Buy something", "An item, to a buyer", "N here"; no line when nothing is listed). Each opens the pop-up it opens today. "Where you stay", its pop-up's door and the stay line leave the screen; `chooseStay` and stored stays are untouched, and the morning card stays as built. The tile is TW5's drawing: whether it is a named variant of an existing part or a new row in 06's inventory is settled in the spec. **The screen is not built until Francis has seen 54-7.**
+10. **l5b-4, the tiles.** Three tiles in two columns; one a row on a phone (l5b-5a). "Ask for…" shows only once a shop is shown, as today; "Sell…" and "Things to do" always. The tile's quiet lines are TW5's ("Buy something", "An item, to a buyer", "N here"; no line when nothing is listed). Each opens the pop-up it opens today. "Where you stay", its pop-up's door and the stay line leave the screen; `chooseStay` and stored stays are untouched, and the morning card stays as built. The tile is TW5's drawing: whether it is a named variant of an existing part or a new row in 06's inventory is settled in the spec. Francis has seen and approved 54-7 (l5b-5a), so the screen may be built.
 11. **l5b-6, the slice.** With no `rolls.save` there is no roll line and no ⓘ, and the rule stays on each sheet (09, 2026-11-25); with a roll line and no `saveRule`, no ⓘ (ruling 10). The save's own line shows only where the pack gives one (`saveCategories[].notes`). Nothing of rows 3 to 5 is built: the tile and the sheet's head keep the numbers they show today.
 
 ## Not checked
@@ -220,17 +219,18 @@ Builder turns, before review rounds. The plan's sizes are a designer's guess of 
 - No private pack was read: how many shops sit at a numbered place, and how many things give availability in words, are the Pack Creator's to say.
 - The joined rows' sizes, the turn ⚑ B2 saves and the turn l5b-4 costs are guesses.
 - The designer was not in the sitting: Francis's words are the driver's record of them (one letter a question).
-- Francis has not seen the redrawn frames (54-3c, 54-6 F, 54-7, and 54-1, 54-4 and 54-5 without the count and with the tiles).
+- Francis has seen 54-7. He has not seen the other redrawn frames (54-3c, 54-6 F, and 54-1, 54-4 and 54-5 without the count and with the tiles), each drawn to a pick of his.
 - The critique is the condensed port: no detector or script ran.
 
-Docs to update: `09` (seven lines, below): done 2026-11-29. `10`: nothing there waited on these. The mockup index: page 54's rows marked approved with findings 1 and 2, 54-2 superseded, 54-7 "to show Francis": done. `07` (`gmOnly`: one field is not built yet, hide the whole block) and `11` (G-70's row): done (l5b-7). Not edited: `plans/dec-15-save-bonus.md` (l5b-6 is in `09` and goes into the spec) and `plans/dec-16-town-carry.md` (its rows moved to the loop on 28 Nov). 05 and 06 with the spec, from `/to-spec`; `status` stays `pending` until the spec absorbs this file.
+Docs to update: `09` (eight lines, below; l5b-1's corrected the same day): done 2026-11-29. `10`: nothing there waited on these. The mockup index: page 54's rows marked approved with findings 1 and 2, 54-2 superseded, 54-7 approved (l5b-5a): done. `07` (`gmOnly`: one field is not built yet, hide the whole block) and `11` (G-70's row): done (l5b-7). Not edited: `plans/dec-15-save-bonus.md` (l5b-6 is in `09` and goes into the spec) and `plans/dec-16-town-carry.md` (its rows moved to the loop on 28 Nov). 05 and 06 with the spec, from `/to-spec`; `status` stays `pending` until the spec absorbs this file.
 
 09 lines (2026-11-29):
 
-- [process] If loop 5b runs short the new rows are cut first: the save notes, then TC8, then TC4; never TC5, TC10 or TC14 (l5b-1; adds to l5-1) — neither of l5-1's cuts is on the town's chain of rows, so cutting them frees a seat, not a day.
+- [process] If loop 5b runs short the new rows are cut first: the save notes, then TC8, then TC4; never TC5, TC10, or the map numbers with C6; a cut reaching TC14 comes back to Francis (l5b-1; adds to l5-1) — neither of l5-1's cuts is on the town's chain of rows, so cutting them frees a seat, not a day.
 - [ui] For 5 December a town's facts, "About the town" and the watch stay in Knowledge only; the GM's card adds "Overview" and the Tables; the rest of TW1 after (l5b-2) — they are built there, with eyes since loop 4; a second home on the card costs a turn and a half on the chain.
 - [ui] For a player in town "Places you know" stands in the town's card, at the left, as TW5 drew it (l5b-3) — it is what the party does next, and on a phone it comes before "In town".
 - [ui] "In town" for a player is TW5's three tiles now ("Ask for…", "Sell…", "Things to do"); "Where you stay" and the stay line leave the screen until lodging is drawn (l5b-4) — Francis's pick over the built buttons; about one more turn.
 - [ui] Page 54 approved as TC14's frame, with findings 1 and 2: a closed place's sheet says "Closed today."; no count beside "Places you know"; "In town" redrawn (54-7) is shown to him before the screen is built (l5b-5).
+- [ui] Frame 54-7 approved: "In town" as three tiles, one a row at 375 px (l5b-5a) — each name keeps one line; the card is 7 px taller.
 - [sheet] A slice of the save-bonus plan joins loop 5b: a save's own line at the top of its sheet, and the general rule once behind the ⓘ (row 6); the counted numbers and "Only at times" after 5 December; a departure from the plan's order (l5b-6) — he asked for each save's description; the rest does not fit before the 5th.
 - [packs] Hiding one field of an item (`"fields.<label>"`, G-70) is built after 5 December as its own row with a migration; until then 07 and the importer's warning say "not built yet: hide the whole block" (l5b-7; #179) — the app hides whole blocks only on a plain item, and the checker was right.
