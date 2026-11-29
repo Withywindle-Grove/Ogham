@@ -1,6 +1,6 @@
 # Intent: one module for "Undo my last change"
 
-Author: architecture pass 1 (loop step 7), from Francis's rulings · Date: 2026-11-28 · Status: accepted (arch1-1, Francis: "A")
+Author: architecture pass 1 (loop step 7), from Francis's rulings · Date: 2026-11-28 · Status: accepted (arch1-1, Francis: "A"); spec `docs/specs/undo-module.md` (draft for sitting B, 2026-11-29)
 
 ## Problem
 A toast's Undo is written out in 29 files, 37 times. Each copy finds the person's newest change of a kind, undoes it, picks the words and refreshes. The look-up (`latestChange`, `src/core/undo.ts`) answers "none" when the read failed, so a network fault shows "Nothing to undo." That is false.
