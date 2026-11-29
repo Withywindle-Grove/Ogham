@@ -40,7 +40,7 @@ async function checkLines(dialog: Locator) {
   const from = dialog.locator('.skill-sheet__from-class');
   const expertise = dialog.locator('.skill-sheet__expertise');
   await expect(from).toHaveText(`From your class ${LONG}, 3-in-6.`);
-  await expect(expertise).toHaveText('Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6');
+  await expect(expertise).toHaveText('Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.');
   const source = dialog.getByText(/^From your setting: /);
   const [d, f, e, s] = await Promise.all([dialog.boundingBox(), from.boundingBox(), expertise.boundingBox(), source.boundingBox()]);
   for (const box of [f!, e!]) {

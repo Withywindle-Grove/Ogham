@@ -902,7 +902,7 @@ export function Gallery() {
           <Specimen name="A plain row's title at 20 px (a long one wraps), a figure row's name and a label row's label at 16">
             <RowList label="List rows in the book's type">
               <ListRow title="Lantern ward" sub="Once a day, a light no wind puts out" onOpen={() => undefined} />
-              <ListRow title="A very long ability name that runs on past one line at twenty pixels" value="87 %" onOpen={() => undefined} />
+              <ListRow title="A very long ability name that runs on past one line at twenty pixels" value="87%" onOpen={() => undefined} />
               <ListRow figure chevron={false} title="Bog sense" value="3-in-6" onOpen={() => undefined} />
               <ListRow label title="Set by" sub="The GM, day 2" />
             </RowList>

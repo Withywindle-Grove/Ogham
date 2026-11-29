@@ -135,11 +135,11 @@ describe('the full sheet: Combat, Movement, Skills (sr-1, sr-2, sr-8)', () => {
     // The kindred's Hark is the one that counts: tagged with the kindred word.
     // Each a row as on the Player screen (plan D): the name, the tag under it, the value.
     const rows = within(skills).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(rows[0]).toMatch(/^Hark, .+ 5\+ on d6: where it comes from$/);
-    expect(rows.indexOf('Slip through reeds 4+ on d6: where it comes from')).toBeGreaterThan(0);
-    expect(rows).toContain('Mimic a heron 6+ on d6: where it comes from');
+    expect(rows[0]).toMatch(/^Hark, .+ 5 or more on d6: where it comes from$/);
+    expect(rows.indexOf('Slip through reeds 4 or more on d6: where it comes from')).toBeGreaterThan(0);
+    expect(rows).toContain('Mimic a heron 6 or more on d6: where it comes from');
     expect(within(skills).queryByRole('button', { name: '2 more' })).toBeNull();
-    await user.click(within(skills).getByRole('button', { name: 'Pick a lock 5+ on d6: where it comes from' }));
+    await user.click(within(skills).getByRole('button', { name: 'Pick a lock 5 or more on d6: where it comes from' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Pick a lock' }));
     expect(dialog.getByText('Succeeds on a 5+,')).toBeTruthy();
   });

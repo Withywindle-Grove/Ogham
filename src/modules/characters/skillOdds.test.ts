@@ -7,8 +7,16 @@ describe('the target figure (tfs-3)', () => {
   // Purpose: a skill rolled the target or higher on a d6 reads "5+ on d6", in two parts around the die's glyph.
   it('reads "5+ on d6", the glyph between "5+ on" and "d6"', () => {
     const { shown } = skillOdds(5, 'd6', 'equal-or-over');
-    expect(targetFigure(shown, 6)).toEqual({ words: '5+ on d6', target: '5+ on', die: 'd6', sides: 6, markAt: 6 });
+    expect(targetFigure(shown, 6)).toEqual({ words: '5+ on d6', target: '5+ on', die: 'd6', sides: 6, markAt: 6, said: '5 or more on d6' });
     expect(targetFigure('4+', 8)?.words).toBe('4+ on d8');
+  });
+
+  // Purpose (sitting C, F2): a skill rolled the target or higher is heard in words as an ability's roll is, "5 or more
+  // on d6", from the same function.
+  it('is heard "5 or more on d6", the words an ability’s roll is heard in', () => {
+    expect(targetFigure('5+', 6)?.said).toBe('5 or more on d6');
+    expect(targetFigure('12+', 20)?.said).toBe('12 or more on d20');
+    expect(abilityRollFigure({ die: 'd6', target: 5, rollMode: 'equal-or-over' }).said).toBe(targetFigure('5+', 6)?.said);
   });
 
   // Purpose: the glyph's place in the words falls just after "N+ on ", whatever the number's length, so the row draws

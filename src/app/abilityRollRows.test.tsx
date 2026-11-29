@@ -6,7 +6,8 @@
 //   R1. On the full sheet an ability with a roll shows the skill row's figure where "at level N" sits: Water sense
 //       "2-in-6" with the d6's glyph, Bog footing "5+ on d6" heard "5 or more on d6", a picked trait-list entry's power
 //       its own; Marsh sight (no roll) keeps its row as built.
-//   R2. An ability not gained yet reads "at level 3" and no figure.
+//   R2. An ability not gained yet reads "at level 3" and no figure; its pop-up still carries the Roll line after its
+//       words (sitting C, F3).
 //   R3. An ability with uses and a roll shows the roll alone on the full sheet's row; its uses are still heard (pfb-3).
 //   R4. Each pop-up of an ability with a roll carries one labelled line, "Roll", between its words and "From": the
 //       figure, then "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"); none for Marsh sight;
@@ -145,6 +146,24 @@ describe('the roll on an ability’s row, the full sheet (53-1; plf-8, pfb-3)', 
     await openFullSheetFromMenu(user);
     const abilities = await screen.findByRole('region', { name: 'Abilities' });
     expect(figureOf(within(abilities).getByRole('button', { name: /^Ward of light/ }))).toEqual({ words: 'at level 3', die: null });
+  });
+
+  // Purpose R2b (sitting C, F3): an ability not gained yet still shows its "Roll" line in its pop-up, after its words;
+  // its row keeps "at level 3" and no figure.
+  it('shows the Roll line in the pop-up of an ability not gained yet, after its words', async () => {
+    const { me } = rollWorld();
+    const user = await openPlayer(me);
+    await openFullSheetFromMenu(user);
+    const abilities = await screen.findByRole('region', { name: 'Abilities' });
+    const row = within(abilities).getByRole('button', { name: /^Ward of light/ });
+    expect(figureOf(row)).toEqual({ words: 'at level 3', die: null });
+    await user.click(row);
+    const ward = await screen.findByRole('dialog', { name: 'Ward of light' });
+    expect(labels(ward)[0]).toBe('Roll');
+    const roll = ward.querySelector('.entry-panel__row dd')!;
+    expect(roll.textContent).toContain('Roll d6: 3 or lower succeeds.');
+    const words = within(ward).getByText(/^Wards a lit lamp/);
+    expect(words.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose R3: uses and a roll: the roll alone in the place; the uses still heard.

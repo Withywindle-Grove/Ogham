@@ -199,7 +199,7 @@ describe('the sheet (ex-6, X6)', () => {
     expect(dialog.querySelector('.breakdown-sheet__figure')?.textContent).toBe('Succeeds on a 5+, roll 1d6');
     const line = dialog.querySelector('.skill-sheet__expertise');
     expect(line?.querySelector('.book-label')?.textContent).toBe('Expertise');
-    expect(line?.textContent).toBe('Expertise 1 point. Every skill starts at 1-in-6; at best 4-in-6');
+    expect(line?.textContent).toBe('Expertise 1 point. Every skill starts at 1-in-6; at best 4-in-6.');
     expect(within(dialog).queryByRole('button', { name: 'Move points' })).toBeNull();
     expect(screen.getByText('Expertise, 1 to spend')).toBeTruthy();
   });

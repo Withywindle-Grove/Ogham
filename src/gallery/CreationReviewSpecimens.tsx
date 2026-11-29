@@ -169,11 +169,11 @@ export function CreationReviewSpecimens({ Specimen }: { Specimen: SpecimenPart }
         <PrimeXpTable
           prime="Wits"
           bands={[
-            { range: '3–5', xp: '−20 %', you: false },
-            { range: '6–8', xp: '−10 %', you: false },
-            { range: '9–12', xp: '+0 %', you: true },
-            { range: '13–15', xp: '+5 %', you: false },
-            { range: '16–18', xp: '+10 %', you: false },
+            { range: '3–5', xp: '−20%', you: false },
+            { range: '6–8', xp: '−10%', you: false },
+            { range: '9–12', xp: '+0%', you: true },
+            { range: '13–15', xp: '+5%', you: false },
+            { range: '16–18', xp: '+10%', you: false },
           ]}
         />
       </Specimen>

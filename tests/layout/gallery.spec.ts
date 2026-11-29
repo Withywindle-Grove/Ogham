@@ -532,7 +532,7 @@ test.describe('a long Save tile label at 375 px', () => {
 });
 
 // The players' screens on a phone (Design on #553): five Save tiles sit on one row at 375 px, each at least one tap
-// tall and wide; a list row's value ("87 %") never breaks, the name beside it wraps instead.
+// tall and wide; a list row's value ("87%") never breaks, the name beside it wraps instead.
 test.describe("The players' screens at 375 px", () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('five save tiles on one row, and a skill value kept whole', async ({ page }) => {
@@ -546,7 +546,7 @@ test.describe("The players' screens at 375 px", () => {
       expect(Math.abs(box.y - boxes[0]!.y)).toBeLessThan(1);
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
     }
-    const value = section.locator('.list-row__value', { hasText: '87 %' });
+    const value = section.locator('.list-row__value', { hasText: '87%' });
     const lines = await value.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -554,7 +554,7 @@ test.describe("The players' screens at 375 px", () => {
     });
     expect(lines).toBe(1);
     // The long name beside it wrapped instead.
-    const name = (await section.locator('.list-row', { hasText: '87 %' }).locator('.list-row__title').boundingBox())!;
+    const name = (await section.locator('.list-row', { hasText: '87%' }).locator('.list-row__title').boundingBox())!;
     expect(name.height).toBeGreaterThan(30);
   });
 });

@@ -60,7 +60,7 @@ export function SheetRevisedSpecimens({ Specimen }: { Specimen: SpecimenPart }) 
         <div className="gallery__col">
           <RowList dotted>
             <ListRow figure title="Bane of eels" value="Eels" onOpen={none} />
-            <ListRow figure title="Experience bonus" value="+10 %" onOpen={none} />
+            <ListRow figure title="Experience bonus" value="+10%" onOpen={none} />
             <ListRow figure title="Lantern ward" value="1 use a day" onOpen={none} />
           </RowList>
           <RowList dotted>

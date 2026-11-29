@@ -152,7 +152,7 @@ describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
     const hark = skills.getAllByRole('button').find((b) => b.querySelector('.list-row__title')?.textContent === 'Hark')!;
     const playerLines = await readPopUp(user, hark, 'Hark');
     await toSheet(user);
-    const sheetLines = await readPopUp(user, screen.getByRole('button', { name: /^Hark, .+ 5\+ on d6: where it comes from$/ }), 'Hark');
+    const sheetLines = await readPopUp(user, screen.getByRole('button', { name: /^Hark, .+ 5 or more on d6: where it comes from$/ }), 'Hark');
     // More than the odds: the parts the number comes from.
     expect(sheetLines.length).toBeGreaterThan(1);
     expect(playerLines).toEqual(sheetLines);

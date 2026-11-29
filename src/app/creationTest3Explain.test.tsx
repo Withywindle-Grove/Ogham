@@ -145,7 +145,7 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
     // Hark, under Skills (sr-2) as the pack writes it ("6+", equal-or-over; heard "6+ on d6", C14) with what the kindred
     // says beside it as its tag; its pop-up says only what succeeds and what to roll (tfs-1, 2026-11-19): no "Base
     // chance for everyone", and the kindred's words stay on the row, not in the pop-up.
-    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4 when wading 6+ on d6: where it comes from' }));
+    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4 when wading 6 or more on d6: where it comes from' }));
     const hark = within(await screen.findByRole('dialog', { name: 'Hark' }));
     expect(hark.getByText('Succeeds on a 6+,')).toBeTruthy();
     expect(hark.queryByText(/Base chance for everyone/)).toBeNull();

@@ -14,6 +14,7 @@ import type { Answer, Request } from '../modules/requests/requests.ts';
 import { readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
 import { chanceSides, isAlways } from '../modules/requests/shopStock.ts';
 import { DieGlyph, isDieSize } from '../ui/dice.tsx';
+import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
@@ -158,7 +159,7 @@ export function GmSellCard({ request, who, trade, onAnswer }: { request: Request
     <li className="pack__item request request--gm">
       <p className="pack__name">{`${who} wants to sell ${item}${prompt?.buyer ? ` to ${prompt.buyer}` : ''}`}</p>
       <p className="auth__meta">
-        {trade?.suggested ? `The pack's rule suggests ${trade.suggested}${trade.share !== null ? ` (${trade.share}% of the price)` : ''}.` : 'The pack suggests no price for this.'}
+        {trade?.suggested ? `The pack's rule suggests ${trade.suggested}${trade.share !== null ? ` (${percent(trade.share)} of the price)` : ''}.` : 'The pack suggests no price for this.'}
       </p>
       <div className="field">
         <label className="label" htmlFor={offerId}>

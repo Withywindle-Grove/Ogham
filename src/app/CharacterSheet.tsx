@@ -248,6 +248,13 @@ export type SheetParts = {
 };
 
 /**
+ * A pack-list value's words on both sheets' Details (pib-3; sitting C, F4): one pick, the entry's own name ("Eel
+ * catcher" for the saved "eel-catcher"); several (a list rolled more than once), the words as the sheet writes them.
+ */
+const pickedName = (entries: readonly ValueEntry[], value: string): string =>
+  entries.length === 1 && entries[0] ? entries[0].name : value;
+
+/**
  * An ability or a trait on the foot's rows (euf-2): its row's key, its name (its pin key) and what opens it; its roll
  * once gained (plf-8), for the Pinned row's figure.
  */
@@ -1098,7 +1105,7 @@ function SheetView({
     if (!expertise || !expertise.skills.some((s) => s.code === code)) return null;
     const on = readExpertise(character.expertise)[code] ?? 0;
     const { base, best } = baseAndBest(expertise);
-    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}` };
+    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}.` };
   };
   // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
   const expertiseOf = (skill: Skill) =>
@@ -1327,19 +1334,18 @@ function SheetView({
     }
     const field = fieldDefs.find((f) => f.key === key);
     if (!field || !entryCtx) return value;
-    const found = fieldEntries(
-      entryCtx,
-      field,
-      values[field.key],
-      fieldDefs,
-    )[0];
+    const entries = fieldEntries(entryCtx, field, values[field.key], fieldDefs);
+    const found = entries[0];
     if (!found) return value;
+    // The entry's name, as the Player tab writes it (sitting C, F4): a Background from the kindred's list is kept as
+    // its id ("eel-catcher") and reads "Eel catcher"; several picks keep the words as the sheet writes them.
+    const name = pickedName(entries, value);
     const tapValue = (
       <TapValue
-        label={`${value}: open its entry`}
+        label={`${name}: open its entry`}
         onTap={() => setEntry(found)}
       >
-        {value}
+        {name}
       </TapValue>
     );
     // A background's rolled spell shows beside it (bq3-18).
@@ -1962,7 +1968,8 @@ function SheetView({
                   ? { valueLead: <DieGlyph die={sides} size={16} /> }
                   : {})}
               value={target ? target.words : s.shown}
-              openLabel={`${s.name}${tag ? `, ${tag}` : ""} ${target ? target.words : s.shown}: where it comes from`}
+              // Heard as an ability's roll is (sitting C, F2): "5 or more on d6", from the same words (targetFigure).
+              openLabel={`${s.name}${tag ? `, ${tag}` : ""} ${target ? target.said : s.shown}: where it comes from`}
               onOpen={() => setOpenSkill(s)}
             />
           );
@@ -2077,7 +2084,8 @@ function SheetView({
           {
             key: "xp-bonus",
             name: "Experience bonus",
-            figure: advancement.bonus.value.replace(/%$/, " %"),
+            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads.
+            figure: advancement.bonus.value,
             said: `Experience bonus ${advancement.bonus.value}: how it's worked out`,
             onOpen: () => setOpen("explain:xpBonus"),
           },
@@ -2484,8 +2492,7 @@ function SheetView({
         ? fieldEntries(entryCtx, field, values[field.key], fieldDefs)
         : [];
     const found = entries[0];
-    // One pick: the entry's own name; several (a list rolled more than once): the words as the sheet writes them.
-    const name = entries.length === 1 && found ? found.name : value;
+    const name = pickedName(entries, value);
     return found
       ? { key: r.key, label: r.label, value: name, entry: detailEntry(found, name) }
       : { key: r.key, label: r.label, value: cellValue(r.key, r.label, value) };

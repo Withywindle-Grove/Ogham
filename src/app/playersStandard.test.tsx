@@ -384,7 +384,7 @@ describe("the Player screen on the standard (A, B)", () => {
     );
     // The full sheet's Skills, hosted (dec-13 C1): the kindred's change is in the row's name.
     const hark = skills.getByRole("button", {
-      name: /^Hark, 4 when wading 6\+ on d6: where it comes from$/,
+      name: /^Hark, 4 when wading 6 or more on d6: where it comes from$/,
     });
     const sheet = within(await opensSheet(user, hark, "Hark"));
     expect(sheet.getByText("Succeeds on a 6+,")).toBeTruthy();
@@ -499,7 +499,7 @@ describe("the skill sheet shows the pack's words on the skill (R3-13, G-210)", (
     render(<Root db={world.db} />);
     const sheet = await openSkill(
       user,
-      /^Hark, 4 when wading 6\+ on d6: where it comes from$/,
+      /^Hark, 4 when wading 6 or more on d6: where it comes from$/,
       "Hark",
     );
     expect(
@@ -1178,6 +1178,23 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     expect(boxed.length).toBeGreaterThanOrEqual(3);
     expect(boxed.filter((t) => t.closest(".sheet__ledger")).length).toBeGreaterThan(0);
     for (const tap of boxed) expect(tap.classList.contains("tap-value")).toBe(true);
+  });
+
+  it("names the Background picked from the kindred's list on the full sheet, as the Player tab does (sitting C, F4)", async () => {
+    // Purpose: the full sheet's Details ledger shows the entry's name ("Eel catcher"), never its id ("eel-catcher"),
+    // for a Background chosen from the kindred's list, and the name opens its entry. Invented pack.
+    p3World();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await openPlayer(user);
+    await openFullSheetFromMenu(user);
+    const details = await screen.findByRole("region", { name: "Details and backstory" });
+    expect(details.textContent).not.toContain("eel-catcher");
+    await opensSheet(
+      user,
+      within(details).getByRole("button", { name: "Eel catcher: open its entry" }),
+      "Eel catcher",
+    );
   });
 
   it("is open again when the Player tab is opened again after Details was left open (euf-1, P1)", async () => {

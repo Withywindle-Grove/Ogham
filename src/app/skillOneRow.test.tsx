@@ -198,14 +198,15 @@ describe('one row for two skills that are one (plf-1, plf-12; frame 53-4)', () =
 
 describe('the hidden class skill’s Expertise on the kept row (pfb-4; page 29, frame X6)', () => {
   // Purpose: with the class's points in force and 2 points on Keen ear, Listening's pop-up reads "From your class", then
-  // the Expertise line, then the source; the player sees no Move points.
+  // the Expertise line, then the source; the player sees no Move points. The Expertise line ends with a full stop,
+  // "…at best 4-in-6." (sitting C, C4).
   it('carries "From your class", then Keen ear’s Expertise line, then the source; no Move points for the player', async () => {
     oneRowWorld({ ear: 1, points: { EAR: 2 } });
     const user = await openPlayerTab();
     await waitFor(() => expect(skillRows()).toEqual(['Listening 3-in-6', 'Work locks 1-in-6']));
     const dialog = await openListening(user);
     expect(dialog.querySelector('.skill-sheet__from-class')?.textContent).toBe('From your class Keen ear, 3-in-6.');
-    expect(dialog.querySelector('.skill-sheet__expertise')?.textContent).toBe('Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6');
+    expect(dialog.querySelector('.skill-sheet__expertise')?.textContent).toBe('Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.');
     const order = popupOrder(dialog);
     expect(order.expertise).toBeGreaterThan(order.from);
     expect(order.source).toBeGreaterThan(order.expertise);
@@ -218,7 +219,7 @@ describe('the hidden class skill’s Expertise on the kept row (pfb-4; page 29, 
     const user = await openPlayerTab();
     const dialog = await openListening(user);
     expect(dialog.querySelector('.skill-sheet__from-class')).toBeNull();
-    expect(dialog.querySelector('.skill-sheet__expertise')?.textContent).toBe('Expertise No points. Every skill starts at 1-in-6; at best 4-in-6');
+    expect(dialog.querySelector('.skill-sheet__expertise')?.textContent).toBe('Expertise No points. Every skill starts at 1-in-6; at best 4-in-6.');
   });
 
   // Purpose: without the class's points, the kept row's pop-up has no Expertise line.

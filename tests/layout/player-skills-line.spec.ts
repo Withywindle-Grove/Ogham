@@ -80,8 +80,8 @@ async function checkRow(skills: Locator, name: RegExp, parts: string[], glyphAt:
 async function checkSkills(page: Page, width: number) {
   const skills = page.getByRole('region', { name: 'Skills' });
   await checkHeading(skills, width);
-  await checkRow(skills, /^Hark, .*6\+ on d6: where it comes from$/, ['6+ on', 'd6'], 1, width);
-  const long = await checkRow(skills, new RegExp(`^${LONG} 6\\+ on d6: where it comes from$`), ['6+ on', 'd6'], 1, width);
+  await checkRow(skills, /^Hark, .*6 or more on d6: where it comes from$/, ['6+ on', 'd6'], 1, width);
+  const long = await checkRow(skills, new RegExp(`^${LONG} 6 or more on d6: where it comes from$`), ['6+ on', 'd6'], 1, width);
   // On a phone the long name wraps beside the figure; the figure stays on one line.
   if (width < 600) expect(long.row.height).toBeGreaterThan(long.value.height * 1.5);
   await checkRow(skills, /^Forage 2-in-6: where it comes from$/, ['2-in-6'], 0, width);
