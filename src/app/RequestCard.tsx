@@ -184,6 +184,8 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   // A listed lodging is answered at once (no GM): nothing to show for it here; Where you stay shows it.
   const shown = mine(requests, player).filter((r) => !(r.kind === 'lodging' && r.answer?.kind === 'stay')).filter((r) => r.status === 'waiting' || waitsForReply(r) || !seen.includes(r.id));
   if (shown.length === 0) return spendSheet.sheet;
+  // One accent on the screen (sitting C, C8; hard rule 7): only the first "For you" card's Buy it takes it.
+  const accentBuy = shown.find((r) => waitsForReply(r) && r.answer?.kind === 'buy')?.id;
   return (
     <>
     {spendSheet.sheet}
@@ -191,7 +193,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
       {playerOnly.sheet}
       {shown.map((request) =>
         waitsForReply(request) ? (
-          <PricedAnswerCard key={request.id} request={request} words={answerWords(request)} onReply={(accept) => void reply(request, accept)} />
+          <PricedAnswerCard key={request.id} request={request} words={answerWords(request)} accent={request.id === accentBuy} onReply={(accept) => void reply(request, accept)} />
         ) : request.status === 'answered' ? (
           <article key={request.id} className="request request--answered" aria-label="The GM's answer">
             <p className="request__title">The GM says</p>

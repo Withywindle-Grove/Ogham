@@ -3,6 +3,7 @@
 // Wren of the Lantern Wardens' asks waiting, each on "?": the eel trap with its chance, a reed rope that reads "Always",
 // a spyglass not on the list, and with `long` a thing named at length). What it checks, in plain words:
 //   * the card's heading wraps; "Price…", "Stocked?" and the toggle keep one line, right-justified, the toggle last;
+//     the drawn pill near the card's edge, its halves inside the card (sitting C, C1);
 //   * each target is at least 44 px with at least 8 px between Price… and the toggle, and the toggle's focus ring is
 //     never painted over by its neighbours;
 //   * the card takes no accent (Move on keeps it), and shows no Hit, Miss or note;
@@ -37,13 +38,17 @@ async function measure(page: Page) {
     const price = box(row.querySelector('.stacked-button')!);
     const label = box(row.querySelector('.request__stocked-label')!);
     const toggle = box(row.querySelector('.stock-toggle')!);
+    const track = box(row.querySelector('.stock-toggle .switch__track')!);
     const halves = [...row.querySelectorAll('.stock-toggle__half')].map(box);
     const heading = li.querySelector('.pack__name')!;
     const style = getComputedStyle(li);
     return {
       tops: [price, label, toggle].map((b) => b.top + b.height / 2),
       order: [price.left, label.left, toggle.left],
-      rightGap: box(li).right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - toggle.right,
+      // Sitting C (C1, TW8g): the drawn pill sits near the card's edge (its end half reaches past it into the open
+      // card's padding, never past its border).
+      pillGap: box(li).right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - track.right,
+      targetRoom: box(open).right - parseFloat(getComputedStyle(open).borderRightWidth) - toggle.right,
       // Never past the card's left edge either: a row too wide for its card would run out at the left.
       leftRoom: price.left - (box(li).left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)),
       priceToToggle: halves[0]!.left - price.right,
@@ -80,7 +85,9 @@ for (const size of [
         const m = await measure(page);
         for (const t of m.tops) expect(Math.abs(t - m.tops[0]!)).toBeLessThanOrEqual(2);
         expect(m.order).toEqual([...m.order].sort((a, b) => a - b));
-        expect(Math.abs(m.rightGap)).toBeLessThanOrEqual(1);
+        expect(m.pillGap).toBeGreaterThanOrEqual(0);
+        expect(m.pillGap).toBeLessThanOrEqual(12);
+        expect(m.targetRoom).toBeGreaterThanOrEqual(-1);
         expect(m.leftRoom).toBeGreaterThanOrEqual(-1);
         expect(m.priceToToggle).toBeGreaterThanOrEqual(8);
         expect(m.halfGap).toBeGreaterThanOrEqual(8);
@@ -117,7 +124,9 @@ for (const size of [
         const m = await measure(page);
         expect(m.headingLines).toBeGreaterThan(1);
         for (const t of m.tops) expect(Math.abs(t - m.tops[0]!)).toBeLessThanOrEqual(2);
-        expect(Math.abs(m.rightGap)).toBeLessThanOrEqual(1);
+        expect(m.pillGap).toBeGreaterThanOrEqual(0);
+        expect(m.pillGap).toBeLessThanOrEqual(12);
+        expect(m.targetRoom).toBeGreaterThanOrEqual(-1);
         expect(m.leftRoom).toBeGreaterThanOrEqual(-1);
         await panel(page).screenshot({ path: `test-results/layout-screens/ask-card-long-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
@@ -172,7 +181,9 @@ test.describe('The ask card (375 px, Larger text)', () => {
       if (!(await card(page).getByText(name).count())) await panel(page).getByRole('button', { name: new RegExp(`^Open: .*${name.source}`) }).click();
       const m = await measure(page);
       for (const t of m.tops) expect(Math.abs(t - m.tops[0]!)).toBeLessThanOrEqual(2);
-      expect(Math.abs(m.rightGap)).toBeLessThanOrEqual(1);
+      expect(m.pillGap).toBeGreaterThanOrEqual(0);
+      expect(m.pillGap).toBeLessThanOrEqual(12);
+      expect(m.targetRoom).toBeGreaterThanOrEqual(-1);
       expect(m.leftRoom).toBeGreaterThanOrEqual(-1);
       expect(m.priceToToggle).toBeGreaterThanOrEqual(8);
     }

@@ -4,7 +4,9 @@
 // herons). Each test saves its screen under test-results/layout-screens/buy-*.png, to set beside TW4a and PK10b. What it
 // checks, in plain words:
 //   * the answer card: "For you", "In stock: <thing>" (wrapping, never cut), "<price>. At <place>.", Buy it as the card's
-//     one accent and Leave it, each at least 44 px with at least 8 px between;
+//     one accent and Leave it, each at least 44 px with at least 8 px between; the card's border the plain grey one
+//     (sitting C, C2), not the accent;
+//   * two answers at once (`bought=two`; sitting C, C8): one accent on the screen, the first card's Buy it;
 //   * after Buy it, the toast says the cost is not spent yet, and keeps "Spend <amount>" and Undo whole: both on the
 //     screen, inside the toast, at least 44 px tall and apart, with a long name and 999 herons, under 600 px and from it;
 //   * Spend opens the Spend sheet over the Scene with the amount and What for filled in, and one accent;
@@ -15,12 +17,12 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG = 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden';
 
-async function openScene(page: Page, bought: '1' | 'long', larger = false) {
+async function openScene(page: Page, bought: '1' | 'long' | 'two', larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&coin=1&bought=${bought}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
-  await expect(answer(page)).toBeVisible();
+  await expect(answer(page).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -73,12 +75,40 @@ for (const size of [
         await expect(card.getByText('In stock: Reed rope')).toBeVisible();
         await expect(card.getByText('2 herons. At The Reed Market.')).toBeVisible();
         await expect(card.locator('.button-primary')).toHaveCount(1);
+        // C2: the plain grey border TW4a step 3 draws, the Waiting for you card's, never the accent's brick.
+        const edge = await card.evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--control)';
+          document.body.append(probe);
+          const control = getComputedStyle(probe).color;
+          probe.style.color = 'var(--accent)';
+          const accent = getComputedStyle(probe).color;
+          probe.remove();
+          return { border: getComputedStyle(el).borderTopColor, control, accent };
+        });
+        expect(edge.border).toBe(edge.control);
+        expect(edge.border).not.toBe(edge.accent);
         const buyIt = (await card.getByRole('button', { name: 'Buy it' }).boundingBox())!;
         const leave = (await card.getByRole('button', { name: 'Leave it' }).boundingBox())!;
         expect(buyIt.height).toBeGreaterThanOrEqual(44);
         expect(leave.height).toBeGreaterThanOrEqual(44);
         expect(leave.x - (buyIt.x + buyIt.width)).toBeGreaterThanOrEqual(8);
         await shot(page, `card-${size.width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (sitting C, C8; hard rule 7): two "For you" cards at once: the screen has one accent, the first card's
+      // Buy it; the second card's Buy it is a plain button, still 44 px.
+      test('two answers at once: one accent, the first Buy it', async ({ page }) => {
+        await openScene(page, 'two');
+        await expect(answer(page)).toHaveCount(2);
+        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        await expect(answer(page).first().getByRole('button', { name: 'Buy it' })).toHaveClass(/button-primary/);
+        const second = answer(page).nth(1).getByRole('button', { name: 'Buy it' });
+        await expect(second).not.toHaveClass(/button-primary/);
+        expect((await second.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await shot(page, `card-two-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

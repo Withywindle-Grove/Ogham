@@ -909,6 +909,22 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(within(card).getByText('12 herons. At The Tinker’s Stall.')).toBeTruthy();
   });
 
+  // Purpose (sitting C, C8; hard rule 7): with two "For you" cards on the Scene at once, only the first card's Buy it is the accent; the other's is a plain button, and it still buys.
+  it('two "For you" cards: only the first Buy it is the accent, and the plain one still buys', async () => {
+    const { campaign, sam, wren } = await heronTable();
+    answered(campaign, sam, wren);
+    answered(campaign, sam, wren, { id: 'req-spyglass', item: 'Spyglass', itemId: null, price: '3 herons', result: 'price' });
+    const user = await sceneOf(sam);
+    await screen.findByText('In stock: Spyglass');
+    const cards = screen.getAllByRole('article', { name: "The GM's answer" });
+    expect(cards).toHaveLength(2);
+    const buyIts = cards.map((c) => within(c).getByRole('button', { name: 'Buy it' }));
+    expect(buyIts.map((b) => b.classList.contains('button-primary'))).toEqual([true, false]);
+    expect(document.querySelectorAll('.requests .button-primary')).toHaveLength(1);
+    await user.click(buyIts[1]!);
+    await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Spyglass')).toBe(true));
+  });
+
   // Purpose: 999 reads whole on the toast's Spend and in the Spend sheet's box and accent.
   it('999 herons reads whole on Spend and in the Spend sheet', async () => {
     const { campaign, sam, wren } = await heronTable();

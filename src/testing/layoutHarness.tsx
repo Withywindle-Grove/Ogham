@@ -2001,10 +2001,18 @@ if (new URLSearchParams(window.location.search).get('viewScene') === '1') {
 }
 // ?bought=1|long (TC13 piece C; TW4a step 3, PK10b): the GM's "In stock" waiting for Wren's reply on the player's
 // Scene, so Buy it and its toast can be drawn: a reed rope at 2 herons (the page's coins name no single heron), or
-// (`long`) a thing named at length at 999 herons. Use with &coin=1, so the price reads as the setting's coins. Names
-// and prices are invented.
+// (`long`) a thing named at length at 999 herons, or (`two`, sitting C's C8) the reed rope and a second answer, an eel
+// trap at 3 herons, both waiting at once. Use with &coin=1, so the price reads as the setting's coins. Names and prices
+// are invented.
 const boughtFlag = new URLSearchParams(window.location.search).get('bought');
-if (boughtFlag === '1' || boughtFlag === 'long') {
+if (boughtFlag === 'two') {
+  world.tables.requests.push({
+    id: 'answer-bought-second', campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'buy', direction: 'playerAsks',
+    text: 'Eel trap, The Reed Market', cost_text: '', prompt: { serviceId: 'reed-market', shop: 'The Reed Market', itemId: null, item: 'Eel trap', price: '3 herons' }, entry: null, status: 'answered',
+    answer_kind: 'hitMissChoice', answer: { kind: 'buy', result: 'inStock', price: '3 herons', note: '' }, answered_at: '2026-11-14T11:20:00Z', reply: null, undone: false, version: 1, created_by: gm, created_at: '2026-11-14T11:15:00Z',
+  });
+}
+if (boughtFlag === '1' || boughtFlag === 'long' || boughtFlag === 'two') {
   const [item, price] = boughtFlag === 'long' ? ['A bundle of tallow candles wrapped in oilcloth for the Lantern Warden', '999 herons'] : ['Reed rope', '2 herons'];
   world.tables.requests.push({
     id: 'answer-bought', campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'buy', direction: 'playerAsks',

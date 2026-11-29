@@ -249,9 +249,10 @@ export const waitsForReply = (r: Request): boolean =>
 /**
  * The player's side of a priced answer: Buy it / Leave it (ST5), Accept / Decline (ST6). A buy answer is TW4a step 3's
  * card (TC13 piece C, sb5-7): "For you", the bag's mark and "In stock: <thing>", then "<price>. At <place>.", Buy it
- * as the accent and Leave it; the GM's note, where an older answer has one, under them. A sale offer is as built.
+ * and Leave it; the GM's note, where an older answer has one, under them. Buy it is the accent only on the first such
+ * card on the screen (`accent`; sitting C, C8, hard rule 7): every other card's Buy it is plain. A sale offer is as built.
  */
-export function PricedAnswerCard({ request, words, onReply }: { request: Request; words: string; onReply: (accept: boolean) => void }) {
+export function PricedAnswerCard({ request, words, onReply, accent = true }: { request: Request; words: string; onReply: (accept: boolean) => void; accent?: boolean }) {
   const sell = request.answer?.kind === 'offer';
   const note = request.answer && 'note' in request.answer ? request.answer.note : '';
   if (!sell) {
@@ -272,7 +273,7 @@ export function PricedAnswerCard({ request, words, onReply }: { request: Request
           </div>
         </div>
         <div className="pack__actions request__reply">
-          <StackedButton icon="two-coins" label="Buy it" variant="primary" onClick={() => onReply(true)} />
+          <StackedButton icon="two-coins" label="Buy it" variant={accent ? 'primary' : 'secondary'} onClick={() => onReply(true)} />
           <StackedButton icon="cancel" label="Leave it" onClick={() => onReply(false)} />
         </div>
       </article>

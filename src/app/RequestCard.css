@@ -79,6 +79,13 @@
   white-space: nowrap;
 }
 
+/* Sitting C (C1, TW8g): the toggle's two 44 px halves reach past its drawn pill (22 px a side). The end half reaches
+   into the card's padding (never past it), so the pill sits near the card's edge as TW8g draws it and Price… moves
+   right, towards the words' edge. The start half keeps clear of "Stocked?", so its focus ring never covers the word. */
+.request__stocked .stock-toggle {
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
 /* Price…'s Send price, at the pop-up's foot, right-justified (TW4c). */
 .request__send {
   justify-content: flex-end;
@@ -118,6 +125,11 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* Sitting C (C2): the plain grey border TW4a step 3 draws (the Waiting for you card's), not the answered card's accent. */
+.request--answered.request--for-you {
+  border: var(--line-control) solid var(--control);
 }
 
 .request--for-you .request__answer {
