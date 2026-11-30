@@ -468,6 +468,28 @@
   inline-size: calc(var(--tap) * 2.75);
 }
 
+/* The thumbnail's still block, while it is asked for or failed (52-1): the size the picture would take. */
+.place-page__thumb .place-picture--loading {
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+}
+
+/* A failed picture's row opens nothing (52-1): "Picture." with the line and Try again under it. */
+.place-page__picture-open--failed {
+  align-items: flex-start;
+  cursor: default;
+}
+
+/* Where the row is narrow (375 px at Larger text), the still block gives way before Try again's words break. */
+.place-page__picture-open--failed .place-page__thumb {
+  flex: 0 1 auto;
+  min-inline-size: var(--tap);
+}
+
+.place-page__picture-open--failed .place-page__picture-words {
+  min-width: auto;
+}
+
 .place-page__picture-words {
   display: flex;
   flex: 1;

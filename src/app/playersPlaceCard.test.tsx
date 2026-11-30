@@ -2,9 +2,10 @@
 // The players' place card (plan dec-9-the-players-scene, P4; p4s-1 to p4s-4, rp-7, rp-8, p2p-24; page 24 PL1b to PL1d,
 // set 9's PR1 to PR5b). Drawn from what the players' reads give; the reads' own rule is the database's
 // (supabase/tests/p4-players-place-card.test.ts). Invented words only.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard } from '../modules/expedition/placeKnowledge.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
@@ -230,6 +231,70 @@ describe("the Location's card (the left column; on the players' Scene since ppf-
     expect(button.closest('.players-place__head')).toBeTruthy();
     await user.click(button);
     expect(within(screen.getByRole('dialog', { name: 'The picture of 1. The Jetty' })).getByRole('img').getAttribute('src')).toBe('https://files.example/c1/asset-jetty');
+  });
+
+  /** A file store whose link the test gives or refuses, and whose answer it can hold back (52-3's asking again). */
+  function pictureStore() {
+    const store = { give: false, held: null as Promise<void> | null };
+    const files = {
+      storage: {
+        from: () => ({
+          createSignedUrls: async (paths: string[]) => {
+            if (store.held) await store.held;
+            return { data: paths.map((path) => (store.give ? { path, signedUrl: `https://files.example/${path}`, error: null } : { path, signedUrl: '', error: 'Object not found' })), error: null };
+          },
+        }),
+      },
+    } as unknown as Db;
+    return { store, files };
+  }
+
+  // Purpose (52-3, l5-5; TC8): a shown picture whose link fails leaves the small square out and puts "The picture
+  // couldn’t load." with Try again under the head, never the old words; Try again asks once more and the small square
+  // comes once the link does.
+  it('a failed link leaves the square out, says so under the head, and Try again brings the picture', async () => {
+    forgetFileLinks();
+    const user = userEvent.setup();
+    const { store, files } = pictureStore();
+    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} picture={{ db: files, campaignId: 'c1', assetId: 'asset-jetty' }} />);
+    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const line = await within(cardEl).findByText('The picture couldn’t load.');
+    expect(line.closest('.players-place__head')).toBeNull();
+    expect(cardEl.querySelector('.place-picture--small')).toBeNull();
+    expect(cardEl.textContent).not.toContain("couldn't be opened");
+    const again = within(cardEl).getByRole('button', { name: 'Try again' });
+    expect(again.classList.contains('button-primary')).toBe(false);
+    store.give = true;
+    await user.click(again);
+    expect(await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' })).toBeTruthy();
+    expect(within(cardEl).queryByText('The picture couldn’t load.')).toBeNull();
+  });
+
+  // Purpose (52-3; TC8): a picture whose file fails (the image's own error) is never drawn broken: the same line and
+  // Try again; while Try again asks, the still block alone; a second failure brings the line back.
+  it("a file that fails shows the line; Try again shows the still block while it asks; a second failure says so again", async () => {
+    forgetFileLinks();
+    const user = userEvent.setup();
+    const { store, files } = pictureStore();
+    store.give = true;
+    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} picture={{ db: files, campaignId: 'c1', assetId: 'asset-jetty' }} />);
+    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const button = await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' });
+    fireEvent.error(button.querySelector('img')!);
+    expect(await within(cardEl).findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(cardEl.querySelector('img')).toBeNull();
+
+    let answer = () => {};
+    store.held = new Promise<void>((resolve) => (answer = resolve));
+    await user.click(within(cardEl).getByRole('button', { name: 'Try again' }));
+    expect(within(cardEl).queryByText('The picture couldn’t load.')).toBeNull();
+    expect(within(cardEl).getByRole('img', { name: 'The picture of 1. The Jetty, loading' })).toBeTruthy();
+    answer();
+    store.held = null;
+    const back = await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' });
+    fireEvent.error(back.querySelector('img')!);
+    expect(await within(cardEl).findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(within(cardEl).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   // Purpose: a player with a card for each of their groups sees whose this one is, over it and in its name.

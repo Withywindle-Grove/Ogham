@@ -137,7 +137,7 @@
 }
 
 .place-card__picture-row > .place-picture,
-.place-card__picture-row > .place-card__hint {
+.place-card__picture-row > .place-picture-wait {
   flex: 1;
   min-width: 0;
 }
@@ -162,6 +162,47 @@
   block-size: 160px;
   border-color: var(--rule);
   cursor: default;
+}
+
+/* The large variant's still block (the picture's pop-up, 52-2): the picture's two-to-three shape. */
+.place-picture--large.place-picture--loading {
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+}
+
+/* A picture that fails (TC8, page 52): the still block keeps its place, the line and Try again under it. */
+.place-picture-wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The line with Try again at its right, wrapping under it where the row is narrow (52-2, 52-3). */
+.place-picture-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The line wraps in its own space, so Try again keeps its place at the right (52-2 and 52-3 at 375 px). */
+.place-picture-failed:not(.place-picture-failed--stacked) > .warning-line {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.place-picture-failed > .button-secondary {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* On the GM's picture row, Try again under the line (52-1). */
+.place-picture-failed--stacked {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 /* The small variant (ppf-6 c, PL1b): a square at a players' card's head, the rule's icon button's size; the picture

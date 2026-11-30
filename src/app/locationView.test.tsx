@@ -6,7 +6,7 @@
 //   the GM adds a picture to the place from the device (hidden), shows it with its own eye (ruled B), and Undo takes
 //   it off again; a player's place line shows the picture only when the scene gives them one;
 //   a Move… that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -180,8 +180,66 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
     rerender(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [], pictureAssetId: 'asset-1' }} />);
     expect(screen.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
-    // No such file for this reader: it says so, and never shows another picture.
-    expect(await screen.findByText(/The picture couldn't be opened/)).toBeTruthy();
+    // No such file for this reader: it says so, and never shows another picture. (Changed by TC8, #270: the failed
+    // link says the failed file's line, with Try again; the old words are gone.)
+    expect(await screen.findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText(/couldn't be opened/)).toBeNull();
+    expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
+  });
+
+  // Purpose (52-1, TC8): the GM's picture row whose file fails keeps the still block in the thumbnail's place, and
+  // under "Picture." says "The picture couldn’t load." with Try again; the eye stays live; the row opens no pop-up
+  // while it fails; Try again brings the picture (and the row's tap) back; a second failure says so again.
+  it("the GM's picture row says a failed file with Try again; the eye stays live; the row opens nothing", async () => {
+    const { gm } = table();
+    const user = await openScene(gm);
+    await move(user, /Bog, 3/, null, 'Moss Landing');
+    await screen.findByRole('heading', { name: 'Moss Landing' });
+    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await toastUndo('Picture added (hidden): Moss Landing');
+    const row = (await screen.findByRole('button', { name: 'Picture: open it' })).closest('li') as HTMLElement;
+    fireEvent.error(row.querySelector('img')!);
+    expect(await within(row).findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(within(row).getByText('Picture.')).toBeTruthy();
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('.place-page__thumb .place-picture--loading')).not.toBeNull();
+    expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Try again', 'Show players the picture']);
+
+    // The eye stays live.
+    await user.click(within(row).getByRole('button', { name: 'Show players the picture' }));
+    await toastUndo('Shown to the party: the picture');
+    expect(screen.queryByRole('dialog', { name: 'Picture' })).toBeNull();
+
+    // Try again brings the picture and the row's tap back; a second failure says so again.
+    await user.click(within(row).getByRole('button', { name: 'Try again' }));
+    expect(await within(row).findByRole('button', { name: 'Picture: open it' })).toBeTruthy();
+    expect(within(row).queryByText('The picture couldn’t load.')).toBeNull();
+    fireEvent.error(row.querySelector('img')!);
+    expect(await within(row).findByText('The picture couldn’t load.')).toBeTruthy();
+  });
+
+  // Purpose (52-2, TC8): a picture that fails large in its pop-up keeps the still block, says the same line under it
+  // with Try again, and keeps the foot's Change and Take it off; Try again shows the picture again.
+  it("the picture's pop-up says a failed file under the still block and keeps its foot", async () => {
+    const { gm } = table();
+    const user = await openScene(gm);
+    await move(user, /Bog, 3/, null, 'Moss Landing');
+    await screen.findByRole('heading', { name: 'Moss Landing' });
+    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await toastUndo('Picture added (hidden): Moss Landing');
+    await user.click(await screen.findByRole('button', { name: 'Picture: open it' }));
+    const pop = await screen.findByRole('dialog', { name: 'Picture' });
+    fireEvent.error(pop.querySelector('img.place-picture__full')!);
+    const line = await within(pop).findByText('The picture couldn’t load.');
+    expect(pop.querySelector('img')).toBeNull();
+    const block = pop.querySelector('.place-picture--loading')!;
+    expect(block.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Change the picture' })).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Take the picture off' })).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(pop.querySelector('img.place-picture__full')).not.toBeNull());
+    expect(within(pop).queryByText('The picture couldn’t load.')).toBeNull();
   });
 });
 

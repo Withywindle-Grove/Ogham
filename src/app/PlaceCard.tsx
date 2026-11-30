@@ -40,7 +40,7 @@ import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { short, usePlaceActions } from './placeActions.ts';
 import { CallsLine } from './CallsToAdventure.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { assetPath, fileLinks } from '../core/files.ts';
+import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -67,7 +67,7 @@ import {
 } from '../modules/expedition/placePlay.ts';
 import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Chip, OpenCard, SourceLine, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { Chip, OpenCard, SourceLine, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -329,10 +329,65 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
   );
 }
 
+/** Where a place's picture is: its file in a campaign. */
+export type PictureSource = { db: Db; campaignId: string; assetId: string };
+
+/**
+ * A place's picture on its way (TC8, page 52): `link` is null while it is asked for, the link once given, or 'failed'
+ * when no link comes (a failed link) or the image itself fails (`broke`, its error). `retry` asks once more: the still
+ * block alone while it asks. No automatic retry. A null source asks for nothing (the picture is someone else's).
+ */
+export type PictureLoad = { link: string | null | 'failed'; retry: () => void; broke: () => void };
+
+export function usePlacePicture(source: PictureSource | null): PictureLoad {
+  const db = source?.db;
+  const path = source ? assetPath(source.campaignId, source.assetId) : null;
+  const [attempt, setAttempt] = useState(0);
+  // What came for this path and this try (anything for an earlier picture, or an earlier try, reads as still asking).
+  const ask = `${path ?? ''}#${attempt}`;
+  const [got, setGot] = useState<{ ask: string; link: string | 'failed' } | null>(null);
+  const link = path && got?.ask === ask ? got.link : null;
+  useEffect(() => {
+    if (!db || !path) return;
+    let current = true;
+    void fileLinks(db, [path]).then(
+      (links) => current && setGot({ ask, link: links.get(path) ?? 'failed' }),
+      () => current && setGot({ ask, link: 'failed' }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, path, ask]);
+  return {
+    link,
+    retry: () => {
+      // A link the file failed on is not asked for again from the cache.
+      if (path) forgetFileLinks(path);
+      setAttempt((n) => n + 1);
+    },
+    broke: () => setGot({ ask, link: 'failed' }),
+  };
+}
+
+/** The failed picture's line (TC8, page 52; l5-4): the warning line and Try again, a plain 44 px button. `stacked`
+ *  puts Try again under the line (the GM's picture row, 52-1); otherwise it stands at the line's right, wrapping. */
+export function PictureFailed({ onRetry, stacked = false }: { onRetry: () => void; stacked?: boolean }) {
+  return (
+    <div className={`place-picture-failed${stacked ? ' place-picture-failed--stacked' : ''}`} role="alert">
+      <WarningLine>The picture couldn’t load.</WarningLine>
+      <button type="button" className="button-secondary" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /**
  * A place's picture (M5b step 1 follow-up, build order 7): the picture across the card, its whole height kept in
- * bounds; a tap opens it full screen. Loading shows a quiet block; a picture the bucket won't give says so. The GM's
- * card and a player's PlaceLine both use it (a player's link exists only while the place is shown to their group).
+ * bounds; a tap opens it full screen. Loading shows a quiet block; a picture that fails (no link, or the image's own
+ * error) keeps the still block and says so with Try again (TC8, page 52). The GM's card and a player's PlaceLine both
+ * use it (a player's link exists only while the place is shown to their group). `load` is its parent's, where the
+ * parent draws the failed line itself (the GM's row: `bare`; the players' card: `small`, which leaves the square out).
  */
 export function PlacePicture({
   db,
@@ -342,6 +397,7 @@ export function PlacePicture({
   bare = false,
   large = false,
   small = false,
+  load = null,
 }: {
   db: Db;
   campaignId: string;
@@ -353,35 +409,44 @@ export function PlacePicture({
   large?: boolean;
   /** The **small** variant (ppf-6 c, PL1b): a square button the rule's icon button's size, at a card's head. */
   small?: boolean;
+  load?: PictureLoad | null;
 }) {
-  const path = assetPath(campaignId, assetId);
-  // The link for the picture asked for (a link for an earlier picture reads as still loading).
-  const [got, setGot] = useState<{ path: string; link: string | 'failed' } | null>(null);
-  const link = got?.path === path ? got.link : null;
+  const own = usePlacePicture(load ? null : { db, campaignId, assetId });
+  const { link, retry, broke } = load ?? own;
   const [full, setFull] = useState(false);
-  useEffect(() => {
-    let current = true;
-    void fileLinks(db, [path]).then(
-      (links) => current && setGot({ path, link: links.get(path) ?? 'failed' }),
-      () => current && setGot({ path, link: 'failed' }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [db, path]);
   const label = `The picture of ${name || 'this place'}`;
-  const size = small ? ' place-picture--small' : '';
-  if (link === 'failed') return <p className="place-card__hint">The picture couldn't be opened. Check your connection.</p>;
+  const size = small ? ' place-picture--small' : large ? ' place-picture--large' : '';
+  if (link === 'failed') {
+    // The still block keeps the picture's place; the players' card leaves its square out (52-3) and the GM's row draws
+    // the line under "Picture." (52-1).
+    if (small) return null;
+    const still = <span className={`place-picture place-picture--loading${size}`} aria-hidden="true" />;
+    if (bare) return still;
+    return (
+      <div className="place-picture-wait">
+        {still}
+        <PictureFailed onRetry={retry} />
+      </div>
+    );
+  }
   if (link === null) return <span className={`place-picture place-picture--loading${size}`} role="img" aria-label={`${label}, loading`} />;
-  if (bare || large) return <img className={large ? 'place-picture__full' : 'place-picture__img'} src={link} alt={large ? label : ''} />;
+  if (bare || large) return <img className={large ? 'place-picture__full' : 'place-picture__img'} src={link} alt={large ? label : ''} onError={broke} />;
   return (
     <>
       <button type="button" className={`place-picture${size}`} aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onClick={() => setFull(true)}>
-        <img className="place-picture__img" src={link} alt="" />
+        <img className="place-picture__img" src={link} alt="" onError={broke} />
       </button>
       {full && (
         <Dialog label={label} onClose={() => setFull(false)}>
-          <img className="place-picture__full" src={link} alt={label} />
+          <img
+            className="place-picture__full"
+            src={link}
+            alt={label}
+            onError={() => {
+              setFull(false);
+              broke();
+            }}
+          />
         </Dialog>
       )}
     </>
@@ -426,6 +491,8 @@ export function PictureSection({
   const [busy, setBusy] = useState(false);
   // The place page's picture opened large in the standing pop-up (TW13, ic-4).
   const [opened, setOpened] = useState(false);
+  // The row's thumbnail (52-1): while it fails, the row says so under "Picture." and opens no pop-up.
+  const thumb = usePlacePicture(page === 'row' && picture ? { db, campaignId: campaign.id, assetId: picture.assetId } : null);
 
   const undoNewest = async (type: string) => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
@@ -515,12 +582,24 @@ export function PictureSection({
     // stacked buttons, right-justified (ft-1, ic-1). Take it off happens at once, with Undo in the toast.
     return (
       <li className="place-page__piece place-page__piece--picture">
-        <button type="button" className="place-page__picture-open" aria-label="Picture: open it" onClick={() => setOpened(true)}>
-          <span className="place-page__thumb">
-            <PlacePicture bare db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
-          </span>
-          <span className="book-label">Picture.</span>
-        </button>
+        {thumb.link === 'failed' ? (
+          <div className="place-page__picture-open place-page__picture-open--failed">
+            <span className="place-page__thumb">
+              <PlacePicture bare load={thumb} db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
+            </span>
+            <span className="place-page__picture-words">
+              <span className="book-label">Picture.</span>
+              <PictureFailed stacked onRetry={thumb.retry} />
+            </span>
+          </div>
+        ) : (
+          <button type="button" className="place-page__picture-open" aria-label="Picture: open it" onClick={() => setOpened(true)}>
+            <span className="place-page__thumb">
+              <PlacePicture bare load={thumb} db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
+            </span>
+            <span className="book-label">Picture.</span>
+          </button>
+        )}
         <EyeButton shown={picture.shown} show="Show players the picture" hide="Hide the picture from players" onToggle={() => void toggle()} />
         {input}
         {opened && (
