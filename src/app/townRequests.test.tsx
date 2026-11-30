@@ -16,6 +16,9 @@ import { openDepart, startExpedition } from '../testing/depart.ts';
 import { PlayerViewContext } from './playerView.ts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../ui/icons.tsx';
+import { runCommand } from '../core/commands.ts';
+import { chooseStay } from '../modules/requests/townRequests.ts';
+import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -284,16 +287,18 @@ describe('town requests (M5b step 6e)', () => {
   });
 
   // Purpose: a lodging pick logs its cost, at once (no GM); the overnight card arrives once per morning with it.
+  // "Where you stay" is off the screen from town-rest K2 (l5b-4, finding 10), so the stay is chosen through its command,
+  // as the pop-up's Stay here sends it; the command and the morning card are as built.
   it('stays at the inn; next morning the overnight card says so, once', async () => {
-    const { gm, sam, campaign } = table();
+    const { gm, sam, campaign, wren } = table();
     await townReady(gm);
     // Night falls (22:30).
-    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 22 * 3600 + 1800;
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Where you stay' }));
-    await pick(player, 'Where you stay', 'The Lantern Rest');
-    await player.click(within(screen.getByRole('dialog', { name: 'Where you stay' })).getByRole('button', { name: 'Stay here' }));
-    await screen.findByText('Staying at The Lantern Rest, 2 sp a night');
+    const night = 22 * 3600 + 1800;
+    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = night;
+    await playerTown(sam);
+    const stay = { listed: true, key: 'lodging:the lantern rest', name: 'The Lantern Rest', rate: '2 sp a night', at: night, town: 'Quay Gate' };
+    const chosen = await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, chooseStay, { character: { id: wren, campaignId: campaign, ownerUserId: sam }, stay });
+    expect(chosen.ok).toBe(true);
     expect(events('town.stay')).toHaveLength(1);
     expect(events('town.stay')[0]!.after).toMatchObject({ cost_text: '2 sp a night', status: 'answered' });
     expect(world.tables.requests.filter((r) => r.status === 'waiting')).toEqual([]);
@@ -1092,7 +1097,9 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
   }
 
-  it('Ask for…, Sell… and Stay here open their pop-ups and write nothing', async () => {
+  // "Where you stay" is off the screen from town-rest K2 (l5b-4): its Stay here in the view is the layout check's
+  // (gm-view-scene, the pop-up open from the start) and townTiles.test.tsx's.
+  it('Ask for… and Sell… open their pop-ups and write nothing', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const user = await inView(sam);
@@ -1103,10 +1110,6 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await user.click(actions().getByRole('button', { name: 'Sell…' }));
     await readAndClose(user, 'Only Sam can send this request');
     expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull();
-    await user.click(actions().getByRole('button', { name: 'Where you stay' }));
-    await pick(user, 'Where you stay', 'The Lantern Rest');
-    await user.click(within(screen.getByRole('dialog', { name: 'Where you stay' })).getByRole('button', { name: 'Stay here' }));
-    await readAndClose(user, 'Only Sam can choose where Wren stays');
     expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
   });
 

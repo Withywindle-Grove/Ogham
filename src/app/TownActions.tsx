@@ -1,6 +1,7 @@
 // A player's town (M5b step 6e; docs/plans/m5b-6-settlements.md "Step 6e"; ruled 2026-10-30, ST5–ST9; dt-11 and
 // st-3; 06 "Town on Scene" and Components "Buy request", "Sale offer", "Lodging picker", "Town activities",
-// "Overnight summary"). Under the places in town the GM shows (TownLine), for the player's own character:
+// "Overnight summary", "Town tile"). Under the places in town the GM shows (TownLine), for the player's own character,
+// as tiles (town-rest K2, l5b-4, 54-7):
 //   Ask for… (ST5): a shop the GM shows (the setting's, or a pack's by its map number: town-rest piece C), then an
 //   item from the town's list (the setting's items for sale) or
 //   Something not listed…; it goes through the at-once answer (town.askFor, TC12; tn-7, tn-8; TC13 piece A): where the
@@ -9,7 +10,8 @@
 //   Sell… (ST6): an item from the character's pack (how many, for a stack), and the buyer (a shop the GM shows that
 //   buys, or someone by name); the GM makes an offer.
 //   Where you stay (ST7, dt-11): the lodgings the GM shows, open, with their rates (picked at once, Undo on the
-//   toast), or Somewhere else… (waits for the GM's yes).
+//   toast), or Somewhere else… (waits for the GM's yes). Off the screen from town-rest K2 (l5b-4, finding 10) until
+//   lodging is drawn: no door and no stay line; the pop-up and the command are kept (`stayOpen`).
 //   Things to do (ST8): the town mode's activities and the setting's town services, each rule behind ›, and
 //   Something else…; each goes to the GM, who narrates.
 //   The overnight card (ST9): each morning in town, last night's lodging and its cost, and the statuses that changed
@@ -29,6 +31,7 @@ import { loadRequests, sendRequest, withdrawRequest, type Request } from '../mod
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HowMany, OptionRow } from '../ui/parts.tsx';
+import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forSale, priceText } from './AddItem.tsx';
 import type { CampaignSetting } from './campaignSetting.ts';
@@ -54,6 +57,11 @@ export interface TownActionsProps {
   /** The campaign clock now, and its units (the overnight card's morning). */
   now: number;
   units: TimeUnits | null;
+  /**
+   * The lodging pop-up open from the start. Off the screen until lodging is drawn (l5b-4, finding 10), so nothing in
+   * the app sets it; the GM's-view specimen (`?as=gm&viewPopUps=stay`) does, to keep the pop-up drawn and checked.
+   */
+  stayOpen?: boolean;
 }
 
 type Open = 'ask' | 'sell' | 'stay' | 'todo' | null;
@@ -98,7 +106,7 @@ export function TownActions(props: TownActionsProps) {
   const { db, user, campaign, town, rules, character } = props;
   const show = useToast();
   const logVersion = useLogVersion();
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(props.stayOpen ? 'stay' : null);
   const [requests, setRequests] = useState<Request[]>([]);
   const [version, setVersion] = useState(0);
   // In the GM's view as the player, sending a request and choosing a lodging are the player's: a pop-up says so (pg32-6).
@@ -182,22 +190,12 @@ export function TownActions(props: TownActionsProps) {
   return (
     <section className="town-actions" aria-label={`In ${town.name}: ${character.name}`}>
       <Overnight {...props} requests={requests} />
-      <p className="place-card__hint">{stay ? `${character.name} stays at ${stay.name}${stay.rate ? `, ${stay.rate}` : ''}` : `${character.name} has nowhere to stay yet`}</p>
-      <div className="town-actions__buttons">
-        {shops.length > 0 && (
-          <button type="button" className="button-secondary" onClick={() => playerOnly.blocked('sendRequest') || setOpen('ask')}>
-            Ask for…
-          </button>
-        )}
-        <button type="button" className="button-secondary" onClick={() => playerOnly.blocked('sendRequest') || setOpen('sell')}>
-          Sell…
-        </button>
-        <button type="button" className="button-secondary" onClick={() => setOpen('stay')}>
-          Where you stay
-        </button>
-        <button type="button" className="button-secondary" onClick={() => setOpen('todo')}>
-          Things to do
-        </button>
+      {/* "In town" as three tiles (l5b-4, 54-7). "Where you stay" and the stay line are off the screen until lodging is
+          drawn (finding 10): its pop-up and the command stay as built, opened only by `stayOpen`. */}
+      <div className="town-actions__tiles">
+        {shops.length > 0 && <TownTile icon="sack" name="Ask for…" line="Buy something" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('ask')} />}
+        <TownTile icon="sack" name="Sell…" line="An item, to a buyer" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('sell')} />
+        <TownTile icon="star" name="Things to do" line={todo.length > 0 ? `${todo.length} here` : ''} onOpen={() => setOpen('todo')} />
       </div>
       {open === 'ask' && <AskFor shops={shops} setting={props.setting} onAsk={askForThing} onClose={() => setOpen(null)} />}
       {open === 'sell' && <SellItem db={db} campaignId={campaign.id} characterId={character.id} buyers={buyers} onSend={send} onClose={() => setOpen(null)} />}
@@ -214,6 +212,28 @@ export function TownActions(props: TownActionsProps) {
       {playerOnly.sheet}
       {open === 'todo' && <ThingsToDo todo={todo} onSend={(t, text) => send('askGm', text, { townActivity: t?.id ?? null, name: t?.name ?? '', rule: t?.rule ?? '' }, t?.cost ?? '')} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+/**
+ * A town tile (06 "Town tile"; l5b-4, l5b-5a, 54-7): the mark, the name and one quiet line under it; the whole tile is
+ * the target and opens its pop-up. Its name is the button's name and its line describes it, so "Ask for…" reads as
+ * itself. No line at all when there is none ("Things to do" with nothing listed).
+ */
+export function TownTile({ icon, name, line, onOpen }: { icon: IconName; name: string; line: string; onOpen: () => void }) {
+  const id = useId();
+  return (
+    <button type="button" className="button-secondary town-tile" aria-labelledby={`${id}name`} aria-describedby={line ? `${id}line` : undefined} onClick={onOpen}>
+      <Icon name={icon} size={24} />
+      <span className="town-tile__words">
+        <span id={`${id}name`}>{name}</span>
+        {line && (
+          <span id={`${id}line`} className="town-tile__line">
+            {line}
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 

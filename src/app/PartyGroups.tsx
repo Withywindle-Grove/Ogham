@@ -529,8 +529,8 @@ export function PartyGroups({
   // place the party is at at the left, what there is to read at the right, the marching order last. Structure only:
   // what stands in it is today's parts, until their own rows (P2, P4, P8) are built. Before anything of a group's
   // place is shown (mc-50, PL2) the left card says so and the right column keeps its place, empty.
-  // A town too (loop 5b piece K1, TC14): the town's card holds "Places you know"; the town's buttons stand under the
-  // card as built until K2 (#279) makes them tiles.
+  // A town too (loop 5b piece K1, TC14): the town's card holds "Places you know"; "In town" stands under it as three
+  // tiles (K2, l5b-4).
   const playersPage = showsPlayersPage({ gm, expedition: expedition !== null, day: travel !== null });
   // A player whose characters are in more than one group has a card for each: each says whose it is. With one card
   // nothing is added (PL6 draws a split player's own group without its name).
@@ -571,24 +571,25 @@ export function PartyGroups({
               </Fragment>
             );
           })}
-          {/* The town's buttons as built (Ask for…, Sell…, Things to do, Where you stay), under the town's card: a stand-in
-              until K2 (#279) makes them tiles and "Where you stay" leaves. */}
+          {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
             actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
-              <TownActions
-                key={`town-${n}`}
-                db={db}
-                user={user}
-                campaign={campaign}
-                town={towns.get(n)!}
-                rules={townRules}
-                setting={setting}
-                character={{ id: actor.id, name: actor.name }}
-                activities={townActivities}
-                stepWords={stepWords}
-                now={now}
-                units={units}
-              />
+              <PlayersSceneCard key={`town-${n}`} group={cardGroup(n)}>
+                <h3 className="players-page__heading">In town</h3>
+                <TownActions
+                  db={db}
+                  user={user}
+                  campaign={campaign}
+                  town={towns.get(n)!}
+                  rules={townRules}
+                  setting={setting}
+                  character={{ id: actor.id, name: actor.name }}
+                  activities={townActivities}
+                  stepWords={stepWords}
+                  now={now}
+                  units={units}
+                />
+              </PlayersSceneCard>
             ) : null,
           )}
           {/* Activities (P6; mc-45a; 01-08) under the place's card, once only: they are the setting's, not a group's.

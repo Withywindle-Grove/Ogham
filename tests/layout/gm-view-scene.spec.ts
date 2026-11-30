@@ -12,7 +12,8 @@
 //   3. A secret activity's sheet in the view (layout.html?as=gm&viewPopUps=activity): its "Who acts?" chips are the
 //      player's (Sam's two, never the GM's own Ash) and lay out cleanly, and Ask the GM opens "Only Sam can send this request" in its own form over the sheet (a pop-up opened
 //      from inside a sheet keeps its own form: CLAUDE.md), whole on screen.
-//   4. A town's Where you stay in the view (layout.html?as=gm&viewPopUps=stay): Stay here opens "Only Sam can choose
+//   4. A town's Where you stay in the view (layout.html?as=gm&viewPopUps=stay; the pop-up open from the start, its door
+//      off the screen from town-rest K2): Stay here opens "Only Sam can choose
 //      where … stays" in its own form over the stay sheet, whole on screen.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -111,8 +112,8 @@ for (const size of [
     });
 
     test(`Stay here in the view (${size.name}, ${scheme})`, async ({ page }) => {
+      // Off the town's screen from K2 (l5b-4): the specimen opens the pop-up itself.
       await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm&viewPopUps=stay');
-      await page.getByRole('button', { name: 'Where you stay' }).click();
       const sheet = page.getByRole('dialog', { name: 'Where you stay' });
       await sheet.getByRole('radio', { name: /The Lantern Rest/ }).click();
       await sheet.getByRole('button', { name: 'Stay here' }).click();

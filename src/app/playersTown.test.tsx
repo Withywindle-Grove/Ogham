@@ -13,7 +13,9 @@
 //   * a piece shown arrives and one hidden goes, without a reload; with all hidden, "Nothing of it is shown to you now.";
 //   * a failed read says "Couldn't load the places you know." with Try again, keeping what was there; a failed sheet
 //     says "Couldn't open what you know of this place." with Try again and stays open;
-//   * nothing of the town is kept once the group leaves it.
+//   * nothing of the town is kept once the group leaves it;
+//   * "In town" under the town's card is three tiles (K2, #279; l5b-4, 54-7), with no Ask for… before a shop is shown,
+//     and no "Where you stay" or stay line.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -170,16 +172,32 @@ describe("the players' town: Places you know (K1)", () => {
     expect(container.textContent).not.toContain('Wardens’ Hall');
   });
 
-  // Purpose (K2 owns the tiles): once a shop is shown, the town's buttons as built stand under the town's card on the
-  // players' page, so nothing a player could do in town is lost before K2.
-  it("keeps the town's buttons under the card once a shop is shown", async () => {
+  // Purpose (K2, l5b-4; 54-1, 54-7): once a shop is shown, "In town" stands under the town's card on the players' page
+  // as three tiles, Ask for… first, with no "Where you stay" and no stay line; with nothing listed to do, "Things to
+  // do" has no line.
+  it('draws "In town" under the card as three tiles once a shop is shown, with no Where you stay', async () => {
     const t = await table();
     t.list({ 'place:chapel': { name: 'The Lantern Chapel', kind: 'shop' } });
     const { container } = open(t);
     const buttons = await screen.findByRole('region', { name: /^In Reedmouth/ });
-    expect(within(buttons).getByRole('button', { name: /Ask for/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'In town' })).toBeTruthy();
+    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Ask for…', 'Sell…', 'Things to do']);
+    expect(within(buttons).getByRole('button', { name: 'Ask for…' }).textContent).toBe('Ask for…Buy something');
+    expect(within(buttons).getByRole('button', { name: 'Things to do' }).textContent).toBe('Things to do');
+    expect(screen.queryByRole('button', { name: /Where you stay/ })).toBeNull();
+    expect(container.textContent).not.toMatch(/stays at|nowhere to stay/);
     expect(container.querySelector('.players-page')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
+  });
+
+  // Purpose (54-7 C): with a place shown that is not a shop, no "Ask for…" tile: Sell… and Things to do alone.
+  it('has no Ask for… tile with no shop shown', async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel', kind: 'other' } });
+    open(t);
+    const buttons = await screen.findByRole('region', { name: /^In Reedmouth/ });
+    expect(within(buttons).queryByRole('button', { name: 'Ask for…' })).toBeNull();
+    expect(within(buttons).getAllByRole('button')).toHaveLength(2);
   });
 
   // Purpose (54-5 C, story 89): while the list is read, still bars stand under the heading.
