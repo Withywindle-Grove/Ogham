@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (loop 5b, the town, the rest: sitting B of its spec; before 5 December)
-absorbed-into: docs/specs/town-rest.md (status, User Story 13, Implementation Decisions: the pieces' table, Tickets, the cut order, Piece E, Piece K; Testing Decisions, seam 1; Further Notes), docs/09-decisions-log.md (2026-11-30); 05 and 06 at the build
+absorbed-into: docs/specs/town-rest.md (status, User Story 13, Implementation Decisions: the pieces' table, Tickets, the cut order, Piece E, Piece K; Testing Decisions, seam 1; Further Notes), docs/09-decisions-log.md (2026-11-30); 05 and 06 at the build; built in PR #281 (town-rest, merged 49cecec, 2026-11-30), docs caught up in `docs-loop5b-catchup`
 supersedes: l5b-2's words on the watch alone ("in Knowledge only, as built"; `loop5b-town-a-2026-11-29.md`, not rewritten), by trb-1; nothing else. trb-1 to trb-3 settle the three ⚑ left open in `docs/specs/town-rest.md` (Further Notes, B1 to B3); sitting A's rulings (l5b-1 to l5b-7, l5b-5a) stand
 ---
 

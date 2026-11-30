@@ -1,5 +1,5 @@
 ---
-status: ruled at sitting B; tickets #267–#279 and #283 (sub-issues of #266). The four test seams approved by Francis, 2026-11-29 ("Yes")
+status: merged to `main` at 49cecec on 2026-11-30 (PR #281). Ruled at sitting B; tickets #267–#279 and #283 (sub-issues of #266). The four test seams approved by Francis, 2026-11-29 ("Yes")
 loop: 5b
 rulings: docs/design/rulings/loop5-town-2026-11-28.md (l5-1 to l5-5; its "To check"); docs/design/rulings/loop5b-town-a-2026-11-29.md (l5b-1 to l5b-7, l5b-5a; its "Technical, for the spec"); docs/design/rulings/town-shop-numbers-2026-11-29.md (tsn-1 to tsn-6); docs/design/rulings/town-ask-buy-c-2026-11-29.md (tac-6, tac-9, tac-12); docs/design/rulings/town-rest-b-2026-11-30.md (trb-1 to trb-3, sitting B). The rows' own rulings stand as written: ap-8, ap-12, ap-13, ap-15, tn-2, tn-3, tn-5, tn-6, tr-1 (the town's, 2026-11-14, not the toast's), ge-1, pn-1, np-1, fr-1, fr-2, w12-1, w12-2 (2026-11-14); ap-21, ap-22, hx-2, sh-1 (2026-11-15); p2p-3, p2p-8 to p2p-15 (2026-11-18); the eight answers of 2026-11-25 on docs/plans/dec-16-town-carry.md (its ⚑ 1 to 8); the twelve answers of 2026-11-25 on docs/plans/dec-15-save-bonus.md (10 and 12 are used here); l4-2, sf-10, sf-11, sf-13 (loop 4, as built); G-70 (2026-11-02). Piece N: docs/design/rulings/loop5b-wide-book-popup-2026-11-30.md (wbp-1 to wbp-3). Piece I: docs/design/rulings/town-rest-i-2026-11-30.md (tri-1 to tri-4). Piece K1: docs/design/rulings/town-rest-k1-2026-11-30.md (trk-1)
 intents: docs/intents/2026-11-29-town-shop-numbers.md (the map numbers). The town's rows have none: they come from page 19's rulings of 2026-11-14 and the plan below. The save's own line is Francis's test of 29 November (docs/design/rulings/player-feedback-2026-11-29.md, "A save's own description")
@@ -64,7 +64,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 4. As the GM, I want "Overview" on the card, saying Safe or Hostile and the cost of living, so that I see what Knowledge does not say (l5b-2).
 5. As the GM, I want the town's facts and "About the town" in Knowledge, as built, with an eye a section, so that the card stays short and I can share a section (l5b-2, sf-13).
 6. As the GM, I want the town's Tables on the page, each row with the table's icon and its name in regular weight, opening the table for reading, so that I roll from the book's own tables.
-7. As the GM, I want a fact that names an entry to draw its link, so that I open the thing it names.
+7. As the GM, I want a fact that names an entry to draw its link, so that I open the thing it names. **Cut from loop 5b** (sc5b-1; Piece E).
 8. As the GM between expeditions, I want Move on and an eye to open a pop-up that says why nothing happens, and to write nothing, so that I am never left with a dead button.
 9. As the GM, I want one accent on the screen ("Depart" in a town; Move on plain), so that the next step is clear.
 10. As the GM, I want a town with no facts, no About and no tables to show nothing empty, so that a hamlet's page is short.
@@ -275,6 +275,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 **Piece D: the pack checker and the importer's warning (tsn-5, l5b-7)**
 - `npm run pack:check`, three checks. **An error**, failing the check: a shop's `locationId` names no location of its pack. **A note:** a shop's place has no `key` while another place under the same town has one. **A note:** two places under the same town share one `key`. A note never changes the exit code.
 - Each message names the shop or the places by id, so the writer finds them.
+- A shop with no `locationId` at all is the same error (sc5b-4 b): `scripts/pack-town.mjs:142-143`, `if (!place) errors.push(`shops: "${label(shop)}" names no place (locationId), so the app can't find the shop. …`)`.
 - The importer's warning for a `gmOnly` entry of the form `"fields.<label>"` changes its words, and `pack:check` prints it: `items: "Grumbling blade" hides "fields.Curse". Hiding one field isn't built yet: on a plain item nothing is hidden. Hide the whole block: "fields".` The warning for any other unknown name keeps its words.
 - 07 (§6, shops) loses "`pack:check` (not built yet)". 07's `gmOnly` line is already written (l5b-7).
 - The warning's words may wait with G-70's build if this ticket runs short; the three checks may not.
@@ -286,8 +287,9 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - **In Knowledge only, as built** (l5b-2): the town's facts and "About the town", a section's eye on its heading (sf-13). The card does not repeat them. The rest of TW1 after 5 December.
 - **Tables** are the place page's own Tables card, as built for every place. A row carries the table's icon and its name in regular weight (the audit); the builder confirms the built row already does and adds a test in a town.
 - **The watch's box on the card** (trb-1), where TW1 draws it: the card's last part. The box is the built one, reused from the old town card, never redrawn; no new frame. It is the GM's only: a player is sent none of it (story 12). A town with no watch draws no box. This replaces l5b-2's "in Knowledge only" for the watch alone: the built Knowledge sheet does not hold it.
-- A fact that names an entry draws its link, where the facts are drawn (the audit). A link to a person is plain words until a person's sheet exists.
+- **Cut from loop 5b (sc5b-1):** a fact that names an entry draws no link yet. It needs a new part (a link inside prose, under 44 px) and a drawing; it goes to the next design loop with the pop-up widths (`plans/app-sweep.md`, S-24). User story 7 waits with it.
 - Between expeditions Move on and an eye stay tappable; each opens its pop-up and writes nothing.
+- A refresh that fails keeps the page and says so in the players' built row (PL9), `RefreshFailedRow`: `src/app/PartyGroups.tsx:652`, `{gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} … />}` (sc5b-4 f).
 - One accent: in a town "Depart" carries it, as built in the band; Move on is plain.
 - States: loading (still bars); a failed read keeps what it had, with Try again; a town with no facts, no About, no tables shows nothing empty; a long town name; 375 px; light and dark; Larger text.
 - 06's rows "GM's place page" and "Town screen" are brought up in the same pull request.
@@ -300,6 +302,8 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - Eight rows, then "Show all N"; three on a phone. A find field once a town has more than twenty places.
 - "Still shown from before" (TW1d): entries still shown that are not in the town's own list, as ordinary rows with their eyes, no number, under the shared small-capitals label; the heading only while one is shown.
 - Things to do: the setting's town activities as rows; an entry's note folds under it.
+- Between expeditions a place's eye and Hide all still work, as in Downtime shopping (sc5b-4 c); only a piece shown on the town's own visit needs an expedition under way (`src/app/GmTownParts.tsx:144-146`: `const withTown = on && underWay && visit !== null && !townShown;`).
+- On a town's page with "Places in town" the right column's Locations card is hidden, as TW1 draws none (sc5b-2). **Not built:** ticket #287; the card still draws at `src/app/GmPlacePage.tsx:514`.
 - States: none, one, eight, nine, forty places; a very long name; a place inside a place; a closed place; a failed read with Try again; 375 px; dark.
 - 06's row "Town place row" is brought up in the same pull request.
 
@@ -308,6 +312,8 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - The book's heading, once: the town's name over it, the place's numbered name and its kind.
 - Two columns from 960 px when there is a picture or people; else one. Left: the picture, then piece H's box. Right: the description and each part, parted by the dotted rule; a shop's stock (piece J); "Open today" as the switch (`town.openPlace`, at once, Undo); "Inside" for a place one level in, opening the same sheet with the way back to its parent.
 - A setting's service or lodging opens the same sheet with what it does and its note, as its pop-up says today.
+- The heading carries a kind word only for a setting's shop or lodging; a pack's place has none until packs carry one (sc5b-4 h): `src/app/TownPlaceSheet.tsx:97-100`, `place.place.group === 'shop' ? 'Shop' : place.place.group === 'lodging' ? 'Lodging' : ''`.
+- On a place's sheet the GM-only line comes first; a place inside a place has no eyes and no Open today (sc5b-4 e): `src/app/TownPlaceSheet.tsx:15-17`, header comment "the pack's one line … stands first with the crossed eye … A place inside a place has no eyes".
 - Closed by ✕, Escape and a tap outside; focus goes back to the row that opened it (a test; the shared Dialog does it). At 375 px: open a place, Escape, open another, Escape, open a third; each opens (the audit's finding 4: tried by hand first, fixed if real).
 - Three tokens join 06's Design tokens, measured here and not copied from the stack: `--rail-edge`, `--sheet-side-column`, and `--card-widest` unless a token already says 1,120 px.
 - States: no description; no parts; twenty parts; a long title; a place inside a place; a failed read of the words (it says so; the sheet stays open); 375 px; an upright tablet (one column); dark; Larger text.
@@ -317,6 +323,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - The pack's own order: the importer keeps each person's position in the pack's list, and the sheet lists a place's people in it. No pack field and no migration; a pack imported before this keeps the order by name until its next import (07, already written).
 - No "Carries" line and no send until a person's sheet exists (TC15, after 5 December).
 - No eye on the keeper's lines (TC6, after 5 December): the GM reads them aloud.
+- The box keeps the watch's look (ap-22: its edge and surface), not TW2's full border (sc5b-4 g): `src/app/KeeperBox.css:1`, "the watch's box (`.place-facts__watch`, its edge and surface) holding a person".
 - A failed read of the people says so; the rest of the sheet opens.
 - 06 gains the row "Keeper's box".
 - Cut: the sheet opens with no people's box, and nothing else changes.
@@ -337,6 +344,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - In a shop's sheet, the book's table, the shared part 06 lists: the title bar with the goods list's name; heads Item, Price, Availability, Stocked?; striped rows 52 px high.
 - Item: the thing's name, a link to its entry. Availability: the die's glyph and "x-in-y", or "Always", or an empty cell; never rarity, size or a note (tn-5, tn-6). Stocked?: the built `StockToggle`, never a copy.
 - A flip is `stock.set` for the campaign's day as the clock counts it, at once, with Undo. It is the record the ask card flips (loop 5a).
+- A long shop is more than 12 things (`src/modules/requests/stockTable.ts:79`, `SHORT_SHOP = 12`, `:93`, `rows.length > SHORT_SHOP`); a fold holds three or more (`:100-101`, `always.length >= FOLD_AT_LEAST`); an opened fold repeats the table's heads (`src/app/StockTable.tsx:203-205`, a `BookTable` with its own `head`) (sc5b-4 d).
 - Form (B): the table holds the things to decide today; "Always to be had" and "Not sold in <size>" are two folded rows under it, still the GM's to flip. A short shop's table carries every thing.
 - A find field; "Reset" (`stock.reset`): every thing with a chance back on "?", one log line, one Undo.
 - A pack's shop lists its own stock lines, its own availability and price winning (sh-2); a setting's shop lists the setting's things for sale.
@@ -356,7 +364,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - A tap opens the place in piece G's wide sheet, read through the built players' read of a town's shown parts: the town's name over the heading; the heading as the GM's; "Closed today." under it for a closed place (finding 1); left the picture where shown; right the description and each shown part, in the book's format; one column at the reading width with no picture. No keeper's box (l5-3). A part not shown leaves no gap.
 - The sheet's states, in the built words: "Opening…"; "Nothing of it is shown to you now." when everything is hidden again; a failed read says "Couldn't open what you know of this place." with Try again and stays open, in place of the built "Close this and try again."; a picture only; a long name wraps.
 - A piece shown arrives without a reload; one hidden goes. Nothing of a place is kept once the group leaves the town.
-- **"In town"** is three tiles (l5b-4, 54-7): "Ask for…" ("Buy something"), "Sell…" ("An item, to a buyer"), "Things to do" ("N here": the things its pop-up lists; no line when there are none). Two across; one a row at 375 px (l5b-5a). "Ask for…" shows only once a shop is shown, as today. Each tile opens the pop-up its button opens today; no pop-up changes.
+- **"In town"** is three tiles (l5b-4, 54-7): "Ask for…" ("Buy something"), "Sell…" ("An item, to a buyer"), "Things to do" ("N here": the things its pop-up lists; no line when there are none). Two across; one a row at 375 px (l5b-5a), and on an upright tablet (820 px) too (sc5b-4 i): the pair needs a 340 px container, `src/app/TownScreen.css:113`, `@container town-actions (min-width: 340px)`. "Ask for…" shows only once a shop is shown, as today. Each tile opens the pop-up its button opens today; no pop-up changes.
 - "Where you stay", its pop-up's door and the stay line leave the screen. The command that picks a lodging and the stays already stored are untouched; the morning card stays as built.
 - The tile is a new row in 06's inventory, "Town tile": the mark, the name, one quiet line; built once.
 - The marching order is as built. The town's map for players is TC19, after 5 December: the right column may hold the marching order alone.
@@ -378,6 +386,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - While the ⓘ is there, the general rule is on no save's sheet. The sheet's other lines stay as built.
 - No roll line for saves: no ⓘ, and the rule stays on each sheet, as today. A roll line and no general rule: no ⓘ (ruling 10).
 - The pop-up reads the pack's `saveRule` itself, never "the first of the sheet's lines".
+- The general rule shown in blocks (`saveRule` as pf-18 blocks) waits for after 5 December (sc5b-3; `10`, Later).
 - At 1,024 px the roll line with its ⓘ takes its own row under "Saves". The Scores and Skills headings are unchanged.
 - The full sheet's page and the GM's view of it use the same piece and follow (ruling 12).
 - 05's save lines and 06's rows Save row, Roll row and Breakdown sheet say which part is built.
@@ -444,6 +453,15 @@ The four seams Francis approved (29 Nov, "Yes"). All four exist already; none is
 | B1 | E | The watch's box. l5b-2 keeps it "in Knowledge only, as built", but the built Knowledge sheet does not hold the watch: today only the old town card draws it | On the GM's card, where TW1 draws it; the built box reused. No new frame | trb-1 |
 | B2 | K | A setting's shop or lodging in "Places you know". It has no number and no parts to show, and page 54 draws only a pack's places | A plain row: its name and its kind, no chevron, no tap, as the built line | trb-2 |
 | B3 | E, F, G | The cut rank of TC1, TC2 and TC3. l5b-1 names none. TC5 and TC10, never cut, cannot be built without them, and TC14 needs all five | Never cut, as TC5 and TC10 | trb-3 |
+
+**Ruled at sitting C** (Francis, 2026-11-30). Each line is in its piece above; the words are in 09.
+
+| Id | Piece | Ruling |
+|---|---|---|
+| sc5b-1 | E | A fact that names an entry draws no link yet: cut; next design loop |
+| sc5b-2 | F | Locations card hidden on a town's page with "Places in town"; ticket #287, not built |
+| sc5b-3 | M | A save's general rule in blocks (`saveRule` as pf-18 blocks) after 5 December; `10` |
+| sc5b-4 | C, D, E, F, G, H, J, K | The driver's settlements inside approved mockups, kept: (a) the builders' words where no frame gave any, (b) to (i) as in the pieces; (j) the database test at a pack shop is ticket #288 |
 
 **Chosen where the rulings are silent** (each counts as ruled unless Francis objects at sitting B or C).
 - Between expeditions and in Downtime a player keeps today's one column: no frame draws the players' page there. Its "In town" is the same part, so it shows the tiles too.
