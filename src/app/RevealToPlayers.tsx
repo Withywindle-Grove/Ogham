@@ -2,7 +2,7 @@
 // encounter's card opens the words the players will see, in a box the GM may change or cut; one quiet line says what
 // goes; "Show players" is the pop-up's one accent. Nothing is sent until it is tapped, and then only the words in the
 // box (A1's check.showWords keeps them and nothing of the check). With nothing written it stays a button and says why
-// (EN6 E). A sheet from the foot on a phone, centred on a tablet (sf-28), as the roll's pop-up is.
+// (EN6 E). A sheet from the foot on a phone; on a tablet Wide, 720 px, centred (pw-1, loop 6).
 import { useId, useState } from 'react';
 import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -36,7 +36,7 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
   return (
     <SheetScope.Provider value>
       <CentredPopUpScope.Provider value>
-        <Dialog label="Reveal to players" over="An encounter" onClose={onClose}>
+        <Dialog label="Reveal to players" over="An encounter" wide onClose={onClose}>
           <div className="reveal-words">
             <label className="reveal-words__label" htmlFor={id}>
               What players will see

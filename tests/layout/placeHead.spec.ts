@@ -257,7 +257,8 @@ for (const size of [
 // (`?placePage=spot&session=running&kinds=p2p`: the island a Region, the harbour an Area, its spots Locations, one of
 // them named at length). Purpose, in plain words: the Region in the trail is plain words; a tap on the Area opens the
 // Locations panel, the Area's row first, then the party's own row (marked, washed, no tap), then each Location; every
-// row that opens is at least 44 px; the long name wraps and its line stays on one line, cut; a Location opened from it
+// row that opens is at least 44 px; the long line stays on one line, set to cut with "…" (on a phone the long name
+// wraps and the line is cut; on a tablet the centred, fitted panel may hold both whole, pw-1); a Location opened from it
 // is read ahead, the line at the very top of the card ("Reading ahead. The party is at 1. The jetty."), "Back to the
 // party" at its right on a tablet and in the fixed bar on a phone (at Move on's height), no Move on anywhere; a tap on an
 // eye opens the pop-up that says the party isn't here; nothing scrolls sideways, and axe finds no serious problem.
@@ -293,8 +294,18 @@ for (const size of [
       if (!title || !sub) throw new Error('not drawn');
       const lineHeight = await long.locator('.list-row__sub').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || el.getBoundingClientRect().height);
       expect(Math.round(sub.height)).toBeLessThanOrEqual(Math.ceil(lineHeight) + 1);
-      expect(await long.locator('.list-row__sub').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-      expect(title.height).toBeGreaterThan(sub.height * 1.5);
+      // The line is set to cut with "…" at any width (pw-1: on a tablet the panel is centred and fitted, up to 720 px,
+      // so this name and line may now fit whole).
+      const cut = await long.locator('.list-row__sub').evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { overflow: style.textOverflow, wrap: style.whiteSpace, hidden: style.overflowX, over: el.scrollWidth > el.clientWidth };
+      });
+      expect(cut).toMatchObject({ overflow: 'ellipsis', wrap: 'nowrap', hidden: 'hidden' });
+      // On a phone the long name wraps (two lines or more) and its line is too long, so it is cut.
+      if (size.name === 'phone') {
+        expect(cut.over).toBe(true);
+        expect(title.height).toBeGreaterThan(sub.height * 1.5);
+      }
       for (const box of await panel.locator('.list-row__body').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(Math.round(box)).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

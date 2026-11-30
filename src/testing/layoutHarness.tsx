@@ -221,6 +221,20 @@ if (new URLSearchParams(window.location.search).get('clash') === '1') {
     data: { id: 'fen-ac', name: 'Armour class', ruleKey: 'ac-style', default: 'up', changeLater: 'never', choices: [{ id: 'up', name: 'Upwards' }, { id: 'down', name: 'Downwards' }] },
   });
 }
+// A rule whose ⓘ holds long text (loop 6, pw-2; page 55, 55-1 B), only with ?longRule=1: Armour class's description and
+// each choice's notes run to several lines, so its pop-up fits out to 720 px on a tablet.
+if (new URLSearchParams(window.location.search).get('longRule') === '1') {
+  const ac = world.tables.library_entries.find((e) => e.id === 'entry-ac-style')!;
+  const data = ac.data as Record<string, unknown>;
+  ac.data = {
+    ...data,
+    notes: 'Whether a better armour class is a higher number or a lower one, which changes how every stat block, every piece of armour and every shield in the campaign reads its number.',
+    choices: [
+      { id: 'asc', name: 'Ascending', notes: 'Higher is better: an unarmoured Lantern Warden starts low and each piece of armour and each shield adds to the number.' },
+      { id: 'desc', name: 'Descending', notes: 'Lower is better: an unarmoured Lantern Warden starts high and each piece of armour and each shield takes from the number.' },
+    ],
+  };
+}
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {
@@ -1549,8 +1563,12 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
   const registry = createAppRegistry();
   const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
   world.signInAs(gm);
-  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
-  await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+  // With ?gmTown=under the party is already in the town (a settlement, so its place card has the calls' line: loop 6,
+  // the hook's edit box); otherwise at Saltreach.
+  if (gmTownFlag !== 'under') {
+    await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+  }
   await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-eel-weirs', hookId: 'quay-notice', actorId: null, body: 'Nailed to the quay post: the reeve wants the drowned ferry’s ledger back before the spring tide.', pays: '40 crowns for the ledger' });
   await runCommand(registry, world.db, asGm, giveRumour, { campaignId: campaign, packId: 'pack-eel-weirs', tableId: 'weirs-rumours', min: 1, max: 1, actorId: null });
   if (callsFlag === 'many') await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-lantern-barrow', hookId: 'barrow-bell', actorId: null, body: 'A bell rings under the hill at dusk.', pays: '' });

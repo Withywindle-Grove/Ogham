@@ -592,13 +592,13 @@ export function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Frame 4: the words and what it pays, as plain fields starting from the book's; this send only. */
+/** Frame 4: the words and what it pays, as plain fields starting from the book's; this send only. Wide (pw-1, 55-3 D). */
 function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook; words: Words; onUse: (next: Words) => void; onCancel: () => void; onClose: () => void }) {
   const [body, setBody] = useState(words.body);
   const [pays, setPays] = useState(words.pays);
   const show = useToast();
   return (
-    <Dialog label="Edit before sending" onClose={onClose}>
+    <Dialog label="Edit before sending" wide onClose={onClose}>
       <p className="calls__kicker">{hook.name}</p>
       <textarea className="calls__field calls__words" aria-label="The words to send" rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
       <label className="calls__pays">

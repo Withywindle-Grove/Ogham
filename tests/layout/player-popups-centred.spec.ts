@@ -12,7 +12,7 @@
 //      when a long note is added (the scope check of 2026-11-20, Francis: "B").
 //   5. At 1024 × 768 and on a tablet held upright (820 × 1180) a pop-up is centred and keeps the screen's margins.
 //   6. On a phone (375 px) the sheet is at the bottom, the screen's width, as before.
-//   7. On a screen outside the tab's scope (the Pack tab) a Sheet is still placed beside the button that opened it.
+//   7. On a screen outside the tab (the Pack tab) a Sheet is centred and fitted too (pw-1: the rule on every screen).
 //   8. In dark mode a pop-up is centred and fitted the same way.
 //   9. The players' travel pop-up on the Scene (sf-15; page 44, PU1): centred on a tablet, a sheet from the foot on a
 //      phone (sf-28); a long name wraps, 999 turns fits, "Got it" is plain; light and dark.
