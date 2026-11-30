@@ -25,7 +25,7 @@ An adventure module is its own category; its parts are its subcategories.
 - **Areas.** Each has a mode of play (point-to-point, or dungeon), its own knowledge and rules, an arrival location, a map and its key, an encounter table and its rule, stat blocks, and locations. A location has a description, knowledge, people, magic items, treasure, and possible companions (hirelings, pets).
 - **A dungeon area** has level maps to scale, and rules for some levels.
 - **Areas connect.** An area's entrance can lead to another area's location.
-- **Adjacency is not in the book.** The Pack Creator draws one link sketch per area from the maps; Francis approves each; the pack marks those links "added, not in the book".
+- **When adjacency is not in the book**, the Pack Creator draws one link sketch per area from the maps; Francis approves each; the pack marks those links "added, not in the book".
 - The current adventure pack is the model up to the third area. After that it was not finished and needs work and tests.
 
 ## Tags in the audit
