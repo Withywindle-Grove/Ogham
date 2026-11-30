@@ -241,6 +241,26 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(gripRows.join(' ')).not.toMatch(/1d8|1d10/);
   });
 
+  it('with a rule’s every-weapon die and a patch’s −1 on damage, the mode sheet’s rows read the die with the −1, as the Attack sheet does', async () => {
+    // of-8 with of-13 (play.ts weaponFigures, `damageDelta`): "all weapons d4" with Bone's −1 is d4−1 on the row and the
+    // Attack sheet; the pick rows must say the same, not the plain rule die.
+    const GRIP = { slot: 'hand', weapon: { damage: '1d8', modes: { button: 'grip', list: [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d10' }] } } };
+    fenWorld([{ name: 'Fen lance', extra: { equipped: true, item_data: GRIP, source_entry_id: 'fen-lance' } }]);
+    world.tables.library_entries.push(
+      { id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen', name: 'Fen', data: { id: 'fen', name: 'Fen', attack: { weaponDamage: '1d4' } } },
+      { id: 'entry-fen-metals', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'metals', name: 'Metals', data: { id: 'metals', name: 'Metals', choices: [{ id: 'bone', name: 'Bone' }] } },
+      { id: 'entry-fen-bone', pack_id: 'pack-fen', kind: 'patch', pack_entry_id: 'bone-blades', name: 'Bone blades', data: { id: 'bone-blades', byOption: 'metals=bone', match: { kind: 'item', category: 'weapon' }, change: { 'weapon.damage': { delta: -1 } } } },
+    );
+    world.tables.campaign_packs[0]!.option_choices = { metals: 'bone' };
+    const user = await openPack();
+    expect(row(/^Fen lance/).textContent).toContain('1d4−1');
+    await user.click(atHand().getByRole('button', { name: 'Grip of Fen lance' }));
+    const grip = within(await screen.findByRole('dialog', { name: 'Grip' }));
+    const gripRows = grip.getAllByRole('checkbox').map((c) => c.closest('.pick-row')!.textContent);
+    expect(gripRows).toHaveLength(2);
+    for (const text of gripRows) expect(text).toMatch(/1d4−1/);
+  });
+
   it('Attack opens the Attack sheet; Fire one spends one through item.use, logged, Undo in the toast', async () => {
     fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18)]);
     const user = await openPack();
