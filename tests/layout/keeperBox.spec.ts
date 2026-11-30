@@ -27,6 +27,8 @@ const shot = (page: Page, name: string) => page.screenshot({ path: `test-results
 
 /** Opens a row's place; on a phone the list shows three rows until "Show all 8". */
 async function openRow(page: Page, name: string) {
+  // The list is read first (skeleton rows): wait for its first row, or isVisible() below, which doesn't wait, skips Show all.
+  await expect(places(page).getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
   const all = places(page).getByRole('button', { name: 'Show all 8' });
   if (await all.isVisible()) await all.click();
   await places(page).getByRole('button', { name: `Open ${name}` }).click();

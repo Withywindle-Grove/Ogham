@@ -18,6 +18,8 @@ async function openMarket(page: Page, stock: '3' | '60') {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+  // The list is read first (skeleton rows): wait for its first row, or isVisible() below, which doesn't wait, skips Show all.
+  await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
   const all = places.getByRole('button', { name: 'Show all 8' });
   if (await all.isVisible()) await all.click();
   await places.getByRole('button', { name: 'Open 3. The Reed Market' }).click();
@@ -47,8 +49,12 @@ for (const size of [
         const toggle = await rowOf(page, 'A coil of rope').getByRole('radiogroup').boundingBox();
         if (size.name === 'tablet') {
           expect(Math.round(toggle!.y)).toBeLessThan(name!.y + name!.height);
-          const row = await rowOf(page, 'A coil of rope').boundingBox();
-          // 52 px, and its 1 px rule.
+          // 52 px between its rules. (The first row's box also holds half the heads' 1.5 px rule, which WebKit draws
+          // at 1.5 px and Chromium rounds to 1 px, so its box is measured on the row under it.)
+          const cell = rowOf(page, 'A coil of rope').locator('td').first();
+          expect(await cell.evaluate((td) => td.clientHeight)).toBe(52);
+          // 52 px, and its 1 px rule: a row between two rules.
+          const row = await rowOf(page, 'Brass lantern').boundingBox();
           expect(Math.round(row!.height)).toBeGreaterThanOrEqual(52);
           expect(Math.round(row!.height)).toBeLessThanOrEqual(53);
         } else {
