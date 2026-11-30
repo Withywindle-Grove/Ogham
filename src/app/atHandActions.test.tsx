@@ -218,7 +218,7 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(grip.getByRole('checkbox', { name: 'Pick One hand' }).closest('.pick-row')!.classList.contains('pick-row--picked')).toBe(true);
   });
 
-  it.fails('with a rule that sets every weapon’s die, the mode sheet’s rows read that die, a mode’s own damage included, as the Attack sheet does', async () => {
+  it('with a rule that sets every weapon’s die, the mode sheet’s rows read that die, a mode’s own damage included, as the Attack sheet does', async () => {
     // of-8 (weaponDamage.ts; play.ts weaponFigures): `attack.weaponDamage` replaces every weapon's die and every mode's
     // own; the pick rows must show the die the attack will roll, not the book's.
     const GRIP = { slot: 'hand', weapon: { damage: '1d8', modes: { button: 'grip', list: [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d10' }] } } };

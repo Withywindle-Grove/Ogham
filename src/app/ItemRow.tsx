@@ -89,6 +89,7 @@ export function ItemRow({
   attackRules = [],
   inflicts = [],
   modeView = null,
+  ruleDamage = null,
   lightFacts = [],
 }: {
   /**
@@ -105,6 +106,8 @@ export function ItemRow({
    * #569: shared and logged). The button shows only with two or more modes (ah-4).
    */
   modeView?: ModeState | null;
+  /** The die a rule sets for every weapon (of-8: ruleWeaponDamage), for the mode sheet's rows; null when none. */
+  ruleDamage?: string | null;
   /**
    * At hand, a light (Design on #552): the row's button is the Light section's own Light or Put out, the existing light
    * commands; null when the item isn't a light the character can light.
@@ -536,6 +539,7 @@ export function ItemRow({
           lines={lines}
           actorId={carrier.actorId}
           weaponDamage={typeof (line.details.weapon as { damage?: unknown } | undefined)?.damage === 'string' ? String((line.details.weapon as { damage: string }).damage) : null}
+          ruleDamage={ruleDamage}
           onPick={(id) => void pickMode(id)}
           onClose={() => setSheet(null)}
         />

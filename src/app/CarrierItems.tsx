@@ -27,6 +27,7 @@ import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { attackRange, attackRules, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
 import { conditionsOf } from '../modules/expedition/statusPlay.ts';
+import { ruleWeaponDamage } from '../modules/characters/weaponDamage.ts';
 import { HIDDEN_FROM_PLAYER, magicNoteLines, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
 import './PackScreen.css';
 
@@ -307,6 +308,8 @@ export function CarrierItems({
   const may = mayChangeCarrier(user, carrier);
   // The setting's conditions, for what a weapon inflicts on its Attack sheet (ah-1, `applies.conditionId`).
   const conditions = atHand ? conditionsOf(setting?.all ?? []) : [];
+  // A rule's every-weapon die (of-8), for the mode sheet's rows: the die the Attack sheet rolls.
+  const ruleDie = ruleWeaponDamage(setting?.rulesSets ?? []);
   /** A light's row button (Design on #552): Put out when it's the light burning now, else Light when the pack can light it. */
   const lightFor = (l: InventoryLine) => {
     const row = light && light.light !== 'error' ? (light.light ?? null) : null;
@@ -472,6 +475,7 @@ export function CarrierItems({
                     attackRules={bearing}
                     inflicts={inflicts}
                     modeView={state}
+                    ruleDamage={ruleDie}
                     tiny={tiny}
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}
