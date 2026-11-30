@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (loop 5b: the town, the rest, through the build loop; and the rows that joined it on 28 and 29 November)
-absorbed-into: docs/09-decisions-log.md (2026-11-29, l5b-1 to l5b-7), docs/07-content-packs.md and docs/11-modelling-gaps.md (l5b-7), docs/design/mockups/index.md (page 54); docs/specs/town-rest.md (from `/to-spec`, 2026-11-29), with docs/05-features.md and docs/06-screens-and-design.md
+absorbed-into: docs/09-decisions-log.md (2026-11-29, l5b-1 to l5b-7), docs/07-content-packs.md and docs/11-modelling-gaps.md (l5b-7), docs/design/mockups/index.md (page 54); docs/specs/town-rest.md (from `/to-spec`, 2026-11-29), with docs/05-features.md and docs/06-screens-and-design.md; built in PR #281 (town-rest, merged 49cecec, 2026-11-30), docs caught up in `docs-loop5b-catchup`
 supersedes: none. `loop5-town-2026-11-28.md` stands (l5-1 to l5-6); its technical note on #179 ("the pack checker is what is wrong") is corrected below, not rewritten there
 ---
 

@@ -1,7 +1,7 @@
 ---
 status: absorbed
 milestone: December first play (loop 5b, spec `docs/specs/town-rest.md`; Francis's iPad feedback of 2026-11-29 on creation's Patron step)
-absorbed-into: docs/09-decisions-log.md (2026-11-30, wbp-1 to wbp-3); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Components, "Entry, book format"); docs/specs/town-rest.md (piece N); docs/plans/app-sweep.md (S-24 narrowed); docs/design/mockups/index.md (the page, approved). Still to absorb, with piece N's build: 06's Code column
+absorbed-into: docs/09-decisions-log.md (2026-11-30, wbp-1 to wbp-3); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Components, "Entry, book format"); docs/specs/town-rest.md (piece N); docs/plans/app-sweep.md (S-24 narrowed); docs/design/mockups/index.md (the page, approved). 06's Code column, built in PR #281 (merged 2026-11-30)
 supersedes: nothing as a file. Inside it: wbp-1 brings forward, for the book's entries only, part of sweep row S-24 (fb7-7, `dec-player-popups-centred-2026-11-20.md`), which kept "beside its button" off the Player tab until the sweep; and so replaces final drafts A7's "beside the button that opened it" for those entries
 ---
 
