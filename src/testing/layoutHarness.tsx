@@ -1289,7 +1289,7 @@ if (townSectionsFlag === '1') {
 // and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
 // band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
 // `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below); `&placePicture=1|fail` a picture on the first
-// (piece G's sheet, below).
+// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below).
 const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
 if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const query = new URLSearchParams(window.location.search);
@@ -1437,6 +1437,33 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     world.tables.assets.push({ id: 'asset-chapel-picture', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'gm' });
     if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/svg+xml' }));
     if (made.ok) await runCommand(createAppRegistry(), world.db, asGm, setPlacePicture, { campaignId: campaign, place: made.value, assetId: 'asset-chapel-picture' });
+  }
+  // The sheet's eyes (piece I, TC5), only with &eyes=some: the chapel's description and its lantern shown, as the GM's
+  // eyes would (the row and the town with the first, the chapel made from its pack); the rest stay hidden.
+  if (query.get('eyes') === 'some' && placed && (placesCount ?? 0) > 0) {
+    const { showTownPart } = await import('../modules/expedition/townPartShow.ts');
+    const { loadGroupPlaces } = await import('../modules/expedition/placePlay.ts');
+    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
+    const visit = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    for (const index of [0, 1]) {
+      const fresh = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
+      const description = fresh.pieces.find((p) => p.kind === 'description') ?? null;
+      const entry = { key: 'place:town-place-1', name: townPlaceNames[0]!, group: 'other' as const, words: townPlaceLines[0]!, note: '', mapNumber: '1' };
+      const made = world.tables.places.find((p) => p.pack_entry_id === 'town-place-1' && !p.undone);
+      const pieces = made ? world.tables.place_pieces.filter((pc) => pc.place_id === made.id && pc.kind !== 'picture' && !pc.undone).sort((a, b) => Number(a.position) - Number(b.position)) : [];
+      await showTownPart(createAppRegistry(), world.db, asGm, {
+        campaignId: campaign,
+        town: fresh.place!,
+        visitId: visit.id,
+        entry,
+        packId: 'pack-river',
+        pieceId: pieces[index] ? String(pieces[index].id) : `ahead:${index}`,
+        index,
+        townShown: fresh.pieces.some((p) => p.shown),
+        townDescriptionId: description?.id ?? null,
+      });
+    }
   }
   if (gmTownFlag === 'between') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone);

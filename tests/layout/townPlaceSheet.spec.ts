@@ -85,12 +85,13 @@ for (const size of [
         }
       });
 
-      // Purpose: one column with nothing at the left; a place with no words says so; twenty parts and a long title wrap
-      // inside the sheet; a place inside a place opens with the way back.
+      // Purpose: one column with nothing at the left; a place with no words shows the pack's one line for it, the GM's
+      // (piece I, tri-3; the hint stays for a place with no line either: townPlaceSheet.test.tsx); twenty parts and a
+      // long title wrap inside the sheet; a place inside a place opens with the way back.
       test('no words, twenty parts, a long title, and a place inside', async ({ page }) => {
         await openTown(page);
         await openRow(page, '2. Wardens’ Hall');
-        await expect(sheet(page).getByText('The pack gives no description or parts for this place.')).toBeVisible();
+        await expect(sheet(page).getByText('On stilts above the flood line.')).toBeVisible();
         await expect(sheet(page).locator('.town-sheet--two')).toHaveCount(0);
         await sheet(page).getByRole('button', { name: 'Close' }).click();
         await openRow(page, '6. The House of the Drowned Bell and the Seven Lanterns of the Old Causeway, with its yard (almshouse)');

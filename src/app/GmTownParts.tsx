@@ -9,6 +9,7 @@
 //   still shown that are not in the town's own list, as ordinary rows with their eyes, the label only while one is.
 //   Things to do: the setting's town activities, a row each; a note folds under its row.
 //   Safety and encounters: the fact as built (mc-15), opening its sheet with the checks and the two town switches.
+// The sheet's eyes (piece I, TC5): `useTownPartEyes`.
 // Replaces the old town screen's stand-in inside `GmPlacePage`'s `town` slot (piece E).
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -31,6 +32,7 @@ import { registry } from './services.ts';
 import { stockShopOf } from '../modules/requests/stockTable.ts';
 import { StockTable } from './StockTable.tsx';
 import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
+import { useTownPartEyes } from './useTownPartEyes.ts';
 import { whyNotUndone } from './undoWords.ts';
 import './GmTownParts.css';
 
@@ -114,6 +116,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
   // A shop's stock in its sheet (piece J): a pack's shop or a setting's shop that sells.
+  const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, townShown, townDescriptionId: description?.id ?? null, underWay, onChanged });
   const stockOf = (p: TownPlace) => {
     const shop = stockShopOf(p, rules, packId);
     return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
@@ -290,6 +293,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
           inn={innOf(openedPlace)}
           onInside={(inner) => setOpened({ ...opened, inside: [...opened.inside, inner] })}
           stock={stockOf(openedPlace)}
+          eyes={eyesOf(openedPlace)}
           onBack={() => setOpened({ ...opened, inside: opened.inside.slice(0, -1) })}
           onClose={() => setOpened(null)}
         />

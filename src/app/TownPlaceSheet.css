@@ -70,6 +70,43 @@
   padding-block-start: 0;
 }
 
+/* A line with its eye (piece I, TW2): the words, then the eye in the line's slot at its end, 8 px apart at least. */
+.town-sheet__part--eye {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The words' first line is level with the middle of the eye's 44 px box; the box keeps its whole height in the line. */
+.town-sheet__part--eye > .town-sheet__words {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: calc((var(--tap) - var(--line-body) * 1em) / 2);
+}
+
+/* The GM's line (tri-3): the crossed eye in the eye's slot, a mark, not a button. */
+.town-sheet__gm-eye {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  color: var(--ink);
+}
+
+/* The picture with its eye at its right (TW2, TW2 at 375). */
+.town-sheet__picture {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.town-sheet__picture > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .town-sheet__lead {
   font-weight: var(--weight-book-name);
 }
