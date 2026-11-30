@@ -1,0 +1,225 @@
+// The players' town (loop 5b piece K1, TC14; ticket #278; spec docs/specs/town-rest.md, "Piece K"; page 54, frames
+// 54-1, 54-3, 54-3b, 54-3c, 54-4, 54-5, 54-6, approved 2026-11-29 with findings 1 and 2, l5b-5; trb-2; trk-1).
+//   "Places you know", in the town's own card at the left (l5b-3), with no count (finding 2): a row for each place the GM
+//     has shown, its map number and name, its first shown line, the chevron; "Closed today." on a closed place's row. A
+//     setting's shop or lodging is a plain row, its name and its kind, no chevron, no tap (trb-2). Eight rows, then
+//     "N more places. Show all M", on a phone too. Empty: "Your GM hasn't shown any places here yet." Loading: still
+//     bars. A failed read keeps what was there, then "Couldn't load the places you know." and Try again (page 52's line).
+//   A row's tap opens the place in piece G's wide sheet ("Side, wide"), as a player sees it: the town's name over the
+//     heading, the heading as the GM's, "Closed today." under it (finding 1), the picture at the left where shown, the
+//     description and each shown part at the right in the book's format; one column with no picture. No keeper's box and
+//     no person (l5-3). "Opening…", "Nothing of it is shown to you now.", and a failed read with Try again, the sheet
+//     staying open (54-6).
+// Hidden means hidden: every word comes from the players' reads (public.scene_town, public.scene_town_pieces,
+// public.scene_town_pictures), which send only what the group was shown; nothing here filters hidden data. They are read
+// again with every log line or group signal (a piece shown or hidden, a row shown or hidden), so a piece shown arrives and
+// one hidden goes; once the group leaves the town they send nothing, and nothing is kept.
+import { useEffect, useState } from 'react';
+import type { Db } from '../core/supabase.ts';
+import { leadWords } from '../modules/expedition/placeFacts.ts';
+import { placesYouKnow, shownPictureOf, shownPiecesOf, type KnownTownPlace } from '../modules/expedition/playersTown.ts';
+import type { TownGroup, TownRules } from '../modules/expedition/town.ts';
+import { loadSceneTownParts, type SceneTownPicture, type SceneTownPiece } from '../modules/expedition/townParts.ts';
+import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
+import { useLogVersion } from './campaignLog.tsx';
+import { PictureFailed, PlacePicture } from './PlaceCard.tsx';
+import './PlayersTown.css';
+import { sheetTitle } from './TownPlaceSheet.tsx';
+import './TownPlaceSheet.css';
+
+/** Rows before "N more places. Show all M" (54-5 D), on a phone too (l5b-5). */
+export const KNOWN_ROWS = 8;
+
+export const PLACES_UNREAD = 'Couldn’t load the places you know.';
+export const PLACE_UNREAD = 'Couldn’t open what you know of this place.';
+
+/** What a player reads of the towns their groups are in: the shown places, and their shown pieces and pictures. */
+export interface PlayersTownRead {
+  towns: ReadonlyMap<number, SceneTown>;
+  pieces: readonly SceneTownPiece[];
+  pictures: readonly SceneTownPicture[];
+}
+
+/**
+ * A player's town, read now and again with every log line or group signal. `read` is null until the first read comes,
+ * and keeps the last good read after a failure (`failed`), so a network blip never empties the list. Nothing for the GM.
+ */
+export function usePlayersTown(db: Db, campaignId: string, player: boolean, asPlayer?: string): { read: PlayersTownRead | null; failed: boolean; retry: () => void } {
+  const logVersion = useLogVersion();
+  const [tries, setTries] = useState(0);
+  const [state, setState] = useState<{ read: PlayersTownRead | null; failed: boolean }>({ read: null, failed: false });
+  useEffect(() => {
+    if (!player) return;
+    let live = true;
+    void Promise.all([loadSceneTowns(db, campaignId, asPlayer), loadSceneTownParts(db, campaignId, asPlayer)]).then(([towns, parts]) => {
+      if (!live) return;
+      setState((was) => (towns && parts ? { read: { towns, pieces: parts.pieces, pictures: parts.pictures }, failed: false } : { read: was.read, failed: true }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, player, asPlayer, logVersion, tries]);
+  return { ...state, retry: () => setTries((n) => n + 1) };
+}
+
+/** The place a row opened: what its sheet needs to stay open while the list changes under it. */
+interface Opened {
+  group: number;
+  place: KnownTownPlace;
+}
+
+/**
+ * "Places you know" in the town's card (l5b-3; 54-1, 54-4, 54-5), and the sheet a row opens (54-3, 54-6). Mount it
+ * keyed by the town's place, so a move to another town reads afresh.
+ */
+export function PlacesYouKnow({
+  db,
+  campaignId,
+  group,
+  townName,
+  rules,
+  asPlayer,
+}: {
+  db: Db;
+  campaignId: string;
+  group: number;
+  /** The town's name, over the sheet's heading. */
+  townName: string;
+  rules: TownRules | null;
+  asPlayer?: string;
+}) {
+  // Its own read: mounted only in a town's card (keyed by the town), so nothing is kept once the group leaves.
+  const town = usePlayersTown(db, campaignId, true, asPlayer);
+  const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const known = town.read ? placesYouKnow(town.read.towns.get(group), town.read.pieces, rules) : [];
+  const rows = all || known.length <= KNOWN_ROWS ? known : known.slice(0, KNOWN_ROWS);
+  const more = known.length - rows.length;
+  return (
+    <div className="players-town" role="group" aria-label="Places you know">
+      <h4 className="players-page__heading">Places you know</h4>
+      {town.read === null && !town.failed ? (
+        <SkeletonRows rows={3} label="Loading the places you know" />
+      ) : (
+        <>
+          {rows.length > 0 && (
+            <RowList dotted>
+              {rows.map((place) =>
+                place.opens ? (
+                  <ListRow key={place.key} title={place.title} sub={<RowLine place={place} />} openLabel={`Open ${place.title}`} onOpen={() => setOpened({ group, place })} />
+                ) : (
+                  <ListRow key={place.key} title={place.title} sub={<RowLine place={place} />} chevron={false} />
+                ),
+              )}
+            </RowList>
+          )}
+          {more > 0 && (
+            <p className="players-town__more">
+              {`${more === 1 ? '1 more place' : `${more} more places`}. `}
+              <button type="button" className="button-quiet button-quiet--inline" onClick={() => setAll(true)}>
+                {`Show all ${known.length}`}
+              </button>
+            </p>
+          )}
+          {known.length === 0 && !town.failed && <p className="players-town__none">Your GM hasn’t shown any places here yet.</p>}
+          {town.failed && <PictureFailed words={PLACES_UNREAD} onRetry={town.retry} />}
+        </>
+      )}
+      {/* The sheet stands outside the list, so it stays open while its row leaves the read (rp-8). */}
+      {opened && <PlayersTownPlaceSheet db={db} campaignId={campaignId} townName={townName} opened={opened} town={town} asPlayer={asPlayer} onClose={() => setOpened(null)} />}
+    </div>
+  );
+}
+
+/** A row's line: its first shown line (or a setting's kind), and "Closed today." in bold when closed. */
+function RowLine({ place }: { place: KnownTownPlace }) {
+  if (!place.line && !place.closed) return null;
+  return (
+    <>
+      {place.line}
+      {place.closed && <strong className="players-town__closed">{place.line ? ' Closed today.' : 'Closed today.'}</strong>}
+    </>
+  );
+}
+
+/**
+ * A place in town as a player sees it (54-3, 54-3b, 54-3c, 54-6): piece G's "Side, wide" sheet, with only what the
+ * players' reads send. Its own read when it opens (the list's may be older), and again with every log line; a failed
+ * read keeps what was there, or says so with Try again and stays open.
+ */
+function PlayersTownPlaceSheet({
+  db,
+  campaignId,
+  townName,
+  opened,
+  town,
+  asPlayer,
+  onClose,
+}: {
+  db: Db;
+  campaignId: string;
+  townName: string;
+  opened: Opened;
+  town: { read: PlayersTownRead | null };
+  asPlayer?: string;
+  onClose: () => void;
+}) {
+  const logVersion = useLogVersion();
+  const [tries, setTries] = useState(0);
+  const [read, setRead] = useState<{ pieces: readonly SceneTownPiece[]; pictures: readonly SceneTownPicture[] } | 'failed' | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadSceneTownParts(db, campaignId, asPlayer).then((parts) => {
+      if (!live) return;
+      setRead((was) => parts ?? (was && was !== 'failed' ? was : 'failed'));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, asPlayer, logVersion, tries]);
+  const { group, place } = opened;
+  // The row as the list reads it now (open or closed today); the one tapped once it has left the list.
+  const now = town.read?.towns.get(group)?.places.find((p) => p.key === place.key);
+  const closed = now ? !now.open : place.closed;
+  const pieces = read && read !== 'failed' ? shownPiecesOf(read.pieces, group, place.key) : [];
+  const picture = read && read !== 'failed' ? shownPictureOf(read.pictures, group, place.key) : null;
+  // The heading as the GM's sheet reads it: the numbered name, and "(Shop)" where the GM's list stores a shop.
+  const title = sheetTitle({ kind: 'town', place: { key: place.key, name: place.name, group: place.kind as TownGroup, words: '', note: '', mapNumber: place.mapNumber } });
+  return (
+    <Dialog side="wide" bookHeading label={title} over={townName} onClose={onClose}>
+      {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
+      <SheetScope.Provider value={false}>
+        {closed && <p className="players-town__sheet-closed">Closed today.</p>}
+        <div className={`town-sheet${picture ? ' town-sheet--two' : ''}`}>
+          {picture && (
+            <div className="town-sheet__left">
+              <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
+            </div>
+          )}
+          <div className="town-sheet__right">
+            {read === null ? (
+              <p className="place-page__hint" role="status">
+                Opening…
+              </p>
+            ) : read === 'failed' ? (
+              <PictureFailed words={PLACE_UNREAD} onRetry={() => setTries((n) => n + 1)} stacked />
+            ) : pieces.length > 0 ? (
+              <ul className="town-sheet__parts">
+                {pieces.map((piece) => (
+                  <li key={piece.id} className="town-sheet__part">
+                    {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
+                    {piece.text}
+                  </li>
+                ))}
+              </ul>
+            ) : picture ? null : (
+              <p className="place-page__hint">Nothing of it is shown to you now.</p>
+            )}
+          </div>
+        </div>
+      </SheetScope.Provider>
+    </Dialog>
+  );
+}

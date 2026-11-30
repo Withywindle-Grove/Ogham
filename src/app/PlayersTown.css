@@ -1,0 +1,32 @@
+/* The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-4, 54-5, 54-6). Tokens only. */
+
+/* "Places you know" in the town's card, under the shown description (54-1): the heading, then the rows. */
+.players-town {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-block-start: var(--space-4);
+}
+
+/* The empty line and "N more places. Show all M": one quiet line each (54-5 A, D). */
+.players-town__none,
+.players-town__more {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+/* "Closed today." on a row and under the sheet's heading (54-5 D; finding 1, 54-3c). */
+.players-town__closed {
+  font-weight: var(--weight-heading);
+}
+
+.players-town__sheet-closed {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-body);
+}

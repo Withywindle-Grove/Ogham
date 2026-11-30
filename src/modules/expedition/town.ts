@@ -308,11 +308,15 @@ export function shownWords(places: readonly TownPlace[], state: TownState | null
   return `${shown} of ${places.length} shown to players`;
 }
 
+/** A shown place's kind for a player: "Shop, pays half" (their own pack's words when it has the place), else its group. */
+export function kindWords(entry: { key: string; kind: string }, places: readonly TownPlace[]): string {
+  const known = places.find((p) => p.key === entry.key);
+  return known ? known.words : GROUP_ONE[TOWN_GROUPS.find((g) => g === entry.kind) ?? 'other'];
+}
+
 /** A player's line for a shown place: "Shop · sells · Open" (their own pack's words when it has the place). */
 export function playerWords(entry: { key: string; kind: string; open: boolean }, places: readonly TownPlace[]): string {
-  const known = places.find((p) => p.key === entry.key);
-  const kind = known ? known.words : GROUP_ONE[TOWN_GROUPS.find((g) => g === entry.kind) ?? 'other'];
-  return `${kind}, ${entry.open ? 'Open' : 'Closed'}`;
+  return `${kindWords(entry, places)}, ${entry.open ? 'Open' : 'Closed'}`;
 }
 
 /**

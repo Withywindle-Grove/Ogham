@@ -53,6 +53,8 @@ function allowed(path, label, opening) {
   // "8 more places. Show all 13" under a town's places (loop 5b piece F; page 19 TW1b, approved ap-8, and TW12, ap-12):
   // drawn as the rumour table's, a link inside a sentence.
   if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
+  // "4 more places. Show all 12" under a player's "Places you know" (town-rest piece K1; page 54-5 D, approved l5b-5).
+  if (path.endsWith('PlayersTown.tsx') && label === '{`Show all ${known.length}`}') return 'a link inside a sentence (54-5 D)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
   // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a

@@ -235,11 +235,13 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
     await screen.findByText('Shown to players: The Pelt Buyer');
 
+    // During an expedition a player reads them in "Places you know" (town-rest K1, TC14): each its name and its kind,
+    // "Closed today." on a closed one (trb-2).
     await playerScene(sam);
-    const line = await screen.findByRole('region', { name: 'In Quay Gate' });
-    expect(within(line).getByText('The Tinker’s Stall')).toBeTruthy();
-    expect(within(line).getByText('Shop, sells, Open')).toBeTruthy();
-    expect(within(line).getByText('Shop, buys at 40% of the price, Closed')).toBeTruthy();
+    const line = await screen.findByRole('group', { name: 'Places you know' });
+    expect(await within(line).findByText('The Tinker’s Stall')).toBeTruthy();
+    expect(within(line).getByText('Shop, sells')).toBeTruthy();
+    expect(within(line).getByText('Shop, buys at 40% of the price', { exact: false }).textContent).toBe('Shop, buys at 40% of the price Closed today.');
     expect(within(line).queryByText('The Lantern Rest')).toBeNull();
     // No GM controls, nothing about the encounters.
     expect(screen.queryByRole('heading', { name: 'Encounters' })).toBeNull();
@@ -396,8 +398,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
 
     choose({ valuing: 'off' });
     await playerScene(sam);
-    const line = await screen.findByRole('region', { name: 'In Quay Gate' });
-    expect(within(line).getByText('The Tinker’s Stall')).toBeTruthy();
+    const line = await screen.findByRole('group', { name: 'Places you know' });
+    expect(await within(line).findByText('The Tinker’s Stall')).toBeTruthy();
     expect(within(line).queryByText('The Glass-eyed Valuer')).toBeNull();
   });
 

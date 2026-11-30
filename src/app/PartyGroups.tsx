@@ -33,6 +33,8 @@ import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
 import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
+import { PlacesYouKnow } from './PlayersTown.tsx';
+import { loadTownsHere } from '../modules/expedition/playersTown.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
@@ -94,8 +96,12 @@ interface Loaded {
    */
   lastPlaces: Map<number, GroupPlace>;
   towns: Map<number, SceneTown>;
-  /** Whether a player's towns could be read: when not, nobody can say they aren't in one (the players' page waits). */
-  townsRead: boolean;
+  /**
+   * A player's groups in a town shown to them (public.scene_town_here, trk-1), with or without a place shown there; when
+   * that read fails, the groups with a place shown (`towns`). Only "Places you know" reads it: never the town line, the
+   * town's buttons or the "which page" rule, which want entries.
+   */
+  townsHere: ReadonlySet<number>;
   switches: TownSwitches | null;
   townMode: string | null;
   adventure: boolean;
@@ -115,7 +121,7 @@ interface Loaded {
 async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined) {
   const [scene, meeting, setting, settings] = await Promise.all([loadScene(db, campaignId), loadMeeting(db, campaignId), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]);
   const expedition = scene?.expedition ?? null;
-  const [places, known, shown, lastPlaces, towns, switches, placeRules] = await Promise.all([
+  const [places, known, shown, lastPlaces, towns, switches, placeRules, here] = await Promise.all([
     expedition && gm ? loadGroupPlaces(db, campaignId, expedition.id) : Promise.resolve(new Map<number, GroupPlace>()),
     gm ? loadRecentPlaceRows(db, campaignId) : Promise.resolve([]),
     expedition && !gm ? loadScenePlaces(db, campaignId, asPlayer) : Promise.resolve(new Map<number, ScenePlace>()),
@@ -125,6 +131,8 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
     gm ? loadTownSwitches(db, campaignId) : Promise.resolve(null),
     // A player's place rules are extra too: unreadable, the place line shows without its rule buttons.
     expedition && !gm ? loadPlayersRules(db, campaignId, asPlayer) : Promise.resolve([] as PlayersRule[]),
+    // K1 (trk-1): whether a player's group is in a town shown to them, though no place there is shown yet.
+    expedition && !gm ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
   ]);
   const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }) : null;
   const camps = travel ? await loadCamps(db, campaignId, travel.expeditionId, travel.day) : new Map<number, { camp: CampRow; entries: CampEntry[] }>();
@@ -141,7 +149,7 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         now: scene.clock?.seconds ?? 0,
         lastPlaces,
         towns: towns ?? new Map<number, SceneTown>(),
-        townsRead: towns !== null,
+        townsHere: here ?? new Set(towns?.keys() ?? []),
         switches,
         townMode: expedition?.mode ?? scene.lastMode ?? null,
         adventure: scene.campaignMode !== 'downtime',
@@ -267,7 +275,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsRead, switches, townMode, adventure, units } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units } = loaded;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -521,9 +529,9 @@ export function PartyGroups({
   // place the party is at at the left, what there is to read at the right, the marching order last. Structure only:
   // what stands in it is today's parts, until their own rows (P2, P4, P8) are built. Before anything of a group's
   // place is shown (mc-50, PL2) the left card says so and the right column keeps its place, empty.
-  // A failed read of the towns keeps today's column: without it nobody can say the player isn't in a town.
-  // One group in a town is enough to keep today's column for all of a player's groups: the town is its own plan.
-  const playersPage = showsPlayersPage({ gm, expedition: expedition !== null, day: travel !== null, townsRead, inTown: shown.some((n) => towns.has(n)) });
+  // A town too (loop 5b piece K1, TC14): the town's card holds "Places you know"; the town's buttons stand under the
+  // card as built until K2 (#279) makes them tiles.
+  const playersPage = showsPlayersPage({ gm, expedition: expedition !== null, day: travel !== null });
   // A player whose characters are in more than one group has a card for each: each says whose it is. With one card
   // nothing is added (PL6 draws a split player's own group without its name).
   const cardGroup = (n: number) => (shown.length > 1 ? groupName(n) : null);
@@ -551,6 +559,8 @@ export function PartyGroups({
                     picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
                     group={cardGroup(n)}
                   >
+                    {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
+                    {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} />}
                     <PlayersWhereTo read={ways} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
@@ -561,6 +571,26 @@ export function PartyGroups({
               </Fragment>
             );
           })}
+          {/* The town's buttons as built (Ask for…, Sell…, Things to do, Where you stay), under the town's card: a stand-in
+              until K2 (#279) makes them tiles and "Where you stay" leaves. */}
+          {shown.map((n) =>
+            actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
+              <TownActions
+                key={`town-${n}`}
+                db={db}
+                user={user}
+                campaign={campaign}
+                town={towns.get(n)!}
+                rules={townRules}
+                setting={setting}
+                character={{ id: actor.id, name: actor.name }}
+                activities={townActivities}
+                stepWords={stepWords}
+                now={now}
+                units={units}
+              />
+            ) : null,
+          )}
           {/* Activities (P6; mc-45a; 01-08) under the place's card, once only: they are the setting's, not a group's.
               Before anything of the place is shown too (d5-18, 2026-11-20), so the card never blinks away at a new
               Location. */}

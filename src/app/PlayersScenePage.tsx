@@ -65,13 +65,13 @@ export function PlayersSceneCard({ label, group = null, children }: { label?: st
 }
 
 /**
- * Whether a player's Scene takes this structure: during an expedition, wherever their groups are but in a town (the
- * town is its own plan) and not in a wilderness day, whose controls keep today's one column (not walked yet for
- * players). When the towns couldn't be read (`townsRead` false) nobody can say the player isn't in one, so the page
- * keeps today's column. The GM's Scene never does: the GM has a place page of their own.
+ * Whether a player's Scene takes this structure: during an expedition, wherever their groups are, a town too (loop 5b
+ * piece K1, TC14: the town's card with "Places you know"), but not in a wilderness day, whose controls keep today's one
+ * column (not walked yet for players). The town no longer counts, so a failed read of the towns changes nothing. The
+ * GM's Scene never does: the GM has a place page of their own.
  */
-export function showsPlayersPage({ gm, expedition, day, townsRead, inTown }: { gm: boolean; expedition: boolean; day: boolean; townsRead: boolean; inTown: boolean }): boolean {
-  return !gm && expedition && !day && townsRead && !inTown;
+export function showsPlayersPage({ gm, expedition, day }: { gm: boolean; expedition: boolean; day: boolean }): boolean {
+  return !gm && expedition && !day;
 }
 
 /** "Group 2: where you are", or the words alone with no group to name. */

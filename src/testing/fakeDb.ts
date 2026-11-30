@@ -446,8 +446,9 @@ export function createFakeDb(): FakeWorld {
     tables.events.push(event);
     for (const watcher of watchers) {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
-      // group's signal, so players' screens read again though the line itself is the GM's.
-      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches')) queueMicrotask(watcher.onNew);
+      // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
+      // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
+      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -1265,6 +1266,41 @@ export function createFakeDb(): FakeWorld {
   };
   // Like the database (…_m5_party_groups.sql): every campaign's party (group 1), and every character's and hireling's
   // member row (its id the character's), made with them.
+  // The reader's groups at a town shown to them (public.scene_town's rule): the group's current visit in the newest
+  // expedition (under way or ended), at a live settlement place, a piece of the town shown on the visit.
+  const townsShown = (campaign: unknown, asPlayer: unknown): { group: number; visit: Row; place: Row }[] => {
+    withGroupRows();
+    const newest = tables.expeditions
+      .filter((x) => x.campaign_id === campaign && !x.undone)
+      .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
+    if (!newest) return [];
+    const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, asPlayer)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
+    return groups.flatMap((group) => {
+      const visit = tables.group_places
+        .filter((g) => g.campaign_id === campaign && g.expedition_id === newest.id && Number(g.group_number) === group && !g.undone && !g.moved_on)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && isSettlementRow(p));
+      if (!visit || !place) return [];
+      // The place itself is shown to the group: a piece of it shown on the visit (review finding 2, ruled B).
+      return visitShown(visit.id) ? [{ group, visit, place }] : [];
+    });
+  };
+  // private.town_parts_for: the shown pieces of the places in a reader's shown town, in the order shown.
+  const townPartsFor = (campaign: unknown, asPlayer: unknown): { group: number; entryKey: string; placeName: string; piece: Row }[] =>
+    townsShown(campaign, asPlayer).flatMap(({ group, visit, place: town }) =>
+      tables.town_piece_shows
+        .filter((s) => s.group_place_id === visit.id && s.shown === true && !s.undone)
+        .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
+        .flatMap((s) => {
+          const piece = tables.place_pieces.find((pc) => pc.id === s.piece_id && !pc.undone && pc.kind !== 'person');
+          const part = piece && tables.places.find((p) => p.id === piece.place_id && !p.undone && p.campaign_id === town.campaign_id);
+          if (!piece || !part || part.pack_id !== town.pack_id || part.pack_parent_id == null || part.pack_parent_id !== town.pack_entry_id) return [];
+          const entryKey = `place:${String(part.pack_entry_id)}`;
+          const entry = ((town.town ?? {}) as Record<string, { shown?: boolean }>)[entryKey];
+          if (entry?.shown !== true) return [];
+          return [{ group, entryKey, placeName: String(part.players_name || part.name), piece }];
+        }),
+    );
   const withGroupRows = () => {
     for (const c of tables.campaigns) {
       if (!tables.party_groups.some((g) => g.campaign_id === c.id && g.number === 1)) tables.party_groups.push({ id: `group-${String(c.id)}-1`, campaign_id: c.id, number: 1 });
@@ -2130,21 +2166,7 @@ export function createFakeDb(): FakeWorld {
     // The town screen (M5b step 6c), like …_m5b_6c_town_screen.sql (map numbers: …_town_rest_a_scene_town_map_number.sql): each of the reader's groups at a settlement place
     // (its current visit in the newest expedition, under way or ended) gets the places in town shown to players.
     scene_town: ({ campaign, as_player }) => {
-      withGroupRows();
-      const newest = tables.expeditions
-        .filter((x) => x.campaign_id === campaign && !x.undone)
-        .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
-      if (!newest) return { data: [], error: null };
-      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
-      const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && g.expedition_id === newest.id && Number(g.group_number) === group && !g.undone && !g.moved_on)
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-        const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && isSettlementRow(p));
-        if (!place) return [];
-        // The place itself is shown to the group: a piece of it shown on the visit (review finding 2, ruled B).
-        const townShown = tables.piece_shows.some((s) => s.group_place_id === visit.id && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone));
-        if (!townShown) return [];
+      const rows = townsShown(campaign, as_player).flatMap(({ group, place }) => {
         const town = (place.town ?? {}) as Record<string, { name: string; kind?: string; shown: boolean; open: boolean }>;
         return Object.entries(town)
           .filter(([, e]) => e.shown === true)
@@ -2152,6 +2174,25 @@ export function createFakeDb(): FakeWorld {
           .sort((x, y) => (x.inTown.name ?? x.e.name).toLowerCase().localeCompare((y.inTown.name ?? y.e.name).toLowerCase()) || x.key.localeCompare(y.key))
           .map(({ key, e, inTown }) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: inTown.name ?? e.name, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
       });
+      return { data: rows, error: null };
+    },
+    // Piece K1's signal (trk-1), like …_town_rest_k1_scene_town_here.sql: each of the reader's groups in a town shown to
+    // them, by its number alone, even with no place in it shown.
+    scene_town_here: ({ campaign, as_player }) => ({ data: townsShown(campaign, as_player).map(({ group }) => ({ group_number: group })), error: null }),
+    // A player's read of a place in town's shown pieces and pictures (W4b, W4c), like private.town_parts_for in
+    // …_c15f_reads_as_player.sql: a live piece (never a person) of a place one level under the group's shown town, shown
+    // on the visit, while the place's row in the town's list is shown (tri-2).
+    scene_town_pieces: ({ campaign, as_player }) => ({
+      data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: t.placeName, piece_id: t.piece.id, kind: t.piece.kind, body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
+      error: null,
+    }),
+    scene_town_pictures: ({ campaign, as_player }) => {
+      const seen = new Set<string>();
+      const rows = [...townPartsFor(campaign, as_player)]
+        .reverse()
+        .filter((t) => t.piece.kind === 'picture' && t.piece.asset_id != null)
+        .filter((t) => (seen.has(`${t.group}|${t.entryKey}`) ? false : (seen.add(`${t.group}|${t.entryKey}`), true)))
+        .map((t) => ({ group_number: t.group, entry_key: t.entryKey, asset_id: t.piece.asset_id }));
       return { data: rows, error: null };
     },
     // Requests (M5 step 12), like supabase/migrations/…_m5_requests.sql: a player sends for their own character in
@@ -5126,12 +5167,16 @@ export function createFakeDb(): FakeWorld {
           return {
             data: paths.map((path) => {
               const asset = assetAt(path);
-              // A place's picture: the GM's, and a player's only while the place is shown to their group.
+              // A place's picture: the GM's, and a player's only while the place is shown to their group, or while it is
+              // a place in town's shown picture (private.place_picture_shown_to_me, …_dec_3_w4b_w4c_place_in_town.sql).
               const visible =
                 !!asset &&
                 files.has(path) &&
                 (isGmOf(asset.campaign_id) ||
-                  (isMemberOf(asset.campaign_id) && (asset.kind !== 'place' || shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id))));
+                  (isMemberOf(asset.campaign_id) &&
+                    (asset.kind !== 'place' ||
+                      shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
+                      townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id))));
               return visible
                 ? { path, signedUrl: `https://files.example/${path}?signed`, error: null }
                 : { path, signedUrl: '', error: 'Object not found' };

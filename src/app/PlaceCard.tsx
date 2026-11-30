@@ -370,11 +370,12 @@ export function usePlacePicture(source: PictureSource | null): PictureLoad {
 }
 
 /** The failed picture's line (TC8, page 52; l5-4): the warning line and Try again, a plain 44 px button. `stacked`
- *  puts Try again under the line (the GM's picture row, 52-1); otherwise it stands at the line's right, wrapping. */
-export function PictureFailed({ onRetry, stacked = false }: { onRetry: () => void; stacked?: boolean }) {
+ *  puts Try again under the line (the GM's picture row, 52-1); otherwise it stands at the line's right, wrapping.
+ *  `words`: the same line for another read that failed (the players' town, 54-5 E and 54-6 D). */
+export function PictureFailed({ onRetry, stacked = false, words = 'The picture couldn’t load.' }: { onRetry: () => void; stacked?: boolean; words?: string }) {
   return (
     <div className={`place-picture-failed${stacked ? ' place-picture-failed--stacked' : ''}`} role="alert">
-      <WarningLine>The picture couldn’t load.</WarningLine>
+      <WarningLine>{words}</WarningLine>
       <button type="button" className="button-secondary" onClick={onRetry}>
         Try again
       </button>

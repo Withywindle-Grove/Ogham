@@ -2196,6 +2196,75 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
 }
 
+// The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-3 to 54-6), only with ?playersTown=N (0 to 12): Reedmouth,
+// a pack town marked Safe, its description shown, during an expedition, with N places in its list shown to the players
+// (the setting's stall among them from 2 on), each pack place's description shown on the visit. The fifth is closed; the
+// first also has its lantern shown. `&name=long` gives the first place a 72-character name numbered 999;
+// `&placePicture=1` shows the first place's picture (the layout spec serves the file); `&fail=list` fails the list's
+// read of the places' pieces, `&fail=sheet` every read while a sheet is open (the sheet opens and fails). Open with ?as=player.
+const playersTownFlag = new URLSearchParams(window.location.search).get('playersTown');
+if (playersTownFlag !== null) {
+  const query = new URLSearchParams(window.location.search);
+  const count = Math.max(0, Math.min(12, Number(playersTownFlag) || 0));
+  const town = { id: 'p-town', name: 'Reedmouth', type: 'site', settlement: { size: 'town' }, playerView: { text: 'Smoke over reed roofs and a bell at the water gate. The quay smells of tar and eels.' } };
+  world.tables.library_entries.push({ id: 'entry-p-town', pack_id: 'pack-river', kind: 'location', pack_entry_id: town.id, name: town.name, data: town });
+  const { runCommand } = await import('../core/commands.ts');
+  const { createAppRegistry } = await import('../app/commandRegistry.ts');
+  const { setPlace } = await import('../modules/expedition/placePlay.ts');
+  world.signInAs(gm);
+  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: town.id, name: town.name, data: town } });
+  const here = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === town.id && !p.undone)!;
+  here.safety = 'safe';
+  const visit = world.tables.group_places.find((g) => g.campaign_id === campaign && g.place_id === here.id && !g.moved_on && !g.undone)!;
+  const shown = (id: string, placeId: unknown, kind: string, body: string, lead = '', assetId: string | null = null, town = false) => {
+    world.tables.place_pieces.push({ id, campaign_id: campaign, place_id: placeId, kind, body, lead, asset_id: assetId, position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    (town ? world.tables.piece_shows : world.tables.town_piece_shows).push({ id: `show-${id}`, campaign_id: campaign, group_place_id: visit.id, piece_id: id, group_number: 1, shown: true, undone: false, shown_at: `2026-11-30T10:00:${String(world.tables.town_piece_shows.length).padStart(2, '0')}Z` });
+  };
+  shown('piece-p-town', here.id, 'description', town.playerView.text, '', null, true);
+  const longName = query.get('name') === 'long';
+  const places: [string, string, string, string][] = [
+    ['p-chapel', '1', longName ? 'The Chapel of the Seven Drowned Lanterns, Below the Old Water Gate' : 'The Lantern Chapel', 'A squat stone chapel with a brass lantern over its door.'],
+    ['p-hall', '2', 'Wardens’ Hall', 'On stilts above the flood line.'],
+    ['p-market', '3', 'The Reed Market', 'Open stalls under a thatched roof, loud until noon.'],
+    ['p-eel', '4', 'The Eel and Lantern (inn)', 'Three storeys of tarred timber over the quay.'],
+    ['p-tanner', '5', 'Hob Tanner’s (bladesmith)', 'A forge that never seems to go out.'],
+    ['p-ferry', '6', 'The Ferry Stair', 'Green steps down to the boats.'],
+    ['p-lofts', '7', 'The Net Lofts', 'Tarred nets hung to dry over the lane.'],
+    ['p-marrow', '8', 'Old Marrow’s (chandler)', 'Rope, pitch and lamp oil.'],
+    ['p-bell', '9', 'The Bell Tower', 'It rings for the tide, not the hour.'],
+    ['p-weir', '10', 'The Weir', 'Eel traps in a row across the river.'],
+    ['p-customs', '11', 'The Customs Steps', 'Every bale is weighed twice here.'],
+  ];
+  if (longName) places[0]![1] = '999';
+  const list: Record<string, unknown> = {};
+  for (const [index, [id, key, name, line]] of places.slice(0, count >= 2 ? count - 1 : count).entries()) {
+    list[`place:${id}`] = { name, kind: id === 'p-market' ? 'shop' : 'other', shown: true, open: index !== 4 };
+    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: town.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+    shown(`piece-${id}`, `place-${id}`, 'description', line);
+  }
+  if (count >= 1) shown('piece-p-lantern', 'place-p-chapel', 'other', 'Brass, green with age, never let go out.', 'The lantern');
+  if (count >= 1 && query.get('placePicture') === '1') {
+    world.tables.assets.push({ id: 'asset-p-chapel', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'all' });
+    await world.db.storage.from('campaign-files').upload(`${campaign}/asset-p-chapel`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    shown('piece-p-picture', 'place-p-chapel', 'picture', '', '', 'asset-p-chapel');
+  }
+  // The setting's stall, a plain row (trb-2).
+  if (count >= 2) {
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    rules.settlement = { ...((rules.settlement as object) ?? {}), services: [{ id: 'river-stall', name: 'The Ferry Stall', kind: 'buy', note: '' }] };
+    list['service:river-stall'] = { name: 'The Ferry Stall', kind: 'shop', shown: true, open: true };
+  }
+  here.town = list;
+  const fail = query.get('fail');
+  if (fail === 'list' || fail === 'sheet') {
+    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    // `sheet`: only the reads made while a sheet is open fail.
+    (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+  }
+}
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);
