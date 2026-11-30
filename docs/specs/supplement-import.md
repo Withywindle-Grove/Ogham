@@ -1,9 +1,9 @@
 ---
-status: draft for sitting B. Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 2 (the database tests on the TEST project), with seam 1's reader tests for the pure parts
+status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 2 (the database tests on the TEST project), with seam 1's reader tests for the pure parts
 loop: 7, spec B of three (sp-19): A `docs/specs/supplement-format.md`; B import and update; C `docs/specs/supplement-switches.md`
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-7, sp-16's F4 and F4/I3, sp-17, sp-18, sp-19; its "36 pain items mapped"). `meta.replaces` as built (07, ruled 2026-10-30); of-14 (a patch's removed entry shown "Off")
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)
-mockups: december/56-a-supplement-in-a-campaign.html, frame 56-5 (the Update preview's names; approved 2026-11-30). Update all from a folder (I2) and grouped import notes (I4) have no mockup: built to data and logic, stopping before the screen (⚑ B-3)
+mockups: december/56-a-supplement-in-a-campaign.html, frame 56-5 (the Update preview's names; approved 2026-11-30). Update all from a folder (I2) and grouped import notes (I4) have no mockup: built to data and logic, stopping before the screen (B-3 A); their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes)
 order: after spec A merges to `main` (it reads A's entry `replaces` and parts). Side by side with spec C; both touch the library reader, so this spec's reader ticket (B1) lands first and C rebases on it
 estimate: 7 / 9 / 13 builder turns, low / likely / high, before review rounds (sitting A's "4 to 5 tickets"; 6 expected, I1's bench script counted)
 ---
@@ -52,7 +52,7 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 10. As a GM, I want counts of 0 left out and counts of 999 to fit, so that the preview stays calm with large packs.
 11. As a GM, I want no characters list when the Update touches none, so that a harmless Update reads as one.
 12. As a GM, I want one button saying how many campaigns the Update reaches, so that I know its reach before I press it.
-13. As a GM, I want to undo an Update right after it, so that a mistake costs one tap (⚑ B-2).
+13. As a GM, I want to undo an Update right after it, so that a mistake costs one tap (B-2 A, ruled at sitting B).
 14. As a GM, I want a long character name and a long campaign name to wrap, so that nothing is cut.
 15. As Francis, I want to update every pack of a stack from one folder, in `requires` order, so that a ship costs me one action instead of one per pack (I2).
 16. As Francis, I want each pack's preview, names included, shown in turn during Update all, so that a folder update is as safe as a single one.
@@ -75,7 +75,7 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 - `comparePacks` learns renamed: an entry whose `replaces` names a removed id is listed as renamed, not as one removed and one added.
 
 **A removed entry kept, marked Off (B2).**
-- When the new version leaves out an entry that a character, a campaign's choice or a place still uses, the entry is kept, marked removed: hidden from every offer (creation, Add item, the shop, Add foe, the library's list), still readable by name, its hidden fields still split. A character's sheet shows it by name with "Off", as of-14's removed patch entry. How it is kept is ⚑ B-1.
+- When the new version leaves out an entry that a character, a campaign's choice or a place still uses, the entry is kept, marked removed: hidden from every offer (creation, Add item, the shop, Add foe, the library's list), still readable by name, its hidden fields still split. A character's sheet shows it by name with "Off", as of-14's removed patch entry. The import function keeps it, marked removed: one additive migration, on the test project first; nothing is deleted (B-1 A, ruled at sitting B).
 - An entry no one uses is removed as today.
 
 **The Update preview's names (B3, frame 56-5).**
@@ -83,15 +83,17 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 - One line per character: name, campaign, and one sentence per change, in 56-5's words. Pronouns follow the character's own word if the sheet has one; otherwise the name is repeated (no guess).
 - Counts as 56-5: Renamed, Removed, New, Changed, each a row with ›, opening its list; a zero count is not drawn. One accent button, "Update in N campaigns" ("Update" when N is 0). Built in the existing preview (`PackPreview`), replacing its "added / changed" lines for the update mode.
 
-**Update all from a folder (B4; data and logic; its screen waits, ⚑ B-3).**
+**Update all from a folder (B4; data and logic; its screen waits for the follow-up page, B-3 A).**
 - A pure function orders a set of read packs by `requires` (a cycle or a missing need is named and that pack skipped) and pairs each with its library pack (by `meta.id` and `meta.replaces`) or marks it new.
 - Each pack's update runs the same command as a single Update, in order, stopping at the first failure with what was done said.
 
-**Grouped import notes (B5; data and logic; its screen waits, ⚑ B-3).** The reader's notes gain a tag, expected or not; the expected set is a list kept beside the reader (a field read as text until its release, a known interim). The checker prints them grouped the same way.
+**Grouped import notes (B5; data and logic; its screen waits for the follow-up page, B-3 A).** The reader's notes gain a tag, expected or not; the expected set is a list kept beside the reader (a field read as text until its release, a known interim). The checker prints them grouped the same way.
 
 **The bench (B6, technical; I1, I6).** A test-project account and its "Pack bench" campaign, made by a script in the manner of the test campaigns' seed script, reading the account from the environment (never the repository). A second script signs in, imports a given file or bundle through the app's own import (the browser, not the database), opens each named screen and saves a picture. It refuses to run against any project but the test one. It ships with its own tests beside it (the order, the refusal).
 
-**Commands and permissions.** No new command: Update and Import stay the library's commands (owner only). Reading the characters for the preview uses what the GM can already read. If B2's choice needs the import function changed, that is a migration on the TEST project first, and its push to the main project is Francis's.
+**Undo an Update (B-2 A; ticket #317).** The Update keeps the previous version's entries (B-1's kept entries) and is logged; Undo updates back to them, one tap, as 56-5 draws.
+
+**Commands and permissions.** No new command: Update and Import stay the library's commands (owner only); the Update becomes logged for its Undo. Reading the characters for the preview uses what the GM can already read. B2 changes the import function: one additive migration, on the TEST project first, and its push to the main project is Francis's.
 
 **Docs, in the same pull request.** 05: Update pack (the names, the kept entry, Update all). 06: the Update preview's names (Components, the preview's Code column). 07: entry `replaces` in Update's table beside `meta.replaces`. 04: a removed entry kept while used. `docs/testing.md`: the bench and its scripts.
 
@@ -125,14 +127,14 @@ The 56-5 screen gets unit tests beside the preview's own (names, sentences, zero
 
 ## Further Notes
 
-**Pain-list items this spec closes:** F4 (Update), I1, I2 (data and logic; its screen after ⚑ B-3), I3 (answered by sp-17 through the names and Undo), I4 (as I2), I6.
+**Pain-list items this spec closes:** F4 (Update), I1, I2 (data and logic; its screen after the follow-up page, B-3 A), I3 (answered by sp-17 through the names and Undo), I4 (as I2), I6.
 
 **Tickets (a guess, 6):** B1 renamed ids read through, `comparePacks` renamed; B2 a removed entry kept, marked Off; B3 the Update preview's names (56-5); B4 Update all from a folder, logic; B5 grouped notes, logic; B6 the bench and its scripts, bundles tried.
 
-**⚑ for sitting B:**
-- ⚑ B-1 · How a removed entry keeps its name. A: the import function keeps an entry still in use, marked removed (one migration on the test project first; nothing is deleted, in line with "Nothing erased") (lean). B: characters keep a copy of each used entry's name (a migration on characters, and every reader taught it). C: the removed entry is lost and the sheet says "a thing no longer in the setting" (no name; against 56-5's words).
-- ⚑ B-2 · Undo of an Update does not exist today (the Update command is not logged and replaces the entries). sp-17 relies on Undo. A: the Update keeps the previous version's entries, and Undo updates back to them (needs B-1's kept entries and a logged Update; cost about one ticket) (lean). B: no Undo; the preview's names are the only guard, and 56-5's words stay as drawn.
-- ⚑ B-3 · Update all from a folder and the grouped import notes are visible and have no mockup. A: the designer draws both (one page) before B4's and B5's screens; the logic lands now (lean). B: B4 and B5 wait whole for the mockup.
+**Sitting B (2026-11-30):**
+- B-1 · How a removed entry keeps its name. Ruled at sitting B: A, the import function keeps an entry still in use, marked removed (one additive migration on the test project first; nothing is deleted, in line with "Nothing erased") (driver, technical).
+- B-2 · Undo of an Update. Ruled at sitting B: A, the Update keeps the previous version's entries and is logged, and Undo updates back to them; ticket B04 (#317) stays ("a").
+- B-3 · Update all from a folder and the grouped import notes. Ruled at sitting B: A, their logic lands now; their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes) ("a").
 
 **The parts it relies on** (checked in the code, 30 Nov, main e0b5cd75):
 
@@ -148,6 +150,6 @@ The 56-5 screen gets unit tests beside the preview's own (names, sentences, zero
 | A patron with no pack, "pack not attached" | `src/modules/characters/patrons.ts` |
 | The test campaigns' seed script (the bench's prior art) | `scripts/seed-test-campaigns.mjs` (`npm run seed:test`) |
 | Entry `replaces` and its old-id map | not found: spec A builds it |
-| An Update's Undo | not found: ⚑ B-2 |
-| A removed entry kept while used | not found: ⚑ B-1 |
+| An Update's Undo | not found: built here (B-2 A, #317) |
+| A removed entry kept while used | not found: built here (B-1 A) |
 | Update all from a folder, the expected-note tag, the bench account and scripts | not found: new in this spec (expected) |

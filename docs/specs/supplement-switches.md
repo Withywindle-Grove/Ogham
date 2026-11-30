@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B. Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 3 (unit tests for the screens, and the real-browser layout suite, Playwright at most `--workers=2`)
+status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 3 (unit tests for the screens, and the real-browser layout suite, Playwright at most `--workers=2`)
 loop: 7, spec C of three (sp-19): A `docs/specs/supplement-format.md`; B `docs/specs/supplement-import.md`; C the GM's switches
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-1 to sp-5, sp-10 to sp-15, sp-22, sp-23; ⚑ 4 A, ⚑ 5 A, ⚑ 6 A, ⚑ 7 A). The Optional rules list as built (lr-6, lr-7, tf-1 to tf-5, rc-fold, A1, A8, ex-7), the Switch (ds-1c, tg-1), toasts (tr-1, tr-2), pt-13 (a switched-off patron hidden from the player, kept)
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)
@@ -86,7 +86,7 @@ Loop 7 of the build loop, spec C. It puts a supplement's three kinds on the GM's
 ## Implementation Decisions
 
 **The campaign's allowed state (C1; data and logic).**
-- A campaign keeps, per attached pack, its allowed toolkit and adventure parts and its allowed pick-many entries. Where it keeps them is ⚑ C-1 (lean: inside the pack link's existing option choices, under reserved keys, so `rules.setOptions` saves them, logs them and undoes them as today, with no migration).
+- A campaign keeps, per attached pack, its allowed toolkit and adventure parts and its allowed pick-many entries. It keeps them inside the pack link's existing option choices, under reserved keys, so `rules.setOptions` saves them, logs them and undoes them as today, with no migration (C-1 A, ruled at sitting B).
 - Spec A's part gate and pick-many gate read that state; with it, every reader behind the option gate (creation, Add foe, Add item, the shop, encounter tables, the hand-out) follows. The library marks an entry of an unallowed part "Not in this campaign".
 - Attaching a supplement stores nothing for it: everything is off (sp-3). Allowing an adventure part turns its own options on in the same change (sp-4); switching it off leaves their choices stored, hidden.
 - Who uses a piece: a function over the GM's characters of the campaign (stored ids for kindred, class, spell, background, patron, held item) gives, per switched-off piece, the characters using it. "Switched off on <date>, in <list>" reads the change's own logged event.
@@ -106,17 +106,17 @@ Loop 7 of the build loop, spec C. It puts a supplement's three kinds on the GM's
 - The GM's Characters list (`GmCampaign`) card gets the Warning line as its own 44 px row below a dotted rule; it opens a pop-up (440 px on a tablet, the sheet on a phone) whose one button turns the piece back on, Undo after.
 - The GM's view of the sheet gets the same line at its top. The player's views are untouched; a switched-off patron stays hidden from the player (pt-13).
 
-**The Switch app-wide (C5; sp-14).** The built Optional rules list's two-state rows draw the Switch instead of two segments. Which two-choice options count as two-state is ⚑ C-2. Segments stay for three choices or more.
+**The Switch app-wide (C5; sp-14).** The built Optional rules list's two-state rows draw the Switch instead of two segments. The two-state ones are those whose choices read as off and on (their ids or names yes/no, on/off); a two-choice option of two named ways keeps its segments, as do three choices or more (C-2 A, ruled at sitting B).
 
 **The dark pop-up's control edge (C6; sp-22).** Measure `--control` against every dark surface it sits on (`--sheet`, `--popup`, the page, the Selected wash where it applies) and move one token so each is at least 3:1, light mode untouched; whether the dark `--control` lightens or a pop-up gets its own control-edge token is the builder's, by measurement, written in the pull request with the numbers. 06's tokens table follows. Every dark pop-up's pictures change (Announced redraws).
 
-**No new command.** Switches go through `rules.setOptions` (GM only, logged, Undo as built). No new permission case unless ⚑ C-1 goes to a new column, which is then a migration on the TEST project first.
+**No new command.** Switches go through `rules.setOptions` (GM only, logged, Undo as built). No new permission case and no migration (C-1 A).
 
 **Docs, in the same pull requests.** 06: Optional rules list (the supplement's group, the allow row, the pick list variant of the choices' pop-up, one width for a group of pick buttons), the Character card's Warning line, the tokens table (sp-22), each Code column. 05: Optional rules grouped; a character using a switched-off piece. 04: a campaign's allowed parts and ids.
 
 **Scope checks for the builder** (stop and ask):
 - Anything not drawn on page 56, or drawn differently.
-- A two-choice option whose Switch form is unclear (⚑ C-2 not yet ruled).
+- A two-choice option whose choices do not plainly read as off and on (C-2 A): it keeps segments; ask before giving it a Switch.
 - A token change that moves any light-mode value.
 - Anything the player sees.
 
@@ -150,10 +150,10 @@ A good test checks what the GM or a player sees and what a tap does: a row's wor
 
 **Tickets (a guess, 6):** C1 the campaign's allowed state and who uses a piece (logic); C2 the supplement's group on both places; C3 the pick list, its toast and one width; C4 the GM's flag; C5 the Switch for the built list's two-state rows; C6 the dark control edge token.
 
-**⚑ for sitting B:**
-- ⚑ C-1 · Where a campaign keeps its allowed parts and pick-many ids. A: in the pack link's option choices under reserved keys (no migration; saved, logged and undone by `rules.setOptions` as built) (lean). B: a new column on the pack link (a migration, a reader change, the same command).
-- ⚑ C-2 · Which two-choice options become the Switch (sp-14 says "every two-state choice"). A: those whose choices read as off and on (their ids or names yes/no, on/off), the rest (two named ways, such as two ways to count armour) keep segments (lean). B: every option with exactly two choices.
-- ⚑ C-3 · A pick-one whose three choices do not fit as segments on a phone shows the ▾ button (56-6's note); on a tablet, segments. Confirm this follows tf-3's rule as built, with no new rule.
+**Sitting B (2026-11-30):**
+- C-1 · Where a campaign keeps its allowed parts and pick-many ids. Ruled at sitting B: A, in the pack link's option choices under reserved keys (no migration; saved, logged and undone by `rules.setOptions` as built) (driver, technical).
+- C-2 · Which two-choice options become the Switch. Ruled at sitting B: A, those whose choices read as off and on (their ids or names yes/no, on/off); two named ways (such as two ways to count armour) keep segments ("a").
+- C-3 · A pick-one whose three choices do not fit as segments on a phone shows the ▾ button (56-6's note); on a tablet, segments. Ruled at sitting B: tf-3's rule as built, no new rule (driver, technical).
 
 **The parts it relies on** (checked in the code, 30 Nov, main e0b5cd75):
 

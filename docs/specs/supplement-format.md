@@ -1,16 +1,16 @@
 ---
-status: draft for sitting B. Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seams approved by Francis, 2026-11-30 ("yes"): seam 1 (the pack reader and the checker) and seam 2 (the database tests, for this spec's one migration)
+status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seams approved by Francis, 2026-11-30 ("yes"): seam 1 (the pack reader and the checker) and seam 2 (the database tests, for this spec's one migration)
 loop: 7, spec A of three (sp-19): A format, checker and adventure shapes; B `docs/specs/supplement-import.md`; C `docs/specs/supplement-switches.md`
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-1, sp-7, sp-8 to sp-13 for the format, sp-16 all twelve items, sp-19; its "36 pain items mapped" and its two appendices). G-70 (2026-11-02) and l5b-7 for F12. The rulings of the format as built stand: of-1 to of-14, pf-19, plf-4 to plf-11, pt-9, pt-13, ls-4
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)
-mockups: none: data and logic only. Page 56 (december/56-a-supplement-in-a-campaign.html, approved 2026-11-30) is drawn for specs B and C and is read here only for the words a reader must supply (the counts, "Written for <setting>"). F15's players' map has no mockup: its tickets build the data and stop before the screen
+mockups: none: data and logic only. Page 56 (december/56-a-supplement-in-a-campaign.html, approved 2026-11-30) is drawn for specs B and C and is read here only for the words a reader must supply (the counts, "Written for <setting>"). F15's players' map has no mockup: its tickets build the data and stop before the screen. F5 to F8 are built to data and the readers only (A-2 A); their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes)
 order: first. Specs B and C branch from `main` after this spec's pull request merges. The adventure-shape tickets come last on this branch; if they are still open when the rest is done, they leave the pull request and follow from `main` (ib-1), so B and C are not held
 estimate: 10 / 13 / 18 builder turns, low / likely / high, before review rounds (sitting A's "7 to 10 tickets"; 9 expected)
 ---
 
 # Spec: supplement packs, the format and the checker
 
-Loop 7 of the build loop, spec A. Francis typed `/to-spec` for loop 7 on 30 November, after sitting A ruled sp-1 to sp-23 and approved page 56. This spec gives a supplement one known shape: its parts and their kinds, the setting it was written for, nested groups and pick lists, and the twelve format items of ⚑ 8. It gives the checker a stack, a diff and the checks the Pack Creator now does by hand, and it builds G-70 (one hidden field of an item) with this loop's one migration. It also takes the adventure shapes the draft's spec D held. Nothing a player or a GM sees changes in this spec except through parts already built; specs B and C put the new shape on screen. Every example is invented; the supplement is "the zine" (`zine-compendium`).
+Loop 7 of the build loop, spec A. Francis typed `/to-spec` for loop 7 on 30 November, after sitting A ruled sp-1 to sp-23 and approved page 56. This spec gives a supplement one known shape: its parts and their kinds, the setting it was written for, nested groups and pick lists, and the twelve format items of ⚑ 8. It gives the checker a stack, a diff and the checks the Pack Creator now does by hand, and it builds G-70 (one hidden field of an item) with this spec's one migration (spec B has its own, B-1 A). It also takes the adventure shapes the draft's spec D held. Nothing a player or a GM sees changes in this spec except through parts already built; specs B and C put the new shape on screen. Every example is invented; the supplement is "the zine" (`zine-compendium`).
 
 ## Problem Statement
 
@@ -103,11 +103,11 @@ Loop 7 of the build loop, spec A. Francis typed `/to-spec` for loop 7 on 30 Nove
 - A held thing (`npcs[].holds`, as built for G-228) carries the treasure row's `gmOnly` parts (F1's rest).
 - `classes[].skills` may give a skill its own `die`; the skill's chance reader (`skillChance`) uses it and the figure shows as that skill's own chance, in the space it already has (F11).
 - `provenance` on any entry is GM-only: the reader files it with the entry's hidden fields, so the database keeps it from players by the split already built.
-- `images[].keys: [{ n, x, y, label, players }]` is read; a key with `players: false` is filed with the image entry's hidden fields, the same way (F15). Drawing the keys over the picture is not built here.
-- Routes: `opensAfter: <place id>` (F5); a `fly` way and `requires: "<word>"` on a way (F6), read by the routes reader. The words a GM sees are as built (the way's name and its note); a closed route is offered by nothing until the place it names has been visited.
+- `images[].keys: [{ n, x, y, label, players }]` is read; a key with `players: false` is filed with the image entry's hidden fields, the same way (F15), riding the split as built with no second migration (A-3 A); if the split cannot take a key inside an image list without a trigger change, that is a second migration and comes back to Francis. Drawing the keys over the picture is not built here.
+- Routes: `opensAfter: <place id>` (F5); a `fly` way and `requires: "<word>"` on a way (F6), read by the routes reader. The words a GM sees are as built (the way's name and its note); a closed route is offered by nothing until the place it names has been visited. F5 to F8 are built to data and the readers only; a new screen for them waits for the follow-up page (A-2 A, ruled at sitting B).
 - Format 3 is read as format 3 (I5): the reader's known versions widen to 1, 2 and 3; a format 3 file's adventure parts are read by the readers already built for them, and the version note no longer fires.
 
-**G-70: one hidden field of an item (F12), this loop's one migration.**
+**G-70: one hidden field of an item (F12), this spec's one migration.**
 - `gmOnly: ["fields.<label>"]` on an item hides that one custom field and only that. The database trigger that splits an entry's hidden fields into the GM-only table learns the dotted form; the player's copy keeps every other field.
 - One migration, applied to the TEST project first (`npm run db:push:test`, then `npm run test:db`); the push to the main project is Francis's. It drops and renames nothing. Its test runs as a player.
 - The reader stops dropping the dotted form with a note (l5b-7's interim), and the checker stops warning on it.
@@ -170,10 +170,10 @@ Playwright is not needed here. `npm run check` before every commit.
 
 **Tickets (a guess, 9):** A1 parts, prefers, credits and the part gate; A2 groups, pick one and pick many; A3 entry `replaces` and a patch that adds a section; A4 the checker's stack and diff, runnable from the checkout, the built-shape notes; A5 treasure rows, `valueOf`, a held thing's hidden parts, a skill's `die`, `provenance`; A6 G-70 and its migration; A7 R3 and the converter skill's notes (docs); A8 format 3, `opensAfter`, `fly` and a way's `requires`; A9 map keys as data.
 
-**⚑ for sitting B:**
-- ⚑ A-1 · R3's form. A: a "What the app does with it" line beside each field in 07, written by hand, section by section (lean: 07 is where the Pack Creator reads; the loop's fields first, then the rest in A7). B: a reference generated from the readers into `docs/generated/`, needing a description per field in code.
-- ⚑ A-2 · The adventure shapes' visible ends have no mockup: a route closed until a visit (F5), a way only some can use (F6), a row's treasure handed out from an encounter table (F7, F8). A: build to data and the readers only, as F15, each screen waiting for its own mockup (lean). B: Francis rules they show through the built parts as today's text lines (the way's note, the row's words), no new mockup.
-- ⚑ A-3 · F15's hidden keys and F14's provenance ride on the hidden-fields split already built (no second migration). Lean A; if the split cannot take a key inside an image list without a trigger change, that is a second migration and comes back to Francis.
+**Sitting B (2026-11-30):**
+- A-1 · R3's form. Ruled at sitting B: A, a "What the app does with it" line beside each field in 07, written by hand, section by section; the loop's fields first, then the rest in A7 (driver, technical).
+- A-2 · The adventure shapes' visible ends (F5, F6, F7, F8). Ruled at sitting B: A, built to data and the readers only, as F15; their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes) ("a").
+- A-3 · F15's hidden keys and F14's provenance. Ruled at sitting B: A, they ride on the hidden-fields split already built (no second migration); if the split cannot take a key inside an image list without a trigger change, that is a second migration and comes back to Francis (driver, technical).
 
 **The parts it relies on** (checked in the code, 30 Nov, main e0b5cd75):
 
