@@ -1085,6 +1085,22 @@ export function createFakeDb(): FakeWorld {
   };
   const packlessPlace = { pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, settlement: null };
   // A settlement (M8b slice 0, pull request 2): marked by its pack, or (older places) Safe or Hostile by the GM.
+  // A `place:<entry id>` entry of a pack town, as public.scene_town reads it (ticket #267; tsn-1, pn-1): the place in
+  // town's own row (live, same pack, its parent the town), else, while the pack is attached, its pack location (its
+  // parent the town). The name for players and the map number; null for any other entry or where none is given.
+  const townPlaceRead = (town: Row, key: string): { name: string | null; mapNumber: string | null } => {
+    const none = { name: null, mapNumber: null };
+    if (!key.startsWith('place:') || !town.pack_id) return none;
+    const entryId = key.slice('place:'.length);
+    const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const row = tables.places.find((q) => q.campaign_id === town.campaign_id && !q.undone && q.pack_id === town.pack_id && q.pack_entry_id === entryId && q.pack_parent_id === town.pack_entry_id);
+    if (row) return { name: (row.players_name as string) || String(row.name), mapNumber: words(row.pack_key) };
+    if (!tables.campaign_packs.some((cp) => cp.campaign_id === town.campaign_id && cp.pack_id === town.pack_id)) return none;
+    const location = tables.library_entries.find((l) => l.pack_id === town.pack_id && l.kind === 'location' && l.pack_entry_id === entryId);
+    const data = (location?.data ?? {}) as { parentId?: unknown; key?: unknown; playerView?: { name?: unknown } };
+    if (!location || data.parentId !== town.pack_entry_id) return none;
+    return { name: words(data.playerView?.name), mapNumber: words(data.key) };
+  };
   const isSettlementRow = (p: Row) => (!!p.settlement && typeof p.settlement === 'object') || p.safety === 'safe' || p.safety === 'hostile';
   const placeInCampaign = (campaign: unknown, placeId: unknown): Row | undefined => tables.places.find((p) => p.id === placeId && p.campaign_id === campaign && !p.undone);
   const putGroupAt = (campaign: unknown, expedition: unknown, group: number, placeId: unknown, tag: Tag): Row => {
@@ -2067,7 +2083,7 @@ export function createFakeDb(): FakeWorld {
     scene_pictures: ({ campaign, as_player }) => {
       return { data: shownPlacePictures(campaign, as_player).map(({ group, assetId }) => ({ group_number: group, asset_id: assetId })), error: null };
     },
-    // The town screen (M5b step 6c), like …_m5b_6c_town_screen.sql: each of the reader's groups at a settlement place
+    // The town screen (M5b step 6c), like …_m5b_6c_town_screen.sql (map numbers: …_town_rest_a_scene_town_map_number.sql): each of the reader's groups at a settlement place
     // (its current visit in the newest expedition, under way or ended) gets the places in town shown to players.
     scene_town: ({ campaign, as_player }) => {
       withGroupRows();
@@ -2088,8 +2104,9 @@ export function createFakeDb(): FakeWorld {
         const town = (place.town ?? {}) as Record<string, { name: string; kind?: string; shown: boolean; open: boolean }>;
         return Object.entries(town)
           .filter(([, e]) => e.shown === true)
-          .sort(([ka, a], [kb, b]) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || ka.localeCompare(kb))
-          .map(([key, e]) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: e.name, kind: e.kind ?? '', open: e.open }));
+          .map(([key, e]) => ({ key, e, inTown: townPlaceRead(place, key) }))
+          .sort((x, y) => (x.inTown.name ?? x.e.name).toLowerCase().localeCompare((y.inTown.name ?? y.e.name).toLowerCase()) || x.key.localeCompare(y.key))
+          .map(({ key, e, inTown }) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: inTown.name ?? e.name, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
       });
       return { data: rows, error: null };
     },

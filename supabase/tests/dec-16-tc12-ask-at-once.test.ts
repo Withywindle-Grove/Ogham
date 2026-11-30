@@ -10,6 +10,8 @@
 //     no other stock line that is out or undecided;
 //   * forged ids are refused: another player's character, a character of another campaign, a campaign the asker is
 //     not in; another campaign's shop answers never answer here; a past day is never answered at once;
+//   * ticket #267 (migration 20261130110000_town_rest_b_availability_in_words.sql): a thing with availability in words
+//     waits for the GM;
 //   * the transaction setting the function uses can't be set by a player to answer their own send_request;
 //   * review fix, round 1 (migration 20261126100000_dec16_tc12_ask_only_offered_shop.sql): a shop not shown, closed,
 //     or not in the town the group is in answers nothing at once; the price said is the entry's, never the prompt's.
@@ -51,6 +53,8 @@ const TRAP = 'tc12-eel-trap';
 const GLASS = 'tc12-spyglass';
 const HOOK = 'tc12-boat-hook';
 const FAR = 'tc12-far-lamp';
+// Its availability in plain words (tac-6, ticket #267).
+const SHAWL = 'tc12-river-shawl';
 
 async function makePack(person: Person, name: string, items: Record<string, unknown>[]) {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version: '0.1' }, items }));
@@ -63,7 +67,7 @@ async function makePack(person: Person, name: string, items: Record<string, unkn
 beforeAll(async () => {
   world = await buildWorld();
   const chance = (id: string, c: string) => ({ id, name: id, category: 'gear', value: { herons: 2 }, availability: { chance: c } });
-  const packId = await makePack(world.gm, 'TC12 fen goods', [chance(OIL, '3-in-6'), chance(ROPE, '3-in-6'), chance(TRAP, 'always'), chance(GLASS, '1-in-6'), chance(HOOK, '2-in-6')]);
+  const packId = await makePack(world.gm, 'TC12 fen goods', [chance(OIL, '3-in-6'), chance(ROPE, '3-in-6'), chance(TRAP, 'always'), chance(GLASS, '1-in-6'), chance(HOOK, '2-in-6'), { id: SHAWL, name: SHAWL, category: 'gear', value: { herons: 2 }, availability: 'towns only' }]);
   await as(world.gm, attachPack, { campaignId: world.campaignId, packId });
   const otherPackId = await makePack(world.gm, 'TC12 barrow goods', [chance(FAR, '3-in-6')]);
   await as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId: otherPackId });
@@ -121,6 +125,15 @@ describe('answered at once from the day\'s stock (tn-7)', () => {
     expect((await ask(prompt(GLASS))).status).toBe('waiting');
     expect((await ask(prompt('tc12-no-such-thing'))).status).toBe('waiting');
     expect((await ask(prompt(null, ''))).status).toBe('waiting');
+  });
+
+  // Purpose (ticket #267, tac-6): a thing whose availability is written in plain words waits for the GM at a setting's
+  // shop, never "In stock" at once; once the GM sets it in today, it is answered at once like any other.
+  it('availability in words waits for the GM', async () => {
+    const asked = await ask(prompt(SHAWL));
+    expect([asked.status, asked.answer]).toEqual(['waiting', null]);
+    expect(await set(SHAWL, 'in')).toMatchObject({ ok: true });
+    expect((await ask(prompt(SHAWL))).status).toBe('answered');
   });
 
   // Purpose (review fix): the price said is the entry's, never the device's: a tampered prompt price reaches neither

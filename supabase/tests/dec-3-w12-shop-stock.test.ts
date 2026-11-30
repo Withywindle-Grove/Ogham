@@ -15,6 +15,8 @@
 //     role's) gives the same answer as stockDefault (in, out or undecided) for every shape and every town size (none,
 //     a listed one, an unlisted one); (b) the reader, on a day with no rows, returns exactly the things whose
 //     stockDefault is in with no size, so the reader feeds the default the item's real availability.
+//   * ticket #267 (migration 20261130110000_town_rest_b_availability_in_words.sql): availability in plain words is among
+//     the shapes (undecided; an empty or blank string is none), GM-only words included.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -44,6 +46,8 @@ const WAND = 'w12-wand';
 const FAR_LAMP = 'w12-far-lamp';
 // Its availability kept GM-only by its pack (`gmOnly`): sold only in a city.
 const CLOAK = 'w12-city-cloak';
+// Its availability in plain words, kept GM-only by its pack (ticket #267): it still waits for the GM.
+const SHAWL = 'w12-words-shawl';
 // Not for sale, said GM-only (`gmOnly: ['forSale']`); with no availability it would read in.
 const CHARM = 'w12-charm';
 
@@ -65,6 +69,11 @@ const SHAPES: Record<string, unknown> = {
   'w12-p-newline': { where: ['\nTown\n'], chance: 'always\n' },
   'w12-p-nbsp': { chance: ' always ' },
   'w12-p-blank-nbsp': { where: [' ', '\t'], note: ' ' },
+  // Availability in plain words (tac-6, ticket #267): undecided; an empty string, or white space only, is none (in).
+  'w12-p-words': 'towns only',
+  'w12-p-words-spaced': ' \ttowns only\u00a0',
+  'w12-p-words-empty': '',
+  'w12-p-words-blank': ' \t\u00a0',
 };
 // The town sizes the direct parity check uses: none known, a listed one, an unlisted one.
 const SIZES = [null, 'Town', 'Hamlet'] as const;
@@ -86,6 +95,7 @@ beforeAll(async () => {
   // Not for sale: a magic thing, "always" in stock if it were.
   items.push({ id: WAND, name: WAND, category: 'magic-wand', availability: { chance: 'always' } });
   items.push({ id: CLOAK, name: CLOAK, category: 'gear', availability: { where: ['City'] }, gmOnly: ['availability'] });
+  items.push({ id: SHAWL, name: SHAWL, category: 'gear', availability: 'only from the river barges', gmOnly: ['availability'] });
   items.push({ id: CHARM, name: CHARM, category: 'gear', forSale: false, gmOnly: ['forSale'] });
   packId = await makePack(world.gm, 'W12 fen goods', items);
   await as(world.gm, attachPack, { campaignId: world.campaignId, packId });
@@ -271,6 +281,15 @@ describe('a new day, and what a player reads', () => {
     expect(JSON.stringify(rows)).not.toContain('City');
     expect(await readIn(world.playerA, 20, [CLOAK])).toEqual([]);
     expect(await readIn(world.playerA, 20, [CLOAK, LANTERN])).toEqual([LANTERN]);
+  });
+
+  // Purpose (ticket #267): availability in plain words the pack keeps GM-only still waits for the GM: with no row a
+  // player does not get it, and its words never reach the player.
+  it('a GM-only availability in words still decides', async () => {
+    const rows = must(await world.playerA.db.from('library_entries').select('data').eq('pack_id', packId).eq('pack_entry_id', SHAWL));
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain('barges');
+    expect(await readIn(world.playerA, 20, [SHAWL, LANTERN])).toEqual([LANTERN]);
   });
 
   // Purpose: a GM-only forSale: false keeps a thing off the players' list, though with no availability it would read
