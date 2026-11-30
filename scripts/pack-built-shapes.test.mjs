@@ -16,8 +16,10 @@ const fixture = () => JSON.parse(readFileSync(FIXTURE, 'utf8'));
 /** The environment of a plain `node` run: no npm script's name, so a path is read from the folder it runs in. */
 const plainEnv = () => {
   const env = { ...process.env };
-  delete env.npm_lifecycle_event;
-  delete env.INIT_CWD;
+  // Windows keeps environment names in any case (npm sets NPM_LIFECYCLE_EVENT there): drop them whatever their case.
+  for (const name of Object.keys(env)) {
+    if (['npm_lifecycle_event', 'init_cwd'].includes(name.toLowerCase())) delete env[name];
+  }
   return env;
 };
 /** Runs the checker; its output's lines and its exit code. */
