@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 57, the setting's switches (loop 7b, sitting A, not yet approved)</title>
+<title>December: page 57, the setting's switches (loop 7b, sitting A, redrawn as ruled, not yet approved)</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -144,16 +144,16 @@ const track = (on) => `<span class="tr"><span class="th">${on ? '✓' : '✕'}</
 const bare = (on, l) => `<span class="sw" role="switch" aria-checked="${on}" aria-label="${l}">${track(on)}</span>`;
 const fold = (open, name, count, lvl = 1, when = '') => `<div class="fold${lvl === 2 ? ' l2' : ''}" role="button" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span><span><b>${name}</b>${count ? `<span class="c">, ${count}</span>` : ''}${when ? `<span class="when">${when}</span>` : ''}</span></div>`;
 const seg = (opts, on) => `<span class="seg" role="group">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}" role="button" aria-pressed="${i === on}">${i === on ? '✓ ' : ''}${o}</span>`).join('')}</span>`;
-// an Optional Rule: ⓘ, name, its line, the bare Switch
-const rule = (name, meta, on) => `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta}</div></div><div class="right">${bare(on, name)}</div></div>`;
+// an Optional Rule: ⓘ, name, its line only when it has something to say (C7), the bare Switch
+const rule = (name, meta, on) => `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div>${meta ? `<div class="m">${meta}</div>` : ''}</div><div class="right">${bare(on, name)}</div></div>`;
 // a Core Rule: ⓘ and name, "Always on" in words where a switch would be; no control, nothing to tap but the ⓘ (⚑ 2 A)
 const core = (name, meta = 'Core rule') => `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta}</div></div><div class="right"><span class="always">Always on</span></div></div>`;
 // a Core Rule Option (pick one): segments on a tablet, a ▾ button under the words on a phone (tf-3)
 const pick = (name, meta, opts, on, ph) => ph
   ? `<div class="row stack"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta}</div></div><div class="right"><span class="btn" role="button">${opts[on]} <small>${on + 1} of ${opts.length}</small> ▾</span></div></div>`
   : `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta}</div></div><div class="right">${seg(opts, on)}</div></div>`;
-// a Core GM Toolkit part: the whole row is the Switch (ds-1c), on from the start (lb-3)
-const kit = (name, meta, on) => `<div class="row" role="switch" aria-checked="${on}"><div><div class="n">${name}</div><div class="m">${meta}</div></div><div class="right">${track(on)}</div></div>`;
+// a Core GM Toolkit part: ⓘ ("Off, these are offered nowhere; the core rule stays.", C6), what it holds, the bare Switch; on from the start (lb-3)
+const kit = (name, meta, on) => `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta}</div></div><div class="right">${bare(on, name)}</div></div>`;
 // a rule the app cannot play: built "Run by hand ›" (manual rules), still a Switch
 const byHand = (name, meta, on) => `<div class="row"><div><div class="n">${info(name)}<span>${name}</span></div><div class="m">${meta} <span class="manual" role="button">Run by hand ›</span></div></div><div class="right">${bare(on, name)}</div></div>`;
 const bar = (left, title) => `<div class="bar"><span>${left}</span><span class="t">${title}</span><span></span></div>`;
@@ -165,17 +165,17 @@ const head = (line) => `<div class="shead"><div class="name">${SET}</div><div cl
 const f1 = (m) => `<div class="dev tab ${m}">${bar('<span class="back">‹ Campaign</span>', 'Rules for this campaign')}<div class="body"><div class="col">
   <p class="scrolled">Scrolled to Fen Rules, Advanced, its fourth chapter open. Its head and three chapters are above, folded (57-2 shows them).</p>
   <div class="src">
-  ${fold(true, 'Adventuring', '12 rules: 9 choices, 3 on')}
+  ${fold(true, 'Adventuring', '9 choices, 3 on')}
   <div class="ind">
     ${core('Time, weight and moving')}
-    ${pick('Carrying', 'Core rule option. Pick one', ['Light', 'Detailed'], 0, false)}
-    ${kit('Advice for the party', 'GM toolkit, on from the start. 1 article', true)}
+    ${pick('Carrying', 'Pick one', ['Light', 'Detailed'], 0, false)}
+    ${kit('Advice for the party', 'GM toolkit, on from the start. 2 articles, 6 tables', true)}
     ${core('Wounds, healing and death')}
     ${rule('The long road back', 'Changes Wounds, healing and death', false)}
     ${fold(true, 'Other fight matters', '8 choices, 2 on', 2)}
-    ${rule('Two weapons at once', 'Optional rule', true)}
-    ${rule(LONG, 'Optional rule', true)}
-    ${rule('Charging in', 'Optional rule', false)}
+    ${rule('Two weapons at once', '', true)}
+    ${rule(LONG, '', true)}
+    ${rule('Charging in', '', false)}
   </div></div></div></div>
   <div class="goes" style="bottom:0">5 more in Other fight matters ↓</div></div>`;
 
@@ -186,11 +186,11 @@ const f2 = (on) => (m) => `<div class="dev ph ${m}">${bar('<span class="back">�
   ${fold(true, 'Kindreds', on ? '2 choices, 1 on' : '2 choices, none on')}
   <div class="ind">
     ${core('Kindreds and their traits', 'Core rule. 10 kindreds')}
-    ${rule('Open every class to every kindred', on ? 'Optional rule' : 'Optional rule. 1 more choice when on', on)}
-    ${on ? `<div class="ind">${rule('Humans gain a knack', 'Follows Open every class to every kindred', false)}</div>` : ''}
+    ${rule('Open every class to every kindred', on ? '' : '1 more choice when on', on)}
+    ${on ? rule('Humans gain a knack', 'Follows Open every class to every kindred', false) : ''}
   </div>
   ${fold(false, 'Equipment', '1 choice, Light')}
-  ${fold(false, 'Magic', '20 rules: 4 choices, none on; GM toolkit on')}
+  ${fold(false, 'Magic', '4 choices, none on; GM toolkit off')}
   </div></div></div>`;
 
 // ---- 57-3: set-up step 3, tablet (cut): chapters folded, core rules not listed (⚑ 2 A) ----
@@ -201,14 +201,14 @@ const f3 = (m) => `<div class="dev cut ${m}"><div class="body">
   <div class="src">${head('41 choices, 6 on as the book suggests')}
   ${fold(true, 'Player characters', '5 choices, 2 on')}
   <div class="ind">
-    ${pick('Making characters', 'Core rule option. Pick one', ['Quick', 'Standard', 'Rolled in order'], 1, false)}
-    ${rule('Armour counts up', 'Optional rule', true)}
-    ${rule('Skills from a past life', 'Optional rule', false)}
-    ${rule('Weapon training', 'Optional rule', false)}
-    ${byHand('Two classes at once', 'Optional rule. The app cannot play it yet.', false)}
+    ${pick('Making characters', 'Pick one', ['Quick', 'Standard', 'Rolled in order'], 1, false)}
+    ${rule('Armour counts up', '', true)}
+    ${rule('Skills from a past life', '', false)}
+    ${rule('Weapon training', '', false)}
+    ${byHand('Two classes at once', 'The app cannot play it yet.', false)}
   </div>
   ${fold(false, 'Kindreds', '2 choices, none on')}
-  ${fold(false, 'Magic', '20 rules: 4 choices, none on; GM toolkit on')}
+  ${fold(false, 'Magic', '4 choices, none on')}
   </div></div>
   <div class="goes">5 more chapters ↓</div>
   <div class="foot"><span class="btn">Back</span><span class="btn pri">Next</span></div></div>`;
@@ -219,11 +219,11 @@ const f3p = (m) => `<div class="dev ph ${m}"><div class="body">
   <div class="src">${head('41 choices, 6 on as the book suggests')}
   ${fold(true, 'Player characters', '5 choices, 2 on')}
   <div class="ind">
-    ${pick('Making characters', 'Core rule option. Pick one', ['Quick', 'Standard', 'Rolled in order'], 1, true)}
-    ${rule('Armour counts up', 'Optional rule', true)}
-    ${rule('Skills from a past life', 'Optional rule', false)}
-    ${rule('Weapon training', 'Optional rule', false)}
-    ${byHand('Two classes at once', 'Optional rule. The app cannot play it yet.', false)}
+    ${pick('Making characters', 'Pick one', ['Quick', 'Standard', 'Rolled in order'], 1, true)}
+    ${rule('Armour counts up', '', true)}
+    ${rule('Skills from a past life', '', false)}
+    ${rule('Weapon training', '', false)}
+    ${byHand('Two classes at once', 'The app cannot play it yet.', false)}
   </div></div></div>
   <div class="goes">7 more chapters ↓</div>
   <div class="foot"><span class="btn">Back</span><span class="btn pri">Next</span></div></div>`;
@@ -234,15 +234,8 @@ const f4a = (m) => `<div class="dev ph ${m}" style="height:auto">${bar('<span cl
   <p class="empty">This setting has no optional rules. Its 38 core rules are always on, and its GM toolkit is on.</p>
   ${kit('Monsters, treasure and tables', 'GM toolkit, on from the start. 214 creatures, 999 items', true)}
   </div></div></div>`;
-const f4b = (m) => `<div class="dev ph ${m}" style="height:auto">${bar('<span class="back">‹</span>', 'Rules for this campaign')}<div class="body">
-  <div class="src">${head('⚑ 2 B: core rules as one line')}
-  ${fold(true, 'Adventuring', '9 choices, 3 on')}
-  <div class="ind">
-    <div class="row"><div><div class="n">3 core rules, always on</div><div class="m">Time, weight and moving; Wounds, healing and death; Other fight matters</div></div><div class="right"><span class="manual" role="button">Read ›</span></div></div>
-    ${pick('Carrying', 'Core rule option. Pick one', ['Light', 'Detailed'], 0, true)}
-  </div></div></div></div>`;
 const f4c = (m) => `<div class="dev ph ${m}" style="height:auto">${bar('<span class="back">‹</span>', 'Rules for this campaign')}<div class="body">
-  <div class="src">${fold(true, 'Magic', '20 rules: 4 choices, none on; GM toolkit on')}
+  <div class="src">${fold(true, 'Magic', '4 choices, none on')}
   <div class="ind">
     ${core('Casting and memorising')}
     ${core('Spell books')}
@@ -255,7 +248,7 @@ const f4c = (m) => `<div class="dev ph ${m}" style="height:auto">${bar('<span cl
 const f5 = (m) => `<div class="dev ph ${m}" style="height:auto"><div class="body">
   ${core('Wounds, healing and death')}
   ${rule('The long road back', 'Off', false)}${rule('Two weapons at once', 'On', true)}
-  ${kit('Advice for the party', 'GM toolkit, on', true)}${kit('Advice for the party', 'GM toolkit, switched off', false)}
+  ${kit('Advice for the party', 'GM toolkit, on. 2 articles, 6 tables', true)}${kit('Advice for the party', 'GM toolkit, switched off. 2 articles, 6 tables', false)}
   ${pick('Carrying', 'Pick one', ['Light', 'Detailed'], 1, false)}</div></div>`;
 
 const pair = (fn, labelL = 'Light', labelD = 'Dark') => `<div class="pair"><div><p>${labelL}</p>${fn('light')}</div><div><p>${labelD}</p>${fn('dark')}</div></div>`;
@@ -263,39 +256,39 @@ const gap = '<div style="height:var(--space-4)"></div>';
 const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
 
 document.getElementById('out').innerHTML = `
-<h1>Page 57: the setting's switches (loop 7b, sitting A)</h1>
-<p class="note"><b>Not yet approved.</b> Drawn 2026-11-30 for sitting A of loop 7b (<code>docs/design/rulings/loop7b-setting-and-adventure-packs-2026-11-30.md</code>). Built on page 56's parts, approved 2026-11-30: the source's head, the chapter folds (GroupToggle), the Switch (ds-1c, its bare variant beside an ⓘ), the pick-one as segments on a tablet and a ▾ button on a phone (tf-3), "Run by hand ›" for a rule the app cannot play. Each frame draws the leaning option of the ⚑ it names; ⚑ 2 B is drawn once in 57-4 for comparison. Every name and number is invented.</p>
-${frame('57-1', 'The Rules tab, tablet held sideways, 1180 × 820. The setting\'s rules sit in <b>the book\'s chapters</b>, folded (lb-2, ⚑ 4 A); each chapter\'s line counts its choices and how many are on. Adventuring is open: a <b>Core Rule</b> says “Always on” in words where a switch would sit, with no control (⚑ 2 A; never a disabled switch); a <b>Core Rule Option</b> is a pick-one (Carrying, two named ways, ⚑ 7 A: segments, not a Switch); the <b>Core GM Toolkit</b> part is an allow row, on from the start (lb-3, ⚑ 3, ⚑ 4 A: in its chapter); an <b>Optional Rule</b> sits under the core rule it changes and says so; a core rule that heads several optional rules is a second-level fold (Other fight matters, lb-2). The long name wraps.', pair(f1))}
-${frame('57-2', 'Phone, 375 px. A <b>follow-up</b> (lb-2): while its parent is off it is not shown, and the parent\'s line says “1 more choice when on” (⚑ 6 A). Switched on, the follow-up appears one step in, off, saying what it follows. The second indent is the follow-up\'s only (sp-10 allows one; ⚑ 6 says so).', pair(f2(false), 'Light, parent off', 'Dark, parent off') + gap + pair(f2(true), 'Light, parent on', 'Dark, parent on'))}
-${frame('57-3', 'Set-up step 3 (page 56\'s step), tablet (cut, 760) and phone. The layout differs from the Rules tab in one way: <b>core rules are not listed</b> here, only the choices (⚑ 2 A); the guide line says where to read them. Chapters start folded except the first (⚑ 4 A; page 56\'s kind folds start open because a supplement has three). A rule the app cannot play yet keeps its Switch and the built “Run by hand ›”. One accent: Next.', pair(f3, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f3p, 'Light, phone', 'Dark, phone'))}
-${frame('57-4', 'States. Left pair: a setting with <b>no optional rules</b> (0 choices; 999 items in its toolkit). Middle pair: <b>⚑ 2 B</b> for comparison, a chapter\'s core rules as one line opening a reading list. Right pair: <b>a chapter of 20 rules</b> in the book\'s order, cut after six; core rules and their changes alternate, so the chapter reads like the book.', pair(f4a, 'Light, 0 choices', 'Dark, 0 choices') + gap + pair(f4b, 'Light, ⚑ 2 B', 'Dark, ⚑ 2 B') + gap + pair(f4c, 'Light, 20 rules', 'Dark, 20 rules'))}
+<h1>Page 57: the setting's switches (loop 7b, sitting A, redrawn as ruled)</h1>
+<p class="note"><b>Not yet approved.</b> Drawn 2026-11-30 for sitting A of loop 7b and redrawn once the same day as Francis ruled it (<code>docs/design/rulings/loop7b-setting-and-adventure-packs-2026-11-30.md</code>: ⚑ 2 A without a "Choices only" toggle, ⚑ 4 A, ⚑ 6 A with C4, ⚑ 7 A; critique C5, C6, C7 and C9 taken). Built on page 56's parts, approved 2026-11-30: the source's head, the chapter folds (GroupToggle), the Switch (ds-1c, its bare variant beside an ⓘ), the pick-one as segments on a tablet and a ▾ button on a phone (tf-3), "Run by hand ›" for a rule the app cannot play. Every name and number is invented.</p>
+${frame('57-1', 'The Rules tab, tablet held sideways, 1180 × 820. The setting\'s rules sit in <b>the book\'s chapters</b>, folded (⚑ 4 A); each chapter\'s line counts its choices only and how many are on (C5). Adventuring is open: a <b>Core Rule</b> is a row in its chapter saying “Always on” in words where a switch would sit, with no control (⚑ 2 A; never a disabled switch); a <b>Core Rule Option</b> with two named ways is segments, “Pick one” (⚑ 7 A, C7); the <b>Core GM Toolkit</b> part says what it holds and has its ⓘ, “Off, these are offered nowhere; the core rule stays.” (C6), on from the start (lb-3); an <b>Optional Rule</b> sits under the core rule it changes and says so, and says nothing more when it has nothing to say (C7); a core rule that heads several optional rules is a second-level fold (Other fight matters). The long name wraps.', pair(f1))}
+${frame('57-2', 'Phone, 375 px. A <b>follow-up</b>: while its parent is off it is not shown, and the parent\'s line says “1 more choice when on” (⚑ 6 A). Switched on, the follow-up appears under it at the same indent (C4: one indent only), its line saying what it follows. Magic\'s line shows the toolkit only because it is off (C5).', pair(f2(false), 'Light, parent off', 'Dark, parent off') + gap + pair(f2(true), 'Light, parent on', 'Dark, parent on'))}
+${frame('57-3', 'Set-up step 3 (page 56\'s step), tablet (cut, 760) and phone. One difference from the Rules tab: <b>core rules are not listed</b> here, only the choices (⚑ 2 A); the guide line says where to read them. Chapters start folded except the first (⚑ 4 A). A rule the app cannot play yet keeps its Switch and the built “Run by hand ›” (C9: its target is checked at 375 when built). One accent: Next.', pair(f3, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f3p, 'Light, phone', 'Dark, phone'))}
+${frame('57-4', 'States. Left pair: a setting with <b>no optional rules</b> (0 choices; 999 items in its toolkit). Right pair: <b>a chapter of 20 rules</b> in the book\'s order, cut after six; core rules and their changes alternate, so the chapter reads like the book (⚑ 2 A).', pair(f4a, 'Light, 0 choices', 'Dark, 0 choices') + gap + pair(f4c, 'Light, 20 rules', 'Dark, 20 rules'))}
 ${frame('57-5', 'Colour is not alone: a switch\'s knob moves and carries a cross or a tick; a chosen segment has ✓ and a 2 px edge; “Always on” is words, not a colour. Drawn in grey for Francis to judge. Measured (06 tokens) on the page, light / dark: muted words (“Always on”, the lines) <b>6.82 / 8.28</b>; ink 17.11 / 15.87; a control edge (switch off, segments) <b>3.59 / 3.62</b>; the Selected edge (switch on, chosen segment) 9.97 / 6.42; the ⓘ 6.74 / 8.66; Next\'s words on the accent 10.43 / 6.42. The Selected wash alone is 1.21 / 1.26 against the sheet (page 56): it never carries the state by itself.', `<div class="grey">${pair(f5, 'Light, grey', 'Dark, grey')}</div>`)}
 
-<h1>Critique (impeccable critique, followed by hand; no detector ran)</h1>
+<h1>Critique (impeccable critique, followed by hand; no detector ran), as ruled</h1>
 <table class="sc">
-<tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
-<tr><td>C1</td><td>Score 27 of 40 (status 3, language 3, control 3, consistency 2, error prevention 3, recognition 3, flexibility 2, minimalism 2, recovery 3, help 3). Personas: a first-time GM at set-up, a GM tuning rules mid-campaign, the same on a phone between sessions.</td><td>For reading; the findings below carry the fixes.</td></tr>
-<tr><td>C2</td><td>Core rules in the list (⚑ 2 A) push the choices down: Magic shows 15 “Always on” rows around 4 choices (57-4). A tuning GM scrolls past reading he does not need.</td><td>Keep A (the book's order, lb-2), and add a “Choices only” view toggle at the setting's head on the Rules tab; or take ⚑ 2 B. Francis picks.</td></tr>
-<tr><td>C3</td><td>The Carrying pick-one has two named ways drawn as segments, while sp-14 says the Switch for every two-state choice.</td><td>⚑ 7: segments for two named ways, the Switch only for on or off (lean A).</td></tr>
-<tr><td>C4</td><td>The follow-up's second indent (57-2) breaks page 56's one-indent rule (C2 there).</td><td>Drop the indent and keep “Follows Open every class to every kindred” as its line; or allow it for follow-ups only. Lean: drop the indent.</td></tr>
-<tr><td>C5</td><td>The chapter lines grow long (“20 rules: 4 choices, none on; GM toolkit on”) and wrap at 375.</td><td>Count choices only (“4 choices, none on”); say the toolkit only when it is off (“GM toolkit off”).</td></tr>
-<tr><td>C6</td><td>The Core GM Toolkit row says “1 article” and has no ⓘ: the GM cannot tell what switching it off removes.</td><td>Say what it holds as page 56 does (“4 lists, 312 spells”), and add the row's ⓘ: “Off, these are offered nowhere; the core rule stays.” (⚑ 5).</td></tr>
-<tr><td>C7</td><td>“Optional rule” under every switch and “Core rule option. Pick one” are the pack's words, not the GM's; the Switch and the segments already say it.</td><td>Drop “Optional rule” where a row has nothing else to say; “Pick one” alone for a pick-one; keep “Core rule” (it explains “Always on”).</td></tr>
-<tr><td>C8</td><td>On set-up only the first chapter is open; a first-time GM may tap Next without opening the rest.</td><td>Keep: the source line says “6 on as the book suggests”, so Next is safe. No change proposed.</td></tr>
-<tr><td>C9</td><td>“Run by hand ›” sits inside the line and wraps on a phone; its 44 px target shares the row with the Switch.</td><td>As built for manual rules; check its target at 375 when built.</td></tr>
+<tr><th>#</th><th>Finding</th><th>Taken</th></tr>
+<tr><td>C1</td><td>Score 27 of 40 (status 3, language 3, control 3, consistency 2, error prevention 3, recognition 3, flexibility 2, minimalism 2, recovery 3, help 3). Personas: a first-time GM at set-up, a GM tuning rules mid-campaign, the same on a phone between sessions.</td><td>For reading.</td></tr>
+<tr><td>C2</td><td>Core rules in the list push the choices down: Magic shows its core rules around 4 choices (57-4).</td><td>Settled by ⚑ 2 A <b>without</b> the “Choices only” toggle; ⚑ 2 B's comparison frame dropped.</td></tr>
+<tr><td>C3</td><td>The Carrying pick-one has two named ways drawn as segments, while sp-14 says the Switch for every two-state choice.</td><td>Settled by ⚑ 7 A: segments; frames 57-1, 57-5.</td></tr>
+<tr><td>C4</td><td>The follow-up's second indent broke page 56's one-indent rule.</td><td>Taken (⚑ 6 A), done in frame 57-2: one indent, “Follows …” as its line.</td></tr>
+<tr><td>C5</td><td>The chapter lines grew long and wrapped at 375.</td><td>Taken, done in frames 57-1 to 57-4: choices only (“4 choices, none on”); “GM toolkit off” only when off (57-2).</td></tr>
+<tr><td>C6</td><td>The Core GM Toolkit row said “1 article” and had no ⓘ.</td><td>Taken, done in frames 57-1, 57-4, 57-5: says what it holds (“2 articles, 6 tables”, “4 lists, 312 spells”), with its ⓘ: “Off, these are offered nowhere; the core rule stays.”</td></tr>
+<tr><td>C7</td><td>“Optional rule” under every switch and “Core rule option. Pick one” were the pack's words, not the GM's.</td><td>Taken, done in frames 57-1 to 57-5: “Optional rule” dropped where a row has nothing else to say; “Pick one” alone; “Core rule” kept.</td></tr>
+<tr><td>C8</td><td>On set-up only the first chapter is open; a first-time GM may tap Next without opening the rest.</td><td>Kept as is: the source line says “6 on as the book suggests”, so Next is safe.</td></tr>
+<tr><td>C9</td><td>“Run by hand ›” sits inside the line and wraps on a phone; its 44 px target shares the row with the Switch.</td><td>Taken as a note (57-3): as built for manual rules; the builder checks its target at 375.</td></tr>
 </table>
 
-<h1>Self-review (designer.md checklist)</h1>
+<h1>Self-review (designer.md checklist), after the redraw</h1>
 <table class="sc">
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Nielsen's 10</td><td>Status: every chapter counts its choices and how many are on. Language: no ids, no “part”. Control: every switch saves and is undone as built. Consistency: page 56's parts only, plus “Always on” words. Recognition: the book's chapter names.</td></tr>
-<tr><td>Every state</td><td>Drawn: no choices (57-4), a chapter of 20 (57-4), parent off and on (57-2), toolkit on and off (57-5). Not drawn: loading, error, offline (as built for the Rules tab).</td></tr>
+<tr><td>Nielsen's 10</td><td>Status: every chapter counts its choices and how many are on. Language: no ids, no “part”, no pack words (C7). Control: every switch saves and is undone as built. Consistency: page 56's parts only, plus “Always on” words; one indent everywhere (C4). Recognition: the book's chapter names. Help: the toolkit's ⓘ says what off does (C6).</td></tr>
+<tr><td>Every state</td><td>Drawn: no choices (57-4), a chapter of 20 (57-4), parent off and on (57-2), toolkit on and off (57-2's line, 57-5). Not drawn: loading, error, offline (as built for the Rules tab).</td></tr>
 <tr><td>Contrast</td><td>57-5, both modes: all words at least 6.74:1; control edges 3.59 / 3.62 on the page.</td></tr>
-<tr><td>44 px, 8 px between</td><td>Switches, ⓘ, segments, ▾ buttons, folds and Back / Next 44 px or more; rows 56 px.</td></tr>
-<tr><td>375 px</td><td>57-2, 57-3, 57-4.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Switches, ⓘ (the toolkit row's too), segments, ▾ buttons, folds and Back / Next 44 px or more; a row with no line is still 56 px high.</td></tr>
+<tr><td>375 px</td><td>57-2, 57-3, 57-4: the shorter chapter lines no longer wrap.</td></tr>
 <tr><td>Messy data</td><td>An 85-letter rule name (57-1), 0 choices, 999 items, 312 spells, a chapter of 20.</td></tr>
 <tr><td>No disabled buttons; Undo over confirm; one accent</td><td>A core rule has no control at all, never a greyed switch; no confirm; one accent (Next) on set-up, none on the Rules tab.</td></tr>
-<tr><td>Not checked</td><td>A screen reader (how “Always on” is read with the row); text size Large; the page's own fonts (the pictures use the system fallbacks); a real setting's chapter count.</td></tr>
+<tr><td>Not checked</td><td>A screen reader (how “Always on” is read with the row); text size Large; the page's own fonts (the pictures use the system fallbacks); a real setting's chapter count; “Run by hand ›” at 375 (C9, at build).</td></tr>
 </table>
 `;
 </script>

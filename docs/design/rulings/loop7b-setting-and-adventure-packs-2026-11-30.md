@@ -1,15 +1,15 @@
 ---
 status: pending
 milestone: Loop 7b, sitting A (intent `docs/intents/2026-11-30-setting-and-adventure-packs.md`, accepted 2026-11-30): a setting and an adventure, shaped and taken in well
-absorbed-into: nothing yet. Mockup page `docs/design/mockups/december/57-the-settings-switches.html` (drawn 2026-11-30, not yet approved)
+absorbed-into: nothing yet. Mockup page `docs/design/mockups/december/57-the-settings-switches.html` (drawn 2026-11-30, redrawn as ruled the same day, not yet approved)
 supersedes: nothing. Builds on loop 7 (`loop7-supplement-packs-2026-11-30.md`, sp-1 to sp-23), which it does not re-rule
 ---
 
-# Loop 7b: a setting and an adventure, shaped and taken in well (sitting A, draft)
+# Loop 7b: a setting and an adventure, shaped and taken in well (sitting A)
 
-Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **for Francis to rule at sitting A**. Read on `main` at 11da7d44. Sources: the intent, Francis's three-part audit (the setting's two books and the adventure) and the Pack Creator's two surveys, all in the private notes; here by alias only (classic-advanced, island-keep-adventure) and with invented examples. Loop 7's parts (sp-8), groups and pick-one (sp-10), pick-many (sp-11), allow rows (sp-12) and the Switch (sp-14) are the base; this file references them and rules only what a setting and an adventure add.
+Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **ruled by Francis at sitting A the same day** (lb-10 to lb-27). Read on `main` at 11da7d44. Sources: the intent, Francis's three-part audit (the setting's two books and the adventure) and the Pack Creator's two surveys, all in the private notes; here by alias only (classic-advanced, island-keep-adventure) and with invented examples. Loop 7's parts (sp-8), groups and pick-one (sp-10), pick-many (sp-11), allow rows (sp-12) and the Switch (sp-14) are the base; this file references them and rules only what a setting and an adventure add.
 
-**Mockup:** page 57, frames 57-1 to 57-5, light and dark; its critique (C1 to C9) and self-review are on the page. Each frame draws the leaning option.
+**Mockup:** page 57, frames 57-1 to 57-5, light and dark; its critique (C1 to C9, with what was taken) and self-review are on the page. Redrawn once as ruled; ⚑ 2 B's comparison frame dropped.
 
 ## Ruled (Francis, 30 Nov: the intent and his audit)
 
@@ -25,7 +25,44 @@ Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **f
 | lb-8 | **One home for hidden and unidentified items in 07**, written by docs-sync after loop 7 merges: it moves and restates the rules now spread over several sections (items' `appearsAs`, `noticed`, `looks`, `gmOnly`; item categories' `unidentified`; a treasure's `magicItem`; Who sees what), the others linking to it; it says outright that every item shows players a readable name and that an id is for the machine only. It changes no behaviour; a gap it finds is a ⚑ | The intent, "yes" |
 | lb-9 | **Order:** this design may start now; its specs wait for loop 7 to merge (each spec below names which loop 7 spec). Loop 7c (the skill) only after full retros of 7 and 7b; then loop 8 rebuilds the setting, 9 the zine, 10 the adventure. Rules the app cannot play yet go to the roadmap, each with when and how (appendix) | The intent, "yes" |
 
-## The ⚑ for Francis (one at a time; each has a lean)
+## Ruled at sitting A (Francis, 30 Nov, in the driver's chat)
+
+The ⚑ below this section are kept as offered; this table is what holds. Where his ruling differs from the option's words, the ruling's words here win.
+
+| # | Ruling | His words |
+|---|---|---|
+| lb-10 (⚑ 1) | **A.** Every hidden or cursed item takes a neutral id, one pattern per category (`<category>-<nn>`), each with `replaces: [old id]`; the checker's `--stack` sorts the 48 hits in other packs into references (moved in the same rebuild) and text (listed). **The 22 Nov rule holds:** the field players read (the item's shown name) is never the field the machine reads (its id), and the two are named differently in 07 | "a, but again make sure that the Player-readable field is named differently than the machine readable field" |
+| lb-11 (⚑ 2) | **A, without critique C2's "Choices only" toggle.** On the Rules tab each core rule is a row in its chapter, in the book's order, with its ⓘ and "Always on" in words, no control; on set-up core rules are not listed, the guide line says where to read them | "a" |
+| lb-12 (⚑ 3) | **A.** `parts[].startsOn: true` on a toolkit part; the checker notes it on a part outside a setting pack | "a" |
+| lb-13 (⚑ 4) | **A.** Chapters first (two levels); each chapter line counts its choices; the toolkit's parts sit in their chapter; on set-up all chapters but the first start folded | "a" |
+| lb-14 (⚑ 5) | **A.** "Core Rules + Core GM Toolkit" is two parts, a `rules` part and a toolkit part in one group; an entry names one; no field is split | "a" |
+| lb-15 (⚑ 6) | **A, with C4.** A follow-up is not shown while its parent is off; the parent's line says "1 more choice when on"; on, it shows under the parent at the same indent (no second indent), its line "Follows …". Format: the built `requires` | "a" (lean A included C4) |
+| lb-16 (⚑ 7) | **A.** A pick-one with two named ways is segments; the Switch is only for on or off | "a" |
+| lb-17 (⚑ 8) | **A.** `parts[].tags` from a closed list in 07 (now 19 words, lb-27); a word outside it is a checker note; the app ignores a tag until it has the area. A further tag review was asked for: done by the Pack Creator, ruled as lb-27 | "a, and do a further review to see if i missed any tags (i started implementing them partway through and i would not say they are complete or comprehensive)" |
+| lb-18 (new, raised on ⚑ 9) | **The place words match the screen: a full rename.** A place's `type` values become `region`, `area`, `location` (today `region`, `site`, `area`; p2p-1 showed them on screen as Region, Area, Location). A new pack format version; the reader reads both versions, and **the format version decides how `area` is read** (old: today's Location; new: the screen's Area); a migration rewrites the place types stored in campaigns; the database functions that compare the types (the players' place read among them), the app code and the tests change; every pack holding places is rebuilt. **The migration rewrites stored data: Francis's explicit OK, with what it rewrites in plain words, is due at the spec** (CLAUDE.md, Database changes). Its own spec, 7b-E | "a." (A: full rename; B, translate at import, was the lean) |
+| lb-19 (⚑ 9) | **A, in the new words.** An Area is a place of `type: "area"` (lb-18's word; the draft's "a location of type area" named today's Location and is withdrawn). On it: `mode: "pointToPoint" \| "dungeon" \| "settlement"`, `arrivalId` (a Location in it), `knowledge` (GM text), its rules as options in the adventure's part. **A settlement Area writes `mode: "settlement"` and carries its `settlement` block** (his choice, against the lean of the block alone); the checker notes a mismatch (one without the other). An entrance is a route to another Area's Location; a dungeon Area's levels are child places with their map | "a. also written in the mode field" |
+| lb-20 (⚑ 10) | **A.** `npcs[].canJoin: "hireling" \| "retainer" \| "pet"`; a pet is an npc entry with its stat block; the Location lists them as people. Joining is M9 | "a" |
+| lb-21 (⚑ 11) | **A.** `routes[].added: true`; the GM sees "Added, not in the book"; the checker counts them per Area. **The Pack Creator checks each added link with the GM before the pack is finalized** | "a, and pack creator checks with gm before finalizing" |
+| lb-22 (⚑ 12) | **A.** `givenAt: <place id>` (optional) on a rumour or hook; none means anywhere | "a" |
+| lb-23 (⚑ 13) | **All A, two rows changed by the Pack Creator's answers.** C-F2: `byLevel` on a skill's chance (invented: a Lantern Warden's chance rising at levels 4 and 8). **C-F5: the purse already holds coins by kind** (the rules set's `currency`); the gap is the pack's printed sheet: its coin fields have no `home`, so they take `home: "pack"` (the Pack tab). **A-F3: no stub places exist; no `stub` field.** Two places lead into a section the pack does not hold; the way stays words there. The rest as the ⚑ 13 table's A column | "all a" |
+| lb-24 (⚑ 14) | **All A.** C-I1 grouped by kind with counts, folded; C-I2 the checker across a stack and the app resolving an old id through `replaces`; A-I1 `itemId` on treasure rows; A-I2 Update refreshes the words of every made place the GM has not edited, "Book's words changed" with Compare › on one he has | "all a" |
+| lb-25 (C5, C6, C7, C9) | Page 57's critique taken: chapter lines count choices only, the toolkit said only when off (C5); the toolkit row says what it holds and has its ⓘ, "Off, these are offered nowhere; the core rule stays." (C6); "Optional rule" dropped where a row has nothing else to say, "Pick one" alone, "Core rule" kept (C7); "Run by hand ›" checked at 375 when built (C9). C2, C3, C4 settled by ⚑ 2, 7, 6; C8 kept. Page 57 redrawn once, 30 Nov; **not yet approved** (Francis approves from the new pictures) | "C5, C6, C7 and C9" |
+| lb-26 (C-R4) | The Pack Creator's ask, a checker note on a sentence repeated across entries, goes to spec 7b-A as a note (no screen) | Pack Creator answers (C-R5, A-R2, A-R3 closed by loop 7) |
+| lb-27 (⚑ 15, the tag review) | **The closed list is 19 words:** the 12 of lb-1, the six the Pack Creator proposed, and **[Character Creation]** (new: the class sections for late levels take it, not [Downtime]). **The inconsistencies are corrected** to one word each: the listed words, "Rumours", plural "Encounter Tables"; the 07 list rejects the others (Expedition, Rumors, Encounter Table, the "= value" form; Multi-Modal or Expedition Mode by what the section is; Knowledge, not Places or People). **The 28 untagged sections** are a Pack Creator pack task. The seven new words in ⚑ 8's groups (designer's placing): | "late-level class sections -> Character Creation / six new tags accepted / correct inconsistencies" |
+
+The seven new tags in ⚑ 8's groups (lb-27):
+
+| Tag | Group | Why |
+|---|---|---|
+| [Character Creation] | The app has the area | Creation is built (M7) |
+| [Advancement] | The app has the area | XP and level-up are built (M7) |
+| [Treasure] | The app has the area | Treasure rows, the purse and Split Loot are built (M7b) |
+| [Bestiary] | The app has the area | Stat blocks and fights are built |
+| [Hirelings] | Carry now; play later | Hirelings join with M9 (lb-20) |
+| [Secret Roll] | Carry now; play later | Text as written until a GM's hidden roll is built; a G-row at absorption |
+| [Holdings] | Roadmap | M9 (holdings), as Strongholds in the appendix |
+
+## The ⚑ as offered (ruled above, lb-10 to lb-27)
 
 ### ⚑ 1 · How the ~255 hidden items are renamed, and the 48 same-string hits
 
@@ -180,15 +217,16 @@ Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **f
 
 | Item | Goes to |
 |---|---|
-| Audit: tags | lb-1, ⚑ 8 |
+| Audit: tags | lb-1, ⚑ 8 (lb-17); the further review, ⚑ 15 (lb-27) |
 | Audit: Core Rules, Core Rule Option, Optional Rule, follow-ups, chapters, "Core + Toolkit" | lb-2; ⚑ 2, ⚑ 4, ⚑ 5, ⚑ 6, ⚑ 7; spec 7b-C (page 57) |
 | Audit: Core GM Toolkit on by default | lb-3, ⚑ 3 |
-| Audit: the adventure's model, areas, companions, hooks | lb-4; ⚑ 9, ⚑ 10, ⚑ 12; spec 7b-B |
+| Audit: the adventure's model, areas, companions, hooks | lb-4; ⚑ 9, ⚑ 10, ⚑ 12 (lb-19, lb-20, lb-22); spec 7b-B |
+| Place words differ from the screen (raised on ⚑ 9) | lb-18; spec 7b-E |
 | Audit: adjacency | lb-5, ⚑ 11 |
 | Audit: model up to area 3 | lb-6; loop 10 (the rebuild) |
 | C-F1 ids; the 48 hits | lb-7, ⚑ 1 |
-| C-F2 to C-F8 | ⚑ 13 (C-F5 waits on a question) |
-| A-F1 to A-F8 | ⚑ 13 |
+| C-F2 to C-F8 | ⚑ 13 (lb-23; C-F5 is the printed sheet's coin fields, `home: "pack"`) |
+| A-F1 to A-F8 | ⚑ 13 (lb-23; A-F3: no stub places, no field) |
 | C-T1 no build from source (~40 chained scripts) | Technical, Pack Creator |
 | C-T2 conversion copies the setting's entries | Technical, Pack Creator (loop 7 spec A's pins check, T7, helps) |
 | C-T3 hidden-word scans by hand | Technical, Pack Creator; the checker's warning of 22 Nov already scans names; a scan of all fields is spec 7b-A's |
@@ -198,24 +236,25 @@ Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **f
 | A-I3 never run in the app | The Pack bench (sp-18), built by loop 7 spec B; its first run is loop 10's |
 | C-R1 fix-forward strings, C-R3 duplicate sentences | Technical, Pack Creator (loop 8) |
 | C-R2 five dropped options restored with their old ids | lb-7 (drop nothing); Pack Creator, loop 8 |
-| C-R4, C-R5 | Not in the summary: questions for the Pack Creator |
+| C-R4, C-R5 | C-R4: a checker note on a sentence repeated across entries, spec 7b-A (lb-26); C-R5: closed by loop 7 (R4) |
 | A-R1 the book draws no paths | lb-5, ⚑ 11 |
-| A-R2 to A-R4 six outside-material questions | Questions for the Pack Creator (not in the summary) |
+| A-R2 to A-R4 six outside-material questions | A-R2, A-R3 closed by loop 7. A-R4 (four premades with an outside class, one with outside gear, one page pointing to another book's table): pack content, the Pack Creator asks the GM at the adventure's rebuild (loop 10), as lb-21's links; no design ruling |
 | App can't model (both surveys) | Appendix |
 | One home for hidden items | lb-8, docs-sync after loop 7 |
 
-## The split into specs (proposed)
+## The split into specs (as ruled)
 
 Each waits for loop 7 to merge. Tickets sized for one fresh worker (near 150k tokens).
 
 | Spec | Holds | Visible? | Waits for | Tickets |
 |---|---|---|---|---|
-| **7b-A · the setting's format and checker** | `startsOn` (⚑ 3), the core and toolkit split (⚑ 5), `tags` (⚑ 8), C-F2 to C-F8 (⚑ 13), the neutral-id rename support and the 48-hit sort (⚑ 1), C-I2 (⚑ 14), A-F8's side file, a scan of every field for hidden words (C-T3) | No: data and logic only | Loop 7 spec A | 6 to 8 |
-| **7b-B · the adventure's format** | Areas (⚑ 9), companions (⚑ 10), added links (⚑ 11), `givenAt` (⚑ 12), A-F1 to A-F7 (⚑ 13), A-I1 (⚑ 14), the bundle folder line | No: data and logic only | Loop 7 spec A | 5 to 7 |
+| **7b-A · the setting's format and checker** | `startsOn` (⚑ 3), the core and toolkit split (⚑ 5), `tags` and their 19-word list (⚑ 8, ⚑ 15), C-F2 to C-F8 (⚑ 13; C-F5 the printed sheet's `home: "pack"`), the repeated-sentence note (C-R4), the neutral-id rename support and the 48-hit sort (⚑ 1), C-I2 (⚑ 14), A-F8's side file, a scan of every field for hidden words (C-T3) | No: data and logic only | Loop 7 spec A | 6 to 8 |
+| **7b-B · the adventure's format** | Areas in lb-18's words with `mode` (settlement included) and the mode-and-block check (⚑ 9), companions (⚑ 10), added links (⚑ 11), `givenAt` (⚑ 12), A-F1, A-F2, A-F4 to A-F7 (⚑ 13), A-I1 (⚑ 14), the bundle folder line | No: data and logic only | Loop 7 spec A, and 7b-E's format version | 5 to 7 |
 | **7b-C · the setting's switches** | Page 57 once approved: chapters (⚑ 4), core rules (⚑ 2), the toolkit on by default, follow-ups (⚑ 6), two-way pick-one (⚑ 7) on the Rules tab and set-up step 3 | Yes: page 57 | Loop 7 spec C, and 7b-A | 3 to 5 |
 | **7b-D · Update at scale** | C-I1's grouping, A-I2's refresh, A-F7's changelog in the preview | Yes: **a follow-up page, not yet drawn** (with loop 7's "Adventure shapes and Update all") | Loop 7 spec B | 3 to 4 |
+| **7b-E · the place words** (lb-18) | A new pack format version; the reader takes both, the version deciding how `area` is read; a migration rewriting the place types stored in campaigns (`area` to `location` first, then `site` to `area`, so no place is renamed twice); the database functions that compare types, the players' place read among them (about 5 migrations' functions); the app code (about 13 files); the tests (about 60 files); 07 and 06. **Francis's explicit OK on the migration, with what it rewrites in plain words, at the spec.** Every pack holding places is rebuilt by the Pack Creator after it | No: data and logic only (the screen words stay) | Loop 7 spec A (it shares the reader) | 4 to 5, or a block of tickets in 7b-B |
 
-7b-A and 7b-B share no file beyond 07 and can run side by side. ⚑ that depend on loop 7: ⚑ 1, ⚑ 3, ⚑ 5, ⚑ 8, ⚑ 13 and C-I2, A-I1 on spec A (parts, groups, entry `replaces`, `--stack`); ⚑ 2, ⚑ 4, ⚑ 6, ⚑ 7 on spec C (the Switch rows and the supplement group they extend); C-I1, A-I2 on spec B (the Update preview).
+7b-A and 7b-B share no file beyond 07 and can run side by side; 7b-E goes before 7b-B (its Areas are written in the new words). ⚑ that depend on loop 7: ⚑ 1, ⚑ 3, ⚑ 5, ⚑ 8, ⚑ 13 and C-I2, A-I1 on spec A (parts, groups, entry `replaces`, `--stack`); ⚑ 2, ⚑ 4, ⚑ 6, ⚑ 7 on spec C (the Switch rows and the supplement group they extend); C-I1, A-I2 on spec B (the Update preview).
 
 ## Appendix · Rules the app cannot play yet (the roadmap)
 
@@ -238,17 +277,10 @@ Each waits for loop 7 to merge. Tickets sized for one fresh worker (near 150k to
 
 None of these blocks the setting or the adventure pack: each is text or "Run by hand ›" until its loop.
 
-## Questions for the Pack Creator (through the driver)
+## Questions for the Pack Creator (answered 30 Nov)
 
-1. C-F5: what "coins by kind" needs that the purse and the setting's money do not hold today.
-2. C-R4 and C-R5: what they are (the summary names three Review items of five).
-3. A-R2 to A-R4: the six outside-material questions, in short.
-4. C-F2: one invented example of the "chance by level" shape, to check G-116 covers it.
-5. A-F3: how many stub places, and whether a stub ever has a map key.
+All five answered (the driver's notes): C-F5 and A-F3 changed ⚑ 13's rows (lb-23); C-F2's example is in lb-23; C-R4 is lb-26; C-R5, A-R2 and A-R3 were closed by loop 7; A-R4 is pack content for the GM (the item map).
 
 ## Docs to update (at absorption)
 
-07 (lb-2's kinds over loop 7's parts; `startsOn`, `tags`, the area shape, `canJoin`, `routes[].added`, `givenAt`, ⚑ 13's fields; lb-8's one home by docs-sync), 06 (the Optional rules list: chapters, "Always on", follow-ups, two-way pick-one), 05 (Optional rules for a setting; Update at scale), 04 (a part's `startsOn`), 08 (the appendix's placements), 11 (the new G-rows above; G-116, G-122, G-127, G-134, G-135 marked by ⚑ 13), 10 (nothing to remove). The 09 lines, once ruled:
-
-- 2026-11-30 — [packs] Sitting A, loop 7b (lb-1 to lb-9): a setting's Core Rules, Core Rule Options, Optional Rules and a Core GM Toolkit on by default, grouped by the book's chapters; an adventure as areas with their modes, arrivals and links; neutral ids for hidden items through `replaces` — Francis, the intent and his audit; a setting and an adventure must fit one known shape before their rebuilds
-- 2026-11-30 — [ui] Sitting A, loop 7b (⚑ 2, 4, 6, 7 as ruled): the setting's switches by chapter, page 57 — Francis, sitting A
+07 (lb-2's kinds over loop 7's parts; `startsOn`, `tags` and the 19-word list, the Area shape with `mode`, `canJoin`, `routes[].added` and the GM check, `givenAt`, ⚑ 13's fields, the printed sheet's `home: "pack"`; lb-18's place words and format version; lb-8's one home by docs-sync, with lb-10's two field names), 06 (the Optional rules list: chapters, "Always on", follow-ups at one indent, two-way pick-one, the toolkit row's ⓘ), 05 (Optional rules for a setting; Update at scale), 04 (a part's `startsOn`; the place types), 08 (the appendix's placements; spec 7b-E), 11 (the new G-rows above and one for [Secret Roll]; G-116, G-122, G-127, G-134, G-135 marked with lb-23 now), 10 (nothing held loop 7b). The 09 lines are written (30 Nov, sitting A).
