@@ -35,9 +35,11 @@ Bracketed tags are guides for the app, not names: [Downtime], [Settlement], [Exp
 - The pack format (07): the setting's part kinds and the adventure's areas, as above. Loop 7's parts, groups and pick-one are the base.
 - The checker, the importer and Update: the Pack Creator's items, as ruled.
 - The GM's switches for a setting: visible, so mockups first.
+- **One home for hidden and unidentified items** in 07: the rules now spread over several sections, restated in one place, the others linking to it. It says outright that every item shows players a readable name and that an id is for the machine only. Written by docs-sync after loop 7 merges; it moves and restates, and changes no behaviour; a gap it finds is a ⚑.
 
 ## Constraints
 - **Ids.** Each pack keeps its pack id and drops nothing. A rename goes through loop 7's `replaces`.
+- **The setting's ~255 hidden or cursed items take neutral ids** (the rule of 22 Nov: an id hints at nothing), renamed through `replaces`. The six other packs that use those ids (48 uses) move to the new ids in the same rebuild.
 - **No game IP in the repository:** the two aliases and invented examples only.
 - **Order:** 7b's design may start now. Its specs wait for loop 7 to merge. Loop 7c (the skill) comes only after complete retros of 7 and 7b. Then the rebuilds: loop 8 the setting, 9 the zine, 10 the adventure.
 - **The prime directive:** calm screens. A setting's long list of switches is grouped and folded.
@@ -47,4 +49,4 @@ Bracketed tags are guides for the app, not names: [Downtime], [Settlement], [Exp
 - The rebuilds themselves (loops 8 to 10).
 
 ## Open questions
-- ⚑1 The setting has about 255 hidden or cursed items whose ids hint at what they really are. Rename them through `replaces`? The same ids appear 48 times in six other packs, so those packs would need sorting too.
+- None. ⚑1 (the hidden items' ids) is answered by the rule of 22 Nov (an id hints at nothing): see Constraints.
