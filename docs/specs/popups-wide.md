@@ -124,3 +124,20 @@ Playwright runs use at most `--workers=2`.
 - **The reading width:** `--reading-width` (65ch) is about 674 px in the app's body font, so a 720 card is the reading width (sitting A, "What the app does today").
 - **Seams:** two, both existing, approved by Francis on 30 November ("match").
 - The sweep (sitting A's appendix A) lists all 178 places that open a pop-up, with a verdict for each; 11 hold pack or player text, unread on a device. Sitting C checks them in pictures.
+
+## The parts it relies on (checked in the code, 30 Nov, main 29ca792)
+
+Every part, field and word the spec names exists; none is a ⚑ for sitting B.
+
+| Part | Where it lives |
+|---|---|
+| The pop-up part (`Dialog`) and its three scopes (`SheetScope`, `CentredPopUpScope`, `BookPopUpScope`) | `src/ui/Dialog.tsx` |
+| The two widths `--popup-width-min`, `--popup-width-max` | `src/ui/tokens.css` |
+| The book entry pop-up a link opens (`BookDetailPopUp`) | `src/app/BookDetail.tsx` |
+| The pack's link marks, cut into plain runs and links (`linkParts`) | `src/modules/library/linkMarks.ts` |
+| The place facts and the watch's leads (`readPlaceFacts`) | `src/modules/expedition/placeFacts.ts` |
+| The hook's edit box (Edit before sending) | `src/app/CallsToAdventure.tsx` and its CSS |
+| What players will see | `src/app/PlaceCard.tsx` |
+| Layout checks named in Testing Decisions | `tests/layout/` (player-popups-centred, wide-book-popups, stashTake, stashCoin, sheetSteady, townPlaceSheet, playersTown, sf16-edit-piece) |
+
+Tickets: #295 (the part's default), #296 (every screen's checks; the edit boxes Wide; blocked by #295), #297 (Link in text).
