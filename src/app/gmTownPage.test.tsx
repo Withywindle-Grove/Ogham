@@ -129,7 +129,9 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(await screen.findAllByRole('button', { name: /^The watch comes/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /From the book, for the GM/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Picture: open it' })).toHaveLength(1);
+    // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
+    expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Move on' })).toHaveLength(1);
     expect(within(card()).getByRole('region', { name: 'The town: stand-in' })).toBeTruthy();
   });
