@@ -100,7 +100,8 @@ async function markSafe() {
   await screen.findByRole('heading', { name: 'Places in town' });
 }
 
-const town = () => screen.getByRole('region', { name: /^The town: / });
+/** The GM's town on the place card (piece F: its places, things to do and Safety and encounters stand in the card). */
+const town = () => screen.getByRole('region', { name: 'Where the party is' });
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
 const placeRow = () => world.tables.places.find((p) => p.name === 'Quay Gate')!;
 
@@ -142,11 +143,12 @@ describe('the town screen (M5b step 6c)', () => {
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
     await markSafe();
     const here = town();
-    expect(within(here).getByRole('heading', { name: 'Shops' })).toBeTruthy();
-    expect(within(here).getByRole('heading', { name: 'Lodgings' })).toBeTruthy();
+    // Piece F (TW1b): one list, shops first, then lodgings, then others, with no group headings.
+    expect(within(here).getByRole('group', { name: 'Places in town' })).toBeTruthy();
+    expect(within(here).queryByRole('heading', { name: 'Shops' })).toBeNull();
     expect(within(here).getByText('Lodging, 2 sp a night')).toBeTruthy();
     expect(within(here).getByText('Shop, buys at 40% of the price')).toBeTruthy();
-    expect(within(here).getByText('0 of 3 shown to players')).toBeTruthy();
+    expect(within(here).getByText('0 of 3 shown')).toBeTruthy();
     // Things to do: the setting's `other` services, each rule one tap away.
     expect(within(here).getByRole('heading', { name: 'Things to do' })).toBeTruthy();
     expect(within(here).getByText('An evening at the well.')).toBeTruthy();
@@ -217,18 +219,18 @@ describe('the town screen (M5b step 6c)', () => {
     addDescription();
     await markSafe();
     // The first place shown shows the town with it (its description): one line of two changes.
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Tinker’s Stall' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     await screen.findByText('Shown: Quay Gate and The Tinker’s Stall');
     expect(events('town.showPlace').map((e) => e.level)).toEqual(['verbose', 'verbose']);
     expect(descriptionShows()).toHaveLength(1);
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Pelt Buyer' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
     await screen.findByText('Shown to players: The Pelt Buyer');
     // Undo on the toast hides the buyer again.
     await user.click(within((await screen.findByText('Shown to players: The Pelt Buyer')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect((placeRow().town as Record<string, { shown: boolean }>)['service:sell-pelts']?.shown).toBe(false));
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Pelt Buyer' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
     await screen.findByText('Shown to players: The Pelt Buyer');
 
     await playerScene(sam);
@@ -249,7 +251,7 @@ describe('the town screen (M5b step 6c)', () => {
     await setOut(user, 'Quay Gate');
     addDescription();
     await markSafe();
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Lantern Rest' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Lantern Rest' }));
     await screen.findByText('Shown: Quay Gate and The Lantern Rest');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
@@ -257,8 +259,8 @@ describe('the town screen (M5b step 6c)', () => {
     // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
     // Overview; the town's places stand in its card.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
-    await screen.findByRole('region', { name: 'The town: Quay Gate' });
-    const card = screen.getByRole('region', { name: 'Where the party is' });
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(await within(card).findByRole('group', { name: 'Places in town' })).toBeTruthy();
     expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect((await openSafety(user)).getByText('They come due only during an expedition.')).toBeTruthy();
@@ -280,7 +282,7 @@ describe('the town screen (M5b step 6c)', () => {
     await setOut(user, 'Quay Gate');
     await markSafe();
     // No description yet: nothing to show the town with.
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Tinker’s Stall' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     await screen.findByText('Players see Quay Gate once a piece of it is shown: add a Description to the place first.');
     expect(events('town.showPlace')).toHaveLength(0);
     expect(placeRow().town ?? {}).toEqual({});
@@ -289,7 +291,7 @@ describe('the town screen (M5b step 6c)', () => {
     // Any change re-reads the place (the card now knows the piece): Closed on the buyer.
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Tinker’s Stall' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     const toast = (await screen.findByText('Shown: Quay Gate and The Tinker’s Stall')).closest('.toast') as HTMLElement;
     const shows = events('town.showPlace');
     expect(new Set(shows.map((e) => e.request_id)).size).toBe(1);
@@ -299,7 +301,7 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(descriptionShows()).toHaveLength(0));
     expect((placeRow().town as Record<string, { shown: boolean }>)['service:buy-gear']?.shown ?? false).toBe(false);
-    expect(await within(town()).findByText('0 of 3 shown to players')).toBeTruthy();
+    expect(await within(town()).findByText('0 of 3 shown')).toBeTruthy();
 
     // An entry marked shown in a town that isn't shown: a player's device gets nothing of it.
     Object.assign(placeRow(), { town: { 'service:buy-gear': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true } } });
@@ -316,7 +318,7 @@ describe('the town screen (M5b step 6c)', () => {
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    expect(within(town()).getByRole('heading', { name: 'Shops' })).toBeTruthy();
+    expect(within(town()).getByRole('group', { name: 'Places in town' })).toBeTruthy();
     expect(within(town()).queryByRole('heading', { name: 'Encounters' })).toBeNull();
   });
 });
@@ -366,7 +368,7 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect(within(town()).queryByText('The Glass-eyed Valuer')).toBeNull();
     expect(within(town()).getByText('The Tinker’s Stall')).toBeTruthy();
-    expect(within(town()).getByText('0 of 3 shown to players')).toBeTruthy();
+    expect(within(town()).getByText('0 of 3 shown')).toBeTruthy();
 
     choose({ 'living-costs': 'on', valuing: 'on' });
     await openAs(gm);
@@ -374,7 +376,7 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     // Piece E of loop 5b (TC1): the cost of living is read in the place page's Overview.
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Threadbare, 1 sp a day.');
     expect(within(town()).getByText('The Glass-eyed Valuer')).toBeTruthy();
-    expect(within(town()).getByText('0 of 4 shown to players')).toBeTruthy();
+    expect(within(town()).getByText('0 of 4 shown')).toBeTruthy();
   });
 
   // Purpose: a place the GM showed while its option was on leaves the player's town line once the option is off.
@@ -385,9 +387,9 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     addDescription();
     await markSafe();
     // The first place shown shows the town with it (review finding 2, ruled B).
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Glass-eyed Valuer' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Glass-eyed Valuer' }));
     await screen.findByText('Shown: Quay Gate and The Glass-eyed Valuer');
-    await user.click(within(town()).getByRole('button', { name: 'Show players The Tinker’s Stall' }));
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     await screen.findByText('Shown to players: The Tinker’s Stall');
 
     choose({ valuing: 'off' });

@@ -1287,7 +1287,8 @@ if (townSectionsFlag === '1') {
 // The town on the GM's place page (loop 5b piece E, TC1; page 19 TW1, page 23 LA1), only with ?gmTown=under|between:
 // an invented river town from River Rules with its watch, a table, a rule's button, the book's text, a cost of living
 // and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
-// band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables.
+// band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
+// `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below).
 const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
 if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const query = new URLSearchParams(window.location.search);
@@ -1317,8 +1318,42 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     { id: 'entry-town-encounters', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-encounters', name: 'Encounters in town, by day', data: { id: 'town-encounters', name: 'Encounters in town, by day', die: 'd6', rows: [{ min: 1, max: 6, result: 'A ferry casting off' }] } },
     { id: 'entry-heron-warden', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'heron-warden', name: 'Heron Warden', data: { id: 'heron-warden', name: 'Heron Warden' } },
   );
+  // Places in town (piece F, TC2; TW1b, TW12, TW1d), only with `&townPlaces=N` (0 to 40): N places one level under the
+  // town, keyed 1 to N, the third a pack's shop, the fifth closed, the sixth with a very long name, and the first with a
+  // crypt inside it (never on the town's list); the setting's things to do with them. `&leftovers=1` adds two of the
+  // setting's places still shown from before (TW1d).
+  const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
+  const leftovers = query.get('leftovers') === '1';
+  const townPlaceNames = ['The Lantern Chapel', 'Wardens’ Hall', 'The Reed Market', 'The Eel and Lantern (inn)', 'Hob Tanner’s (bladesmith)', 'The House of the Drowned Bell and the Seven Lanterns of the Old Causeway, with its yard (almshouse)', 'The ferry stage', 'The graveyard'];
+  const townPlaceLines = ['A squat stone chapel with a brass lantern over its door.', 'On stilts above the flood line.', 'Open stalls under a thatched roof, loud until noon.', 'Three storeys of tarred timber over the quay.', 'A forge that never seems to go out.', 'A very long name, and a long line under it that also wraps to a second line on this card.', 'Planks and a bell.', 'Above the flood line, just.'];
+  for (let i = 0; i < (placesCount ?? 0); i++) {
+    const id = `town-place-${i + 1}`;
+    const name = townPlaceNames[i] ?? `Net loft ${i + 1}`;
+    const data = { id, name, type: 'area', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.' };
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: id, name, data });
+  }
+  if ((placesCount ?? 0) > 0) {
+    world.tables.library_entries.push(
+      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a' } },
+      { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'The Reed Market', data: { name: 'The Reed Market', locationId: 'town-place-3' } },
+    );
+  }
+  const townServices =
+    placesCount === null
+      ? {}
+      : {
+          settlement: {
+            services: [
+              ...(leftovers ? [{ id: 'stall', name: 'The Tinker’s Stall', kind: 'buy', note: 'Mending, pots and small ironwork.' }] : []),
+              { id: 'criers', name: 'Hear the criers at the Reed Market', kind: 'other', note: 'Each noon the criers read the Wardens’ notices.' },
+              { id: 'carouse', name: 'Carouse at the Eel and Lantern', kind: 'other', note: 'A long night, and news from upriver.' },
+              { id: 'toll', name: 'Pay the Wardens’ toll', kind: 'other' },
+            ],
+          },
+        };
+  const townLodgings = leftovers ? [{ name: 'A common lodging', rate: { sp: 1 }, per: 'night' }] : [];
   // The cost of living (Overview's second half), but for the bare hamlet, which has nothing to say.
-  if (!bare) world.tables.library_entries.push({ id: 'entry-town-living', pack_id: 'pack-river', kind: 'rulesSet', pack_entry_id: 'town-living', name: 'Town living', data: { id: 'town-living', name: 'Town living', downtime: { lifestyles: [{ name: 'Comfortable', rate: { sp: 2 } }] } } });
+  if (!bare) world.tables.library_entries.push({ id: 'entry-town-living', pack_id: 'pack-river', kind: 'rulesSet', pack_entry_id: 'town-living', name: 'Town living', data: { id: 'town-living', name: 'Town living', ...townServices, downtime: { lifestyles: [{ name: 'Comfortable', rate: { sp: 2 } }], ...(townLodgings.length > 0 ? { lodgings: townLodgings } : {}) } } });
   const { runCommand } = await import('../core/commands.ts');
   const { createAppRegistry } = await import('../app/commandRegistry.ts');
   const { setPlace } = await import('../modules/expedition/placePlay.ts');
@@ -1329,6 +1364,13 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: town.id, name: town.name, data: town } });
   const placed = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === 'gm-town' && !p.undone);
   if (placed && !bare) placed.safety = 'safe';
+  // Shown before (TW1d): the setting's stall and lodging; the fifth place closed today.
+  if (placed && placesCount !== null) {
+    placed.town = {
+      ...(leftovers ? { 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true }, 'lodging:a common lodging': { name: 'A common lodging', kind: 'lodging', shown: true, open: true } } : {}),
+      ...(placesCount >= 5 ? { 'place:town-place-5': { name: townPlaceNames[4]!, kind: 'other', shown: false, open: false } } : {}),
+    };
+  }
   if (gmTownFlag === 'between') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone);
     if (trip) await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);

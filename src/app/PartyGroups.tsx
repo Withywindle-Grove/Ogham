@@ -24,7 +24,8 @@ import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './camp
 import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
-import { TownLine, TownScreen } from './TownScreen.tsx';
+import { TownLine } from './TownScreen.tsx';
+import { GmTownParts } from './GmTownParts.tsx';
 import { readTown } from '../modules/expedition/town.ts';
 import { loadLastPlaces, loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
@@ -289,24 +290,22 @@ export function PartyGroups({
   // ⚑ 7: a picked place remembers its region, from the rules sets' regional tables.
   const regionalTables = regionalTablesOfRulesSets(setting?.rulesSets ?? []);
   // The town screen (delivery 5, pull request 2): a place its pack marks a settlement, or one marked Safe or Hostile.
-  // Piece E: only its places, things to do and encounters, inside the GM's place page, until piece F replaces them.
-  const townOf = (n: number, row: GroupPlace | null | undefined) =>
+  // Piece F: its Places in town, Things to do and Safety and encounters, inside the GM's place page.
+  const townOf = (row: GroupPlace | null | undefined) =>
     row?.place && isSettlement(row.place) ? (
-      <TownScreen
-        key={`town:${row.place.id}:${row.place.version}`}
+      <GmTownParts
+        key={`town:${row.place.id}`}
         db={db}
         user={user}
         campaign={campaign}
         place={row.place}
         visit={{ id: row.id, pieces: row.pieces, picture: row.picture ?? null }}
-        groupLabel={split ? groupName(n) : null}
         rules={townRules}
         checks={townChecks}
         switches={switches}
         offerSwitches={adventure}
         underWay={expedition !== null}
-        embedded
-        overview={false}
+        phone={phone}
         onChanged={() => setVersion((v) => v + 1)}
       />
     ) : null;
@@ -460,7 +459,7 @@ export function PartyGroups({
         marching={marchingOf(n)}
         turns={turns}
         townRules={townRules}
-        town={townOf(n, row)}
+        town={townOf(row)}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
