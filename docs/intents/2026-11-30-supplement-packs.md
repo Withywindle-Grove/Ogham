@@ -33,6 +33,7 @@ A GM attaches a supplement to a campaign and switches on exactly what the table 
   - a rule choice: falls back to the option's default.
   Items and statuses survive (they keep a copy). Installed as a second pack beside the old one, the same ids clash and one copy wins without a word.
   So the rebuild keeps every id the current pack uses. Whether the format gets a "renamed from" field, and whether Update names the characters a removed id touches, are pain-list candidates for this loop.
+- Rules the app does not yet run are not built here, but the sitting lists them for the roadmap: each rule the supplement carries that the app cannot yet play, with a recommendation for when (which later loop) and how (Francis: "I want it clear on the roadmap what rules need to be implemented with recommendations for when and how").
 - No game IP in the repository: "the zine" and invented examples only. Francis's audit of the seven issues, which names the articles, stays in the private notes.
 - Prime directive: calm screens; a long list of switches is grouped and folded.
 
@@ -40,10 +41,12 @@ A GM attaches a supplement to a campaign and switches on exactly what the table 
 - The GM toolkit expansion itself (generators, procedural use, advice in play).
 - Any new rule content; only how content is shaped, taken in and switched on.
 
+## Answered on the draft (Francis, 30 Nov)
+- Where a supplement's switches live: **both**, the campaign's Rules tab and a step of campaign set-up.
+- A supplement's switches start **off** when it is attached.
+- An adventure module: when it is loaded, **all its content is on** by default, its own rules included.
+- A character made with a piece that is later switched off: **flagged** to the GM. This holds for every kind.
+- The "one random tome at the start" for arcane casters: **not this loop**; the magic loop, after these two.
+
 ## Open questions
-- ⚑ Where a supplement's switches live: the campaign's Rules tab, a step of campaign set-up, or both.
-- ⚑ Does a switch default on or off when a supplement is attached?
-- ⚑ An adventure module's own rules: switched on with the module, or each on its own?
-- ⚑ A character made with a piece that is later switched off: hidden, kept as is, or flagged to the GM? (Asked once for patrons, 12 Nov; the answer should hold for all kinds.)
-- ⚑ Which pain-list items are in this loop, and which wait.
-- ⚑ The "one random tome at the start" for arcane casters: in this loop, or the toolkit expansion?
+- ⚑ Which pain-list items are in this loop, and which wait (Francis asked to see the full list).
