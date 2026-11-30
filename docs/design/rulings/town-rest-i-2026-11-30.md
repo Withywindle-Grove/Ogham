@@ -1,13 +1,24 @@
 ---
-status: pending
-milestone: December first play (loop 5b, the town, the rest: piece I, ticket #276, held; before 5 December)
-absorbed-into: nothing yet: a DRAFT for one short sitting. Once ruled: docs/specs/town-rest.md (Piece I; "To check, not to ask"; User Story 51), docs/09-decisions-log.md, docs/07-content-packs.md (pf-15's last sentence), supabase/tests/dec-3-town-hidden.test.ts (the to-do's words, the builder's)
-supersedes: nothing
+status: absorbed
+milestone: December first play (loop 5b, the town, the rest: piece I, ticket #276; before 5 December)
+absorbed-into: docs/specs/town-rest.md (rulings line; User Story 51; Piece I; "To check, not to ask"), docs/09-decisions-log.md (2026-11-30, tri-1 to tri-4), docs/10-open-questions.md (Later: the drop of page references into a GM's book)
+supersedes: nothing as a file. tri-3 names the line the spec's "place's one GM line" (plan dec-16-town-carry ⚑ 7, 2026-11-25) meant; it does not change that ruling
 ---
 
-# The town, the rest: piece I, the eyes on a place's sheet (DRAFT, 2026-11-30)
+# The town, the rest: piece I, the eyes on a place's sheet (2026-11-30)
 
-**DRAFT. Nothing here is ruled.** Four questions for Francis, from the stop report of ticket #276 (piece I of `docs/specs/town-rest.md`, never cut). The builder stopped before any code, as the spec's "To check" line told it to. Each question has options A, B, C; **A is the recommendation each time**. Ids, once ruled: `tri-1` to `tri-4`.
+**Ruled.** Francis answered "A" to each of the four questions, one at a time, on 30 Nov 2026 in the driver's chat, after the options as drafted below. For ⚑2 he was told the toast's words have no frame and "Shown: The Lantern Chapel and its description" is a proposal; they are seen on the built screen at sitting C. The questions came from the stop report of ticket #276 (piece I of `docs/specs/town-rest.md`, never cut). The ids are `tri-1` to `tri-4`.
+
+## Rulings
+
+| Id | ⚑ | Ruling | His words |
+|---|---|---|---|
+| tri-1 | 1 | Piece I goes ahead. Page references into a GM's book in a shown piece's words stay a known gap (mc-72 stays ruled, unenforced; the to-do in `supabase/tests/dec-3-town-hidden.test.ts` stays open). The drop is sized after 5 December with pf-15's app side. Before first play, the pack's player text is searched for page numbers by hand (pack work) | "A" |
+| tri-2 | 2 | An eye on a part of a place whose row in "Places in town" is hidden shows the row in the same tap (`town.showPlace`, as built, with the town too if players don't see it yet). One toast names both; its Undo closes both if this tap opened the row. The database's rule that a part never arrives ahead of its place stays | "A" |
+| tri-3 | 3 | "The place's one GM line" is the pack's one line for the place (`identity`, as the town's list shows it): on the sheet only when the place has no description, with the crossed eye and "Only you see this." (l4-2), never sent | "A" |
+| tri-4 | 4 | The first tap on a place nobody has touched uses the built commands, no migration: up to three lines, all the GM's alone (`town.showPlace`, `place.fromPack`, `town.showPiece`), one toast. If a later step fails, the first is put back, or the toast says what stayed done | "A" |
+
+The draft as it was put to him follows, unchanged except for this header and the closing sections.
 
 **Ask in this order: ⚑1, ⚑2, ⚑3, ⚑4.** ⚑4's answer depends on ⚑2's.
 
@@ -122,18 +133,16 @@ Evidence: `private.town_part_of` (`20261115130000_dec_3_w4b_w4c_place_in_town.sq
 - Whether a place made from a pack under a town always carries its parent, as `town_part_of` needs: the builder's new database case covers it; not read here.
 - Nothing visible is drawn here. Two things have no frame: the toast's words when one tap shows a place and a part (⚑2 A), and the GM line in place on a sheet with no description (⚑3 A; TW2 draws the crossed eye, on another line). Proposed toast words, by the built pattern "Shown: Reedmouth and The Lantern Chapel": "Shown: The Lantern Chapel and its description".
 
-## Docs to update (once ruled; none are changed by this draft)
+## Docs to update (done in this commit)
 
-- `docs/specs/town-rest.md`: Piece I (the row's eye with a part's; the GM line named; the first tap's lines and its Undo); "To check, not to ask" (the mc-72 line becomes a known gap, or names its ticket); User Story 51.
-- `docs/09-decisions-log.md`: the lines below.
-- `docs/07-content-packs.md`: pf-15's last sentence, only if ⚑1 is B or C.
-- `docs/10-open-questions.md`, Later: "the drop of page references into a GM's book (mc-72, pf-15): size it after 5 December", if ⚑1 is A.
-- `supabase/tests/dec-3-town-hidden.test.ts`: the to-do stays (A) or is written (B, C): the builder's.
-- Ticket #276: its acceptance line on mc-72, and the three answers above.
+- `docs/specs/town-rest.md`: the rulings line; User Story 51; Piece I (tri-2, tri-3, tri-4; tri-1's known gap); "To check, not to ask" (the mc-72 line).
+- `docs/09-decisions-log.md`: the four lines below.
+- `docs/10-open-questions.md`, Later: the drop of page references into a GM's book (tri-1).
+- Not changed: `docs/07-content-packs.md` (pf-15 stays "accepted in principle"; tri-1 is A). The test to-do and ticket #276 are the builder's and the driver's.
 
-## Draft 09 lines (as recommended; reworded to what Francis rules)
+## 09 lines
 
-- 2026-11-30 — [perm] Piece I ships with page references into a GM's book not yet dropped from a shown piece's words (mc-72 stays ruled, unenforced); the drop is sized after 5 December with pf-15's app side — a page number in words the GM chose to show; no pack can yet say whose book is whose — `design/rulings/town-rest-i-2026-11-30.md` (tri-1)
-- 2026-11-30 — [expedition] An eye on a part of a place in town whose row is hidden shows the place with it, in the same tap; the database's rule that a part never arrives ahead of its place stays — a GM who shows a thing means it to be seen — `design/rulings/town-rest-i-2026-11-30.md` (tri-2)
-- 2026-11-30 — [ui] "The place's one GM line" on a place in town's sheet is the pack's one line for the place (`identity`), shown only when the place has no description, with the crossed eye, never sent — the stack's own note, and 07's "the one line under the title" — `design/rulings/town-rest-i-2026-11-30.md` (tri-3)
-- 2026-11-30 — [expedition] The first tap on an eye of a place nobody has touched uses the built commands: up to three lines in the GM's log, one toast, its Undo hiding the part and closing the row's eye again; no migration — every line true, none a player's; no push before 5 December — `design/rulings/town-rest-i-2026-11-30.md` (tri-4)
+- 2026-11-30 — [perm] Piece I ships with page references into a GM's book not yet dropped from a shown piece's words (mc-72 stays ruled, unenforced); the drop is sized after 5 December with pf-15's app side, and before first play the pack's player text is searched for page numbers by hand — Francis, "A"; a page number in words the GM chose to show, and no pack can yet say whose book is whose — design/rulings/town-rest-i-2026-11-30.md (tri-1)
+- 2026-11-30 — [expedition] An eye on a part of a place in town whose row is hidden shows the row in the same tap (one toast naming both; Undo closes both if this tap opened the row); the database's rule that a part never arrives ahead of its place stays — Francis, "A"; a GM who shows a thing means it to be seen — design/rulings/town-rest-i-2026-11-30.md (tri-2)
+- 2026-11-30 — [ui] "The place's one GM line" on a place in town's sheet is the pack's one line for the place (`identity`), shown only when the place has no description, with the crossed eye and "Only you see this.", never sent — Francis, "A"; the stack's own note and 07's "the one line under the title" — design/rulings/town-rest-i-2026-11-30.md (tri-3)
+- 2026-11-30 — [expedition] The first tap on an eye of a place nobody has touched uses the built commands, no migration: up to three lines, all the GM's alone, one toast; if a later step fails the first is put back or the toast says so — Francis, "A"; every line true, none a player's, no push before 5 December — design/rulings/town-rest-i-2026-11-30.md (tri-4)
