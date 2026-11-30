@@ -63,7 +63,9 @@ export const BookPopUpScope = createContext(false);
  * screen, the drawer, Side, Picture or Table) opens in the middle of the screen on a tablet, either way up, and fits its
  * content between `--popup-width-min` and `--popup-width-max` (`.dialog--centred`). A Sheet in it is never placed beside
  * its button; under 700 px it still comes up from the bottom. A pop-up opened from inside another takes the scope too
- * (a portal keeps its context). The other screens keep "beside its button" until the app sweep (fb7-7, S-24).
+ * (a portal keeps its context). A book entry opened as a pop-up (`EntryPanel` as a sheet, creation.tsx) sets it on
+ * every screen (wbp-1 to wbp-3, 2026-11-30, town-rest piece N), as `BookDetailPopUp` and the GM's Reveal pop-ups do.
+ * The other screens keep "beside its button" until the app sweep (fb7-7, S-24).
  */
 export const CentredPopUpScope = createContext(false);
 
