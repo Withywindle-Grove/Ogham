@@ -12,6 +12,7 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
+import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -154,6 +155,10 @@ export interface PackMeta {
   notes: string;
   /** What else the file says about itself (author, licence…): kept and shown with the pack, not used. */
   extra: Record<string, unknown>;
+  /** The pack id of the setting a supplement was written for (sp-9): words only, never blocks, never resolves. Kept in `extra` too, so it is stored. */
+  prefers?: string;
+  /** Who wrote the pack, as text (F14). Kept in `extra` too, so it is stored. */
+  credits?: string;
 }
 
 /** The meta keys the app reads; the rest are kept as they are. */
@@ -163,6 +168,8 @@ export interface ReadPack {
   meta: PackMeta;
   entries: PackEntry[];
   counts: Partial<Record<EntryKind, number>>;
+  /** The pack's parts (sp-8), when the file has a `parts` list; absent for a pack without one, which reads as before. */
+  parts?: SupplementPart[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -200,9 +207,12 @@ export function readPackJson(fileText: string): ReadResult {
   const warnings: string[] = [];
   const problems: string[] = [];
   const entries: PackEntry[] = [];
+  // A supplement's parts (sp-8): read on their own, not as entries.
+  const parts = file.parts === undefined ? undefined : readParts(file.parts);
+  if (parts) warnings.push(...parts.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts') continue;
     if (!(key in PACK_PARTS)) {
       warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
       continue;
@@ -332,6 +342,11 @@ export function readPackJson(fileText: string): ReadResult {
     else if (hasRaces && !raceIds.has(named)) warnings.push(`${where}: defaultRace names "${named}", which isn't one of this pack's races. Another attached pack must supply it.`);
   }
 
+  // Parts and the setting a supplement was written for (sp-8, sp-9): what the checker notes, the preview too.
+  const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
+  const prefers = text(meta.prefers);
+  warnings.push(...partNotes(parts?.parts, entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data })), { id: text(meta.id), prefers }));
+
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
   const declared = file.formatVersion === 2 ? 2 : 1;
   if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2) {
@@ -360,7 +375,10 @@ export function readPackJson(fileText: string): ReadResult {
         source: text(meta.source),
         notes: text(meta.notes),
         extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key))),
+        ...(prefers ? { prefers } : {}),
+        ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
       },
+      ...(parts ? { parts: parts.parts } : {}),
       entries,
       counts,
       warnings,
