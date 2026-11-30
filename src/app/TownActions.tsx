@@ -23,7 +23,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
-import { shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
+import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
 import type { SceneTown } from '../modules/expedition/townPlaces.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -92,14 +92,15 @@ interface AskShop {
   note: string;
 }
 
-/** The shops Ask for… offers (tsn-2, sh-1): the setting's shops and the pack's the GM shows, in the town list's order. */
+/** The shops Ask for… offers (tsn-2, sh-1): the setting's shops and the pack's the GM shows, in the town's order (l.450). */
 function askShops(town: SceneTown, rules: TownRules | null): AskShop[] {
-  return town.places.flatMap((p): AskShop[] => {
+  const shops = town.places.flatMap((p): AskShop[] => {
     if (isPackShop(p)) return [{ ...p, stockKey: p.key, note: '' }];
     if (!p.key.startsWith('service:')) return [];
     const service = rules?.services.find((s) => `service:${s.id}` === p.key);
     return service && service.kind === 'buy' ? [{ ...p, stockKey: service.id, note: service.note }] : [];
   });
+  return inTownOrder(shops, (s) => s.mapNumber, (s) => s.name);
 }
 
 export function TownActions(props: TownActionsProps) {

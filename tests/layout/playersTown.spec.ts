@@ -119,6 +119,10 @@ for (const size of [
         const sheet = page.getByRole('dialog', { name: /5\. Hob Tanner/ });
         await expect(sheet.getByText('Closed today.')).toBeVisible();
         await expect(sheet.locator('.town-sheet--two')).toHaveCount(0);
+        // l.356: the one column is held to the reading width (65ch), never the sheet's whole width.
+        const column = await sheet.locator('.town-sheet').evaluate((el) => ({ width: el.getBoundingClientRect().width, max: getComputedStyle(el).maxInlineSize }));
+        expect(column.max).not.toBe('none');
+        expect(column.width).toBeLessThanOrEqual(parseFloat(column.max) + 0.5);
         expect(await layoutProblems(page)).toEqual([]);
         await sheetShot(page, `sheet-closed-${size.name}-${scheme}`);
         const again = await openTown(page, '&playersTown=2&fail=sheet');

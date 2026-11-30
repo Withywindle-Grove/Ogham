@@ -5,8 +5,8 @@
 //   * a player in Reedmouth gets the players' page, with "Places you know" in the town's card: the shown places by
 //     number and players' name, in the number's order, no count; a hidden place is absent; a setting's shop the GM has
 //     shown is a plain row, its name and its kind, with no chevron, and tapping it opens nothing (trb-2);
-//   * with nothing shown in the list: "Your GM hasn't shown any places here yet.", and the town line and the town's
-//     buttons stay away (the signal names no place);
+//   * with nothing shown in the list: "Your GM hasn't shown any places here yet.", no old town line, and "In town"
+//     with Sell… and Things to do (the signal names no place; spec l.349);
 //   * twelve places show eight and "4 more places. Show all 12";
 //   * a tap opens the wide sheet with the town's name over the heading and only the shown pieces, no person; a closed
 //     place says "Closed today." on its row and in its sheet;
@@ -28,6 +28,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { PlacesYouKnow } from './PlayersTown.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -157,18 +158,19 @@ describe("the players' town: Places you know (K1)", () => {
     expect(within(list).getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeTruthy();
   });
 
-  // Purpose (54-5 A; trk-1): in a town with nothing in its list shown, the heading stands with "Your GM hasn't shown
-  // any places here yet."; the readers that want shown places ignore the signal: no old town line, none of the town's
-  // buttons, though Wren is the player's actor.
-  it('says the GM has shown no places yet, and the town line and buttons stay away', async () => {
+  // Purpose (54-5 A; trk-1; spec l.349): in a town with nothing in its list shown, the heading stands with "Your GM
+  // hasn't shown any places here yet."; "In town" still stands, from scene_town_here, with Sell… and Things to do but
+  // no Ask for… (no shop shown) and no Where you stay; no old town line.
+  it('says the GM has shown no places yet, and "In town" has Sell… and Things to do', async () => {
     const t = await table();
     t.list({ 'place:hall': { name: 'Wardens’ Hall', shown: false } });
     const { container } = open(t);
     const list = await known();
     expect(await within(list).findByText('Your GM hasn’t shown any places here yet.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
-    expect(screen.queryByRole('region', { name: /^In Reedmouth/ })).toBeNull();
-    for (const name of [/Ask for/, /Sell/, /Things to do/, /Where you stay/]) expect(screen.queryByRole('button', { name })).toBeNull();
+    const buttons = await screen.findByRole('region', { name: 'In Reedmouth: Wren' });
+    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Sell…', 'Things to do']);
+    for (const name of [/Ask for/, /Where you stay/]) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(container.textContent).not.toContain('Wardens’ Hall');
   });
 
@@ -257,8 +259,9 @@ describe("the players' town: Places you know (K1)", () => {
 });
 
 describe("the players' town: a place's sheet (K1)", () => {
-  // Purpose (54-3, 54-3b; l5-3): a tap opens the wide sheet, the town's name over the heading, with only the shown
-  // pieces (the lantern, not shown, is absent) and no person; ✕ closes it and focus goes back to the row.
+  // Purpose (54-3, 54-3b; l5-3, l.356): a tap opens the wide sheet, the town's name over the heading, with only the
+  // shown pieces (the lantern, not shown, is absent) and no person, at the reading width with no picture; ✕ closes it
+  // and focus goes back to the row.
   it('opens with only the shown pieces, no person, and closes back to the row', async () => {
     const t = await table();
     t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
@@ -272,6 +275,8 @@ describe("the players' town: a place's sheet (K1)", () => {
     expect(within(sheet).queryByText(/Brass, green with age/)).toBeNull();
     expect(sheet.textContent).not.toContain('Old Marrow');
     expect(within(sheet).queryByRole('switch')).toBeNull();
+    // With no picture, one column held to the reading width (l.356, 54-3b).
+    expect(sheet.querySelector('.town-sheet')?.className).toBe('town-sheet town-sheet--reading');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
@@ -317,6 +322,8 @@ describe("the players' town: a place's sheet (K1)", () => {
     await userEvent.click(await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' }));
     const sheet = await sheetOf('1. The Lantern Chapel');
     await waitFor(() => expect(sheet.querySelector('.town-sheet__left')).toBeTruthy());
+    // With a picture, two columns and no reading-width hold.
+    expect(sheet.querySelector('.town-sheet')?.className).toBe('town-sheet town-sheet--two');
     expect(within(sheet).queryByText('Nothing of it is shown to you now.')).toBeNull();
     expect(within(sheet).queryByText('Opening…')).toBeNull();
   });
@@ -339,6 +346,35 @@ describe("the players' town: a place's sheet (K1)", () => {
     spy.mockRestore();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
     expect(await within(sheet).findByText('A squat stone chapel with a brass lantern over its door.')).toBeTruthy();
+  });
+
+  // Purpose (review bug 4; l.358): with a place's sheet open, the group leaves the town and the sheet's next read fails:
+  // the sheet says so with Try again, never keeps the old place's words (here "Places you know" is drawn alone, so the
+  // page does not take it away first).
+  it('a failed sheet read after the group leaves keeps nothing of the place', async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
+    await t.eye(CHAPEL, 'description');
+    world.signInAs(t.sam);
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={t.users.sam} campaignId={t.campaign}>
+          <PlacesYouKnow db={world.db} campaignId={t.campaign} group={1} townName="Reedmouth" rules={null} />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    await userEvent.click(await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' }));
+    const sheet = await sheetOf('1. The Lantern Chapel');
+    await within(sheet).findByText('A squat stone chapel with a brass lantern over its door.');
+    const real = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
+      name === 'scene_town_pieces' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
+    world.signInAs(t.gm);
+    const moved = await runCommand(registry, world.db, t.users.gm, setPlace, { campaignId: t.campaign, group: 1, name: 'The Reed Causeway', placeId: null, packEntry: null });
+    if (!moved.ok) throw new Error(moved.message);
+    world.signInAs(t.sam);
+    expect(await within(sheet).findByText('Couldn’t open what you know of this place.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(sheet.textContent).not.toContain('A squat stone chapel');
   });
 
   // Purpose (story 96; "nothing kept once the group leaves"): once the group moves on from the town, "Places you know"

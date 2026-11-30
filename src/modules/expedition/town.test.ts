@@ -1,7 +1,7 @@
 // The town screen's pure part (M5b step 6c; ST3; 07 Settlements, st-2, and Downtime's lodgings and lifestyles).
 // Invented rules only.
 import { describe, expect, it } from 'vitest';
-import { entryOf, leftoversOf, packTownPlaces, playerWords, rateWords, readTown, readTownState, shownOf, shownWords, thingsToDoOf, townOverview, townPlaceName, townPlacesOf, withEntry } from './town.ts';
+import { entryOf, inTownOrder, leftoversOf, packTownPlaces, playerWords, rateWords, readTown, readTownState, shownOf, shownWords, thingsToDoOf, townOverview, townPlaceName, townPlacesOf, withEntry } from './town.ts';
 
 const base = {
   settlement: {
@@ -230,5 +230,20 @@ describe('places still shown from before, and what Hide all hides (piece F, TW1d
     const rows = [...own, ...leftoversOf(state, own, rules)];
     expect(shownOf(rows, state).map((p) => p.key)).toEqual(['place:chapel', 'service:buy-gear']);
     expect(shownOf(own, {})).toEqual([]);
+  });
+});
+
+describe("the one order of places in a town (inTownOrder; cs-6, town-rest l.450)", () => {
+  // Purpose: numbered places come first, by number as numbers ("4a" after "4", "10" after "9"), then those with no number by name, whatever the names.
+  it('puts numbers first as numbers, then the unnumbered by name', () => {
+    const list = [
+      { key: null, name: 'Ash Yard' },
+      { key: '10', name: 'Bell Tower' },
+      { key: '4a', name: 'Cooper' },
+      { key: ' ', name: 'Apple Stall' },
+      { key: '4', name: 'Weir Market' },
+      { key: '1', name: 'Zed Inn' },
+    ];
+    expect(inTownOrder(list, (p) => p.key, (p) => p.name).map((p) => p.name)).toEqual(['Zed Inn', 'Weir Market', 'Cooper', 'Bell Tower', 'Apple Stall', 'Ash Yard']);
   });
 });

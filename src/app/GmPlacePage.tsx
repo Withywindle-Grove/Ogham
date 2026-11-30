@@ -293,7 +293,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   useEffect(() => {
     if (!watchKey || !facts?.watch || !place?.pack) return;
     let live = true;
-    void loadStatBlockName(db, place.pack.packId, facts.watch.statBlockId).then((name) => live && setWatchName({ key: watchKey, name }));
+    // A read that throws reads as one that failed: the box without the stat block's name, never waiting for it.
+    void loadStatBlockName(db, place.pack.packId, facts.watch.statBlockId).then(
+      (name) => live && setWatchName({ key: watchKey, name }),
+      () => live && setWatchName({ key: watchKey, name: '' }),
+    );
     return () => {
       live = false;
     };

@@ -63,12 +63,10 @@ export interface TownScreenProps {
   underWay: boolean;
   /** Inside the place card (during an expedition): the card is the overview, so no name and no Safe or Hostile here. */
   embedded?: boolean;
-  /** False inside the GM's place page (piece E): its card says the Overview itself. */
-  overview?: boolean;
   onChanged: () => void;
 }
 
-export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules, checks, switches, offerSwitches, underWay, embedded = false, overview: withOverview = true, onChanged }: TownScreenProps) {
+export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules, checks, switches, offerSwitches, underWay, embedded = false, onChanged }: TownScreenProps) {
   const show = useToast();
   const places = townPlacesOf(rules);
   const todo = thingsToDoOf(rules);
@@ -146,7 +144,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
           {groupLabel && <p className="place-card__state">{groupLabel}</p>}
         </div>
       )}
-      {withOverview && overview.length > 0 && (
+      {overview.length > 0 && (
         <div className="town__section">
           <h4 className="label">Overview</h4>
           {overview.map((line) => (

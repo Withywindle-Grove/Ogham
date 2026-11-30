@@ -69,6 +69,7 @@ export async function loadShopPlaces(db: Db, packId: string): Promise<Set<string
   const { data, error } = await db.from('library_entries').select('pack_entry_id, location:data->locationId').eq('pack_id', packId).eq('kind', 'shop');
   if (error) return null;
   return new Set((data ?? []).flatMap((row) => {
+    // The aliased JSON path (`location:data->locationId`) is not in the generated row type.
     const at = (row as Record<string, unknown>).location;
     return typeof at === 'string' && at.trim() ? [at.trim()] : [];
   }));

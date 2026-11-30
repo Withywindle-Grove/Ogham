@@ -9,15 +9,15 @@
 //   still shown that are not in the town's own list, as ordinary rows with their eyes, the label only while one is.
 //   Things to do: the setting's town activities, a row each; a note folds under its row.
 //   Safety and encounters: the fact as built (mc-15), opening its sheet with the checks and the two town switches.
-// The sheet's eyes (piece I, TC5): `useTownPartEyes`.
-// Replaces the old town screen's stand-in inside `GmPlacePage`'s `town` slot (piece E).
-import { useEffect, useRef, useState } from 'react';
+// The sheet's eyes (piece I, TC5): `useTownPartEyes`. Drawn in `GmPlacePage`'s `town` slot.
+import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
-import { loadPackPlaces, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
+import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
+import { loadPackPlaceEntry, loadPackPlaces, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -29,6 +29,7 @@ import { ButtonRow, EyeToggle, ListRow, OpenCard, RowList, SkeletonRows, Stacked
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { useOneAtATime } from './useOneAtATime.ts';
 import { stockShopOf } from '../modules/requests/stockTable.ts';
 import { StockTable } from './StockTable.tsx';
 import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
@@ -95,6 +96,14 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
   return found && found !== 'failed' && !found.places.some((p) => p.key.startsWith('place:')) ? { places: townPlacesOf(rules), pack: found.pack } : found;
 }
 
+/** A pack's place in town made in the campaign (place.fromPack), or why not: null when it is made (or was already). */
+async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace): Promise<{ ok: false; message: string } | null> {
+  const found = await loadPackPlaceEntry(db, packId, entry.key.slice('place:'.length));
+  if (!found) return { ok: false, message: `Couldn't read ${townPlaceName(entry)} from its pack. Check your connection and try again.` };
+  const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found });
+  return made.ok ? null : made;
+}
+
 export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, phone = false, onChanged }: GmTownPartsProps) {
   const show = useToast();
   const [tries, setTries] = useState(0);
@@ -128,24 +137,25 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     if (notUndone) show({ text: notUndone, error: true });
   };
   // One change at a time: a second tap before the first lands would be saved from an old copy (and refused).
-  const busy = useRef(false);
-  const once = async <T,>(work: () => Promise<T>): Promise<T | null> => {
-    if (busy.current) return null;
-    busy.current = true;
-    try {
-      return await work();
-    } finally {
-      busy.current = false;
-    }
-  };
+  const once = useOneAtATime();
 
   async function toggleShown(entry: TownPlace) {
     const on = !entryOf(place.town, entry).shown;
-    // The first place shown in a town players don't see yet shows the town with it, in the same tap.
-    const withTown = on && visit !== null && !townShown;
+    // The first place shown in a town players don't see yet shows the town with it, in the same tap; only during an
+    // expedition: between them the visit has ended and the database refuses a piece shown on it.
+    const withTown = on && underWay && visit !== null && !townShown;
     if (withTown && !description) return show({ text: `Players see ${place.name} once a piece of it is shown: add a Description to the place first.`, error: true });
     const alsoShow = withTown && description ? { visitId: visit.id, pieceId: description.id } : null;
-    const done = await once(() => runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry, shown: on, alsoShow }));
+    const done = await once(async () => {
+      // A pack's shop shown is made a place of the campaign first (place.fromPack; nothing written when it is made
+      // already), so an ask at it is offered and answered from its stock at once (private.shop_offered_to needs the
+      // place's row; stories 57, 58). It stays made after an Undo, as a part's eye leaves it (tri-4): only the GM sees it.
+      if (on && packId && entry.group === 'shop' && entry.key.startsWith('place:')) {
+        const made = await makePackPlace(db, user, campaign.id, packId, entry);
+        if (made) return made;
+      }
+      return runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry, shown: on, alsoShow });
+    });
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
@@ -304,8 +314,8 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 
 /**
  * Safety and encounters (mc-15; December piece 2c), as built: one fact that opens its sheet, with the current mode's
- * checks and the two town switches (sw-2: a second way in to the strip's ⋯ state), each change logged with Undo. Shared
- * by the GM's place card and the old town screen (until it goes).
+ * checks and the two town switches (sw-2: a second way in to the strip's ⋯ state), each change logged with Undo. Drawn
+ * on the GM's place card (`TownScreen` imports it too).
  */
 export function SafetyAndEncounters({
   db,

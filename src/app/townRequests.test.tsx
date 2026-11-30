@@ -1215,6 +1215,19 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     expect(rows.some((t) => t?.includes('Lantern Chapel'))).toBe(false);
   });
 
+  // Purpose: Ask for…'s shops are in the map number's order, those with no number after by name (l.450), even when a numbered shop's name sorts after them.
+  it("lists the numbered shop first, then the unnumbered by name", async () => {
+    const { gm, sam, campaign } = table();
+    await townReady(gm);
+    packTown(gm, campaign);
+    const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
+    const list = town.town as Record<string, { name: string }>;
+    list['place:reed-market'] = { ...list['place:reed-market']!, name: 'Weir market' };
+    const player = await playerTown(sam);
+    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    expect(shopRows().map((t) => /^3\. |Net Loft|Tinker/.exec(t ?? '')?.[0])).toEqual(['3. ', 'Net Loft', 'Tinker']);
+  });
+
   // Purpose: a pack's shop alone brings Ask for…; a shown place that is not a shop alone brings none.
   it("a pack's shop alone brings Ask for…; a place that is not a shop alone brings none", async () => {
     const { gm, sam, campaign } = table();

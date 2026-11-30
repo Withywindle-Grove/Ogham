@@ -17,6 +17,7 @@ import { setStock } from '../modules/requests/shopStock.ts';
 import type { StockShop } from '../modules/requests/stockTable.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { StockTable } from './StockTable.tsx';
@@ -114,6 +115,27 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
+  });
+
+  // Purpose (review bug 2): with the table open, the day turns; the next flip writes the new day, never the day the table first read.
+  it('writes the new day after the day turns with the table open', async () => {
+    seed(SHORT);
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
+          <StockTable db={world.db} user={gm()} campaignId={campaign} shop={STALL} townSize="small town" />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    // The clock moves on two whole days (the stand-in's day is 86 400 seconds), and the log says something changed.
+    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 2 * 86400;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(async () => {
+      await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
+      expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'rope').map((r) => r.day)).toEqual([3]);
+    });
   });
 
   // Purpose (seam 1): Reset writes one line for every thing with a chance, and one Undo puts the answers back.

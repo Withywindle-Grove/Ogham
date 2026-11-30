@@ -6,7 +6,7 @@
 import type { Db } from '../../core/supabase.ts';
 import { bookFormat, type ShownPiece } from './placeKnowledge.ts';
 import { readsAs } from './placePlay.ts';
-import { kindWords, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from './town.ts';
+import { inTownOrder, kindWords, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from './town.ts';
 import type { SceneTownPicture, SceneTownPiece } from './townParts.ts';
 import type { SceneTown } from './townPlaces.ts';
 
@@ -62,9 +62,7 @@ export function placesYouKnow(town: SceneTown | null | undefined, pieces: readon
       opens: pack,
     };
   });
-  const numbered = rows.filter((r) => r.mapNumber).sort((a, b) => a.mapNumber!.localeCompare(b.mapNumber!, undefined, { numeric: true }) || a.name.localeCompare(b.name));
-  const plain = rows.filter((r) => !r.mapNumber).sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  return [...numbered, ...plain];
+  return inTownOrder(rows, (r) => r.mapNumber, (r) => r.name);
 }
 
 /**

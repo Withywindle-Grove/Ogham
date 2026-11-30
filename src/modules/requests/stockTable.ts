@@ -136,6 +136,7 @@ export async function loadPackShopStock(db: Db, packId: string, entryId: string)
   const { data, error } = await db.from('library_entries').select('name, data').eq('pack_id', packId).eq('kind', 'shop');
   if (error) return null;
   const shops = (data ?? []).flatMap((row) => {
+    // A library entry's data is free JSON: read as unknown and checked field by field.
     const r = row as { name?: unknown; data?: unknown };
     const d = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, unknown>) : null;
     return d && typeof d.locationId === 'string' && d.locationId.trim() === entryId ? [{ name: typeof r.name === 'string' ? r.name : '', data: d }] : [];

@@ -46,21 +46,24 @@ export interface PlayersTownRead {
  * A player's town, read now and again with every log line or group signal. `read` is null until the first read comes,
  * and keeps the last good read after a failure (`failed`), so a network blip never empties the list. Nothing for the GM.
  */
-export function usePlayersTown(db: Db, campaignId: string, player: boolean, asPlayer?: string): { read: PlayersTownRead | null; failed: boolean; retry: () => void } {
+export function usePlayersTown(db: Db, campaignId: string, asPlayer?: string): { read: PlayersTownRead | null; failed: boolean; retry: () => void } {
   const logVersion = useLogVersion();
   const [tries, setTries] = useState(0);
   const [state, setState] = useState<{ read: PlayersTownRead | null; failed: boolean }>({ read: null, failed: false });
   useEffect(() => {
-    if (!player) return;
     let live = true;
+    const failed = () => live && setState((was) => ({ read: was.read, failed: true }));
     void Promise.all([loadSceneTowns(db, campaignId, asPlayer), loadSceneTownParts(db, campaignId, asPlayer)]).then(([towns, parts]) => {
       if (!live) return;
-      setState((was) => (towns && parts ? { read: { towns, pieces: parts.pieces, pictures: parts.pictures }, failed: false } : { read: was.read, failed: true }));
-    });
+      // Where the towns were read and the pieces were not, the towns still count: a group that has left holds nothing.
+      if (towns && !parts) return setState((was) => ({ read: was.read && { ...was.read, towns }, failed: true }));
+      if (!towns || !parts) return failed();
+      setState({ read: { towns, pieces: parts.pieces, pictures: parts.pictures }, failed: false });
+    }, failed);
     return () => {
       live = false;
     };
-  }, [db, campaignId, player, asPlayer, logVersion, tries]);
+  }, [db, campaignId, asPlayer, logVersion, tries]);
   return { ...state, retry: () => setTries((n) => n + 1) };
 }
 
@@ -91,7 +94,7 @@ export function PlacesYouKnow({
   asPlayer?: string;
 }) {
   // Its own read: mounted only in a town's card (keyed by the town), so nothing is kept once the group leaves.
-  const town = usePlayersTown(db, campaignId, true, asPlayer);
+  const town = usePlayersTown(db, campaignId, asPlayer);
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const known = town.read ? placesYouKnow(town.read.towns.get(group), town.read.pieces, rules) : [];
@@ -171,31 +174,46 @@ function PlayersTownPlaceSheet({
 }) {
   const logVersion = useLogVersion();
   const [tries, setTries] = useState(0);
-  const [read, setRead] = useState<{ pieces: readonly SceneTownPiece[]; pictures: readonly SceneTownPicture[] } | 'failed' | null>(null);
+  const [kept, setRead] = useState<{ pieces: readonly SceneTownPiece[]; pictures: readonly SceneTownPicture[] } | 'failed' | null>(null);
+  const [failedNow, setFailedNow] = useState(false);
   useEffect(() => {
     let live = true;
-    void loadSceneTownParts(db, campaignId, asPlayer).then((parts) => {
-      if (!live) return;
-      setRead((was) => parts ?? (was && was !== 'failed' ? was : 'failed'));
-    });
+    void loadSceneTownParts(db, campaignId, asPlayer).then(
+      (parts) => {
+        if (!live) return;
+        setFailedNow(!parts);
+        setRead((was) => parts ?? (was && was !== 'failed' ? was : 'failed'));
+      },
+      () => {
+        if (!live) return;
+        setFailedNow(true);
+        setRead((was) => (was && was !== 'failed' ? was : 'failed'));
+      },
+    );
     return () => {
       live = false;
     };
   }, [db, campaignId, asPlayer, logVersion, tries]);
   const { group, place } = opened;
+  // A failed read keeps what was there only while the group still holds the town (the list's read says so); once it
+  // has left, nothing of the place is kept (l.358): the failed line.
+  const holds = town.read === null || town.read.towns.has(group);
+  const read = failedNow && !holds ? 'failed' : kept;
   // The row as the list reads it now (open or closed today); the one tapped once it has left the list.
   const now = town.read?.towns.get(group)?.places.find((p) => p.key === place.key);
   const closed = now ? !now.open : place.closed;
   const pieces = read && read !== 'failed' ? shownPiecesOf(read.pieces, group, place.key) : [];
   const picture = read && read !== 'failed' ? shownPictureOf(read.pictures, group, place.key) : null;
-  // The heading as the GM's sheet reads it: the numbered name, and "(Shop)" where the GM's list stores a shop.
+  // The heading as the GM's sheet reads it: the numbered name, and "(Shop)" where the GM's list stores a shop. The kind
+  // is the GM's list's own word (scene_town sends it as stored), so it is one of TownGroup's.
   const title = sheetTitle({ kind: 'town', place: { key: place.key, name: place.name, group: place.kind as TownGroup, words: '', note: '', mapNumber: place.mapNumber } });
   return (
     <Dialog side="wide" bookHeading label={title} over={townName} onClose={onClose}>
       {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
       <SheetScope.Provider value={false}>
         {closed && <p className="players-town__sheet-closed">Closed today.</p>}
-        <div className={`town-sheet${picture ? ' town-sheet--two' : ''}`}>
+        {/* One column at the reading width with no picture (l.356, 54-3b). */}
+        <div className={`town-sheet ${picture ? 'town-sheet--two' : 'town-sheet--reading'}`}>
           {picture && (
             <div className="town-sheet__left">
               <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />

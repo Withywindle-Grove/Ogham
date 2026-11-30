@@ -20,7 +20,7 @@ import type { Db } from '../core/supabase.ts';
 import { GM_ONLY_LABEL } from '../modules/expedition/personHolds.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
-import type { TownPlace } from '../modules/expedition/town.ts';
+import { inTownOrder, type TownPlace } from '../modules/expedition/town.ts';
 import { loadTownPlaceWords, type TownPlaceWords } from '../modules/expedition/townPlaceSheet.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -143,6 +143,7 @@ function usePlaceWords(db: Db, campaignId: string, packId: string, entryId: stri
 }
 
 export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, path, open, onOpenToday, inn, onInside, stock, eyes: given, onBack, onClose }: TownPlaceSheetProps) {
+  // A sheet always opens on a path of at least the town's own row (its props), so the last is there.
   const here = path[path.length - 1]!;
   const [tries, setTries] = useState(0);
   const entryId = entryIdOf(here);
@@ -155,7 +156,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   const words = people === null ? null : read;
   const title = sheetTitle(here);
   const service = here.kind === 'town' && !entryId ? here.place : null;
-  const inside = entryId && packId ? packPlaces.filter((p) => p.packId === packId && p.parentId === entryId).sort((a, b) => (a.key ?? '').localeCompare(b.key ?? '', undefined, { numeric: true }) || a.name.localeCompare(b.name)) : [];
+  const inside = entryId && packId ? inTownOrder(packPlaces.filter((p) => p.packId === packId && p.parentId === entryId), (p) => p.key, (p) => p.name) : [];
   const picture = words && words !== 'failed' ? words.pictureAssetId : null;
   const back = path.length > 1 ? onBack : undefined;
   const withPeople = words !== null && people !== null && (people === 'failed' || people.length > 0);

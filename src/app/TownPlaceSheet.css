@@ -8,6 +8,11 @@
   padding-block: var(--space-2) var(--space-6);
 }
 
+/* A player's sheet with no picture: one column at the reading width (town-rest l.356; 54-3b). */
+.town-sheet--reading {
+  max-inline-size: var(--reading-width);
+}
+
 .town-sheet__left,
 .town-sheet__right {
   display: flex;

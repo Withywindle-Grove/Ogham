@@ -3,7 +3,7 @@
 // don't see it yet, the place made from its pack when never made) or hides it (`town.hidePiece`), at once, one at a
 // time, with one toast and one Undo; the sheet reads its words and eyes again after each write and each Undo. Only a
 // pack's place in town (`place:<entry id>`) with the group's visit there has eyes.
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -13,6 +13,7 @@ import { showTownPart, undoTownPart } from '../modules/expedition/townPartShow.t
 import { hideTownPiece } from '../modules/expedition/townParts.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
+import { useOneAtATime } from './useOneAtATime.ts';
 import { partLabel, partOfPlace, type EyePart, type SheetEyes } from './TownPlaceSheet.tsx';
 import { whyNotUndone } from './undoWords.ts';
 
@@ -42,12 +43,10 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
     onChanged();
   };
   // One tap at a time: a second before the first lands would be saved from an old copy (and refused).
-  const busy = useRef(false);
+  const once = useOneAtATime();
 
-  async function flip(entry: TownPlace, visitId: string, part: EyePart, on: boolean) {
-    if (busy.current) return;
-    busy.current = true;
-    try {
+  function flip(entry: TownPlace, visitId: string, part: EyePart, on: boolean) {
+    return once(async () => {
       const what = partLabel(part);
       if (!on) {
         const done = await runCommand(registry, db, user, hideTownPiece, { campaignId, visitId, pieceId: part.id });
@@ -75,9 +74,7 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
             if (notUndone) show({ text: notUndone, error: true });
           }),
       });
-    } finally {
-      busy.current = false;
-    }
+    });
   }
 
   return (entry) => (visit && entry.key.startsWith('place:') ? { visitId: visit.id, between: !underWay, version, onFlip: (part, on) => void flip(entry, visit.id, part, on) } : null);

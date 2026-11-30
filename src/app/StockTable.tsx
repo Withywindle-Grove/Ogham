@@ -6,7 +6,7 @@
 // Undo (the record the ask card flips). Form (B): the things to decide today, then "Always to be had" and "Not sold in
 // <size>" folded; a short shop's table carries every thing. A find field over a long one; Reset (`stock.reset`), one
 // line and one Undo. The rows are parted in src/modules/requests/stockTable.ts.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -24,8 +24,10 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { forSale, priceText } from './AddItem.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { useLogVersion } from './campaignLog.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
+import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
 import { whyNotUndone } from './undoWords.ts';
 import './StockTable.css';
@@ -91,6 +93,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   const findId = useId();
   const [read, setRead] = useState<StockRead | 'failed' | null>(null);
   const [version, setVersion] = useState(0);
+  const logVersion = useLogVersion();
   const [find, setFind] = useState('');
   const [reading, setReading] = useState<StockRead['things'][number] | null>(null);
 
@@ -103,20 +106,11 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read again for a new shop or after a write (`version`)
-  }, [db, campaignId, shop.stockKey, version]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read again for a new shop, after a write (`version`), or after any change in the log (`logVersion`: the day may have turned)
+  }, [db, campaignId, shop.stockKey, version, logVersion]);
 
   // One change at a time: a second flip before the first lands is ignored.
-  const busy = useRef(false);
-  const once = async (work: () => Promise<void>) => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      await work();
-    } finally {
-      busy.current = false;
-    }
-  };
+  const once = useOneAtATime();
   const again = () => setVersion((n) => n + 1);
   const undoNewest = async (type: string) => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));

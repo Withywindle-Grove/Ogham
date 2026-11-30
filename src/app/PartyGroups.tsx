@@ -98,8 +98,9 @@ interface Loaded {
   towns: Map<number, SceneTown>;
   /**
    * A player's groups in a town shown to them (public.scene_town_here, trk-1), with or without a place shown there; when
-   * that read fails, the groups with a place shown (`towns`). Only "Places you know" reads it: never the town line, the
-   * town's buttons or the "which page" rule, which want entries.
+   * that read fails, the groups with a place shown (`towns`). "Places you know" and the "In town" tiles read it (l.349),
+   * so a town with nothing shown still has Sell… and Things to do; Ask for… still wants a shop shown. The old one
+   * column's town line keeps to `towns`: with no entry it has nothing to list. The "which page" rule reads neither.
    */
   townsHere: ReadonlySet<number>;
   switches: TownSwitches | null;
@@ -442,8 +443,8 @@ export function PartyGroups({
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
-  // the party stayed (piece E, TC1: the old town screen's own card leaves the GM's Scene; its places, things to do and
-  // encounters stand in the page's card until piece F). The marching order is the last thing in its right column.
+  // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
+  // right column.
   const pageOf = (n: number) => {
     if (!gm) return null;
     const last = lastPlaces.get(n) ?? null;
@@ -573,14 +574,15 @@ export function PartyGroups({
           })}
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
-            actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
+            actor && adventure && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
               <PlayersSceneCard key={`town-${n}`} group={cardGroup(n)}>
                 <h3 className="players-page__heading">In town</h3>
                 <TownActions
                   db={db}
                   user={user}
                   campaign={campaign}
-                  town={towns.get(n)!}
+                  // With nothing shown there, the town as scene_town would send it: its name, no places.
+                  town={towns.get(n) ?? { group: n, name: scene.get(n)?.name ?? '', places: [] }}
                   rules={townRules}
                   setting={setting}
                   character={{ id: actor.id, name: actor.name }}

@@ -74,6 +74,20 @@ export interface PackTownPlace {
 }
 
 /**
+ * The one order of places in a town (cs-6; town-rest l.450): those with a map number first, by number as numbers
+ * ("4a" after "4", "10" after "9"), then those with none, by name; two alike keep the order given. The town's list,
+ * "Places you know", a place sheet's own places and Ask for…'s shops all use it.
+ */
+export function inTownOrder<T>(list: readonly T[], numberOf: (item: T) => string | null | undefined, nameOf: (item: T) => string): T[] {
+  const number = (item: T) => (numberOf(item) ?? '').trim();
+  return [...list].sort((a, b) => {
+    const [x, y] = [number(a), number(b)];
+    if (!x !== !y) return x ? -1 : 1;
+    return (x ? x.localeCompare(y, undefined, { numeric: true }) : 0) || nameOf(a).localeCompare(nameOf(b));
+  });
+}
+
+/**
  * A town's own places from its pack (piece F, TC2; tn-3, p2p-3): each place one level under the town, keyed
  * `place:<entry id>` (the key `public.town_part_of` and `public.scene_town` read), in the map key's order (numbers as
  * numbers, "4a" after "4"), then those with no number by name. Each is a shop when one of the pack's shops names it
@@ -82,9 +96,7 @@ export interface PackTownPlace {
  */
 export function packTownPlaces(inside: readonly PackTownPlace[], shopIds: ReadonlySet<string>, lines: ReadonlyMap<string, string>): TownPlace[] {
   const number = (p: PackTownPlace) => (p.key ?? '').trim();
-  const numbered = inside.filter((p) => number(p)).sort((a, b) => number(a).localeCompare(number(b), undefined, { numeric: true }));
-  const plain = inside.filter((p) => !number(p)).sort((a, b) => a.name.localeCompare(b.name));
-  return [...numbered, ...plain].map((p) => ({
+  return inTownOrder(inside, (p) => p.key, (p) => p.name).map((p) => ({
     key: `place:${p.entryId}`,
     name: p.name,
     group: shopIds.has(p.entryId) ? 'shop' : 'other',

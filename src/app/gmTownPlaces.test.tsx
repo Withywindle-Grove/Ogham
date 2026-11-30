@@ -77,7 +77,7 @@ async function inTown(town: Record<string, unknown> = {}) {
 }
 
 /** The parts, re-read after each change as the Scene does. */
-function Parts({ trip, rules, phone }: { trip: string; rules: TownRules | null; phone: boolean }) {
+function Parts({ trip, rules, phone, between = false }: { trip: string; rules: TownRules | null; phone: boolean; between?: boolean }) {
   const [row, setRow] = useState<GroupPlace | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -90,12 +90,12 @@ function Parts({ trip, rules, phone }: { trip: string; rules: TownRules | null; 
       user={gm()}
       campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
       place={row.place}
-      visit={null}
+      visit={between ? row : null}
       rules={rules}
       checks={[]}
       switches={null}
       offerSwitches={false}
-      underWay
+      underWay={!between}
       phone={phone}
       onChanged={() => setVersion((v) => v + 1)}
     />
@@ -149,7 +149,8 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(within(places()).getByText('Shop, sells')).toBeTruthy();
   });
 
-  // Purpose: the eye shows a place at once, one log line, with Undo; a pack's shop is kept as a shop (piece C reads it).
+  // Purpose: the eye shows a place at once, one log line, with Undo; a pack's shop is kept as a shop (piece C reads it)
+  // and made a place of the campaign so an ask at it is answered at once.
   it('shows a place with its eye, and keeps a pack’s shop as a shop', async () => {
     seed(OWN);
     show(await inTown());
@@ -159,10 +160,33 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(stored()['place:market']).toMatchObject({ kind: 'shop', shown: true });
     expect(lines()).toHaveLength(1);
     await waitFor(() => expect(within(places()).getByText('1 of 5 shown')).toBeTruthy());
+    // Review Spec 2 (stories 57, 58): the shop shown is made a place of the campaign, one level under the town, so an
+    // ask at it is offered and answered from its stock at once; a place that is not a shop is not made.
+    const made = (id: string) => world.tables.places.filter((p) => p.pack_entry_id === id && !p.undone);
+    expect(made('market')).toMatchObject([{ pack_id: 'pack-reed', pack_parent_id: 'reedmouth' }]);
     await user.click(within(places()).getByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' }));
     await waitFor(() => expect(stored()['place:chapel']).toMatchObject({ kind: 'other', shown: true }));
+    expect(made('chapel')).toEqual([]);
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(stored()['place:chapel']?.shown ?? false).toBe(false));
+  });
+
+  // Purpose (review bug 3): between expeditions the eye shows the place alone; it never sends the town's description
+  // to show on the ended visit (which the database refuses: "That group has moved on from there.").
+  it('between expeditions, shows the place without showing the town on the ended visit', async () => {
+    seed(OWN);
+    const trip = await inTown();
+    const rpc = vi.spyOn(world.db, 'rpc');
+    render(
+      <ToastHost>
+        <Parts trip={trip} rules={SETTING} phone={false} between />
+      </ToastHost>,
+    );
+    const user = userEvent.setup();
+    await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 3. The Reed Market' }));
+    await screen.findByText('Shown to players: 3. The Reed Market');
+    expect(stored()['place:market']).toMatchObject({ shown: true });
+    expect(rpc.mock.calls.filter(([name]) => name === 'show_place_piece')).toEqual([]);
   });
 
   // Purpose (TW1d, hx-2): "2 of 7 shown" counts the leftovers players still see; Hide all hides exactly those shown, in
