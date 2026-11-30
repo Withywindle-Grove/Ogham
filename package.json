@@ -24,6 +24,7 @@
     "db:types": "supabase gen types typescript --linked --schema public > src/core/database.types.ts",
     "test:layout": "playwright test",
     "db:backup": "node scripts/db-backup.mjs",
+    "db:dry-run": "node scripts/db-dry-run.mjs",
     "pack:check": "node scripts/check-pack.mjs",
     "names:check": "node scripts/check-names.mjs --all",
     "hooks:install": "node scripts/hooks-install.mjs",

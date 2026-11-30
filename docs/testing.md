@@ -27,6 +27,7 @@ How we keep things from breaking as the app grows. Automated checks catch most m
 | `npm run db:push` | Apply `supabase/migrations/` to the **main** project (only after the tests pass) |
 | `npm run db:types` | Regenerate `src/core/database.types.ts` (the code's description of the tables) after a database change |
 | `npm run db:backup` | Save the main project's structure and data into `backups/` before a migration (see Backups) |
+| `npm run db:dry-run` | List the migrations a push to the main project would apply, and apply nothing; takes no arguments (see Backups) |
 | `npm run pack:check -- <file>` | Check a setting-rules pack with the app's own reader: counts, anything left out, entries the editor would ask to fix. Name several files to check them together as a library too (same-named options without `ruleKey`), and, for information, every same-named pair of one kind with different ids (sn-1) |
 | `npm run names:check` | The real-names scan on every file in the repo (see Git hooks) |
 | `npm run hooks:install` | Turn on the git hooks below, once per computer and once per worktree |
@@ -217,6 +218,8 @@ Vercel's free plan can't connect to a private repo owned by a GitHub organizatio
 ## Backups
 
 The free Supabase plan doesn't give us backups we can restore ourselves (daily backups and point-in-time restore are on paid plans; check **Database → Backups** in the dashboard to see what yours shows). So before pushing a migration to the main project we take our own: `npm run db:backup` saves the main project's structure and the data of our own tables into `backups/` on this computer (git-ignored, never committed). Keep the last few. It needs PostgreSQL 17's command-line tools (`pg_dump`, installed in `C:\Program Files\PostgreSQL\17\bin`); the Supabase CLI supplies short-lived connection details, so no password is typed. Sign-in accounts live in Supabase's own auth tables and aren't in this backup. Automatic backups with a practice restore come in M10.
+
+After the backup, `npm run db:dry-run` lists the migrations the push would apply and applies nothing; the list must hold exactly the migrations announced. The push itself (`npm run db:push`) stays on the deny list in `.claude/settings.json`.
 
 ## The GitHub check
 
