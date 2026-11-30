@@ -321,6 +321,12 @@ describe("the real-names scan of a pull request (--pr), the GitHub check's scan"
       expect(titled.status).toBe(1);
       expect(titled.stderr).toContain("A private name was found in the pull request's title.");
       expect(titled.stderr).not.toContain('the commit messages');
+      // The pull request's text comes in a file (--body), and a name in it fails the scan.
+      const body = join(dir, 'body.md');
+      writeFileSync(body, 'A long text\nfrom the Gloomwater Codex\n');
+      const bodied = scan(dir, { GRIMOIRE_NAMES: list }, ['--messages', messages, '--body', body]);
+      expect(bodied.status).toBe(1);
+      expect(bodied.stderr).toContain("A private name was found in the pull request's text, line 2.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -505,9 +511,12 @@ describe("the real-names scan of a pull request (--pr), the GitHub check's scan"
     expect(step).toContain(
       "GRIMOIRE_NAMES_REQUIRED: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}",
     );
-    // The pull request's own words reach the script through the environment, never pasted into the command.
+    // The pull request's own words reach the script through the environment or a fetched file, never pasted into the
+    // command; the text is a file, since one over ~128 KB in the environment fails the job before any check (#281).
     expect(step).toContain('PR_TITLE: ${{ github.event.pull_request.title }}');
-    expect(step).toContain('PR_BODY: ${{ github.event.pull_request.body }}');
+    expect(step).not.toContain('github.event.pull_request.body');
+    expect(step).toContain(`gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.txt"`);
+    expect(step).toContain('--body "$RUNNER_TEMP/pr-body.txt"');
     expect(step).toContain('PR_BRANCH: ${{ github.event.pull_request.head.ref }}');
     expect(step.slice(step.indexOf('run: |'))).not.toContain('${{');
     // Each of the pull request's commits is fetched and scanned too; past the 250 GitHub lists, the step fails.
