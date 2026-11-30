@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import './FigureSheets.css';
 import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
-import type { Save, Skill } from '../modules/characters/play.ts';
+import { saveGeneralRule, type Save, type Skill } from '../modules/characters/play.ts';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
@@ -18,9 +18,11 @@ const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.
  * dec-player-figure-sheet piece 4: the d20 glyph and "Roll d20: your save's number or higher succeeds.", built from the
  * rules set's `rolls.save`, pf-20, library/rolls.ts; none when the rules carry no roll for saves). A tap opens the
  * breakdown sheet, one sheet with the rule at once (sv-2, sv-2a, sv-2b; piece 3, mockup 14 frames P7, P7b): the
- * save's name and its number large in the head (the Figure head); its roll line with its own number ("Roll d20: 16 or
+ * save's name and its number large in the head (the Figure head); the save's own line in the pack's words
+ * (`saveCategories[].notes`, `Save.note`; none where the pack gives none; l5b-6, frames 42-19, 42-20); its roll line with its own number ("Roll d20: 16 or
  * higher succeeds."); "Modifiers", what really changes this save, from a score, the kindred or the class (`modifiers`,
- * play.ts saveModifierLines), none when nothing does; the rule's lines (`rules`); the source. No class-and-level line
+ * play.ts saveModifierLines), none when nothing does; the rule's lines (`rules`: the host leaves the general rule out
+ * while the Saves line's ⓘ says it, `savesGeneralRule`); the source. No class-and-level line
  * and no section about the character (sv-2a; the lead's ruling on ⚑ 1).
  */
 export function SaveTiles({
@@ -53,6 +55,7 @@ export function SaveTiles({
           title={open.name}
           figure={open.value}
           figureHead
+          lead={open.note}
           roll={rolled}
           modifiers={modifiers(open)}
           rule={rules}
@@ -63,6 +66,27 @@ export function SaveTiles({
       )}
     </>
   );
+}
+
+/**
+ * The Saves line's ⓘ (l5b-6; frames 42-29, 42-28's third picture, 42-19's fourth drawing of december/42, approved
+ * 2026-11-25): the roll line and the pack's general rule (`saveRule` itself, never the first of a sheet's lines), or
+ * null when the rules carry no roll for saves (no line, so no ⓘ, and each save's sheet keeps the rule) or no general
+ * rule (ruling 10 of plans/dec-15-save-bonus.md: an ⓘ that only repeats the line is none).
+ */
+export function savesGeneralRule(rulesSets: readonly Record<string, unknown>[]): { line: RollLine; rule: string } | null {
+  const line = savesLine(rulesSets);
+  const rule = saveGeneralRule(rulesSets);
+  return line && rule ? { line, rule } : null;
+}
+
+/**
+ * The ⓘ's pop-up, in the book's format (the Breakdown sheet's, as a save's own sheet; 42-19's fourth drawing):
+ * "Saves", the roll line with its die, the general rule in the pack's words, the source, "Got it". Focus goes back to
+ * the ⓘ as it closes (the Dialog's own rule).
+ */
+export function SavesRuleSheet({ general, source, onClose }: { general: { line: RollLine; rule: string }; source: string | null; onClose: () => void }) {
+  return <BreakdownSheet title="Saves" roll={drawn(general.line)} rule={[general.rule]} source={source} onClose={onClose} />;
 }
 
 /**

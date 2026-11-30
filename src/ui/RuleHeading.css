@@ -10,3 +10,18 @@
 }
 
 /* The Roll row's heading variant (`.roll-row--heading`, dice.css) carries the line's own look. */
+
+/* The line with its ⓘ at the end (l5b-6; frames 42-29, 42-28): one item of the row, so the two wrap together; the ⓘ
+   8 px after the words and never squeezed, the words wrapping before it. The ⓘ's 44 px target is the row's tallest
+   part, so 4 px under it add to the section's own 4 px gap: 8 px between it and the tiles under the heading. */
+.rule-heading__line {
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-inline-size: 0;
+  margin-block-end: var(--space-1);
+}
+
+.rule-heading__line .info-button {
+  flex: none;
+}

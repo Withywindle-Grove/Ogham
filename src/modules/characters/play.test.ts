@@ -12,6 +12,7 @@ import {
   combatFieldKeys,
   combatFields,
   hpSegments,
+  saveGeneralRule,
   saveRules,
   savesOf,
   skillOdds,
@@ -298,6 +299,17 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
       'Against bog magic +2',
     ]);
     expect(saveRules([{}])).toEqual([]);
+  });
+
+  it("the general rule alone, and the sheet's lines without it once the ⓘ says it (l5b-6)", () => {
+    // Purpose: the ⓘ's pop-up reads the pack's `saveRule` itself, never the first of the sheet's lines, so a pack with
+    // no general rule gives none even when it has a save modifier; and the sheet can leave that rule out, keeping the rest.
+    const both = [{ saveRule: 'Roll a d20; meet the number to save.', saveModifiers: [{ name: 'Against bog magic', value: 2 }] }];
+    expect(saveGeneralRule(both)).toBe('Roll a d20; meet the number to save.');
+    expect(saveGeneralRule([{ saveRule: { text: 'Meet the number.' } }])).toBe('Meet the number.');
+    expect(saveGeneralRule([{ saveModifiers: [{ name: 'Against bog magic', value: 2 }] }])).toBe('');
+    expect(saveGeneralRule([{}])).toBe('');
+    expect(saveRules(both, { ruleApart: true })).toEqual(['Against bog magic +2']);
   });
 });
 
