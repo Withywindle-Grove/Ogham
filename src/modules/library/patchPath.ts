@@ -5,6 +5,9 @@
 //     numeric step is always an object key; a patch never sets into, makes or pads a list." So "levelNames.0" makes or
 //     adds the key "0"; a path through a list that is there is refused.
 //   - Never over a value: a step that is there and isn't an object (words, a number, a list, nothing) is refused.
+//   - F3 (sp-16, loop 7; ticket #305) widens "creates keys" to a section: a set may make a whole group of fields the
+//     entry lacks ("usual": { "age": … }). Objects only: a set that would make a list, as its value or anywhere
+//     inside the section it makes, is refused; a list the entry already has may still be replaced whole, as before.
 //   - Never `__proto__`, `constructor` or `prototype`, as any step: refused, and never followed.
 //   - pf-19a (docs/design/rulings/dec-evening-2026-11-13.md): never touch a field its kind hides from players by name,
 //     by any operation (a patron's `cult` and `statBlockId`, HIDDEN_BY_KIND), whether or not the entry has it; never add a
@@ -39,7 +42,7 @@ export type SetPlan =
   /** The path is missing from `from` (the first missing step, written as a path) on: those keys are made as objects. */
   | { kind: 'create'; from: string }
   /** The set can't be made: nothing changes. `at` is the path up to the step in question; `text` says why. */
-  | { kind: 'refused'; reason: 'forbidden' | 'empty' | 'not-object' | 'hidden' | 'new-section'; at: string; text: string };
+  | { kind: 'refused'; reason: 'forbidden' | 'empty' | 'not-object' | 'hidden' | 'new-section' | 'list'; at: string; text: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const own = (here: Record<string, unknown>, key: string) => Object.prototype.hasOwnProperty.call(here, key);
@@ -65,11 +68,15 @@ function stepsOf(path: string): string[] | Extract<SetPlan, { kind: 'refused' }>
   return steps;
 }
 
+/** Whether a value is a list or holds one anywhere inside (F3: a patch never makes a list). */
+const holdsList = (value: unknown): boolean => Array.isArray(value) || (isRecord(value) && Object.values(value).some(holdsList));
+
 /**
  * What setting a value at `path` of `data` would do: set where it is, create the missing keys, or refuse (and why).
- * With the entry's kind, pf-19a's two refusals too (a field the kind hides by name; a rules set's new section).
+ * With the entry's kind, pf-19a's two refusals too (a field the kind hides by name; a rules set's new section). With
+ * the value, F3's: a set that makes keys never makes a list.
  */
-export function planSet(data: unknown, path: string, kind?: string): SetPlan {
+export function planSet(data: unknown, path: string, kind?: string, value?: unknown): SetPlan {
   const steps = stepsOf(path);
   if (!Array.isArray(steps)) return steps;
   const head = steps[0]!;
@@ -87,7 +94,10 @@ export function planSet(data: unknown, path: string, kind?: string): SetPlan {
     }
     const step = steps[i]!;
     // From the first missing step on, everything is made as objects (a numeric step is a key there, pf-19c).
-    if (!own(here, step)) return { kind: 'create', from: at };
+    if (!own(here, step)) {
+      if (holdsList(value)) return { kind: 'refused', reason: 'list', at, text: `the value set at "${at}" holds a list, and a patch never makes a list; set the list in the pack that owns the entry` };
+      return { kind: 'create', from: at };
+    }
     here = here[step];
   }
   return { kind: 'existing' };
@@ -110,7 +120,7 @@ export function readPath(data: unknown, path: string): { found: boolean; value: 
  * missing keys made as objects; null when the set is refused. For pack:check, which plans a patch's sets in order.
  */
 export function withSet(data: Record<string, unknown>, path: string, value: unknown, kind?: string): Record<string, unknown> | null {
-  if (planSet(data, path, kind).kind === 'refused') return null;
+  if (planSet(data, path, kind, value).kind === 'refused') return null;
   const put = (here: Record<string, unknown>, steps: string[]): Record<string, unknown> => {
     const [step, ...rest] = steps;
     const copy: Record<string, unknown> = { ...here };
