@@ -1,15 +1,15 @@
 ---
 status: pending
 milestone: Loop 7, sitting A (intent `docs/intents/2026-11-30-supplement-packs.md`, accepted 2026-11-30): supplement packs, taken in well
-absorbed-into: nothing yet
-supersedes: nothing yet. If ⚑ 7 goes A, sp-4's flag sits beside pt-13 (a switched-off patron hidden, its value kept); if B, pt-13 is superseded for patrons
+absorbed-into: `docs/09-decisions-log.md` (the [packs], [ui] and [process] lines of 2026-11-30); mockup page `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (redrawn 30 Nov, not yet approved). 04 to 07 and 11 wait for the three specs (`/to-spec`)
+supersedes: nothing. ⚑ 7 went A: pt-13 stands (a switched-off patron hidden from the player, its value kept), the GM's flag added beside it
 ---
 
-# Loop 7: supplement packs, taken in well (sitting A, draft of 2026-11-30)
+# Loop 7: supplement packs, taken in well (sitting A, 2026-11-30)
 
-A draft for sitting A, prepared by the designer as a studio worker from the driver's brief. **Nothing here is ruled except sp-1 to sp-7**, which are Francis's answers on the intent's draft (30 Nov), recorded as he gave them. Every ⚑ is his to rule, one at a time; each carries options and a lean. Read on `main` at c69c1f0d. Every example is invented; the supplement is called "the zine" (`zine-compendium`), and its articles are named only by kind of rule.
+Prepared by the designer as a studio worker from the driver's brief; **ruled by Francis at sitting A, 30 Nov**, in the driver's chat ("Ruled at sitting A" below). The ⚑ sections after it are kept as he read them, options and leans, for the record. Read on `main` at c69c1f0d. Every example is invented; the supplement is called "the zine" (`zine-compendium`), and its articles are named only by kind of rule.
 
-**Mockup:** `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (frames 56-1 to 56-7, light and dark; the critique's findings are on the page). Not yet approved.
+**Mockup:** `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (frames 56-1 to 56-7, light and dark). Redrawn once, 30 Nov, with every finding of the independent critique (Francis: "all"); each is marked on the page with the frame it was done in. Not yet approved: Francis approves from the new pictures.
 
 ## Ruled (from the intent, Francis, 30 Nov)
 
@@ -23,13 +23,34 @@ A draft for sitting A, prepared by the designer as a studio worker from the driv
 | sp-6 | The "one random tome at the start" for arcane casters is **not this loop**: the magic loop, after these two | The intent, "yes" |
 | sp-7 | **All 36 pain-list items are in this loop**; those that change only the Pack Creator's scripts are built as technical work inside it. Two loops: this one builds the method; the next rebuilds the zine pack, all seven issues, keeping every id it uses today | "let's include the full pain list"; "Two loops" |
 
+## Ruled at sitting A (Francis, 30 Nov, the driver's chat)
+
+| # | Ruling | His words |
+|---|---|---|
+| sp-8 | ⚑ 1 A: a pack says each piece's kind with a top-level **`parts`** list (`id`, `name`, `kind`: rules, toolkit or adventure, optional `group`, `blurb`, `notes`, `source`); any entry carries `part`; a toolkit or adventure part's entries exist in the campaign only while it is allowed; a pack without `parts` reads as today | "1" (read as the first option; the driver said so) |
+| sp-9 | ⚑ 2 A: **`meta.prefers`** names the setting a supplement was written for, beside `meta.requires` (still a hard need); it only words: "Written for <setting>", and on another setting "Written for <setting>; some rules may not fit", nothing blocked | "a", after asking how `requires` works |
+| sp-10 | ⚑ 3 A: **`groups`** with `parentId` and `mode` (pick one, pick many), **two levels at most**; a pick-one is one option whose first choice is the setting's own (by its name on screen, C10), with the setting's `ruleKey` where it has one (tf-1's card); `extends` stays; `category` reads as a group with no id. On screen: on set-up the kind folds start open, one indent at most, the timing said once on the topic's line, and a kind with two topics or fewer shows them as plain headings (findings C2, C3) | "a"; findings "all" |
+| sp-11 | ⚑ 4 A: a list of new classes or kindreds is **a pick-many group**: one row, "0 of 16 allowed ▾", opening the choices' pop-up in its pick-many variant, a Switch per entry, Allow all and Allow none at its head; a switch saves at once and closing the pop-up shows one toast, "Allowed 3 kin-classes." with Undo (C4); the campaign keeps the allowed ids; creation offers only those | "a"; findings "all" |
+| sp-12 | ⚑ 5 A: **one allow Switch per toolkit or adventure part**, under "GM toolkit" and "Adventures"; off, its things are offered nowhere and stay readable in the library, "Not in this campaign"; allowed ones always show, the rest fold ("28 more, none allowed", C9) | "a"; findings "all" |
+| sp-13 | ⚑ 6 A: an adventure's own rules sit under its row while it is on, each with its own Switch (on by sp-4), each saying "From <adventure>", campaign-wide; limiting them to its places waits for M8b | "a, but we should be using the toggle switch that is our design standard for when there are two options" |
+| sp-14 | **The Switch for every two-state choice, app-wide** (ds-1c; its bare variant where the row has its own ⓘ): the supplement's rules, allow rows and pick lists, **and the built Optional rules list's on/off rows** (today segments, `ruleRows.tsx`), changed in spec C; the segmented control stays for three choices or more (critique C1, S1, settled) | ⚑ 6's words above; "a" to the app-wide question |
+| sp-15 | ⚑ 7 A: the GM's flag in three places, GM only: a Warning line on the GM's character card, its own 44 px row opening the pop-up ("Uses Ash-kin, off in this campaign"); the same at the top of the GM's view of the sheet; on the piece's own row, "Used by 2 characters". Switching off is a toast, "Switched off Ash-kin. Wren and Pell use it." with Undo, no confirm; the pop-up's one button, "Turn Ash-kin back on". The player sees nothing new; pt-13 stands | "a. for all of these mockups get an impeccable critique and make sure they conform to our design and formatting standards" |
+| sp-16 | ⚑ 8, all twelve A: F3 (a patch may add a section, objects only, the checker names each); F4 (`replaces: [old ids]` on any entry, Update carries characters over); F4/I3 (the Update preview names each character a renamed or removed id changes, a removed entry stays on the sheet by name, marked Off); F5 (`opensAfter` on a route); F6 (a `fly` way, `requires` on a way); F7 (`rows[].treasure`); F8 (`valueOf: each or lot`, default lot); F11 (`die` per skill); F12 (**build G-70 now, with its migration**, test project first); F14 (`meta.credits`, GM-only `provenance`); F15 (map keys as data; **its screen needs its own mockup later**, spec A holds the data only); F1 (a held thing carries the treasure row's `gmOnly` parts) | "all twelve a" |
+| sp-17 | ⚑ 9 C: **no trial copy**. I3 is answered by the Update preview's names (sp-16, F4/I3) and Undo; page 56's trial button is gone | "c" |
+| sp-18 | ⚑ 10 A: the Pack Creator sees its pack in the app through **an account on the test project only**, a standing "Pack bench" campaign, a script that imports through the app's own import and saves a picture per screen; its password in the private notes | "a" |
+| sp-19 | **Three specs, D folded into A** (the split below) | "fold d into a i mean" |
+| sp-20 | **Loop 8 carries one more ticket: the pack-creation method as one skill** (lp-12's "becomes one skill later"), written at the **end** of loop 8 from what the zine's rebuild actually did: a pack's shape, the tools, the checks, the review. Its proof: the next supplement is built from the skill alone. Not before loop 8, because loop 7 changes the format and the tooling | "add that ticket to loop 8's plan" |
+| sp-21 | Page 56: **every finding of the independent critique taken** (C2 to C10, S2 to S12; C1 and S1 by sp-14; S5 moot once #290's rule 12 lands), redrawn once, then shown for approval | "all" |
+
+**A token question (S7), not ruled:** a secondary button's edge (`--control`, #756B5A) on the dark pop-up (`--popup`, #28231D) is **2.97:1**, under the 3:1 a control edge needs. The built pop-ups share it (`.button-secondary` draws `--control` over `--sheet`, inside `--popup`), so it is app-wide, not page 56's: a ⚑ for the next design sitting that touches tokens (a lighter dark `--control`, or a pop-up's own control edge). Page 56 keeps the built token.
+
 ## What is already in force (the gather sheet, short)
 
 The Optional rules list (06 Components; lr-6, lr-7, tf-1 to tf-5, rc-fold, A1, A8, ex-7) draws one folded group per pack, rows with a segmented control for up to three short choices, a `ruleKey` card for rival rules across packs, an option another pack `extends` as one row, add-ons (`requires`) once their parent is chosen, presets first, `manual` rules as "Run by hand ›". Any entry may carry `option` and `byOption`; patches never touch a list (of-1 to of-14). `meta.replaces` works for a whole pack only (07). A switched-off patron is hidden everywhere and kept (pt-13). Optional rules are off unless the book recommends (09, 2026-11-03).
 
 What this loop adds is a **layer above the option**: the article's worth of content (a "part"), its kind, its nesting, and the allow switch for toolkit and module parts. The ⚑ below are about that layer.
 
-## The ⚑
+## The ⚑ as put to Francis (ruled above)
 
 ### ⚑ 1 · How a pack says each piece's kind
 
@@ -141,39 +162,37 @@ One row each; the rest of the 36 are mapped below. Each lean is the Pack Creator
 
 **Lean A.**
 
-## The split into specs (lean)
+## The split into specs (ruled: three, sp-19)
 
-One spec would hold the format, the tooling, the import path and a new screen: too many tickets for one integration branch, and the screen waits on mockup approval while the format need not.
+One spec would hold the format, the tooling, the import path and a new screen: too many tickets for one integration branch, and the screen waits on mockup approval while the format need not. Francis folded the adventure shapes (the draft's D) into A.
 
 | Spec | Holds | Visible? | Rough size |
 |---|---|---|---|
-| **A · supplement format and checker** | `parts`, `prefers`, `groups` and pick lists in 07 and the readers; F2 to F4, F7, F8, F9 to F14; the checker's stack and diff (T2 to T5, T7, T9); R3's line per field | No (data and logic only) | 5 to 7 tickets |
-| **B · import and update** | Update reads entry `replaces`, names the characters touched (frame 56-5); the trial copy (I3); Update all from a folder in `requires` order (I2); grouped import notes (I4); bundles tried (I6); the bench account (I1) | Yes: 56-5 | 4 to 6 tickets |
-| **C · the GM's switches** | The supplement's group on the Rules tab and set-up step 3; allow rows; the pick list; a module's own rules; the GM's flag | Yes: 56-1 to 56-4, 56-6 | 4 to 6 tickets |
-| **D · adventure shapes** | F1's rest, F5, F6, F15; I5 (format 3 imported as itself) | F15's screen needs its own mockup | 3 to 4 tickets; may trail into loop 8 |
+| **A · supplement format, checker and adventure shapes** | `parts`, `prefers`, `groups` and pick lists in 07 and the readers; F2 to F4, F7, F8, F9 to F14; the checker's stack and diff (T2 to T5, T7, T9); R3's line per field; and the adventure shapes: F1's rest, F5, F6, F15 (data only), I5 (format 3 imported as itself); G-70's build and migration (F12) | No: data and logic only. F15's screen needs its own mockup, later | 7 to 10 tickets |
+| **B · import and update** | Update reads entry `replaces` and names the characters changed (frame 56-5); Update all from a folder in `requires` order (I2); grouped import notes (I4); bundles tried (I6); the bench account (I1). No trial copy (sp-17) | Yes: 56-5 | 4 to 5 tickets |
+| **C · the GM's switches** | The supplement's group on the Rules tab and set-up step 3; allow rows; the pick list and its toast; an adventure's own rules; the GM's flag (card, sheet, pop-up); **the Switch for the built Optional rules list's on/off rows** (sp-14) | Yes: 56-1 to 56-4, 56-6 | 5 to 7 tickets |
 
-**Order:** A first (B and C read its fields), then B and C side by side (they share no screen; both touch the library reader, so B's reader ticket lands first), D last. Loop 8 (the zine's rebuild) needs A and B; it can start before C and D finish, since the switches only show what the format holds.
-
-**Lean: four specs, as above.** Option: fold D into A (one fewer sitting, one larger branch).
+**Order:** A first (B and C read its fields), then B and C side by side (they share no screen; both touch the library reader, so B's reader ticket lands first). A is the largest branch; its adventure-shape tickets come last in it and may trail. **Loop 8** (the zine's rebuild, all seven issues, every id kept) needs A and B; it can start before C finishes. **Loop 8's last ticket** is the pack-creation skill (sp-20), written from what the rebuild did.
 
 ## The 36 pain items mapped
 
-| Item | Where |
+| Item | Where (after sp-19: D's items now under A) |
 |---|---|
-| F1 | D (the slice is built, G-228) |
+| F1 | A (the slice is built, G-228) |
 | F2 | Built (G-237, plf-11); A's checker notes a class ability under an option |
 | F3, F4 (format) | A |
 | F4 (Update) | B |
-| F5, F6, F15 | D |
-| F7, F8 | A (format and checker); the hand-out reads them in D |
+| F5, F6, F15 | A (F15 data only; its screen needs its own mockup) |
+| F7, F8 | A (format and checker; the hand-out reads them, in A's adventure-shape tickets) |
 | F9 | Built (G-233); A's checker warns on a unit that isn't a countable word |
 | F10 | Ruled (G-236, plf-4 to plf-9); A checks it is read, and builds what isn't |
 | F11, F12, F14 | A |
 | F13 | Built (G-212); A's checker warns on a code `meta.sourceTitles` doesn't name |
 | T1, T6, T8, T10 | Technical, the Pack Creator's scripts (and the converter skill's notes) |
 | T2, T3, T4, T5, T7, T9 | Technical, in A (the checker lives in the repository) |
-| I1, I2, I3, I4, I6 | B (I1 technical, on the test project) |
-| I5 | D |
+| I1, I2, I4, I6 | B (I1 technical, on the test project) |
+| I3 | Answered by sp-17: no trial copy; the Update preview's names (B) and Undo |
+| I5 | A |
 | R1, R2, R4, R5 | Technical, the Pack Creator's scripts (R5 uses T3's diff) |
 | R3 | A (a line per field in 07) |
 
@@ -222,9 +241,15 @@ Kinds of rule, in neutral words. "Runs" means the format holds it and the app pl
 | Monster sizes, body parts with their own hit points | Format ruled (G-60, G-59) | **M6 follow-up** |
 | A kindred that changes class each day | Won't fix (G-64) | Stays text |
 
-## Docs to update, once ruled
+## Docs to update
 
-07 (parts, prefers, groups, pick lists, entry `replaces`, the F-fields), 06 (Optional rules list: the supplement's group, the allow row, the pick list variant of the choices' pop-up, the Warning line on the GM's character card; the Update preview's names), 05 (Optional rules grouped; Update pack), 04 (a campaign's allowed parts and ids), 08 (the GM toolkit expansion after M8b; appendix (b)'s placements), 11 (new G-rows for F4, F11, F14, and the rules of appendix (b) without one), 10 (remove nothing: no 10 item covers this), 09 lines:
+07 (parts, prefers, groups, pick lists, entry `replaces`, the F-fields), 06 (Optional rules list: the supplement's group, the allow row, the pick list variant of the choices' pop-up, the Warning line on the GM's character card; the Update preview's names), 05 (Optional rules grouped; Update pack), 04 (a campaign's allowed parts and ids), 08 (the GM toolkit expansion after M8b; appendix (b)'s placements), 11 (new G-rows for F4, F11, F14, and the rules of appendix (b) without one), 10 (nothing to remove: no 10 item covered this), with the three specs; done now: 09 lines:
 
-- 2026-11-30 — [packs] Supplement packs carry three kinds (optional rules, GM toolkit, adventure modules); switches on the Rules tab and in set-up, off when attached, a module all on; a character using a switched-off piece flagged to the GM; all 36 pain items in loop 7 (sp-1 to sp-7, `design/rulings/loop7-supplement-packs-2026-11-30.md`) — Francis's intent of 30 Nov
-- 2026-11-30 — [packs] (one line per ⚑ once ruled)
+- 2026-11-30 — [packs] Supplement packs carry three kinds (optional rules, GM toolkit, adventure modules); switches on the Rules tab and in set-up, off when attached, an adventure all on; a character using a switched-off piece flagged to the GM; all 36 pain items in loop 7 (sp-1 to sp-7, `design/rulings/loop7-supplement-packs-2026-11-30.md`) — Francis's intent of 30 Nov
+- 2026-11-30 — [packs] Sitting A, loop 7 (sp-8 to sp-12): a pack says each piece's kind in a top-level `parts` list; `meta.prefers` names the setting it was written for (words only, nothing blocked); `groups` nest two levels at most, pick one or pick many, a pick-one's first choice the setting's own; new classes and kindreds are pick-many lists (a Switch per entry, one toast on close); one allow Switch per toolkit or adventure part, allowed ones always shown — Francis, sitting A; every reader keeps its arrays, and the screen reuses the built list
+- 2026-11-30 — [packs] Sitting A, loop 7 (sp-13, sp-15): an adventure's own rules sit under it while it is on, each "From <adventure>", campaign-wide; the GM's flag on a character using a switched-off piece shows on the card, the sheet's top and the piece's row, GM only, switch-off a toast with Undo, pt-13 standing — Francis, sitting A; the player can do nothing about it, and a toast alone is forgotten
+- 2026-11-30 — [packs] Sitting A, loop 7 (sp-16): ⚑ 8's twelve format items all A (F1, F3 to F8, F11, F12 building G-70 with its migration, F14, F15 as data with its screen's mockup later); the Update preview names each character a renamed or removed id changes, a removed entry staying on the sheet marked Off — Francis, sitting A ("all twelve a")
+- 2026-11-30 — [packs] Sitting A, loop 7 (sp-17, sp-18): no trial copy before an Update (I3 answered by the preview's names and Undo); the Pack Creator sees its pack through a test-project account with a "Pack bench" campaign — Francis, sitting A; a trial copy needs two versions of a pack in one library
+- 2026-11-30 — [ui] Sitting A, loop 7 (sp-14): the Switch (ds-1c) for every two-state choice, app-wide, the built Optional rules list's on/off rows included (spec C); segments stay for three choices or more — Francis, sitting A ("we should be using the toggle switch that is our design standard"); page 56 redrawn with every critique finding (sp-21)
+- 2026-11-30 — [process] Sitting A, loop 7 (sp-19): loop 7 is three specs, A format, checker and adventure shapes (the draft's D folded in), B import and update, C the GM's switches; A first, then B and C side by side — Francis, sitting A ("fold d into a"); one fewer sitting
+- 2026-11-30 — [process] Sitting A, loop 7 (sp-20): loop 8 ends with one more ticket, the pack-creation method as one skill (lp-12), written from what the zine's rebuild did (a pack's shape, the tools, the checks, the review); its proof, the next supplement built from the skill alone — Francis ("add that ticket to loop 8's plan"); loop 7 changes the format and tooling first
