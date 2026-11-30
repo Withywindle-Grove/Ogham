@@ -9,12 +9,12 @@
 //   node scripts/check-names.mjs --hook          Claude Code PreToolUse hook (.claude/settings.json): reads the tool
 //                                                call's JSON on stdin and blocks (exit 2) a Write or Edit under docs/
 //                                                or src/ whose new text holds a listed name, without repeating the name
-//   node scripts/check-names.mjs --pr BASE [HEAD] [--messages FILE] [--commits FILE] [--show]
+//   node scripts/check-names.mjs --pr BASE [HEAD] [--messages FILE] [--commits FILE] [--body FILE] [--show]
 //                                                the GitHub check's scan of a pull request (.github/workflows/check.yml,
 //                                                the changes job): only what the pull request adds since BASE (added
 //                                                lines, in the end result and in each of its commits, new files' names,
-//                                                its commit messages, and its title, text and branch name from PR_TITLE,
-//                                                PR_BODY and PR_BRANCH). It says the file and line but never the name,
+//                                                its commit messages, its title and branch name from PR_TITLE and
+//                                                PR_BRANCH, and its text from --body FILE (or PR_BODY)). It says the file and line but never the name,
 //                                                because that log is public; --show adds the name, for a run on your
 //                                                own machine. --commits FILE lists the commits to scan, one per line
 //                                                (without it: the commits between BASE and HEAD that aren't merges).
@@ -307,10 +307,12 @@ function runPullRequest(argv) {
   const valueOf = (option) => (argv.includes(option) ? argv[argv.indexOf(option) + 1] : null);
   const messagesFile = valueOf('--messages');
   const commitsFile = valueOf('--commits');
-  const values = new Set([messagesFile, commitsFile].filter(Boolean));
+  // The pull request's text comes in a file: a text over ~128 KB in the environment fails the job before any check (#281).
+  const bodyFile = valueOf('--body');
+  const values = new Set([messagesFile, commitsFile, bodyFile].filter(Boolean));
   const [base, head = 'HEAD'] = argv.filter((arg) => !arg.startsWith('--') && !values.has(arg));
   if (!base) {
-    console.error('Usage: node scripts/check-names.mjs --pr BASE [HEAD] [--messages FILE] [--commits FILE] [--show]');
+    console.error('Usage: node scripts/check-names.mjs --pr BASE [HEAD] [--messages FILE] [--commits FILE] [--body FILE] [--show]');
     return 1;
   }
 
@@ -382,7 +384,8 @@ function runPullRequest(argv) {
     .filter(Boolean);
   const texts = [];
   if (process.env.PR_TITLE) texts.push({ label: "the pull request's title", text: process.env.PR_TITLE });
-  if (process.env.PR_BODY) texts.push({ label: "the pull request's text", text: process.env.PR_BODY });
+  const body = bodyFile ? readFileSync(bodyFile, 'utf8') : process.env.PR_BODY;
+  if (body) texts.push({ label: "the pull request's text", text: body });
   if (process.env.PR_BRANCH) texts.push({ label: "the branch's name", text: process.env.PR_BRANCH });
   const messages = messagesFile ? readFileSync(messagesFile, 'utf8') : git(['log', '--format=%B', `${from}..${head}`]);
   // A trailing line break keeps a one-message list from reading as a one-line text.

@@ -171,14 +171,16 @@ describe('one announcing line (sb4-10)', () => {
   });
 
   // Purpose: the check runs on every pull request in the changes job, so two lines fail check, database and layout
-  // with it, and the pull request's text reaches the script through the environment, never pasted into the command.
+  // with it, and the pull request's text reaches the script as a fetched file, never pasted into the command or put in
+  // the environment (a text over ~128 KB there fails the job before any check, #281).
   it('runs in check.yml on every pull request, in the changes job', () => {
     const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
     const changes = workflow.slice(workflow.indexOf('\n  changes:\n'), workflow.indexOf('\n  check:\n'));
     const step = changes.slice(changes.indexOf('- name: One gallery line'));
     expect(changes.indexOf('- name: One gallery line')).toBeGreaterThan(changes.indexOf('- id: plan'));
     expect(step).toContain("if: github.event_name == 'pull_request'");
-    expect(step).toContain('BODY: ${{ github.event.pull_request.body }}');
+    expect(step).not.toContain('github.event.pull_request.body');
+    expect(step).toContain(`gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pull-request-text.md"`);
     expect(step).toContain('node scripts/ci-redraws.mjs --one-line --body "$RUNNER_TEMP/pull-request-text.md"');
     expect(step.slice(step.indexOf('run: |'))).not.toContain('${{');
   });

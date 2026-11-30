@@ -19,6 +19,18 @@ export function isDryRunOutput(output) {
   return /DRY RUN/.test(output);
 }
 
+// What the script prints when the CLI exits non-zero: the CLI's whole stderr and stdout, each under its own
+// heading, so the real error is never cut off (the last lines alone hid it).
+export function failureMessage(exitCode, stdout, stderr) {
+  return [
+    `The dry run failed (the Supabase CLI exited with ${exitCode}). Nothing was applied.`,
+    '--- stderr ---',
+    (stderr ?? '').trimEnd(),
+    '--- stdout ---',
+    (stdout ?? '').trimEnd(),
+  ].join('\n');
+}
+
 // The migration files the dry run says it would push, in its order.
 export function migrationsListed(output) {
   return [...output.matchAll(/^\s*•\s*(\S+\.sql)\s*$/gm)].map((match) => match[1]);

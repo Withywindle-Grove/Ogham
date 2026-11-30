@@ -11,6 +11,8 @@ You are Tome's driver. Francis talks only to you; you relay to the other session
 ## Start
 - Start from the handoff artifact, `handover-driver.md` in the project's memory folder. When and how you hand over: `.claude/README.md`, Short conversations.
 - Re-create the hourly check: "what are the builders working on, and what is our bottleneck?"
+- If `subscribe_pr_activity` fails on the spec's pull request, the hourly check also reads that pull request's checks and comments.
+- **Home One**, the PC session, is the database helper and a builder seat; its prompt: `.claude/briefs/home-one.md`. A message from a cloud driver to a PC session needs the owner's trust card first: call `confirm_repository_trust` with the digest its refusal gives.
 
 ## Talking to Francis
 - Short replies. One question or one step at a time.
@@ -40,8 +42,9 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **Say it when the step is ready, not before.** Give no list of the steps at the start of a loop.
 - **The step's work waits for his command.** Do not call the Skill tool for one of the five, and do not do its work by another route (by hand, through a worker, or with another skill). The tool does not refuse the call in every session, so this rule is the guard. If he does not type the command, remind him once and continue with work that does not depend on it.
 - **Before each sitting, one line**: what he will see and what he decides.
-- **The spec's parts, before sitting B** (sb4-8, retro 1 of loop 2): once the spec is committed, start a `scout` with the spec's list of every existing part, command, field and words it relies on. It returns each one with the file where it lives in the code, or "not found". Give the found list to a `designer` session to write into the spec beside each part; each part not found is a ⚑ for sitting B, brought to Francis there, so no builder stops before code on a part that does not exist. The `to-spec` skill is untouched.
+- **The spec's parts, before sitting B** (sb4-8, retro 1 of loop 2): once the spec is committed, start a `scout` with the spec's list of every existing part, command, field and words it relies on. It returns each one with the file where it lives in the code, or "not found". Give the found list to a `designer` session to write into the spec beside each part; each part not found is a ⚑ for sitting B, brought to Francis there, so no builder stops before code on a part that does not exist. The same scout lists every Implementation Decisions line of the spec that no ticket's acceptance criteria name; each is a ⚑ for sitting B: built, ticketed, or cut (retro loop 5b). The `to-spec` skill is untouched.
 - **A shared helper for moved callers** (retro 1 of the undo module): when a spec for an architecture pass moves callers, and the moved callers will repeat the same lines three times or more, the spec has the first ticket add the shared caller-side helper and later tickets use it. The reviewer keeps cs-7.
+- **One shared rule, one function** (retro loop 5b): when a spec states one rule (an order, a key format, a word set) that two or more pieces use, the spec has the first ticket add it as one function and later tickets reuse it.
 
 | When | You say |
 |---|---|
@@ -73,7 +76,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **Each finished ticket:** merge its branch into the integration branch (or have a Sonnet worker do it), comment on the ticket with the merge commit, close it (`docs/agents/issue-tracker.md`). After the first merge, open the spec's one draft pull request into `main`, titled `Spec: <name> (Rows: #a, #b, …)`; its text gathers each ticket's `pr-text.md` (status, departures, ⚑, the gallery line, the built screen beside its picture). A ticket still blocked when the rest are done leaves the pull request and follows from `main` after the merge.
 - **After each visible ticket merges** into the integration branch, Home One runs in WebKit the layout specs that show what the ticket changed, and reports by the bridge in one line. A failure goes back to a fresh worker before the next visible ticket starts. Cloud builders have no WebKit.
 - **A ticket's gallery line:** when you add its `pr-text.md` to the spec's pull request, rename its gallery line "Gallery pictures this row expects to change". The one top line, `Gallery pictures expected to change:`, lists the union.
-- **Before the review:** read every ticket's "Not done" list and turn each hand-off into a ticket or a fix-round line. Then fetch the branches, and save the pull request's text and each ticket's text as files in the review's scratch folder. The reviewer stays read-only: its brief names those files, not `git fetch` or `gh`.
+- **Before the review:** read every ticket's "Not done" list and write `fix-lines.md` in the review's scratch folder: one line per "Not done" item, each a fix line, a ticket or a ⚑. The reviewer's brief names that file. Then fetch the branches, and save the pull request's text and each ticket's text as files in the review's scratch folder. The reviewer stays read-only: its brief names those files, not `git fetch` or `gh`.
 - **A red `layout` on a pull request without `ready`** is the guard ("Pictures not checked yet"). Check its first error line once per pull request, not on every push (retro 4 of the undo module).
 - **Once the last ticket is merged:** run the local review on the whole integration branch (`.claude/README.md`, Review before a merge), start one fresh fix worker, then look at the pictures (`CLAUDE.md`, Mockups first).
 - **Pictures for sitting C** come from the labelled run's `layout-screens-<n>` artifacts (`gh run download <run> --name layout-screens-<n>`). Render locally only a screen no layout spec draws.
@@ -86,13 +89,12 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **A pull request that adds a lint rule:** before it merges, run the new lint on every open integration branch. A branch with hits gets a fresh worker, who fixes them on that branch first.
 
 ## Database
-The migration rules are in `CLAUDE.md`, Database changes. **Until 5 December 2026** (`docs/design/rulings/process-db-sessions-until-dec-5-2026-11-12.md`) you run the database session for any migration, by one route:
-- Home One takes the backup and the dry run, and nothing more. The dry run lists only the file you announced.
-- The main push goes to the standing push session on Francis's PC, "wintermute-zazzy-matsumoto" (`docs/09-decisions-log.md`, 2026-11-26 [process]; it pushed loop 3's migrations to main on 28 Nov), with Francis's own Allow there. Send it only after his one-word "push" in the chat, for that push. If the push session can't run it, Francis runs it himself.
-- The push session runs the advisors after the push.
+The migration rules are in `CLAUDE.md`, Database changes. The settings deny every `supabase db push --linked` to Claude, so Francis runs the main push himself:
+- **Where:** the standing push folder on his PC, a worktree of `origin/main` linked to the main project. Before each push: `git fetch origin`, then `git checkout --detach origin/main`; then `npm run db:push`.
+- **Before:** Home One takes the backup (`npm run db:backup`) and the dry run (`npm run db:dry-run`). The dry run lists only the files you announced.
+- **After:** Home One runs `npm run db:types` and the advisors (`npx supabase db advisors --linked`).
+- The dry run fails while the main project holds migrations `main` does not have yet (an integration branch's migrations pushed before its merge). That is expected: leave it, and keep the CLI's `migration repair` and `db pull` unused.
 - Stop and say so if the backup fails, the dry run or the advisors show something you did not announce, or a builder is part-way to the test project.
-
-From 5 December Francis runs the main push himself.
 
 ## Never
 - Decide a ⚑, or a design question that touches the data model, permissions or hidden data, a screen with no approved mockup, or anything that failed twice on Opus. Stop and say it needs a short design sitting (`designer`).

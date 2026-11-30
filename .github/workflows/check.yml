@@ -143,7 +143,6 @@ jobs:
           GRIMOIRE_NAMES_REQUIRED: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_COMMITS: ${{ github.event.pull_request.commits }}
         run: |
@@ -154,9 +153,12 @@ jobs:
           fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits?per_page=100" --jq '.[].commit.message' > "$RUNNER_TEMP/pr-commit-messages.txt"
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits?per_page=100" --jq '.[].sha' > "$RUNNER_TEMP/pr-commits.txt"
+          # The text is fetched as a file: in the environment, a text over ~128 KB fails the job before any check (#281).
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.txt"
           # The pull request's own commits, each with its parent (the checkout above holds only the merge).
           git fetch --no-tags --quiet --depth="$((PR_COMMITS + 1))" origin "+refs/pull/$PR_NUMBER/head"
-          node scripts/check-names.mjs --pr HEAD^1 HEAD --messages "$RUNNER_TEMP/pr-commit-messages.txt" --commits "$RUNNER_TEMP/pr-commits.txt"
+          node scripts/check-names.mjs --pr HEAD^1 HEAD --messages "$RUNNER_TEMP/pr-commit-messages.txt" --commits "$RUNNER_TEMP/pr-commits.txt" \
+            --body "$RUNNER_TEMP/pr-body.txt"
       - id: what
         env:
           GH_TOKEN: ${{ github.token }}
@@ -244,14 +246,16 @@ jobs:
           fi
       # One gallery line (sb4-10, Francis 2026-11-28: "A"): a pull request's text with more than one "Gallery pictures
       # expected to change" line fails here, and with it check, database and layout (scripts/ci-redraws.mjs --one-line).
-      # The text is the pull request's as it was when the run started; after mending it, push or add the label again.
+      # The text is fetched when this step runs (a file, not the environment: a text over ~128 KB failed the job, #281);
+      # after mending it, push or add the label again.
       # Last in the job, so the plan above is still written (it reads nothing this step decides).
       - name: One gallery line
         if: github.event_name == 'pull_request'
         env:
-          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pull-request-text.md"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pull-request-text.md"
           node scripts/ci-redraws.mjs --one-line --body "$RUNNER_TEMP/pull-request-text.md"
 
   # A required check. It runs even when the changes job failed, and then goes red: a skipped job would count as a pass.
@@ -674,6 +678,7 @@ jobs:
       actions: read # the shards' layout-screens-N artifacts
       checks: write # the carried check, database and layout on the new commit
       contents: write # the redraw commit on the pull request's branch
+      pull-requests: read # the pull request's text, read by the judge
     outputs:
       pushed: ${{ steps.commit.outputs.pushed }}
     steps:
@@ -710,15 +715,16 @@ jobs:
             gh run download "$GITHUB_RUN_ID" --name "layout-screens-$n" --dir "$RUNNER_TEMP/shards/$n" \
               || echo "::warning::Couldn't fetch layout-screens-$n; nothing is redrawn."
           done
-      # The text is the pull request's as it was when the run started: a re-run doesn't see a newer announcing line.
+      # The text is fetched when this step runs (a file, not the environment: a text over ~128 KB failed the job, #281).
       # Each report must name this attempt and commit (playwright.config.ts's metadata), so an older attempt's is refused.
       - name: Judge the differences
         id: judge
         env:
-          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -o pipefail
-          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pull-request-text.md"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pull-request-text.md"
           node "$RUNNER_TEMP/judge/ci-redraws.mjs" --body "$RUNNER_TEMP/pull-request-text.md" --shards "$RUNNER_TEMP/shards" \
             --count 6 --baselines tests/layout/gallery-baselines --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" \
             --write | tee -a "$GITHUB_STEP_SUMMARY"

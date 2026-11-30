@@ -5,8 +5,9 @@
 //   3. Output without the CLI's "DRY RUN" line is not trusted.
 //   4. The migration files the dry run lists are read back in order.
 //   5. "Up to date" is reported only when the CLI says so; output with neither files nor that line stops the script.
+//   6. When the CLI fails, its whole stderr and stdout are shown, so the real error is never cut off.
 import { describe, expect, it } from 'vitest';
-import { DRY_RUN_COMMAND, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
+import { DRY_RUN_COMMAND, failureMessage, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
 
 // The shape `supabase db push --dry-run` prints (CLI 2.x), with invented file names.
 const OUTPUT = [
@@ -43,5 +44,14 @@ describe('db:dry-run', () => {
   it('says up to date only when the CLI does, and otherwise stops', () => {
     expect(readDryRun('DRY RUN: migrations will *not* be pushed to the database.\nRemote database is up to date.').kind).toBe('up-to-date');
     expect(readDryRun('DRY RUN: migrations will *not* be pushed to the database.\nWould push these migrations:\n - 20260101100000_lantern_warden_a.sql').kind).toBe('unreadable');
+  });
+
+  it('shows the whole of both streams when the CLI fails', () => {
+    const stderr = ['Initialising login role...', 'Connecting to remote database...', 'Remote migration versions not found in local migrations directory.', 'Make sure your local git repo is up-to-date.', 'Try rerunning the command with --debug.'].join('\n');
+    const message = failureMessage(1, 'Lantern Warden line on stdout\n', stderr);
+    expect(message).toMatch(/exited with 1/);
+    expect(message).toContain(stderr);
+    expect(message).toContain('Lantern Warden line on stdout');
+    expect(message.indexOf('--- stderr ---')).toBeLessThan(message.indexOf('--- stdout ---'));
   });
 });
