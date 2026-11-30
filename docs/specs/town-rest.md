@@ -64,7 +64,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 4. As the GM, I want "Overview" on the card, saying Safe or Hostile and the cost of living, so that I see what Knowledge does not say (l5b-2).
 5. As the GM, I want the town's facts and "About the town" in Knowledge, as built, with an eye a section, so that the card stays short and I can share a section (l5b-2, sf-13).
 6. As the GM, I want the town's Tables on the page, each row with the table's icon and its name in regular weight, opening the table for reading, so that I roll from the book's own tables.
-7. As the GM, I want a fact that names an entry to draw its link, so that I open the thing it names. **Cut from loop 5b** (sc5b-1; Piece E).
+7. As the GM, I want a fact that names an entry to draw its link, so that I open the thing it names. **Cut from loop 5b** (sc5b-1; Piece E); ruled into loop 6 as the Link in text (pw-5, `design/rulings/loop6-popups-wide-2026-11-30.md`).
 8. As the GM between expeditions, I want Move on and an eye to open a pop-up that says why nothing happens, and to write nothing, so that I am never left with a dead button.
 9. As the GM, I want one accent on the screen ("Depart" in a town; Move on plain), so that the next step is clear.
 10. As the GM, I want a town with no facts, no About and no tables to show nothing empty, so that a hamlet's page is short.
@@ -287,7 +287,7 @@ Three pieces change the database, each with one migration (pieces A, B and K1, t
 - **In Knowledge only, as built** (l5b-2): the town's facts and "About the town", a section's eye on its heading (sf-13). The card does not repeat them. The rest of TW1 after 5 December.
 - **Tables** are the place page's own Tables card, as built for every place. A row carries the table's icon and its name in regular weight (the audit); the builder confirms the built row already does and adds a test in a town.
 - **The watch's box on the card** (trb-1), where TW1 draws it: the card's last part. The box is the built one, reused from the old town card, never redrawn; no new frame. It is the GM's only: a player is sent none of it (story 12). A town with no watch draws no box. This replaces l5b-2's "in Knowledge only" for the watch alone: the built Knowledge sheet does not hold it.
-- **Cut from loop 5b (sc5b-1):** a fact that names an entry draws no link yet. It needs a new part (a link inside prose, under 44 px) and a drawing; it goes to the next design loop with the pop-up widths (`plans/app-sweep.md`, S-24). User story 7 waits with it.
+- **Cut from loop 5b (sc5b-1):** a fact that names an entry draws no link yet. It needs a new part (a link inside prose, under 44 px) and a drawing; it goes to the next design loop with the pop-up widths (`plans/app-sweep.md`, S-24). User story 7 waits with it; ruled at loop 6's sitting A as the Link in text (pw-5, 2026-11-30), built with loop 6's spec.
 - Between expeditions Move on and an eye stay tappable; each opens its pop-up and writes nothing.
 - A refresh that fails keeps the page and says so in the players' built row (PL9), `RefreshFailedRow`: `src/app/PartyGroups.tsx:652`, `{gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} … />}` (sc5b-4 f).
 - One accent: in a town "Depart" carries it, as built in the band; Move on is plain.
