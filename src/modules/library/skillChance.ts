@@ -26,6 +26,17 @@ const isPercent = (die: unknown) => /^d?%/i.test(dieText(die));
 const whole = (n: number) => Number.isInteger(n) && n >= 0;
 
 /**
+ * A class skill's scale (F11, sp-16): the class's `skills.die` and `rollMode`, unless `skills.dice` gives that skill
+ * its own die (`{ "<skill code>": "d6" }`, keyed like `names`), as one skill on a d6 inside a percentage class.
+ */
+export function classSkillScale(skills: unknown, code: string): SkillScale {
+  const own = typeof skills === 'object' && skills !== null ? (skills as Record<string, unknown>) : {};
+  const dice = typeof own.dice === 'object' && own.dice !== null ? (own.dice as Record<string, unknown>) : {};
+  const mine = dice[code];
+  return { die: plainSides(mine) !== null || isPercent(mine) ? mine : own.die, rollMode: own.rollMode };
+}
+
+/**
  * A skill value's chance of success, or null when the notation doesn't say: an `equal-or-over` target ("5", "5+")
  * on its die; a number on a plain die (x-in-N); "2-in-6"; a run of faces ("1-2", counted on the die, or on a d6 when
  * the die's words name one); a percentage (a number on a "%" die, or "35%").

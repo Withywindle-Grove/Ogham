@@ -1,6 +1,7 @@
 // Comparing skills written on different scales (ex-3, ga-4; skillChance.ts). Every name and number is invented.
 import { describe, expect, it } from 'vitest';
-import { bestSkill, compareChance, onScale, successChance } from './skillChance.ts';
+import { bestSkill, classSkillScale, compareChance, onScale, successChance } from './skillChance.ts';
+import { bestFill } from './fills.ts';
 
 describe('a skill value as its chance of success', () => {
   it('reads each notation the packs use: a target on its die, x-in-N, a run of faces, a percentage', () => {
@@ -46,5 +47,28 @@ describe('the best of several skills', () => {
     expect(onScale({ hits: 1, sides: 4 }, { die: '%' })).toBe(25);
     expect(onScale({ hits: 1, sides: 4 }, { die: 'd6' })).toBeNull();
     expect(onScale({ hits: 1, sides: 6 }, { die: 'by feel' })).toBeNull();
+  });
+});
+
+describe("a class skill on its own die (F11)", () => {
+  // Invented: a percentage class with one skill on a d6.
+  const skills = { die: '%', rollMode: 'x-in-6', dice: { snare: 'd6', odd: '2d6', blank: '' }, names: { snare: 'Set a snare', creep: 'Creep' } };
+
+  it("reads the skill's own die from `skills.dice`, and the class's die for every other skill or a die it can't read", () => {
+    // Purpose: only the named skill moves to its own die; a die that isn't one die or "%" falls back to the class's.
+    expect(classSkillScale(skills, 'snare')).toEqual({ die: 'd6', rollMode: 'x-in-6' });
+    expect(classSkillScale(skills, 'creep')).toEqual({ die: '%', rollMode: 'x-in-6' });
+    expect(classSkillScale(skills, 'odd')).toEqual({ die: '%', rollMode: 'x-in-6' });
+    expect(classSkillScale(skills, 'blank')).toEqual({ die: '%', rollMode: 'x-in-6' });
+    expect(classSkillScale(null, 'snare')).toEqual({ die: undefined, rollMode: undefined });
+  });
+
+  it("compares the skill's own chance when an everyone's skill takes the better of it (ga-4)", () => {
+    // Purpose: a 2 on the class skill's own d6 is 2 in 6, better than everyone's 1-in-6, so the class's counts; read on
+    // the class's percentage it would be 2 in 100 and lose.
+    const skill = { id: 'snare', die: 'd6', fill: { best: ['base', { classSkill: 'snare' }] } };
+    const best = bestFill(skill, 1, { skills }, () => 2);
+    expect(best?.value).toBe(2);
+    expect(best?.classCounted).toBe('snare');
   });
 });

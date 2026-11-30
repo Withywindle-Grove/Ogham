@@ -255,10 +255,32 @@ export function readPackJson(fileText: string): ReadResult {
           else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
         }
       }
+      // Who wrote a line is the GM's (F14, sp-16): `provenance` joins the entry's hidden fields, which the database's split
+      // keeps from players (hard rule 5). A gmOnly that isn't a list hides nothing, so it becomes the list that hides it;
+      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out.
+      let data = raw;
+      if (raw.provenance !== undefined) {
+        if (raw.gmOnly === false) {
+          data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
+          warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
+        } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
+        else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
+      }
       // An item's one-unit and plural names (ruled 2026-10-26) are words the app shows: text only.
       if (kind === 'item') {
         for (const field of ['unitName', 'pluralName'].filter((f) => raw[f] !== undefined && (typeof raw[f] !== 'string' || !String(raw[f]).trim()))) {
           warnings.push(`${key}: "${name}" has a ${field} that isn't words, so the app says "${name} ×N" instead.`);
+        }
+      }
+      // A class skill's own die (F11): `skills.dice` keyed like `names`, each a plain die or "%"; anything else is read as
+      // the class's die, and the note says so.
+      if (kind === 'class' && isObject(raw.skills) && raw.skills.dice !== undefined) {
+        const dice = raw.skills.dice;
+        if (!isObject(dice)) warnings.push(`${key}: "${name}" has skills.dice that isn't a map of skill to die, so every skill uses the class's die. Write it like { "slip": "d6" }.`);
+        else {
+          for (const [code, die] of Object.entries(dice).filter(([, die]) => !(typeof die === 'string' && /^(d\d+$|d?%)/i.test(die.trim())))) {
+            warnings.push(`${key}: "${name}" gives skill "${code}" the die ${JSON.stringify(die)}, which isn't one die (like "d6") or "%", so it uses the class's die.`);
+          }
         }
       }
       // A trait list with nothing to pick from (07 traitLists) imports, and the preview says so.
@@ -277,7 +299,7 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
       // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
-      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...raw, order: index } : raw });
+      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...data, order: index } : data });
     });
   }
 

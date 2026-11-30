@@ -2,7 +2,7 @@
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
 import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
-import { successChance, type SkillChance } from '../library/skillChance.ts';
+import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus } from './bonuses.ts';
@@ -610,8 +610,8 @@ export function skillsOf(
   const one = (code: string, group: Skill['group']): Skill => {
     const def = ofEveryone.get(code);
     const value = filled[`skills.${code}`]!;
-    // Everyone's skill reads its own die and roll; the class's own, the class's.
-    const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : { die: skills.die, rollMode: skills.rollMode };
+    // Everyone's skill reads its own die and roll; the class's own, the class's (or its own die in `skills.dice`, F11).
+    const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
     const raceNote = notes[`skills.${code}`];
     const fill = def && isRecord(def.fill) ? def.fill : {};

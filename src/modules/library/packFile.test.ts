@@ -142,6 +142,65 @@ describe('reading a pack file', () => {
     expect(read.ok && read.pack.warnings.filter((w) => w.includes("isn't words"))).toEqual([`items: "Reed" has a pluralName that isn't words, so the app says "Reed ×N" instead.`]);
   });
 
+  it("files an entry's provenance with its hidden fields, so it reaches the GM and never a player (F14)", () => {
+    // Purpose: `provenance` on any entry joins its gmOnly list (made when there is none, added once when there is one),
+    // which the database's split keeps from players; an entry without it is read as before.
+    const read = readPackJson(
+      pack({
+        items: [
+          { id: 'reed-cloak', name: 'Reed cloak', provenance: 'From the fen-folk zine, a reader’s letter' },
+          { id: 'grumbling-blade', name: 'Grumbling blade', cursed: true, provenance: 'Written by a friend', gmOnly: ['cursed'] },
+          { id: 'odd-ring', name: 'Odd ring', provenance: 'Ours', gmOnly: ['provenance'] },
+          { id: 'rope', name: 'Rope' },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const gmOnly = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)?.data.gmOnly;
+    expect(gmOnly('reed-cloak')).toEqual(['provenance']);
+    expect(gmOnly('grumbling-blade')).toEqual(['cursed', 'provenance']);
+    expect(gmOnly('odd-ring')).toEqual(['provenance']);
+    expect(gmOnly('rope')).toBeUndefined();
+    expect(read.pack.warnings).toEqual([]);
+  });
+
+  it('keeps provenance hidden even beside a gmOnly that is not a list, and leaves it off a table opened to players (F14)', () => {
+    // Purpose: a gmOnly the database can't read would let provenance through, so it becomes the list that hides it; a
+    // table marked "gmOnly": false is read whole by players, so its provenance is left out, and the note says so.
+    const read = readPackJson(
+      pack({
+        items: [{ id: 'odd-ring', name: 'Odd ring', provenance: 'Ours', gmOnly: 'cursed' }],
+        tables: [{ id: 'first-whispers', name: 'First whispers', die: 'd4', gmOnly: false, provenance: 'Ours', rows: [] }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)?.data ?? {};
+    expect(data('odd-ring').gmOnly).toEqual(['provenance']);
+    expect(data('first-whispers').gmOnly).toBe(false);
+    expect('provenance' in data('first-whispers')).toBe(false);
+    expect(read.pack.warnings).toEqual([
+      'items: "Odd ring" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].',
+      'tables: "First whispers" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack\'s notes or meta.credits instead.',
+    ]);
+  });
+
+  it("names a class skill's own die that the app can't read, and accepts one die or a percentage (F11)", () => {
+    // Purpose: `skills.dice` holds one die ("d6") or "%" per skill; anything else is named, and read as the class's die.
+    const read = readPackJson(
+      pack({
+        classes: [
+          { id: 'reed-stalker', name: 'Reed Stalker', skills: { die: '%', dice: { snare: 'd6', creep: '%', odd: '2d6' } } },
+          { id: 'fen-guide', name: 'Fen guide', skills: { die: '%', dice: 'd6' } },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.warnings.filter((w) => w.includes('die'))).toEqual([
+      'classes: "Reed Stalker" gives skill "odd" the die "2d6", which isn\'t one die (like "d6") or "%", so it uses the class\'s die.',
+      'classes: "Fen guide" has skills.dice that isn\'t a map of skill to die, so every skill uses the class\'s die. Write it like { "slip": "d6" }.',
+    ]);
+  });
+
   it("warns when gmOnly names something that isn't one of the entry's own fields, since that hides nothing", () => {
     const read = readPackJson(
       pack({
