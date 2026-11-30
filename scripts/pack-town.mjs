@@ -4,9 +4,11 @@
 // `[[kind:id|label]]` that resolves to nothing in this pack; and a link inside a player's piece (players read the
 // label as plain text, and the app strips the mark before a piece is made). Warnings only; nothing blocks. Links are
 // read the way the app reads them (src/modules/library/linkMarks.ts). A link to another pack (`packId:id`) or a rule
-// isn't resolved here.
+// isn't resolved here. And a town's shops and map numbers (tsn-5, docs/design/rulings/town-shop-numbers-2026-11-29.md):
+// a shop naming no location of its pack is an error (shopPlaceErrors, printed by scripts/check-pack.mjs, exit 1); a
+// shop's place with no `key` beside a numbered one, and two places in one town sharing a `key`, are notes.
 //
-// Used by scripts/pack-format.mjs; tested in scripts/pack-town.test.mjs with invented packs.
+// Used by scripts/pack-format.mjs and scripts/check-pack.mjs; tested in scripts/pack-town.test.mjs with invented packs.
 import { readAdventureHooks } from '../src/modules/library/adventureHooks.ts';
 import { LINK_KINDS, linksIn } from '../src/modules/library/linkMarks.ts';
 
@@ -101,8 +103,79 @@ function playerLinkNotes(file) {
   return notes;
 }
 
-/** Everything this file checks. */
+/** A place's map number as words (07 §2 `key`; a number written as a number counts), or '' when it has none. */
+const keyOf = (loc) => (isText(loc.key) ? loc.key.trim() : typeof loc.key === 'number' && Number.isFinite(loc.key) ? String(loc.key) : '');
+/** "a", "a and b", "a, b and c", each quoted. */
+const quotedList = (ids) => {
+  const quoted = ids.map((id) => `"${id}"`);
+  return quoted.length < 2 ? quoted.join('') : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
+};
+
+/**
+ * A town's own places (tsn-5): the locations whose `parentId` names a location the pack marks a settlement (07,
+ * G-157: it carries `settlement`), by town id, in the pack's order. A place inside a place is another map's, so it
+ * isn't counted here.
+ */
+function townPlaces(file) {
+  const locations = entriesOf(file, 'locations').filter((loc) => isText(loc.id));
+  const towns = new Set(locations.filter((loc) => isObject(loc.settlement)).map((loc) => loc.id));
+  const byTown = new Map();
+  for (const loc of locations) {
+    if (!isText(loc.parentId) || !towns.has(loc.parentId)) continue;
+    byTown.set(loc.parentId, [...(byTown.get(loc.parentId) ?? []), loc]);
+  }
+  return byTown;
+}
+
+/** The ids of the pack's locations. */
+const locationIds = (file) => new Set(entriesOf(file, 'locations').filter((loc) => isText(loc.id)).map((loc) => loc.id));
+
+/**
+ * A shop the app can't find (tsn-5, an error: the check fails): its `locationId` names no location of this pack, or
+ * it has none. A shop takes its map number from its place (tsn-1), and a shop with no place can't stand in a town.
+ */
+export function shopPlaceErrors(file) {
+  if (!isObject(file)) return [];
+  const ids = locationIds(file);
+  const errors = [];
+  for (const shop of entriesOf(file, 'shops')) {
+    const place = isText(shop.locationId) ? shop.locationId.trim() : '';
+    if (!place) errors.push(`shops: "${label(shop)}" names no place (locationId), so the app can't find the shop. Name one of its locations in locationId.`);
+    else if (!ids.has(place)) errors.push(`shops: "${label(shop)}" names the place "${place}", which isn't a location of this pack, so the app can't find the shop. Name one of its locations in locationId.`);
+  }
+  return errors;
+}
+
+/**
+ * The map numbers of a town's places (tsn-5, notes: a number is optional, tsn-3): a shop whose place has no `key`
+ * while another place in the same town has one; and places in one town sharing one `key`.
+ */
+function mapNumberNotes(file) {
+  const notes = [];
+  const byTown = townPlaces(file);
+  const townOf = new Map([...byTown].flatMap(([town, places]) => places.map((loc) => [loc.id, town])));
+  for (const shop of entriesOf(file, 'shops')) {
+    const place = isText(shop.locationId) ? shop.locationId.trim() : '';
+    const town = townOf.get(place);
+    if (!town) continue;
+    const places = byTown.get(town);
+    const own = places.find((loc) => loc.id === place);
+    if (!keyOf(own) && places.some((loc) => loc !== own && keyOf(loc))) {
+      notes.push(`shops: "${label(shop)}" is at "${place}", which has no key, while other places in "${town}" have one; the app names the shop without a number.`);
+    }
+  }
+  for (const [town, places] of byTown) {
+    const byKey = new Map();
+    for (const loc of places.filter((l) => keyOf(l))) byKey.set(keyOf(loc), [...(byKey.get(keyOf(loc)) ?? []), loc.id]);
+    for (const [key, ids] of byKey) {
+      if (ids.length > 1) notes.push(`locations: ${quotedList(ids)} in "${town}" share the key "${key}". Give each its own key, so one number names one place.`);
+    }
+  }
+  return notes;
+}
+
+/** Everything this file notes (its errors are shopPlaceErrors). */
 export function townNotes(file) {
   if (!isObject(file)) return [];
-  return [...aspectNotes(file), ...leadOrderNotes(file), ...unresolvedLinkNotes(file), ...playerLinkNotes(file)];
+  return [...aspectNotes(file), ...leadOrderNotes(file), ...unresolvedLinkNotes(file), ...playerLinkNotes(file), ...mapNumberNotes(file)];
 }
