@@ -264,3 +264,17 @@ export function playerWords(entry: { key: string; kind: string; open: boolean },
   const kind = known ? known.words : GROUP_ONE[TOWN_GROUPS.find((g) => g === entry.kind) ?? 'other'];
   return `${kind}, ${entry.open ? 'Open' : 'Closed'}`;
 }
+
+/**
+ * The town's Overview on the GM's place card (piece E, TC1; TW1; l5b-2): Safe or Hostile, then the cost of living, each
+ * lifestyle its own sentence, "Safe. Living: Comfortable, 2 herons a day."; '' with nothing to say. Pure.
+ */
+export function townOverview(safety: string | null | undefined, rules: TownRules | null): string {
+  const safe = safety === 'hostile' ? 'Hostile' : safety === 'safe' ? 'Safe' : '';
+  const living = (rules?.lifestyles ?? []).map((l) => `Living: ${l.name}${l.rate ? `, ${l.rate}` : ''}`);
+  return [safe, ...living]
+    .map((s) => s.replace(/\.+$/, ''))
+    .filter(Boolean)
+    .map((s) => `${s}.`)
+    .join(' ');
+}

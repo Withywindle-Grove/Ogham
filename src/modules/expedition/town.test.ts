@@ -1,7 +1,7 @@
 // The town screen's pure part (M5b step 6c; ST3; 07 Settlements, st-2, and Downtime's lodgings and lifestyles).
 // Invented rules only.
 import { describe, expect, it } from 'vitest';
-import { entryOf, playerWords, rateWords, readTown, readTownState, shownWords, thingsToDoOf, townPlaceName, townPlacesOf, withEntry } from './town.ts';
+import { entryOf, playerWords, rateWords, readTown, readTownState, shownWords, thingsToDoOf, townOverview, townPlaceName, townPlacesOf, withEntry } from './town.ts';
 
 const base = {
   settlement: {
@@ -161,5 +161,21 @@ describe("a place in town as an ask names it (townPlaceName; TC13 piece B)", () 
   it('with none: the plain name', () => {
     expect(townPlaceName({ name: 'The Reed Market' })).toBe('The Reed Market');
     expect(townPlaceName({ name: 'The Reed Market', mapNumber: null })).toBe('The Reed Market');
+  });
+});
+
+describe("the town's Overview on the GM's card (piece E, TC1; TW1)", () => {
+  // Purpose: Overview says Safe or Hostile and the cost of living, in TW1's words: "Safe. Living: Comfortable, 2 herons a day."
+  it('reads Safe and the cost of living as one line', () => {
+    expect(townOverview('safe', { services: [], lodgings: [], lifestyles: [{ name: 'Comfortable', rate: '2 herons a day' }] })).toBe('Safe. Living: Comfortable, 2 herons a day.');
+    expect(townOverview('hostile', null)).toBe('Hostile.');
+  });
+
+  // Purpose: a lifestyle with no rate is its name alone, two lifestyles are two sentences, and a town with neither says nothing.
+  it('keeps each lifestyle, and is empty with nothing to say', () => {
+    const rules = { services: [], lodgings: [], lifestyles: [{ name: 'Poor', rate: '' }, { name: 'Modest', rate: '1 gp a day.' }] };
+    expect(townOverview(null, rules)).toBe('Living: Poor. Living: Modest, 1 gp a day.');
+    expect(townOverview(null, null)).toBe('');
+    expect(townOverview(null, { services: [], lodgings: [], lifestyles: [] })).toBe('');
   });
 });

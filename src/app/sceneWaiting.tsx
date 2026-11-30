@@ -357,14 +357,18 @@ export function useWaitingAccentItem(): string | null | undefined {
   return shared ? (shared.view.accent?.itemId ?? null) : undefined;
 }
 
-/** The page's side: it is showing (its Move on may hold the accent); when it goes, the strip has the accent back. */
-export function useHoldAccent(): void {
+/**
+ * The page's side: it is showing (its Move on may hold the accent); when it goes, the strip has the accent back.
+ * `held` false: the page shows but its Move on can't act (in town between expeditions), so the band's Depart keeps the
+ * accent (piece E, TC1).
+ */
+export function useHoldAccent(held = true): void {
   const set = useContext(WaitingContext)?.setAccentHeld;
   useEffect(() => {
-    if (!set) return;
+    if (!set || !held) return;
     set(true);
     return () => set(false);
-  }, [set]);
+  }, [set, held]);
 }
 
 /** The strip's side: whether the place page is showing. */

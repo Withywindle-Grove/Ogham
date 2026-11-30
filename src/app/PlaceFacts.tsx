@@ -13,7 +13,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
-import { leadWords, noteLines, sectionFirstLine, type LeadLine, type PlaceBookText, type PlaceFacts as Facts, type PlaceSection } from '../modules/expedition/placeFacts.ts';
+import { leadWords, noteLines, sectionFirstLine, type LeadLine, type PlaceBookText, type PlaceFacts as Facts, type PlaceSection, type PlaceWatch } from '../modules/expedition/placeFacts.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -97,17 +97,25 @@ export function PlaceFactsBody({
           )}
         </div>
       )}
-      {facts.watch && (
-        <div className="place-facts__watch" role="group" aria-label="The watch">
-          <h4 className="place-facts__watch-title">The watch</h4>
-          {facts.watch.text && <p className="place-facts__line">{facts.watch.text}</p>}
-          {facts.watch.leads.map((line, i) => (
-            <LeadText key={`${i}:${line.lead}`} line={line} />
-          ))}
-          {watchFightsAs && <LeadText line={{ lead: 'In a fight', text: watchFightsAs }} />}
-        </div>
-      )}
+      {facts.watch && <PlaceWatchBox watch={facts.watch} fightsAs={watchFightsAs} />}
     </>
+  );
+}
+
+/**
+ * A settlement's watch in its own box (pf-5): its words, its lead-ins, and the stat block it fights as. Drawn by the
+ * place facts and, on its own, as the last part of the GM's place card in a town (trb-1).
+ */
+export function PlaceWatchBox({ watch, fightsAs }: { watch: PlaceWatch; fightsAs: string }) {
+  return (
+    <div className="place-facts__watch" role="group" aria-label="The watch">
+      <h4 className="place-facts__watch-title">The watch</h4>
+      {watch.text && <p className="place-facts__line">{watch.text}</p>}
+      {watch.leads.map((line, i) => (
+        <LeadText key={`${i}:${line.lead}`} line={line} />
+      ))}
+      {fightsAs && <LeadText line={{ lead: 'In a fight', text: fightsAs }} />}
+    </div>
   );
 }
 
