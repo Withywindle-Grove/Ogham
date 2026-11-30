@@ -1,7 +1,8 @@
 // A player's town (M5b step 6e; docs/plans/m5b-6-settlements.md "Step 6e"; ruled 2026-10-30, ST5–ST9; dt-11 and
 // st-3; 06 "Town on Scene" and Components "Buy request", "Sale offer", "Lodging picker", "Town activities",
 // "Overnight summary"). Under the places in town the GM shows (TownLine), for the player's own character:
-//   Ask for… (ST5): a shop the GM shows, then an item from the town's list (the setting's items for sale) or
+//   Ask for… (ST5): a shop the GM shows (the setting's, or a pack's by its map number: town-rest piece C), then an
+//   item from the town's list (the setting's items for sale) or
 //   Something not listed…; it goes through the at-once answer (town.askFor, TC12; tn-7, tn-8; TC13 piece A): where the
 //   day's stock has decided the thing, the answer card shows it straight away, with no toast (sb5-6) and no GM card;
 //   else it waits for the GM, with today's toast and Undo (the player's withdraw).
@@ -66,6 +67,33 @@ function shownServices(town: SceneTown, rules: TownRules | null, kind: 'buy' | '
   });
 }
 
+/**
+ * A pack's shop as the GM's town list stores it (town-rest piece C; sh-1): its own `place:<entry id>` key, of kind
+ * `shop` (the list's TownGroup). The shop entry itself is the GM's and never read here: the device knows a pack's
+ * shop only by this kind, as public.scene_town sends it.
+ */
+const isPackShop = (place: SceneTown['places'][number]) => place.key.startsWith('place:') && place.kind === 'shop';
+
+/** A shop Ask for… offers: the stock key it is asked at (a setting's service id, or a pack's `place:` key) and its note. */
+interface AskShop {
+  key: string;
+  name: string;
+  open: boolean;
+  mapNumber?: string | null;
+  stockKey: string;
+  note: string;
+}
+
+/** The shops Ask for… offers (tsn-2, sh-1): the setting's shops and the pack's the GM shows, in the town list's order. */
+function askShops(town: SceneTown, rules: TownRules | null): AskShop[] {
+  return town.places.flatMap((p): AskShop[] => {
+    if (isPackShop(p)) return [{ ...p, stockKey: p.key, note: '' }];
+    if (!p.key.startsWith('service:')) return [];
+    const service = rules?.services.find((s) => `service:${s.id}` === p.key);
+    return service && service.kind === 'buy' ? [{ ...p, stockKey: service.id, note: service.note }] : [];
+  });
+}
+
 export function TownActions(props: TownActionsProps) {
   const { db, user, campaign, town, rules, character } = props;
   const show = useToast();
@@ -85,7 +113,7 @@ export function TownActions(props: TownActionsProps) {
   }, [db, campaign.id, character.id, logVersion, version]);
 
   const buyers = shownServices(town, rules, 'sell');
-  const shops = shownServices(town, rules, 'buy');
+  const shops = askShops(town, rules);
   const lodgings = shownInPlay(town.places, rules).filter((p) => p.kind === 'lodging');
   const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: [a.result, a.note].filter(Boolean).join(', '), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
   const stay = currentStay(requests, character.id, town.name);
@@ -119,7 +147,7 @@ export function TownActions(props: TownActionsProps) {
    */
   async function askForThing(text: string, prompt: BuyPrompt) {
     if (playerOnly.blocked('sendRequest')) return false;
-    // Ask for… shows only with the setting's shops, which come with its units; without them there is no day to name.
+    // Ask for… needs the campaign's units to name the day; without them there is no day to name.
     if (!props.units) {
       show({ text: "Couldn't read the campaign's clock. Nothing was sent. Try again.", error: true });
       return false;
@@ -212,7 +240,7 @@ function Problem({ text }: { text: string | null }) {
 }
 
 /** Ask for… (ST5): the shop, then an item from the town's list or Something not listed…. */
-function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof shownServices>; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt) => Promise<boolean>; onClose: () => void }) {
+function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[]; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt) => Promise<boolean>; onClose: () => void }) {
   const findId = useId();
   const [shop, setShop] = useState(shops.length === 1 ? shops[0]!.key : null);
   const [find, setFind] = useState('');
@@ -229,7 +257,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof s
       {shops.length > 1 && (
         <div role="radiogroup" aria-label="Which shop">
           {shops.map((s) => (
-            <OptionRow key={s.key} name={s.name} summary={s.open ? s.service.note : `Closed: ${s.service.note}`} selected={shop === s.key} onPick={() => setShop(s.key)} />
+            <OptionRow key={s.key} name={townPlaceName(s)} summary={s.open ? s.note : s.note ? `Closed: ${s.note}` : 'Closed'} selected={shop === s.key} onPick={() => setShop(s.key)} />
           ))}
         </div>
       )}
@@ -270,7 +298,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof s
             const price = other === null && picked ? priceText(picked.data.value) : '';
             // The shop by its numbered name where it has a map number, its plain name where not (townPlaceName).
             const shop = townPlaceName(chosen);
-            void onAsk(`${name}, ${shop}`, { serviceId: chosen.service.id, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price });
+            void onAsk(`${name}, ${shop}`, { serviceId: chosen.stockKey, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price });
           }}
         >
           Send to the GM

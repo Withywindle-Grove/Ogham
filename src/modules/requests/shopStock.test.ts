@@ -30,10 +30,19 @@ describe('what a thing reads as before the GM answers (stockDefault)', () => {
     expect(stockDefault(undefined, 'Village')).toBe('in');
     expect(stockDefault(null, null)).toBe('in');
     expect(stockDefault({}, 'Village')).toBe('in');
-    expect(stockDefault('a string', 'Village')).toBe('in');
+    // White space only is no availability, as an empty object is.
+    expect(stockDefault(' \t\u00a0', 'Village')).toBe('in');
     // The other way, should the ruling change: only this case moves.
     expect(stockDefault(undefined, 'Village', 'undecided')).toBe('undecided');
     expect(stockDefault({ chance: 'always' }, 'Village', 'undecided')).toBe('in');
+  });
+
+  // Purpose: availability written as plain words ("towns only") waits for the GM (tac-6), whatever the town's size,
+  // and the stand-in for "no availability" doesn't move it.
+  it('plain words: undecided', () => {
+    expect(stockDefault('towns only', null)).toBe('undecided');
+    expect(stockDefault('  towns only  ', 'Village')).toBe('undecided');
+    expect(stockDefault('towns only', 'Village', 'in')).toBe('undecided');
   });
 
   // Purpose: a chance of "always" reads in; an "x-in-y" chance reads undecided.

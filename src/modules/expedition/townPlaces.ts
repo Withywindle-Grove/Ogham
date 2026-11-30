@@ -70,11 +70,15 @@ export async function loadLastPlaces(db: Db, campaignId: string): Promise<Map<nu
   return id ? loadGroupPlaces(db, campaignId, String(id)) : new Map();
 }
 
-/** A player's view of a town (public.scene_town): the place's name and the places in town shown to their group. */
+/**
+ * A player's view of a town (public.scene_town): the place's name and the places in town shown to their group. A
+ * place in town from a pack (`place:<entry id>`) carries its map number (tsn-1, tsn-6), named by `townPlaceName`; null
+ * for a setting's shop or lodging, a place with no `key` and a place made by hand.
+ */
 export interface SceneTown {
   group: number;
   name: string;
-  places: { key: string; name: string; kind: string; open: boolean }[];
+  places: { key: string; name: string; kind: string; open: boolean; mapNumber?: string | null }[];
 }
 
 /** For each of the reader's groups at a settlement place with something shown; null if it couldn't be loaded. */
@@ -85,7 +89,7 @@ export async function loadSceneTowns(db: Db, campaignId: string, asPlayer?: stri
   for (const row of data ?? []) {
     const group = Number(row.group_number);
     const town = out.get(group) ?? { group, name: String(row.place_name ?? ''), places: [] };
-    town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false });
+    town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false, mapNumber: row.map_number ? String(row.map_number) : null });
     out.set(group, town);
   }
   return out;

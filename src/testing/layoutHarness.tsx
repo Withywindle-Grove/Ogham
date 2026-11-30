@@ -1260,6 +1260,28 @@ if (townSectionsFlag === '1') {
   world.signInAs(gm);
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
   await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: reedmouth.id, name: reedmouth.name, data: reedmouth } });
+  // &askShops=1 (town-rest piece C, ticket #268; TW4c, tsn-2): Reedmouth shown to the players, with the shops its list
+  // shows them: the setting's stall, and the pack's places in town of kind shop, as the GM's list stores them, one
+  // numbered 3, one named at length numbered 999, and one with no number, closed. Names are invented.
+  if (new URLSearchParams(window.location.search).get('askShops') === '1') {
+    const town = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === reedmouth.id && !p.undone)!;
+    const visit = world.tables.group_places.find((g) => g.campaign_id === campaign && g.place_id === town.id && !g.moved_on && !g.undone)!;
+    world.tables.place_pieces.push({ id: 'piece-reedmouth-ask', campaign_id: campaign, place_id: town.id, kind: 'description', body: 'Tarred roofs on stilts.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    world.tables.piece_shows.push({ id: 'show-reedmouth-ask', campaign_id: campaign, group_place_id: visit.id, piece_id: 'piece-reedmouth-ask', shown: true, undone: false, shown_at: '2026-11-30T10:00:00Z' });
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    rules.settlement = { ...((rules.settlement as object) ?? {}), services: [{ id: 'river-stall', name: 'The Ferry Stall', kind: 'buy', note: 'Rope, lamps and the like.' }] };
+    const shops: [string, string, string | null, boolean][] = [
+      ['r-market', 'The Reed Market', '3', true],
+      ['r-long', 'The Chandlery and Rope Walk of the Heron Wardens Under the Customs Steps', '999', true],
+      ['r-loft', 'The Net Loft', null, false],
+    ];
+    const list: Record<string, unknown> = { 'service:river-stall': { name: 'The Ferry Stall', kind: 'shop', shown: true, open: true } };
+    for (const [id, name, key, open] of shops) {
+      list[`place:${id}`] = { name, kind: 'shop', shown: true, open };
+      world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: reedmouth.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+    }
+    town.town = list;
+  }
 }
 
 // Calls to adventure for the GM (dec-12 piece B), only with ?calls=…: an expedition under way with the party at
