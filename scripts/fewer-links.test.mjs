@@ -50,6 +50,11 @@ function allowed(path, label, opening) {
   // "3 more rows. Show all 8" on a rumour table: ruled a link (rm-2, docs/design/rulings/dec-evening-2026-11-14.md;
   // page 19's TW9), a link inside a sentence.
   if (path.endsWith('CallsToAdventure.tsx') && label === '{`Show all ${table.rows.length}`}') return 'a link inside a sentence (rm-2)';
+  // "8 more places. Show all 13" under a town's places (loop 5b piece F; page 19 TW1b, approved ap-8, and TW12, ap-12):
+  // drawn as the rumour table's, a link inside a sentence.
+  if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
+  // "4 more places. Show all 12" under a player's "Places you know" (town-rest piece K1; page 54-5 D, approved l5b-5).
+  if (path.endsWith('PlayersTown.tsx') && label === '{`Show all ${known.length}`}') return 'a link inside a sentence (54-5 D)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
   // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a
@@ -65,6 +70,9 @@ function allowed(path, label, opening) {
   // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
   // inside its sentence, opening its entry: going somewhere.
   if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";
+  // A thing's name in the GM's stock table (loop 5b piece J; page 19 TW8 and TW8j, approved ap-13: "the thing's name a
+  // link to its entry"), opening its entry: going somewhere.
+  if (path.endsWith('StockTable.tsx') && label === '{row.name}') return "a thing's name, opening its entry (TW8)";
   return null;
 }
 

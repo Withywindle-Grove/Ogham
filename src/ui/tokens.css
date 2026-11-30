@@ -138,6 +138,14 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  /* The widest centred card (the picture pop-up, mc-43) and the "Side, wide" sheet's most (town-rest piece G). */
+  --card-widest: 1120px;
+  /* Where the folded rail ends on a landscape tablet, from the shell's left edge (town-rest piece G, measured at 1,024 px:
+     the shell's 32 px inset and the folded rail's 74 px, its divider's line). The "Side, wide" sheet stands beside it. */
+  --rail-edge: 106px;
+  /* The "Side, wide" sheet's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with
+     the device's text size. */
+  --sheet-side-column: calc(320px * var(--text-scale, 1));
   /* An encounter table's page (sf-14; page 44, ET1): its tapped table, capped so a row's range and words stay close. */
   --tapped-table-max: 640px;
 

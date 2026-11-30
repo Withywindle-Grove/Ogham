@@ -54,7 +54,7 @@ export type BuyAnswering = {
  * A thing's chance as the stock table writes it (TW8g, TW8j): the die's glyph and "x-in-y", or "Always"; null with no
  * chance. A chance of another shape keeps the pack's words, with no glyph.
  */
-function StockChance({ chance }: { chance: string }) {
+export function StockChance({ chance }: { chance: string }) {
   const words = chance.trim();
   if (!words) return null;
   if (isAlways(words)) return <span className="stock-chance">Always</span>;

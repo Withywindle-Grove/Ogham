@@ -20,14 +20,17 @@ export function idFromName(name: string, fallback = 'pack'): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
 }
 
-/** An entry's data without what the importer added to it (a hook's `giver` and `order`). */
+/** An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's `order`). */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
-  if (kind !== 'adventureHook') return data;
+  if (kind !== 'adventureHook' && kind !== 'npc') return data;
   const rest = { ...data };
-  delete rest.giver;
+  if (kind === 'adventureHook') delete rest.giver;
   delete rest.order;
   return rest;
 }
+
+/** A person's place in the pack's list (the importer's `order`); none sorts last, so a file keeps the pack's order. */
+const npcOrder = (e: { data: Record<string, unknown> }): number => (typeof e.data.order === 'number' ? e.data.order : Number.MAX_SAFE_INTEGER);
 
 /** The file to download and its name: "<id>.pack.json". */
 export function packFile(meta: ExportMeta, entries: readonly Pick<PackEntry, 'kind' | 'packEntryId' | 'name' | 'data'>[]): { fileName: string; file: Record<string, unknown> } {
@@ -37,6 +40,7 @@ export function packFile(meta: ExportMeta, entries: readonly Pick<PackEntry, 'ki
     // A hook's `giver` and `order` are the importer's, never the file's: they aren't written back.
     const ofKind = entries
       .filter((e) => e.kind === kind)
+      .sort((a, b) => (kind === 'npc' ? npcOrder(a) - npcOrder(b) : 0))
       .map((e) => (kind === 'gmReferencePanel' || kind === 'route' || kind === 'map' ? { ...e.data, id: e.packEntryId } : { ...withoutImported(kind, e.data), id: e.packEntryId, name: e.name }));
     if (ofKind.length > 0) parts[part] = ofKind;
   }

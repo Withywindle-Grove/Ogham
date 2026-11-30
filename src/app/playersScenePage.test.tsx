@@ -2,7 +2,7 @@
 // The players' Scene under its top: the page's structure (plan dec-9-the-players-scene, row P1, with what P11, P13 and
 // P14 ask of it; page 18, PL1, PL2, PL5, PL9). Against the stand-in database, with invented places and characters.
 // What it checks, in plain words:
-//   * who gets the page: a player during an expedition, never the GM, never in a town or in a wilderness day;
+//   * who gets the page: a player during an expedition, a town too (town-rest K1), never the GM or in a wilderness day;
 //   * the order: what the party may do next comes before what there is to read, so one column reads in PL5's order;
 //   * before anything of the place is shown: "Somewhere new" at the left; at the right the map's place and the
 //     place's card, both empty; nothing of the place's name anywhere on the page;
@@ -85,16 +85,14 @@ function open(t: Awaited<ReturnType<typeof table>>, who: 'gm' | 'sam') {
 const column = (container: HTMLElement, side: 'left' | 'right') => container.querySelector<HTMLElement>(`.players-page__column[data-column="${side}"]`)!;
 
 describe("the players' Scene, the page's structure (P1)", () => {
-  // Purpose: the page is a player's during an expedition; the GM, a town and a wilderness day keep what they have,
-  // and so does a player whose towns couldn't be read (nobody can say they aren't in one).
-  it('is for a player during an expedition, not for the GM, not in a town and not in a wilderness day', () => {
-    const player = { gm: false, expedition: true, day: false, townsRead: true, inTown: false };
+  // Purpose: the page is a player's during an expedition, in a town too (town-rest K1, TC14); the GM and a wilderness
+  // day keep what they have.
+  it('is for a player during an expedition, a town too, not for the GM and not in a wilderness day', () => {
+    const player = { gm: false, expedition: true, day: false };
     expect(showsPlayersPage(player)).toBe(true);
     expect(showsPlayersPage({ ...player, gm: true })).toBe(false);
     expect(showsPlayersPage({ ...player, expedition: false })).toBe(false);
-    expect(showsPlayersPage({ ...player, inTown: true })).toBe(false);
     expect(showsPlayersPage({ ...player, day: true })).toBe(false);
-    expect(showsPlayersPage({ ...player, townsRead: false })).toBe(false);
   });
 
   // Purpose (P11; PL5, PL5b): in one column the page reads left column first, so what a player acts on comes before
@@ -214,17 +212,16 @@ describe("the players' Scene on the party's page (P1)", () => {
     expect(container.querySelector('.players-page')).toBeNull();
   });
 
-  // Purpose (the local review of the pull request, nit 2): when the towns can't be read during an expedition, nobody
-  // can say the player isn't in a town, so the Scene keeps today's one column instead of the expedition's page.
-  it('keeps today’s one column when the towns can’t be read', async () => {
+  // Purpose (town-rest K1, TC14): the town no longer decides the page, so a failed read of the towns during an
+  // expedition leaves the players' page standing (it kept today's one column before, review nit 2).
+  it('keeps the players’ page when the towns can’t be read', async () => {
     const t = await table();
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
-      name === 'scene_town' ? Promise.resolve({ data: null, error: { message: 'The network dropped.' } }) : real(name, args)) as never);
+      name === 'scene_town' || name === 'scene_town_here' ? Promise.resolve({ data: null, error: { message: 'The network dropped.' } }) : real(name, args)) as never);
     const { container } = open(t, 'sam');
-    expect(await screen.findByRole('heading', { name: 'Marching order' })).toBeTruthy();
-    expect(container.querySelector('.players-page')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Somewhere new' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(container.querySelector('.players-page')).toBeTruthy();
   });
 
   // Purpose (the local review, nit 1): a player whose characters are in two groups has a card for each group, and

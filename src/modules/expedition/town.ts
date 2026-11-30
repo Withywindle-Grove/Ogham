@@ -62,13 +62,55 @@ export interface TownPlace {
   note: string;
   /** A lodging's inn, as the pack's location id (pf-5); '' or left out when the pack names none. */
   placeId?: string;
+  /** A pack's place in town: its map number (the location's `key`, tsn-1); null or left out when it has none. */
+  mapNumber?: string | null;
+}
+
+/** A pack's place one level under the town, as `packTownPlaces` reads it (a few fields of `PackPlace`). */
+export interface PackTownPlace {
+  entryId: string;
+  name: string;
+  key: string | null;
+}
+
+/**
+ * The one order of places in a town (cs-6; town-rest l.450): those with a map number first, by number as numbers
+ * ("4a" after "4", "10" after "9"), then those with none, by name; two alike keep the order given. The town's list,
+ * "Places you know", a place sheet's own places and Ask for…'s shops all use it.
+ */
+export function inTownOrder<T>(list: readonly T[], numberOf: (item: T) => string | null | undefined, nameOf: (item: T) => string): T[] {
+  const number = (item: T) => (numberOf(item) ?? '').trim();
+  return [...list].sort((a, b) => {
+    const [x, y] = [number(a), number(b)];
+    if (!x !== !y) return x ? -1 : 1;
+    return (x ? x.localeCompare(y, undefined, { numeric: true }) : 0) || nameOf(a).localeCompare(nameOf(b));
+  });
+}
+
+/**
+ * A town's own places from its pack (piece F, TC2; tn-3, p2p-3): each place one level under the town, keyed
+ * `place:<entry id>` (the key `public.town_part_of` and `public.scene_town` read), in the map key's order (numbers as
+ * numbers, "4a" after "4"), then those with no number by name. Each is a shop when one of the pack's shops names it
+ * (`shopIds`, a shop's `locationId`; sh-1), so the GM's list stores its kind as `'shop'` and Ask for… offers it
+ * (town-rest piece C); every other place is `'other'`. Its few words are the pack's one line for it (`lines`).
+ */
+export function packTownPlaces(inside: readonly PackTownPlace[], shopIds: ReadonlySet<string>, lines: ReadonlyMap<string, string>): TownPlace[] {
+  const number = (p: PackTownPlace) => (p.key ?? '').trim();
+  return inTownOrder(inside, (p) => p.key, (p) => p.name).map((p) => ({
+    key: `place:${p.entryId}`,
+    name: p.name,
+    group: shopIds.has(p.entryId) ? 'shop' : 'other',
+    words: lines.get(p.entryId) ?? '',
+    note: '',
+    mapNumber: number(p) || null,
+  }));
 }
 
 /**
  * A place in town as an ask names it (TC13 piece B, "At 3. The Reed Market."): its map number first, by the place
- * page's rule (`keyedName`, p2p-3), where it has one; its plain name where not. No place in town carries a map number
- * today (a service is `{ id, name, kind, rate?, note }`, 07 st-2, and public.scene_town reads none), so a shop reads by
- * its plain name until the data gives it one.
+ * page's rule (`keyedName`, p2p-3), where it has one; its plain name where not (tsn-3). A pack's place in town has the
+ * number its pack location gives it (public.scene_town's `map_number`, tsn-1); a setting's service (`{ id, name, kind,
+ * rate?, note }`, 07 st-2) and a place made by hand have none.
  */
 export function townPlaceName(place: { name: string; mapNumber?: string | null }): string {
   return keyedName(place.mapNumber, place.name);
@@ -252,15 +294,53 @@ export function readTownState(value: unknown): Record<string, TownEntry> {
   return out;
 }
 
+/**
+ * The places still shown from before (piece F, TW1d): entries the players can see (`shownInPlay`) that are not in the
+ * town's own list (a setting's shop shown on the older screen, in a town that now lists its pack's places), as rows:
+ * the name the list stored, no number, and the setting's words where it knows the entry, else its kind.
+ */
+export function leftoversOf(state: TownState | null | undefined, list: readonly TownPlace[], rules: TownRules | null): TownPlace[] {
+  const own = new Set(list.map((p) => p.key));
+  const shown = Object.entries(state ?? {})
+    .filter(([key, e]) => e.shown && !own.has(key))
+    .map(([key, e]) => ({ key, ...e }));
+  const known = townPlacesOf(rules);
+  return shownInPlay(shown, rules).map((e) => {
+    const group = TOWN_GROUPS.find((g) => g === e.kind) ?? 'other';
+    return { key: e.key, name: e.name, group, words: known.find((p) => p.key === e.key)?.words ?? GROUP_ONE[group], note: '' };
+  });
+}
+
+/** What Hide all hides (piece F; hx-2): exactly the rows shown, the town's own and those from before; empty, no Hide all. */
+export const shownOf = (rows: readonly TownPlace[], state: TownState | null | undefined): TownPlace[] => rows.filter((p) => entryOf(state, p).shown);
+
 /** "3 of 7 shown to players": the town's count for the GM. */
 export function shownWords(places: readonly TownPlace[], state: TownState | null | undefined): string {
   const shown = places.filter((p) => entryOf(state, p).shown).length;
   return `${shown} of ${places.length} shown to players`;
 }
 
+/** A shown place's kind for a player: "Shop, pays half" (their own pack's words when it has the place), else its group. */
+export function kindWords(entry: { key: string; kind: string }, places: readonly TownPlace[]): string {
+  const known = places.find((p) => p.key === entry.key);
+  return known ? known.words : GROUP_ONE[TOWN_GROUPS.find((g) => g === entry.kind) ?? 'other'];
+}
+
 /** A player's line for a shown place: "Shop · sells · Open" (their own pack's words when it has the place). */
 export function playerWords(entry: { key: string; kind: string; open: boolean }, places: readonly TownPlace[]): string {
-  const known = places.find((p) => p.key === entry.key);
-  const kind = known ? known.words : GROUP_ONE[TOWN_GROUPS.find((g) => g === entry.kind) ?? 'other'];
-  return `${kind}, ${entry.open ? 'Open' : 'Closed'}`;
+  return `${kindWords(entry, places)}, ${entry.open ? 'Open' : 'Closed'}`;
+}
+
+/**
+ * The town's Overview on the GM's place card (piece E, TC1; TW1; l5b-2): Safe or Hostile, then the cost of living, each
+ * lifestyle its own sentence, "Safe. Living: Comfortable, 2 herons a day."; '' with nothing to say. Pure.
+ */
+export function townOverview(safety: string | null | undefined, rules: TownRules | null): string {
+  const safe = safety === 'hostile' ? 'Hostile' : safety === 'safe' ? 'Safe' : '';
+  const living = (rules?.lifestyles ?? []).map((l) => `Living: ${l.name}${l.rate ? `, ${l.rate}` : ''}`);
+  return [safe, ...living]
+    .map((s) => s.replace(/\.+$/, ''))
+    .filter(Boolean)
+    .map((s) => `${s}.`)
+    .join(' ');
 }

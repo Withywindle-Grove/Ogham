@@ -23,6 +23,7 @@ import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
 import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './SceneExplore.css';
 import './EncounterTables.css';
 
@@ -88,19 +89,31 @@ export function TableRoll({
 }
 
 /** One table in a list: name · tag, its description under it, › at the end; the whole row is the target. */
-export function TableListItem({ table, tag, onOpen, pin }: { table: ReadTable; tag: string; onOpen: () => void; pin?: { on: boolean; onToggle: () => void } }) {
+export function TableListItem({ table, tag, onOpen, pin, page = false }: { table: ReadTable; tag: string; onOpen: () => void; pin?: { on: boolean; onToggle: () => void }; page?: boolean }) {
   return (
     <div className="table-item">
       <button type="button" className="table-item__open" onClick={onOpen}>
+        {/* The place page's variant (loop 5b piece E; page 19, TW1): the table's mark first, the name in regular weight,
+            its die on a line of its own. */}
+        {page && (
+          <span className="table-item__mark" aria-hidden="true">
+            <Icon name="table" size={20} />
+          </span>
+        )}
         <span className="table-item__text">
-          <span className="table-item__name">{table.name}</span>
+          <span className={`table-item__name${page ? ' table-item__name--page' : ''}`}>{table.name}</span>
           {/* A die named in the tag takes its glyph (ds-3, the #785 review): ", ⬡ d6". */}
-          {tag && (
-            <span className="table-item__tag">
-              {', '}
-              <DiceWords>{tag}</DiceWords>
-            </span>
-          )}
+          {tag &&
+            (page ? (
+              <span className="table-item__die">
+                <DiceWords>{tag}</DiceWords>
+              </span>
+            ) : (
+              <span className="table-item__tag">
+                {', '}
+                <DiceWords>{tag}</DiceWords>
+              </span>
+            ))}
           {table.description && <span className="table-item__desc">{table.description}</span>}
         </span>
         <span className="table-item__chev" aria-hidden="true">

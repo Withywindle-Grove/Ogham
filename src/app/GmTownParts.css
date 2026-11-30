@@ -1,0 +1,119 @@
+/* The town's parts on the GM's place card (loop 5b piece F, TC2; page 19 TW1b, TW12, TW1d). Tokens only. */
+
+.gm-town {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The heading at the left, the count and Hide all at the right (TW1b); they wrap under it on a narrow card. */
+.gm-town__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A place's name in bold, as TW1b and TW1d draw it (the book's rows are regular elsewhere). */
+.gm-town .list-row__title {
+  font-weight: var(--weight-heading);
+}
+
+.gm-town__closed {
+  font-weight: var(--weight-heading);
+}
+
+.gm-town__find {
+  inline-size: 100%;
+}
+
+.gm-town__before {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block-start: var(--space-2);
+}
+
+/* Things to do (TW1b): a row each, a dotted rule under each; a note folds under its row, the chevron at the right. */
+.gm-town__todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-town__todo-row {
+  border-block-end: var(--row-rule);
+}
+
+.gm-town__todo-name {
+  min-block-size: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+
+p.gm-town__todo-name {
+  cursor: auto;
+}
+
+.gm-town__todo-name::-webkit-details-marker {
+  display: none;
+}
+
+.gm-town__chevron {
+  display: inline-flex;
+  flex: none;
+}
+
+.gm-town__chevron .icon {
+  transform: rotate(90deg);
+}
+
+details[open] > .gm-town__todo-name .gm-town__chevron .icon {
+  transform: rotate(-90deg);
+}
+
+.gm-town__todo-note {
+  padding-block-end: var(--space-2);
+}
+
+/* The two pop-ups (a place's Open or Closed; Safety and encounters), as built on the old town screen. */
+.gm-town__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.gm-town__sheet .label {
+  margin: 0;
+}
+
+.gm-town__checks {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.gm-town__switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gm-town__switch-name {
+  flex: 1 1 calc(var(--tap) * 4);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}

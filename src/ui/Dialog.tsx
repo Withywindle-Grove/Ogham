@@ -63,7 +63,9 @@ export const BookPopUpScope = createContext(false);
  * screen, the drawer, Side, Picture or Table) opens in the middle of the screen on a tablet, either way up, and fits its
  * content between `--popup-width-min` and `--popup-width-max` (`.dialog--centred`). A Sheet in it is never placed beside
  * its button; under 700 px it still comes up from the bottom. A pop-up opened from inside another takes the scope too
- * (a portal keeps its context). The other screens keep "beside its button" until the app sweep (fb7-7, S-24).
+ * (a portal keeps its context). A book entry opened as a pop-up (`EntryPanel` as a sheet, creation.tsx) sets it on
+ * every screen (wbp-1 to wbp-3, 2026-11-30, town-rest piece N), as `BookDetailPopUp` and the GM's Reveal pop-ups do.
+ * The other screens keep "beside its button" until the app sweep (fb7-7, S-24).
  */
 export const CentredPopUpScope = createContext(false);
 
@@ -301,9 +303,11 @@ export function Dialog({
    * Variant "Side" (plan dec-9 piece B, ds-6a; pictures december/08-01 to 08-03): the drawer's twin at the right, the
    * whole height over the dimmed page on a tablet, the whole screen on a phone; its head and ✕ stay in view while what
    * is under them scrolls in its own body (`.dialog__side-body`; content that fills it may scroll a part of itself, as
-   * "About this app" does). Notes reuse it. A tap outside, ✕ or Escape closes it.
+   * "About this app" does). Notes reuse it. A tap outside, ✕ or Escape closes it. Variant **"Side, wide"** (`side="wide"`;
+   * town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's list, beside
+   * the folded rail from 1,024 px (`--rail-edge`), at most the widest card (`--card-widest`), the whole screen under that.
    */
-  side?: boolean;
+  side?: boolean | 'wide';
   /**
    * Variant "Table" (T4, retest 4): a table sheet (a describing table, names, a kit's rolls) takes the screen's width
    * on a tablet, up to the page's; on a phone it is the sheet from the bottom.
@@ -465,7 +469,7 @@ export function Dialog({
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.
   if (preview) {
     return (
-      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
+      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
           <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
           {head}
@@ -514,7 +518,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${side ? ' dialog__backdrop--side' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${side ? ' dialog__backdrop--side' : ''}${side === 'wide' ? ' dialog__backdrop--side-wide' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -537,7 +541,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${place ? ' dialog--anchored' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${bookCard}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${place ? ' dialog--anchored' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
         style={place ? ({ top: place.top, left: place.left, '--sheet-top': `${place.capTop}px` } as CSSProperties) : undefined}
         role="dialog"
         aria-modal="true"

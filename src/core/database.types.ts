@@ -6965,6 +6965,7 @@ export type Database = {
               entry_key: string
               group_number: number
               kind: string
+              map_number: string
               name: string
               open: boolean
               place_name: string
@@ -6976,9 +6977,23 @@ export type Database = {
               entry_key: string
               group_number: number
               kind: string
+              map_number: string
               name: string
               open: boolean
               place_name: string
+            }[]
+          }
+      scene_town_here:
+        | {
+            Args: { campaign: string }
+            Returns: {
+              group_number: number
+            }[]
+          }
+        | {
+            Args: { as_player: string; campaign: string }
+            Returns: {
+              group_number: number
             }[]
           }
       scene_town_pictures:

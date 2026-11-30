@@ -32,12 +32,13 @@ const pack = (npcs: unknown[]) => ({
 
 describe('importing a pack’s people', () => {
   // Purpose: the importer keeps each person as an entry of kind `npc`, named by their name, with every field the pack
-  // wrote (their leads and lines included) kept as data, and no warning that `npcs` is unknown.
+  // wrote (their leads and lines included) kept as data, their place in the list beside it (`order`, TC4), and no
+  // warning that `npcs` is unknown.
   it('keeps each person as an `npc` entry, with their leads and lines as written', () => {
     const read = readPackJson(JSON.stringify(pack([WARDEN])));
     if (!read.ok) throw new Error(read.message);
     const people = read.pack.entries.filter((e) => e.kind === 'npc');
-    expect(people).toEqual([{ kind: 'npc', packEntryId: WARDEN.id, name: WARDEN.name, data: WARDEN }]);
+    expect(people).toEqual([{ kind: 'npc', packEntryId: WARDEN.id, name: WARDEN.name, data: { ...WARDEN, order: 0 } }]);
     expect(read.pack.counts.npc).toBe(1);
     expect(read.pack.warnings.join(' ')).not.toContain(`"npcs" isn't a part`);
     expect(PACK_PARTS.npcs).toBe('npc');
@@ -73,5 +74,37 @@ describe('importing a pack’s people', () => {
     if (!read.ok) throw new Error(read.message);
     const { file } = packFile({ name: 'Brackwater people', version: '0.1', kind: 'adventure' }, read.pack.entries);
     expect(file.npcs).toEqual([WARDEN]);
+  });
+
+  // Purpose (seam 3, TC4; 07 §5): the importer keeps three people of one place in the pack's order, the keeper first
+  // as the pack's writer put her, though their names sort the other way; a place's sheet lists them in that order.
+  it('keeps three people of one place in the pack’s order', () => {
+    const three = [
+      { ...WARDEN, id: 'bh-npc-zella', name: 'Zella the keeper' },
+      { ...WARDEN, id: 'bh-npc-mott', name: 'Mott' },
+      { ...WARDEN, id: 'bh-npc-anse', name: 'Anse' },
+    ];
+    const read = readPackJson(JSON.stringify(pack(three)));
+    if (!read.ok) throw new Error(read.message);
+    const people = read.pack.entries.filter((e) => e.kind === 'npc');
+    expect(people.map((e) => [e.packEntryId, e.data.order])).toEqual([
+      ['bh-npc-zella', 0],
+      ['bh-npc-mott', 1],
+      ['bh-npc-anse', 2],
+    ]);
+  });
+
+  // Purpose: the person's place in the list is the importer's, never written back: a pack read in any order (as the
+  // database returns its entries) exports its people in the pack's order, as written.
+  it('exports people in the pack’s order, without the importer’s order', () => {
+    const three = [
+      { ...WARDEN, id: 'bh-npc-zella', name: 'Zella the keeper' },
+      { ...WARDEN, id: 'bh-npc-mott', name: 'Mott' },
+      { ...WARDEN, id: 'bh-npc-anse', name: 'Anse' },
+    ];
+    const read = readPackJson(JSON.stringify(pack(three)));
+    if (!read.ok) throw new Error(read.message);
+    const { file } = packFile({ name: 'Brackwater people', version: '0.1', kind: 'adventure' }, [...read.pack.entries].reverse());
+    expect(file.npcs).toEqual(three);
   });
 });

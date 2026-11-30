@@ -36,7 +36,13 @@
 // The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s card, or "+ Map" where the pack names one and the campaign
 // has no copy; under the head at a place that holds spots, in the right column at a spot, a "The map" button on a
 // phone; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot (5s), the facts row (5f), the pack's facts, headed sections and town watch on
-// the card (they are in Knowledge, 6a). A town keeps today's town screen (5t). Drawn in the book's faces (po-3).
+// the card (they are in Knowledge, 6a). Drawn in the book's faces (po-3).
+// A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
+// in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
+// "Overview" after the calls line, Safe or Hostile and the cost of living; the town's facts and "About the town" stay
+// in Knowledge; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
+// every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The
+// town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
@@ -46,7 +52,8 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, shownCount, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, shownCount, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { checkChanceWords, checkWhenWords, loadPlaceChain, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
@@ -70,7 +77,7 @@ import { MoveOnWiring } from './MoveOn.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
-import { BookTextFold, PlaceTable } from './PlaceFacts.tsx';
+import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
@@ -84,8 +91,11 @@ export interface GmPlacePageProps {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** The expedition under way (Move on reads the ways from where its party is). */
-  expeditionId: string;
+  /**
+   * The expedition under way (Move on reads the ways from where its party is); null in town between expeditions (piece
+   * E), where Move on and the eyes open their pop-up and write nothing.
+   */
+  expeditionId: string | null;
   group: number;
   /** "Group 2" when the party is split, else null. */
   groupLabel: string | null;
@@ -106,6 +116,10 @@ export interface GmPlacePageProps {
   marching?: ReactNode;
   /** The expedition's step on the clock, for the Knowledge sheet's "Shared with the party: all of The Drowned Harbour, turn 9." (P4). */
   turns?: TurnClock | null;
+  /** What the setting says about towns (readTown): a town's Overview reads its cost of living (piece E). */
+  townRules?: TownRules | null;
+  /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), after Overview. */
+  town?: ReactNode;
   onChanged: () => void;
 }
 
@@ -148,6 +162,13 @@ const NO_FACTS: PlaceFacts = { identity: '', facts: [], sections: [], tableIds: 
  */
 export const NOT_HERE = { title: "The party isn't here", why: "You're reading ahead. Show and change what is here once the party arrives." } as const;
 
+/**
+ * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
+ * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
+ */
+export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
+export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition. Tap Depart to set out.' } as const;
+
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
 
@@ -159,7 +180,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, onChanged }: GmPlacePageProps) {
   const show = useToast();
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
@@ -194,6 +215,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   };
   const blocked = useBlockedSheet();
   const notHere = () => blocked.explain(NOT_HERE.title, NOT_HERE.why);
+  // In town between expeditions (piece E): nothing on the card shows or moves anything.
+  const between = expeditionId === null;
+  const notYet = () => blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why);
 
   // The place read ahead: its pack entry, and its page (the campaign's place for it, else composed from the pack).
   const aheadKey = reading ? `${reading.packId}/${reading.entryId}` : '';
@@ -262,6 +286,23 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the tables
   }, [db, tableKey]);
   const loadedTables = tables?.key === tableKey ? tables.tables : null;
+
+  // The watch's stat block by name (trb-1: the box as the place facts draw it), for a town's card.
+  const watchKey = facts?.watch?.statBlockId && place?.pack ? `${place.pack.packId}:${facts.watch.statBlockId}` : '';
+  const [watchName, setWatchName] = useState<{ key: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!watchKey || !facts?.watch || !place?.pack) return;
+    let live = true;
+    // A read that throws reads as one that failed: the box without the stat block's name, never waiting for it.
+    void loadStatBlockName(db, place.pack.packId, facts.watch.statBlockId).then(
+      (name) => live && setWatchName({ key: watchKey, name }),
+      () => live && setWatchName({ key: watchKey, name: '' }),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the stat block
+  }, [db, watchKey]);
   const [openTable, setOpenTable] = useState<ReadTable | null>(null);
 
   // Each spot's one line ("Spots here").
@@ -367,20 +408,34 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // (the same share as at the party's place); the Location's own sections keep B2's pop-up.
   const readingPartyArea = !!reading && !!current && !!packPlaces && !!knowledgeArea && ancestorsOf(packPlaces, current).some((p) => samePlace(p, { packId: reading.packId, entryId: knowledgeArea.entryId }));
   const knowledgeBlocked = (from: KnowledgeFrom) => !!reading && !readingHolder && !(from === 'area' && readingPartyArea);
-  const sharing = useKnowledgeSharing({ db, user, campaignId: campaign.id, group, groupLabel, place: chainOf, area: knowledgeArea, reach, turns, open: knowledgeOpen, blocked: knowledgeBlocked, explain: notHere });
+  const sharing = useKnowledgeSharing({
+    db,
+    user,
+    campaignId: campaign.id,
+    group,
+    groupLabel,
+    place: chainOf,
+    area: knowledgeArea,
+    reach,
+    turns,
+    open: knowledgeOpen,
+    blocked: (from) => between || knowledgeBlocked(from),
+    explain: between ? notYet : notHere,
+  });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
 
   // What waits: the strip's encounter cards and the list's own items. While any wait, Move on is plain (W1).
-  useHoldAccent();
+  useHoldAccent(!between);
   const paused = useStripIsPaused();
   // One accent (the #785 review; st-2): Move on, unless no session runs (Start or Resume session) or the open item of
   // "Waiting for you" has an answer, its first then the accent (W1; S8). An open item with no answer (a player's item)
   // gives none, so Move on holds it then (the model's rule 6).
   const waitingAccent = useWaitingAccentItem();
   // While a find sheet or Edit piece is open, its own button is the accent and Move on is plain (page 44, TR1's note).
-  const moveOnAccent = accentOwner({ running: !paused, page: true, waiting: waitingAccent !== null && waitingAccent !== undefined }) === 'move' && !editing && !hoards.isOpen && !person.isOpen;
+  // In town between expeditions Move on can't act: the band's Depart is the accent (piece E; TW1, ap-14's correction).
+  const moveOnAccent = !between && accentOwner({ running: !paused, page: true, waiting: waitingAccent !== null && waitingAccent !== undefined }) === 'move' && !editing && !hoards.isOpen && !person.isOpen;
 
   const total = pieces.length + (picture ? 1 : 0);
   const shownTotal = shownCount(pieces) + (picture?.shown ? 1 : 0);
@@ -417,7 +472,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Move on carries the footprints, the app's `travel` mark, as every approved frame draws it (⚑ 2, ruled 2026-11-18:
   // "Yes, footprints"); Set place, from nowhere, keeps it too.
   const moveOn = (
-    <button type="button" className={`${moveOnAccent ? 'button-primary' : 'button-secondary'} place-page__move`} onClick={() => setMoveOpen(true)}>
+    <button type="button" className={`${moveOnAccent ? 'button-primary' : 'button-secondary'} place-page__move`} onClick={() => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : setMoveOpen(true))}>
       <StepIcon name="travel" size={20} />
       {place ? 'Move on' : 'Set place'}
     </button>
@@ -481,7 +536,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       ) : (
         <div className="table-list">
           {found.map((t) => (
-            <TableListItem key={t.id} table={t} tag={t.die ?? ''} onOpen={() => setOpenTable(t)} />
+            <TableListItem key={t.id} page table={t} tag={t.die ?? ''} onOpen={() => setOpenTable(t)} />
           ))}
         </div>
       )}
@@ -602,7 +657,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <span className="place-page__foot-end">
       <span className="place-page__count">{`${groupLabel ? `${groupLabel}: ` : ''}${shownTotal} of ${total} shown`}</span>
       {/* The stacked button, the closed eye above its word (LA1, LA4; Francis 2026-11-19: "Yes, as the frame"). */}
-      {shownTotal > 0 && <StackedButton icon="eye-shut" label="Hide all" onClick={() => void actions.hideAll()} />}
+      {shownTotal > 0 && <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />}
     </span>
   );
   // No "Pieces" heading (p2p-10): the list stands under Checks here, the picture first, then the pieces in the book's
@@ -611,7 +666,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <div className="place-page__section">
       {total > 0 && (
         <ul className="place-page__rows place-page__pieces">
-          <PictureSection key={`picture:${place.id}`} page="row" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />
+          <PictureSection key={`picture:${place.id}`} page="row" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} onEyeBlocked={between ? notYet : undefined} />
           {ordered.map((piece, at) => (
             <PieceRow
               key={piece.id}
@@ -620,7 +675,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
               details={cardLines?.pieces[at]}
               names={names}
               named={named}
-              onToggle={() => void (!piece.shown && hoards.isMagic(piece) ? hoards.showTruth(piece) : actions.togglePiece(piece))}
+              onToggle={() => (between ? notYet() : void (!piece.shown && hoards.isMagic(piece) ? hoards.showTruth(piece) : actions.togglePiece(piece)))}
               onEdit={() => editPiece(piece)}
               onOpen={hoards.opens(piece) ? () => hoards.open(piece) : person.opens(piece) ? () => person.open(piece) : undefined}
               note={hoards.noteOf(piece)}
@@ -721,6 +776,18 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           : null;
   const callsName = reading ? aheadNow?.page?.place.playersName || reading.name : place?.playersName || place?.name || '';
 
+  // A town (piece E; TW1): "Overview" where TW1 has the facts, and the watch's box last (trb-1). The party's own town
+  // only: reading ahead, the card is the read place's, as before.
+  const inTown = !reading && isSettlement(place);
+  const overview = inTown ? townOverview(place?.safety, townRules) : '';
+  const overviewPart = overview && (
+    <div className="place-facts__facts" role="group" aria-label="Overview">
+      <LeadText line={{ lead: 'Overview', text: overview }} />
+    </div>
+  );
+  const watch = inTown ? (facts?.watch ?? null) : null;
+  const watchPart = watch && <PlaceWatchBox watch={watch} fightsAs={watchName?.key === watchKey ? watchName.name : ''} />;
+
   // The card in LA1's order: the trail and the head, the book's text for the GM (until B17), the map at a place that
   // holds Locations, Knowledge and Rules, then (one column) the map and the Locations, Checks here, the pieces, Notes.
   // Reading ahead (LA3): the line first, then the read place's own card; the map stays the party's, in the right
@@ -733,6 +800,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {mapInCard && !reading && mapPart}
       {book}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}
+      {overviewPart}
+      {inTown && town}
       {single && mapPart}
       {single && !reading && spotsCard}
       {checksPart}
@@ -740,6 +809,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {reading
         ? aheadNow?.page && <NotesFold key={aheadKey} page place={aheadNow.page.place} source={cardSource} onSave={notHere} onEditBlocked={notHere} />
         : place && <NotesFold page place={place} source={source} onSave={(notes) => void actions.save({ notes })} />}
+      {watchPart}
     </section>
   );
 
@@ -788,7 +858,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&
-        (place?.pack ? (
+        (place?.pack && expeditionId ? (
           <MoveOnWiring
             db={db}
             campaignId={campaign.id}

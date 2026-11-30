@@ -9,15 +9,15 @@ import { defineCommand, fromError, fromWrite, isGm, ok, type CommandResult, type
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
-import { withEntry, type TownPlace } from './town.ts';
+import { withEntry, type TownPlace, type TownState } from './town.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
 
 type Change = { campaignId: string; place: Place; entry: Pick<TownPlace, 'key' | 'name' | 'group'> };
 
-async function writeTown(db: Db, input: Change, change: { shown?: boolean; open?: boolean }): Promise<CommandResult<Place>> {
-  const town = withEntry(input.place.town, input.entry, change);
+async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }): Promise<CommandResult<Place>> {
+  const town = [input.entry, ...(input.others ?? [])].reduce<TownState>((state, entry) => withEntry(state, entry, change), input.place.town ?? {});
   const written = fromWrite(
     await db
       .from('places')
@@ -33,11 +33,13 @@ async function writeTown(db: Db, input: Change, change: { shown?: boolean; open?
  * Show players / Hide on a place in town (ST3): the GM's, for every group in this town. Players read the town only
  * once the place itself is shown to their group (a piece of it shown on the visit; review finding 2, ruled B), so
  * `alsoShow` names the visit and the description piece to show in the same tap: one request, one log line, one Undo.
+ * `others` are more places changed the same way in the same write (Hide all, piece F; hx-2): still one log line, one
+ * Undo (the town's list as it was).
  */
 export const showTownPlace = defineCommand({
   name: 'town.showPlace',
   log: 'verbose',
-  target: (input: Change & { shown: boolean; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
+  target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input) => {
     if (input.shown && input.alsoShow) {
@@ -60,6 +62,20 @@ export const openTownPlace = defineCommand({
 export const TOWN_PLACE_COMMANDS = [showTownPlace, openTownPlace] as const;
 
 /**
+ * The places of a pack its shops name (a shop's `locationId`; 07 §6, sh-1): the GM's list stores such a place in town
+ * with kind `'shop'` (piece F), the kind Ask for… reads (piece C). Null if it couldn't be read.
+ */
+export async function loadShopPlaces(db: Db, packId: string): Promise<Set<string> | null> {
+  const { data, error } = await db.from('library_entries').select('pack_entry_id, location:data->locationId').eq('pack_id', packId).eq('kind', 'shop');
+  if (error) return null;
+  return new Set((data ?? []).flatMap((row) => {
+    // The aliased JSON path (`location:data->locationId`) is not in the generated row type.
+    const at = (row as Record<string, unknown>).location;
+    return typeof at === 'string' && at.trim() ? [at.trim()] : [];
+  }));
+}
+
+/**
  * The GM's view of where each group is between expeditions: the groups' current places in the newest expedition
  * (ended or not). Empty when there's none; null if it couldn't be loaded.
  */
@@ -70,11 +86,15 @@ export async function loadLastPlaces(db: Db, campaignId: string): Promise<Map<nu
   return id ? loadGroupPlaces(db, campaignId, String(id)) : new Map();
 }
 
-/** A player's view of a town (public.scene_town): the place's name and the places in town shown to their group. */
+/**
+ * A player's view of a town (public.scene_town): the place's name and the places in town shown to their group. A
+ * place in town from a pack (`place:<entry id>`) carries its map number (tsn-1, tsn-6), named by `townPlaceName`; null
+ * for a setting's shop or lodging, a place with no `key` and a place made by hand.
+ */
 export interface SceneTown {
   group: number;
   name: string;
-  places: { key: string; name: string; kind: string; open: boolean }[];
+  places: { key: string; name: string; kind: string; open: boolean; mapNumber?: string | null }[];
 }
 
 /** For each of the reader's groups at a settlement place with something shown; null if it couldn't be loaded. */
@@ -85,7 +105,7 @@ export async function loadSceneTowns(db: Db, campaignId: string, asPlayer?: stri
   for (const row of data ?? []) {
     const group = Number(row.group_number);
     const town = out.get(group) ?? { group, name: String(row.place_name ?? ''), places: [] };
-    town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false });
+    town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false, mapNumber: row.map_number ? String(row.map_number) : null });
     out.set(group, town);
   }
   return out;

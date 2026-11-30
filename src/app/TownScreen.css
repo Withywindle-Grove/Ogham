@@ -93,25 +93,57 @@
   min-width: 0;
 }
 
-/* A player's town actions (M5b step 6e): the overnight card, where they stay, then Ask for… · Sell… · Where you stay ·
-   Things to do, two to a row on a phone and all in one row when there's room; long words wrap inside the button. */
+/* A player's town actions (M5b step 6e): the overnight card, then "In town" as tiles (town-rest K2, l5b-4, 54-7): two
+   across, one a row where two would break a name (l5b-5a: 375 px). */
 .town-actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin-block-start: var(--space-3);
   min-width: 0;
+  container: town-actions / inline-size;
 }
 
-.town-actions__buttons {
+.town-actions__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--tap) * 3), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
-.town-actions__buttons > button {
+@container town-actions (min-width: 340px) {
+  .town-actions__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The Town tile (06): the mark, the name, one quiet line; the whole tile is the target. A long name wraps inside it. */
+.town-tile {
+  align-self: stretch;
   width: 100%;
   min-width: 0;
+  min-height: var(--space-8);
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.town-tile > .icon {
+  flex: none;
+}
+
+.town-tile__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.town-tile__line {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-book-text);
+  line-height: var(--line-body);
 }

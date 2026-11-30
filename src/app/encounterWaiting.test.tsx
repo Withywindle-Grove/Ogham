@@ -340,21 +340,22 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(await screen.findByDisplayValue('Bog lurkers, 1d4')).toBeTruthy();
   });
 
-  // Purpose (st-2, page 16, superseding the #785 review's "Next turn keeps the accent"): without the GM's place page
-  // (a town keeps today's card until 5t) a waiting card's first action holds the one accent, and Next turn is never it.
-  it('in a town, with no place page, the waiting card\'s Done holds the accent and Next turn is never the accent', async () => {
+  // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too): in a town during an expedition
+  // the waiting card's first action holds the one accent, Move on is plain, and Next turn is never it.
+  it('in a town, on the place page, the waiting card\'s Done holds the accent and Next turn is never the accent', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
-    // Marked Safe straight after the start (a town before the ruling), so the next reload shows the town's card.
+    // Marked Safe straight after the start (a town before the ruling), so the next reload shows the town.
     await hitAndRoll(user, () => {
       for (const p of world.tables.places) p.safety = 'safe';
     });
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
-    await screen.findByRole('button', { name: 'Change place' });
-    expect(document.querySelector('.place-page')).toBeNull();
+    await screen.findByRole('group', { name: 'Overview' });
+    expect(document.querySelector('.place-page')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary');
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-primary stacked-button');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
   });

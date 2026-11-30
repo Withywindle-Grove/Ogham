@@ -664,7 +664,8 @@ describe('die glyphs (ds-3, mc-39b)', () => {
     expect(toggle.querySelector('.die-glyph--d6')).toBeTruthy();
     const tables = await screen.findByRole('region', { name: 'Tables' });
     await within(tables).findByText('What the tide left');
-    expect(tables.querySelector('.table-item__tag .die-glyph--d6')).toBeTruthy();
+    // Loop 5b piece E (TW1): the place page's row gives the die on a line of its own, under the name.
+    expect(tables.querySelector('.table-item__die .die-glyph--d6')).toBeTruthy();
   });
 });
 

@@ -1,0 +1,24 @@
+/* The keeper's box (loop 5b piece H, TC4; page 19 TW2, TW3; np-1, ap-15, ap-22): the watch's box (`.place-facts__watch`,
+   its edge and surface) holding a person in the short form, in the book's type. Tokens only. */
+
+.keeper-box__heading {
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-subhead);
+  line-height: var(--line-heading);
+  color: var(--book-subhead);
+  overflow-wrap: anywhere;
+}
+
+.keeper-box__line {
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.keeper-box__line strong {
+  font-weight: var(--weight-book-name);
+}

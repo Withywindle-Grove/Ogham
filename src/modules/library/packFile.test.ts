@@ -160,6 +160,17 @@ describe('reading a pack file', () => {
     ]);
   });
 
+  // Purpose: hiding one labelled field ("fields.<label>") isn't built yet (l5b-7), so the importer says so and says to
+  // hide the whole block; an unknown name beside it keeps the old words.
+  it('warns that hiding one field is not built yet, for "fields.<label>"', () => {
+    const read = readPackJson(pack({ items: [{ id: 'grumbling-blade', name: 'Grumbling blade', fields: { Curse: 'Hums' }, gmOnly: ['fields.Curse', 'Curse'] }] }));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.warnings).toEqual([
+      'items: "Grumbling blade" hides "fields.Curse". Hiding one field isn\'t built yet: on a plain item nothing is hidden. Hide the whole block: "fields".',
+      'items: "Grumbling blade" hides "Curse", which isn\'t one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".',
+    ]);
+  });
+
   it('mentions parts it doesn\'t know instead of dropping them silently', () => {
     const read = readPackJson(pack({ dragons: [{ id: 'x' }] }));
     if (!read.ok) throw new Error(read.message);

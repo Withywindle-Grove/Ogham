@@ -77,7 +77,9 @@ export type IconName =
   // Check for a new version, at the ⋯ menu's foot (F55, au-1): a circling arrow.
   // The Move on sheet's Takes line (PU1, Francis 2026-11-27: the clock, not the hourglass): a clock face.
   | 'clock'
-  | 'refresh';
+  | 'refresh'
+  // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
+  | 'table';
 
 const PATHS: Record<IconName, ReactNode> = {
   // A campfire: two crossed logs and a flame.
@@ -285,6 +287,13 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   // ≡, the drawer (slice E): three lines.
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  // A table (loop 5b piece E; TW1's mark, as page 19 draws it): a frame, two rows ruled across, one column ruled down.
+  table: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1" />
+      <path d="M4 10h16M4 14.5h16M9 5v14" />
+    </>
+  ),
   // Setting rules (slice E): a pair of scales.
   scales: (
     <>

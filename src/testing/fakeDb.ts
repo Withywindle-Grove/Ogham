@@ -65,6 +65,7 @@ export interface FakeWorld {
     | 'place_moves'
     | 'place_pieces'
     | 'piece_shows'
+    | 'town_piece_shows'
     | 'place_rule_switches'
     | 'knowledge_shares'
     | 'gm_messages'
@@ -169,6 +170,9 @@ export function createFakeDb(): FakeWorld {
     // A place's pieces and which a group sees (M5b g2): the GM's alone; players read shown ones through scene_pieces.
     place_pieces: [],
     piece_shows: [],
+    // Which pieces of places in town a group's visit to the town shows (W4b, W4c; …_dec_3_w4b_w4c_place_in_town.sql):
+    // the GM's alone; piece I's eyes write it through show_town_place_piece.
+    town_piece_shows: [],
     // The GM's switches on a place's rules (December dec-7 piece 3): the GM's alone; players read through
     // place_rules_for_players and encounter_check_for_players.
     place_rule_switches: [],
@@ -378,6 +382,7 @@ export function createFakeDb(): FakeWorld {
             table === 'place_moves' ||
             table === 'place_pieces' ||
             table === 'piece_shows' ||
+            table === 'town_piece_shows' ||
             // Like the database (fm-1): the GM's part of a travel row is the GM's alone.
             table === 'travel_group_secrets' ||
             table === 'place_rule_switches' ||
@@ -441,8 +446,9 @@ export function createFakeDb(): FakeWorld {
     tables.events.push(event);
     for (const watcher of watchers) {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
-      // group's signal, so players' screens read again though the line itself is the GM's.
-      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches')) queueMicrotask(watcher.onNew);
+      // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
+      // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
+      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -692,7 +698,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
     const madeRows = [...UNDOABLE_MAKINGS, ...TRAVEL_MAKINGS].includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1045,6 +1051,7 @@ export function createFakeDb(): FakeWorld {
       | 'group_places'
       | 'place_pieces'
       | 'piece_shows'
+      | 'town_piece_shows'
       | 'place_rule_switches'
       | 'knowledge_shares'
       | 'weather_rolls'
@@ -1085,6 +1092,22 @@ export function createFakeDb(): FakeWorld {
   };
   const packlessPlace = { pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, settlement: null };
   // A settlement (M8b slice 0, pull request 2): marked by its pack, or (older places) Safe or Hostile by the GM.
+  // A `place:<entry id>` entry of a pack town, as public.scene_town reads it (ticket #267; tsn-1, pn-1): the place in
+  // town's own row (live, same pack, its parent the town), else, while the pack is attached, its pack location (its
+  // parent the town). The name for players and the map number; null for any other entry or where none is given.
+  const townPlaceRead = (town: Row, key: string): { name: string | null; mapNumber: string | null } => {
+    const none = { name: null, mapNumber: null };
+    if (!key.startsWith('place:') || !town.pack_id) return none;
+    const entryId = key.slice('place:'.length);
+    const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const row = tables.places.find((q) => q.campaign_id === town.campaign_id && !q.undone && q.pack_id === town.pack_id && q.pack_entry_id === entryId && q.pack_parent_id === town.pack_entry_id);
+    if (row) return { name: (row.players_name as string) || String(row.name), mapNumber: words(row.pack_key) };
+    if (!tables.campaign_packs.some((cp) => cp.campaign_id === town.campaign_id && cp.pack_id === town.pack_id)) return none;
+    const location = tables.library_entries.find((l) => l.pack_id === town.pack_id && l.kind === 'location' && l.pack_entry_id === entryId);
+    const data = (location?.data ?? {}) as { parentId?: unknown; key?: unknown; playerView?: { name?: unknown } };
+    if (!location || data.parentId !== town.pack_entry_id) return none;
+    return { name: words(data.playerView?.name), mapNumber: words(data.key) };
+  };
   const isSettlementRow = (p: Row) => (!!p.settlement && typeof p.settlement === 'object') || p.safety === 'safe' || p.safety === 'hostile';
   const placeInCampaign = (campaign: unknown, placeId: unknown): Row | undefined => tables.places.find((p) => p.id === placeId && p.campaign_id === campaign && !p.undone);
   const putGroupAt = (campaign: unknown, expedition: unknown, group: number, placeId: unknown, tag: Tag): Row => {
@@ -1243,6 +1266,41 @@ export function createFakeDb(): FakeWorld {
   };
   // Like the database (…_m5_party_groups.sql): every campaign's party (group 1), and every character's and hireling's
   // member row (its id the character's), made with them.
+  // The reader's groups at a town shown to them (public.scene_town's rule): the group's current visit in the newest
+  // expedition (under way or ended), at a live settlement place, a piece of the town shown on the visit.
+  const townsShown = (campaign: unknown, asPlayer: unknown): { group: number; visit: Row; place: Row }[] => {
+    withGroupRows();
+    const newest = tables.expeditions
+      .filter((x) => x.campaign_id === campaign && !x.undone)
+      .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
+    if (!newest) return [];
+    const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, asPlayer)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
+    return groups.flatMap((group) => {
+      const visit = tables.group_places
+        .filter((g) => g.campaign_id === campaign && g.expedition_id === newest.id && Number(g.group_number) === group && !g.undone && !g.moved_on)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && isSettlementRow(p));
+      if (!visit || !place) return [];
+      // The place itself is shown to the group: a piece of it shown on the visit (review finding 2, ruled B).
+      return visitShown(visit.id) ? [{ group, visit, place }] : [];
+    });
+  };
+  // private.town_parts_for: the shown pieces of the places in a reader's shown town, in the order shown.
+  const townPartsFor = (campaign: unknown, asPlayer: unknown): { group: number; entryKey: string; placeName: string; piece: Row }[] =>
+    townsShown(campaign, asPlayer).flatMap(({ group, visit, place: town }) =>
+      tables.town_piece_shows
+        .filter((s) => s.group_place_id === visit.id && s.shown === true && !s.undone)
+        .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
+        .flatMap((s) => {
+          const piece = tables.place_pieces.find((pc) => pc.id === s.piece_id && !pc.undone && pc.kind !== 'person');
+          const part = piece && tables.places.find((p) => p.id === piece.place_id && !p.undone && p.campaign_id === town.campaign_id);
+          if (!piece || !part || part.pack_id !== town.pack_id || part.pack_parent_id == null || part.pack_parent_id !== town.pack_entry_id) return [];
+          const entryKey = `place:${String(part.pack_entry_id)}`;
+          const entry = ((town.town ?? {}) as Record<string, { shown?: boolean }>)[entryKey];
+          if (entry?.shown !== true) return [];
+          return [{ group, entryKey, placeName: String(part.players_name || part.name), piece }];
+        }),
+    );
   const withGroupRows = () => {
     for (const c of tables.campaigns) {
       if (!tables.party_groups.some((g) => g.campaign_id === c.id && g.number === 1)) tables.party_groups.push({ id: `group-${String(c.id)}-1`, campaign_id: c.id, number: 1 });
@@ -1714,6 +1772,44 @@ export function createFakeDb(): FakeWorld {
       if (row.shown !== (show_it === true)) changeRow('piece_shows', row, show_it === true ? { shown: true, shown_at: new Date(Date.now() + nextId++).toISOString() } : { shown: false }, tag);
       return copy(row);
     },
+    // A place in town's pieces (W4b, W4c), like …_dec_3_w4b_w4c_place_in_town.sql: Show / Hide one (the GM's), on the
+    // group's visit to the TOWN, for a live piece of a place one level under it that the town's list holds
+    // (private.town_part_of); and the GM's eyes (town_parts_shown). No reset markers: a group never empties here.
+    show_town_place_piece: ({ visit, piece, show_it }, tag) => {
+      const made = madeBy('town_piece_shows', tag);
+      if (made) return copy(tables.town_piece_shows.find((s) => s.id === made.target_id));
+      const here = tables.group_places.find((g) => g.id === visit);
+      if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
+      if (here.undone || here.moved_on) return plain('That group has moved on from there.');
+      const thisPiece = tables.place_pieces.find((pc) => pc.id === piece && !pc.undone && pc.campaign_id === here.campaign_id);
+      const town = tables.places.find((t) => t.id === here.place_id && !t.undone && (t.safety != null || t.settlement != null));
+      const part = thisPiece && tables.places.find((p) => p.id === thisPiece.place_id && !p.undone);
+      const listed = (list: unknown, key: string) => !!list && typeof list === 'object' && key in (list as Row);
+      if (!thisPiece || !town || !part || part.pack_id !== town.pack_id || part.pack_parent_id == null || part.pack_parent_id !== town.pack_entry_id || !listed(town.town, `place:${String(part.pack_entry_id)}`)) {
+        return plain("That piece isn't in a place in this town any more.");
+      }
+      const row = tables.town_piece_shows.find((s) => s.group_place_id === visit && s.piece_id === piece && !s.undone);
+      if (!row) {
+        if (show_it !== true) return { data: null, error: null };
+        const shown: Row = { id: newId('town-piece-show'), campaign_id: here.campaign_id, group_place_id: visit, piece_id: piece, group_number: here.group_number, shown: true, shown_at: new Date(Date.now() + nextId).toISOString(), undone: false };
+        tables.town_piece_shows.push(shown);
+        log('town_piece_shows', null, structuredClone(shown), tag);
+        return copy(shown);
+      }
+      if (row.shown !== (show_it === true)) changeRow('town_piece_shows', row, show_it === true ? { shown: true, shown_at: new Date(Date.now() + nextId++).toISOString() } : { shown: false }, tag);
+      return copy(row);
+    },
+    town_parts_shown: ({ visit }) => {
+      const here = tables.group_places.find((g) => g.id === visit);
+      if (!here || !isGmOf(here.campaign_id)) return { data: [], error: null };
+      return {
+        data: tables.town_piece_shows
+          .filter((s) => s.group_place_id === visit && s.shown === true && !s.undone)
+          .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
+          .map((s) => ({ piece_id: s.piece_id })),
+        error: null,
+      };
+    },
     // B15 (…_p2p_b15_item_truth.sql), a stand-in for the layout pictures only: the GM's eye on a magic item's piece
     // shows it and writes a pointer to it (`item_data.truthPiece`) on the given lines; item_truths gives a reader the
     // real name and words of a line they read whose pointer names a piece shown to any group and not undone. It skips
@@ -2067,30 +2163,36 @@ export function createFakeDb(): FakeWorld {
     scene_pictures: ({ campaign, as_player }) => {
       return { data: shownPlacePictures(campaign, as_player).map(({ group, assetId }) => ({ group_number: group, asset_id: assetId })), error: null };
     },
-    // The town screen (M5b step 6c), like …_m5b_6c_town_screen.sql: each of the reader's groups at a settlement place
+    // The town screen (M5b step 6c), like …_m5b_6c_town_screen.sql (map numbers: …_town_rest_a_scene_town_map_number.sql): each of the reader's groups at a settlement place
     // (its current visit in the newest expedition, under way or ended) gets the places in town shown to players.
     scene_town: ({ campaign, as_player }) => {
-      withGroupRows();
-      const newest = tables.expeditions
-        .filter((x) => x.campaign_id === campaign && !x.undone)
-        .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
-      if (!newest) return { data: [], error: null };
-      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
-      const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && g.expedition_id === newest.id && Number(g.group_number) === group && !g.undone && !g.moved_on)
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-        const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && isSettlementRow(p));
-        if (!place) return [];
-        // The place itself is shown to the group: a piece of it shown on the visit (review finding 2, ruled B).
-        const townShown = tables.piece_shows.some((s) => s.group_place_id === visit.id && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone));
-        if (!townShown) return [];
+      const rows = townsShown(campaign, as_player).flatMap(({ group, place }) => {
         const town = (place.town ?? {}) as Record<string, { name: string; kind?: string; shown: boolean; open: boolean }>;
         return Object.entries(town)
           .filter(([, e]) => e.shown === true)
-          .sort(([ka, a], [kb, b]) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || ka.localeCompare(kb))
-          .map(([key, e]) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: e.name, kind: e.kind ?? '', open: e.open }));
+          .map(([key, e]) => ({ key, e, inTown: townPlaceRead(place, key) }))
+          .sort((x, y) => (x.inTown.name ?? x.e.name).toLowerCase().localeCompare((y.inTown.name ?? y.e.name).toLowerCase()) || x.key.localeCompare(y.key))
+          .map(({ key, e, inTown }) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: inTown.name ?? e.name, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
       });
+      return { data: rows, error: null };
+    },
+    // Piece K1's signal (trk-1), like …_town_rest_k1_scene_town_here.sql: each of the reader's groups in a town shown to
+    // them, by its number alone, even with no place in it shown.
+    scene_town_here: ({ campaign, as_player }) => ({ data: townsShown(campaign, as_player).map(({ group }) => ({ group_number: group })), error: null }),
+    // A player's read of a place in town's shown pieces and pictures (W4b, W4c), like private.town_parts_for in
+    // …_c15f_reads_as_player.sql: a live piece (never a person) of a place one level under the group's shown town, shown
+    // on the visit, while the place's row in the town's list is shown (tri-2).
+    scene_town_pieces: ({ campaign, as_player }) => ({
+      data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: t.placeName, piece_id: t.piece.id, kind: t.piece.kind, body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
+      error: null,
+    }),
+    scene_town_pictures: ({ campaign, as_player }) => {
+      const seen = new Set<string>();
+      const rows = [...townPartsFor(campaign, as_player)]
+        .reverse()
+        .filter((t) => t.piece.kind === 'picture' && t.piece.asset_id != null)
+        .filter((t) => (seen.has(`${t.group}|${t.entryKey}`) ? false : (seen.add(`${t.group}|${t.entryKey}`), true)))
+        .map((t) => ({ group_number: t.group, entry_key: t.entryKey, asset_id: t.piece.asset_id }));
       return { data: rows, error: null };
     },
     // Requests (M5 step 12), like supabase/migrations/…_m5_requests.sql: a player sends for their own character in
@@ -5065,12 +5167,16 @@ export function createFakeDb(): FakeWorld {
           return {
             data: paths.map((path) => {
               const asset = assetAt(path);
-              // A place's picture: the GM's, and a player's only while the place is shown to their group.
+              // A place's picture: the GM's, and a player's only while the place is shown to their group, or while it is
+              // a place in town's shown picture (private.place_picture_shown_to_me, …_dec_3_w4b_w4c_place_in_town.sql).
               const visible =
                 !!asset &&
                 files.has(path) &&
                 (isGmOf(asset.campaign_id) ||
-                  (isMemberOf(asset.campaign_id) && (asset.kind !== 'place' || shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id))));
+                  (isMemberOf(asset.campaign_id) &&
+                    (asset.kind !== 'place' ||
+                      shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
+                      townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id))));
               return visible
                 ? { path, signedUrl: `https://files.example/${path}?signed`, error: null }
                 : { path, signedUrl: '', error: 'Object not found' };
@@ -5777,7 +5883,7 @@ class Query implements PromiseLike<Result> {
     // Like the access rules (M5 step 11; M5b g2): the GM reads every place, piece and group row; a player their own
     // group's row only; places, pieces and the GM's notes never leave the GM (players read shown pieces through
     // scene_pieces).
-    if (this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'place_rule_switches' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'town_piece_shows' || this.table === 'place_rule_switches' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'places' || this.table === 'group_places' || this.table === 'place_notes') {
       const mine = (campaignId: unknown) =>
         this.tables.actors
@@ -6148,7 +6254,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

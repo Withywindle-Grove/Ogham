@@ -44,6 +44,27 @@
   line-height: var(--line-heading);
 }
 
+/* The place page's variant (loop 5b piece E; page 19, TW1): the mark, the name in regular weight, the die under it. */
+.table-item__mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.table-item__name--page {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-book-text);
+  line-height: var(--line-body);
+}
+
+.table-item__die {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
 .table-item__tag,
 .table-rows__tag {
   color: var(--muted);

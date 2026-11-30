@@ -1,14 +1,17 @@
 // A player's town (M5b step 6e; docs/plans/m5b-6-settlements.md "Step 6e"; ruled 2026-10-30, ST5–ST9; dt-11 and
 // st-3; 06 "Town on Scene" and Components "Buy request", "Sale offer", "Lodging picker", "Town activities",
-// "Overnight summary"). Under the places in town the GM shows (TownLine), for the player's own character:
-//   Ask for… (ST5): a shop the GM shows, then an item from the town's list (the setting's items for sale) or
+// "Overnight summary", "Town tile"). Under the places in town the GM shows (TownLine), for the player's own character,
+// as tiles (town-rest K2, l5b-4, 54-7):
+//   Ask for… (ST5): a shop the GM shows (the setting's, or a pack's by its map number: town-rest piece C), then an
+//   item from the town's list (the setting's items for sale) or
 //   Something not listed…; it goes through the at-once answer (town.askFor, TC12; tn-7, tn-8; TC13 piece A): where the
 //   day's stock has decided the thing, the answer card shows it straight away, with no toast (sb5-6) and no GM card;
 //   else it waits for the GM, with today's toast and Undo (the player's withdraw).
 //   Sell… (ST6): an item from the character's pack (how many, for a stack), and the buyer (a shop the GM shows that
 //   buys, or someone by name); the GM makes an offer.
 //   Where you stay (ST7, dt-11): the lodgings the GM shows, open, with their rates (picked at once, Undo on the
-//   toast), or Somewhere else… (waits for the GM's yes).
+//   toast), or Somewhere else… (waits for the GM's yes). Off the screen from town-rest K2 (l5b-4, finding 10) until
+//   lodging is drawn: no door and no stay line; the pop-up and the command are kept (`stayOpen`).
 //   Things to do (ST8): the town mode's activities and the setting's town services, each rule behind ›, and
 //   Something else…; each goes to the GM, who narrates.
 //   The overnight card (ST9): each morning in town, last night's lodging and its cost, and the statuses that changed
@@ -20,7 +23,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
-import { shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
+import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
 import type { SceneTown } from '../modules/expedition/townPlaces.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -28,6 +31,7 @@ import { loadRequests, sendRequest, withdrawRequest, type Request } from '../mod
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HowMany, OptionRow } from '../ui/parts.tsx';
+import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forSale, priceText } from './AddItem.tsx';
 import type { CampaignSetting } from './campaignSetting.ts';
@@ -53,6 +57,11 @@ export interface TownActionsProps {
   /** The campaign clock now, and its units (the overnight card's morning). */
   now: number;
   units: TimeUnits | null;
+  /**
+   * The lodging pop-up open from the start. Off the screen until lodging is drawn (l5b-4, finding 10), so nothing in
+   * the app sets it; the GM's-view specimen (`?as=gm&viewPopUps=stay`) does, to keep the pop-up drawn and checked.
+   */
+  stayOpen?: boolean;
 }
 
 type Open = 'ask' | 'sell' | 'stay' | 'todo' | null;
@@ -66,11 +75,39 @@ function shownServices(town: SceneTown, rules: TownRules | null, kind: 'buy' | '
   });
 }
 
+/**
+ * A pack's shop as the GM's town list stores it (town-rest piece C; sh-1): its own `place:<entry id>` key, of kind
+ * `shop` (the list's TownGroup). The shop entry itself is the GM's and never read here: the device knows a pack's
+ * shop only by this kind, as public.scene_town sends it.
+ */
+const isPackShop = (place: SceneTown['places'][number]) => place.key.startsWith('place:') && place.kind === 'shop';
+
+/** A shop Ask for… offers: the stock key it is asked at (a setting's service id, or a pack's `place:` key) and its note. */
+interface AskShop {
+  key: string;
+  name: string;
+  open: boolean;
+  mapNumber?: string | null;
+  stockKey: string;
+  note: string;
+}
+
+/** The shops Ask for… offers (tsn-2, sh-1): the setting's shops and the pack's the GM shows, in the town's order (l.450). */
+function askShops(town: SceneTown, rules: TownRules | null): AskShop[] {
+  const shops = town.places.flatMap((p): AskShop[] => {
+    if (isPackShop(p)) return [{ ...p, stockKey: p.key, note: '' }];
+    if (!p.key.startsWith('service:')) return [];
+    const service = rules?.services.find((s) => `service:${s.id}` === p.key);
+    return service && service.kind === 'buy' ? [{ ...p, stockKey: service.id, note: service.note }] : [];
+  });
+  return inTownOrder(shops, (s) => s.mapNumber, (s) => s.name);
+}
+
 export function TownActions(props: TownActionsProps) {
   const { db, user, campaign, town, rules, character } = props;
   const show = useToast();
   const logVersion = useLogVersion();
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(props.stayOpen ? 'stay' : null);
   const [requests, setRequests] = useState<Request[]>([]);
   const [version, setVersion] = useState(0);
   // In the GM's view as the player, sending a request and choosing a lodging are the player's: a pop-up says so (pg32-6).
@@ -85,7 +122,7 @@ export function TownActions(props: TownActionsProps) {
   }, [db, campaign.id, character.id, logVersion, version]);
 
   const buyers = shownServices(town, rules, 'sell');
-  const shops = shownServices(town, rules, 'buy');
+  const shops = askShops(town, rules);
   const lodgings = shownInPlay(town.places, rules).filter((p) => p.kind === 'lodging');
   const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: [a.result, a.note].filter(Boolean).join(', '), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
   const stay = currentStay(requests, character.id, town.name);
@@ -119,7 +156,7 @@ export function TownActions(props: TownActionsProps) {
    */
   async function askForThing(text: string, prompt: BuyPrompt) {
     if (playerOnly.blocked('sendRequest')) return false;
-    // Ask for… shows only with the setting's shops, which come with its units; without them there is no day to name.
+    // Ask for… needs the campaign's units to name the day; without them there is no day to name.
     if (!props.units) {
       show({ text: "Couldn't read the campaign's clock. Nothing was sent. Try again.", error: true });
       return false;
@@ -154,22 +191,12 @@ export function TownActions(props: TownActionsProps) {
   return (
     <section className="town-actions" aria-label={`In ${town.name}: ${character.name}`}>
       <Overnight {...props} requests={requests} />
-      <p className="place-card__hint">{stay ? `${character.name} stays at ${stay.name}${stay.rate ? `, ${stay.rate}` : ''}` : `${character.name} has nowhere to stay yet`}</p>
-      <div className="town-actions__buttons">
-        {shops.length > 0 && (
-          <button type="button" className="button-secondary" onClick={() => playerOnly.blocked('sendRequest') || setOpen('ask')}>
-            Ask for…
-          </button>
-        )}
-        <button type="button" className="button-secondary" onClick={() => playerOnly.blocked('sendRequest') || setOpen('sell')}>
-          Sell…
-        </button>
-        <button type="button" className="button-secondary" onClick={() => setOpen('stay')}>
-          Where you stay
-        </button>
-        <button type="button" className="button-secondary" onClick={() => setOpen('todo')}>
-          Things to do
-        </button>
+      {/* "In town" as three tiles (l5b-4, 54-7). "Where you stay" and the stay line are off the screen until lodging is
+          drawn (finding 10): its pop-up and the command stay as built, opened only by `stayOpen`. */}
+      <div className="town-actions__tiles">
+        {shops.length > 0 && <TownTile icon="sack" name="Ask for…" line="Buy something" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('ask')} />}
+        <TownTile icon="sack" name="Sell…" line="An item, to a buyer" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('sell')} />
+        <TownTile icon="star" name="Things to do" line={todo.length > 0 ? `${todo.length} here` : ''} onOpen={() => setOpen('todo')} />
       </div>
       {open === 'ask' && <AskFor shops={shops} setting={props.setting} onAsk={askForThing} onClose={() => setOpen(null)} />}
       {open === 'sell' && <SellItem db={db} campaignId={campaign.id} characterId={character.id} buyers={buyers} onSend={send} onClose={() => setOpen(null)} />}
@@ -186,6 +213,28 @@ export function TownActions(props: TownActionsProps) {
       {playerOnly.sheet}
       {open === 'todo' && <ThingsToDo todo={todo} onSend={(t, text) => send('askGm', text, { townActivity: t?.id ?? null, name: t?.name ?? '', rule: t?.rule ?? '' }, t?.cost ?? '')} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+/**
+ * A town tile (06 "Town tile"; l5b-4, l5b-5a, 54-7): the mark, the name and one quiet line under it; the whole tile is
+ * the target and opens its pop-up. Its name is the button's name and its line describes it, so "Ask for…" reads as
+ * itself. No line at all when there is none ("Things to do" with nothing listed).
+ */
+export function TownTile({ icon, name, line, onOpen }: { icon: IconName; name: string; line: string; onOpen: () => void }) {
+  const id = useId();
+  return (
+    <button type="button" className="button-secondary town-tile" aria-labelledby={`${id}name`} aria-describedby={line ? `${id}line` : undefined} onClick={onOpen}>
+      <Icon name={icon} size={24} />
+      <span className="town-tile__words">
+        <span id={`${id}name`}>{name}</span>
+        {line && (
+          <span id={`${id}line`} className="town-tile__line">
+            {line}
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 
@@ -212,7 +261,7 @@ function Problem({ text }: { text: string | null }) {
 }
 
 /** Ask for… (ST5): the shop, then an item from the town's list or Something not listed…. */
-function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof shownServices>; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt) => Promise<boolean>; onClose: () => void }) {
+function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[]; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt) => Promise<boolean>; onClose: () => void }) {
   const findId = useId();
   const [shop, setShop] = useState(shops.length === 1 ? shops[0]!.key : null);
   const [find, setFind] = useState('');
@@ -229,7 +278,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof s
       {shops.length > 1 && (
         <div role="radiogroup" aria-label="Which shop">
           {shops.map((s) => (
-            <OptionRow key={s.key} name={s.name} summary={s.open ? s.service.note : `Closed: ${s.service.note}`} selected={shop === s.key} onPick={() => setShop(s.key)} />
+            <OptionRow key={s.key} name={townPlaceName(s)} summary={s.open ? s.note : s.note ? `Closed: ${s.note}` : 'Closed'} selected={shop === s.key} onPick={() => setShop(s.key)} />
           ))}
         </div>
       )}
@@ -270,7 +319,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: ReturnType<typeof s
             const price = other === null && picked ? priceText(picked.data.value) : '';
             // The shop by its numbered name where it has a map number, its plain name where not (townPlaceName).
             const shop = townPlaceName(chosen);
-            void onAsk(`${name}, ${shop}`, { serviceId: chosen.service.id, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price });
+            void onAsk(`${name}, ${shop}`, { serviceId: chosen.stockKey, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price });
           }}
         >
           Send to the GM

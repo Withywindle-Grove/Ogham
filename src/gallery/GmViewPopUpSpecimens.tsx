@@ -3,7 +3,8 @@
 // (`layout.html?as=gm&viewPopUps=activity|stay`, src/testing/layoutHarness.tsx). The real parts, in the view's context,
 // with the GM signed in and invented rules, so the layout checks reach what a travel day or a town would open:
 //   activity: a secret activity's sheet, its "Who acts?" chips and its Ask the GM ("Only Sam can send this request");
-//   stay: Where you stay, and its Stay here ("Only Sam can choose where … stays").
+//   stay: Where you stay, and its Stay here ("Only Sam can choose where … stays"); off the town's screen from
+//   town-rest K2 (l5b-4) until lodging is drawn, so the pop-up stands open from the start (`stayOpen`).
 import { ActivityButtons } from '../app/ActivityButtons.tsx';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
 import { PlayerViewContext } from '../app/playerView.ts';
@@ -100,6 +101,7 @@ export function GmViewPopUpsLayoutPage({ state, db, gm }: { state: string; db: D
               stepWords={(steps) => `${steps} parts of the day`}
               now={0}
               units={null}
+              stayOpen
             />
           )}
         </main>

@@ -1,0 +1,143 @@
+/* A place in town opened in the "Side, wide" sheet (loop 5b piece G, TC3; page 19 TW2, TW2 at 375, TW3). Tokens only. */
+
+.town-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+  padding-block: var(--space-2) var(--space-6);
+}
+
+/* A player's sheet with no picture: one column at the reading width (town-rest l.356; 54-3b). */
+.town-sheet--reading {
+  max-inline-size: var(--reading-width);
+}
+
+.town-sheet__left,
+.town-sheet__right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* Two columns from 960 px when there is something at the left (TW2): the picture, then the keeper's box (piece H);
+   the description and the parts at the right. An upright tablet and a phone keep one column, the picture first. */
+@media (min-width: 960px) {
+  .town-sheet--two {
+    display: grid;
+    grid-template-columns: var(--sheet-side-column) minmax(0, 1fr);
+    /* The words span both rows and give their height to the second, so the people stand right under the picture. */
+    grid-template-rows: auto 1fr;
+    row-gap: var(--space-4);
+    align-items: start;
+  }
+
+  .town-sheet--two .town-sheet__left {
+    grid-area: 1 / 1;
+  }
+
+  .town-sheet--two .town-sheet__right {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  /* Under the picture, or at the top with none (the first free cell of the left column). */
+  .town-sheet--two .town-sheet__people {
+    grid-column: 1;
+  }
+}
+
+/* The people (piece H): one box under the other at every width (ap-22); last on a phone and an upright tablet. */
+.town-sheet__people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The description and each part in the book's type, parted by the dotted rule (TW2). */
+.town-sheet__parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.town-sheet__part {
+  padding-block: var(--space-3);
+  border-block-end: var(--row-rule);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.town-sheet__part:first-child {
+  padding-block-start: 0;
+}
+
+/* A line with its eye (piece I, TW2): the words, then the eye in the line's slot at its end, 8 px apart at least. */
+.town-sheet__part--eye {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The words' first line is level with the middle of the eye's 44 px box; the box keeps its whole height in the line. */
+.town-sheet__part--eye > .town-sheet__words {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: calc((var(--tap) - var(--line-body) * 1em) / 2);
+}
+
+/* The GM's line (tri-3): the crossed eye in the eye's slot, a mark, not a button. */
+.town-sheet__gm-eye {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  color: var(--ink);
+}
+
+/* The picture with its eye at its right (TW2, TW2 at 375). */
+.town-sheet__picture {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.town-sheet__picture > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.town-sheet__lead {
+  font-weight: var(--weight-book-name);
+}
+
+/* "Open today" (TW2): the switch's row, the name at the left in bold and the track at the right. */
+.town-sheet__open .switch {
+  inline-size: 100%;
+}
+
+.town-sheet__open .switch__name {
+  font-weight: var(--weight-bold);
+}
+
+.town-sheet__inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.town-sheet__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.town-sheet__none {
+  margin: 0;
+}

@@ -43,8 +43,9 @@ describe("a save's sheet (sv-2, sv-2a, sv-2b)", () => {
     expect(sheet.querySelector('.breakdown-sheet__figure')).toBeNull();
   });
 
-  it('the sheet has no heading "The rule" and no section about the character: no class-and-level line, no note about the save', async () => {
-    // Purpose: sv-2a and the lead's ruling on ⚑ 1 (where the number comes from is not a modifier).
+  it('the sheet has no heading "The rule" and no section about the character: no class-and-level line', async () => {
+    // Purpose: sv-2a and the lead's ruling on ⚑ 1 (where the number comes from is not a modifier). The save's own
+    // line in the pack's words is no longer left out (l5b-6): the next test.
     const person = userEvent.setup();
     render(<SaveTiles saves={[MIRE]} rules={RULE} rulesSets={[]} source={null} />);
     await person.click(screen.getByRole('button', { name: /vs mire/ }));
@@ -52,7 +53,24 @@ describe("a save's sheet (sv-2, sv-2a, sv-2b)", () => {
     expect(sheet.queryByText('The rule')).toBeNull();
     expect(sheet.queryByText(/^For /)).toBeNull();
     expect(sheet.queryByText(/at level/)).toBeNull();
-    expect(sheet.queryByText('Sinking ground and sucking mud.')).toBeNull();
+  });
+
+  it("opens with the save's own line in the pack's words, above its roll line; a save the pack gives no line has none", async () => {
+    // Purpose: l5b-6, frames 42-19 and 42-20: the sheet opens, under its head, with what the save is for (the pack's
+    // `saveCategories[].notes`); the app writes no line of its own where the pack gives none.
+    const person = userEvent.setup();
+    render(<SaveTiles saves={[MIRE, HEX]} rules={RULE} rulesSets={OVER} source={null} />);
+    await person.click(screen.getByRole('button', { name: /vs mire/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Save vs mire' });
+    const lead = within(sheet).getByText('Sinking ground and sucking mud.');
+    const firstUnderHead = sheet.querySelector('.breakdown-sheet')!.firstElementChild;
+    expect(firstUnderHead).toBe(lead);
+    expect(lead.compareDocumentPosition(sheet.querySelector('.roll-row')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await person.click(screen.getByRole('button', { name: 'Close' }));
+    await person.click(screen.getByRole('button', { name: /vs hexes/ }));
+    const hexes = screen.getByRole('dialog', { name: 'Save vs hexes' });
+    expect(hexes.querySelector('.breakdown-sheet__lead')).toBeNull();
+    expect(hexes.querySelector('.breakdown-sheet')!.firstElementChild?.classList.contains('roll-row')).toBe(true);
   });
 
   it('a save shows "Modifiers" with its own lines when something changes it, and no heading when nothing does', async () => {

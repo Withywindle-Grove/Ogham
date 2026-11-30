@@ -74,6 +74,7 @@ export const WITHOUT_AVAILABILITY: StockAnswer = 'in';
 /**
  * What a thing reads as before the GM has answered (the brief's item 5), from the item's `availability` and the town's
  * size (null when it isn't known):
+ *   * plain words (a string that is not empty once trimmed, "towns only"; tac-6): undecided, the GM decides;
  *   * no availability at all: WITHOUT_AVAILABILITY (w12-2: in);
  *   * sold by size (`where`) in a town of unknown size: undecided (tn-6), checked before any chance;
  *   * sold by size and the town has a size not in the list: out ("Not sold in <size>");
@@ -85,6 +86,7 @@ export const WITHOUT_AVAILABILITY: StockAnswer = 'in';
  * reader works the default out itself); supabase/tests/dec-3-w12-shop-stock.test.ts keeps the two in step.
  */
 export function stockDefault(availability: unknown, townSize: string | null, withoutAvailability: StockAnswer = WITHOUT_AVAILABILITY): StockAnswer {
+  if (text(availability)) return 'undecided';
   const a = readAvailability(availability);
   if (!a) return withoutAvailability;
   const size = text(townSize).toLowerCase();

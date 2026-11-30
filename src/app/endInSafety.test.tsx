@@ -112,8 +112,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(screen.queryByRole('group', { name: 'Safe or hostile' })).toBeNull();
     // An old mark stays in the database, unread by the strip.
     await world.db.from('places').update({ safety: 'safe', version: Number(place('Quay Gate').version) }).eq('id', String(place('Quay Gate').id));
-    // Marked Safe, it is a town again, which keeps today's place card (5b leaves towns to 5t): wait for it.
-    await screen.findByRole('button', { name: 'Change place' }, { timeout: 3000 });
+    // Marked Safe, it is a town again, on the GM's place page (piece E of loop 5b): wait for its Overview.
+    await screen.findByRole('group', { name: 'Overview' }, { timeout: 3000 });
     await goTo(user, 'The Old Mill');
     await goTo(user, 'Quay Gate');
     expect(screen.queryByRole('status', { name: 'Back in a safe place' })).toBeNull();

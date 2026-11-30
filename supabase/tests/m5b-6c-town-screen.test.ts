@@ -79,7 +79,7 @@ describe('The town screen (M5b step 6c)', () => {
     expect(await playerSees(campaignId)).toEqual([]);
     await ok(as(world.gm, showTownPlace, { campaignId, place: await place(), entry: smithy, shown: true }));
 
-    expect(await playerSees(campaignId)).toEqual([{ key: smithy.key, name: smithy.name, kind: 'shop', open: true }]);
+    expect(await playerSees(campaignId)).toEqual([{ key: smithy.key, name: smithy.name, kind: 'shop', open: true, mapNumber: null }]);
     // The place row (and its town column) stays the GM's.
     const raw = await world.playerA.db.from('places').select('id, town').eq('id', (await place()).id);
     expect(raw.data ?? []).toEqual([]);

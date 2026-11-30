@@ -1072,14 +1072,28 @@ const fromScore = (m: Record<string, unknown>) => (isRecord(m.value) && typeof m
 const raceFieldOf = (m: Record<string, unknown>) => (isRecord(m.value) && typeof m.value.raceField === 'string' ? m.value.raceField : null);
 
 /**
+ * The setting's general rule for saves, the pack's `saveRule` itself (words, or `{ text }`), the rules sets merged;
+ * '' when it gives none. The Saves ⓘ's pop-up reads this, never the first of a sheet's lines (l5b-6; ruling 10 of
+ * plans/dec-15-save-bonus.md: a modifier is never shown as the rule).
+ */
+export function saveGeneralRule(rulesSets: readonly Record<string, unknown>[]): string {
+  const rule = merged(rulesSets).saveRule;
+  return text(rule) || (isRecord(rule) ? text(rule.text) : '');
+}
+
+/**
  * How saves are rolled and what changes them, from the rules set (`saveRule`, `saveModifiers`), as plain lines.
  * `scoresApart`: leave out the save modifiers a score drives (a save's sheet shows them under "Modifiers", sv-2b).
  */
-export function saveRules(rulesSets: readonly Record<string, unknown>[], { scoresApart = false }: { scoresApart?: boolean } = {}): string[] {
+export function saveRules(
+  rulesSets: readonly Record<string, unknown>[],
+  { scoresApart = false, ruleApart = false }: { scoresApart?: boolean; ruleApart?: boolean } = {},
+): string[] {
   const all = merged(rulesSets);
   const lines: string[] = [];
-  if (text(all.saveRule)) lines.push(text(all.saveRule));
-  else if (isRecord(all.saveRule) && text(all.saveRule.text)) lines.push(text(all.saveRule.text));
+  // `ruleApart`: the general rule is said once, behind the Saves roll line's ⓘ (l5b-6), so a save's sheet leaves it out.
+  const rule = saveGeneralRule(rulesSets);
+  if (rule && !ruleApart) lines.push(rule);
   const mods = Array.isArray(all.saveModifiers) ? all.saveModifiers.filter(isRecord).filter((m) => !(scoresApart && fromScore(m))) : [];
   for (const m of mods) {
     const name = text(m.name) || text(m.tag) || text(m.against);

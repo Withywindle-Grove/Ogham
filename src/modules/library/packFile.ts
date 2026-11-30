@@ -249,7 +249,10 @@ export function readPackJson(fileText: string): ReadResult {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
       } else if (Array.isArray(raw.gmOnly)) {
         for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {
-          warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
+          // One labelled field (`"fields.<label>"`, G-70) is ruled and not built yet (l5b-7): only a masked item keeps
+          // labelled fields back today (K22), so the warning says to hide the whole block.
+          if (/^fields\.\S/.test(field)) warnings.push(`${key}: "${name}" hides "${field}". Hiding one field isn't built yet: on a plain item nothing is hidden. Hide the whole block: "fields".`);
+          else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
         }
       }
       // An item's one-unit and plural names (ruled 2026-10-26) are words the app shows: text only.
@@ -272,7 +275,9 @@ export function readPackJson(fileText: string): ReadResult {
           warnings.push(`${key}: "${name}" has approval ${JSON.stringify(raw.approval)}; only "gm" is known, so it is read as free to pick.`);
         }
       }
-      entries.push({ kind, packEntryId: id, name, data: raw });
+      // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
+      // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
+      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...raw, order: index } : raw });
     });
   }
 

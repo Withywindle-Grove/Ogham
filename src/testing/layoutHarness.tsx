@@ -1260,6 +1260,215 @@ if (townSectionsFlag === '1') {
   world.signInAs(gm);
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
   await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: reedmouth.id, name: reedmouth.name, data: reedmouth } });
+  // &askShops=1 (town-rest piece C, ticket #268; TW4c, tsn-2): Reedmouth shown to the players, with the shops its list
+  // shows them: the setting's stall, and the pack's places in town of kind shop, as the GM's list stores them, one
+  // numbered 3, one named at length numbered 999, and one with no number, closed. Names are invented.
+  if (new URLSearchParams(window.location.search).get('askShops') === '1') {
+    const town = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === reedmouth.id && !p.undone)!;
+    const visit = world.tables.group_places.find((g) => g.campaign_id === campaign && g.place_id === town.id && !g.moved_on && !g.undone)!;
+    world.tables.place_pieces.push({ id: 'piece-reedmouth-ask', campaign_id: campaign, place_id: town.id, kind: 'description', body: 'Tarred roofs on stilts.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    world.tables.piece_shows.push({ id: 'show-reedmouth-ask', campaign_id: campaign, group_place_id: visit.id, piece_id: 'piece-reedmouth-ask', shown: true, undone: false, shown_at: '2026-11-30T10:00:00Z' });
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    rules.settlement = { ...((rules.settlement as object) ?? {}), services: [{ id: 'river-stall', name: 'The Ferry Stall', kind: 'buy', note: 'Rope, lamps and the like.' }] };
+    const shops: [string, string, string | null, boolean][] = [
+      ['r-market', 'The Reed Market', '3', true],
+      ['r-long', 'The Chandlery and Rope Walk of the Heron Wardens Under the Customs Steps', '999', true],
+      ['r-loft', 'The Net Loft', null, false],
+    ];
+    const list: Record<string, unknown> = { 'service:river-stall': { name: 'The Ferry Stall', kind: 'shop', shown: true, open: true } };
+    for (const [id, name, key, open] of shops) {
+      list[`place:${id}`] = { name, kind: 'shop', shown: true, open };
+      world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: reedmouth.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+    }
+    town.town = list;
+  }
+}
+
+// The town on the GM's place page (loop 5b piece E, TC1; page 19 TW1, page 23 LA1), only with ?gmTown=under|between:
+// an invented river town from River Rules with its watch, a table, a rule's button, the book's text, a cost of living
+// and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
+// band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
+// `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below); `&placePicture=1|fail` a picture on the first
+// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below).
+const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
+if (gmTownFlag === 'under' || gmTownFlag === 'between') {
+  const query = new URLSearchParams(window.location.search);
+  const bare = query.get('bare') === '1';
+  const name = query.get('name') === 'long' ? 'Reedmouth-under-the-Heron-Wardens, Where the River Forgets Itself Among the Reeds' : bare ? 'Otter Holm' : 'Reedmouth';
+  const town = bare
+    ? { id: 'gm-town', name, type: 'site', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } }
+    : {
+        id: 'gm-town',
+        name,
+        type: 'site',
+        identity: 'A river town of reed-cutters and ferrymen.',
+        settlement: {
+          size: 'town',
+          population: 1100,
+          watch: { text: 'Six Wardens with poles and nets.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' },
+        },
+        playerView: { text: 'Smoke over reed roofs; a bell at the water gate.', aspects: [{ lead: 'Water gate', text: 'New tar on the Wardens’ boats: they mean to sail.' }] },
+        facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }],
+        gm: { text: 'Reedmouth stands where the river forgets itself among the reeds.', sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
+        rules: [{ id: 'town-trouble', name: 'The watch, and trouble in town', button: { icon: 'trumpet-flag', words: 'The watch comes' }, text: 'A cry raised brings the watch.' }],
+        tableIds: ['town-locals', 'town-encounters'],
+      };
+  world.tables.library_entries.push(
+    { id: 'entry-gm-town', pack_id: 'pack-river', kind: 'location', pack_entry_id: town.id, name: town.name, data: town },
+    { id: 'entry-town-locals', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-locals', name: 'What the locals look like', data: { id: 'town-locals', name: 'What the locals look like', die: 'd6', rows: [{ min: 1, max: 6, result: 'Mud to the knee' }] } },
+    { id: 'entry-town-encounters', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-encounters', name: 'Encounters in town, by day', data: { id: 'town-encounters', name: 'Encounters in town, by day', die: 'd6', rows: [{ min: 1, max: 6, result: 'A ferry casting off' }] } },
+    { id: 'entry-heron-warden', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'heron-warden', name: 'Heron Warden', data: { id: 'heron-warden', name: 'Heron Warden' } },
+  );
+  // Places in town (piece F, TC2; TW1b, TW12, TW1d), only with `&townPlaces=N` (0 to 40): N places one level under the
+  // town, keyed 1 to N, the third a pack's shop, the fifth closed, the sixth with a very long name, and the first with a
+  // crypt inside it (never on the town's list); the setting's things to do with them. `&leftovers=1` adds two of the
+  // setting's places still shown from before (TW1d).
+  // Their words, for the wide sheet (piece G, TC3; TW2): the first has a description and three parts, the crypt inside it
+  // a description; the second none; the sixth (the long name) a description and twenty parts. `&placePicture=1` gives the
+  // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
+  const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
+  // The Reed Market's stock (piece J, TC10; TW8, TW8j, TW8k), only with `&stock=3|60`: its own lines, as invented things
+  // of the setting. Three: a chance, a thing with no chance, the very long name at 999 crowns. Sixty: seven to decide
+  // (one flipped in, one out), fifty always to be had, three sold only in a city. Without it the market lists nothing.
+  const stockCount = query.get('stock') === '60' ? 60 : query.get('stock') === '3' ? 3 : 0;
+  function townStock() {
+    const LONG = 'A very long name for a thing the market sometimes has, when the barges are in from upriver';
+    const three = [
+      { id: 'stock-rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
+      { id: 'stock-lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'Uncommon' } },
+      { id: 'stock-long', name: LONG, value: { crown: 999 }, availability: { chance: '1-in-6' } },
+    ];
+    const decide = ['Eel traps', 'Lamp oil', 'Spyglass', 'Tarred twine'].map((name, i) => ({ id: `stock-decide-${i}`, name, value: { heron: i + 2 }, availability: i === 0 ? 'Waterside towns only.' : { chance: `${i}-in-6` } }));
+    const always = Array.from({ length: 50 }, (_, i) => ({ id: `stock-always-${i}`, name: `${['Bandages', 'Candles', 'Chalk', 'Dry rations'][i] ?? `Market thing ${i + 1}`}`, value: { bit: 2 }, availability: { chance: 'Always' } }));
+    const city = ['Carriage wheel', 'Plate harness', 'Warhorse'].map((name, i) => ({ id: `stock-city-${i}`, name, value: { crown: 6 + i }, availability: { where: ['City'] } }));
+    const things = stockCount === 60 ? [...three, ...decide, ...always, ...city] : stockCount === 3 ? three : [];
+    for (const t of things) world.tables.library_entries.push({ id: `entry-${t.id}`, pack_id: 'pack-river', kind: 'item', pack_entry_id: t.id, name: t.name, data: { ...t, category: 'gear' } });
+    return things.map((t) => ({ itemRef: `river:${t.id}` }));
+  }
+  const leftovers = query.get('leftovers') === '1';
+  const townPlaceNames = ['The Lantern Chapel', 'Wardens’ Hall', 'The Reed Market', 'The Eel and Lantern (inn)', 'Hob Tanner’s (bladesmith)', 'The House of the Drowned Bell and the Seven Lanterns of the Old Causeway, with its yard (almshouse)', 'The ferry stage', 'The graveyard'];
+  const townPlaceLines = ['A squat stone chapel with a brass lantern over its door.', 'On stilts above the flood line.', 'Open stalls under a thatched roof, loud until noon.', 'Three storeys of tarred timber over the quay.', 'A forge that never seems to go out.', 'A very long name, and a long line under it that also wraps to a second line on this card.', 'Planks and a bell.', 'Above the flood line, just.'];
+  for (let i = 0; i < (placesCount ?? 0); i++) {
+    const id = `town-place-${i + 1}`;
+    const name = townPlaceNames[i] ?? `Net loft ${i + 1}`;
+    const words =
+      i === 0
+        ? { playerView: { text: 'A squat stone chapel with a brass lantern over its door, lit at dusk by whoever is nearest.', aspects: [{ lead: 'The lantern', text: 'Brass, green with age, never let go out.' }, { lead: 'The crypt stair', text: 'Behind the altar cloth; wet to the third step at high water.' }, { lead: 'The tally', text: 'A slate of names under the lectern.' }] } }
+        : i === 5
+          ? { playerView: { text: 'Bells hang from every beam of the long hall, each tied with a drowned sailor’s ribbon.', aspects: Array.from({ length: 20 }, (_, n) => ({ lead: `Bell ${n + 1}`, text: n === 19 ? 'The last bell, cracked across its lip, rung once a year when the causeway floods and the lanterns are carried out along it.' : 'Rung at the turn of the tide.' })) } }
+          : i === 1
+            ? {}
+            : { playerView: { text: townPlaceLines[i] ?? 'Nets hung to dry from every rafter.' } };
+    const data = { id, name, type: 'area', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.', ...words };
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: id, name, data });
+  }
+  if ((placesCount ?? 0) > 0) {
+    world.tables.library_entries.push(
+      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a', playerView: { text: 'Low, damp, and lined with the town’s old reeves.' } } },
+      { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'Market goods', data: { name: 'Market goods', locationId: 'town-place-3', stock: townStock() } },
+    );
+  }
+  // The keeper's box (piece H, TC4), only with &people=1: the chapel's two (the keeper first, as the pack lists her,
+  // though the verger's name sorts first), the market's three (one with a very long name and role), the hall none.
+  if ((placesCount ?? 0) > 0 && query.get('people') === '1') {
+    const person = (id: string, order: number, name: string, role: string, locationId: string, description: string, leads: [string, string][], alignment = '') =>
+      world.tables.library_entries.push({
+        id: `entry-${id}`,
+        pack_id: 'pack-river',
+        kind: 'npc',
+        pack_entry_id: id,
+        name,
+        data: { id, name, role, locationId, order, ...(alignment ? { alignment } : {}), playerView: { description }, gm: { leads: leads.map(([lead, text]) => ({ lead, text })) }, holds: [{ itemId: 'brass-lantern' }] },
+      });
+    person('npc-anse', 1, 'Anse', 'Verger', 'town-place-1', 'A boy of twelve with a broom taller than he is.', [['Demeanour', 'Eager, then shy.'], ['Speech', 'Quick. Reedspeech.'], ['Desires', 'To ring the bell, once.']]);
+    person('npc-orla', 0, 'Sister Orla', 'Keeper of the Lantern Chapel', 'town-place-1', 'Small, weather-brown, a lamp-trimmer’s burn across one palm.', [['Demeanour', 'Warm to the poor, short with the Wardens.'], ['Speech', 'Slow and sure. Reedspeech.'], ['Desires', 'The brass lantern’s twin, lost when the old quay went under.'], ['Knowledge', 'Hears every ferryman’s confession, and keeps a tally of who has stopped coming.']], 'Lantern');
+    person('npc-marda', 0, 'Marda Vane', 'Stallholder at the Reed Market', 'town-place-3', 'Quick, loud, a tally stick behind one ear.', [['Demeanour', 'Sharp and merry. Forgets no debt.'], ['Speech', 'Fast. Reedspeech, river cant.'], ['Desires', 'A stall under the Wardens’ own roof.']], 'Tide');
+    person('npc-long', 1, 'Wilhelmina Thrushcombe-Underwood of the Lower Causeway', 'Keeper of the Weights and Measures of the Reed Market and its Seven Landings', 'town-place-3', 'Tall and grey, with a brass rule on a chain.', [['Demeanour', 'Exact.'], ['Speech', 'Measured. Reedspeech.'], ['Desires', 'One honest scale.']]);
+    person('npc-pike', 2, 'Old Pike', '', 'town-place-3', 'A bent man in a tarred hat.', [['Demeanour', 'Patient. Counts everything twice.'], ['Speech', 'Low, in river cant.'], ['Desires', 'The ferrymen’s back pay.']], 'Tide');
+  }
+  const townServices =
+    placesCount === null
+      ? {}
+      : {
+          settlement: {
+            services: [
+              ...(leftovers ? [{ id: 'stall', name: 'The Tinker’s Stall', kind: 'buy', note: 'Mending, pots and small ironwork.' }] : []),
+              { id: 'criers', name: 'Hear the criers at the Reed Market', kind: 'other', note: 'Each noon the criers read the Wardens’ notices.' },
+              { id: 'carouse', name: 'Carouse at the Eel and Lantern', kind: 'other', note: 'A long night, and news from upriver.' },
+              { id: 'toll', name: 'Pay the Wardens’ toll', kind: 'other' },
+            ],
+          },
+        };
+  const townLodgings = leftovers ? [{ name: 'A common lodging', rate: { sp: 1 }, per: 'night' }] : [];
+  // The cost of living (Overview's second half), but for the bare hamlet, which has nothing to say.
+  if (!bare) world.tables.library_entries.push({ id: 'entry-town-living', pack_id: 'pack-river', kind: 'rulesSet', pack_entry_id: 'town-living', name: 'Town living', data: { id: 'town-living', name: 'Town living', ...townServices, downtime: { lifestyles: [{ name: 'Comfortable', rate: { sp: 2 } }], ...(townLodgings.length > 0 ? { lodgings: townLodgings } : {}) } } });
+  const { runCommand } = await import('../core/commands.ts');
+  const { createAppRegistry } = await import('../app/commandRegistry.ts');
+  const { setPlace } = await import('../modules/expedition/placePlay.ts');
+  world.signInAs(gm);
+  sessionUnderWay(campaign);
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
+  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: town.id, name: town.name, data: town } });
+  const placed = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === 'gm-town' && !p.undone);
+  if (placed && !bare) placed.safety = 'safe';
+  // Shown before (TW1d): the setting's stall and lodging; the fifth place closed today.
+  if (placed && placesCount !== null) {
+    placed.town = {
+      ...(leftovers ? { 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true }, 'lodging:a common lodging': { name: 'A common lodging', kind: 'lodging', shown: true, open: true } } : {}),
+      ...(placesCount >= 5 ? { 'place:town-place-5': { name: townPlaceNames[4]!, kind: 'other', shown: false, open: false } } : {}),
+    };
+  }
+  // The market's sixty things: Lamp oil flipped in today and Tarred twine out (TW8), as stock.set stores them.
+  if (stockCount === 60) {
+    for (const [item, answer] of [['stock-decide-1', 'in'], ['stock-decide-3', 'out']] as const) {
+      world.tables.shop_stock.push({ id: `stock-row-${item}`, campaign_id: campaign, service_id: 'place:town-place-3', item_id: item, day: 1, answer, undone: false, created_at: '2026-11-30T09:00:00Z', updated_at: '2026-11-30T09:00:00Z' });
+    }
+  }
+  // The first place's picture (piece G): its campaign place made from the pack, then the picture set on it, as the GM
+  // would; `fail` leaves the file out of storage, so its link never comes.
+  const placePicture = query.get('placePicture');
+  if ((placePicture === '1' || placePicture === 'fail') && (placesCount ?? 0) > 0) {
+    const { placeFromPack } = await import('../modules/expedition/placeFromPack.ts');
+    const { setPlacePicture } = await import('../modules/expedition/placePicture.ts');
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    const chapel = world.tables.library_entries.find((e) => e.pack_entry_id === 'town-place-1')!;
+    const made = await runCommand(createAppRegistry(), world.db, asGm, placeFromPack, { campaignId: campaign, entry: { packId: 'pack-river', packEntryId: 'town-place-1', name: String(chapel.name), data: chapel.data as Record<string, unknown> } });
+    world.tables.assets.push({ id: 'asset-chapel-picture', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'gm' });
+    if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    if (made.ok) await runCommand(createAppRegistry(), world.db, asGm, setPlacePicture, { campaignId: campaign, place: made.value, assetId: 'asset-chapel-picture' });
+  }
+  // The sheet's eyes (piece I, TC5), only with &eyes=some: the chapel's description and its lantern shown, as the GM's
+  // eyes would (the row and the town with the first, the chapel made from its pack); the rest stay hidden.
+  if (query.get('eyes') === 'some' && placed && (placesCount ?? 0) > 0) {
+    const { showTownPart } = await import('../modules/expedition/townPartShow.ts');
+    const { loadGroupPlaces } = await import('../modules/expedition/placePlay.ts');
+    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
+    const visit = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    for (const index of [0, 1]) {
+      const fresh = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
+      const description = fresh.pieces.find((p) => p.kind === 'description') ?? null;
+      const entry = { key: 'place:town-place-1', name: townPlaceNames[0]!, group: 'other' as const, words: townPlaceLines[0]!, note: '', mapNumber: '1' };
+      const made = world.tables.places.find((p) => p.pack_entry_id === 'town-place-1' && !p.undone);
+      const pieces = made ? world.tables.place_pieces.filter((pc) => pc.place_id === made.id && pc.kind !== 'picture' && !pc.undone).sort((a, b) => Number(a.position) - Number(b.position)) : [];
+      await showTownPart(createAppRegistry(), world.db, asGm, {
+        campaignId: campaign,
+        town: fresh.place!,
+        visitId: visit.id,
+        entry,
+        packId: 'pack-river',
+        pieceId: pieces[index] ? String(pieces[index].id) : `ahead:${index}`,
+        index,
+        townShown: fresh.pieces.some((p) => p.shown),
+        townDescriptionId: description?.id ?? null,
+      });
+    }
+  }
+  if (gmTownFlag === 'between') {
+    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone);
+    if (trip) await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
+  }
 }
 
 // Calls to adventure for the GM (dec-12 piece B), only with ?calls=…: an expedition under way with the party at
@@ -1984,6 +2193,78 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       table_id: 'on-the-water', roll: '1–8', row_text: 'Bog lurkers', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T11:00:00Z',
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
+  }
+}
+
+// The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-3 to 54-6), only with ?playersTown=N (0 to 12): Reedmouth,
+// a pack town marked Safe, its description shown, during an expedition, with N places in its list shown to the players
+// (the setting's stall among them from 2 on), each pack place's description shown on the visit. The fifth is closed; the
+// first also has its lantern shown. `&name=long` gives the first place a 72-character name numbered 999 and a 300-character description;
+// `&placePicture=1` shows the first place's picture (the layout spec serves the file); `&fail=list` fails the list's
+// read of the places' pieces, `&fail=sheet` every read while a sheet is open (the sheet opens and fails). Open with ?as=player.
+const playersTownFlag = new URLSearchParams(window.location.search).get('playersTown');
+if (playersTownFlag !== null) {
+  const query = new URLSearchParams(window.location.search);
+  const count = Math.max(0, Math.min(12, Number(playersTownFlag) || 0));
+  const town = { id: 'p-town', name: 'Reedmouth', type: 'site', settlement: { size: 'town' }, playerView: { text: 'Smoke over reed roofs and a bell at the water gate. The quay smells of tar and eels.' } };
+  world.tables.library_entries.push({ id: 'entry-p-town', pack_id: 'pack-river', kind: 'location', pack_entry_id: town.id, name: town.name, data: town });
+  const { runCommand } = await import('../core/commands.ts');
+  const { createAppRegistry } = await import('../app/commandRegistry.ts');
+  const { setPlace } = await import('../modules/expedition/placePlay.ts');
+  world.signInAs(gm);
+  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' as const } }, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-river', packEntryId: town.id, name: town.name, data: town } });
+  const here = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === town.id && !p.undone)!;
+  here.safety = 'safe';
+  const visit = world.tables.group_places.find((g) => g.campaign_id === campaign && g.place_id === here.id && !g.moved_on && !g.undone)!;
+  const shown = (id: string, placeId: unknown, kind: string, body: string, lead = '', assetId: string | null = null, town = false) => {
+    world.tables.place_pieces.push({ id, campaign_id: campaign, place_id: placeId, kind, body, lead, asset_id: assetId, position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    (town ? world.tables.piece_shows : world.tables.town_piece_shows).push({ id: `show-${id}`, campaign_id: campaign, group_place_id: visit.id, piece_id: id, group_number: 1, shown: true, undone: false, shown_at: `2026-11-30T10:00:${String(world.tables.town_piece_shows.length).padStart(2, '0')}Z` });
+  };
+  shown('piece-p-town', here.id, 'description', town.playerView.text, '', null, true);
+  const longName = query.get('name') === 'long';
+  const places: [string, string, string, string][] = [
+    ['p-chapel', '1', longName ? 'The Chapel of the Seven Drowned Lanterns, Below the Old Water Gate' : 'The Lantern Chapel', 'A squat stone chapel with a brass lantern over its door.'],
+    ['p-hall', '2', 'Wardens’ Hall', 'On stilts above the flood line.'],
+    ['p-market', '3', 'The Reed Market', 'Open stalls under a thatched roof, loud until noon.'],
+    ['p-eel', '4', 'The Eel and Lantern (inn)', 'Three storeys of tarred timber over the quay.'],
+    ['p-tanner', '5', 'Hob Tanner’s (bladesmith)', 'A forge that never seems to go out.'],
+    ['p-ferry', '6', 'The Ferry Stair', 'Green steps down to the boats.'],
+    ['p-lofts', '7', 'The Net Lofts', 'Tarred nets hung to dry over the lane.'],
+    ['p-marrow', '8', 'Old Marrow’s (chandler)', 'Rope, pitch and lamp oil.'],
+    ['p-bell', '9', 'The Bell Tower', 'It rings for the tide, not the hour.'],
+    ['p-weir', '10', 'The Weir', 'Eel traps in a row across the river.'],
+    ['p-customs', '11', 'The Customs Steps', 'Every bale is weighed twice here.'],
+  ];
+  if (longName) {
+    places[0]![1] = '999';
+    places[0]![3] = 'A squat stone chapel with a brass lantern over its door, lit at dusk by whoever is nearest, its walls green to the knee from the spring floods, its bell rope cut short above the font so that no child can ring it, and a slate by the door where the ferry families write the names of the drowned each year.';
+  }
+  const list: Record<string, unknown> = {};
+  for (const [index, [id, key, name, line]] of places.slice(0, count >= 2 ? count - 1 : count).entries()) {
+    list[`place:${id}`] = { name, kind: id === 'p-market' ? 'shop' : 'other', shown: true, open: index !== 4 };
+    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: town.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+    shown(`piece-${id}`, `place-${id}`, 'description', line);
+  }
+  if (count >= 1) shown('piece-p-lantern', 'place-p-chapel', 'other', 'Brass, green with age, never let go out.', 'The lantern');
+  if (count >= 1 && query.get('placePicture') === '1') {
+    world.tables.assets.push({ id: 'asset-p-chapel', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'all' });
+    await world.db.storage.from('campaign-files').upload(`${campaign}/asset-p-chapel`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    shown('piece-p-picture', 'place-p-chapel', 'picture', '', '', 'asset-p-chapel');
+  }
+  // The setting's stall, a plain row (trb-2).
+  if (count >= 2) {
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    rules.settlement = { ...((rules.settlement as object) ?? {}), services: [{ id: 'river-stall', name: 'The Ferry Stall', kind: 'buy', note: '' }] };
+    list['service:river-stall'] = { name: 'The Ferry Stall', kind: 'shop', shown: true, open: true };
+  }
+  here.town = list;
+  const fail = query.get('fail');
+  if (fail === 'list' || fail === 'sheet') {
+    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    // `sheet`: only the reads made while a sheet is open fail.
+    (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
 }
 
