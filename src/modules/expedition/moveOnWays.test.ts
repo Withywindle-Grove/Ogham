@@ -10,7 +10,7 @@ import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { areaSections, destinationsOf, PLAYERS_READ_WORDS, wayMoveOf } from './moveOnRows.ts';
 import { loadMoveOn, moveBlocked, moveTime, shownOf, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
 
-const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
+const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, opensAfter: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
 const plain = (r: Route) => ({ route: r, barrier: null as Barrier | null });
 
 describe('the ways from here', () => {
@@ -210,6 +210,23 @@ describe('the GM’s read', () => {
     // Not made yet: the move makes it from the pack first.
     expect(read.farEnds.get('cave')!.placeId).toBeNull();
     expect(read.farEnds.get('islet')!.placeId).toBe('place-islet');
+  });
+
+  // Purpose (F5, G-229; #311): a route that opens after a visit is not offered until a group of the campaign has been
+  // at that place (a visit not undone), and is offered after.
+  it('offers a route that opens after a visit only once that place has been visited', async () => {
+    const t = await mere();
+    t.world.tables.library_entries.push({ id: 'entry-route-jetty-loft', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-loft', name: 'jetty-loft', data: { id: 'jetty-loft', from: 'jetty', to: 'loft', opensAfter: 'cave', travel: { value: 1, unit: 'turn' } } });
+    t.world.tables.library_entries.push({ id: 'entry-location-loft', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'loft', name: 'The Net Loft', data: { id: 'loft', name: 'The Net Loft', key: '6' } });
+    const farEnds = async () => [...((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead).ways.map((w) => w.farEnd)];
+    expect(await farEnds()).not.toContain('loft');
+    // A visit to the cave that was undone does not count.
+    const placeRow = { ...t.world.tables.places.find((p) => p.id === 'place-islet')!, id: 'place-cave', pack_entry_id: 'cave', name: 'The Sea Cave' };
+    t.world.tables.places.push(placeRow);
+    t.world.tables.group_places.push({ id: 'visit-cave-undone', campaign_id: t.campaign, expedition_id: t.expedition, group_number: 1, place_id: 'place-cave', shown: true, created_at: '2026-11-13T00:00:00Z', undone: true, moved_on: true });
+    expect(await farEnds()).not.toContain('loft');
+    t.world.tables.group_places.push({ id: 'visit-cave', campaign_id: t.campaign, expedition_id: t.expedition, group_number: 1, place_id: 'place-cave', shown: true, created_at: '2026-11-13T00:00:00Z', undone: false, moved_on: true });
+    expect(await farEnds()).toContain('loft');
   });
 
   // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in

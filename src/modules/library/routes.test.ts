@@ -5,7 +5,7 @@ import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
-import { readBarrier, readRoute, ROUTE_UNITS, routeWays } from './routes.ts';
+import { readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
 
 const jettyIslet = {
   id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'river', hidden: false, oneWay: false,
@@ -42,8 +42,8 @@ describe('importing an adventure pack’s routes', () => {
   // Purpose: both shapes of travel read: a list gives each way with its own time; one amount gives one unnamed way.
   it('reads both shapes of travel, and the hidden and one-way flags', () => {
     const [list, one] = read(adventure()).entries.filter((e) => e.kind === 'route').map((e) => readRoute(e.packEntryId, e.data));
-    expect(list).toEqual({ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }, { by: 'swim', name: 'Swimming', value: 3, unit: 'turn' }] });
-    expect(one).toEqual({ id: 'mt-islet-sluice', from: 'mt-islet', to: 'mt-sluice', hidden: true, oneWay: true, ways: [{ by: '', name: '', value: 2, unit: 'turn' }] });
+    expect(list).toEqual({ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', hidden: false, oneWay: false, opensAfter: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }, { by: 'swim', name: 'Swimming', value: 3, unit: 'turn' }] });
+    expect(one).toEqual({ id: 'mt-islet-sluice', from: 'mt-islet', to: 'mt-sluice', hidden: true, oneWay: true, opensAfter: null, ways: [{ by: '', name: '', value: 2, unit: 'turn' }] });
   });
 
   // Purpose: the reader never guesses: a way without an id or a whole-number time is left out, a repeated way keeps
@@ -60,7 +60,7 @@ describe('importing an adventure pack’s routes', () => {
     expect(routeWays({ value: 2, unit: 'league' })).toEqual([]);
     expect(routeWays([{ by: 'row', value: 1, unit: 'turns' }, { by: 'swim', value: 3, unit: 'hour' }])).toEqual([{ by: 'swim', name: 'swim', value: 3, unit: 'hour' }]);
     expect(readRoute('mt-loose', { from: 'mt-jetty' })).toBeNull();
-    expect(readRoute('mt-loose', { from: 'mt-jetty', to: 'mt-islet', hidden: 'yes' })).toEqual({ id: 'mt-loose', from: 'mt-jetty', to: 'mt-islet', hidden: false, oneWay: false, ways: [] });
+    expect(readRoute('mt-loose', { from: 'mt-jetty', to: 'mt-islet', hidden: 'yes' })).toEqual({ id: 'mt-loose', from: 'mt-jetty', to: 'mt-islet', hidden: false, oneWay: false, opensAfter: null, ways: [] });
   });
 });
 
@@ -150,5 +150,37 @@ describe('routes are the GM’s, and an Update and an export keep them', () => {
     expect(await kindsSeen()).toEqual(['class']);
     world.signInAs(gm);
     expect(await kindsSeen()).toEqual(['class', 'route', 'route']);
+  });
+});
+
+describe('a route that opens after a visit, and ways only some can use (F5, F6; #311)', () => {
+  // Purpose: a route's `opensAfter` is read as the place it waits for; a route without one waits for nothing.
+  it('reads opensAfter', () => {
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: ' mt-sluice ', travel: { value: 1, unit: 'turn' } })?.opensAfter).toBe('mt-sluice');
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' } })?.opensAfter).toBeNull();
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: 7, travel: { value: 1, unit: 'turn' } })?.opensAfter).toBeNull();
+  });
+
+  // Purpose: a route that opens after a visit is closed until that place has been visited, and open after; a route
+  // without one is always open.
+  it('is open only once its place has been visited', () => {
+    const closed = readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: 'mt-sluice', travel: { value: 1, unit: 'turn' } })!;
+    const plain = readRoute('mt-b', { from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' } })!;
+    expect(routeOpen(closed, new Set())).toBe(false);
+    expect(routeOpen(closed, new Set(['mt-jetty']))).toBe(false);
+    expect(routeOpen(closed, new Set(['mt-sluice']))).toBe(true);
+    expect(routeOpen(plain, new Set())).toBe(true);
+  });
+
+  // Purpose: a `fly` way is read like any other way, and a way's `requires` is kept as its word; one that isn't words
+  // is left out, never guessed.
+  it('reads a fly way and a way’s requires', () => {
+    expect(routeWays([
+      { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: ' wings ' },
+      { by: 'climb', name: 'Climbing', value: 3, unit: 'turn', requires: 5 },
+    ])).toEqual([
+      { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: 'wings' },
+      { by: 'climb', name: 'Climbing', value: 3, unit: 'turn' },
+    ]);
   });
 });

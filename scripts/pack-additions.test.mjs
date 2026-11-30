@@ -416,6 +416,23 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(pack({ ...base, name: 3 }))).toEqual(['routes: "mt-jetty-islet": barrier: name should be words.']);
   });
 
+  // Purpose (F5, F6; #311): a route that opens after a visit to a place of the pack, a `fly` way and a way's `requires`
+  // written as words raise nothing; an opensAfter that isn't a place's id, or names no place here, and a requires that
+  // isn't words are named, line by line.
+  it("checks a route's opensAfter and a way's requires", () => {
+    const pack = (route, way = {}) => ({
+      meta: { name: 'Mire Tower', kind: 'adventure' },
+      locations: [{ id: 'mt-jetty', name: 'The jetty' }, { id: 'mt-islet', name: 'The reed islet' }, { id: 'mt-sluice', name: 'The sluice' }],
+      routes: [{ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', travel: [{ by: 'fly', name: 'Flying', value: 1, unit: 'turn', ...way }], ...route }],
+    });
+    expect(additionNotes(pack({ opensAfter: 'mt-sluice' }, { requires: 'wings' }))).toEqual([]);
+    expect(additionNotes(pack({ opensAfter: 7 }, { requires: '' }))).toEqual([
+      'routes: "mt-jetty-islet": travel, way 1: requires should be a word (who can use this way, like "wings"); the app leaves it out.',
+      'routes: "mt-jetty-islet": opensAfter should be a place\'s id; the route is offered as always open.',
+    ]);
+    expect(additionNotes(pack({ opensAfter: 'mt-tower' }))).toEqual(['routes: "mt-jetty-islet": opensAfter "mt-tower" isn\'t a place in this pack, so the route never opens.']);
+  });
+
   // Purpose (p2p-6; B8's Departures, handed to the checker's next holder): an exploration mode whose id starts "app:"
   // is one of the app's own, and the app leaves such a mode out of a rules set. The checker says so in a plain line,
   // whatever the capitals; a mode with any other id gets no such line.
