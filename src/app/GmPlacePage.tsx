@@ -79,6 +79,7 @@ import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
@@ -467,6 +468,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
+  // The Link in text (pw-5; 55-8 A): a name a fact or a watch lead marks opens its book entry, read from the card's
+  // own pack (the read place's, reading ahead); plain words until the campaign's entries are read.
+  const linksPack = reading ? reading.packId : linesPackId;
+  const factLinks = cardLines ? (link: LinkMark) => cardLines.linkDetail(link, linksPack) : undefined;
   const cardSource = reading ? knowledgeSourceLine(reading.packKind, reading.packName, cardEntry?.data.source) : source;
 
   // Move on carries the footprints, the app's `travel` mark, as every approved frame draws it (⚑ 2, ruled 2026-11-18:
@@ -786,7 +791,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </div>
   );
   const watch = inTown ? (facts?.watch ?? null) : null;
-  const watchPart = watch && <PlaceWatchBox watch={watch} fightsAs={watchName?.key === watchKey ? watchName.name : ''} />;
+  const watchPart = watch && <PlaceWatchBox watch={watch} fightsAs={watchName?.key === watchKey ? watchName.name : ''} links={factLinks} />;
 
   // The card in LA1's order: the trail and the head, the book's text for the GM (until B17), the map at a place that
   // holds Locations, Knowledge and Rules, then (one column) the map and the Locations, Checks here, the pieces, Notes.
@@ -854,7 +859,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {blocked.sheet}
       {hoards.sheets}
       {person.sheets}
-      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={cardFacts ?? NO_FACTS} area={knowledgeArea} source={cardSource} sharing={sharing} onClose={() => setKnowledgeOpen(false)} />}
+      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={cardFacts ?? NO_FACTS} area={knowledgeArea} source={cardSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&

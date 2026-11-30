@@ -1289,11 +1289,14 @@ if (townSectionsFlag === '1') {
 // and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
 // band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
 // `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below); `&placePicture=1|fail` a picture on the first
-// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below).
+// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below). `&links=1` (pw-5, the
+// Link in text; frame 55-8 A): a fact and a watch lead that name entries, two the pack has and one it lacks.
 const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
 if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const query = new URLSearchParams(window.location.search);
   const bare = query.get('bare') === '1';
+  const links = query.get('links') === '1';
+  const named = 'Six [[statBlock:heron-warden|Heron Wardens]] under [[npc:captain-orla|Captain Orla]] walk the quays from dusk; at night a [[statBlock:bog-lurker|Bog lurker]] hunts the reeds past the last lamp.';
   const name = query.get('name') === 'long' ? 'Reedmouth-under-the-Heron-Wardens, Where the River Forgets Itself Among the Reeds' : bare ? 'Otter Holm' : 'Reedmouth';
   const town = bare
     ? { id: 'gm-town', name, type: 'site', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } }
@@ -1305,10 +1308,14 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
         settlement: {
           size: 'town',
           population: 1100,
-          watch: { text: 'Six Wardens with poles and nets.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' },
+          watch: {
+            text: 'Six Wardens with poles and nets.',
+            leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }, ...(links ? [{ lead: 'By night', text: named }] : [])],
+            statBlockId: 'heron-warden',
+          },
         },
         playerView: { text: 'Smoke over reed roofs; a bell at the water gate.', aspects: [{ lead: 'Water gate', text: 'New tar on the Wardens’ boats: they mean to sail.' }] },
-        facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }],
+        facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }, ...(links ? [{ lead: 'Watch', text: named }] : [])],
         gm: { text: 'Reedmouth stands where the river forgets itself among the reeds.', sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
         rules: [{ id: 'town-trouble', name: 'The watch, and trouble in town', button: { icon: 'trumpet-flag', words: 'The watch comes' }, text: 'A cry raised brings the watch.' }],
         tableIds: ['town-locals', 'town-encounters'],
@@ -1318,6 +1325,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     { id: 'entry-town-locals', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-locals', name: 'What the locals look like', data: { id: 'town-locals', name: 'What the locals look like', die: 'd6', rows: [{ min: 1, max: 6, result: 'Mud to the knee' }] } },
     { id: 'entry-town-encounters', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-encounters', name: 'Encounters in town, by day', data: { id: 'town-encounters', name: 'Encounters in town, by day', die: 'd6', rows: [{ min: 1, max: 6, result: 'A ferry casting off' }] } },
     { id: 'entry-heron-warden', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'heron-warden', name: 'Heron Warden', data: { id: 'heron-warden', name: 'Heron Warden' } },
+    ...(links ? [{ id: 'entry-bog-lurker', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'bog-lurker', name: 'Bog lurker', data: { id: 'bog-lurker', name: 'Bog lurker', description: 'A long shape under the reeds.' } }] : []),
   );
   // Places in town (piece F, TC2; TW1b, TW12, TW1d), only with `&townPlaces=N` (0 to 40): N places one level under the
   // town, keyed 1 to N, the third a pack's shop, the fifth closed, the sixth with a very long name, and the first with a

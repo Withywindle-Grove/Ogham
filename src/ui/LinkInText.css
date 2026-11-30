@@ -1,0 +1,25 @@
+/* The Link in text (pw-5; frame 55-8 A): the name flows with its line in the line's own type and height, underlined
+   in the accent (told by its underline, not its colour alone). The tap area is an invisible box centred on the words,
+   44 px tall and at least 44 px wide: an inline box's padding grows it above and below the words on each of its lines
+   without moving the line (as the quiet link inside a sentence, `.button-quiet--inline`), and an empty box over it
+   widens a short name to 44 px. It reaches over the lines above and below (Component patterns 5, the named exception
+   for links in running text). */
+.link-in-text {
+  position: relative;
+  padding: calc((var(--tap) - 1em) / 2) 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+.link-in-text::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--tap));
+  height: 100%;
+}

@@ -28,12 +28,29 @@ describe("a location's facts (readPlaceFacts)", () => {
     expect(facts.identity).toBe('A river town of reed-cutters, held by the Heron Wardens.');
     expect(facts.facts).toEqual([
       { lead: 'Inhabitants', text: '1,100 (a small town).' },
-      { lead: 'Rumours', text: 'Reedmere rumours, d20.' },
+      { lead: 'Rumours', text: 'Reedmere rumours, d20.', marked: '[[table:reed-rumours|Reedmere rumours]], d20.' },
     ]);
     expect(facts.sections.map((s) => s.heading)).toEqual(['The town', "The Wardens' grip"]);
     expect(facts.sections[1]!.text).toBe('They take a toll at the quay.\nAnd at the tolls.');
     expect(facts.sections[1]!.blocks).toBeNull();
     expect(facts.watch).toEqual({ text: 'Six Wardens with poles and nets.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry.' }], statBlockId: 'heron-warden' });
+  });
+
+  // Purpose (pw-5, Link in text): a fact's words and a watch's lead keep the pack's link marks beside their plain words,
+  // so the GM's place page can draw each named entry as a link; a line with no mark carries none.
+  it('keeps the marks of a fact and of a watch lead for their links', () => {
+    const facts = readPlaceFacts({
+      facts: [{ lead: 'Watch', text: 'Six [[statBlock:lantern-warden|Lantern Wardens]] under Captain Orla.' }, 'At night a [[statBlock:bog-lurker|Bog lurker]].'],
+      settlement: { watch: { leads: [{ lead: 'At night', text: 'a [[statBlock:bog-lurker|Bog lurker]] in the reeds.' }, { lead: 'By day', text: 'Nothing.' }] } },
+    });
+    expect(facts.facts).toEqual([
+      { lead: 'Watch', text: 'Six Lantern Wardens under Captain Orla.', marked: 'Six [[statBlock:lantern-warden|Lantern Wardens]] under Captain Orla.' },
+      { lead: '', text: 'At night a Bog lurker.', marked: 'At night a [[statBlock:bog-lurker|Bog lurker]].' },
+    ]);
+    expect(facts.watch?.leads).toEqual([
+      { lead: 'At night', text: 'a Bog lurker in the reeds.', marked: 'a [[statBlock:bog-lurker|Bog lurker]] in the reeds.' },
+      { lead: 'By day', text: 'Nothing.' },
+    ]);
   });
 
   // Purpose: the place's own tables come first in page order, then a table its GM text links to, each once.
