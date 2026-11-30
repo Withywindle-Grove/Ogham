@@ -66,9 +66,9 @@ export interface TownPlace {
 
 /**
  * A place in town as an ask names it (TC13 piece B, "At 3. The Reed Market."): its map number first, by the place
- * page's rule (`keyedName`, p2p-3), where it has one; its plain name where not. No place in town carries a map number
- * today (a service is `{ id, name, kind, rate?, note }`, 07 st-2, and public.scene_town reads none), so a shop reads by
- * its plain name until the data gives it one.
+ * page's rule (`keyedName`, p2p-3), where it has one; its plain name where not (tsn-3). A pack's place in town has the
+ * number its pack location gives it (public.scene_town's `map_number`, tsn-1); a setting's service (`{ id, name, kind,
+ * rate?, note }`, 07 st-2) and a place made by hand have none.
  */
 export function townPlaceName(place: { name: string; mapNumber?: string | null }): string {
   return keyedName(place.mapNumber, place.name);
