@@ -1,0 +1,103 @@
+/* The GM's stock as the book's table (piece J, TC10; page 19 TW8j, TW8k form (B), TW8, TW3; ap-13). */
+.stock-table__wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+/* "To decide today" (or "In stock today") with Reset at the right. */
+.stock-table__head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stock-table__head .book-subhead {
+  margin: 0;
+}
+
+/* Rows 52 px high: the toggle's 44 px targets with 8 px between rows' targets; the stripe takes the whole row. */
+.stock-table td {
+  block-size: calc(var(--tap) + var(--space-2));
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+.stock-table :is(th, td).stock-table__stocked {
+  text-align: end;
+}
+
+/* The toggle's target wins where a wrapped name's tap area meets it (TW8k: above in hit order). */
+.stock-table .stock-toggle {
+  position: relative;
+  z-index: 1;
+}
+
+.stock-table__name {
+  text-align: start;
+}
+
+/* The name's link in the book's brick (TW8's red in light), which holds its contrast on the dark band where the
+   accent does not. */
+.stock-table .stock-table__name {
+  color: var(--book-subhead);
+}
+
+.stock-table__failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block-start: var(--space-4);
+}
+
+/* Stacked (TW8k): the name on its own line, wrapping; under it Availability at the left, then the price, then the
+   toggle, the prices and toggles in their columns down the list. The name's line stands 12 px from the line under it. */
+@container (max-width: 34em) {
+  .stock-table tr {
+    row-gap: var(--space-3);
+    padding-block: var(--space-1);
+  }
+
+  .stock-table td {
+    block-size: auto;
+  }
+
+  .stock-table .stock-table__chance {
+    order: 1;
+  }
+
+  .stock-table .stock-table__price {
+    order: 2;
+  }
+
+  .stock-table .stock-table__stocked {
+    order: 3;
+  }
+}
+
+/* Larger text at 375 px (TW8k's third crop): Availability, where there is one, takes the line under the name; the price
+   and the toggle the next, right-justified. */
+@container (max-width: 19em) {
+  .stock-table tr {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .stock-table .stock-table__chance {
+    grid-column: 1 / -1;
+  }
+
+  .stock-table td.stock-table__chance:empty {
+    display: none;
+  }
+
+  .stock-table .stock-table__price {
+    grid-column: 2;
+  }
+
+  .stock-table .stock-table__stocked {
+    grid-column: 3;
+  }
+}

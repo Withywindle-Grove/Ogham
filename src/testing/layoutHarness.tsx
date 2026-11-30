@@ -1327,6 +1327,24 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   // a description; the second none; the sixth (the long name) a description and twenty parts. `&placePicture=1` gives the
   // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
   const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
+  // The Reed Market's stock (piece J, TC10; TW8, TW8j, TW8k), only with `&stock=3|60`: its own lines, as invented things
+  // of the setting. Three: a chance, a thing with no chance, the very long name at 999 crowns. Sixty: seven to decide
+  // (one flipped in, one out), fifty always to be had, three sold only in a city. Without it the market lists nothing.
+  const stockCount = query.get('stock') === '60' ? 60 : query.get('stock') === '3' ? 3 : 0;
+  function townStock() {
+    const LONG = 'A very long name for a thing the market sometimes has, when the barges are in from upriver';
+    const three = [
+      { id: 'stock-rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
+      { id: 'stock-lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'Uncommon' } },
+      { id: 'stock-long', name: LONG, value: { crown: 999 }, availability: { chance: '1-in-6' } },
+    ];
+    const decide = ['Eel traps', 'Lamp oil', 'Spyglass', 'Tarred twine'].map((name, i) => ({ id: `stock-decide-${i}`, name, value: { heron: i + 2 }, availability: i === 0 ? 'Waterside towns only.' : { chance: `${i}-in-6` } }));
+    const always = Array.from({ length: 50 }, (_, i) => ({ id: `stock-always-${i}`, name: `${['Bandages', 'Candles', 'Chalk', 'Dry rations'][i] ?? `Market thing ${i + 1}`}`, value: { bit: 2 }, availability: { chance: 'Always' } }));
+    const city = ['Carriage wheel', 'Plate harness', 'Warhorse'].map((name, i) => ({ id: `stock-city-${i}`, name, value: { crown: 6 + i }, availability: { where: ['City'] } }));
+    const things = stockCount === 60 ? [...three, ...decide, ...always, ...city] : stockCount === 3 ? three : [];
+    for (const t of things) world.tables.library_entries.push({ id: `entry-${t.id}`, pack_id: 'pack-river', kind: 'item', pack_entry_id: t.id, name: t.name, data: { ...t, category: 'gear' } });
+    return things.map((t) => ({ itemRef: `river:${t.id}` }));
+  }
   const leftovers = query.get('leftovers') === '1';
   const townPlaceNames = ['The Lantern Chapel', 'Wardens’ Hall', 'The Reed Market', 'The Eel and Lantern (inn)', 'Hob Tanner’s (bladesmith)', 'The House of the Drowned Bell and the Seven Lanterns of the Old Causeway, with its yard (almshouse)', 'The ferry stage', 'The graveyard'];
   const townPlaceLines = ['A squat stone chapel with a brass lantern over its door.', 'On stilts above the flood line.', 'Open stalls under a thatched roof, loud until noon.', 'Three storeys of tarred timber over the quay.', 'A forge that never seems to go out.', 'A very long name, and a long line under it that also wraps to a second line on this card.', 'Planks and a bell.', 'Above the flood line, just.'];
@@ -1347,7 +1365,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   if ((placesCount ?? 0) > 0) {
     world.tables.library_entries.push(
       { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a', playerView: { text: 'Low, damp, and lined with the town’s old reeves.' } } },
-      { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'The Reed Market', data: { name: 'The Reed Market', locationId: 'town-place-3' } },
+      { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'Market goods', data: { name: 'Market goods', locationId: 'town-place-3', stock: townStock() } },
     );
   }
   const townServices =
@@ -1382,6 +1400,12 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
       ...(leftovers ? { 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true }, 'lodging:a common lodging': { name: 'A common lodging', kind: 'lodging', shown: true, open: true } } : {}),
       ...(placesCount >= 5 ? { 'place:town-place-5': { name: townPlaceNames[4]!, kind: 'other', shown: false, open: false } } : {}),
     };
+  }
+  // The market's sixty things: Lamp oil flipped in today and Tarred twine out (TW8), as stock.set stores them.
+  if (stockCount === 60) {
+    for (const [item, answer] of [['stock-decide-1', 'in'], ['stock-decide-3', 'out']] as const) {
+      world.tables.shop_stock.push({ id: `stock-row-${item}`, campaign_id: campaign, service_id: 'place:town-place-3', item_id: item, day: 1, answer, undone: false, created_at: '2026-11-30T09:00:00Z', updated_at: '2026-11-30T09:00:00Z' });
+    }
   }
   // The first place's picture (piece G): its campaign place made from the pack, then the picture set on it, as the GM
   // would; `fail` leaves the file out of storage, so its link never comes.

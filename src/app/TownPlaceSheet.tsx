@@ -6,8 +6,8 @@
 // "Open today" as the switch (`town.openPlace`, at once, with Undo; the parent's) and "Inside" for a place one level in,
 // opening the same sheet with the way back to its parent. A setting's service or lodging opens the same sheet with what
 // it does and its note. ✕, Escape and a tap outside close it, and focus goes back to the row (the shared Dialog). The
-// eyes are piece I's; a shop's stock piece J's.
-import { useEffect, useRef, useState } from 'react';
+// eyes are piece I's. A shop's stock (piece J, `StockTable`) stands under the words, before Open today.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
@@ -38,6 +38,8 @@ export interface TownPlaceSheetProps {
   /** A lodging's inn, named in words ('' when none). */
   inn: string;
   onInside: (place: PackPlace) => void;
+  /** A shop's stock as the book's table (piece J), under the words; drawn for the town's own row only. */
+  stock?: ReactNode;
   onBack: () => void;
   onClose: () => void;
 }
@@ -88,7 +90,7 @@ function usePlaceWords(db: Db, campaignId: string, packId: string, entryId: stri
   return read?.at === at ? read.words : null;
 }
 
-export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, path, open, onOpenToday, inn, onInside, onBack, onClose }: TownPlaceSheetProps) {
+export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, path, open, onOpenToday, inn, onInside, stock, onBack, onClose }: TownPlaceSheetProps) {
   const here = path[path.length - 1]!;
   const [tries, setTries] = useState(0);
   const entryId = entryIdOf(here);
@@ -146,6 +148,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                 ))}
               </ul>
             )}
+            {here.kind === 'town' && stock}
             {here.kind === 'town' && (
               <div className="town-sheet__open">
                 <Switch label="Open today" on={open} onChange={onOpenToday} />

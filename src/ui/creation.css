@@ -2031,6 +2031,46 @@ body:has(.creation-step__bar--app) .top-row {
   background: var(--book-band);
 }
 
+/* Variant "stacked" (TW8k, ap-13; the stock table's): in a narrow box (measured in its own text size, so Larger text
+   stacks sooner) each row becomes a grid, the first cell on its own line and the others on the line under it; the
+   heads stack the same way; the band and the rule take the whole row. The caller's columns place the second line. */
+.book-table__box--stack {
+  container-type: inline-size;
+}
+
+@container (max-width: 34em) {
+  .book-table--stack,
+  .book-table--stack :is(caption, thead, tbody) {
+    display: block;
+  }
+
+  .book-table--stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    align-items: center;
+    border-bottom: var(--line-hair) solid var(--rule);
+  }
+
+  .book-table--stack thead tr {
+    border-bottom: var(--line-control) solid var(--ink);
+  }
+
+  .book-table--stack :is(th, td) {
+    border-bottom: 0;
+    background: none;
+  }
+
+  .book-table--stack tbody tr:nth-child(even),
+  .book-table--stack tbody tr:nth-child(even) td {
+    background: var(--book-band);
+  }
+
+  .book-table--stack :is(th, td):first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 /* A table a player rolls on and taps, in the book's style (cs-7, dec-10 D; picture creation/final 19-D2): the rows one
    block, ruled between and banded, whatever draws them (an option row, a pick row, a long table's cell, a counted row's
    wrapper); each row still a 44 px tap; the picked row the selected wash, the accent edge, bold and its tick. */

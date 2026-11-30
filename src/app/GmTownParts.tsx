@@ -28,6 +28,8 @@ import { ButtonRow, EyeToggle, ListRow, OpenCard, RowList, SkeletonRows, Stacked
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { stockShopOf } from '../modules/requests/stockTable.ts';
+import { StockTable } from './StockTable.tsx';
 import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
 import { whyNotUndone } from './undoWords.ts';
 import './GmTownParts.css';
@@ -110,6 +112,12 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   // The place is shown to the group once a piece of it (or its picture) is; the description is what shows it.
   const townShown = visit === null || visit.pieces.some((p) => p.shown) || visit.picture?.shown === true;
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
+
+  // A shop's stock in its sheet (piece J): a pack's shop or a setting's shop that sells.
+  const stockOf = (p: TownPlace) => {
+    const shop = stockShopOf(p, rules, packId);
+    return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
+  };
 
   const undoNewest = async (type: string) => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
@@ -281,6 +289,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
           onOpenToday={(open) => void setOpen(openedPlace, open)}
           inn={innOf(openedPlace)}
           onInside={(inner) => setOpened({ ...opened, inside: [...opened.inside, inner] })}
+          stock={stockOf(openedPlace)}
           onBack={() => setOpened({ ...opened, inside: opened.inside.slice(0, -1) })}
           onClose={() => setOpened(null)}
         />

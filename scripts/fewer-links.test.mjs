@@ -68,6 +68,9 @@ function allowed(path, label, opening) {
   // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
   // inside its sentence, opening its entry: going somewhere.
   if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";
+  // A thing's name in the GM's stock table (loop 5b piece J; page 19 TW8 and TW8j, approved ap-13: "the thing's name a
+  // link to its entry"), opening its entry: going somewhere.
+  if (path.endsWith('StockTable.tsx') && label === '{row.name}') return "a thing's name, opening its entry (TW8)";
   return null;
 }
 

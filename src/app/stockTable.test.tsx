@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+// The GM's stock as the book's table, in a shop's sheet (loop 5b piece J, TC10; spec docs/specs/town-rest.md "Piece J"
+// and seam 1, "the sheet (G, H, I, J)"; page 19 TW8j, TW8k form (B), TW8, TW3, approved ap-13). Invented shop and
+// things only, on the stand-in database. In plain words:
+//   * a short shop: the book's table with every thing, "In stock today", no find field; the heads Item, Price,
+//     Availability, Stocked?; a thing with no chance and one with availability in words show an empty cell and "?";
+//   * a flip writes today's answer (`stock.set`) at once with Undo; Reset writes one line with one Undo;
+//   * the table and the ask card show the same answer (one record); a player's `stock.set` is refused;
+//   * sixty things: a find field, "To decide today", the two folds; a find narrows; none; 999 of a coin; a failed read
+//     with Try again; a pack's shop lists its own lines, its price winning; a town of unknown size;
+//   * the thing's name opens its entry, with where it is sold.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { setStock } from '../modules/requests/shopStock.ts';
+import type { StockShop } from '../modules/requests/stockTable.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { StockTable } from './StockTable.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const registry = createAppRegistry();
+let world: FakeWorld;
+let gmId: string;
+let playerId: string;
+let campaign: string;
+const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
+const player = (): CurrentUser => ({ id: playerId, roles: { [campaign]: 'player' } }) as CurrentUser;
+
+const STALL: StockShop = { stockKey: 'stall', pack: null };
+const MARKET: StockShop = { stockKey: 'place:market', pack: { packId: 'pack-set', entryId: 'market' } };
+
+type Item = { id: string; name: string; value?: Record<string, number>; availability?: unknown; forSale?: boolean };
+const SHORT: Item[] = [
+  { id: 'rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
+  { id: 'lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'uncommon' } },
+  { id: 'eel-traps', name: 'Eel traps', value: { heron: 4 }, availability: 'waterside towns only' },
+  { id: 'bandages', name: 'Bandages', value: { bit: 2 }, availability: { chance: 'always' } },
+  { id: 'spyglass', name: 'A very long name for a thing the market sometimes has, when the barges are in from upriver', value: { crown: 999 }, availability: { chance: '1-in-6' } },
+  { id: 'wheel', name: 'Carriage wheel', value: { crown: 6 }, availability: { where: ['City'] } },
+];
+
+function seed(items: readonly Item[], shopLines?: readonly Record<string, unknown>[]) {
+  world.tables.packs.push({ id: 'pack-set', owner_user_id: gmId, campaign_id: null, name: 'Reed Rules', kind: 'setting', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.campaign_packs.push({ id: 'cp-set', campaign_id: campaign, pack_id: 'pack-set', pack_name: 'Reed Rules', option_choices: {}, priority: 1 });
+  for (const item of items) world.tables.library_entries.push({ id: `entry-${item.id}`, pack_id: 'pack-set', kind: 'item', pack_entry_id: item.id, name: item.name, data: { ...item } });
+  if (shopLines) world.tables.library_entries.push({ id: 'entry-market-goods', pack_id: 'pack-set', kind: 'shop', pack_entry_id: 'market-goods', name: 'Market goods', data: { name: 'Market goods', locationId: 'market', stock: shopLines } });
+}
+
+function show(shop: StockShop = STALL, townSize: string | null = 'small town') {
+  render(
+    <ToastHost>
+      <StockTable db={world.db} user={gm()} campaignId={campaign} shop={shop} townSize={townSize} />
+    </ToastHost>,
+  );
+}
+
+const rowOf = (name: string) => screen.getAllByRole('row').find((r) => within(r).queryAllByRole('cell')[0]?.textContent === name)!;
+const stateOf = (name: string) => within(rowOf(name)).getByRole('radiogroup').getAttribute('aria-label');
+const lines = (type: string) => world.tables.events.filter((e) => e.type === type && e.campaign_id === campaign);
+
+beforeEach(() => {
+  world = createFakeDb();
+  gmId = world.addPerson('priya@lantern.example', 'Priya');
+  playerId = world.addPerson('wren@lantern.example', 'Wren');
+  campaign = world.addCampaign('The Ash Barrows', gmId);
+  world.addMember(campaign, playerId, 'player');
+  world.signInAs(gmId);
+  forgetCampaignSetting();
+});
+afterEach(cleanup);
+
+describe("The GM's stock as the book's table (piece J, TC10)", () => {
+  // Purpose (TW3, tn-5, tn-6): a short shop's table carries every thing, its heads in order; Availability shows only a
+  // die's chance or "Always"; a thing with no chance and one with availability in words show an empty cell and "?";
+  // a thing not sold in a town this size is off; 999 of a coin and a very long name are drawn whole.
+  it('draws a short shop as one table, every thing in it', async () => {
+    seed(SHORT);
+    show();
+    const table = await screen.findByRole('table', { name: 'Things for sale' });
+    expect(screen.getByRole('heading', { name: 'In stock today' })).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Item', 'Price', 'Availability', 'Stocked?']);
+    expect(within(table).getAllByRole('row')).toHaveLength(SHORT.length + 1);
+    const cells = (name: string) => within(rowOf(name)).getAllByRole('cell').map((c) => c.textContent);
+    expect(cells('A coil of rope').slice(0, 3)).toEqual(['A coil of rope', '1 heron', '3-in-6']);
+    expect(cells('Brass lantern').slice(2, 3)).toEqual(['']);
+    expect(cells('Eel traps').slice(2, 3)).toEqual(['']);
+    expect(cells('Bandages').slice(2, 3)).toEqual(['Always']);
+    expect(cells(SHORT[4]!.name).slice(1, 3)).toEqual(['999 crown', '1-in-6']);
+    expect(stateOf('Brass lantern')).toBe('Brass lantern, stocked today: not decided');
+    expect(stateOf('Eel traps')).toBe('Eel traps, stocked today: not decided');
+    expect(within(rowOf('Bandages')).getByRole('radio', { name: 'In stock' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(rowOf('Carriage wheel')).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (seam 1): a flip writes today's answer at once with Undo; Undo puts the thing back on "?".
+  it('writes a flip for today, with Undo', async () => {
+    seed(SHORT);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
+    await screen.findByText('A coil of rope: in stock today');
+    expect(lines('stock.set')).toHaveLength(1);
+    expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.service_id, r.item_id, r.day, r.answer])).toEqual([['stall', 'rope', 1, 'in']]);
+    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
+  });
+
+  // Purpose (seam 1): Reset writes one line for every thing with a chance, and one Undo puts the answers back.
+  it('resets in one line, with one Undo', async () => {
+    seed(SHORT);
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today');
+    await user.click(screen.getByRole('button', { name: "Reset today's stock" }));
+    await screen.findByText('Stock reset: 2 things back on “?”');
+    // One log line: the reset's row changes are one request.
+    expect(new Set(lines('stock.reset').map((e) => e.request_id)).size).toBe(1);
+    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
+    expect(within(rowOf(SHORT[4]!.name)).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (seam 1): the table and the ask card show the same answer: what the ask card's flip writes (stock.set for the
+  // shop's key and the day) is the table's answer; a player's stock.set is refused.
+  it('reads the ask card’s record; a player can’t set it', async () => {
+    seed(SHORT);
+    // The ask card's flip, as RequestCard writes it: the shop's stock key, the thing's pack id, the campaign's day.
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'lantern', day: 1, answer: 'out' });
+    world.signInAs(playerId);
+    expect(await runCommand(registry, world.db, player(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'lantern', day: 1, answer: 'in' })).toMatchObject({ ok: false });
+    world.signInAs(gmId);
+    show();
+    await screen.findByRole('table');
+    expect(within(rowOf('Brass lantern')).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (TW8, form B): sixty things: a find field, "To decide today" over the things to decide, and the two folds
+  // with their counts; a find narrows to the matches, folds and all.
+  it('folds a long shop and finds in it', async () => {
+    const decide = Array.from({ length: 7 }, (_, i) => ({ id: `net-${i}`, name: `Net ${i + 1}`, value: { bit: 3 }, availability: { chance: '2-in-6' } }));
+    const always = Array.from({ length: 50 }, (_, i) => ({ id: `candle-${i}`, name: `Candle ${i + 1}`, value: { bit: 1 }, availability: { chance: 'always' } }));
+    const city = Array.from({ length: 3 }, (_, i) => ({ id: `cart-${i}`, name: `Cart ${i + 1}`, value: { crown: 6 }, availability: { where: ['City'] } }));
+    seed([...decide, ...always, ...city]);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table', { name: 'Things for sale' });
+    expect(screen.getByRole('heading', { name: 'To decide today' })).toBeTruthy();
+    expect(within(screen.getByRole('table', { name: 'Things for sale' })).getAllByRole('row')).toHaveLength(8);
+    expect(screen.getByText('Always to be had')).toBeTruthy();
+    // Four names, in the setting's order, then the ellipsis.
+    expect(screen.getByText(/^50 things, all on: Candle \d+, Candle \d+, Candle \d+, Candle \d+…$/)).toBeTruthy();
+    expect(screen.getByText('Not sold in a small town')).toBeTruthy();
+    expect(screen.getByText('3 things, all off: Cart 1, Cart 2, Cart 3')).toBeTruthy();
+    await user.type(screen.getByRole('searchbox', { name: 'Find something by name' }), 'cart');
+    expect(within(screen.getByRole('table', { name: 'Things for sale' })).getAllByRole('row')).toHaveLength(4);
+    expect(screen.queryByText('Always to be had')).toBeNull();
+  });
+
+  // Purpose: a shop with nothing for sale says so, and has no table and no Reset.
+  it('says so when the shop lists nothing', async () => {
+    seed([]);
+    show();
+    await screen.findByText('This shop lists nothing for sale.');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: "Reset today's stock" })).toBeNull();
+  });
+
+  // Purpose (seam 1): a failed read says so with Try again, and Try again reads the stock.
+  it('says a failed read, and reads again on Try again', async () => {
+    seed(SHORT);
+    const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
+    const failing: Record<string, unknown> = {};
+    Object.assign(failing, { select: () => failing, eq: () => failing, then: (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) });
+    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'shop_stock' ? failing : from(table))) as unknown as typeof world.db.from);
+    show();
+    await screen.findByText("Couldn't read this shop's stock. Check your connection and try again.");
+    spy.mockRestore();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('table', { name: 'Things for sale' });
+  });
+
+  // Purpose (sh-2): a pack's shop lists its own lines in its order, under its own name, its price and availability winning.
+  it('lists a pack’s shop’s own lines', async () => {
+    seed(SHORT, [{ itemRef: 'reed:bandages', price: { bit: 3 }, availability: { chance: '4-in-6' } }, { itemRef: 'rope' }]);
+    show(MARKET);
+    const table = await screen.findByRole('table', { name: 'Market goods' });
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(rowOf('Bandages')).getAllByRole('cell').map((c) => c.textContent).slice(0, 3)).toEqual(['Bandages', '3 bit', '4-in-6']);
+    expect(within(rowOf('A coil of rope')).getAllByRole('cell').map((c) => c.textContent).slice(0, 3)).toEqual(['A coil of rope', '1 heron', '3-in-6']);
+  });
+
+  // Purpose (tn-6): in a town of unknown size a thing sold by size shows an empty cell and rests on "?".
+  it('leaves a thing sold by size on "?" in a town of unknown size', async () => {
+    seed(SHORT);
+    show(STALL, null);
+    await screen.findByRole('table');
+    expect(within(rowOf('Carriage wheel')).getAllByRole('cell')[2]!.textContent).toBe('');
+    expect(stateOf('Carriage wheel')).toBe('Carriage wheel, stocked today: not decided');
+  });
+
+  // Purpose (story 64, TW8b): the thing's name opens its entry, where its rarity is said; ✕ closes it.
+  it('opens a thing’s entry from its name', async () => {
+    seed(SHORT);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Brass lantern' }));
+    const entry = await screen.findByRole('dialog');
+    expect(within(entry).getByText('Uncommon')).toBeTruthy();
+    expect(within(entry).getByText('12 heron')).toBeTruthy();
+  });
+});
