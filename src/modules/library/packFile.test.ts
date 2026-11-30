@@ -160,15 +160,26 @@ describe('reading a pack file', () => {
     ]);
   });
 
-  // Purpose: hiding one labelled field ("fields.<label>") isn't built yet (l5b-7), so the importer says so and says to
-  // hide the whole block; an unknown name beside it keeps the old words.
-  it('warns that hiding one field is not built yet, for "fields.<label>"', () => {
-    const read = readPackJson(pack({ items: [{ id: 'grumbling-blade', name: 'Grumbling blade', fields: { Curse: 'Hums' }, gmOnly: ['fields.Curse', 'Curse'] }] }));
+  // Purpose: an item hiding one of its labelled fields ("fields.<label>", G-70) is read as it says, with no warning, and
+  // keeps the dotted form for the database to split; a label its fields don't have hides nothing, so the importer
+  // says so (the 2026-11-02 ruling), and an unknown name beside it keeps the old words.
+  it('reads "fields.<label>" without a warning, and warns on a label the item does not have', () => {
+    const read = readPackJson(
+      pack({
+        items: [
+          { id: 'grumbling-blade', name: 'Grumbling blade', fields: { Curse: 'Hums', Where: 'In the bell tower' }, gmOnly: ['fields.Where', 'Curse'] },
+          { id: 'reed-hymnal', name: 'Reed hymnal', fields: { Author: 'Sister Fenna' }, gmOnly: ['fields.Where'] },
+          { id: 'bare-hymnal', name: 'Bare hymnal', gmOnly: ['fields.Where'] },
+        ],
+      }),
+    );
     if (!read.ok) throw new Error(read.message);
     expect(read.pack.warnings).toEqual([
-      'items: "Grumbling blade" hides "fields.Curse". Hiding one field isn\'t built yet: on a plain item nothing is hidden. Hide the whole block: "fields".',
       'items: "Grumbling blade" hides "Curse", which isn\'t one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".',
+      'items: "Reed hymnal" hides "fields.Where", but it has no field labelled "Where", so nothing is hidden. Name one of its own fields\' labels, like "fields.Author".',
+      'items: "Bare hymnal" hides "fields.Where", but it has no field labelled "Where", so nothing is hidden. Name one of its own fields\' labels.',
     ]);
+    expect(read.pack.entries.find((e) => e.packEntryId === 'grumbling-blade')?.data.gmOnly).toEqual(['fields.Where', 'Curse']);
   });
 
   it('mentions parts it doesn\'t know instead of dropping them silently', () => {
