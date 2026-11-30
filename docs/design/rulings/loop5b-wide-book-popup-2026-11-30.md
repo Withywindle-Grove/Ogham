@@ -1,15 +1,26 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (loop 5b, spec `docs/specs/town-rest.md`; Francis's iPad feedback of 2026-11-29 on creation's Patron step)
-absorbed-into: nothing yet. DRAFT: nothing in this file is ruled
-supersedes: nothing as a file. If ⚑1 A or B is ruled, it brings forward part (A) or all (B) of sweep row S-24 (fb7-7, `dec-player-popups-centred-2026-11-20.md`), which kept "beside its button" off the Player tab until the sweep
+absorbed-into: docs/09-decisions-log.md (2026-11-30, wbp-1 to wbp-3); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Components, "Entry, book format"); docs/specs/town-rest.md (piece N); docs/plans/app-sweep.md (S-24 narrowed); docs/design/mockups/index.md (the page, approved). Still to absorb, with piece N's build: 06's Code column
+supersedes: nothing as a file. Inside it: wbp-1 brings forward, for the book's entries only, part of sweep row S-24 (fb7-7, `dec-player-popups-centred-2026-11-20.md`), which kept "beside its button" off the Player tab until the sweep; and so replaces final drafts A7's "beside the button that opened it" for those entries
 ---
 
-# DRAFT · Loop 5b: the book's pop-ups wider on a tablet (2026-11-30)
+# Loop 5b: the book's pop-ups wider on a tablet (ruled 2026-11-30)
 
-**DRAFT, for a short sitting.** Prepared by the designer from the driver's brief; the driver runs the sitting with Francis, one ⚑ at a time. Nothing here is decided. Read on `main` at f8c5156. Every example is invented.
+A short sitting. The designer prepared this file as a draft from the driver's brief; **Francis ruled ⚑1 to ⚑3 on 2026-11-30 in the driver's chat**, after seeing the mockup page with its critique: "Yes" (the picks, A, A, A; relayed by the driver). ⚑4 was not put to a ruling: it stays on sweep row S-25 as it stands. The sections after "Ruled" are kept as the draft asked them. Read on `main` at f8c5156. Every example is invented.
 
-**Mockup:** `docs/design/mockups/creation/wide-book-popup.html` (frames WB1 to WB7, light and dark; its critique findings 1 to 7 are on the page). A proposal, not approved.
+## Ruled
+
+| # | Ruling | His words | Replaces |
+|---|---|---|---|
+| wbp-1 | ⚑1 A. **Every book entry opened as a pop-up (`EntryPanel` as a sheet) on every screen outside the Player tab** (creation's steps, the Magic tab and Prepare, the Pack tab's Add item, the full sheet on its own) follows the Player tab's rule. Every other pop-up keeps "beside its button" until sweep row S-24 | "Yes" | For those entries, "opens beside the button that opened it" (final drafts A7), which fb7-7 had kept off the Player tab until S-24 |
+| wbp-2 | ⚑2 A. **It fits its content, 440 px at least, 720 px at most** (`--popup-width-min`, `--popup-width-max`, as fb7-4), never wider than the screen less its margins. No new token | "Yes" | The fixed 440 px card for those entries |
+| wbp-3 | ⚑3 A. **It opens centred on the screen** on a tablet, either way up. The phone keeps the sheet from the foot | "Yes" | Its place beside its button |
+| — | ⚑4: not ruled here. A long entry's head and Pick staying in view stays on sweep row S-25 (fb7-8), unchanged | (the driver) | — |
+
+**The mockup page is approved, 2026-11-30**: frames WB2, WB3 A, WB5 and WB6 draw the ruled form; WB1 is today's, and WB3 B and C, WB4 and WB7 drew the options. Built as spec `town-rest.md`'s piece N.
+
+**Mockup:** `docs/design/mockups/creation/wide-book-popup.html` (frames WB1 to WB7, light and dark; its critique findings 1 to 7 are on the page). Approved 2026-11-30.
 
 ## His words
 
@@ -45,7 +56,7 @@ Read in the code on `main`; not measured in a browser except as drawn on the moc
 
 Not checked one by one in a browser: which of these a player meets on the iPad in loop 5b's play. The Patron step is the one he saw.
 
-## The ⚑ to rule
+## The ⚑, as they were asked
 
 ### ⚑1 Where it applies
 
@@ -115,15 +126,15 @@ If ⚑1 B: several tickets (S-24 whole), not in 5b. If ⚑1 C: the same size as 
 - Not checked: the committed layout checks that will change, and Larger text inside a 720 card (it reflows; not drawn).
 - The page draws the Patron step from his pictures, not from the built screen; the rows behind the scrim are a likeness.
 
-## Docs to update (once ruled)
+## Docs to update (done 2026-11-30, but the Code column, with the build)
 
 - `docs/09-decisions-log.md`: the line below.
 - `docs/06-screens-and-design.md`: Design tokens, "Pop-up widths" (the rule reaches the book's entries on every screen); Components, the "Entry, book format" row (centred and fitted on a tablet as a pop-up; Code column with the build).
 - `docs/plans/app-sweep.md`: S-24 narrowed (the book's entries done in loop 5b).
-- `docs/specs/town-rest.md`: a new piece for the ticket, with this page's approved frames (the designer, after the ruling).
+- `docs/specs/town-rest.md`: piece N, with this page's approved frames.
 - `docs/design/mockups/index.md`: the page's row, approved.
 - `docs/10-open-questions.md`: nothing (the ⚑ live here).
 
-## Draft 09 line
+## 09 line
 
-- 2026-11-30 — [ui] On a tablet every book entry opened as a pop-up (`EntryPanel`) on every screen outside the Player tab (creation, the Magic and Pack tabs, the full sheet) opens centred and fits its content, 440 to 720 px, as the Player tab's pop-ups do; the phone keeps its sheet from the foot; other pop-ups wait for sweep row S-24, and a long entry's head and Pick staying in view stays on S-25 — Francis: "These boxes should be wider. They are text heavy and there is plenty of screen real estate." — `design/rulings/loop5b-wide-book-popup-2026-11-30.md` *(draft, written as if the picks are ruled; to be rewritten to what he rules)*
+- 2026-11-30 — [ui] On a tablet every book entry opened as a pop-up (`EntryPanel`) on every screen outside the Player tab (creation's steps, the Magic tab and Prepare, the Pack tab's Add item, the full sheet on its own) opens centred and fits its content, 440 to 720 px, as the Player tab's pop-ups do (fb7-1, fb7-4); the phone keeps its sheet from the foot; other pop-ups wait for sweep row S-24, and a long entry's head and Pick staying in view stays on S-25; built as town-rest's piece N (wbp-1 to wbp-3) — Francis: "These boxes should be wider. They are text heavy and there is plenty of screen real estate."; "Yes" (relayed by the driver) — `design/rulings/loop5b-wide-book-popup-2026-11-30.md`
