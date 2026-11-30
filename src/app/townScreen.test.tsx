@@ -241,7 +241,7 @@ describe('the town screen (M5b step 6c)', () => {
     const line = await screen.findByRole('group', { name: 'Places you know' });
     expect(await within(line).findByText('The Tinker’s Stall')).toBeTruthy();
     expect(within(line).getByText('Shop, sells')).toBeTruthy();
-    expect(within(line).getByText('Shop, buys at 40% of the price', { exact: false }).textContent).toBe('Shop, buys at 40% of the price Closed today.');
+    expect(within(line).getByText('Shop, buys at 40% of the price').closest('.players-town__line')?.textContent).toBe('Shop, buys at 40% of the priceClosed today.');
     expect(within(line).queryByText('The Lantern Rest')).toBeNull();
     // No GM controls, nothing about the encounters.
     expect(screen.queryByRole('heading', { name: 'Encounters' })).toBeNull();

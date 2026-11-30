@@ -106,7 +106,7 @@ async function table({ townShown = true } = {}) {
     world.tables.town_piece_shows.push({ id: 'show-keeper', campaign_id: campaign, group_place_id: (await visit()).id, piece_id: id, group_number: 1, shown: true, shown_at: new Date().toISOString(), undone: false });
     return id;
   };
-  return { gm, sam, campaign, users, list, eye, person, visit, town, trip };
+  return { gm, sam, wren, campaign, users, list, eye, person, visit, town, trip };
 }
 
 function open(t: Awaited<ReturnType<typeof table>>) {
@@ -115,7 +115,7 @@ function open(t: Awaited<ReturnType<typeof table>>) {
   return render(
     <ToastHost>
       <CampaignLog db={world.db} user={t.users.sam} campaignId={t.campaign}>
-        <PartyGroups db={world.db} user={t.users.sam} campaign={campaign} />
+        <PartyGroups db={world.db} user={t.users.sam} campaign={campaign} actor={{ id: t.wren, name: 'Wren', skills: new Set(), items: new Set() }} />
       </CampaignLog>
     </ToastHost>,
   );
@@ -156,7 +156,8 @@ describe("the players' town: Places you know (K1)", () => {
   });
 
   // Purpose (54-5 A; trk-1): in a town with nothing in its list shown, the heading stands with "Your GM hasn't shown
-  // any places here yet."; the old town line and the town's buttons, which want shown places, stay away.
+  // any places here yet."; the readers that want shown places ignore the signal: no old town line, none of the town's
+  // buttons, though Wren is the player's actor.
   it('says the GM has shown no places yet, and the town line and buttons stay away', async () => {
     const t = await table();
     t.list({ 'place:hall': { name: 'Wardens’ Hall', shown: false } });
@@ -164,8 +165,37 @@ describe("the players' town: Places you know (K1)", () => {
     const list = await known();
     expect(await within(list).findByText('Your GM hasn’t shown any places here yet.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Ask for/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^In Reedmouth/ })).toBeNull();
+    for (const name of [/Ask for/, /Sell/, /Things to do/, /Where you stay/]) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(container.textContent).not.toContain('Wardens’ Hall');
+  });
+
+  // Purpose (K2 owns the tiles): once a shop is shown, the town's buttons as built stand under the town's card on the
+  // players' page, so nothing a player could do in town is lost before K2.
+  it("keeps the town's buttons under the card once a shop is shown", async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel', kind: 'shop' } });
+    const { container } = open(t);
+    const buttons = await screen.findByRole('region', { name: /^In Reedmouth/ });
+    expect(within(buttons).getByRole('button', { name: /Ask for/ })).toBeTruthy();
+    expect(container.querySelector('.players-page')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
+  });
+
+  // Purpose (54-5 C, story 89): while the list is read, still bars stand under the heading.
+  it('shows still bars while the list loads', async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
+    const real = world.db.rpc.bind(world.db);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
+      name === 'scene_town_pieces' ? held.then(() => real(name as never, args as never)) : real(name as never, args as never)) as never);
+    open(t);
+    const list = await known();
+    expect(within(list).getByRole('status', { name: 'Loading the places you know' })).toBeTruthy();
+    release();
+    expect(await within(list).findByText('1. The Lantern Chapel')).toBeTruthy();
   });
 
   // Purpose (trk-1, hard rule 5): before the town itself is shown, there is no "Places you know" at all.
@@ -255,6 +285,22 @@ describe("the players' town: a place's sheet (K1)", () => {
     await t.eye(CHAPEL, 'aspect', false);
     await t.eye(CHAPEL, 'description', false);
     expect(await within(sheet).findByText('Nothing of it is shown to you now.', {}, { timeout: 3000 })).toBeTruthy();
+  });
+
+  // Purpose (54-6 A): a place with only its picture shown opens on the picture, with no "nothing shown" line.
+  it('opens a picture-only place on its picture alone', async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
+    await t.eye(CHAPEL, 'description');
+    world.tables.place_pieces.push({ id: 'piece-chapel-picture', campaign_id: t.campaign, place_id: world.tables.place_pieces.find((p) => p.kind === 'description' && p.body === CHAPEL.playerView.text)!.place_id, kind: 'picture', body: '', lead: '', asset_id: 'asset-chapel', undone: false });
+    world.tables.town_piece_shows.push({ id: 'show-chapel-picture', campaign_id: t.campaign, group_place_id: (await t.visit()).id, piece_id: 'piece-chapel-picture', group_number: 1, shown: true, shown_at: new Date(Date.now() + 1000).toISOString(), undone: false });
+    await t.eye(CHAPEL, 'description', false);
+    open(t);
+    await userEvent.click(await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' }));
+    const sheet = await sheetOf('1. The Lantern Chapel');
+    await waitFor(() => expect(sheet.querySelector('.town-sheet__left')).toBeTruthy());
+    expect(within(sheet).queryByText('Nothing of it is shown to you now.')).toBeNull();
+    expect(within(sheet).queryByText('Opening…')).toBeNull();
   });
 
   // Purpose (54-6 D): a failed read of the sheet says "Couldn't open what you know of this place." with Try again,

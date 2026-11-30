@@ -133,14 +133,17 @@ export function PlacesYouKnow({
   );
 }
 
-/** A row's line: its first shown line (or a setting's kind), and "Closed today." in bold when closed. */
+/**
+ * A row's line: its first shown line (or a setting's kind), cut to one line as the Area card's rows are (ppf-4), and
+ * "Closed today." in bold after it, outside the cut, so it always shows. The sheet holds the whole words.
+ */
 function RowLine({ place }: { place: KnownTownPlace }) {
   if (!place.line && !place.closed) return null;
   return (
-    <>
-      {place.line}
-      {place.closed && <strong className="players-town__closed">{place.line ? ' Closed today.' : 'Closed today.'}</strong>}
-    </>
+    <span className="players-town__line">
+      {place.line && <span className="players-town__words">{place.line}</span>}
+      {place.closed && <strong className="players-town__closed">Closed today.</strong>}
+    </span>
   );
 }
 

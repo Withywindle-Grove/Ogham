@@ -18,8 +18,28 @@
   line-height: var(--line-body);
 }
 
+/* A place's name in bold, as 54-1 and 54-5 draw it (the book's rows are regular elsewhere), as the GM's list (TW1b). */
+.players-town .list-row__title {
+  font-weight: var(--weight-heading);
+}
+
+/* The row's line: its words cut to one line, as the Area card's rows (ppf-4); "Closed today." after them, never cut. */
+.players-town__line {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.players-town__words {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* "Closed today." on a row and under the sheet's heading (54-5 D; finding 1, 54-3c). */
 .players-town__closed {
+  flex: none;
   font-weight: var(--weight-heading);
 }
 
@@ -29,4 +49,9 @@
   font-size: var(--text-16);
   font-weight: var(--weight-heading);
   line-height: var(--line-body);
+}
+
+/* The row line cuts inside the row (as `.players-area .list-row__sub`), never widening it. */
+.players-town .list-row__sub {
+  contain: inline-size;
 }

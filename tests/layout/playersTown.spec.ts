@@ -55,7 +55,7 @@ for (const size of [
         await expect(card.getByRole('heading', { name: 'Reedmouth' })).toBeVisible();
         await expect(known.locator('.list-row__title')).toHaveCount(8);
         await expect(known.getByText('4 more places.', { exact: false })).toBeVisible();
-        await expect(known.getByText('A forge that never seems to go out. Closed today.')).toBeVisible();
+        await expect(known.locator('.players-town__line').filter({ hasText: 'A forge that never seems to go out.' }).getByText('Closed today.')).toBeVisible();
         await expect(known.getByRole('heading', { name: 'Places you know' })).toHaveText('Places you know');
         for (const t of await targetsOf(known)) expect(t.height, t.name).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
@@ -130,13 +130,19 @@ for (const size of [
         await sheetShot(page, `sheet-failed-${size.name}-${scheme}`);
       });
 
-      // Purpose (seam 4): a 72-character name numbered 999 wraps inside its row and the sheet's heading, never cut.
+      // Purpose (seam 4): a 72-character name numbered 999 wraps inside its row and the sheet's heading, never cut; a
+  // 300-character description is one line in the row and whole in the sheet.
       test('a long name numbered 999 wraps', async ({ page }) => {
         const known = await openTown(page, '&playersTown=2&name=long');
         const title = known.locator('.list-row__title').first();
         await expect(title).toHaveText(/^999\. The Chapel of the Seven Drowned Lanterns/);
         expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        // Its 300-character description is cut to one line in the row (ppf-4), whole in the sheet.
+        const line = known.locator('.players-town__words').first();
+        const lineBox = await line.evaluate((el) => ({ height: el.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(el).lineHeight) }));
+        expect(lineBox.height).toBeLessThanOrEqual(lineBox.lineHeight + 1);
         await known.getByRole('button', { name: /Open 999\./ }).click();
+        await expect(page.getByRole('dialog').getByText(/where the ferry families write the names of the drowned each year\./)).toBeVisible();
         const heading = page.getByRole('dialog').getByRole('heading', { name: /999\./ });
         expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         expect(await layoutProblems(page)).toEqual([]);

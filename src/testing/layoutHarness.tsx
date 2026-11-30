@@ -2199,7 +2199,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
 // The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-3 to 54-6), only with ?playersTown=N (0 to 12): Reedmouth,
 // a pack town marked Safe, its description shown, during an expedition, with N places in its list shown to the players
 // (the setting's stall among them from 2 on), each pack place's description shown on the visit. The fifth is closed; the
-// first also has its lantern shown. `&name=long` gives the first place a 72-character name numbered 999;
+// first also has its lantern shown. `&name=long` gives the first place a 72-character name numbered 999 and a 300-character description;
 // `&placePicture=1` shows the first place's picture (the layout spec serves the file); `&fail=list` fails the list's
 // read of the places' pieces, `&fail=sheet` every read while a sheet is open (the sheet opens and fails). Open with ?as=player.
 const playersTownFlag = new URLSearchParams(window.location.search).get('playersTown');
@@ -2236,7 +2236,10 @@ if (playersTownFlag !== null) {
     ['p-weir', '10', 'The Weir', 'Eel traps in a row across the river.'],
     ['p-customs', '11', 'The Customs Steps', 'Every bale is weighed twice here.'],
   ];
-  if (longName) places[0]![1] = '999';
+  if (longName) {
+    places[0]![1] = '999';
+    places[0]![3] = 'A squat stone chapel with a brass lantern over its door, lit at dusk by whoever is nearest, its walls green to the knee from the spring floods, its bell rope cut short above the font so that no child can ring it, and a slate by the door where the ferry families write the names of the drowned each year.';
+  }
   const list: Record<string, unknown> = {};
   for (const [index, [id, key, name, line]] of places.slice(0, count >= 2 ? count - 1 : count).entries()) {
     list[`place:${id}`] = { name, kind: id === 'p-market' ? 'shop' : 'other', shown: true, open: index !== 4 };
