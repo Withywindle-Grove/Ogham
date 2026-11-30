@@ -184,6 +184,66 @@ describe('reading a pack file', () => {
     ]);
   });
 
+  it("keeps a table row's treasure whole, its magic item's truth included, on a table that is the GM's (F7, #308)", () => {
+    // Purpose: an encounter row's treasure is read in the hoard's shape and kept as written, hidden part and all: a
+    // table is the GM's, so the database keeps every row of it from players.
+    const dagger = { text: 'A curved green dagger', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife of the lower fen.' } };
+    const read = readPackJson(pack({ tables: [{ id: 'fen-meetings', name: 'Fen meetings', die: 'd6', rows: [{ min: 1, max: 6, result: 'A Bog lurker', statBlockId: 'bog-lurker', treasure: [dagger, { text: 'Pins', qty: 4, valueOf: 'each', value: { bit: 3 } }] }] }] }));
+    if (!read.ok) throw new Error(read.message);
+    const rows = read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-meetings')?.data.rows as { treasure: unknown[] }[];
+    expect(rows[0]!.treasure[0]).toEqual(dagger);
+    expect(rows[0]!.treasure[1]).toMatchObject({ valueOf: 'each' });
+    expect(read.pack.warnings).toEqual([]);
+  });
+
+  it("names a treasure valueOf other than each or lot, in a table's rows and at a place (F8, #308)", () => {
+    // Purpose: valueOf says whether a worth is each one's or the lot's; any other word is named, and read as the lot.
+    const read = readPackJson(
+      pack({
+        tables: [{ id: 'fen-meetings', name: 'Fen meetings', die: 'd6', rows: [{ min: 1, max: 6, result: 'Eels', treasure: [{ text: 'Pins', value: { bit: 3 }, valueOf: 'per piece' }, { text: 'Hooks', valueOf: 'lot' }] }] }],
+        locations: [{ id: 'reed-stair', name: 'The Reed Stair', treasure: [{ text: 'Opals', qty: 2, value: { heron: 30 }, valueOf: 2 }] }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.warnings.filter((w) => w.includes('valueOf'))).toEqual([
+      'tables: "Fen meetings", row 1, treasure 1: valueOf "per piece" isn\'t "each" or "lot", so its worth is read as the lot\'s.',
+      'locations: "The Reed Stair", treasure 1: valueOf 2 isn\'t "each" or "lot", so its worth is read as the lot\'s.',
+    ]);
+  });
+
+  it("leaves a row's treasure truth and worth off a table opened to players, and says so (F7, hard rule 5, #308)", () => {
+    // Purpose: a table marked "gmOnly": false is read whole by players and the database splits only an entry's own
+    // fields, so a row's magic item's truth and its worth (the GM's, pg-1) are left out of it, and the note says so; the
+    // thing as found (its words, its count) stays.
+    const read = readPackJson(
+      pack({
+        tables: [
+          {
+            id: 'fen-finds',
+            name: 'Fen finds',
+            die: 'd4',
+            gmOnly: false,
+            rows: [
+              { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1, value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }] },
+              { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
+            ],
+          },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const table = read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-finds')!.data;
+    expect(table.gmOnly).toBe(false);
+    expect(table.rows).toEqual([
+      { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1 }] },
+      { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
+    ]);
+    expect(JSON.stringify(table)).not.toMatch(/Reedwife|heron/);
+    expect(read.pack.warnings).toEqual([
+      'tables: "Fen finds" is open to players ("gmOnly": false), so row 1, treasure 1\'s magic item and worth would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM\'s.',
+    ]);
+  });
+
   it("names a class skill's own die that the app can't read, and accepts one die or a percentage (F11)", () => {
     // Purpose: `skills.dice` holds one die ("d6") or "%" per skill; anything else is named, and read as the class's die.
     const read = readPackJson(

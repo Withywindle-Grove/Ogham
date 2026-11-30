@@ -191,6 +191,17 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+/**
+ * A treasure list's `valueOf` other than "each" or "lot" (F8, G-232), named; it is read as the lot. The pack's own field
+ * only: every object has a `valueOf` method.
+ */
+function valueOfNotes(at: string, treasure: unknown[]): string[] {
+  return treasure.flatMap((entry, t) => {
+    const said = isObject(entry) ? Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value : undefined;
+    return said === undefined || said === 'each' || said === 'lot' ? [] : [`${at}treasure ${t + 1}: valueOf ${JSON.stringify(said)} isn't "each" or "lot", so its worth is read as the lot's.`];
+  });
+}
+
 /** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
 function patchName(raw: Record<string, unknown>): string {
   const match = isObject(raw.match) ? raw.match : {};
@@ -286,6 +297,26 @@ export function readPackJson(fileText: string): ReadResult {
         } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
+      // Treasure (F7, F8; #308): a table row's `treasure` is the hoard's shape, kept as written; a table is the GM's, so the
+      // database keeps it whole from players. One opened to players ("gmOnly": false) is read whole by them, and the split
+      // takes an entry's own fields only, so each row's magic item's truth and worth (the GM's, pg-1) are left out
+      // (hard rule 5), as provenance is. `valueOf` other than "each" or "lot" is named; it reads as the lot.
+      if (kind === 'table' && Array.isArray(raw.rows)) {
+        const open = raw.gmOnly === false;
+        const rows = raw.rows.map((row, r) => {
+          if (!isObject(row) || !Array.isArray(row.treasure)) return row;
+          warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
+          if (!open) return row;
+          const treasure = row.treasure.map((entry, t) => {
+            if (!isObject(entry) || (entry.magicItem === undefined && entry.value === undefined)) return entry;
+            warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}, treasure ${t + 1}'s magic item and worth would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM's.`);
+            return Object.fromEntries(Object.entries(entry).filter(([field]) => field !== 'magicItem' && field !== 'value'));
+          });
+          return { ...row, treasure };
+        });
+        if (open) data = { ...data, rows };
+      }
+      if (kind === 'location' && Array.isArray(raw.treasure)) warnings.push(...valueOfNotes(`${key}: "${name}", `, raw.treasure));
       // An item's one-unit and plural names (ruled 2026-10-26) are words the app shows: text only.
       if (kind === 'item') {
         for (const field of ['unitName', 'pluralName'].filter((f) => raw[f] !== undefined && (typeof raw[f] !== 'string' || !String(raw[f]).trim()))) {
