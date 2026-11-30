@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creation: the book's pop-ups wider on a tablet (loop 5b; a proposal, not approved)</title>
+<style>
+/* One page, standalone. Every colour, size, space, corner and shadow is a token from docs/06 (src/ui/tokens.css as on
+   main f8c5156): spacing 4/8/12/16/24/32, type 14/16/20/24, the tap 44, corners 4 / 8 / 20, the pop-up's shadow and
+   scrim, --popup-width-min 440 and --popup-width-max 720. The only other numbers are the devices' own sizes (820 x
+   1180, 1180 x 820, 375 x 812) and where today's card sits, measured on Francis's two iPad pictures (29 Nov). The one
+   value no token holds is option C's 880 px (flag 2): drawn to be judged, not a token. */
+@font-face { font-family:"T Bitter"; src:url(../december/fonts/Bitter-wght.ttf); font-weight:100 900; font-style:normal; }
+@font-face { font-family:"T Alegreya Sans SC"; src:url(../december/fonts/AlegreyaSansSC-Bold.ttf); font-weight:400 900; }
+
+:root { --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+  --tap:44px; --radius:4px; --radius-card:8px; --radius-sheet:20px; --gutter:var(--space-4); --pad:var(--space-3);
+  --popup-width-min:440px; --popup-width-max:720px; --shadow-popup:0 8px 32px rgb(0 0 0 / 25%); }
+.light { --page:#fafaf7; --surface:#f2f1ec; --sheet:#ffffff; --popup:#ffffff; --ink:#191714; --muted:#5e574c;
+  --rule:#d6d3cc; --control:#8a8378; --accent:#6e2a1f; --on-accent:#ffffff; --warning:#7a4a00; --info:#2f5d7c;
+  --book-label:#b5482c; --book-subhead:#6f3221; --scrim:rgb(0 0 0 / 35%); }
+.dark { --page:#12100d; --surface:#1c1915; --sheet:#1e1a16; --popup:#28231d; --ink:#f1eadc; --muted:#b5aa96;
+  --rule:#3a342b; --control:#756b5a; --accent:#c9875a; --on-accent:#12100d; --warning:#f2d46b; --info:#8db4d0;
+  --book-label:#c9875a; --book-subhead:#dbb494; --scrim:rgb(0 0 0 / 55%); }
+
+body { margin:0; padding:var(--space-6) var(--space-5); background:#f2f1ec; color:#191714;
+  font-family:"T Bitter", Georgia, serif; font-size:16px; line-height:1.5; }
+.doc { max-width:960px; }
+.doc h1 { font-size:24px; line-height:1.2; margin:0 0 var(--space-3); }
+.doc h2 { font-size:20px; line-height:1.2; margin:var(--space-6) 0 var(--space-2); }
+.doc p, .doc li { margin:0 0 var(--space-2); }
+.doc .quiet { color:#5e574c; font-size:14px; }
+.doc table { border-collapse:collapse; margin:var(--space-2) 0 var(--space-4); font-size:14px; }
+.doc th, .doc td { border:1px solid #d6d3cc; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+.status { display:inline-block; border:1.5px solid #8a8378; border-radius:var(--radius); padding:0 var(--space-2); font-size:14px; }
+.frame { margin-top:var(--space-6); border-top:3px double #d6d3cc; padding-top:var(--space-4); }
+.frame > h2 { margin-top:0; }
+.pairs { margin-top:var(--space-3); }
+.pair { display:flex; flex-wrap:wrap; gap:var(--space-5); align-items:flex-start; margin-bottom:var(--space-4); }
+.side { padding:var(--space-3); border-radius:var(--radius-card); background:var(--page); color:var(--ink); }
+.side > .tag { font-size:14px; color:var(--muted); margin:0 0 var(--space-2); }
+.cap { font-size:14px; color:var(--muted); margin:var(--space-1) 0 0; max-width:600px; }
+.cap b { color:var(--ink); }
+.zoom { zoom:.5; }
+
+/* ---- a device ---- */
+.dev { position:relative; overflow:hidden; width:var(--w); height:var(--h); background:var(--page); color:var(--ink);
+  border:1.5px solid var(--control); border-radius:var(--radius-sheet); font-family:"T Bitter", Georgia, serif; }
+.P { --w:820px; --h:1180px; } .L { --w:1180px; --h:820px; } .F { --w:375px; --h:812px; }
+
+/* the Patron step behind (creation in the book's type; Francis's picture) */
+.bar { display:flex; align-items:center; gap:var(--space-2); height:56px; padding:0 var(--gutter); border-bottom:1px solid var(--rule); }
+.bar .t { flex:1; text-align:center; font-weight:700; font-size:24px; }
+.bar .i { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:24px; }
+.body { padding:var(--space-4) var(--gutter); }
+.body .step { font-size:14px; color:var(--muted); margin:0 0 var(--space-1); }
+.body .line { margin:0 0 var(--space-4); }
+.prow { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); margin-bottom:var(--space-2);
+  background:var(--sheet); border:1px solid var(--rule); border-radius:var(--radius-card); }
+.prow .w { flex:1; min-width:0; }
+.prow .n { font-weight:700; font-size:20px; line-height:1.2; display:flex; align-items:center; gap:var(--space-2); }
+.prow .n .ii { color:var(--info); font-weight:400; font-size:20px; }
+.prow .b { color:var(--muted); }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); min-width:var(--tap);
+  padding:var(--space-2) var(--space-3); border:1.5px solid var(--control); border-radius:var(--radius); background:var(--sheet);
+  color:var(--ink); font-family:"T Bitter", Georgia, serif; font-weight:700; font-size:16px; line-height:1.2; box-sizing:border-box; flex:none; }
+.btn.accent { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.btn.x { border:none; background:none; font-size:24px; font-weight:400; padding:0; }
+
+/* the scrim and the pop-up (Dialog.css as on main: .dialog, .dialog--centred, the sheet on a phone) */
+.scrim { position:absolute; inset:0; background:var(--scrim); }
+.dev.centre .scrim { display:flex; align-items:center; justify-content:center; padding:var(--gutter); box-sizing:border-box; }
+.dev.centre.top .scrim { align-items:flex-start; }
+.card { display:flex; flex-direction:column; gap:var(--space-2); box-sizing:border-box; padding:var(--pad);
+  background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); overflow-y:auto; }
+.dev.anchor .card { position:absolute; }
+.dev.centre .card { inline-size:fit-content; min-inline-size:min(var(--popup-width-min), 100%);
+  max-inline-size:min(var(--popup-width-max), 100%); max-height:calc(var(--h) - 2 * var(--gutter)); }
+.dev.centre .card.always { inline-size:min(var(--popup-width-max), 100%); }
+.dev.centre .card.w880 { max-inline-size:min(880px, 100%); }
+.dev.phone .scrim { display:flex; align-items:flex-end; }
+.dev.phone .card { width:100%; max-height:90%; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom:calc(var(--pad) + 34px); }
+
+/* the book's entry inside it (creation.css as on main: the book heading, tagline, labelled lines) */
+.head { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-2);
+  margin:calc(0px - var(--space-2)) calc(0px - var(--space-2)) var(--space-1) 0; }
+.ehead { flex:1; min-width:0; margin:0; padding-top:var(--space-2); font-weight:900; font-size:24px; line-height:1.2;
+  letter-spacing:.02em; text-transform:uppercase; color:var(--book-label); overflow-wrap:anywhere; }
+.tagl { margin:0; font-family:"T Alegreya Sans SC", sans-serif; font-weight:700; font-size:16px; letter-spacing:.06em; color:var(--muted); }
+.card p { margin:0; }
+.lb { color:var(--book-label); margin-right:var(--space-1); }
+.sub { padding-left:var(--space-4); }
+.warn { color:var(--warning); font-weight:700; }
+.src { font-size:14px; color:var(--muted); }
+.foot { display:flex; justify-content:flex-end; padding-top:var(--space-2); }
+.scrollhint { position:sticky; top:0; align-self:flex-end; margin:calc(0px - var(--space-2)) calc(0px - var(--space-2)) 0 0; height:0; }
+
+/* the real-size card, alone */
+.solo { width:var(--popup-width-max); }
+.solo .card { width:100%; max-width:100%; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>The book's pop-ups wider on a tablet <span class="status">A proposal, not approved</span></h1>
+  <p class="quiet">Loop 5b, drawn 2026-11-30 for a short sitting. Draft ruling: <code>docs/design/rulings/loop5b-wide-book-popup-2026-11-30.md</code>. Every name and word in the drawings is invented.</p>
+  <p><b>His words:</b> "These boxes should be wider. They are text heavy and there is plenty of screen real estate." (two iPad pictures of creation's Patron step, a patron's entry open)</p>
+  <p><b>Why it is narrow:</b> on the Player tab every pop-up is already centred and fits its content between 440 and 720 px (fb7-1 to fb7-4, page 31). Every other screen kept the older rule until the app sweep (fb7-7, sweep row S-24): a pop-up opens <i>beside the button that opened it</i>, 440 px wide. Creation's entries (a patron, a method, a trait, a spell, a language, a kit) are that kind of pop-up, and so are the Magic tab's and Pack tab's entries and the full sheet's.</p>
+  <p><b>The proposal drawn (the picks):</b> ⚑1 A, ⚑2 A, ⚑3 A. Every book entry (<code>EntryPanel</code> as a pop-up) outside the Player tab does what the Player tab's pop-ups do: centred on a tablet, as wide as its words need, 440 to 720 px. The phone does not change.</p>
+  <table>
+    <tr><th>Frame</th><th>What it shows</th><th>⚑</th></tr>
+    <tr><td>WB1</td><td>Today, as Francis saw it: portrait and landscape</td><td></td></tr>
+    <tr><td>WB2</td><td>Proposed: centred, 720 px, portrait and landscape</td><td>1 A · 2 A · 3 A</td></tr>
+    <tr><td>WB3</td><td>The width three ways, landscape: fit (long and short), always 720 (short), 880</td><td>2</td></tr>
+    <tr><td>WB4</td><td>The place: beside its button at 720; centred but at the top</td><td>3</td></tr>
+    <tr><td>WB5</td><td>A phone, 375 px: unchanged</td><td></td></tr>
+    <tr><td>WB6</td><td>Overflow: a long entry taller than the screen, scrolled to the middle and to its end</td><td></td></tr>
+    <tr><td>WB7</td><td>The proposed card at real size, to judge the line length</td><td>2</td></tr>
+  </table>
+
+  <h2>Critique (impeccable critique, the condensed port; read by eye, no detector or script ran)</h2>
+  <p class="quiet">Heuristics, 0 to 4: status 3 · his language 4 · control and freedom 3 · consistency 4 · error prevention 3 · recognition 4 · efficiency 3 · minimalism 3 · error recovery 3 · help 3. <b>33 of 40.</b> Mode: Read (an entry to read, then one act, Pick). Personas walked: a first-timer choosing a patron on an iPad sideways; a returning player on a phone; a keyboard user.</p>
+  <ol>
+    <li><b>Works:</b> the same rule as the Player tab, so a pop-up looks and sits the same on every screen he plays from (consistency). Nothing new to build: the centred, fitted card is already in the app.</li>
+    <li><b>Priority:</b> at 720 px a line of the description holds about 90 characters (measured: 696 px of words), against the 65-character reading measure the app keeps for running text (<code>--reading-width</code>, 667 px in this face), the same as on the Player tab (fb7-3 took it knowingly). Fine for reference rows; heavier for the long description paragraph. If it tires him on the iPad, the gentler fix is a cap on the description paragraph alone (a ragged right edge; not drawn); ⚑2's C goes the other way. Judge it on WB7, at real size. <i>typeset</i></li>
+    <li><b>Priority:</b> landscape at 720 still leaves 460 px of dimmed page. His words, "plenty of screen real estate", may mean he wants more than 720. WB3's C (880) draws it: about 115 characters a line, which reads worse. Ask him, don't assume. <i>layout</i></li>
+    <li><b>Priority:</b> on a long entry Pick (the one accent) is at the very end, out of view until he scrolls (WB2 landscape, WB6). Wider helps: in portrait the whole Lantern Warden entry now fits with Pick in view; sideways it still scrolls. Keeping the head and foot in view is sweep row S-25 (fb7-8), not this. <i>harden</i></li>
+    <li><b>Minor:</b> the short entry (a closed patron, WB3 A short) stays at 440 and the long one goes to 720: two widths on one screen. That is the Player tab's ruled behaviour (fb7-4), kept for consistency. <i>layout</i></li>
+    <li><b>Minor:</b> option B of ⚑3 (beside its button at 720, WB4) leaves the card hugging the left edge sideways with the right third dimmed, and its place still changes with the button tapped (the Player tab's complaint, fb7-1); upright at 820 px a 720 card has nowhere to go but the middle anyway. Centred reads calmer. <i>layout</i></li>
+    <li><b>Question:</b> the Patron step's ⓘ and the row's words open the same entry; centred means the tapped row is under the scrim wherever it was. No loss of place: closing returns focus to the row (as built).</li>
+  </ol>
+  <p class="quiet"><b>Self-review.</b> Checked by eye on this page: both modes; 820, 1180 and 375 px; a long name (WB6), a short entry (WB3), overflow and scrolling (WB6); one accent (Pick) per pop-up; the ✕ at 44 px; no disabled button; no colour alone (the labels are coloured and also lead their line). Contrast of the parts that change, measured from the tokens: ink on the pop-up 17.89:1 light, 13.01:1 dark; muted 7.13:1, 6.79:1; the label 5.35:1 (brick), 5.26:1 (copper); the ▲ line 7.48:1, 10.68:1; the dark Pick's words on copper 6.42:1. Not drawn: loading and a failed read (an entry is read from the packs on the device; unchanged by the width), offline (unchanged), Larger text (the card's widths are px tokens; the words reflow inside), the on-screen keyboard (no field in an entry).</p>
+</div>
+
+<!-- ======== content templates (filled by the script below) ======== -->
+<template id="patron-screen">
+  <div class="bar"><span class="i">←</span><span class="t">Patron</span><span class="i">⋯</span></div>
+  <div class="body">
+    <p class="step">Step 5 of 9</p>
+    <p class="line">A Lantern priest follows a patron. Pick one, or decide later.</p>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Lantern Warden</div><div class="b">Lamps, roads and safe return. Any outlook.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Reed Mother</div><div class="b">Rivers, rushes and the drowned. Gentle or wild followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>Old Mossback</div><div class="b">Slow things, stones and patience. Any outlook.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>Saint Tallow</div><div class="b">Candles, wax and the long night's work. Gentle followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Bell-ringer</div><div class="b">Bells, warnings and waking. Stern or gentle followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Hollow Hare</div><div class="b">Hunger, flight and the lean months. Wild followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Grey Ferryman</div><div class="b">Crossings, tolls and the far bank. Any outlook.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>Mother Thistle</div><div class="b">Hedges, thorns and kept promises. Stern followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Ninefold Owl</div><div class="b">Night sight, riddles and the hour before dawn. Any outlook.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Weeping Stone</div><div class="b">Grief, graves and old debts. Stern followers.</div></div><span class="btn">Pick</span></div>
+    <div class="prow"><div class="w"><div class="n"><span class="ii">ⓘ</span>The Thrush at the Gate</div><div class="b">Song, welcome and the first of spring. Gentle followers.</div></div><span class="btn">Pick</span></div>
+</template>
+
+<template id="warden">
+  <div class="head"><h3 class="ehead">The Lantern Warden</h3><span class="btn x" aria-label="Close">✕</span></div>
+  <p class="tagl">Keeper of Lamps and Long Roads</p>
+  <p>Lamps, roads and safe return.</p>
+  <p>The Lantern Warden walks ahead of every traveller who sets out after dark, and waits at the last bend for those who come home late. Her followers keep the roadside lamps lit and mark the safe fords for anyone who asks.</p>
+  <p><span class="lb">Depiction</span>A tall woman in a weathered travelling cloak, a hooded lantern held low at her side.</p>
+  <p><span class="lb">Who follows</span>Lantern priests, wayfinders and ferry-keepers, of any outlook.</p>
+  <p><span class="lb">Symbol</span>An open lantern with a single flame.</p>
+  <p><span class="lb">Garb</span></p>
+  <p class="sub"><span class="lb">At the start</span>A grey travelling cloak and a tin lantern (given free).</p>
+  <p class="sub"><span class="lb">From the first rank</span>A cloak lined with lamp-black wool and a brass hand-lamp (given free).</p>
+  <p class="sub"><span class="lb">From the third rank</span>A long coat stitched with small mirrors and a lantern on a tall staff (given free).</p>
+  <p><span class="lb">Vows</span>Never leave a lamp to gutter on a road. Guide any lost traveller to the next shelter. Take no fee for showing the way.</p>
+  <p><span class="lb">Prayer</span>Followers of the Warden pray at dusk, with a lamp lit before them.</p>
+  <p><span class="lb">Gifts</span></p>
+  <p class="sub"><span class="lb">Rank 1</span>Steady Flame in place of Ember Ward</p>
+  <p class="sub"><span class="lb">Rank 2</span>Pathfinder's Glow in place of Mist Step</p>
+  <p class="sub"><span class="lb">Rank 3</span>Beacon in place of Thornwall</p>
+  <p class="sub"><span class="lb">Rank 4</span>The Long Road Home in place of Stone Sleep</p>
+  <p><span class="lb">Marks</span></p>
+  <p class="sub"><span class="lb">From the first rank</span>A faint smell of lamp oil follows you, and candle flames lean toward you.</p>
+  <p class="sub"><span class="lb">From the third rank</span>Your shadow falls toward the nearest road, whatever the light.</p>
+  <p class="src">From your setting's rules: Wayfarers' notes, p. 12.</p>
+  <div class="foot"><span class="btn accent">Pick</span></div>
+</template>
+
+<template id="stone">
+  <div class="head"><h3 class="ehead">The Weeping Stone</h3><span class="btn x" aria-label="Close">✕</span></div>
+  <p class="tagl">Keeper of Old Debts</p>
+  <p class="warn">▲ Not open to Lantern priests</p>
+  <p>Its followers keep a stern outlook; a Lantern priest's is gentle.</p>
+</template>
+
+<template id="ferryman">
+  <div class="head"><h3 class="ehead">The Grey Ferryman of the Nine Quiet Bells and the Far Bank</h3><span class="btn x" aria-label="Close">✕</span></div>
+  <p class="tagl">Taker of Tolls, Keeper of Crossings</p>
+  <p>Crossings, tolls and the far bank.</p>
+  <p>The Ferryman poles a flat grey boat across every river that has no bridge. He asks a toll of everyone, rich or poor, and he has never been known to refuse a fare that was honestly offered, however small. His followers keep the old fords, ring the bells at the crossings in fog, and see that the drowned are named.</p>
+  <p>It is said that each of his nine bells marks a crossing he will make once more before the end, and that the ninth has never rung.</p>
+  <p><span class="lb">Depiction</span>A bent figure in a hooded grey coat, a long pole in one hand and a small bell at his belt.</p>
+  <p><span class="lb">Who follows</span>Lantern priests, ferry-keepers, bell-wardens and anyone who has crossed a river at night, of any outlook.</p>
+  <p><span class="lb">Symbol</span>A small iron bell with a cracked lip.</p>
+  <p><span class="lb">Garb</span></p>
+  <p class="sub"><span class="lb">At the start</span>A grey coat with deep pockets for tolls (given free).</p>
+  <p class="sub"><span class="lb">From the first rank</span>A hand-bell on a cord and a ferryman's hook (given free).</p>
+  <p class="sub"><span class="lb">From the third rank</span>A cloak sewn with nine small bells that never ring together (given free).</p>
+  <p><span class="lb">Vows</span>Never refuse an honest toll. Never cross water without paying. Ring the bell in fog, whoever hears it.</p>
+  <p><span class="lb">Prayer</span>Followers pray at running water, with a coin held under its surface.</p>
+  <p><span class="lb">Gifts</span></p>
+  <p class="sub"><span class="lb">Rank 1</span>Fog Bell in place of Ember Ward</p>
+  <p class="sub"><span class="lb">Rank 2</span>Water Walk in place of Mist Step</p>
+  <p class="sub"><span class="lb">Rank 3</span>The Toll Taken in place of Thornwall</p>
+  <p class="sub"><span class="lb">Rank 4</span>Ferry of Shadows in place of Stone Sleep</p>
+  <p class="sub"><span class="lb">Rank 5</span>The Ninth Bell in place of Long Winter</p>
+  <p class="sub"><span class="lb">Rank 6</span>Far Bank in place of Grey Gate</p>
+  <p class="sub"><span class="lb">Rank 7</span>Name the Drowned in place of Deep Calling</p>
+  <p><span class="lb">Marks</span></p>
+  <p class="sub"><span class="lb">From the first rank</span>Your coins are always cold, and river water parts a little around your feet.</p>
+  <p class="sub"><span class="lb">From the third rank</span>A bell rings faintly when you lie, heard by you alone.</p>
+  <p class="sub"><span class="lb">From the fifth rank</span>Boats drift toward you, empty, on any still water.</p>
+  <p class="src">From your setting's rules: Wayfarers' notes, p. 31.</p>
+  <div class="foot"><span class="btn accent">Pick</span></div>
+</template>
+
+<!-- ======== frames ======== -->
+<section class="frame doc" style="max-width:none">
+  <h2>WB1 · Today, as Francis saw it</h2>
+  <p class="cap">The entry opens beside the ⓘ that opened it, 440 px (<code>--popup-width-min</code>), its height capped from where it opened to the screen's foot. Portrait 820 x 1180 and landscape 1180 x 820, drawn at half size. Pick is far below; most of the screen is dimmed page.</p>
+  <div class="pairs" data-t="wb1"></div>
+</section>
+<template id="wb1">
+    <div class="item"><div class="zoom"><div class="dev P anchor" data-screen><div class="scrim"><div class="card" data-entry="warden" style="left:79px; top:79px; width:440px; max-height:1085px"></div></div></div></div><p class="cap">Portrait: card 440, left edge at the ⓘ.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L anchor" data-screen><div class="scrim"><div class="card" data-entry="warden" style="left:41px; top:79px; width:440px; max-height:725px"></div></div></div></div><p class="cap">Landscape: card 440; 700 px of the screen dimmed beside it.</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB2 · Proposed (⚑1 A, ⚑2 A, ⚑3 A)</h2>
+  <p class="cap">Centred, and as wide as its words need between 440 and 720 px: a text-heavy entry comes to 720. The same rule and the same card as the Player tab (<code>.dialog--centred</code>). <b>Portrait:</b> the whole entry fits, Pick in view. <b>Landscape:</b> it still scrolls a little inside the card (finding 4).</p>
+  <div class="pairs" data-t="wb2"></div>
+</section>
+<template id="wb2">
+    <div class="item"><div class="zoom"><div class="dev P centre" data-screen><div class="scrim"><div class="card" data-entry="warden"></div></div></div></div><p class="cap">Portrait: 720, centred.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="warden"></div></div></div></div><p class="cap">Landscape: 720, centred.</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB3 · ⚑2 The width, landscape</h2>
+  <p class="cap"><b>A (pick):</b> fit to content, 440 to 720, as the Player tab: a long entry is 720, a short one (a closed patron) stays narrow. <b>B:</b> always 720: the short one is a wide, mostly empty card (fb7-4 turned this down on the Player tab). <b>C:</b> a new, wider size for the book's entries, drawn at 880: about 115 characters a line (findings 2, 3).</p>
+  <div class="pairs" data-t="wb3"></div>
+</section>
+<template id="wb3">
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="warden"></div></div></div></div><p class="cap">A, a long entry: 720 (B draws the same).</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="stone"></div></div></div></div><p class="cap">A, a short entry: fits its words.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card always" data-entry="stone"></div></div></div></div><p class="cap">B, a short entry: always 720.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card w880" data-entry="warden"></div></div></div></div><p class="cap">C, a long entry at 880 (no such token today).</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB4 · ⚑3 The place, landscape</h2>
+  <p class="cap"><b>A (pick):</b> centred, as WB2 and WB3 draw it. <b>B:</b> beside its button, as today, but up to 720 wide: the card hugs the left, the right third dimmed, and its place still moves with the button (finding 6). <b>C:</b> centred across, held to the top of the screen, so a short entry and a long one start at the same height: the Player tab centres both ways, so C would differ from it.</p>
+  <div class="pairs" data-t="wb4"></div>
+</section>
+<template id="wb4">
+    <div class="item"><div class="zoom"><div class="dev L anchor" data-screen><div class="scrim"><div class="card" data-entry="warden" style="left:41px; top:79px; width:720px; max-height:725px"></div></div></div></div><p class="cap">B: beside the ⓘ, 720.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre top" data-screen><div class="scrim"><div class="card" data-entry="stone"></div></div></div></div><p class="cap">C: a short entry, held to the top.</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB5 · A phone, 375 px: unchanged</h2>
+  <p class="cap">Under 700 px the entry stays the sheet from the foot, the full width, 90% of the screen at most, its words scrolling inside. Nothing here changes with any pick.</p>
+  <div class="pairs" data-t="wb5"></div>
+</section>
+<template id="wb5">
+    <div class="item"><div class="zoom"><div class="dev F phone" data-screen><div class="scrim"><div class="card" data-entry="warden"></div></div></div></div><p class="cap">A long entry.</p></div>
+    <div class="item"><div class="zoom"><div class="dev F phone" data-screen><div class="scrim"><div class="card" data-entry="stone"></div></div></div></div><p class="cap">A short one.</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB6 · Overflow: a long entry, landscape, proposed</h2>
+  <p class="cap">A long name that wraps under the ✕, seven gifts and three marks: taller than the screen, so its words scroll inside the card, which stops 16 px from the screen's edges. Scrolled to the middle the name and ✕ have gone up with the words (today's behaviour; a tap outside or Escape still closes; S-25 would keep them in view). Scrolled to the end: Pick.</p>
+  <div class="pairs" data-t="wb6"></div>
+</section>
+<template id="wb6">
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="ferryman"></div></div></div></div><p class="cap">Opened.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="ferryman" data-scroll="mid"></div></div></div></div><p class="cap">Scrolled to the middle.</p></div>
+    <div class="item"><div class="zoom"><div class="dev L centre" data-screen><div class="scrim"><div class="card" data-entry="ferryman" data-scroll="end"></div></div></div></div><p class="cap">Scrolled to its end: Pick.</p></div>
+</template>
+
+<section class="frame doc" style="max-width:none">
+  <h2>WB7 · The proposed card at real size</h2>
+  <p class="cap">720 px, as on the iPad, to judge the line's length (finding 2). The page behind is left out.</p>
+  <div class="pairs" data-t="wb7"></div>
+</section>
+<template id="wb7">
+  <div class="item solo"><div class="card" data-entry="warden"></div></div>
+</template>
+
+<script>
+// Each drawing is made twice, light then dark, side by side (the dark one wraps under on a narrow screen).
+document.querySelectorAll('.pairs[data-t]').forEach((host) => {
+  const items = document.getElementById(host.dataset.t).content.children;
+  Array.from(items).forEach((item) => {
+    const pair = document.createElement('div');
+    pair.className = 'pair';
+    for (const mode of ['light', 'dark']) {
+      const side = document.createElement('div');
+      side.className = `side ${mode}`;
+      side.innerHTML = `<p class="tag">${mode === 'light' ? 'Light' : 'Dark'}</p>`;
+      side.append(item.cloneNode(true));
+      pair.append(side);
+    }
+    host.append(pair);
+  });
+});
+document.querySelectorAll('[data-screen]').forEach((dev) => {
+  dev.prepend(document.getElementById('patron-screen').content.cloneNode(true));
+});
+document.querySelectorAll('[data-entry]').forEach((card) => {
+  card.append(document.getElementById(card.dataset.entry).content.cloneNode(true));
+});
+const scrollAll = () => document.querySelectorAll('[data-scroll]').forEach((card) => {
+  const room = card.scrollHeight - card.clientHeight;
+  card.scrollTop = card.dataset.scroll === 'end' ? room : Math.round(room / 2);
+});
+document.fonts.ready.then(scrollAll);
+window.addEventListener('load', scrollAll);
+</script>
+</body>
+</html>
