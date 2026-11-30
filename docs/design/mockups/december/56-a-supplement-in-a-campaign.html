@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 56, a supplement in a campaign (loop 7, sitting A; not yet approved)</title>
+<style>
+  /* Tokens from docs/06 (Design tokens) only: colours, the 4…64 spacing steps, the 14…30 type steps, 4 px and 20 px corners. */
+  .light { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --pop:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --wash:#F3E7E3; --edge:#6E2A1F; --warn:#7A4A00; --info:#2F5D7C; }
+  .dark  { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --pop:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --wash:#3A2A20; --edge:#C9875A; --warn:#F2D46B; --info:#8DB4D0; }
+  :root { --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px; }
+  body { margin:0; padding:var(--space-5); background:#888; font-family:"Atkinson Hyperlegible", Arial, sans-serif; font-size:16px; line-height:1.5; color:#111; }
+  h1 { font-family:"EB Garamond", Georgia, serif; font-size:24px; margin:var(--space-6) 0 var(--space-2); }
+  .note { max-width:1180px; background:#fff; padding:var(--space-3) var(--space-4); border-radius:4px; }
+  .cap { max-width:1180px; background:#fff; padding:var(--space-2) var(--space-3); border-radius:4px; margin:var(--space-5) 0 var(--space-2); font-size:14px; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:14px; color:#fff; }
+  table.sc { border-collapse:collapse; background:#fff; max-width:1180px; font-size:14px; }
+  table.sc td, table.sc th { border:1px solid #bbb; padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:1.5px solid #7A4A00; color:#7A4A00; border-radius:4px; padding:0 var(--space-1); font-weight:700; }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:20px; outline:1px solid #555; }
+  .tab { width:1180px; height:820px; }
+  .ph { width:375px; height:760px; }
+  .cut820 { width:760px; height:820px; }
+  .bar { display:grid; grid-template-columns:120px minmax(0,1fr) 120px; align-items:center; min-height:56px; padding:0 var(--space-4); border-bottom:1px solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:"EB Garamond", Georgia, serif; font-size:20px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:44px; display:flex; align-items:center; }
+  .body { padding:var(--space-4) var(--space-5); }
+  .ph .body { padding:var(--space-3) var(--space-4); }
+  .col { max-width:760px; margin:0 auto; }
+  .counter { font-size:14px; color:var(--muted); margin:0; }
+  .h2 { font-family:"EB Garamond", Georgia, serif; font-size:24px; font-weight:600; line-height:1.2; margin:0 0 var(--space-1); }
+  .guide { margin:0 0 var(--space-4); }
+  .small { font-size:14px; color:var(--muted); }
+  /* fold lines (GroupToggle) at two levels, and the source group's head */
+  .fold { display:grid; grid-template-columns:24px minmax(0,1fr); gap:var(--space-2); align-items:center; min-height:48px; border-bottom:1px dotted var(--rule); cursor:pointer; }
+  .fold b { font-family:"EB Garamond", Georgia, serif; font-size:20px; font-variant:small-caps; font-weight:600; }
+  .fold .c { font-size:14px; color:var(--muted); }
+  .fold.l2 { margin-left:var(--space-5); min-height:44px; }
+  .fold.l2 b { font-size:16px; font-variant:normal; font-family:"Atkinson Hyperlegible", Arial, sans-serif; font-weight:700; }
+  .src { border-top:3px double var(--rule); margin-top:var(--space-3); padding-top:var(--space-2); }
+  .src .name { font-family:"EB Garamond", Georgia, serif; font-size:20px; font-weight:600; font-variant:small-caps; }
+  .ind { margin-left:var(--space-5); }
+  .ind2 { margin-left:calc(var(--space-5) * 2); }
+  /* a rule row (RuleRow) */
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; min-height:56px; padding:var(--space-2) 0; border-bottom:1px dotted var(--rule); }
+  .row .n { font-weight:700; overflow-wrap:anywhere; }
+  .row .m { font-size:14px; color:var(--muted); overflow-wrap:anywhere; }
+  .row .right { display:flex; align-items:center; gap:var(--space-1); }
+  .seg { display:inline-flex; }
+  .seg span { min-height:44px; min-width:56px; padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:1.5px solid var(--control); background:var(--sheet); font-weight:700; font-size:16px; box-sizing:border-box; white-space:nowrap; }
+  .seg span + span { margin-left:-1.5px; }
+  .seg span:first-child { border-radius:4px 0 0 4px; } .seg span:last-child { border-radius:0 4px 4px 0; }
+  .seg span.on { background:var(--wash); border:2px solid var(--edge); position:relative; z-index:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:44px; min-width:44px; padding:0 var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); color:var(--ink); font-weight:700; font-size:16px; box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .quiet { color:var(--accent); text-decoration:underline; min-height:44px; display:inline-flex; align-items:center; padding:0 var(--space-1); }
+  .i44 { width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:700; }
+  .i44 i { font-style:normal; border:1.5px solid var(--info); border-radius:50%; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; font-size:14px; }
+  .chev { color:var(--muted); }
+  .warnl { display:flex; gap:var(--space-2); align-items:flex-start; color:var(--warn); font-weight:700; font-size:16px; margin-top:var(--space-1); }
+  .warnl svg { flex:none; margin-top:2px; }
+  .card { background:var(--sheet); border:1px solid var(--rule); border-radius:4px; padding:var(--space-3); }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-5); border-top:1px solid var(--rule); background:var(--surface); }
+  .ph .foot { padding:var(--space-2) var(--space-4); }
+  .foot, .goes { z-index:3; }
+  .ph .bar { grid-template-columns:44px minmax(0,1fr) 44px; padding:0 var(--space-2); }
+  .scrolled { font-size:14px; color:var(--muted); margin:0 0 var(--space-1); }
+  .goes { position:absolute; left:0; right:0; bottom:68px; text-align:center; font-size:14px; color:var(--muted); background:linear-gradient(transparent, var(--page) 60%); padding-top:var(--space-6); }
+  .veil { position:absolute; inset:0; background:rgba(0,0,0,.35); }
+  .pop { position:absolute; left:50%; transform:translateX(-50%); top:var(--space-6); background:var(--pop); border:1px solid var(--control); border-radius:4px; padding:var(--space-4); box-sizing:border-box; }
+  .sheetup { position:absolute; left:0; right:0; bottom:0; background:var(--pop); border-radius:20px 20px 0 0; border-top:1px solid var(--control); padding:var(--space-3) var(--space-4) var(--space-4); max-height:88%; overflow:hidden; }
+  .hd { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:start; gap:var(--space-2); }
+  .hd .h2 { overflow-wrap:anywhere; }
+  .x { width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .chk { display:grid; grid-template-columns:28px minmax(0,1fr) 44px; gap:var(--space-2); align-items:center; min-height:48px; border-bottom:1px dotted var(--rule); }
+  .box { width:24px; height:24px; border:2px solid var(--control); border-radius:4px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; font-weight:700; }
+  .chk.on { background:var(--wash); box-shadow:inset 3px 0 0 var(--edge); }
+  .chk.on .box { border-color:var(--edge); }
+  .chk .n { overflow-wrap:anywhere; }
+  .chk .n small { display:block; font-size:14px; color:var(--muted); }
+  .two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 var(--space-5); }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:var(--space-4); width:440px; max-width:calc(100% - 32px); background:var(--ink); color:var(--page); border-radius:20px; padding:var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; }
+  .toast .u { font-weight:700; text-decoration:underline; min-height:44px; display:flex; align-items:center; }
+  .pc { display:grid; grid-template-columns:48px minmax(0,1fr) 20px; gap:var(--space-3); align-items:center; padding:var(--space-3); border:1px solid var(--rule); border-radius:4px; background:var(--sheet); margin-bottom:var(--space-2); }
+  .av { width:48px; height:48px; border-radius:50%; background:var(--surface); border:1.5px solid var(--control); display:flex; align-items:center; justify-content:center; font-family:"EB Garamond", Georgia, serif; font-size:20px; font-weight:600; }
+  .pc .n { font-family:"EB Garamond", Georgia, serif; font-size:20px; font-weight:600; }
+  .lst { margin:0 0 var(--space-3); padding:0; list-style:none; }
+  .lst li { padding:var(--space-2) 0; border-bottom:1px dotted var(--rule); overflow-wrap:anywhere; }
+  .lst li b { display:block; }
+  .kv { display:flex; justify-content:space-between; gap:var(--space-2); min-height:44px; align-items:center; border-bottom:1px dotted var(--rule); }
+  .grey { filter:grayscale(1); }
+  .tag { font-size:14px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names and numbers only. "Fen Rules, Advanced" stands for the setting (classic-advanced), "The Reed Zine" for the
+// supplement (zine-compendium). Kindreds, classes, modules and characters are made up for this page.
+const W = (s) => s;
+const warnSvg = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 17.5v.5" stroke="currentColor" stroke-width="2"/></svg>`;
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const fold = (open, name, count, lvl = 1) => `<div class="fold${lvl === 2 ? ' l2' : ''}" role="button" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span><span><b>${name}</b>${count ? `<span class="c">, ${count}</span>` : ''}</span></div>`;
+const seg = (opts, on) => `<span class="seg" role="group">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}" role="button" aria-pressed="${i === on}">${i === on ? '✓ ' : ''}${o}</span>`).join('')}</span>`;
+const rule = (name, meta, ctl, extra = '') => `<div class="row"><div><div class="n">${name}</div><div class="m">${meta}</div>${extra}</div><div class="right">${ctl}</div></div>`;
+const offOn = (on) => seg(['Off', 'On'], on ? 1 : 0);
+const pickRow = (name, n, of, meta, extra = '') => `<div class="row" role="button"><div><div class="n">${name}</div><div class="m">${meta}</div>${extra}</div><div class="right"><span class="btn">${n} of ${of} allowed ›</span></div></div>`;
+const warn = (w) => `<div class="warnl">${warnSvg}<span>${w}</span></div>`;
+const bar = (left, title, right = '') => `<div class="bar"><span>${left}</span><span class="t">${title}</span><span style="text-align:right">${right}</span></div>`;
+const SET = 'Fen Rules, Advanced';
+const ZINE = 'The Reed Zine, issues 1 to 7';
+const MOD1 = 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate';
+
+// ---- 56-1: set-up step 3, the supplement's group (tablet) ----
+const setupBody = (ph) => `${ph ? `
+  <p class="counter">Step 3 of 5</p><p class="h2">Optional rules</p>
+  <p class="guide">Pick the rules your table plays. The Reed Zine's start off.</p>
+  ${fold(false, 'App', '9 settings, none changed')}
+  <div class="src">${fold(false, SET, '23 rules, none changed')}</div>
+  ${fold(false, 'Encumbrance', 'Slots (' + SET + ')')}` : `<p class="scrolled">Step 3 of 5, Optional rules, scrolled down: App, ${SET} and the Encumbrance card are above, folded (as 56-6).</p>`}
+  <div class="src">
+    <div class="fold" role="button" aria-expanded="true"><span class="chev">▾</span><span><b>${ZINE}</b><span class="c">, 64 parts, none on</span><br><span class="small">Written for ${SET}</span></span></div>
+    <div class="ind">
+      ${fold(true, 'Optional rules', '31 rules, none on')}
+      ${fold(true, 'Characters', ph ? '4 rules, none on' : '4 rules, none on (Start at level 0 below the lists, not drawn)', 2)}
+      <div class="ind">
+        ${pickRow('New classes', 0, 5, 'Reed Zine 1 · p. 4 · until the campaign starts')}
+        ${pickRow('New kindreds', 0, 12, 'Reed Zine 1 to 3 · until the campaign starts')}
+        ${pickRow('Kin-classes', 0, 16, 'Reed Zine 2 · p. 20 · until the campaign starts')}
+        ${ph ? rule('Start at level 0' + info('Start at level 0'), 'Reed Zine 5 · p. 30 · until the campaign starts', offOn(false)) : ''}
+      </div>
+      ${fold(true, 'Magic', '3 rules, none on', 2)}
+      <div class="ind">
+        ${rule('Spell casting' + info('Spell casting'), 'Pick one · Reed Zine 6 · p. 14 · any time', seg(ph ? ['Setting', 'Tiring', 'Wild'] : ["Setting's way", 'Tiring', 'Wild'], 0))}
+        ${rule('Cantrips' + info('Cantrips'), 'Reed Zine 5 · p. 8 · any time', offOn(false))}
+      </div>
+      ${fold(false, 'Fights, equipment and treasure', '15 rules, none on', 2)}
+      ${fold(false, 'GM toolkit', '30 parts, none allowed')}
+      ${fold(false, 'Adventures', '6 modules, none allowed')}
+    </div>
+  </div>`;
+const f1 = (m) => `<div class="dev tab ${m}">${bar('<span class="back">‹ Back</span>', 'New campaign')}<div class="body"><div class="col">${setupBody(false)}</div></div><div class="goes">The step goes on below.</div><div class="foot"><span class="btn">Back</span><span class="btn pri">Next: Players</span></div></div>`;
+
+// ---- 56-2: the pick list (pick many), tablet pop-up and phone sheet ----
+const KIN = [
+  ['Ash-born warden of the burnt marches and the cinder roads beyond them', 'Kin-class · Reed Zine 2', 1],
+  ['Bog lurker-kin', 'Kin-class · Reed Zine 2', 0], ['Lantern Warden', 'Kin-class · Reed Zine 3', 1], ['Mire-dancer', 'Kin-class · Reed Zine 3', 0],
+  ['Reed-witch', 'Kin-class · Reed Zine 3', 0], ['Stone-sleeper', 'Kin-class · Reed Zine 4', 1], ['Toad-speaker', 'Kin-class · Reed Zine 4', 0],
+  ['Gloam runner', 'Kin-class · Reed Zine 4', 0], ['Hollow knight', 'Kin-class · Reed Zine 5', 0], ['Moth-caller', 'Kin-class · Reed Zine 5', 0],
+  ['Fen-singer', 'Kin-class · Reed Zine 5', 0], ['Barrow-keeper', 'Kin-class · Reed Zine 6', 0], ['Ember-wright', 'Kin-class · Reed Zine 6', 0],
+  ['Wick-thief', 'Kin-class · Reed Zine 6', 0], ['Heron-sworn', 'Kin-class · Reed Zine 7', 0], ['Silt-oracle', 'Kin-class · Reed Zine 7', 0],
+];
+const chk = ([n, s, on]) => `<div class="chk${on ? ' on' : ''}" role="checkbox" aria-checked="${!!on}"><span class="box">${on ? '✓' : ''}</span><span class="n">${n}<small>${s}</small></span>${info(n)}</div>`;
+const pickHead = `<div class="hd"><div><p class="h2">Kin-classes</p><p class="small" style="margin:0">3 of 16 allowed · creation offers only these</p></div><span class="x" role="button" aria-label="Close">✕</span></div>
+  <div style="display:flex;gap:var(--space-2);margin:var(--space-2) 0"><span class="btn">Allow all 16</span><span class="btn">Allow none</span></div>`;
+const f2t = (m) => `<div class="dev cut820 ${m}"><div class="veil"></div><div class="pop" style="width:720px">${pickHead}<div class="two">${KIN.map(chk).join('')}</div></div></div>`;
+const f2p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${pickHead}${KIN.slice(0, 9).map(chk).join('')}<p class="small" style="text-align:center">7 more below</p></div></div>`;
+
+// ---- 56-3: the Rules tab in play, a module on with its own rules; a kindred switched off that two characters use ----
+const f3 = (m) => `<div class="dev tab ${m}">${bar('<span class="back">‹ Campaign</span>', 'Rules for this campaign')}<div class="body"><div class="col">
+  <div class="src">
+    <p class="scrolled">Scrolled down to The Reed Zine, 64 parts, 9 on (the head as 56-1's).</p>
+    <div class="ind">
+      ${fold(true, 'Optional rules', '31 rules, 3 on')}
+      ${fold(true, 'Characters', '4 rules, 2 on (Magic, folded, below)', 2)}
+      <div class="ind">
+        ${pickRow('New kindreds', 2, 12, 'Reed Zine 1 to 3 · any time', warn('Ash-kin is off. Wren and Pell use it.'))}
+      </div>
+      ${fold(true, 'GM toolkit', '30 parts, 2 allowed')}
+      <div class="ind">
+        ${rule('Marsh creatures', '8 creatures · Reed Zine 2', offOn(true))}
+        ${fold(false, 'And 29 more', '1 allowed', 2)}
+      </div>
+      ${fold(true, 'Adventures', '6 modules, 1 allowed')}
+      <div class="ind">
+        ${rule(MOD1, '1 area · 17 places · 9 creatures · 2 tables · Reed Zine 3', offOn(true))}
+        <div class="ind">
+          <p class="small" style="margin:var(--space-2) 0 0">Its own rules, on with it</p>
+          ${rule('Rising water' + info('Rising water'), 'From the module · any time', offOn(true))}
+          ${rule('Lamp oil runs short' + info('Lamp oil runs short'), 'From the module · any time', offOn(true))}
+        </div>
+        ${rule('Up the Slow River', '1 hex map · 1 dungeon · Reed Zine 6', offOn(false))}
+      </div>
+    </div>
+  </div></div></div>
+  <div class="toast" role="status"><span>Ash-kin is off. Wren and Pell use it.</span><span class="u" role="button">Undo</span></div></div>`;
+
+// ---- 56-4: the GM's flag on a character ----
+const pc = (i, n, line, w) => `<div class="pc" role="button"><span class="av">${i}</span><span><span class="n">${n}</span><br><span class="small">${line}</span>${w ? warn(w) : ''}</span><span class="chev">›</span></div>`;
+const charList = `<p class="h2">Characters</p>
+  ${pc('W', 'Wren Ashgrove-Underhill of the Cinder Roads', 'Ash-kin Lantern Warden 3 · Sam', 'Uses Ash-kin, off in this campaign')}
+  ${pc('P', 'Pell', 'Ash-kin Thief 1 · Ada', 'Uses Ash-kin, off in this campaign')}
+  ${pc('B', 'Brannoch', 'Human Fighter 999 · Jo', '')}`;
+const flagPop = `<div class="hd"><p class="h2">Ash-kin is off in this campaign</p><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p>You switched it off on 2 December, in The Reed Zine's New kindreds. Wren keeps it: her sheet is unchanged, and her player sees nothing new.</p>
+  <p class="small">Also uses it: Pell.</p>
+  <div style="display:flex;justify-content:flex-end;margin-top:var(--space-3)"><span class="btn">Turn Ash-kin back on</span></div>`;
+const f4t = (m) => `<div class="dev tab ${m}">${bar('<span class="back">‹ Campaign</span>', 'Characters')}<div class="body"><div class="col">${charList}</div></div><div class="veil"></div><div class="pop" style="width:440px;top:220px">${flagPop}</div></div>`;
+const f4p = (m) => `<div class="dev ph ${m}">${bar('<span class="back">‹</span>', 'Characters')}<div class="body">${charList}</div></div>`;
+
+// ---- 56-5: the Update preview names the characters a removed or renamed id touches (F4, I3) ----
+const upd = (ph) => `<div class="hd"><div><p class="h2">Update The Reed Zine</p><p class="small" style="margin:0">0.7.2 → 0.8.0 · used in 3 campaigns</p></div><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p style="margin:var(--space-3) 0 var(--space-1)"><b>Characters it touches (2)</b></p>
+  <ul class="lst">
+    <li><b>Wren Ashgrove-Underhill of the Cinder Roads</b>Her kindred Ash-kin is now Ash-born: the same thing renamed, carried over.<br><span class="tag">The Marsh Road</span></li>
+    <li><b>Pell</b>His spell Mud step is gone from the pack. It stays on his sheet by name, “Off”.<br><span class="tag">Winter at Reedholm</span></li>
+  </ul>
+  <div class="kv" role="button"><span>Renamed</span><span>3 ›</span></div>
+  <div class="kv" role="button"><span>Removed</span><span>1 ›</span></div>
+  <div class="kv" role="button"><span>Added</span><span>214 ›</span></div>
+  <div class="kv" role="button"><span>Changed</span><span>999 ›</span></div>
+  <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-4)"><span class="btn">Try it in one campaign first</span><span class="btn pri">Update everywhere</span></div>`;
+const f5t = (m) => `<div class="dev cut820 ${m}"><div class="veil"></div><div class="pop" style="width:560px">${upd(false)}</div></div>`;
+const f5p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${upd(true)}</div></div>`;
+
+// ---- 56-6: the phone at 375, the set-up step ----
+const f6 = (m) => `<div class="dev ph ${m}">${bar('<span class="back">‹</span>', 'New campaign')}<div class="body">${setupBody(true)}</div><div class="goes">The step goes on below.</div><div class="foot"><span class="btn">Back</span><span class="btn pri">Next</span></div></div>`;
+
+const pair = (fn, labelL = 'Light', labelD = 'Dark') => `<div class="pair"><div><p>${labelL}</p>${fn('light')}</div><div><p>${labelD}</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+
+document.getElementById('out').innerHTML = `
+<h1>Page 56: a supplement in a campaign (loop 7, sitting A)</h1>
+<p class="note"><b>Not yet approved.</b> Drawn 2026-11-30 for sitting A of loop 7 (intent <code>docs/intents/2026-11-30-supplement-packs.md</code>; draft rulings <code>docs/design/rulings/loop7-supplement-packs-2026-11-30.md</code>). Built on the Optional rules list as built (06 Components; <code>RuleSourceGroup</code>, <code>RuleRow</code>, <code>GroupToggle</code>, <code>RuleKeyCard</code>). It draws the leans of ⚑ 1 to ⚑ 7 and ⚑ 8's F4/I3 row; the options not leaned are not drawn. Ruled already: switches in both places (sp-2), off when attached (sp-3), a module all on (sp-4), the GM's flag (sp-5). Every name is invented.</p>
+
+<h1>56-1. Set-up step 3: the supplement's group</h1>
+${frame('56-1', '<span class="flag">⚑ 1</span> <span class="flag">⚑ 2</span> <span class="flag">⚑ 3</span> <span class="flag">⚑ 4</span> <span class="flag">⚑ 5</span> Tablet held sideways, 1180 × 820. The supplement is one source group, open, “Written for” under its name (⚑ 2). Drawn scrolled down to the supplement (the step’s top is 56-6). Three folds by kind (⚑ 1): Optional rules open, its two-level groups (⚑ 3) Characters and Magic open, Fights and Equipment folded; GM toolkit and Adventures folded. Everything off (sp-3). Three pick lists as one row each (⚑ 4), “0 of N allowed ›”. Spell casting is a pick-one: the setting’s way first, selected. The setting’s rival Encumbrance is today’s rule card, folded (tf-1, rc-fold). One accent button: Next.', pair(f1))}
+
+<h1>56-2. A pick list: 16 entries</h1>
+${frame('56-2', '<span class="flag">⚑ 4</span> The choices’ pop-up in a <b>pick many</b> variant: a check per entry, its ⓘ the entry’s blurb, two columns on a tablet (720 px, the Wide pop-up) and one on a phone (the sheet from the foot, scrolling). “Allow all 16” and “Allow none” at its head, each one change with Undo. 3 of 16 checked; the first name wraps.', pair(f2t, 'Light, tablet (cut)', 'Dark, tablet (cut)') + '<div style="height:16px"></div>' + pair(f2p, 'Light, phone', 'Dark, phone'))}
+
+<h1>56-3. The Rules tab in play: a module on, a kindred switched off</h1>
+${frame('56-3', '<span class="flag">⚑ 5</span> <span class="flag">⚑ 6</span> <span class="flag">⚑ 7</span> Tablet, 1180 × 820. Drawn scrolled to the supplement. A toolkit part allowed, its row saying what it holds; the rest folded under “And 29 more”. A module on (sp-4) with its own rules nested under it, on with it (⚑ 6 A). The GM has just unticked Ash-kin in New kindreds: the row says who uses it, and the toast names them with Undo (⚑ 7 A). No confirm.', pair(f3))}
+
+<h1>56-4. The GM’s flag on a character</h1>
+${frame('56-4', '<span class="flag">⚑ 7</span> The GM’s Characters list: a Warning line on each character using a switched-off piece; a tap on it opens the pop-up (tablet, centred, 440 px). The one button turns the piece back on (Undo after). The player’s screens are unchanged. Brannoch is level 999 and Wren’s name is long, to test the card.', pair(f4t, 'Light, tablet', 'Dark, tablet') + '<div style="height:16px"></div>' + pair(f4p, 'Light, phone', 'Dark, phone'))}
+
+<h1>56-5. Update names the characters it touches</h1>
+${frame('56-5', '<span class="flag">⚑ 8</span> <span class="flag">⚑ 9</span> F4/I3: the Update preview lists each character a renamed or removed id touches, with their campaign, before the counts. A renamed entry (<code>replaces</code>) carries over; a removed one stays on the sheet by name, “Off”. “Try it in one campaign first” is ⚑ 9’s lean A. One accent: Update everywhere. Counts at 3, 1, 214 and 999.', pair(f5t, 'Light, tablet (cut)', 'Dark, tablet (cut)') + '<div style="height:16px"></div>' + pair(f5p, 'Light, phone', 'Dark, phone'))}
+
+<h1>56-6. The set-up step at 375 px</h1>
+${frame('56-6', 'The same step on a phone. The segment “Setting’s way” shortens to “Setting” (its <code>short</code> label, tf-3) so three fit 343 px. Nested groups indent by 24 px a level; at two levels the row keeps 295 px for its words.', pair(f6))}
+
+<h1>56-7. Greyscale strip</h1>
+${frame('56-7', 'Colour is not alone anywhere on this page: a selected segment has ✓ and a 2 px edge, a checked entry has ✓ and a 3 px edge, the warning has its sign and words. Drawn in grey for Francis to judge. Measured (06 tokens): Selected wash against the sheet <b>1.21:1 light, 1.26:1 dark</b> (the wash alone would not carry it); its edge against the sheet <b>10.43:1 light, 5.84:1 dark</b>; ink on the wash 14.78 / 11.45; the Warning colour on the sheet 7.48 / 11.86; control borders 3.75 / 3.30; muted text on the sheet 7.13 / 7.54.', `<div class="grey">${pair(f2p, 'Light, grey', 'Dark, grey')}</div>`)}
+
+<h1>The words</h1>
+<table class="sc">
+<tr><th>Where</th><th>Words</th></tr>
+<tr><td>The supplement's head</td><td>“The Reed Zine, issues 1 to 7, 64 parts, none on” · “Written for Fen Rules, Advanced”. On another setting: “Written for Fen Rules, Advanced; some rules may not fit.” (not drawn)</td></tr>
+<tr><td>The kind folds</td><td>“Optional rules, 31 rules, none on” · “GM toolkit, 30 parts, none allowed” · “Adventures, 6 modules, none allowed”</td></tr>
+<tr><td>A pick list's row</td><td>“0 of 16 allowed ›”; the pop-up “3 of 16 allowed · creation offers only these”; “Allow all 16”, “Allow none”</td></tr>
+<tr><td>A pick-one</td><td>“Pick one” before its source; the first choice “Setting's way” (short “Setting”)</td></tr>
+<tr><td>A module's own rules</td><td>“Its own rules, on with it”; each row “From the module”</td></tr>
+<tr><td>Switched off, in use</td><td>Row: “Ash-kin is off. Wren and Pell use it.” · Toast: the same, with Undo · Card: “Uses Ash-kin, off in this campaign” · Three or more: “Wren, Pell and 3 more use it.”</td></tr>
+<tr><td>Update</td><td>“Characters it touches (2)” · “…is now Ash-born: the same thing renamed, carried over.” · “…is gone from the pack. It stays on his sheet by name, “Off”.”</td></tr>
+</table>
+
+<h1>States</h1>
+<table class="sc">
+<tr><th>State</th><th>What shows</th></tr>
+<tr><td>Empty: a supplement with no toolkit or no module</td><td>That kind's fold is not drawn; a supplement with no <code>parts</code> reads as today's one group.</td></tr>
+<tr><td>Empty: nothing allowed in a pick list</td><td>“0 of 16 allowed ›” (56-1); creation offers none of them and says nothing.</td></tr>
+<tr><td>Loading</td><td>As built: the list's one loading state.</td></tr>
+<tr><td>Partial: a part whose pack is missing (<code>requires</code>)</td><td>Today's ▲ line on the pack (13 Nov); the switches still show.</td></tr>
+<tr><td>Overflow</td><td>Long module and kindred names wrap (56-2, 56-3); 999 in counts (56-5); “And 28 more” folds the toolkit's long tail.</td></tr>
+<tr><td>Error</td><td>A switch that fails to save: today's error toast with Try again; the switch shows its old state.</td></tr>
+<tr><td>Offline</td><td>As built for Rules: changes queue; the offline line at the top.</td></tr>
+<tr><td>A player</td><td>Sees no switches and no flag; creation offers only what is on.</td></tr>
+</table>
+
+<h1>Critique</h1>
+<p class="note"><code>impeccable critique</code>, <b>written by hand in the condensed port's form</b>: no Skill tool in this worker, and no detector or linter ran. The page's author scored it: not an independent run. Mode: Operate (a GM setting up, then in play). Francis picks findings by number.</p>
+<table class="sc">
+<tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+<tr><td>Visibility of system status</td><td>3</td><td>Every fold says how many are on; the off-but-used row says who. The trial copy's state (⚑ 9) is not drawn.</td></tr>
+<tr><td>Match to the user's language</td><td>3</td><td>“Parts” is the format's word; a GM may say “articles”. See finding 2.</td></tr>
+<tr><td>User control and freedom</td><td>4</td><td>Every switch has Undo; switch-off is a toast, not a confirm.</td></tr>
+<tr><td>Consistency</td><td>4</td><td>Off/On is today's segmented control; folds are today's GroupToggle.</td></tr>
+<tr><td>Error prevention</td><td>3</td><td>The Update names who it touches before it runs; nothing stops a GM switching off a used piece (by design: flag, not block).</td></tr>
+<tr><td>Recognition over recall</td><td>3</td><td>The toolkit rows say what they hold; a module's places are not listed here.</td></tr>
+<tr><td>Flexibility</td><td>3</td><td>Allow all / none on lists; no “allow a whole kind” at once (finding 3).</td></tr>
+<tr><td>Aesthetic and minimal</td><td>3</td><td>Three fold levels in 56-1 at their deepest; on a phone the indents eat 48 px.</td></tr>
+<tr><td>Help with errors</td><td>3</td><td>The flag's pop-up says what, when and the cure.</td></tr>
+<tr><td>Help and documentation</td><td>3</td><td>ⓘ on each rule and entry; no ⓘ on a toolkit part yet (finding 4).</td></tr>
+</table>
+<table class="sc" style="margin-top:var(--space-3)">
+<tr><th>#</th><th>Finding</th><th>Suggestion</th></tr>
+<tr><td>1</td><td>56-1 at its deepest is three folds (supplement › kind › group) before a switch: the prime directive's “calm” is met when folded, but finding a rule takes three taps.</td><td>Open the kind folds by default on the set-up step only (as the rule card's <code>startOpen</code>), folded on the Rules tab.</td></tr>
+<tr><td>2</td><td>“64 parts” in the head mixes rules, toolkit and modules: a GM can't read it.</td><td>Say the kinds instead: “31 rules · 30 toolkit · 6 adventures, none on”.</td></tr>
+<tr><td>3</td><td>The toolkit's 30 parts each need a tap; a GM who wants “all the creatures” taps eight times.</td><td>An “Allow all” quiet button at the GM toolkit fold's head, one change with Undo.</td></tr>
+<tr><td>4</td><td>A toolkit part's row says counts, not what it is; an off part is readable in the library but not from here.</td><td>Add the ⓘ on a part's name, opening its blurb and a “Read in the library ›” link.</td></tr>
+<tr><td>5</td><td>56-3's warning sits in the Characters group, which may be folded: a folded group hides that a used piece is off.</td><td>Carry “1 in use, off” into the fold line's count when folded.</td></tr>
+<tr><td>6</td><td>On a phone (56-6) the three segments “Setting · Tiring · Wild” fit, but a fourth choice would fall back to the ▾ button; the zine's pick-ones all have three or fewer today.</td><td>None now; the checker's tf-3 note covers it.</td></tr>
+<tr><td>7</td><td>56-5: the trial button sits beside the accent and reads as equal weight.</td><td>Keep it secondary (drawn); if ⚑ 9 goes C, drop it.</td></tr>
+</table>
+
+<h1>Self-review (designer.md checklist)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen's 10</td><td>Above.</td></tr>
+<tr><td>Every state</td><td>Table above; loading, error and offline not drawn (as built).</td></tr>
+<tr><td>Contrast</td><td>56-7's measured pairs, both modes; all text ≥ 4.5:1, control edges ≥ 3:1.</td></tr>
+<tr><td>44 px targets, 8 px between</td><td>Segments, checks (48 px rows), ⓘ, ✕, Undo and buttons 44 px; rows 56 px. The fold lines are 44 to 48 px.</td></tr>
+<tr><td>375 px</td><td>56-2, 56-4, 56-5, 56-6.</td></tr>
+<tr><td>Messy data</td><td>Long names (a module, a kindred, a character), 0 of 16, 999 counts and level 999.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>None disabled; switch-off is a toast; one accent per screen (Next, Update everywhere; the Rules tab has none).</td></tr>
+<tr><td>Not checked</td><td>Real fonts (the page falls back to Georgia and Arial if EB Garamond and Atkinson are not installed); a screen reader; the trial copy's own screen (⚑ 9); text size Large.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
