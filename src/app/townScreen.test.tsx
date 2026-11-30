@@ -116,13 +116,15 @@ async function openSafety(user: { click: (el: Element) => Promise<void> }) {
   return within(await screen.findByRole('dialog', { name: 'Safety and encounters' }));
 }
 
-/** Sets a place in town Closed from its own pop-up (mc-15: Open or Closed is set inside the place), then closes it. */
+/** Sets a place in town Closed from its own sheet (mc-15: Open or Closed is set inside the place; piece G's "Open today"
+ *  switch), then closes it. The sheet is named with the town over the place. */
 async function closePlace(user: { click: (el: Element) => Promise<void>; keyboard: (keys: string) => Promise<void> }, name: string) {
   await user.click(within(town()).getByRole('button', { name: `Open ${name}` }));
-  const sheet = within(await screen.findByRole('dialog', { name }));
-  await user.click(sheet.getByRole('group', { name: `${name}: open or closed` }).querySelector('button:last-child') as HTMLElement);
+  const named = new RegExp(`: ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const sheet = within(await screen.findByRole('dialog', { name: named }));
+  await user.click(sheet.getByRole('switch', { name: 'Open today' }));
   await user.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: named })).toBeNull());
 }
 const descriptionShows = () => world.tables.piece_shows.filter((s) => s.piece_id === `piece-${placeRow().id}` && s.shown === true && !s.undone);
 
@@ -170,7 +172,7 @@ describe('the town screen (M5b step 6c)', () => {
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    expect(within(town()).queryByRole('group', { name: 'The Pelt Buyer: open or closed' })).toBeNull();
+    expect(within(town()).queryByRole('switch', { name: 'Open today' })).toBeNull();
     expect(within(town()).queryByText('Closed today.')).toBeNull();
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));

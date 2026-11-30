@@ -1288,7 +1288,8 @@ if (townSectionsFlag === '1') {
 // an invented river town from River Rules with its watch, a table, a rule's button, the book's text, a cost of living
 // and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
 // band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
-// `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below).
+// `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below); `&placePicture=1|fail` a picture on the first
+// (piece G's sheet, below).
 const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
 if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const query = new URLSearchParams(window.location.search);
@@ -1322,6 +1323,9 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   // town, keyed 1 to N, the third a pack's shop, the fifth closed, the sixth with a very long name, and the first with a
   // crypt inside it (never on the town's list); the setting's things to do with them. `&leftovers=1` adds two of the
   // setting's places still shown from before (TW1d).
+  // Their words, for the wide sheet (piece G, TC3; TW2): the first has a description and three parts, the crypt inside it
+  // a description; the second none; the sixth (the long name) a description and twenty parts. `&placePicture=1` gives the
+  // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
   const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
   const leftovers = query.get('leftovers') === '1';
   const townPlaceNames = ['The Lantern Chapel', 'Wardens’ Hall', 'The Reed Market', 'The Eel and Lantern (inn)', 'Hob Tanner’s (bladesmith)', 'The House of the Drowned Bell and the Seven Lanterns of the Old Causeway, with its yard (almshouse)', 'The ferry stage', 'The graveyard'];
@@ -1329,12 +1333,20 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   for (let i = 0; i < (placesCount ?? 0); i++) {
     const id = `town-place-${i + 1}`;
     const name = townPlaceNames[i] ?? `Net loft ${i + 1}`;
-    const data = { id, name, type: 'area', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.' };
+    const words =
+      i === 0
+        ? { playerView: { text: 'A squat stone chapel with a brass lantern over its door, lit at dusk by whoever is nearest.', aspects: [{ lead: 'The lantern', text: 'Brass, green with age, never let go out.' }, { lead: 'The crypt stair', text: 'Behind the altar cloth; wet to the third step at high water.' }, { lead: 'The tally', text: 'A slate of names under the lectern.' }] } }
+        : i === 5
+          ? { playerView: { text: 'Bells hang from every beam of the long hall, each tied with a drowned sailor’s ribbon.', aspects: Array.from({ length: 20 }, (_, n) => ({ lead: `Bell ${n + 1}`, text: n === 19 ? 'The last bell, cracked across its lip, rung once a year when the causeway floods and the lanterns are carried out along it.' : 'Rung at the turn of the tide.' })) } }
+          : i === 1
+            ? {}
+            : { playerView: { text: townPlaceLines[i] ?? 'Nets hung to dry from every rafter.' } };
+    const data = { id, name, type: 'area', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.', ...words };
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: id, name, data });
   }
   if ((placesCount ?? 0) > 0) {
     world.tables.library_entries.push(
-      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a' } },
+      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a', playerView: { text: 'Low, damp, and lined with the town’s old reeves.' } } },
       { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'The Reed Market', data: { name: 'The Reed Market', locationId: 'town-place-3' } },
     );
   }
@@ -1370,6 +1382,19 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
       ...(leftovers ? { 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true }, 'lodging:a common lodging': { name: 'A common lodging', kind: 'lodging', shown: true, open: true } } : {}),
       ...(placesCount >= 5 ? { 'place:town-place-5': { name: townPlaceNames[4]!, kind: 'other', shown: false, open: false } } : {}),
     };
+  }
+  // The first place's picture (piece G): its campaign place made from the pack, then the picture set on it, as the GM
+  // would; `fail` leaves the file out of storage, so its link never comes.
+  const placePicture = query.get('placePicture');
+  if ((placePicture === '1' || placePicture === 'fail') && (placesCount ?? 0) > 0) {
+    const { placeFromPack } = await import('../modules/expedition/placeFromPack.ts');
+    const { setPlacePicture } = await import('../modules/expedition/placePicture.ts');
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    const chapel = world.tables.library_entries.find((e) => e.pack_entry_id === 'town-place-1')!;
+    const made = await runCommand(createAppRegistry(), world.db, asGm, placeFromPack, { campaignId: campaign, entry: { packId: 'pack-river', packEntryId: 'town-place-1', name: String(chapel.name), data: chapel.data as Record<string, unknown> } });
+    world.tables.assets.push({ id: 'asset-chapel-picture', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'gm' });
+    if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    if (made.ok) await runCommand(createAppRegistry(), world.db, asGm, setPlacePicture, { campaignId: campaign, place: made.value, assetId: 'asset-chapel-picture' });
   }
   if (gmTownFlag === 'between') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone);

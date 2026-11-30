@@ -3,7 +3,7 @@
 //   Places in town: a pack town's own places (one level under it) in the map key's order, each by its numbered name;
 //   a town with none lists the setting's services and lodgings, as before. A row: the name, its few words, "Closed
 //   today." when closed, and its eye (`town.showPlace`, at once, toast with Undo); the name opens the place's pop-up,
-//   where Open or Closed is set (as built). "N of M shown" counts what the players can see of the town's places, and
+//   in the wide sheet (piece G, `TownPlaceSheet`), where Open today is set. "N of M shown" counts what the players can see of the town's places, and
 //   Hide all (only while something is shown) hides exactly that, in one write: one log line, one Undo. Eight rows,
 //   then "Show all N" (three on a phone); a find field past twenty places. "Still shown from before" (TW1d): entries
 //   still shown that are not in the town's own list, as ordinary rows with their eyes, the label only while one is.
@@ -28,6 +28,7 @@ import { ButtonRow, EyeToggle, ListRow, OpenCard, RowList, SkeletonRows, Stacked
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
 import { whyNotUndone } from './undoWords.ts';
 import './GmTownParts.css';
 
@@ -94,7 +95,8 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const show = useToast();
   const [tries, setTries] = useState(0);
   const read = useTownList(db, campaign.id, place, rules, tries);
-  const [opened, setOpened] = useState<string | null>(null);
+  // The place opened in the wide sheet (piece G): its row's key, then each place opened inside it.
+  const [opened, setOpened] = useState<{ key: string; inside: readonly PackPlace[] } | null>(null);
   const [all, setAll] = useState(false);
   const [find, setFind] = useState('');
   const todo = thingsToDoOf(rules);
@@ -177,7 +179,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
           ) : undefined
         }
         openLabel={`Open ${name}`}
-        onOpen={() => setOpened(p.key)}
+        onOpen={() => setOpened({ key: p.key, inside: [] })}
         control={<EyeToggle label={`Shown to players: ${name}`} shown={entryOf(place.town, p).shown} onChange={() => void toggleShown(p)} />}
       />
     );
@@ -189,7 +191,8 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const cap = phone ? TOWN_ROWS_PHONE : TOWN_ROWS;
   const rows = all || query || matches.length <= cap ? matches : matches.slice(0, cap);
   const more = matches.length - rows.length;
-  const openedPlace = opened ? [...list, ...leftovers].find((p) => p.key === opened) : undefined;
+  const openedPlace = opened ? [...list, ...leftovers].find((p) => p.key === opened.key) : undefined;
+  const sheetPath: SheetPlace[] = openedPlace && opened ? [{ kind: 'town', place: openedPlace }, ...opened.inside.map((place): SheetPlace => ({ kind: 'inside', place }))] : [];
 
   return (
     <>
@@ -266,27 +269,21 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 
       <SafetyAndEncounters db={db} user={user} campaign={campaign} place={place} checks={checks} switches={switches} offerSwitches={offerSwitches} underWay={underWay} onChanged={onChanged} />
 
-      {openedPlace && (
-        <Dialog label={townPlaceName(openedPlace)} onClose={() => setOpened(null)}>
-          <div className="gm-town__sheet">
-            {openedPlace.words && <p className="gm-town__words">{openedPlace.words}</p>}
-            {innOf(openedPlace) && <p className="place-page__hint">{`At ${innOf(openedPlace)}`}</p>}
-            {openedPlace.note && <p className="place-page__hint">{openedPlace.note}</p>}
-            <div className="gm-town__switch">
-              <span className="gm-town__switch-name">Today it is</span>
-              <ButtonRow<'open' | 'closed'>
-                label={`${townPlaceName(openedPlace)}: open or closed`}
-                options={[
-                  { value: 'open', label: 'Open' },
-                  { value: 'closed', label: 'Closed' },
-                ]}
-                value={entryOf(place.town, openedPlace).open ? 'open' : 'closed'}
-                onChange={(v) => void setOpen(openedPlace, v === 'open')}
-              />
-            </div>
-            <p className="place-page__hint">Players see Closed on a place they know.</p>
-          </div>
-        </Dialog>
+      {openedPlace && opened && (
+        <TownPlaceSheet
+          db={db}
+          campaignId={campaign.id}
+          townName={place.name}
+          packId={packId}
+          packPlaces={read && read !== 'failed' ? read.pack : []}
+          path={sheetPath}
+          open={entryOf(place.town, openedPlace).open}
+          onOpenToday={(open) => void setOpen(openedPlace, open)}
+          inn={innOf(openedPlace)}
+          onInside={(inner) => setOpened({ ...opened, inside: [...opened.inside, inner] })}
+          onBack={() => setOpened({ ...opened, inside: opened.inside.slice(0, -1) })}
+          onClose={() => setOpened(null)}
+        />
       )}
     </>
   );
