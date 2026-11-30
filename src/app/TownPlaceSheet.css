@@ -22,8 +22,32 @@
   .town-sheet--two {
     display: grid;
     grid-template-columns: var(--sheet-side-column) minmax(0, 1fr);
+    /* The words span both rows and give their height to the second, so the people stand right under the picture. */
+    grid-template-rows: auto 1fr;
+    row-gap: var(--space-4);
     align-items: start;
   }
+
+  .town-sheet--two .town-sheet__left {
+    grid-area: 1 / 1;
+  }
+
+  .town-sheet--two .town-sheet__right {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  /* Under the picture, or at the top with none (the first free cell of the left column). */
+  .town-sheet--two .town-sheet__people {
+    grid-column: 1;
+  }
+}
+
+/* The people (piece H): one box under the other at every width (ap-22); last on a phone and an upright tablet. */
+.town-sheet__people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
 }
 
 /* The description and each part in the book's type, parted by the dotted rule (TW2). */

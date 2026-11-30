@@ -6,7 +6,9 @@
 // "Open today" as the switch (`town.openPlace`, at once, with Undo; the parent's) and "Inside" for a place one level in,
 // opening the same sheet with the way back to its parent. A setting's service or lodging opens the same sheet with what
 // it does and its note. ✕, Escape and a tap outside close it, and focus goes back to the row (the shared Dialog). The
-// eyes are piece I's. A shop's stock (piece J, `StockTable`) stands under the words, before Open today.
+// eyes are piece I's. A shop's stock (piece J, `StockTable`) stands under the words, before Open today. The place's
+// people (piece H, `PlacePeople`) stand in the left column under the picture, last on a phone; the words wait for them,
+// so the columns are settled once, and a failed read of the people says so while the rest opens.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
@@ -14,6 +16,7 @@ import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
 import type { TownPlace } from '../modules/expedition/town.ts';
 import { loadTownPlaceWords, type TownPlaceWords } from '../modules/expedition/townPlaceSheet.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { PlacePeople, usePlacePeople } from './KeeperBox.tsx';
 import { ListRow, RowList, SkeletonRows, Switch } from '../ui/parts.tsx';
 import { PlacePicture } from './PlaceCard.tsx';
 import './TownPlaceSheet.css';
@@ -94,12 +97,16 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   const here = path[path.length - 1]!;
   const [tries, setTries] = useState(0);
   const entryId = entryIdOf(here);
-  const words = usePlaceWords(db, campaignId, packId, entryId, tries);
+  const people = usePlacePeople(db, packId, entryId, tries);
+  // The words wait for the people, so the sheet takes its one or two columns once.
+  const read = usePlaceWords(db, campaignId, packId, entryId, tries);
+  const words = people === null ? null : read;
   const title = sheetTitle(here);
   const service = here.kind === 'town' && !entryId ? here.place : null;
   const inside = entryId && packId ? packPlaces.filter((p) => p.packId === packId && p.parentId === entryId).sort((a, b) => (a.key ?? '').localeCompare(b.key ?? '', undefined, { numeric: true }) || a.name.localeCompare(b.name)) : [];
   const picture = words && words !== 'failed' ? words.pictureAssetId : null;
   const back = path.length > 1 ? onBack : undefined;
+  const withPeople = words !== null && people !== null && (people === 'failed' || people.length > 0);
 
   // A step down or back moves focus into the sheet (the row tapped has gone); the first opening is the Dialog's.
   const body = useRef<HTMLDivElement>(null);
@@ -114,7 +121,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
     <Dialog side="wide" bookHeading label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
       {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
       <SheetScope.Provider value={false}>
-        <div ref={body} className={`town-sheet${picture ? ' town-sheet--two' : ''}`}>
+        <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
           {picture && (
             <div className="town-sheet__left">
               <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
@@ -165,6 +172,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
               </div>
             )}
           </div>
+          {withPeople && <PlacePeople people={people} placeName={title} onTryAgain={() => setTries((n) => n + 1)} />}
         </div>
       </SheetScope.Provider>
     </Dialog>

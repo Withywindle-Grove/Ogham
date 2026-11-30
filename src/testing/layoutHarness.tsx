@@ -1368,6 +1368,24 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
       { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'Market goods', data: { name: 'Market goods', locationId: 'town-place-3', stock: townStock() } },
     );
   }
+  // The keeper's box (piece H, TC4), only with &people=1: the chapel's two (the keeper first, as the pack lists her,
+  // though the verger's name sorts first), the market's three (one with a very long name and role), the hall none.
+  if ((placesCount ?? 0) > 0 && query.get('people') === '1') {
+    const person = (id: string, order: number, name: string, role: string, locationId: string, description: string, leads: [string, string][], alignment = '') =>
+      world.tables.library_entries.push({
+        id: `entry-${id}`,
+        pack_id: 'pack-river',
+        kind: 'npc',
+        pack_entry_id: id,
+        name,
+        data: { id, name, role, locationId, order, ...(alignment ? { alignment } : {}), playerView: { description }, gm: { leads: leads.map(([lead, text]) => ({ lead, text })) }, holds: [{ itemId: 'brass-lantern' }] },
+      });
+    person('npc-anse', 1, 'Anse', 'Verger', 'town-place-1', 'A boy of twelve with a broom taller than he is.', [['Demeanour', 'Eager, then shy.'], ['Speech', 'Quick. Reedspeech.'], ['Desires', 'To ring the bell, once.']]);
+    person('npc-orla', 0, 'Sister Orla', 'Keeper of the Lantern Chapel', 'town-place-1', 'Small, weather-brown, a lamp-trimmer’s burn across one palm.', [['Demeanour', 'Warm to the poor, short with the Wardens.'], ['Speech', 'Slow and sure. Reedspeech.'], ['Desires', 'The brass lantern’s twin, lost when the old quay went under.'], ['Knowledge', 'Hears every ferryman’s confession, and keeps a tally of who has stopped coming.']], 'Lantern');
+    person('npc-marda', 0, 'Marda Vane', 'Stallholder at the Reed Market', 'town-place-3', 'Quick, loud, a tally stick behind one ear.', [['Demeanour', 'Sharp and merry. Forgets no debt.'], ['Speech', 'Fast. Reedspeech, river cant.'], ['Desires', 'A stall under the Wardens’ own roof.']], 'Tide');
+    person('npc-long', 1, 'Wilhelmina Thrushcombe-Underwood of the Lower Causeway', 'Keeper of the Weights and Measures of the Reed Market and its Seven Landings', 'town-place-3', 'Tall and grey, with a brass rule on a chain.', [['Demeanour', 'Exact.'], ['Speech', 'Measured. Reedspeech.'], ['Desires', 'One honest scale.']]);
+    person('npc-pike', 2, 'Old Pike', '', 'town-place-3', 'A bent man in a tarred hat.', [['Demeanour', 'Patient. Counts everything twice.'], ['Speech', 'Low, in river cant.'], ['Desires', 'The ferrymen’s back pay.']], 'Tide');
+  }
   const townServices =
     placesCount === null
       ? {}

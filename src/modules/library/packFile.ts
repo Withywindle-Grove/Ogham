@@ -275,7 +275,9 @@ export function readPackJson(fileText: string): ReadResult {
           warnings.push(`${key}: "${name}" has approval ${JSON.stringify(raw.approval)}; only "gm" is known, so it is read as free to pick.`);
         }
       }
-      entries.push({ kind, packEntryId: id, name, data: raw });
+      // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
+      // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
+      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...raw, order: index } : raw });
     });
   }
 
