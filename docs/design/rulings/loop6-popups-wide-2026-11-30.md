@@ -1,15 +1,30 @@
 ---
 status: pending
-milestone: December first play (loop 6, "pop-ups wide enough to read"; intent `docs/intents/2026-11-30-popups-wide-enough-to-read.md`; builds sweep row S-24)
-absorbed-into: nothing yet (a draft for sitting A)
-supersedes: nothing as a file. If ruled as leaned: pw-1 ends fb7-7's "until then they keep beside their button" (`dec-player-popups-centred-2026-11-20.md`) and final drafts A7's "beside the button that opened it" everywhere; pw-7 rewrites 06's words rule 12 ("anchored to its button on a tablet … never a centred dialog")
+milestone: December first play (loop 6, "pop-ups wide enough to read"; intent `docs/intents/2026-11-30-popups-wide-enough-to-read.md`; builds sweep row S-24). Ruled at sitting A, 2026-11-30; its spec, from `/to-spec`, is to come
+absorbed-into: docs/09-decisions-log.md (2026-11-30, pw-1 to pw-8); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Words and voice, rule 12; Component patterns 5; Components, the atom "Link in text", not built); docs/plans/app-sweep.md (S-24 to loop 6; S-25 stays); docs/specs/town-rest.md (story 7 and the sc5b-1 line point here); docs/design/mockups/index.md (page 55, approved). The spec to come
+supersedes: nothing as a file. Inside it: pw-1 ends fb7-7's "until then they keep beside their button" (`dec-player-popups-centred-2026-11-20.md`) and final drafts A7's "beside the button that opened it" everywhere; pw-7 rewrites 06's words rule 12 ("anchored to its button on a tablet … never a centred dialog"); pw-8 makes 09's 2026-11-26 line on the GM's detail row (centred wherever it opens) an early case of the rule
 ---
 
-# Loop 6, sitting A: pop-ups wide enough to read (draft, 2026-11-30)
+# Loop 6, sitting A: pop-ups wide enough to read (ruled 2026-11-30)
 
-**Draft.** The designer prepared this file as a studio worker from the driver's brief; nothing here is ruled. Francis rules each ⚑ at sitting A, one at a time. Read on `main` at 21c5398, in the code only: no pop-up was measured in a browser. Every example is invented.
+The designer prepared this file as a draft from the driver's brief; **Francis ruled pw-1 to pw-8 on 2026-11-30 in the driver's chat**, one at a time, each the lean, A (his words below, relayed by the driver). The sections after "Ruled" are kept as the draft asked them. Read on `main` at 21c5398, in the code only: no pop-up was measured in a browser. Every example is invented.
 
-**Mockup:** `docs/design/mockups/december/55-pop-ups-wide-enough-to-read.html` (frames 55-1 to 55-9, light and dark; its critique findings are on the page). Not yet approved.
+## Ruled
+
+| # | Ruling | His words | Replaces |
+|---|---|---|---|
+| pw-1 | A. **Every card pop-up on every screen**, on a tablet and a desktop, opens centred and fits its content, 440 to 720 px (S-24 as ruled; fb7-1, fb7-4). Short choices and forms stay near 440 by themselves. Wide (720), Full, Side, Table, Picture, the drawer and Hit points keep their own sizes. **Two edit boxes are made Wide (720)**: the hook's edit box on the GM's place card (Edit before sending) and What players will see (Reveal…), since a text box has no width of its own and would stay 440 under fit (55-3 D) | "a, wide for the edit boxes too" | fb7-7's "until then they keep beside their button" and final drafts A7's "beside the button that opened it", everywhere; the 440 px card centred by its backdrop |
+| pw-2 | A. **A rule's ⓘ opens centred and fitted**, as every other pop-up (55-1, 55-6 A) | "a" | Today's 440 |
+| pw-3 | A. **An upright tablet (820 px) keeps the same rule**: fitted, 720 at most (55-2 A). No second rule for the full width | "a" | — |
+| pw-4 | A. **720 stays the cap on every window**; the wide window (S-23, Later) may reopen it with its own pictures (55-7 A). No new token | "a" | — |
+| pw-5 | A. **A name inside a fact that names a book entry is a link**: underlined in the accent, its tap area grown to 44 px tall by an invisible box above and below the words (the line's 24 px height unchanged), at least 44 px wide; two names in one fact each have their own. A new atom, **"Link in text"** (55-8 A). **A named exception to the 8 px gap rule** (06, Component patterns 5) for links in running text, as WCAG 2.5.8 makes for inline links: two links on lines straight above each other share a 10 px strip of tap area (the later one wins the tap); accepted | "a" | sc5b-1's "draws no link yet" (story 7 of `docs/specs/town-rest.md`) |
+| pw-6 | A. **S-25** (a long pop-up's head and foot in view) **stays on the sweep** (fb7-8), its own mockup and loop | "a" | — |
+| pw-7 | A. **06's words rule 12 is rewritten**: a pop-up comes "from the bottom on a phone, centred on a tablet and fitted to its content (Pop-up widths)"; the rest of rule 12 unchanged | "yes to both" | "anchored to its button on a tablet … never a centred dialog" |
+| pw-8 | A. **The GM's detail row pop-up** (09, 2026-11-26: centred wherever it opens) **is recorded as an early case** of the rule pw-1 makes; 06's "Pop-up widths" names no exceptions | "yes to both" | — |
+
+**The mockup page is approved, 2026-11-30** ("approve"): the A frames (the proposed or lean form in each: 55-1 B, 55-2 A, 55-3 B and D, 55-4 B, 55-5 B and C, 55-6 A, 55-7 A, 55-8 A, 55-9) draw the ruled form, the edit boxes Wide (55-3 D). The critique's finding 7 (the Pack tab's item sheet moves from beside its row to the middle, 55-5) is accepted as drawn. 55-3 D draws the hook's edit box Wide; What players will see is not drawn Wide on the page: it takes the same Wide card.
+
+**Mockup:** `docs/design/mockups/december/55-pop-ups-wide-enough-to-read.html` (frames 55-1 to 55-9, light and dark; its critique findings 1 to 8 are on the page). Approved 2026-11-30.
 
 ## His words
 
@@ -28,7 +43,7 @@ supersedes: nothing as a file. If ruled as leaned: pw-1 ends fb7-7's "until then
 
 Confirmed: **3 too narrow** (book entries, already fixed by wbp-1 to wbp-3; a rule's ⓘ; a call to adventure's text on the GM's place card) and **12 borderline**, the same twelve kinds the intent names (the Rules tab's Change…? and Reset…?, the mode's procedure, the rest rule, the hook's edit box) and seven more. **11 more are "?"**: they hold text whose length comes from a pack or a player, unread on a device. The intent's "64 pop-ups" grouped sites; appendix A lists all 178 production open sites (tests and the gallery left out).
 
-## The ⚑, as they will be asked
+## The ⚑, as they were asked
 
 ### pw-1 (intent ⚑1) Which pop-ups change
 
@@ -128,18 +143,18 @@ Rule 12 says a pop-up is "anchored to its button on a tablet … never a centred
 - The mockup's widths come from the browser's fit of the drawn text in Atkinson Hyperlegible 16 px (Chromium, not Safari); the app's own may differ by a few pixels.
 - The intent put the reading width at 520 px (an estimate); measured, 65ch is 674 px in the app's body face. The intent is his record and is not changed here.
 
-## Docs to update (when ruled)
+## Docs to update (done 2026-11-30)
 
-- `docs/09-decisions-log.md`: the line below (and pw-5's, pw-7's).
-- `docs/06-screens-and-design.md`: Design tokens, "Pop-up widths" (every screen); Words and voice, rule 12 (pw-7); Component patterns 5 (the link's exception, pw-5); Components: the Sheet and Dialog rows, a new atom "Link in text".
+- `docs/09-decisions-log.md`: three lines (below).
+- `docs/06-screens-and-design.md`: Design tokens, "Pop-up widths" (every screen); Words and voice, rule 12 (pw-7); Component patterns 5 (the link's exception, pw-5); Components: a new atom "Link in text" (not built). The Detail sheet row already reads "centred card on tablet"; its Code column moves with the build.
 - `docs/plans/app-sweep.md`: S-24 to this loop (built with its spec); S-25 as pw-6 rules.
 - `docs/specs/town-rest.md`: story 7 and the sc5b-1 line point to this loop.
-- `docs/design/mockups/index.md`: page 55's rows (added as drafts).
+- `docs/design/mockups/index.md`: page 55's rows, approved 2026-11-30; the page's own status line too.
 - `docs/10-open-questions.md`: nothing (the ⚑ live here and in the intent).
 
-## 09 line (draft, if every lean)
+## 09 lines
 
-- 2026-11-30 — [ui] On a tablet and a desktop every card pop-up on every screen opens centred and fits its content, 440 to 720 px (sweep S-24, fb7-7 built), a rule's ⓘ and an upright tablet included; 720 stays the cap on a wide window until S-23; the phone keeps its sheet from the foot; a name inside a fact links to its entry, underlined, with a 44 px tap area that leaves the line's height alone; S-25 stays on the sweep (pw-1 to pw-8) — Francis: "it's too narrow on a tablet and a desktop" — `design/rulings/loop6-popups-wide-2026-11-30.md`
+Entered as three lines in `docs/09-decisions-log.md` (2026-11-30, "Sitting A, loop 6"): pw-1 to pw-4 and pw-8 with the page's approval; pw-5; pw-6 and pw-7.
 
 ## Appendix A: the sweep, site by site
 
