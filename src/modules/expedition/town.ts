@@ -62,6 +62,36 @@ export interface TownPlace {
   note: string;
   /** A lodging's inn, as the pack's location id (pf-5); '' or left out when the pack names none. */
   placeId?: string;
+  /** A pack's place in town: its map number (the location's `key`, tsn-1); null or left out when it has none. */
+  mapNumber?: string | null;
+}
+
+/** A pack's place one level under the town, as `packTownPlaces` reads it (a few fields of `PackPlace`). */
+export interface PackTownPlace {
+  entryId: string;
+  name: string;
+  key: string | null;
+}
+
+/**
+ * A town's own places from its pack (piece F, TC2; tn-3, p2p-3): each place one level under the town, keyed
+ * `place:<entry id>` (the key `public.town_part_of` and `public.scene_town` read), in the map key's order (numbers as
+ * numbers, "4a" after "4"), then those with no number by name. Each is a shop when one of the pack's shops names it
+ * (`shopIds`, a shop's `locationId`; sh-1), so the GM's list stores its kind as `'shop'` and Ask for… offers it
+ * (town-rest piece C); every other place is `'other'`. Its few words are the pack's one line for it (`lines`).
+ */
+export function packTownPlaces(inside: readonly PackTownPlace[], shopIds: ReadonlySet<string>, lines: ReadonlyMap<string, string>): TownPlace[] {
+  const number = (p: PackTownPlace) => (p.key ?? '').trim();
+  const numbered = inside.filter((p) => number(p)).sort((a, b) => number(a).localeCompare(number(b), undefined, { numeric: true }));
+  const plain = inside.filter((p) => !number(p)).sort((a, b) => a.name.localeCompare(b.name));
+  return [...numbered, ...plain].map((p) => ({
+    key: `place:${p.entryId}`,
+    name: p.name,
+    group: shopIds.has(p.entryId) ? 'shop' : 'other',
+    words: lines.get(p.entryId) ?? '',
+    note: '',
+    mapNumber: number(p) || null,
+  }));
 }
 
 /**
@@ -251,6 +281,26 @@ export function readTownState(value: unknown): Record<string, TownEntry> {
   }
   return out;
 }
+
+/**
+ * The places still shown from before (piece F, TW1d): entries the players can see (`shownInPlay`) that are not in the
+ * town's own list (a setting's shop shown on the older screen, in a town that now lists its pack's places), as rows:
+ * the name the list stored, no number, and the setting's words where it knows the entry, else its kind.
+ */
+export function leftoversOf(state: TownState | null | undefined, list: readonly TownPlace[], rules: TownRules | null): TownPlace[] {
+  const own = new Set(list.map((p) => p.key));
+  const shown = Object.entries(state ?? {})
+    .filter(([key, e]) => e.shown && !own.has(key))
+    .map(([key, e]) => ({ key, ...e }));
+  const known = townPlacesOf(rules);
+  return shownInPlay(shown, rules).map((e) => {
+    const group = TOWN_GROUPS.find((g) => g === e.kind) ?? 'other';
+    return { key: e.key, name: e.name, group, words: known.find((p) => p.key === e.key)?.words ?? GROUP_ONE[group], note: '' };
+  });
+}
+
+/** What Hide all hides (piece F; hx-2): exactly the rows shown, the town's own and those from before; empty, no Hide all. */
+export const shownOf = (rows: readonly TownPlace[], state: TownState | null | undefined): TownPlace[] => rows.filter((p) => entryOf(state, p).shown);
 
 /** "3 of 7 shown to players": the town's count for the GM. */
 export function shownWords(places: readonly TownPlace[], state: TownState | null | undefined): string {

@@ -41,8 +41,8 @@
 // in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
 // "Overview" after the calls line, Safe or Hostile and the cost of living; the town's facts and "About the town" stay
 // in Knowledge; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
-// every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The old
-// town screen's places, things to do and encounters stand in the card through `town` until piece F replaces them.
+// every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The
+// town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
@@ -118,7 +118,7 @@ export interface GmPlacePageProps {
   turns?: TurnClock | null;
   /** What the setting says about towns (readTown): a town's Overview reads its cost of living (piece E). */
   townRules?: TownRules | null;
-  /** In a town: the old town screen's places, things to do and encounters, until piece F (#273) replaces them. */
+  /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), after Overview. */
   town?: ReactNode;
   onChanged: () => void;
 }

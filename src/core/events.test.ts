@@ -721,6 +721,13 @@ describe('places and messages in plain words (M5 step 11)', () => {
     expect(sayP(changed('town.openPlace', stall(false, false), stall(false, true)))).toBe('Priya opened The Tinker’s Stall in The Moth Gallery.');
   });
 
+  // Purpose (piece F, hx-2): Hide all on the town's places is one line that says how many places it hid, and where.
+  it("Hide all on a town's places is one line with the count", () => {
+    const two = (shown: boolean) => ({ 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown, open: true }, 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown, open: true } });
+    const line = event('town.showPlace', { targetTable: 'places', targetId: 'place-gallery', before: { town: two(true) }, after: { town: two(false) } });
+    expect(sayP(line)).toBe('Priya hid 2 places in The Moth Gallery from players.');
+  });
+
   it('Show players and Hide (retired in g2b) still say which place was shown or hidden', () => {
     expect(sayP(event('place.show', { targetTable: 'group_places', targetId: 'gp-1', before: { shown: false }, after: { shown: true } }))).toBe('Priya showed players The Moth Gallery.');
     expect(sayP(event('place.hide', { targetTable: 'group_places', targetId: 'gp-1', before: { shown: true }, after: { shown: false } }))).toBe('Priya hid The Moth Gallery from players.');

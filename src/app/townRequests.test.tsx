@@ -119,7 +119,8 @@ async function townReady(gm: string) {
   await world.db.from('places').update({ safety: 'safe', version: Number(place.version) }).eq('id', String(place.id));
   await screen.findByRole('heading', { name: 'Places in town' });
   for (const name of ['The Tinker’s Stall', 'The Pelt Buyer', 'The Lantern Rest']) {
-    await user.click(screen.getByRole('button', { name: `Show players ${name}` }));
+    // Piece F: the eye is a switch on the GM's place card (TW1b).
+    await user.click(screen.getByRole('switch', { name: `Shown to players: ${name}` }));
     await screen.findByText(name === 'The Tinker’s Stall' ? `Shown: Quay Gate and ${name}` : `Shown to players: ${name}`);
   }
   cleanup();

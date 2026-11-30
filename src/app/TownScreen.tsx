@@ -23,18 +23,17 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
-import { chanceWords } from '../modules/expedition/play.ts';
 import { loadPackPlaces, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { entryOf, playerWords, shownInPlay, shownWords, thingsToDoOf, TOWN_GROUP_WORDS, TOWN_GROUPS, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { openTownPlace, showTownPlace, type SceneTown } from '../modules/expedition/townPlaces.ts';
-import { setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
-import { ACTIVE_NIGHT, flipToastWords, OUT_DAY, type TownSwitches } from '../modules/expedition/townSwitches.ts';
+import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonRow, OpenCard } from '../ui/parts.tsx';
+import { ButtonRow } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { SafetyAndEncounters } from './GmTownParts.tsx';
 import { registry } from './services.ts';
 import './PlaceCard.css';
 import './TownScreen.css';
@@ -74,7 +73,6 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
   const places = townPlacesOf(rules);
   const todo = thingsToDoOf(rules);
   const lifestyles = rules?.lifestyles ?? [];
-  const [sheet, setSheet] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   // A lodging's inn from the pack (pf-5): its name, when the town is a pack's and the pack lists that place.
   const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
@@ -134,16 +132,6 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     show({ text: `${entry.name}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name) });
   }
 
-  async function flip(which: keyof TownSwitches, on: boolean) {
-    const command = which === 'outDay' ? setOutDay : setActiveNight;
-    const done = await runCommand(registry, db, user, command, { campaignId: campaign.id, on });
-    onChanged();
-    if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: flipToastWords(switches, which, on), onUndo: () => void undoNewest(command.name) });
-  }
-
-  const uses = (which: 'outDay' | 'activeNight') => checks.some((c) => c.onlyWhen === which);
-  const offered = (['outDay', 'activeNight'] as const).filter((w) => offerSwitches && (uses(w) || switches?.[w]));
   // A settlement from a pack says its size (and population); an older place marked by the GM says Safe or Hostile.
   const settlementWords = place.settlement ? `${place.settlement.size.charAt(0).toUpperCase()}${place.settlement.size.slice(1)}${place.settlement.population ? `, ${place.settlement.population} people` : ''}` : null;
   const overview = [!embedded && (place.safety === 'hostile' ? 'Hostile' : place.safety === 'safe' ? 'Safe' : settlementWords), ...lifestyles.map((l) => `Living: ${l.name}${l.rate ? `, ${l.rate}` : ''}`)].filter(
@@ -168,10 +156,8 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
           ))}
         </div>
       )}
-      {/* mc-15: Safety, Out and about today and Active tonight are one fact, opening their sheet. */}
-      {(checks.length > 0 || offered.length > 0) && (
-        <OpenCard title="Safety and encounters" summary={safetyWords(place, offered, switches)} label={`Safety and encounters: ${safetyWords(place, offered, switches)}`} onOpen={() => setSheet(true)} />
-      )}
+      {/* mc-15: Safety, Out and about today and Active tonight are one fact, opening their sheet (shared with piece F). */}
+      <SafetyAndEncounters db={db} user={user} campaign={campaign} place={place} checks={checks} switches={switches} offerSwitches={offerSwitches} underWay={underWay} onChanged={onChanged} />
 
       <div className="town__section">
         <h4 className="label">Places in town</h4>
@@ -223,38 +209,6 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
         </div>
       )}
 
-      {sheet && (
-        <Dialog wide label="Safety and encounters" onClose={() => setSheet(false)}>
-          <div className="town__section">
-            <h4 className="label">Encounters</h4>
-            {checks.length > 0 && (
-              <ul className="place-card__list">
-                {checks.map((c) => (
-                  <li key={c.id}>{`${c.name}, ${c.byTerrain ? 'by terrain' : chanceWords(c.chance)}${c.onlyWhen === 'outDay' ? `, only while ${OUT_DAY}` : c.onlyWhen === 'activeNight' ? `, only while ${ACTIVE_NIGHT}` : ''}`}</li>
-                ))}
-              </ul>
-            )}
-            {!underWay && checks.length > 0 && <p className="place-card__hint">They come due only during an expedition.</p>}
-            {offered.map((w) => (
-              <div key={w} className="town__switch">
-                <span className="town__switch-name">{w === 'outDay' ? OUT_DAY : ACTIVE_NIGHT}</span>
-                <ButtonRow<'off' | 'on'>
-                  label={w === 'outDay' ? OUT_DAY : ACTIVE_NIGHT}
-                  options={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'on', label: 'On' },
-                  ]}
-                  value={switches?.[w] ? 'on' : 'off'}
-                  onChange={(v) => {
-                    if ((v === 'on') !== !!switches?.[w]) void flip(w, v === 'on');
-                  }}
-                />
-              </div>
-            ))}
-            <p className="place-card__hint">Each change is logged, with Undo.</p>
-          </div>
-        </Dialog>
-      )}
       {opened && (() => {
         const p = places.find((x) => x.key === opened);
         if (!p) return null;
@@ -285,13 +239,6 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
       })()}
     </section>
   );
-}
-
-/** The Safety and encounters fact's line (mc-15): Safe or Hostile when the GM set it, then each switch offered, On or Off. */
-function safetyWords(place: Place, offered: readonly (keyof TownSwitches)[], switches: TownSwitches | null): string {
-  const safety = place.safety === 'hostile' ? 'Hostile' : place.safety === 'safe' ? 'Safe' : '';
-  const flips = offered.map((w) => `${w === 'outDay' ? OUT_DAY : ACTIVE_NIGHT}: ${switches?.[w] ? 'On' : 'Off'}`);
-  return [safety, ...flips].filter(Boolean).join('. ') || 'The checks in town';
 }
 
 /**

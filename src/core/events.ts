@@ -1442,7 +1442,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       const was = (change.before?.town ?? {}) as Record<string, { name?: string; shown?: boolean; open?: boolean }>;
       const now = (change.after?.town ?? {}) as Record<string, { name?: string; shown?: boolean; open?: boolean }>;
       const field = main.type === 'town.showPlace' ? 'shown' : 'open';
-      const key = Object.keys(now).find((k) => (now[k]?.[field] ?? null) !== (was[k]?.[field] ?? (field === 'open' ? true : false)));
+      const changed = Object.keys(now).filter((k) => (now[k]?.[field] ?? null) !== (was[k]?.[field] ?? (field === 'open' ? true : false)));
+      // Hide all on the town's places (piece F): several hidden in one write, one line with the count.
+      if (field === 'shown' && changed.length > 1 && changed.every((k) => now[k]?.shown === false)) return by(`hid ${changed.length} places in ${place} from players`);
+      const key = changed[0];
       const what = (key && now[key]?.name) || 'a place in town';
       const on = key ? now[key]?.[field] === true : true;
       // The first show in a town players didn't see yet showed the town with it (its description piece, same request).

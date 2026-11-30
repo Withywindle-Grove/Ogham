@@ -50,6 +50,9 @@ function allowed(path, label, opening) {
   // "3 more rows. Show all 8" on a rumour table: ruled a link (rm-2, docs/design/rulings/dec-evening-2026-11-14.md;
   // page 19's TW9), a link inside a sentence.
   if (path.endsWith('CallsToAdventure.tsx') && label === '{`Show all ${table.rows.length}`}') return 'a link inside a sentence (rm-2)';
+  // "8 more places. Show all 13" under a town's places (loop 5b piece F; page 19 TW1b, approved ap-8, and TW12, ap-12):
+  // drawn as the rumour table's, a link inside a sentence.
+  if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
   // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a
