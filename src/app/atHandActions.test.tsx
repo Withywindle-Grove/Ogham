@@ -218,6 +218,29 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(grip.getByRole('checkbox', { name: 'Pick One hand' }).closest('.pick-row')!.classList.contains('pick-row--picked')).toBe(true);
   });
 
+  it.fails('with a rule that sets every weapon’s die, the mode sheet’s rows read that die, a mode’s own damage included, as the Attack sheet does', async () => {
+    // of-8 (weaponDamage.ts; play.ts weaponFigures): `attack.weaponDamage` replaces every weapon's die and every mode's
+    // own; the pick rows must show the die the attack will roll, not the book's.
+    const GRIP = { slot: 'hand', weapon: { damage: '1d8', modes: { button: 'grip', list: [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d10' }] } } };
+    fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18), arrows('Ember arrows', 'ember-arrows', 3), { name: 'Fen lance', extra: { equipped: true, item_data: GRIP } }]);
+    world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen', name: 'Fen', data: { id: 'fen', name: 'Fen', attack: { weaponDamage: '1d4' } } });
+    const user = await openPack();
+    expect(row(/^Reed bow/).textContent).toContain('1d4');
+    await user.click(atHand().getByRole('button', { name: 'Quiver of Reed bow' }));
+    const quiver = within(await screen.findByRole('dialog', { name: 'Quiver' }));
+    const quiverRows = quiver.getAllByRole('checkbox').map((c) => c.closest('.pick-row')!.textContent);
+    expect(quiverRows).toHaveLength(2);
+    for (const text of quiverRows) expect(text).toMatch(/1d4/);
+    expect(quiverRows.join(' ')).not.toMatch(/1d6|1d8/);
+    await user.click(quiver.getByRole('button', { name: 'Close' }));
+    await user.click(atHand().getByRole('button', { name: 'Grip of Fen lance' }));
+    const grip = within(await screen.findByRole('dialog', { name: 'Grip' }));
+    const gripRows = grip.getAllByRole('checkbox').map((c) => c.closest('.pick-row')!.textContent);
+    expect(gripRows).toHaveLength(2);
+    for (const text of gripRows) expect(text).toMatch(/1d4/);
+    expect(gripRows.join(' ')).not.toMatch(/1d8|1d10/);
+  });
+
   it('Attack opens the Attack sheet; Fire one spends one through item.use, logged, Undo in the toast', async () => {
     fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18)]);
     const user = await openPack();
