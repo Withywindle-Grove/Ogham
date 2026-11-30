@@ -156,7 +156,12 @@ import {
   signedNumber,
 } from "../modules/characters/modifierColumns.ts";
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
-import { SaveTiles, SkillSheet } from "./FigureSheets.tsx";
+import {
+  SaveTiles,
+  SavesRuleSheet,
+  SkillSheet,
+  savesGeneralRule,
+} from "./FigureSheets.tsx";
 import { savesLine, scoresLine, skillsLine } from "../modules/library/rolls.ts";
 import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
@@ -1095,6 +1100,8 @@ function SheetView({
   const [open, setOpen] = useState<string | null>(null);
   // A skill tapped: its breakdown sheet, the Player screen's (FigureSheets.tsx).
   const [openSkill, setOpenSkill] = useState<Skill | null>(null);
+  // The Saves line's ⓘ opened: the general rule's pop-up (l5b-6).
+  const [savesRuleOpen, setSavesRuleOpen] = useState(false);
   const phone = usePhone();
   const figures = characterFigures(setting, character, fieldDefs);
   const { raceName, className, values, explaining, abilityName, hideRace } =
@@ -1797,13 +1804,35 @@ function SheetView({
     </section>
   );
   // The Saves line with its d20 in the heading's own row (sv-1, sv-3; plan dec-13 C5), built from the rules set's
-  // `rolls.save`; it replaces the rule's first sentence that sat here (A2). The tiles don't draw it again.
+  // `rolls.save`; it replaces the rule's first sentence that sat here (A2). The tiles don't draw it again. The line ends
+  // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
+  // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
+  const savesGeneral = savesGeneralRule(rulesSets);
   const savesBlock =
     saves.length > 0 ? (
-      <SheetSection key="saves" label="Saves" labelLine={savesLine(rulesSets)}>
+      <SheetSection
+        key="saves"
+        label="Saves"
+        labelLine={savesLine(rulesSets)}
+        labelLineInfo={
+          savesGeneral
+            ? { label: "saves", onOpen: () => setSavesRuleOpen(true) }
+            : null
+        }
+      >
+        {savesGeneral && savesRuleOpen && (
+          <SavesRuleSheet
+            general={savesGeneral}
+            source={figureSourceOf(setting, "saveRule", character.classRef)}
+            onClose={() => setSavesRuleOpen(false)}
+          />
+        )}
         <SaveTiles
           saves={saves}
-          rules={saveRules(rulesSets, { scoresApart: true })}
+          rules={saveRules(rulesSets, {
+            scoresApart: true,
+            ruleApart: savesGeneral !== null,
+          })}
           rulesSets={rulesSets}
           modifiers={(s) =>
             saveModifierLines(s.key, {

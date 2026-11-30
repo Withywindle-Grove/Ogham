@@ -43,6 +43,7 @@ export function SheetSection({
   className,
   labelAction,
   labelLine = null,
+  labelLineInfo = null,
   labelInfo,
   children,
 }: {
@@ -69,6 +70,11 @@ export function SheetSection({
    * rules set's `rolls`; null for the heading alone. Only on a section that doesn't fold.
    */
   labelLine?: RollLine | null;
+  /**
+   * An ⓘ at the end of that rule line (l5b-6: the Saves line's, opening the general rule; frames 42-29, 42-28). Drawn
+   * only with a line; `label` is what it explains ("About <label>").
+   */
+  labelLineInfo?: { label: string; onOpen: () => void } | null;
   /**
    * An ⓘ at the right of the heading's row, opening its explanation (the Player tab's "Abilities and traits": "Hold to
    * move", pg28-7, frame M4e). `label` is what it explains ("About <label>"). Only on a section that doesn't fold.
@@ -134,7 +140,7 @@ export function SheetSection({
               <InfoButton label={labelInfo.label} onOpen={labelInfo.onOpen} />
             </div>
           ) : (
-            <RuleHeading line={labelLine} heading={heading} />
+            <RuleHeading line={labelLine} heading={heading} info={labelLineInfo} />
           )}
           {children}
         </>

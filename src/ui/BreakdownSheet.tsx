@@ -7,7 +7,8 @@ import './BreakdownSheet.css';
 /**
  * The breakdown sheet (plan m5b-players-screens-standard B; 06's Breakdown, as a Sheet variant): a tapped figure's
  * "where this number comes from" (M4b, sr-8, bq-2), the same piece for a score, a save, AC, attack and a skill. One
- * sheet, the rule shown at once (sv-2, sv-2a; plan dec-player-figure-sheet, mockup 14 frames P7 and P7b): the figure
+ * sheet, the rule shown at once (sv-2, sv-2a; plan dec-player-figure-sheet, mockup 14 frames P7 and P7b): a save's own
+ * line in the pack's words first (l5b-6); the figure
  * (a roll's number in the head; a skill's top line, "Succeeds on a 5+," the glyph, "roll 1d6", tfs-1; none for a
  * figure that is not a roll, whose sentence says it, tfb-3); the roll's one line with its die (sv-1, a save's
  * own number in it); "Modifiers", what a score changes (sv-2a, sv-2b); the parts as `Breakdown` draws them (rows, or
@@ -20,6 +21,7 @@ export function BreakdownSheet({
   title,
   figure,
   figureHead = false,
+  lead,
   roll,
   modifiers,
   rows,
@@ -46,6 +48,11 @@ export function BreakdownSheet({
    * (a skill's top line, its lead in bold).
    */
   figureHead?: boolean;
+  /**
+   * The figure's own line in the pack's words, first under the head (a save's `saveCategories[].notes`, l5b-6; frames
+   * 42-19, 42-20). None or '': no line; the app writes none of its own.
+   */
+  lead?: string;
   /** The roll's one line (sv-1): its die's glyph and the words, built from the rules set's `rolls` (pf-20). None: no line. */
   roll?: { die: DieSize; words: string } | null;
   /** What changes the figure, one line each, under the heading "Modifiers" (sv-2a, sv-2b). None or empty: no heading. */
@@ -72,6 +79,7 @@ export function BreakdownSheet({
     <SheetScope.Provider value>
       <Dialog label={title} onClose={onClose} preview={preview} reading readingAction={footAction} {...(figureHead ? { figure } : {})}>
         <div className="breakdown-sheet">
+          {lead && <p className="reading breakdown-sheet__lead">{lead}</p>}
           {!figureHead && figure !== undefined && figure !== null && figure !== '' && <p className="breakdown-sheet__figure">{figure}</p>}
           {roll && <RollRow die={roll.die}>{roll.words}</RollRow>}
           {modifiers && modifiers.length > 0 && (
