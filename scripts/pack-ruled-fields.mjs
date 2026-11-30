@@ -13,12 +13,14 @@
 // - an item's `charges.unit` and `charges.units` (G-233, dg-5, dg-18): words when given, and a unit that doesn't end in
 //   "s" (a plural, or an uncountable word, given as the unit), else a warning;
 // - a person's `holds` (G-228, dg-10, dg-15): an item it can't find, a qty that isn't whole and 1 or more, an item held by
-//   two people (warnings), and a person with holds whom no place names (a note).
+//   two people, a line's magic item as a treasure row's (F1's rest, #308) (warnings), and a person with holds whom no
+//   place names (a note).
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { magicItemNotes } from './pack-additions.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -198,6 +200,8 @@ function holdsFindings(file) {
       const ours = item.pack === null || item.pack === own;
       if (ours && !items.has(item.id)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names "${item.ref}", which isn’t an item in this pack; ${MISSING_SEEN}` });
       if (line.qty !== undefined && !(Number.isInteger(line.qty) && line.qty >= 1)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1}: qty should be a whole number of 1 or more; the app reads 1.` });
+      // F1's rest (#308): a held line may carry a treasure row's hidden part, a magic item's truth, checked as one.
+      if (line.magicItem !== undefined) for (const text of magicItemNotes(`${at}: holds line ${i + 1}`, line.magicItem, 'so the held thing keeps no truth')) found.push({ level: 'warning', text });
       const key = `${ours ? '' : item.pack}:${item.id}`;
       const first = holder.get(key);
       if (first !== undefined && first !== label(person)) found.push({ level: 'warning', text: `${at}: holds "${item.ref}", which "${first}" holds too; a held thing has one home, so list it on one person.` });

@@ -1,0 +1,546 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a pack without parts > reads exactly as today 1`] = `
+{
+  "ok": true,
+  "pack": {
+    "counts": {
+      "class": 2,
+      "fieldTemplate": 1,
+      "item": 8,
+      "option": 7,
+      "rulesSet": 1,
+      "startingKit": 1,
+      "traitList": 1,
+    },
+    "entries": [
+      {
+        "data": {
+          "abilities": [
+            {
+              "key": "MUS",
+              "name": "Muscle",
+            },
+            {
+              "key": "WIT",
+              "name": "Wit",
+            },
+          ],
+          "byOption": {
+            "fen-calm-crew=on": {
+              "morale": null,
+            },
+            "fen-carrying=coin": {
+              "encumbrance": {
+                "mode": "coin",
+              },
+            },
+          },
+          "id": "fen-options-rules",
+          "morale": {
+            "note": "Frightened folk may run.",
+          },
+          "name": "Fen options rules",
+        },
+        "kind": "rulesSet",
+        "name": "Fen options rules",
+        "packEntryId": "fen-options-rules",
+      },
+      {
+        "data": {
+          "category": "Items and treasure",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "none",
+              "name": "No guns",
+              "notes": "No powder weapons exist.",
+            },
+            {
+              "id": "wheel",
+              "name": "Wheel guns",
+              "notes": "Wheel-lock guns can be bought.",
+            },
+            {
+              "id": "flint",
+              "name": "Flint guns",
+              "notes": "Flint guns can be bought; wheel guns are cheaper.",
+            },
+          ],
+          "default": "none",
+          "id": "fen-powder",
+          "name": "Powder age",
+          "notes": "Which powder weapons exist in the fen.",
+        },
+        "kind": "option",
+        "name": "Powder age",
+        "packEntryId": "fen-powder",
+      },
+      {
+        "data": {
+          "category": "Characters",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "off",
+              "name": "Off",
+            },
+            {
+              "id": "on",
+              "name": "On",
+            },
+          ],
+          "default": "off",
+          "id": "fen-moon-marks",
+          "name": "Moon marks",
+          "notes": "Each character is born under a moon mark.",
+        },
+        "kind": "option",
+        "name": "Moon marks",
+        "packEntryId": "fen-moon-marks",
+      },
+      {
+        "data": {
+          "category": "Combat",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "off",
+              "name": "Off",
+            },
+            {
+              "id": "on",
+              "name": "On",
+            },
+          ],
+          "default": "off",
+          "id": "fen-warden-staves",
+          "name": "Warden staves",
+          "notes": "Lantern Wardens may also fight with a staff.",
+        },
+        "kind": "option",
+        "name": "Warden staves",
+        "packEntryId": "fen-warden-staves",
+      },
+      {
+        "data": {
+          "category": "Characters",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "off",
+              "name": "Off",
+            },
+            {
+              "id": "on",
+              "name": "On",
+            },
+          ],
+          "default": "off",
+          "id": "fen-heavy-coats",
+          "name": "Heavy coats for wardens",
+          "notes": "Lantern Wardens may wear bog-iron coats.",
+        },
+        "kind": "option",
+        "name": "Heavy coats for wardens",
+        "packEntryId": "fen-heavy-coats",
+      },
+      {
+        "data": {
+          "category": "Combat",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "off",
+              "name": "Off",
+            },
+            {
+              "id": "on",
+              "name": "On",
+            },
+          ],
+          "default": "off",
+          "id": "fen-calm-crew",
+          "name": "Calm crews",
+          "notes": "Nobody ever runs: no morale.",
+        },
+        "kind": "option",
+        "name": "Calm crews",
+        "packEntryId": "fen-calm-crew",
+      },
+      {
+        "data": {
+          "category": "Items and treasure",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "off",
+              "name": "Off",
+            },
+            {
+              "id": "on",
+              "name": "On",
+            },
+          ],
+          "default": "off",
+          "id": "fen-reed-kits",
+          "name": "Reed kits",
+          "notes": "A ready-made reed kit for every class.",
+        },
+        "kind": "option",
+        "name": "Reed kits",
+        "packEntryId": "fen-reed-kits",
+      },
+      {
+        "data": {
+          "category": "Items and treasure",
+          "changeLater": "allow",
+          "choices": [
+            {
+              "id": "none",
+              "name": "Not tracked",
+              "notes": "Nobody counts what they carry.",
+            },
+            {
+              "id": "coin",
+              "name": "By coin weight",
+              "notes": "Everything is weighed in coins.",
+              "short": "Coin weight",
+            },
+          ],
+          "default": "none",
+          "id": "fen-carrying",
+          "name": "Carrying",
+          "notes": "How the fen counts what a character carries.",
+          "ruleKey": "encumbrance",
+        },
+        "kind": "option",
+        "name": "Carrying",
+        "packEntryId": "fen-carrying",
+      },
+      {
+        "data": {
+          "appliesTo": "pc",
+          "fields": [
+            {
+              "group": "Abilities",
+              "key": "MUS",
+              "label": "MUS",
+              "showOnCard": true,
+              "type": "number",
+            },
+            {
+              "group": "Abilities",
+              "key": "WIT",
+              "label": "WIT",
+              "showOnCard": true,
+              "type": "number",
+            },
+            {
+              "from": "fen-moon-marks",
+              "group": "Who they are",
+              "key": "moonMark",
+              "label": "Moon mark",
+              "option": "fen-moon-marks=on",
+              "showOnCard": true,
+              "type": "list",
+            },
+          ],
+          "id": "fen-options-sheet",
+          "name": "Fen options sheet",
+        },
+        "kind": "fieldTemplate",
+        "name": "Fen options sheet",
+        "packEntryId": "fen-options-sheet",
+      },
+      {
+        "data": {
+          "die": "d4",
+          "entries": [
+            {
+              "blurb": "Quiet and quick.",
+              "id": "thin-moon",
+              "max": 2,
+              "min": 1,
+              "name": "Thin moon",
+            },
+            {
+              "blurb": "Loud and lucky.",
+              "id": "full-moon",
+              "max": 4,
+              "min": 3,
+              "name": "Full moon",
+            },
+          ],
+          "id": "fen-moon-marks",
+          "name": "Moon marks",
+          "option": "fen-moon-marks",
+        },
+        "kind": "traitList",
+        "name": "Moon marks",
+        "packEntryId": "fen-moon-marks",
+      },
+      {
+        "data": {
+          "armourAllowed": {
+            "types": [
+              "light",
+            ],
+          },
+          "blurb": "Keeps the light alive.",
+          "byOption": {
+            "fen-heavy-coats=on": {
+              "armourAllowed": {
+                "types": [
+                  "light",
+                  "heavy",
+                ],
+              },
+            },
+          },
+          "hitDie": "d8",
+          "id": "lantern-warden",
+          "name": "Lantern Warden",
+          "weaponsAllowed": {
+            "ids": [
+              "eel-knife",
+            ],
+            "mode": "list",
+            "optional": {
+              "ids": [
+                "reed-staff",
+              ],
+              "option": "fen-warden-staves",
+            },
+          },
+        },
+        "kind": "class",
+        "name": "Lantern Warden",
+        "packEntryId": "lantern-warden",
+      },
+      {
+        "data": {
+          "blurb": "Keeps the peace with a smoking gun.",
+          "hitDie": "d6",
+          "id": "powder-bailiff",
+          "name": "Powder Bailiff",
+          "option": "fen-powder=flint",
+        },
+        "kind": "class",
+        "name": "Powder Bailiff",
+        "packEntryId": "powder-bailiff",
+      },
+      {
+        "data": {
+          "category": "weapon",
+          "id": "eel-knife",
+          "name": "Eel knife",
+          "slot": "hand",
+          "value": {
+            "gp": 2,
+          },
+          "weapon": {
+            "damage": "1d4",
+          },
+          "weaponTags": [
+            "Melee",
+          ],
+          "weightCoin": 10,
+        },
+        "kind": "item",
+        "name": "Eel knife",
+        "packEntryId": "eel-knife",
+      },
+      {
+        "data": {
+          "byOption": {
+            "fen-warden-staves=on": {
+              "value": {
+                "gp": 3,
+              },
+            },
+          },
+          "category": "weapon",
+          "id": "reed-staff",
+          "name": "Reed staff",
+          "slot": "hand",
+          "value": {
+            "gp": 1,
+          },
+          "weapon": {
+            "damage": "1d6",
+          },
+          "weaponTags": [
+            "Melee",
+          ],
+          "weightCoin": 40,
+        },
+        "kind": "item",
+        "name": "Reed staff",
+        "packEntryId": "reed-staff",
+      },
+      {
+        "data": {
+          "armourType": "light",
+          "category": "armour",
+          "id": "waxed-coat",
+          "name": "Waxed coat",
+          "slot": "armour",
+          "value": {
+            "gp": 10,
+          },
+          "weightCoin": 100,
+        },
+        "kind": "item",
+        "name": "Waxed coat",
+        "packEntryId": "waxed-coat",
+      },
+      {
+        "data": {
+          "armourType": "heavy",
+          "category": "armour",
+          "id": "bog-iron-coat",
+          "name": "Bog-iron coat",
+          "slot": "armour",
+          "value": {
+            "gp": 40,
+          },
+          "weightCoin": 400,
+        },
+        "kind": "item",
+        "name": "Bog-iron coat",
+        "packEntryId": "bog-iron-coat",
+      },
+      {
+        "data": {
+          "category": "weapon",
+          "id": "wheel-gun",
+          "name": "Wheel gun",
+          "option": "fen-powder=wheel",
+          "slot": "hand",
+          "value": {
+            "gp": 60,
+          },
+          "weapon": {
+            "damage": "1d8",
+          },
+          "weaponTags": [
+            "Missile",
+          ],
+          "weightCoin": 60,
+        },
+        "kind": "item",
+        "name": "Wheel gun",
+        "packEntryId": "wheel-gun",
+      },
+      {
+        "data": {
+          "category": "weapon",
+          "id": "flint-gun",
+          "name": "Flint gun",
+          "option": "fen-powder=flint",
+          "slot": "hand",
+          "value": {
+            "gp": 80,
+          },
+          "weapon": {
+            "damage": "1d8",
+          },
+          "weaponTags": [
+            "Missile",
+          ],
+          "weightCoin": 50,
+        },
+        "kind": "item",
+        "name": "Flint gun",
+        "packEntryId": "flint-gun",
+      },
+      {
+        "data": {
+          "byOption": {
+            "fen-powder=flint": {
+              "value": {
+                "gp": 3,
+              },
+            },
+          },
+          "category": "gear",
+          "id": "powder-horn",
+          "name": "Powder horn",
+          "option": [
+            "fen-powder=wheel",
+            "fen-powder=flint",
+          ],
+          "value": {
+            "gp": 5,
+          },
+          "weightCoin": 10,
+        },
+        "kind": "item",
+        "name": "Powder horn",
+        "packEntryId": "powder-horn",
+      },
+      {
+        "data": {
+          "byOption": {
+            "fen-powder=wheel,fen-powder=flint": {
+              "notes": "Found, never sold.",
+              "value": null,
+            },
+          },
+          "category": "gear",
+          "id": "bog-lamp",
+          "name": "Bog lamp",
+          "value": {
+            "gp": 2,
+          },
+          "weightCoin": 20,
+        },
+        "kind": "item",
+        "name": "Bog lamp",
+        "packEntryId": "bog-lamp",
+      },
+      {
+        "data": {
+          "blurb": "Knife and coat.",
+          "classIds": [
+            "lantern-warden",
+          ],
+          "id": "warden-reed-kit",
+          "items": [
+            {
+              "itemId": "eel-knife",
+              "qty": 1,
+            },
+            {
+              "itemId": "waxed-coat",
+              "qty": 1,
+            },
+          ],
+          "name": "Warden's reed kit",
+          "option": "fen-reed-kits",
+        },
+        "kind": "startingKit",
+        "name": "Warden's reed kit",
+        "packEntryId": "warden-reed-kit",
+      },
+    ],
+    "meta": {
+      "extra": {
+        "author": "Invented for the app's tests",
+        "description": "An invented setting for testing the shared option reader (options-gates PR 1): entries, fields and sections behind optional rules, with made-up names and numbers.",
+        "id": "fixture-fen-options",
+        "shortName": "Fen options",
+      },
+      "formatVersion": 2,
+      "kind": "setting",
+      "name": "Invented options sample",
+      "notes": "",
+      "source": "",
+      "version": "0.1",
+    },
+    "problems": [],
+    "warnings": [],
+  },
+}
+`;

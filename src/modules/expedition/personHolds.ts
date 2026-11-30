@@ -4,6 +4,7 @@
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
 import { heldKey } from './findSend.ts';
+import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
 export interface HoldsEntry {
@@ -27,6 +28,12 @@ export interface HeldThing {
   /** The book's note ("On a cord at her neck"); null when none. */
   note: string | null;
   libraryEntryId: string | null;
+  /**
+   * The magic item's truth the line carries (F1's rest, #308: a held line's `magicItem`, as a treasure row's): its real
+   * name, what it does and what the senses tell, the GM's like the person (the pack's `source` is not read). Present only
+   * when the line gives a name and words; never part of a send.
+   */
+  magic?: { name: string; text: string; noticed: string };
 }
 
 /** Her things, in the pack's order, and how many lines name an item no attached pack has (finding 6: never named). */
@@ -99,7 +106,8 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     if (things.some((t) => t.key === key)) continue;
     const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
     const note = isObject(line) ? text(line.note) : '';
-    things.push({ key, itemId: id, name: text(found.name) || id, qty, note: note || null, libraryEntryId: found.entryId ?? null });
+    const magic = isObject(line) ? magicItemOf(line) : null;
+    things.push({ key, itemId: id, name: text(found.name) || id, qty, note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
   }
   return { personId: person.packEntryId, things, missing };
 }

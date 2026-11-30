@@ -12,6 +12,7 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
+import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -170,6 +171,10 @@ export interface PackMeta {
   notes: string;
   /** What else the file says about itself (author, licence…): kept and shown with the pack, not used. */
   extra: Record<string, unknown>;
+  /** The pack id of the setting a supplement was written for (sp-9): words only, never blocks, never resolves. Kept in `extra` too, so it is stored. */
+  prefers?: string;
+  /** Who wrote the pack, as text (F14). Kept in `extra` too, so it is stored. */
+  credits?: string;
 }
 
 /** The meta keys the app reads; the rest are kept as they are. */
@@ -179,6 +184,8 @@ export interface ReadPack {
   meta: PackMeta;
   entries: PackEntry[];
   counts: Partial<Record<EntryKind, number>>;
+  /** The pack's parts (sp-8), when the file has a `parts` list; absent for a pack without one, which reads as before. */
+  parts?: SupplementPart[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -190,6 +197,23 @@ export type ReadResult = { ok: true; pack: ReadPack } | { ok: false; message: st
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * A treasure list's `valueOf` other than "each" or "lot" (F8, G-232), named; it is read as the lot. The pack's own field
+ * only: every object has a `valueOf` method.
+ */
+function valueOfNotes(at: string, treasure: unknown[]): string[] {
+  return treasure.flatMap((entry, t) => {
+    const said = isObject(entry) ? Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value : undefined;
+    return said === undefined || said === 'each' || said === 'lot' ? [] : [`${at}treasure ${t + 1}: valueOf ${JSON.stringify(said)} isn't "each" or "lot", so its worth is read as the lot's.`];
+  });
+}
+
+/**
+ * A treasure entry's parts that are the GM's (its magic item's truth, its worth and its item, as a place's piece keeps
+ * them, pg-1), left off a table opened to players (F7, hard rule 5).
+ */
+const OPEN_TABLE_HIDDEN = ['magicItem', 'value', 'itemId'];
 
 /** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
 function patchName(raw: Record<string, unknown>): string {
@@ -216,9 +240,12 @@ export function readPackJson(fileText: string): ReadResult {
   const warnings: string[] = [];
   const problems: string[] = [];
   const entries: PackEntry[] = [];
+  // A supplement's parts (sp-8): read on their own, not as entries.
+  const parts = file.parts === undefined ? undefined : readParts(file.parts);
+  if (parts) warnings.push(...parts.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts') continue;
     if (!(key in PACK_PARTS)) {
       warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
       continue;
@@ -286,6 +313,26 @@ export function readPackJson(fileText: string): ReadResult {
         } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
+      // Treasure (F7, F8; #308): a table row's `treasure` is the hoard's shape, kept as written; a table is the GM's, so the
+      // database keeps it whole from players. One opened to players ("gmOnly": false) is read whole by them, and the split
+      // takes an entry's own fields only, so each row's magic item's truth, worth and item id (the GM's, pg-1, as a
+      // place's piece keeps them) are left out (hard rule 5), as provenance is. `valueOf` other than "each" or "lot" is named; it reads as the lot.
+      if (kind === 'table' && Array.isArray(raw.rows)) {
+        const open = raw.gmOnly === false;
+        const rows = raw.rows.map((row, r) => {
+          if (!isObject(row) || !Array.isArray(row.treasure)) return row;
+          warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
+          if (!open) return row;
+          const treasure = row.treasure.map((entry, t) => {
+            if (!isObject(entry) || OPEN_TABLE_HIDDEN.every((field) => entry[field] === undefined)) return entry;
+            warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}, treasure ${t + 1}'s magic item, worth and item would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM's.`);
+            return Object.fromEntries(Object.entries(entry).filter(([field]) => !OPEN_TABLE_HIDDEN.includes(field)));
+          });
+          return { ...row, treasure };
+        });
+        if (open) data = { ...data, rows };
+      }
+      if (kind === 'location' && Array.isArray(raw.treasure)) warnings.push(...valueOfNotes(`${key}: "${name}", `, raw.treasure));
       // An item's one-unit and plural names (ruled 2026-10-26) are words the app shows: text only.
       if (kind === 'item') {
         for (const field of ['unitName', 'pluralName'].filter((f) => raw[f] !== undefined && (typeof raw[f] !== 'string' || !String(raw[f]).trim()))) {
@@ -374,6 +421,11 @@ export function readPackJson(fileText: string): ReadResult {
     else if (hasRaces && !raceIds.has(named)) warnings.push(`${where}: defaultRace names "${named}", which isn't one of this pack's races. Another attached pack must supply it.`);
   }
 
+  // Parts and the setting a supplement was written for (sp-8, sp-9): what the checker notes, the preview too.
+  const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
+  const prefers = text(meta.prefers);
+  warnings.push(...partNotes(parts?.parts, entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data })), { id: text(meta.id), prefers }));
+
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
   const declared = file.formatVersion === 2 ? 2 : 1;
   if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2) {
@@ -402,7 +454,10 @@ export function readPackJson(fileText: string): ReadResult {
         source: text(meta.source),
         notes: text(meta.notes),
         extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key))),
+        ...(prefers ? { prefers } : {}),
+        ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
       },
+      ...(parts ? { parts: parts.parts } : {}),
       entries,
       counts,
       warnings,

@@ -598,3 +598,58 @@ describe("a treasure entry's coins and how an odd coin word is read (pf-24, pf-2
     expect(treasureNotes(file)).toEqual(['locations: "reed-stair": treasure 1: coins "heron" should be a whole number of 0 or more, not 1.5.']);
   });
 });
+
+describe("a table row's treasure and a treasure entry's valueOf (F7, F8; G-231, G-232; #308)", () => {
+  /** An invented pack with its own coins and one encounter table whose first row holds the given treasure. */
+  const withRowTreasure = (treasure, table = {}) => ({
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { id: 'fen-rules', name: 'Fen rules', kind: 'setting' },
+    rulesSets: [{ id: 'fen-set', name: 'Fen set', currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }] }],
+    tables: [{ id: 'fen-meetings', name: 'Fen meetings', die: 'd6', rows: [{ min: 1, max: 6, result: 'A Bog lurker', treasure }], ...table }],
+  });
+  const rowNotes = (file) => additionNotes(file).filter((n) => /treasure/.test(n));
+
+  // Purpose: a row's treasure written in the hoard's shape (coins, worth, qty, valueOf each or lot, a magic item with its
+  // name and words) gives no note.
+  it("says nothing of a row's treasure written in the hoard's shape", () => {
+    const good = withRowTreasure([
+      { text: 'A curved green dagger', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.', noticed: 'Green and wet to the touch.' } },
+      { text: 'Eel-bone pins', qty: 4, value: { heron: 1 }, valueOf: 'each' },
+      { text: '9 herons', coins: { heron: 9 }, valueOf: 'lot' },
+    ]);
+    expect(rowNotes(good)).toEqual([]);
+  });
+
+  // Purpose: the hoard's checks run on a row's treasure as on a place's (coin notes first, as at a place): a coin the
+  // setting lacks, a qty, a magic item missing its words; and treasure that isn't a list is named.
+  it("checks a row's treasure as a place's", () => {
+    const notes = rowNotes(withRowTreasure([{ text: 'Pins', qty: 0 }, { text: 'Dagger', magicItem: { name: 'Fang' } }, { text: '3 hx.', coins: { hx: 3 } }]));
+    expect(notes).toEqual([
+      'tables: "fen-meetings", row 1: treasure 3: coins names "hx", which isn\'t one of this setting\'s coins (heron); store the amount under the coin it is read as and say how in coinsReadAs (pf-24a).',
+      'tables: "fen-meetings", row 1: treasure 1: qty should be a whole number of 1 or more, not 0 (it is read as 1).',
+      'tables: "fen-meetings", row 1: treasure 2: magicItem should be { name, text, noticed?, source? }: text is missing, so it makes no piece (p2p-29).',
+    ]);
+    expect(rowNotes(withRowTreasure('a dagger'))).toEqual(['tables: "fen-meetings", row 1: treasure should be a list of treasure entries ({ text, value?, coins?, qty?, valueOf?, magicItem? }, the hoard\'s shape).']);
+  });
+
+  // Purpose: valueOf other than "each" or "lot" is a note, on a row's treasure and on a place's.
+  it('notes a valueOf other than each or lot, wherever the treasure is', () => {
+    expect(rowNotes(withRowTreasure([{ text: 'Pins', value: { heron: 1 }, valueOf: 'per piece' }]))).toEqual([
+      'tables: "fen-meetings", row 1: treasure 1: valueOf should be "each" or "lot" (the lot when left out), not "per piece"; it is read as the lot.',
+    ]);
+    const place = { format: 'tabletop-pack', formatVersion: 3, meta: { id: 'reed-stair', name: 'The Reed Stair' }, locations: [{ id: 'reed-stair', name: 'The Reed Stair', treasure: [{ text: 'Opals', value: { heron: 30 }, valueOf: 2 }] }] };
+    expect(additionNotes(place).filter((n) => /valueOf/.test(n))).toEqual([
+      'locations: "reed-stair": treasure 1: valueOf should be "each" or "lot" (the lot when left out), not 2; it is read as the lot.',
+    ]);
+  });
+
+  // Purpose: on a table opened to players, a row's magic item, worth and item id would reach them; the importer leaves
+  // them out, and the checker says so before the import does.
+  it("notes a row's magic item, worth and item on a table opened to players", () => {
+    const open = withRowTreasure([{ text: 'A curved green dagger', itemId: 'fang', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }, { text: 'Pins', qty: 4 }], { gmOnly: false });
+    expect(rowNotes(open)).toEqual([
+      'tables: "fen-meetings", row 1: treasure 1: the table is open to players ("gmOnly": false), so its magic item, worth and item are left out on import; take "gmOnly": false off to keep them (the table is then the GM\'s).',
+    ]);
+  });
+});
