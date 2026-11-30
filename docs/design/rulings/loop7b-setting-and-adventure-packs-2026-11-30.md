@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: Loop 7b, sitting A (intent `docs/intents/2026-11-30-setting-and-adventure-packs.md`, accepted 2026-11-30): a setting and an adventure, shaped and taken in well
-absorbed-into: nothing yet. Mockup page `docs/design/mockups/december/57-the-settings-switches.html` (drawn 2026-11-30, redrawn as ruled the same day, not yet approved)
+absorbed-into: nothing yet. Mockup page `docs/design/mockups/december/57-the-settings-switches.html` (drawn 2026-11-30, redrawn as ruled the same day, approved 2026-11-30, Francis: "Yes")
 supersedes: nothing. Builds on loop 7 (`loop7-supplement-packs-2026-11-30.md`, sp-1 to sp-23), which it does not re-rule
 ---
 
@@ -46,7 +46,7 @@ The ⚑ below this section are kept as offered; this table is what holds. Where 
 | lb-22 (⚑ 12) | **A.** `givenAt: <place id>` (optional) on a rumour or hook; none means anywhere | "a" |
 | lb-23 (⚑ 13) | **All A, two rows changed by the Pack Creator's answers.** C-F2: `byLevel` on a skill's chance (invented: a Lantern Warden's chance rising at levels 4 and 8). **C-F5: the purse already holds coins by kind** (the rules set's `currency`); the gap is the pack's printed sheet: its coin fields have no `home`, so they take `home: "pack"` (the Pack tab). **A-F3: no stub places exist; no `stub` field.** Two places lead into a section the pack does not hold; the way stays words there. The rest as the ⚑ 13 table's A column | "all a" |
 | lb-24 (⚑ 14) | **All A.** C-I1 grouped by kind with counts, folded; C-I2 the checker across a stack and the app resolving an old id through `replaces`; A-I1 `itemId` on treasure rows; A-I2 Update refreshes the words of every made place the GM has not edited, "Book's words changed" with Compare › on one he has | "all a" |
-| lb-25 (C5, C6, C7, C9) | Page 57's critique taken: chapter lines count choices only, the toolkit said only when off (C5); the toolkit row says what it holds and has its ⓘ, "Off, these are offered nowhere; the core rule stays." (C6); "Optional rule" dropped where a row has nothing else to say, "Pick one" alone, "Core rule" kept (C7); "Run by hand ›" checked at 375 when built (C9). C2, C3, C4 settled by ⚑ 2, 7, 6; C8 kept. Page 57 redrawn once, 30 Nov; **not yet approved** (Francis approves from the new pictures) | "C5, C6, C7 and C9" |
+| lb-25 (C5, C6, C7, C9) | Page 57's critique taken: chapter lines count choices only, the toolkit said only when off (C5); the toolkit row says what it holds and has its ⓘ, "Off, these are offered nowhere; the core rule stays." (C6); "Optional rule" dropped where a row has nothing else to say, "Pick one" alone, "Core rule" kept (C7); "Run by hand ›" checked at 375 when built (C9). C2, C3, C4 settled by ⚑ 2, 7, 6; C8 kept. Page 57 redrawn once, 30 Nov; approved 2026-11-30 from the new pictures ("Yes") | "C5, C6, C7 and C9" |
 | lb-26 (C-R4) | The Pack Creator's ask, a checker note on a sentence repeated across entries, goes to spec 7b-A as a note (no screen) | Pack Creator answers (C-R5, A-R2, A-R3 closed by loop 7) |
 | lb-27 (⚑ 15, the tag review) | **The closed list is 19 words:** the 12 of lb-1, the six the Pack Creator proposed, and **[Character Creation]** (new: the class sections for late levels take it, not [Downtime]). **The inconsistencies are corrected** to one word each: the listed words, "Rumours", plural "Encounter Tables"; the 07 list rejects the others (Expedition, Rumors, Encounter Table, the "= value" form; Multi-Modal or Expedition Mode by what the section is; Knowledge, not Places or People). **The 28 untagged sections** are a Pack Creator pack task. The seven new words in ⚑ 8's groups (designer's placing): | "late-level class sections -> Character Creation / six new tags accepted / correct inconsistencies" |
 
@@ -238,7 +238,7 @@ The seven new tags in ⚑ 8's groups (lb-27):
 | C-R2 five dropped options restored with their old ids | lb-7 (drop nothing); Pack Creator, loop 8 |
 | C-R4, C-R5 | C-R4: a checker note on a sentence repeated across entries, spec 7b-A (lb-26); C-R5: closed by loop 7 (R4) |
 | A-R1 the book draws no paths | lb-5, ⚑ 11 |
-| A-R2 to A-R4 six outside-material questions | A-R2, A-R3 closed by loop 7. A-R4 (four premades with an outside class, one with outside gear, one page pointing to another book's table): pack content, the Pack Creator asks the GM at the adventure's rebuild (loop 10), as lb-21's links; no design ruling |
+| A-R2 to A-R4 six outside-material questions | A-R2, A-R3 closed by loop 7. A-R4 (four premades with an outside class, one with outside gear, one page pointing to another book's table): pack content, the Pack Creator asks the GM at the adventure's rebuild (loop 10), as lb-21's links; no design ruling (Francis confirmed 2026-11-30: "Yes") |
 | App can't model (both surveys) | Appendix |
 | One home for hidden items | lb-8, docs-sync after loop 7 |
 
