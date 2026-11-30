@@ -469,6 +469,7 @@ export function PictureSection({
   who,
   onChanged,
   page,
+  onEyeBlocked,
 }: {
   db: Db;
   user: CurrentUser;
@@ -478,6 +479,8 @@ export function PictureSection({
   picture: PicturePiece | null;
   who: string;
   onChanged: () => void;
+  /** The eye can't act here (in town between expeditions; piece E): a tap on it opens this pop-up and writes nothing. */
+  onEyeBlocked?: () => void;
   /**
    * The GM's place page (5b, page 11): `row` is the picture as the first row of Pieces (the picture, "Picture.", Change
    * picture and Take it off, its bare eye at the right; no heading, no state line: the eye says it); `add` is "+ Picture"
@@ -536,6 +539,7 @@ export function PictureSection({
   }
 
   async function toggle() {
+    if (onEyeBlocked) return onEyeBlocked();
     if (!picture || busy) return;
     setBusy(true);
     const command = picture.shown ? hidePiece : showPiece;

@@ -21,7 +21,7 @@ import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadSc
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, type Expedition } from '../modules/expedition/play.ts';
 import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
-import { PlaceCard, PlaceLine } from './PlaceCard.tsx';
+import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine, TownScreen } from './TownScreen.tsx';
@@ -64,6 +64,9 @@ import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
 
 /** The players' map, not read: the GM's view as another player has no read naming that player yet (read, none shared). */
+
+/** The party's groups (and with them the place) couldn't be read. */
+const GROUPS_UNREAD = "Couldn't load the party's groups. Check your connection and try again.";
 
 interface Loaded {
   members: GroupOf;
@@ -182,6 +185,8 @@ export function PartyGroups({
   const show = useToast();
   const logVersion = useLogVersion();
   const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [version, setVersion] = useState(0);
   // The GM's group in focus (this device's).
   const [focus, setFocus] = useState(1);
@@ -211,20 +216,19 @@ export function PartyGroups({
     void Promise.all([loadGroupMembers(db, campaign.id), loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
       const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs);
       if (!current) return;
-      setLoaded(members && marchers && places ? { members, marchers, ...places } : 'error');
+      const read = members && marchers && places ? { members, marchers, ...places } : null;
+      setRefreshFailed(!read);
+      setLoaded((had) => read ?? (gm && had && had !== 'error' ? had : 'error'));
     });
     return () => {
       current = false;
     };
   }, [db, user, campaign.id, logVersion, version, gm, me, readAs]);
 
-  // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, but in a
-  // town; while the read is still out it may: the strip keeps what waits out of sight meanwhile (S8b).
-  useExpectPanel(
-    gm &&
-      (loaded === null ||
-        (loaded !== 'error' && !!loaded.expedition && (loaded.places.size === 0 || [...loaded.places.values()].some((row) => !(row.place && isSettlement(row.place)))))),
-  );
+  // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, and in a
+  // town between expeditions (piece E); while the read is still out it may: the strip keeps what waits out of sight
+  // meanwhile (S8b).
+  useExpectPanel(gm && (loaded === null || (loaded !== 'error' && (!!loaded.expedition || [...loaded.lastPlaces.values()].some((row) => isSettlement(row.place))))));
   if (loaded === null) {
     // A player's Scene (P1; PL9): still bars where the page's cards will be, one in each column.
     if (!gm)
@@ -253,7 +257,7 @@ export function PartyGroups({
           {lead}
           <section className="groups" aria-label="Marching order">
             <p className="groups__note" role="alert">
-              Couldn't load the party's groups. Check your connection and try again.
+              {GROUPS_UNREAD}
             </p>
             <StackedButton icon="refresh" label="Try again" onClick={() => setVersion((v) => v + 1)} />
           </section>
@@ -285,7 +289,8 @@ export function PartyGroups({
   // ⚑ 7: a picked place remembers its region, from the rules sets' regional tables.
   const regionalTables = regionalTablesOfRulesSets(setting?.rulesSets ?? []);
   // The town screen (delivery 5, pull request 2): a place its pack marks a settlement, or one marked Safe or Hostile.
-  const townOf = (n: number, row: GroupPlace | null | undefined, embedded: boolean) =>
+  // Piece E: only its places, things to do and encounters, inside the GM's place page, until piece F replaces them.
+  const townOf = (n: number, row: GroupPlace | null | undefined) =>
     row?.place && isSettlement(row.place) ? (
       <TownScreen
         key={`town:${row.place.id}:${row.place.version}`}
@@ -300,7 +305,8 @@ export function PartyGroups({
         switches={switches}
         offerSwitches={adventure}
         underWay={expedition !== null}
-        embedded={embedded}
+        embedded
+        overview={false}
         onChanged={() => setVersion((v) => v + 1)}
       />
     ) : null;
@@ -428,17 +434,20 @@ export function PartyGroups({
       player={player}
     />
   );
-  // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, but in a town, which keeps
-  // today's town screen until 5t. The marching order is the last thing in its right column.
+  // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
+  // the party stayed (piece E, TC1: the old town screen's own card leaves the GM's Scene; its places, things to do and
+  // encounters stand in the page's card until piece F). The marching order is the last thing in its right column.
   const pageOf = (n: number) => {
-    const row = places.get(n) ?? null;
-    if (!expedition || !gm || (row?.place && isSettlement(row.place))) return null;
+    if (!gm) return null;
+    const last = lastPlaces.get(n) ?? null;
+    if (!expedition && !isSettlement(last?.place)) return null;
+    const row = expedition ? (places.get(n) ?? null) : last;
     return (
       <GmPlacePage
         db={db}
         user={user}
         campaign={campaign}
-        expeditionId={expedition.id}
+        expeditionId={expedition?.id ?? null}
         group={n}
         groupLabel={split ? groupName(n) : null}
         row={row}
@@ -450,6 +459,8 @@ export function PartyGroups({
         oneColumn={day}
         marching={marchingOf(n)}
         turns={turns}
+        townRules={townRules}
+        town={townOf(n, row)}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
@@ -457,25 +468,6 @@ export function PartyGroups({
   const viewOf = (n: number) =>
     pageOf(n) ?? (
     <>
-      {expedition && gm && (
-        <PlaceCard
-          db={db}
-          user={user}
-          campaign={campaign}
-          group={n}
-          groupLabel={split ? groupName(n) : null}
-          row={places.get(n) ?? null}
-          checks={checks}
-          recent={recent}
-          regionalTables={regionalTables}
-          terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
-          phone={sheet}
-          town={townOf(n, places.get(n), true)}
-          onChanged={() => setVersion((v) => v + 1)}
-        />
-      )}
-      {/* In town and in Downtime (no expedition under way): the town screen on its own, where the party stayed. */}
-      {!expedition && gm && townOf(n, lastPlaces.get(n), false)}
       {/* B18: the players' table view puts the marching order (with Rest under it) above the place. */}
       {marchingOf(n)}
       {expedition && !gm && <PlaceLine place={scene.get(n) ?? null} db={db} campaignId={campaign.id} phone={sheet} rules={placeRules.filter((r) => r.group === n)} />}
@@ -624,6 +616,8 @@ export function PartyGroups({
       <div className="groups-layout__main">
         {lead}
         <section className="groups" aria-label={day ? 'The day' : split ? 'The party, split into groups' : 'The party'}>
+          {/* Piece E (TC1): a refresh that failed keeps the page as it was, with this row and Try again. */}
+          {gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} onRetry={() => setVersion((v) => v + 1)} />}
           {focusChips}
           {playersPage ? (
             playersPageOf()

@@ -254,11 +254,13 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
     await screen.findByText('Expedition ended');
-    // The place card goes with the expedition; the town screen stands alone, its name on top.
+    // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
+    // Overview; the town's places stand in its card.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
-    const alone = await screen.findByRole('region', { name: 'The town: Quay Gate' });
-    expect(within(alone).getByRole('heading', { name: 'Quay Gate' })).toBeTruthy();
-    expect(within(alone).getByText('Safe')).toBeTruthy();
+    await screen.findByRole('region', { name: 'The town: Quay Gate' });
+    const card = screen.getByRole('region', { name: 'Where the party is' });
+    expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
+    expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect((await openSafety(user)).getByText('They come due only during an expedition.')).toBeTruthy();
     await user.keyboard('{Escape}');
     // Players still see what's shown, the town's name on top.
@@ -361,6 +363,7 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     await setOut(user, 'Quay Gate');
     await markSafe();
     expect(within(town()).queryByText(/^Living:/)).toBeNull();
+    expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect(within(town()).queryByText('The Glass-eyed Valuer')).toBeNull();
     expect(within(town()).getByText('The Tinker’s Stall')).toBeTruthy();
     expect(within(town()).getByText('0 of 3 shown to players')).toBeTruthy();
@@ -368,7 +371,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     choose({ 'living-costs': 'on', valuing: 'on' });
     await openAs(gm);
     await screen.findByRole('heading', { name: 'Places in town' });
-    expect(within(town()).getByText('Living: Threadbare, 1 sp a day')).toBeTruthy();
+    // Piece E of loop 5b (TC1): the cost of living is read in the place page's Overview.
+    expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Threadbare, 1 sp a day.');
     expect(within(town()).getByText('The Glass-eyed Valuer')).toBeTruthy();
     expect(within(town()).getByText('0 of 4 shown to players')).toBeTruthy();
   });
