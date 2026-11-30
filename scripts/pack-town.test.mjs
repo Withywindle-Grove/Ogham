@@ -180,15 +180,22 @@ describe("a shop's place and the places' map numbers (tsn-5)", () => {
   });
 });
 
-describe("the importer's warning on hiding one field (l5b-7), as pack:check prints it", () => {
+describe("hiding one field of an item (G-70), as pack:check prints it", () => {
   /** An invented item hiding the named facts. */
   const hiding = (gmOnly) => ({ ...shopTown(), items: [{ id: 'grumbling-blade', name: 'Grumbling blade', fields: { Curse: 'Hums at night' }, gmOnly }] });
 
-  // Purpose: an item hiding "fields.Curse" prints the new words: hiding one field isn't built yet, hide the block.
-  it('prints the new words for an item hiding "fields.Curse"', () => {
+  // Purpose: an item hiding one of its own labelled fields ("fields.Curse") is built now, so the checker no longer
+  // warns on it.
+  it('says nothing about an item hiding "fields.Curse"', () => {
     const { out, code } = check(hiding(['fields.Curse']));
-    expect(out).toContain('  - items: "Grumbling blade" hides "fields.Curse". Hiding one field isn\'t built yet: on a plain item nothing is hidden. Hide the whole block: "fields".');
+    expect(out).not.toContain('fields.Curse');
     expect(code).toBe(0);
+  });
+
+  // Purpose: a label the item's fields don't have hides nothing, so the checker says so (the 2026-11-02 ruling).
+  it('warns on a label the item does not have', () => {
+    const { out } = check(hiding(['fields.Where']));
+    expect(out).toContain('  - items: "Grumbling blade" hides "fields.Where", but it has no field labelled "Where", so nothing is hidden. Name one of its own fields\' labels, like "fields.Curse".');
   });
 
   // Purpose: an item hiding a name that isn't one of its fields keeps the old words.

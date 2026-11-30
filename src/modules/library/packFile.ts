@@ -90,7 +90,10 @@ const RULES_SET_GM_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmRefere
 export interface PatchTargets {
   /** Whether the reader may read this item (private.item_readable: for sale, revealed, or in a kit). */
   itemReadable: (id: string) => boolean;
-  /** The hidden fields (gmOnly lists, a rules set's GM-only sections) of every entry the patch may match. */
+  /**
+   * The hidden fields (gmOnly lists, a rules set's GM-only sections) of every entry the patch may match; a labelled
+   * custom field is its dotted path ("fields.Where", G-70).
+   */
   hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => string[];
 }
 
@@ -128,9 +131,22 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   const ids = patchIds(match);
   if (matchKind === 'item' && ids.some((id) => !targets.itemReadable(id))) return false;
   const category = typeof match.category === 'string' ? match.category.trim() : '';
-  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids });
-  return !heads.some((head) => hidden.includes(head));
+  // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
+  // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
+  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids }).map(pathSteps);
+  return !patchPaths(patch.change).some((path) => hidden.some((key) => startsWithSteps(path, key) || startsWithSteps(key, path)));
 }
+
+/** A dotted path's steps, each trimmed, as the app reads a patch's path ("armour.ac" -> ["armour", "ac"]). */
+const pathSteps = (path: string): string[] => path.trim().split('.').map((step) => step.trim());
+
+/** The paths a patch changes, as steps (private.patch_paths in the database). */
+function patchPaths(change: unknown): string[][] {
+  return isRecordValue(change) ? Object.keys(change).map(pathSteps) : [];
+}
+
+/** Whether `path` starts with every step of `start`. */
+const startsWithSteps = (path: string[], start: string[]) => start.length <= path.length && start.every((step, i) => path[i] === step);
 
 const VERSION_2_PARTS: PackPart[] = ['options', 'races', 'spells', 'spellLists', 'treasureTypes', 'startingKits', 'hooks', 'traitLists'];
 /** A valid entry id: lowercase letters, digits and dashes (its own file, entryId.ts, shared with adventureHooks.ts). */
@@ -243,16 +259,20 @@ export function readPackJson(fileText: string): ReadResult {
       if (kind === 'table' && raw.gmOnly === false && isRumoursTable(raw)) {
         return problems.push(`${key}: "${name}" is a table of rumours marked "gmOnly": false, which would show players whether each rumour is true; skipped. Take "gmOnly": false off: a table of rumours is the GM's, and a rumour reaches players when the GM gives it.`);
       }
-      // The database hides only the entry's own (top-level) fields; anything else in gmOnly hides nothing. One
-      // exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
+      // The database hides the entry's own (top-level) fields, and one labelled custom field (`"fields.<label>"`, G-70,
+      // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
+      // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
       if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
       } else if (Array.isArray(raw.gmOnly)) {
+        const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
         for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {
-          // One labelled field (`"fields.<label>"`, G-70) is ruled and not built yet (l5b-7): only a masked item keeps
-          // labelled fields back today (K22), so the warning says to hide the whole block.
-          if (/^fields\.\S/.test(field)) warnings.push(`${key}: "${name}" hides "${field}". Hiding one field isn't built yet: on a plain item nothing is hidden. Hide the whole block: "fields".`);
-          else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
+          if (field.startsWith('fields.') && field.length > 7) {
+            const label = field.slice(7);
+            if (labels.includes(label)) continue;
+            const like = labels.length > 0 ? `, like "fields.${labels[0]}"` : '';
+            warnings.push(`${key}: "${name}" hides "${field}", but it has no field labelled "${label}", so nothing is hidden. Name one of its own fields' labels${like}.`);
+          } else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
         }
       }
       // Who wrote a line is the GM's (F14, sp-16): `provenance` joins the entry's hidden fields, which the database's split

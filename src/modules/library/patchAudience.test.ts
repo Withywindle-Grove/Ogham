@@ -39,4 +39,17 @@ describe('who reads a patch (hard rule 5)', () => {
     expect(facing('patch', { byOption: 'mire-metals=bronze', match: { kind: 'item', ids: ['eel-lamp'] }, change: { 'curse.words': 'Smells of mud' } }, targets)).toBe(false);
     expect(facing('patch', { byOption: 'mire-metals=bronze', match: { kind: 'item', ids: ['eel-lamp'] }, change: { cost: { delta: 1 } } }, targets)).toBe(true);
   });
+
+  // Purpose (G-70): when a matched item hides one labelled field ("fields.Where"), a patch changing that field, or the
+  // whole fields block, is the GM's; a patch on another of its fields still reaches players.
+  it('a patch on the one hidden field of an item is the GM’s; one on another of its fields is everyone’s', () => {
+    const facing = playerFacingEntry as (kind: string, data: unknown, targets?: unknown) => boolean;
+    const targets = { itemReadable: () => true, hiddenKeys: () => ['fields.Where'] };
+    const on = (change: Record<string, unknown>) => facing('patch', { byOption: 'mire-metals=bronze', match: { kind: 'item', ids: ['eel-psalter'] }, change }, targets);
+    expect(on({ 'fields.Where': 'In the hut' })).toBe(false);
+    expect(on({ ' fields . Where ': 'In the hut' })).toBe(false);
+    expect(on({ fields: { Where: 'In the hut' } })).toBe(false);
+    expect(on({ 'fields.Pages': '214' })).toBe(true);
+    expect(on({ cost: { delta: 1 } })).toBe(true);
+  });
 });
