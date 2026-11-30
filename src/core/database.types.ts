@@ -6965,6 +6965,7 @@ export type Database = {
               entry_key: string
               group_number: number
               kind: string
+              map_number: string
               name: string
               open: boolean
               place_name: string
@@ -6976,6 +6977,7 @@ export type Database = {
               entry_key: string
               group_number: number
               kind: string
+              map_number: string
               name: string
               open: boolean
               place_name: string

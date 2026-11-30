@@ -31,6 +31,7 @@ import { procedureErrors } from './pack-procedure.mjs';
 import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
+import { shopPlaceErrors } from './pack-town.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -164,7 +165,8 @@ async function checkOne(path) {
   // So is a rules set's `rolls` with a die the app can't draw or a pass it doesn't know (pf-20).
   // A weather table that is a table of rumours (dec-12 E follow-up): a player rolling the weather would read rumours.
   // An ability's `roll` that isn't a skill's shape (plf-6): the app passes it over, so its row would show no chance.
-  const formatErrors = [...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file)];
+  // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
+  const formatErrors = [...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file)];
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
 

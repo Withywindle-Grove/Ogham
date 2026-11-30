@@ -1152,3 +1152,131 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     expect({ events: world.tables.events.length, requests: JSON.stringify(world.tables.requests), lines: world.tables.inventory_lines.length }).toEqual(before);
   });
 });
+
+// town-rest piece C (ticket #268; docs/specs/town-rest.md, "Piece C"; tsn-2, tsn-3, sh-1; frames TW4c, TW8g, TW4a):
+//   * Ask for… lists a pack's shop the GM shows beside the setting's, by its numbered name ("3. The Reed Market"),
+//     and a pack's shop with no number by its plain name;
+//   * a shown pack place that is not a shop is not offered, and alone it brings no Ask for…;
+//   * the ask goes with the shop's `place:` key and its numbered name as words: the GM's card reads "At 3. The Reed
+//     Market." and the player's answer card "4 gp. At 3. The Reed Market.";
+//   * the GM's flip on that card writes the stock record the stock table reads for that shop (sh-1: the place is the
+//     stock key), so a second ask that day is answered at once;
+//   * an ask sent before keeps its words when the number changes after.
+describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)", () => {
+  /**
+   * Quay Gate becomes the pack town "quay-gate" of an attached adventure pack, with places in town as the GM's list
+   * stores them (`place:<entry id>`, kind `shop` for a shop): the Reed Market (number 3), the Net Loft (no number),
+   * and the Lantern Chapel (not a shop), each with its own row one level under the town.
+   */
+  function packTown(gm: string, campaign: string, opts: { settingShop?: boolean; shops?: boolean } = {}) {
+    const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Adventure', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Adventure', option_choices: {}, overrides: {}, priority: 0 });
+    const entry = (name: string, kind: string) => ({ name, kind, shown: true, open: true });
+    const list = { ...(town.town as Record<string, unknown>) };
+    if (opts.settingShop === false) list['service:buy-gear'] = { ...(list['service:buy-gear'] as object), shown: false };
+    if (opts.shops !== false) Object.assign(list, { 'place:reed-market': entry('Reed market', 'shop'), 'place:net-loft': entry('The Net Loft', 'shop') });
+    list['place:chapel'] = entry('The Lantern Chapel', 'other');
+    Object.assign(town, { pack_id: 'pack-fen', pack_entry_id: 'quay-gate', town: list });
+    const row = (id: string, name: string, playersName: string, key: string | null) => ({
+      id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: playersName, pack_id: 'pack-fen', pack_entry_id: id, pack_type: 'location', pack_parent_id: 'quay-gate', pack_key: key,
+      region_id: null, terrain_id: null, safety: null, town: {}, settlement: null,
+    });
+    world.tables.places.push(row('reed-market', 'Reed market', 'The Reed Market', '3'), row('net-loft', 'The Net Loft', '', null), row('chapel', 'The Lantern Chapel', '', '1'));
+  }
+
+  const shopRows = () => within(screen.getByRole('radiogroup', { name: 'Which shop' })).getAllByRole('radio').map((r) => r.textContent);
+  const lanternAsks = () => world.tables.requests.filter((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'hooded-lantern');
+
+  async function askAtReedMarket(player: User) {
+    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await pick(player, 'Ask for…', '3. The Reed Market');
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
+  }
+
+  // Purpose: Ask for… lists "3. The Reed Market" beside the setting's shop, a pack's shop with no number by its plain name, and never a shown place that is not a shop.
+  it("lists the pack's shops by their numbered names beside the setting's shop", async () => {
+    const { gm, sam, campaign } = table();
+    await townReady(gm);
+    packTown(gm, campaign);
+    const player = await playerTown(sam);
+    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    const rows = shopRows();
+    expect(rows).toHaveLength(3);
+    expect(rows.some((t) => t?.startsWith('The Tinker’s Stall'))).toBe(true);
+    expect(rows.some((t) => t?.startsWith('3. The Reed Market'))).toBe(true);
+    expect(rows.some((t) => t?.startsWith('The Net Loft'))).toBe(true);
+    expect(rows.some((t) => t?.includes('Lantern Chapel'))).toBe(false);
+  });
+
+  // Purpose: a pack's shop alone brings Ask for…; a shown place that is not a shop alone brings none.
+  it("a pack's shop alone brings Ask for…; a place that is not a shop alone brings none", async () => {
+    const { gm, sam, campaign } = table();
+    await townReady(gm);
+    packTown(gm, campaign, { settingShop: false, shops: false });
+    await playerTown(sam);
+    expect(actions().queryByRole('button', { name: 'Ask for…' })).toBeNull();
+    cleanup();
+    const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
+    town.town = { ...(town.town as Record<string, unknown>), 'place:reed-market': { name: 'Reed market', kind: 'shop', shown: true, open: true } };
+    const player = await playerTown(sam);
+    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    // One shop: it is picked already, so no list to pick from (as built for the setting's).
+    expect(screen.queryByRole('radiogroup', { name: 'Which shop' })).toBeNull();
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
+    await screen.findByText('Sent to the GM');
+    expect(lanternAsks()[0]!.prompt).toMatchObject({ serviceId: 'place:reed-market', shop: '3. The Reed Market' });
+  });
+
+  // Purpose: the ask goes with the shop's place key and its numbered name; the GM's card reads "At 3. The Reed Market.", the flip writes the stock record the stock table reads for that shop, the player's answer card reads "4 gp. At 3. The Reed Market.", and a second ask that day is answered at once.
+  it('the cards read "At 3. The Reed Market." and the flip is the shop\'s stock record', async () => {
+    const { gm, sam, campaign } = table();
+    await townReady(gm);
+    packTown(gm, campaign);
+    let player = await playerTown(sam);
+    await askAtReedMarket(player);
+    await screen.findByText('Sent to the GM');
+    expect(lanternAsks()[0]).toMatchObject({ status: 'waiting', text: 'Hooded lantern, 3. The Reed Market', prompt: { serviceId: 'place:reed-market', shop: '3. The Reed Market', itemId: 'hooded-lantern' } });
+    cleanup();
+
+    const user = await openAs(gm, 'Players');
+    const list = await waiting();
+    const card = list.getByText('Wren asks for: Hooded lantern').closest('li')!;
+    expect(within(card).getByText('At 3. The Reed Market.').textContent).toBe('At 3. The Reed Market.');
+    await user.click(within(card).getByRole('radio', { name: 'In stock' }));
+    await screen.findByText('Wren: Hooded lantern, 4 gp');
+    const stock = world.tables.shop_stock.filter((r) => r.item_id === 'hooded-lantern' && !r.undone);
+    expect(stock).toMatchObject([{ service_id: 'buy-gear', answer: 'undecided' }, { service_id: 'place:reed-market', day: 1, answer: 'in' }]);
+    // The stock table's own reader for that shop finds the very record the flip wrote (sh-1: one record).
+    const { loadStockLines } = await import('../modules/requests/shopStock.ts');
+    expect((await loadStockLines(world.db, campaign, 'place:reed-market', 1))?.map((l) => l.id)).toEqual([stock[1]!.id]);
+
+    await playerTown(sam);
+    const answer = await screen.findByRole('article', { name: "The GM's answer" });
+    expect(within(answer).getByText('4 gp. At 3. The Reed Market.')).toBeTruthy();
+    player = await playerTown(sam);
+    await askAtReedMarket(player);
+    await waitFor(() => expect(lanternAsks()).toHaveLength(2));
+    expect(lanternAsks()[1]).toMatchObject({ status: 'answered', answer: { result: 'inStock', price: '4 gp' } });
+  });
+
+  // Purpose: an ask sent before keeps the words it was sent with, though the shop's number changes after.
+  it('an ask sent before keeps its words', async () => {
+    const { gm, sam, campaign } = table();
+    await townReady(gm);
+    packTown(gm, campaign);
+    const player = await playerTown(sam);
+    await askAtReedMarket(player);
+    await screen.findByText('Sent to the GM');
+    cleanup();
+    world.tables.places.find((p) => p.id === 'place-reed-market')!.pack_key = '7';
+    await openAs(gm, 'Players');
+    const card = (await waiting()).getByText('Wren asks for: Hooded lantern').closest('li')!;
+    expect(within(card).getByText('At 3. The Reed Market.')).toBeTruthy();
+    expect(within(card).queryByText(/7\. The Reed Market/)).toBeNull();
+  });
+});
