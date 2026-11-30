@@ -97,14 +97,6 @@ details[open] > .gm-town__todo-name .gm-town__chevron .icon {
   margin: 0;
 }
 
-.gm-town__words {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-
 .gm-town__checks {
   margin: 0;
   padding-inline-start: var(--space-4);

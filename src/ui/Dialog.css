@@ -159,7 +159,7 @@
 /* Picture (dec-7 piece 5a, mc-43; mockup december/01, M3 to M6): a picture shown whole, the widest card (1,120 px on a
    PC) and the screen's height, so its body takes what the head leaves; the whole screen on a phone (below). */
 .dialog--picture {
-  width: min(1120px, 100%);
+  width: min(var(--card-widest), 100%);
   height: calc(100dvh - 2 * var(--gutter));
   overflow: hidden;
 }
@@ -431,3 +431,24 @@
     border-inline-start: none;
   }
 }
+
+/* Side, wide (town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's
+   list. The Side sheet made wide: on a landscape tablet it stands beside the folded rail (`--rail-edge`, from the
+   shell's edge; the shell is 1,240 px at most and centred) and is at most the widest card; under 1,024 px, where the
+   sections are tabs, it is the whole screen. */
+.dialog--side-wide {
+  width: 100%;
+  border-inline-start: none;
+}
+
+@media (min-width: 1024px) {
+  .dialog--side-wide {
+    width: min(var(--card-widest), calc(100vw - max(var(--rail-edge), (100vw - 1240px) / 2 + var(--rail-edge))));
+    border-inline-start: var(--line-hair) solid var(--rule);
+  }
+}
+
+.dialog--side-wide.dialog--preview {
+  width: 100%;
+}
+

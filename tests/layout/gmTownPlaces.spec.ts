@@ -104,8 +104,9 @@ for (const size of [
         await expect(rows(page)).toHaveCount(1);
         await expect(places(page).getByText('0 of 1 shown')).toBeVisible();
         await places(page).getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
-        const sheet = page.getByRole('dialog', { name: '1. The Lantern Chapel' });
-        await expect(sheet.getByRole('group', { name: '1. The Lantern Chapel: open or closed' })).toBeVisible();
+        // The wide sheet since piece G (TC3): the town over the place; Open today is its switch.
+        const sheet = page.getByRole('dialog', { name: 'Reedmouth: 1. The Lantern Chapel' });
+        await expect(sheet.getByRole('switch', { name: 'Open today' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

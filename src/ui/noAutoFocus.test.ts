@@ -71,6 +71,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // A Knowledge section folded or unfolded by a tap (sf-13, KN1; KnowledgeFold): from its row to its "Fold" chevron and
   // back, both buttons, only after the tap, never on open and never a field.
   '/src/app/PlaceFacts.tsx': 1,
+  // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
+  // the tap (the row tapped has gone).
+  '/src/app/TownPlaceSheet.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {
