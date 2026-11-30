@@ -25,7 +25,14 @@ A GM attaches a supplement to a campaign and switches on exactly what the table 
 ## Constraints
 - Two loops (Francis, 30 Nov, "Two loops"): **this loop** builds the method (format, tooling, import, the GM's switches). **The next** puts it into practice: the Pack Creator rebuilds the zine pack, all seven issues, under the new method, and the checker passes it.
 - A later **GM toolkit expansion** goes on the roadmap. This loop's sitting must say what it should hold: ideas for how the material is used, and the functions it needs (Francis: "we need to be clear about what should be included in that later GM toolkit expansion").
-- Replacing the current zine pack: what breaks for a campaign that has characters but no first session is called out before the rebuild ships (Francis's question 3).
+- Replacing the current zine pack (Francis's question 3; checked in the code, 30 Nov). Characters store only the content's id. Update replaces the pack in place: an entry with the same id carries on, an entry left out is deleted, and nothing checks who used it or moves them over. For a campaign with characters and no session, a dropped or renamed id means:
+  - class or race: its name and its figures vanish from the sheet, silently (no test covers it);
+  - spell: shown as its raw id;
+  - background (trait list): shown as its raw id;
+  - patron: shown as "(pack not attached)", and the character is asked to choose again;
+  - a rule choice: falls back to the option's default.
+  Items and statuses survive (they keep a copy). Installed as a second pack beside the old one, the same ids clash and one copy wins without a word.
+  So the rebuild keeps every id the current pack uses. Whether the format gets a "renamed from" field, and whether Update names the characters a removed id touches, are pain-list candidates for this loop.
 - No game IP in the repository: "the zine" and invented examples only. Francis's audit of the seven issues, which names the articles, stays in the private notes.
 - Prime directive: calm screens; a long list of switches is grouped and folded.
 
