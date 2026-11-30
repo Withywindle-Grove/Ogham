@@ -59,7 +59,7 @@ function byOptionTables(value, path, out = []) {
 }
 
 /** A class's, a kindred's or a trait-list entry's abilities, each with where it sits ('ability "Old rite"'). */
-function gatedAbilities(entry) {
+export function gatedAbilities(entry) {
   const named = (list, at) => (Array.isArray(list) ? list : []).filter(isObject).map((ability) => ({ at: `${at}ability "${isText(ability.name) ? ability.name.trim() : '?'}"`, ability }));
   if (entry.kind === 'class' || entry.kind === 'race') return named(entry.data.abilities, '');
   if (entry.kind !== 'traitList') return [];

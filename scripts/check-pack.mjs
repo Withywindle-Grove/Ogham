@@ -1,11 +1,15 @@
 // Checks a setting-rules pack file the way the app's importer reads it, without the app or the database:
 //   npm run pack:check -- packs/my-pack/my-pack.pack.json
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json   (several: each, then together as a library)
+//   npm run pack:check -- ../my-packs/zine                            (a folder: every pack file in it, by name)
+// Runs from this checkout on any file or folder, inside it or not (T2, ticket #302): a path is read from the folder the
+// command was typed in, and the first line names the checkout the checker ran from.
 // Prints what it holds (counts per kind, the same the app's import preview shows), anything left out and why,
 // and entries the in-app editor would refuse to save as they are. Reads the app's own code (Node runs
 // TypeScript directly), so the answer is the app's answer. Never sends the file anywhere.
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes } from './pack-descriptions.mjs';
@@ -33,16 +37,44 @@ import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
+import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
-const paths = process.argv.slice(2);
-if (paths.length === 0) {
+const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// npm runs a script in the checkout; INIT_CWD is where the command was typed, so a path is read from there (T2).
+const typedIn = process.env.npm_lifecycle_event === 'pack:check' && process.env.INIT_CWD ? process.env.INIT_CWD : process.cwd();
+/** A pack file in a folder: "<name>.pack.json", "<name>.pack.md" or a bundle ".zip"; notes and other files are passed over. */
+const PACK_FILE = /(\.pack\.(json|md|markdown)|\.zip)$/i;
+/** Each path given (`path` to read, `shown` as typed), a folder giving its pack files in name order. */
+function packPaths(given) {
+  return given.flatMap((arg) => {
+    const path = resolve(typedIn, arg);
+    let stat = null;
+    try {
+      stat = statSync(path);
+    } catch {
+      return [{ path, shown: arg, missing: true }];
+    }
+    if (!stat.isDirectory()) return [{ path, shown: arg }];
+    const inside = readdirSync(path).filter((name) => PACK_FILE.test(name)).sort();
+    return inside.length > 0 ? inside.map((name) => ({ path: join(path, name), shown: join(arg, name) })) : [{ path, shown: arg, empty: true }];
+  });
+}
+console.log(`Checking with the checkout at ${CHECKOUT}`);
+const given = packPaths(process.argv.slice(2));
+if (given.length === 0) {
   console.error(
-    "Which file? For example: npm run pack:check -- packs/my-pack/my-pack.pack.json (name several files to check them as one library)",
+    "Which file? For example: npm run pack:check -- packs/my-pack/my-pack.pack.json (name several files to check them as one library, or a folder to check every pack file in it)",
   );
   process.exit(2);
 }
+const unreadable = given.filter((g) => g.missing || g.empty);
+if (unreadable.length > 0) {
+  for (const g of unreadable) console.error(g.missing ? `There's no file or folder at ${g.path}.` : `The folder ${g.path} holds no pack file (<name>.pack.json, <name>.pack.md or a .zip bundle).`);
+  process.exit(2);
+}
+const paths = given.map((g) => g.path);
 
 /** Checks one file and prints what it found; returns its exit code and, when it reads, the pack's name and entries. */
 async function checkOne(path) {
@@ -118,6 +150,8 @@ async function checkOne(path) {
       "meta.replaces: this checker reads one file, so it can't see your library; make sure none of these ids belongs to another pack you have (other than the one this replaces).",
     );
   }
+  // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
+  notes.push(...countNotes(file), ...sourceCodeNotes(file));
   if (notes.length > 0)
     console.log(
       `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
@@ -128,6 +162,13 @@ async function checkOne(path) {
   if (manual.length > 0)
     console.log(
       `\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`,
+    );
+
+  // Abilities an option switches (F2, plf-11): a list, not a fault, so a gate on the wrong ability shows.
+  const switched = abilityOptionList(entries);
+  if (switched.length > 0)
+    console.log(
+      `\nAbilities shown only under an option (${switched.length}):\n${switched.map((m) => `  - ${m}`).join("\n")}`,
     );
 
   // Armour that carries as another category than it's worn as (al-1): a list, not a fault, so a typo shows.
@@ -217,8 +258,8 @@ async function checkOne(path) {
 }
 
 const results = [];
-for (const path of paths) {
-  if (paths.length > 1) console.log(`\n=== ${path}`);
+for (const { path, shown } of given) {
+  if (paths.length > 1) console.log(`\n=== ${shown}`);
   results.push(await checkOne(path));
 }
 const packs = results.map((r) => r.pack).filter((p) => p !== null);
