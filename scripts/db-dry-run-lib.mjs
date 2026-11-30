@@ -19,7 +19,16 @@ export function isDryRunOutput(output) {
   return /DRY RUN/.test(output);
 }
 
-// The migration files the dry run says it would push, in its order. An empty list means main is up to date.
+// The migration files the dry run says it would push, in its order.
 export function migrationsListed(output) {
   return [...output.matchAll(/^\s*•\s*(\S+\.sql)\s*$/gm)].map((match) => match[1]);
+}
+
+// What the dry run found: the files it would push, "up to date" only when the CLI says so, and otherwise
+// unreadable (a changed CLI), so the script stops rather than report that nothing would be pushed.
+export function readDryRun(output) {
+  const files = migrationsListed(output);
+  if (files.length > 0) return { kind: 'would-push', files };
+  if (/up to date/i.test(output)) return { kind: 'up-to-date', files };
+  return { kind: 'unreadable', files };
 }
