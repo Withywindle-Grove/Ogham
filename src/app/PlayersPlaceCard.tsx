@@ -26,7 +26,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
-import { namedParts, PlacePicture } from './PlaceCard.tsx';
+import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
@@ -112,6 +112,8 @@ export function PlayersLocationCard({
   children?: ReactNode;
 }) {
   const name = numbered(card.here);
+  // A picture that fails leaves the square out and says so under the head, with Try again (52-3, l5-5).
+  const shown = usePlacePicture(picture);
   return (
     <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
       {group && <p className="players-page__over">{group}</p>}
@@ -120,9 +122,10 @@ export function PlayersLocationCard({
         <h3 className="players-place__name">{name}</h3>
         <div className="players-place__tools">
           <PlaceRuleButtons rules={rules} />
-          {picture && <PlacePicture db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+          {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
         </div>
       </div>
+      {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
       <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
       <ShownPiecesText pieces={pieces} />
       {children}
