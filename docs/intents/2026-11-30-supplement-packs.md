@@ -47,6 +47,7 @@ A GM attaches a supplement to a campaign and switches on exactly what the table 
 - An adventure module: when it is loaded, **all its content is on** by default, its own rules included.
 - A character made with a piece that is later switched off: **flagged** to the GM. This holds for every kind.
 - The "one random tome at the start" for arcane casters: **not this loop**; the magic loop, after these two.
+- The pain list: **all 36 items are in this loop** (Francis: "let's include the full pain list"). The items that change only the Pack Creator's scripts are built as technical work inside it.
 
 ## Open questions
-- ⚑ Which pain-list items are in this loop, and which wait (Francis asked to see the full list).
+- None from the draft. The sitting may split the loop's spec into parts if it is too large for one.
