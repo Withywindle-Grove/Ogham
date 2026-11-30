@@ -184,6 +184,7 @@ export function ModeSheet({
   lines,
   actorId,
   weaponDamage,
+  ruleDamage = null,
   onPick,
   onClose,
   preview = false,
@@ -194,6 +195,8 @@ export function ModeSheet({
   lines: readonly InventoryLine[];
   actorId: string | null;
   weaponDamage: string | null;
+  /** The die a rule sets for every weapon (of-8: ruleWeaponDamage); wins over the weapon's and a mode's own. */
+  ruleDamage?: string | null;
   /** A mode tapped: the row chooses it, or explains why it can't (none in the pack). */
   onPick: (modeId: string) => void;
   onClose: () => void;
@@ -213,7 +216,7 @@ export function ModeSheet({
         ) : (
           <div role="group" aria-label={`${MODE_BUTTON_WORDS[modes.button]} of ${withThe(weaponName)}`}>
             {shown.map((m) => (
-              <PickRow key={m.id} name={m.name} blurb={modeBlurb(m, modes, lines, actorId, weaponDamage)} picked={state.engaged && state.mode?.id === m.id} plain={plain} onPick={() => onPick(m.id)} />
+              <PickRow key={m.id} name={m.name} blurb={modeBlurb(m, modes, lines, actorId, weaponDamage, ruleDamage)} picked={state.engaged && state.mode?.id === m.id} plain={plain} onPick={() => onPick(m.id)} />
             ))}
           </div>
         )}

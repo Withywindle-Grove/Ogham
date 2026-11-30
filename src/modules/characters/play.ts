@@ -199,6 +199,17 @@ export function weaponMagic(
 }
 
 /**
+ * The die a rule sets for every weapon (of-8, ruleWeaponDamage) with the patches' deltas on `weapon.damage` after it
+ * (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); null when no rule sets one. The one reading for the at-hand
+ * figure, its breakdown and the mode sheet's rows.
+ */
+export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta = 0): string | null {
+  const ruleDie = ruleWeaponDamage(rulesSets);
+  if (!ruleDie) return null;
+  return damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie;
+}
+
+/**
  * A weapon at hand's attack bonus and damage (M5 gate C3, ruled 2026-11-01; 05 At hand): "+2 · 1d8+1", or with a
  * weapon that is both "Melee +2 · 1d4+1 · Missile +0 · 1d4". The bonus is the class's attack bonus at this level (the
  * progression row's `attackBonus`, or its `attack` when the row has no `thac0`; 07 classes) plus the scores' melee
@@ -233,7 +244,7 @@ export function weaponFigures(
   // A rule that sets every weapon's die (of-8) wins over the weapon's own, then takes the patches' deltas
   // (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); the reason follows the damage when given.
   const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDie ? (damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie) : text(item.weapon.damage);
+  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
   const reason = ruleDie ? damageReason : null;
   const row = progressionRow(klass, level);
   // With descending AC the figure is the target number (`thac0`), which a score's modifier lowers (A4, bq3-13).
@@ -308,7 +319,7 @@ export function weaponBreakdown(
   const magic = options.magic ?? NO_MAGIC;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
   const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDie ? (damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie) : text(item.weapon.damage);
+  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
   const target = typeof row?.thac0 === 'number' ? row.thac0 : typeof row?.attack === 'number' && row.attackBonus === undefined ? row.attack : null;

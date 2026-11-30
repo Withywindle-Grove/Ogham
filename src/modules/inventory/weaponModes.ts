@@ -263,13 +263,14 @@ export function emptyWords(modes: WeaponModes): string {
  * One mode's pick row line (the Quiver of page M2, frame M2o, approved 2026-11-19): how many of its stack the pack
  * holds ("18 in the pack": the row's name says the kind; "None in the pack" where none, a row the sheet no longer
  * lists, tfh-6), its damage (its own, else the weapon's), its to-hit, its qualities where it names them, its note.
+ * A rule that sets every weapon's die (`ruleDamage`, of-8: ruleWeaponDamage) wins over both, as on the Attack sheet.
  */
-export function modeBlurb(mode: WeaponMode, modes: WeaponModes, lines: readonly InventoryLine[], actorId: string | null, weaponDamage: string | null): string {
+export function modeBlurb(mode: WeaponMode, modes: WeaponModes, lines: readonly InventoryLine[], actorId: string | null, weaponDamage: string | null, ruleDamage: string | null = null): string {
   const drawn = drawnLines(mode, modes, lines, actorId);
   const left = drawn.reduce((sum, l) => sum + l.qty, 0);
   const stack = mode.draws ? (drawn[0] ? `${left} in the pack` : 'None in the pack') : null;
   const toHit = mode.toHit !== null && mode.toHit !== 0 ? `${mode.toHit > 0 ? '+' : '−'}${Math.abs(mode.toHit)} to hit` : null;
-  return [stack, mode.damage ?? weaponDamage, toHit, mode.qualities && mode.qualities.length > 0 ? mode.qualities.join(', ') : null, mode.note].filter(Boolean).join(', ');
+  return [stack, ruleDamage ?? mode.damage ?? weaponDamage, toHit, mode.qualities && mode.qualities.length > 0 ? mode.qualities.join(', ') : null, mode.note].filter(Boolean).join(', ');
 }
 
 /**

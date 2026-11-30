@@ -27,7 +27,7 @@ import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { attackRange, attackRules, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
 import { conditionsOf } from '../modules/expedition/statusPlay.ts';
-import { HIDDEN_FROM_PLAYER, magicNoteLines, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
+import { HIDDEN_FROM_PLAYER, magicNoteLines, ruleDamage, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
 import './PackScreen.css';
 
 /**
@@ -472,6 +472,8 @@ export function CarrierItems({
                     attackRules={bearing}
                     inflicts={inflicts}
                     modeView={state}
+                    // A rule's every-weapon die (of-8) with this line's patch deltas: the die the Attack sheet rolls.
+                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0)}
                     tiny={tiny}
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}

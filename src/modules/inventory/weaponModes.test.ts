@@ -164,6 +164,16 @@ describe('weapon modes (G-211)', () => {
     expect(modeBlurb(spear.list[1]!, spear, [], 'actor-wren', '1d6')).toBe('1d6, Missile');
   });
 
+  // Purpose (of-8, #285): a rule that sets every weapon's die wins over a mode's own damage and the weapon's, as on the
+  // Attack sheet; without one the mode's own, then the weapon's, still count.
+  it('a rule’s every-weapon die beats a mode’s own damage and the weapon’s', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const bone = line('Bone-tipped arrows', { sourceEntryId: 'bone-arrows', qty: 4 });
+    expect(modeBlurb(modes.list[2]!, modes, [bone], 'actor-wren', '1d6', '1d4−1')).toBe('None in the pack, 1d4−1');
+    expect(modeBlurb(modes.list[1]!, modes, [bone], 'actor-wren', '1d6', '1d4')).toBe('4 in the pack, 1d4, +1 to hit, Counts as bone');
+    expect(modeBlurb(modes.list[2]!, modes, [bone], 'actor-wren', '1d6', null)).toBe('None in the pack, 1d8');
+  });
+
   // Purpose (tfh-6, 2026-11-19): the Quiver lists only the kinds the character carries; a grip or a stance, which draw
   // nothing, list every way; with none carried the sheet's one line says so, and a quiver has no first line of its own.
   it('lists only the kinds carried, and says so when there are none', () => {
