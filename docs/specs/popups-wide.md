@@ -1,5 +1,5 @@
 ---
-status: draft (to sitting B). The two test seams approved by Francis, 2026-11-30 ("match")
+status: ruled at sitting B, Francis 2026-11-30 ("yes"): the spec and tickets #295, #296 (blocked by #295), #297 (sub-issues of #293). The two test seams approved by Francis, 2026-11-30 ("match")
 loop: 6
 rulings: docs/design/rulings/loop6-popups-wide-2026-11-30.md (pw-1 to pw-8); docs/design/rulings/dec-player-popups-centred-2026-11-20.md (fb7-1 to fb7-6, the rule as built on the Player tab; fb7-7, the sweep row this loop closes); docs/design/rulings/loop5b-wide-book-popup-2026-11-30.md (wbp-1 to wbp-3, book entries, built)
 intents: docs/intents/2026-11-30-popups-wide-enough-to-read.md (accepted)
