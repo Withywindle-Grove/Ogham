@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 56, a supplement in a campaign (loop 7, sitting A, redrawn to Francis's picks; not yet approved)</title>
+<title>December: page 56, a supplement in a campaign (loop 7, sitting A, approved 2026-11-30)</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -64,6 +64,13 @@
   .row .n { font-weight:var(--weight-bold); overflow-wrap:anywhere; display:flex; align-items:center; gap:var(--space-1); }
   .row .m { font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
   .row .right { display:flex; align-items:center; gap:var(--space-2); }
+  /* a group of pick-list buttons shares one width, the widest one's (Francis, approval 30 Nov) */
+  .picks { display:grid; grid-template-columns:minmax(0,1fr) max-content; column-gap:var(--space-3); }
+  .picks > .row { grid-column:1 / -1; grid-template-columns:subgrid; }
+  .picks > .row .right .btn { width:100%; }
+  .picks.stack { grid-template-columns:max-content minmax(0,1fr); }
+  .picks.stack > .row > :first-child { grid-column:1 / -1; }
+  .picks.stack > .row > .right { grid-column:1; }
   .seg { display:inline-flex; }
   .seg span { min-height:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:var(--line-control) solid var(--control); background:var(--sheet); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
   .seg span + span { margin-left:calc(var(--line-control) * -1); }
@@ -164,9 +171,11 @@ const setupBody = (ph) => `${ph ? `
     ${fold(true, 'Optional rules', '31, none on')}
     ${fold(true, 'Characters', '4 rules, none on', 2, 'Can change any time')}
     <div class="ind">
+      <div class="picks${ph ? ' stack' : ''}">
       ${pickRow('New classes', 0, 5, 'Reed Zine 1, p. 4', '', ph)}
       ${pickRow('New kindreds', 0, 12, 'Reed Zine 1 to 3', '', ph)}
       ${pickRow('Kin-classes', 0, 16, 'Reed Zine 2, p. 20', '', ph)}
+      </div>
       ${rule('Start at level 0', 'Reed Zine 5, p. 30. Until the campaign starts', false)}
     </div>
     ${fold(true, 'Magic', '3 rules, none on', 2, 'Can change any time')}
@@ -204,9 +213,11 @@ const f2c = (m) => `<div class="dev ph ${m}">${bar('<span class="back">‹</span
   ${fold(true, 'Optional rules', '31, 3 on')}
   ${fold(true, 'Characters', '4 rules, 1 on', 2, 'Can change any time')}
   <div class="ind">
+    <div class="picks stack">
     ${pickRow('New classes', 0, 5, 'Reed Zine 1, p. 4', '', true)}
     ${pickRow('New kindreds', 0, 12, 'Reed Zine 1 to 3', '', true)}
     ${pickRow('Kin-classes', 3, 16, 'Reed Zine 2, p. 20', '', true)}
+    </div>
   </div></div></div>
   <div class="band"></div>${toast('Allowed 3 kin-classes.')}<div class="foot"><span class="btn">Back</span><span class="btn pri">Next</span></div></div>`;
 
@@ -298,7 +309,7 @@ const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div da
 
 document.getElementById('out').innerHTML = `
 <h1>Page 56: a supplement in a campaign (loop 7, sitting A)</h1>
-<p class="note"><b>Not yet approved.</b> Drawn 2026-11-30, <b>redrawn the same day to Francis's rulings and picks</b> (<code>docs/design/rulings/loop7-supplement-packs-2026-11-30.md</code>: ⚑ 1 to ⚑ 10 ruled, ⚑ 9 C; every finding of the independent critique taken). Built on the Optional rules list as built (06 Components: <code>RuleSourceGroup</code>, <code>RuleRow</code>, <code>GroupToggle</code>, <code>RuleKeyCard</code>) and on the <b>Switch</b> (ds-1c, bare variant tg-1): every two-state control on this page is the Switch, app-wide (Francis, 30 Nov). Pop-ups on a tablet are drawn as before; their place follows rule 12 as #290 rewrites it (pw-1, pw-7). Every name is invented.</p>
+<p class="note"><b>Approved 2026-11-30</b> by Francis with two fixes: the dark pop-up's control border raised to at least 3:1 by a token change (sp-22, built in spec C; not drawn here), and the pick-list buttons in one group sharing one width, the widest one's (sp-23, drawn in 56-1, 56-2 and 56-6). Drawn 2026-11-30, <b>redrawn the same day to Francis's rulings and picks</b> (<code>docs/design/rulings/loop7-supplement-packs-2026-11-30.md</code>: ⚑ 1 to ⚑ 10 ruled, ⚑ 9 C; every finding of the independent critique taken). Built on the Optional rules list as built (06 Components: <code>RuleSourceGroup</code>, <code>RuleRow</code>, <code>GroupToggle</code>, <code>RuleKeyCard</code>) and on the <b>Switch</b> (ds-1c, bare variant tg-1): every two-state control on this page is the Switch, app-wide (Francis, 30 Nov). Pop-ups on a tablet are drawn as before; their place follows rule 12 as #290 rewrites it (pw-1, pw-7). Every name is invented.</p>
 
 <h1>56-1. Set-up step 3: the supplement's group</h1>
 ${frame('56-1', 'Tablet held sideways, 1180 × 820, scrolled to the supplement (the step’s top is 56-6). Its head says the kinds, not “parts” (C6), and “Written for” (⚑ 2). On set-up the kind folds start open (C2, <code>startOpen</code>); one indent at most: the kinds and the topics sit at the source’s edge, rows one step in. The timing is said once, on the topic’s line; a row that differs says its own (Start at level 0, C3). Pick lists show their state as a button with ▾ (tf-3, S3). Spell casting is a pick-one; its first choice is the setting’s name (C10), the row’s ⓘ saying what each does. Every on/off rule is a Switch, all off (sp-3). One accent button: Next.', pair(f1))}

@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: Loop 7, sitting A (intent `docs/intents/2026-11-30-supplement-packs.md`, accepted 2026-11-30): supplement packs, taken in well
-absorbed-into: `docs/09-decisions-log.md` (the [packs], [ui] and [process] lines of 2026-11-30); mockup page `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (redrawn 30 Nov, not yet approved). 04 to 07 and 11 wait for the three specs (`/to-spec`)
+absorbed-into: `docs/09-decisions-log.md` (the [packs], [ui] and [process] lines of 2026-11-30); mockup page `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (redrawn 30 Nov, approved 2026-11-30 with sp-22 and sp-23). 04 to 07 and 11 wait for the three specs (`/to-spec`)
 supersedes: nothing. ⚑ 7 went A: pt-13 stands (a switched-off patron hidden from the player, its value kept), the GM's flag added beside it
 ---
 
@@ -9,7 +9,7 @@ supersedes: nothing. ⚑ 7 went A: pt-13 stands (a switched-off patron hidden fr
 
 Prepared by the designer as a studio worker from the driver's brief; **ruled by Francis at sitting A, 30 Nov**, in the driver's chat ("Ruled at sitting A" below). The ⚑ sections after it are kept as he read them, options and leans, for the record. Read on `main` at c69c1f0d. Every example is invented; the supplement is called "the zine" (`zine-compendium`), and its articles are named only by kind of rule.
 
-**Mockup:** `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (frames 56-1 to 56-7, light and dark). Redrawn once, 30 Nov, with every finding of the independent critique (Francis: "all"); each is marked on the page with the frame it was done in. Not yet approved: Francis approves from the new pictures.
+**Mockup:** `docs/design/mockups/december/56-a-supplement-in-a-campaign.html` (frames 56-1 to 56-7, light and dark). Redrawn once, 30 Nov, with every finding of the independent critique (Francis: "all"); each is marked on the page with the frame it was done in. **Approved 2026-11-30** by Francis from the new pictures, with two fixes (sp-22, sp-23): "Approve page 56, with the S7 token fix AND making these drop-down menus have the same width". The equal widths are drawn (frames 56-1, 56-2's toast, 56-6); the token fix is not drawn, spec C applies it.
 
 ## Ruled (from the intent, Francis, 30 Nov)
 
@@ -41,8 +41,10 @@ Prepared by the designer as a studio worker from the driver's brief; **ruled by 
 | sp-19 | **Three specs, D folded into A** (the split below) | "fold d into a i mean" |
 | sp-20 | **Loop 8 carries one more ticket: the pack-creation method as one skill** (lp-12's "becomes one skill later"), written at the **end** of loop 8 from what the zine's rebuild actually did: a pack's shape, the tools, the checks, the review. Its proof: the next supplement is built from the skill alone. Not before loop 8, because loop 7 changes the format and the tooling | "add that ticket to loop 8's plan" |
 | sp-21 | Page 56: **every finding of the independent critique taken** (C2 to C10, S2 to S12; C1 and S1 by sp-14; S5 moot once #290's rule 12 lands), redrawn once, then shown for approval | "all" |
+| sp-22 | **S7, the dark pop-up's control edge raised to at least 3:1** (now 2.97:1, `--control` on `--popup`) by a **token change**, so it also changes every built dark pop-up, not page 56 alone; which token moves (a lighter dark `--control`, or a pop-up's own control edge) is the spec's to measure against every surface it sits on, light mode untouched. Built as **a small item in spec C** | "with the S7 token fix" |
+| sp-23 | **Pick-list buttons in one group share one width**, the widest one's ("0 of 5 allowed ▾" as wide as "0 of 16 allowed ▾"), on a tablet beside the words and on a phone under them. A rule for the part (the pick list's row, 06 Components, applied by spec C): a group of these buttons is one column, its width the widest label's | "making these drop-down menus have the same width" |
 
-**A token question (S7), not ruled:** a secondary button's edge (`--control`, #756B5A) on the dark pop-up (`--popup`, #28231D) is **2.97:1**, under the 3:1 a control edge needs. The built pop-ups share it (`.button-secondary` draws `--control` over `--sheet`, inside `--popup`), so it is app-wide, not page 56's: a ⚑ for the next design sitting that touches tokens (a lighter dark `--control`, or a pop-up's own control edge). Page 56 keeps the built token.
+**The token question (S7), ruled by sp-22 at the approval:** a secondary button's edge (`--control`, #756B5A) on the dark pop-up (`--popup`, #28231D) is **2.97:1**, under the 3:1 a control edge needs. The built pop-ups share it (`.button-secondary` draws `--control` over `--sheet`, inside `--popup`), so it is app-wide, not page 56's: Page 56 keeps the built token in its drawing; spec C changes the token.
 
 ## What is already in force (the gather sheet, short)
 
@@ -243,7 +245,7 @@ Kinds of rule, in neutral words. "Runs" means the format holds it and the app pl
 
 ## Docs to update
 
-07 (parts, prefers, groups, pick lists, entry `replaces`, the F-fields), 06 (Optional rules list: the supplement's group, the allow row, the pick list variant of the choices' pop-up, the Warning line on the GM's character card; the Update preview's names), 05 (Optional rules grouped; Update pack), 04 (a campaign's allowed parts and ids), 08 (the GM toolkit expansion after M8b; appendix (b)'s placements), 11 (new G-rows for F4, F11, F14, and the rules of appendix (b) without one), 10 (nothing to remove: no 10 item covered this), with the three specs; done now: 09 lines:
+07 (parts, prefers, groups, pick lists, entry `replaces`, the F-fields), 06 (Optional rules list: the supplement's group, the allow row, the pick list variant of the choices' pop-up, the Warning line on the GM's character card; the Update preview's names; sp-22's token, sp-23's one width for a group of pick buttons, both by spec C), 05 (Optional rules grouped; Update pack), 04 (a campaign's allowed parts and ids), 08 (the GM toolkit expansion after M8b; appendix (b)'s placements), 11 (new G-rows for F4, F11, F14, and the rules of appendix (b) without one), 10 (nothing to remove: no 10 item covered this), with the three specs; done now: 09 lines:
 
 - 2026-11-30 — [packs] Supplement packs carry three kinds (optional rules, GM toolkit, adventure modules); switches on the Rules tab and in set-up, off when attached, an adventure all on; a character using a switched-off piece flagged to the GM; all 36 pain items in loop 7 (sp-1 to sp-7, `design/rulings/loop7-supplement-packs-2026-11-30.md`) — Francis's intent of 30 Nov
 - 2026-11-30 — [packs] Sitting A, loop 7 (sp-8 to sp-12): a pack says each piece's kind in a top-level `parts` list; `meta.prefers` names the setting it was written for (words only, nothing blocked); `groups` nest two levels at most, pick one or pick many, a pick-one's first choice the setting's own; new classes and kindreds are pick-many lists (a Switch per entry, one toast on close); one allow Switch per toolkit or adventure part, allowed ones always shown — Francis, sitting A; every reader keeps its arrays, and the screen reuses the built list
@@ -253,3 +255,4 @@ Kinds of rule, in neutral words. "Runs" means the format holds it and the app pl
 - 2026-11-30 — [ui] Sitting A, loop 7 (sp-14): the Switch (ds-1c) for every two-state choice, app-wide, the built Optional rules list's on/off rows included (spec C); segments stay for three choices or more — Francis, sitting A ("we should be using the toggle switch that is our design standard"); page 56 redrawn with every critique finding (sp-21)
 - 2026-11-30 — [process] Sitting A, loop 7 (sp-19): loop 7 is three specs, A format, checker and adventure shapes (the draft's D folded in), B import and update, C the GM's switches; A first, then B and C side by side — Francis, sitting A ("fold d into a"); one fewer sitting
 - 2026-11-30 — [process] Sitting A, loop 7 (sp-20): loop 8 ends with one more ticket, the pack-creation method as one skill (lp-12), written from what the zine's rebuild did (a pack's shape, the tools, the checks, the review); its proof, the next supplement built from the skill alone — Francis ("add that ticket to loop 8's plan"); loop 7 changes the format and tooling first
+- 2026-11-30 — [ui] Page 56 approved, loop 7 (sp-22, sp-23): the dark pop-up's control edge raised to at least 3:1 by a token change, every built dark pop-up with it (a small item in spec C); the pick-list buttons in one group share one width, the widest one's — Francis approving page 56; 2.97:1 fails a control edge's 3:1, and ragged buttons read as different controls
