@@ -1,12 +1,12 @@
 // A table row's treasure and a held thing keep their hidden part for the GM, and never reach a player (F7, F1's rest;
 // docs/specs/supplement-format.md, Seam 2's hidden-part bullet; ticket #308; hard rule 5). No migration (A-3 A): a
 // table and a person are the GM's whole, by kind, so the read rules as built keep every row and every held line from
-// players; a table opened to players (fs-1) loses its rows' magic item and worth in the pack reader
+// players; a table opened to players (fs-1) loses its rows' magic item, worth and item id in the pack reader
 // (src/modules/library/packFile.ts), since the split takes an entry's own fields only. TEST project only; invented
 // content.
-//   Purpose: as a player, a GM-only encounter table's treasure truth, an open table's treasure truth and worth, and a
-//   held thing's truth are not readable by any way of asking (the table, the campaign's library, the secrets table);
-//   the open table itself still is. As the GM, the GM-only table's and the held thing's truth are.
+//   Purpose: as a player, a GM-only encounter table's treasure truth, an open table's treasure truth, worth and item,
+//   and a held thing's truth are not readable by any way of asking (the table, the campaign's library, the secrets
+//   table); the open table itself still is. As the GM, the GM-only table's and the held thing's truth are.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -46,7 +46,7 @@ const packFile = JSON.stringify({
       name: 'Fen finds',
       die: 'd4',
       gmOnly: false,
-      rows: [{ min: 1, max: 4, result: 'A bell', treasure: [{ text: 'A small green bell', qty: 1, value: { heron: 77 }, magicItem: { name: 'Bell of the Drowned Quay', text: `${OPEN_MAKER}; it rings under water.` } }] }],
+      rows: [{ min: 1, max: 4, result: 'A bell', treasure: [{ text: 'A small green bell', qty: 1, itemId: 'fm-drowned-quay-bell', value: { heron: 77 }, magicItem: { name: 'Bell of the Drowned Quay', text: `${OPEN_MAKER}; it rings under water.` } }] }],
     },
   ],
   npcs: [{ id: 'fm-guard', name: 'The gate guard', locationId: 'fm-gate', holds: [{ itemId: 'fm-iron-keys', qty: 2, note: 'On his belt', magicItem: { name: 'Keys of the Drowned Door', text: `${KEYS_MAKER}; they open any door under water.` } }] }],
@@ -70,10 +70,10 @@ afterAll(async () => {
 
 const fromTable = async (person: Person) => must(await person.db.from('library_entries').select('kind, pack_entry_id, data').eq('pack_id', packId)) as { kind: string; pack_entry_id: string; data: Record<string, unknown> }[];
 const fromLibrary = async (person: Person) => must(await person.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })) as { kind: string; pack_entry_id: string; data: Record<string, unknown> }[];
-const SECRETS = new RegExp(`${DAGGER_MAKER}|${OPEN_MAKER}|${KEYS_MAKER}|Fang of the Reedwife|Bell of the Drowned Quay|Keys of the Drowned Door|"heron"`);
+const SECRETS = new RegExp(`${DAGGER_MAKER}|${OPEN_MAKER}|${KEYS_MAKER}|Fang of the Reedwife|Bell of the Drowned Quay|Keys of the Drowned Door|"heron"|fm-drowned-quay-bell`);
 
 describe("who reads a row's treasure and a held thing's hidden part", () => {
-  it('a player reads the open table without its truth or worth, and nothing of the GM-only table or the guard', async () => {
+  it('a player reads the open table without its truth, worth or item, and nothing of the GM-only table or the guard', async () => {
     for (const read of [await fromTable(world.playerA), await fromLibrary(world.playerA)]) {
       expect(read.map((e) => e.pack_entry_id)).not.toContain('fm-meetings');
       expect(read.map((e) => e.pack_entry_id)).not.toContain('fm-guard');

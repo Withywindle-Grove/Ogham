@@ -644,12 +644,12 @@ describe("a table row's treasure and a treasure entry's valueOf (F7, F8; G-231, 
     ]);
   });
 
-  // Purpose: on a table opened to players, a row's magic item and worth would reach them; the importer leaves them out,
-  // and the checker says so before the import does.
-  it("notes a row's magic item and worth on a table opened to players", () => {
-    const open = withRowTreasure([{ text: 'A curved green dagger', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }, { text: 'Pins', qty: 4 }], { gmOnly: false });
+  // Purpose: on a table opened to players, a row's magic item, worth and item id would reach them; the importer leaves
+  // them out, and the checker says so before the import does.
+  it("notes a row's magic item, worth and item on a table opened to players", () => {
+    const open = withRowTreasure([{ text: 'A curved green dagger', itemId: 'fang', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }, { text: 'Pins', qty: 4 }], { gmOnly: false });
     expect(rowNotes(open)).toEqual([
-      'tables: "fen-meetings", row 1: treasure 1: the table is open to players ("gmOnly": false), so its magic item and worth are left out on import; take "gmOnly": false off to keep them (the table is then the GM\'s).',
+      'tables: "fen-meetings", row 1: treasure 1: the table is open to players ("gmOnly": false), so its magic item, worth and item are left out on import; take "gmOnly": false off to keep them (the table is then the GM\'s).',
     ]);
   });
 });

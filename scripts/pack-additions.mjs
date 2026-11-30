@@ -121,8 +121,8 @@ function rowTableNotes(file) {
 
 /**
  * A table row's `treasure` (F7, G-231): a list in the hoard's shape, checked as a place's treasure is (its coins, qty,
- * valueOf and magic item). On a table opened to players (`"gmOnly": false`) a magic item and a worth would reach them,
- * so the importer leaves them out (hard rule 5); the note says so first.
+ * valueOf and magic item). On a table opened to players (`"gmOnly": false`) a magic item, a worth and an item id
+ * would reach them, so the importer leaves them out (hard rule 5); the note says so first.
  */
 function rowTreasureNotes(at, row, open, coinKeys) {
   if (row.treasure === undefined) return [];
@@ -130,8 +130,8 @@ function rowTreasureNotes(at, row, open, coinKeys) {
   const notes = [...treasureCoinNotes(at, row.treasure, coinKeys)];
   row.treasure.forEach((entry, t) => {
     notes.push(...treasureEntryNotes(`${at}: treasure ${t + 1}`, entry));
-    if (open && isObject(entry) && (entry.magicItem !== undefined || entry.value !== undefined)) {
-      notes.push(`${at}: treasure ${t + 1}: the table is open to players ("gmOnly": false), so its magic item and worth are left out on import; take "gmOnly": false off to keep them (the table is then the GM's).`);
+    if (open && isObject(entry) && (entry.magicItem !== undefined || entry.value !== undefined || entry.itemId !== undefined)) {
+      notes.push(`${at}: treasure ${t + 1}: the table is open to players ("gmOnly": false), so its magic item, worth and item are left out on import; take "gmOnly": false off to keep them (the table is then the GM's).`);
     }
   });
   return notes;

@@ -211,10 +211,10 @@ describe('reading a pack file', () => {
     ]);
   });
 
-  it("leaves a row's treasure truth and worth off a table opened to players, and says so (F7, hard rule 5, #308)", () => {
+  it("leaves a row's treasure truth, worth and item off a table opened to players, and says so (F7, hard rule 5, #308)", () => {
     // Purpose: a table marked "gmOnly": false is read whole by players and the database splits only an entry's own
-    // fields, so a row's magic item's truth and its worth (the GM's, pg-1) are left out of it, and the note says so; the
-    // thing as found (its words, its count) stays.
+    // fields, so a row's magic item's truth, its worth and its item id (the GM's, pg-1, as a place's piece keeps them)
+    // are left out of it, and the note says so; the thing as found (its words, its count) stays.
     const read = readPackJson(
       pack({
         tables: [
@@ -224,7 +224,7 @@ describe('reading a pack file', () => {
             die: 'd4',
             gmOnly: false,
             rows: [
-              { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1, value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }] },
+              { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1, itemId: 'fang-of-the-reedwife', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }] },
               { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
             ],
           },
@@ -238,9 +238,9 @@ describe('reading a pack file', () => {
       { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1 }] },
       { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
     ]);
-    expect(JSON.stringify(table)).not.toMatch(/Reedwife|heron/);
+    expect(JSON.stringify(table)).not.toMatch(/Reedwife|heron|fang/);
     expect(read.pack.warnings).toEqual([
-      'tables: "Fen finds" is open to players ("gmOnly": false), so row 1, treasure 1\'s magic item and worth would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM\'s.',
+      'tables: "Fen finds" is open to players ("gmOnly": false), so row 1, treasure 1\'s magic item, worth and item would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM\'s.',
     ]);
   });
 

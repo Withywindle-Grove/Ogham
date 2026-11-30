@@ -202,6 +202,12 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
   });
 }
 
+/**
+ * A treasure entry's parts that are the GM's (its magic item's truth, its worth and its item, as a place's piece keeps
+ * them, pg-1), left off a table opened to players (F7, hard rule 5).
+ */
+const OPEN_TABLE_HIDDEN = ['magicItem', 'value', 'itemId'];
+
 /** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
 function patchName(raw: Record<string, unknown>): string {
   const match = isObject(raw.match) ? raw.match : {};
@@ -299,8 +305,8 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // Treasure (F7, F8; #308): a table row's `treasure` is the hoard's shape, kept as written; a table is the GM's, so the
       // database keeps it whole from players. One opened to players ("gmOnly": false) is read whole by them, and the split
-      // takes an entry's own fields only, so each row's magic item's truth and worth (the GM's, pg-1) are left out
-      // (hard rule 5), as provenance is. `valueOf` other than "each" or "lot" is named; it reads as the lot.
+      // takes an entry's own fields only, so each row's magic item's truth, worth and item id (the GM's, pg-1, as a
+      // place's piece keeps them) are left out (hard rule 5), as provenance is. `valueOf` other than "each" or "lot" is named; it reads as the lot.
       if (kind === 'table' && Array.isArray(raw.rows)) {
         const open = raw.gmOnly === false;
         const rows = raw.rows.map((row, r) => {
@@ -308,9 +314,9 @@ export function readPackJson(fileText: string): ReadResult {
           warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
           if (!open) return row;
           const treasure = row.treasure.map((entry, t) => {
-            if (!isObject(entry) || (entry.magicItem === undefined && entry.value === undefined)) return entry;
-            warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}, treasure ${t + 1}'s magic item and worth would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM's.`);
-            return Object.fromEntries(Object.entries(entry).filter(([field]) => field !== 'magicItem' && field !== 'value'));
+            if (!isObject(entry) || OPEN_TABLE_HIDDEN.every((field) => entry[field] === undefined)) return entry;
+            warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}, treasure ${t + 1}'s magic item, worth and item would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM's.`);
+            return Object.fromEntries(Object.entries(entry).filter(([field]) => !OPEN_TABLE_HIDDEN.includes(field)));
           });
           return { ...row, treasure };
         });
