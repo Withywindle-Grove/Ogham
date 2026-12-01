@@ -28,6 +28,7 @@
     "pack:check": "node scripts/check-pack.mjs",
     "pack:diff": "node scripts/diff-pack.mjs",
     "names:check": "node scripts/check-names.mjs --all",
+    "pr-text:scan": "node scripts/pr-text-scan.mjs",
     "hooks:install": "node scripts/hooks-install.mjs",
     "docs:gen": "node scripts/docs-gen.mjs",
     "docs:check": "node scripts/docs-check.mjs",
