@@ -53,10 +53,12 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     };
     const describe = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}"`;
 
-    // Tap targets: buttons, links (a Link in text is a `role=link` span, pw-5), form boxes, and labels that act as
-    // buttons (the photo choosers).
+    // Tap targets: buttons, links (a Link in text is a `role=link` span, pw-5), form boxes, labels that act as
+    // buttons (the photo choosers), and anything else with an interactive role or in the tab order (retro loop 6,
+    // change 5: a `role=button` span or a `tabindex=0` row is tapped like a button). One query, so an element that
+    // matches twice is measured once.
     const targets = document.querySelectorAll(
-      'button, a[href], [role=link], select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), label[for], .check',
+      'button, a[href], [role=link], [role=button], [role=switch], [role=checkbox], [tabindex="0"], select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), label[for], .check',
     );
     for (const el of targets) {
       if (!visible(el)) continue;
