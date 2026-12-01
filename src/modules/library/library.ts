@@ -8,6 +8,7 @@ import { allRows } from './allRows.ts';
 import { checkEntry } from './editor.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
+import { withStoredLists } from './storedLists.ts';
 
 export interface LibraryPack {
   id: string;
@@ -120,7 +121,9 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
-    extra: pack.meta.extra as Json,
+    // The pack's parts and groups ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
+    // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
+    extra: withStoredLists(pack.meta.extra, pack) as Json,
   },
   entries: pack.entries.map((entry) => ({
     kind: entry.kind,

@@ -90,6 +90,21 @@ describe('the notes on parts', () => {
     expect(notes).toContain('tables: "Fog" names the part "no-such-part", which isn\'t in this pack\'s parts.');
   });
 
+  // Purpose (#304 ruled "B", 2026-11-30): an adventure's own rule starts "on" with its adventure; one with no "on"
+  // choice keeps its default, and the checker says so. One with an "on" choice gets no such note.
+  it('notes an adventure rule with no "on" choice', () => {
+    const notes = notesOf({
+      options: [
+        { id: 'beast-rule', name: 'Beast rule', part: 'mire-beasts', choices: [{ id: 'on' }] },
+        { id: 'chapel-rule', name: 'Chapel rule', part: 'drowned-chapel', choices: [{ id: 'on' }, { id: 'off' }] },
+        { id: 'chapel-tide', name: 'Chapel tide', part: 'drowned-chapel', default: 'low', choices: [{ id: 'low' }, { id: 'mid' }, { id: 'high' }] },
+      ],
+    });
+    expect(notes.filter((n) => n.includes('no "on" choice'))).toEqual([
+      'options: "Chapel tide" is an adventure\'s own rule in "The drowned chapel" but has no "on" choice, so it stays at its default when the adventure is switched on. Give it an "on" choice to start it with the adventure.',
+    ]);
+  });
+
   // Purpose: a part of a kind the format doesn't know is noted and read as rules, so its entries are never gated by it.
   it('notes an unknown kind and reads the part as rules', () => {
     const pack = readOk(zine({ parts: [{ id: 'mire-beasts', name: 'Beasts of the mire', kind: 'bestiary' }] }));

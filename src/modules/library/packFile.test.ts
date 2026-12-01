@@ -212,10 +212,10 @@ describe('reading a pack file', () => {
     ]);
   });
 
-  it("leaves a row's treasure truth, worth and item off a table opened to players, and says so (F7, hard rule 5, #308)", () => {
+  it("leaves a row's whole treasure off a table opened to players, whatever its shape, and says so (F7, hard rule 5, #308 ruled A)", () => {
     // Purpose: a table marked "gmOnly": false is read whole by players and the database splits only an entry's own
-    // fields, so a row's magic item's truth, its worth and its item id (the GM's, pg-1, as a place's piece keeps them)
-    // are left out of it, and the note says so; the thing as found (its words, its count) stays.
+    // fields, so each row's whole treasure (a list or not) is left out of it, and the note says so for each row; the
+    // GM keeps it by taking "gmOnly": false off.
     const read = readPackJson(
       pack({
         tables: [
@@ -227,6 +227,7 @@ describe('reading a pack file', () => {
             rows: [
               { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1, itemId: 'fang-of-the-reedwife', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }] },
               { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
+              { min: 5, max: 6, result: 'Eels', treasure: 'A string of eel-bone pins' },
             ],
           },
         ],
@@ -236,13 +237,49 @@ describe('reading a pack file', () => {
     const table = read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-finds')!.data;
     expect(table.gmOnly).toBe(false);
     expect(table.rows).toEqual([
-      { min: 1, max: 2, result: 'A dagger', treasure: [{ text: 'A curved green dagger', qty: 1 }] },
-      { min: 3, max: 4, result: 'Pins', treasure: [{ text: 'Pins', qty: 4 }] },
+      { min: 1, max: 2, result: 'A dagger' },
+      { min: 3, max: 4, result: 'Pins' },
+      { min: 5, max: 6, result: 'Eels' },
     ]);
-    expect(JSON.stringify(table)).not.toMatch(/Reedwife|heron|fang/);
-    expect(read.pack.warnings).toEqual([
-      'tables: "Fen finds" is open to players ("gmOnly": false), so row 1, treasure 1\'s magic item, worth and item would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM\'s.',
+    expect(JSON.stringify(table)).not.toMatch(/treasure|Reedwife|heron|fang|eel-bone/);
+    const said = (row: number) => `tables: "Fen finds" is open to players ("gmOnly": false), so row ${row}'s treasure would reach them; it was left out. Take "gmOnly": false off to keep it: the table is then the GM's.`;
+    expect(read.pack.warnings).toEqual([said(1), said(2), said(3)]);
+  });
+
+  it("keeps a row's whole treasure on a table that stays the GM's (#308)", () => {
+    // Purpose: without "gmOnly": false the table is the GM's whole, so its rows' treasure is kept as written.
+    const treasure = [{ text: 'A curved green dagger', itemId: 'fang-of-the-reedwife', value: { heron: 12 } }];
+    const read = readPackJson(pack({ tables: [{ id: 'fen-finds', name: 'Fen finds', die: 'd4', rows: [{ min: 1, max: 4, result: 'A dagger', treasure }] }] }));
+    if (!read.ok) throw new Error(read.message);
+    expect((read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-finds')!.data.rows as { treasure: unknown }[])[0]!.treasure).toEqual(treasure);
+    expect(read.pack.warnings).toEqual([]);
+  });
+
+  it("leaves out a patch's change that sets provenance, and says so (R1, hard rule 5)", () => {
+    // Purpose: a patch that sets `provenance` through its `change` would give the patched entry a provenance players
+    // read whenever that entry keeps none hidden of its own, so the reader drops the path (and any path under it),
+    // keeps the patch's other changes, and says so.
+    const read = readPackJson(
+      pack({
+        patches: [{ match: { kind: 'class', ids: ['lantern-warden'] }, change: { provenance: "From a reader's letter", ' provenance .page': 'p. 3', 'hitDie.sides': 8 } }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const patch = read.pack.entries.find((e: PackEntry) => e.kind === 'patch')!;
+    expect(patch.data.change).toEqual({ 'hitDie.sides': 8 });
+    expect(JSON.stringify(patch.data)).not.toMatch(/reader's letter/);
+    expect(read.pack.warnings.filter((w) => w.includes('provenance'))).toEqual([
+      `patches: "${patch.name}" sets provenance through its change, which could reach players with the patched entry; it was left out. Give the entry its own provenance in its own pack, or put it in the pack's notes or meta.credits.`,
     ]);
+  });
+
+  it('keeps a file meta key that the library keeps for parts and groups out of the stored meta (R2)', () => {
+    // Purpose: `$parts` and `$groups` in extra_meta are the app's record of the pack's lists, so a file can't write them
+    // through its meta; it is told to write a top-level list instead.
+    const read = readPackJson(JSON.stringify({ ...JSON.parse(pack({})), meta: { ...JSON.parse(pack({})).meta, $parts: [{ id: 'fake', name: 'Fake', kind: 'adventure' }] } }));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.meta.extra).not.toHaveProperty('$parts');
+    expect(read.pack.warnings).toContain(`meta.$parts is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's parts as a top-level "parts" list.`);
   });
 
   it("names a class skill's own die that the app can't read, and accepts one die or a percentage (F11)", () => {

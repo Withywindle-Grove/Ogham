@@ -40,6 +40,7 @@ export interface PackMap {
 export interface MapKey {
   /** The number (or mark) written on the picture, as text: "3". */
   n: string;
+  /** Where it sits: x and y are percentages of the picture, 0 to 100, from the left and the top (#312). */
   x: number;
   y: number;
   label: string;
@@ -77,6 +78,8 @@ function readKeys(value: unknown, where: string): { keys: MapKey[]; notes: strin
     if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return notes.push(`${at} has an x or y that isn't a number; skipped.`);
     const label = words(raw.label);
     if (!label) return notes.push(`${at} has no label; skipped.`);
+    // x and y are percentages of the picture, 0 to 100 (#312 ruled "Percentages", 2026-12-01): one outside is kept, and named.
+    if (x < 0 || x > 100 || y < 0 || y > 100) notes.push(`${at} has x ${x} and y ${y}; each is a percentage of the picture, 0 to 100 (0 at the left or top), so it sits off the picture.`);
     if (raw.players === undefined) notes.push(`${at} has no players (true or false), so it is read as the GM's. Write "players": true for a key players may see.`);
     else if (typeof raw.players !== 'boolean') notes.push(`${at} has players ${JSON.stringify(raw.players)}, which isn't true or false, so it is read as the GM's.`);
     keys.push({ n, x, y, label, players: raw.players === true });

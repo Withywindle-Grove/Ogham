@@ -7,6 +7,7 @@
 // src/app/MoveOn.tsx.
 
 import type { Db } from '../../core/supabase.ts';
+import { allRows } from '../library/allRows.ts';
 import { withHiddenFields } from '../library/library.ts';
 import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
@@ -47,20 +48,27 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
  * `campaign_ways_on`, gates by the same rule (20261201100000_sf_311_ways_on_opens_after.sql).
  */
 export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[]): Promise<T[] | null> {
-  if (routes.every(({ route }) => !route.opensAfter)) return [...routes];
-  const visits = await db.from('group_places').select('place_id, expedition_id').eq('campaign_id', campaignId).eq('undone', false);
-  if (visits.error) return null;
-  const rows = visits.data ?? [];
-  const expeditionIds = [...new Set(rows.map((v) => String(v.expedition_id)))];
-  const placeIds = [...new Set(rows.map((v) => String(v.place_id)))];
-  const [live, places] = await Promise.all([
-    expeditionIds.length > 0 ? db.from('expeditions').select('id').in('id', expeditionIds).eq('undone', false) : Promise.resolve({ data: [], error: null }),
-    placeIds.length > 0 ? db.from('places').select('id, pack_entry_id').eq('pack_id', packId).in('id', placeIds) : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (live.error || places.error) return null;
-  const liveIds = new Set((live.data ?? []).map((e) => String(e.id)));
-  const entryOf = new Map((places.data ?? []).map((p) => [String(p.id), p.pack_entry_id ? String(p.pack_entry_id) : '']));
-  const visited = new Set(rows.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
+  // Turned round (review R3 of spec A): from the few places routes wait for, to their visits, never every visit of the
+  // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
+  const waitedFor = [...new Set(routes.map(({ route }) => route.opensAfter ?? '').filter(Boolean))];
+  if (waitedFor.length === 0) return [...routes];
+  const places = await allRows((from, to) =>
+    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', waitedFor).order('id').range(from, to),
+  );
+  if (!places) return null;
+  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? String(p.pack_entry_id) : '']));
+  const visits =
+    entryOf.size === 0
+      ? []
+      : await allRows((from, to) =>
+          db.from('group_places').select('id, place_id, expedition_id').eq('campaign_id', campaignId).eq('undone', false).in('place_id', [...entryOf.keys()]).order('id').range(from, to),
+        );
+  if (!visits) return null;
+  const expeditionIds = [...new Set(visits.map((v) => String(v.expedition_id)))];
+  const live = expeditionIds.length === 0 ? [] : await allRows((from, to) => db.from('expeditions').select('id').in('id', expeditionIds).eq('undone', false).order('id').range(from, to));
+  if (!live) return null;
+  const liveIds = new Set(live.map((e) => String(e.id)));
+  const visited = new Set(visits.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
   return routes.filter(({ route }) => routeOpen(route, visited));
 }
 

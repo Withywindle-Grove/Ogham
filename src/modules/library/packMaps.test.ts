@@ -193,6 +193,17 @@ describe('a map’s keys', () => {
     ]);
   });
 
+  // Purpose (#312 ruled "Percentages", 2026-12-01): a key's x and y are percentages of the picture, 0 to 100; one
+  // outside is kept and named, in the reader, so the import preview says it as pack:check does.
+  it('names a key whose x or y is outside 0 to 100, and keeps it', () => {
+    const read = mapEntries(pack([keyed([{ ...KEYS[0], x: 0, y: 100 }, { n: 2, x: 140, y: 22, label: 'The net sheds', players: true }, { n: 3, x: 50, y: -5, label: 'The weir', players: true }])]));
+    expect(read.notes).toEqual([
+      `images: "bh-map-harbour", key 2 has x 140 and y 22; each is a percentage of the picture, 0 to 100 (0 at the left or top), so it sits off the picture.`,
+      `images: "bh-map-harbour", key 3 has x 50 and y -5; each is a percentage of the picture, 0 to 100 (0 at the left or top), so it sits off the picture.`,
+    ]);
+    expect(readStoredMapKeys(read.entries[0]!.data).map((k) => k.n)).toEqual(['1', '2', '3']);
+  });
+
   // Purpose: a stored map's keys read back without throwing on odd data, skipping what isn't a key.
   it('reads stored keys from odd data', () => {
     expect(readStoredMapKeys(null)).toEqual([]);

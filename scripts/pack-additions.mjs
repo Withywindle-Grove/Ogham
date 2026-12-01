@@ -120,20 +120,18 @@ function rowTableNotes(file) {
 }
 
 /**
- * A table row's `treasure` (F7, G-231): a list in the hoard's shape, checked as a place's treasure is (its coins, qty,
- * valueOf and magic item). On a table opened to players (`"gmOnly": false`) a magic item, a worth and an item id
- * would reach them, so the importer leaves them out (hard rule 5); the note says so first.
+ * A table row's `treasure` (F7, G-231): a list in the hoard's shape, checked as a place's treasure is (its coins, qty
+ * and magic item; `valueOf` is the importer's note, which pack:check prints). On a table opened to players
+ * (`"gmOnly": false`) the importer leaves the row's whole treasure out, whatever its shape (hard rule 5; #308 ruled
+ * "A", 2026-11-30): the note says so first. The field left out is the importer's `OPEN_TABLE_HIDDEN`
+ * (src/modules/library/packFile.ts); change both together (cs-23).
  */
 function rowTreasureNotes(at, row, open, coinKeys) {
   if (row.treasure === undefined) return [];
-  if (!Array.isArray(row.treasure)) return [`${at}: treasure should be a list of treasure entries ({ text, value?, coins?, qty?, valueOf?, magicItem? }, the hoard's shape).`];
-  const notes = [...treasureCoinNotes(at, row.treasure, coinKeys)];
-  row.treasure.forEach((entry, t) => {
-    notes.push(...treasureEntryNotes(`${at}: treasure ${t + 1}`, entry));
-    if (open && isObject(entry) && (entry.magicItem !== undefined || entry.value !== undefined || entry.itemId !== undefined)) {
-      notes.push(`${at}: treasure ${t + 1}: the table is open to players ("gmOnly": false), so its magic item, worth and item are left out on import; take "gmOnly": false off to keep them (the table is then the GM's).`);
-    }
-  });
+  const notes = open ? [`${at}: the table is open to players ("gmOnly": false), so the row's treasure is left out on import; take "gmOnly": false off to keep it (the table is then the GM's).`] : [];
+  if (!Array.isArray(row.treasure)) return [...notes, `${at}: treasure should be a list of treasure entries ({ text, value?, coins?, qty?, valueOf?, magicItem? }, the hoard's shape).`];
+  notes.push(...treasureCoinNotes(at, row.treasure, coinKeys));
+  row.treasure.forEach((entry, t) => notes.push(...treasureEntryNotes(`${at}: treasure ${t + 1}`, entry)));
   return notes;
 }
 
@@ -519,15 +517,14 @@ export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piec
 }
 
 /**
- * One treasure entry, at a place or on a table's row (F7): its `qty` (b15f-1), its `valueOf` (F8, G-232: "each" or
- * "lot", the lot when left out; the pack's own field, since every object has a `valueOf` method) and its magic item.
+ * One treasure entry, at a place or on a table's row (F7): its `qty` (b15f-1) and its magic item. Its `valueOf` (F8,
+ * G-232) is noted by the importer alone (packFile.ts valueOfNotes), whose notes pack:check prints, so it is said once
+ * (review R6 of spec A).
  */
 function treasureEntryNotes(at, entry) {
   if (!isObject(entry)) return [];
   const notes = [];
   if (entry.qty !== undefined && !(isWhole(entry.qty) && entry.qty >= 1)) notes.push(`${at}: qty should be a whole number of 1 or more, not ${JSON.stringify(entry.qty)} (it is read as 1).`);
-  const valueOf = Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value;
-  if (valueOf !== undefined && valueOf !== 'each' && valueOf !== 'lot') notes.push(`${at}: valueOf should be "each" or "lot" (the lot when left out), not ${JSON.stringify(valueOf)}; it is read as the lot.`);
   if (entry.magicItem !== undefined) notes.push(...magicItemNotes(at, entry.magicItem));
   return notes;
 }
@@ -634,9 +631,16 @@ function routeNotes(file) {
       if (off) notes.push(off);
     }
     // A route that opens after a visit (F5, G-229): the place's id, offered by nothing until that place is visited.
+    // The id is read trimmed (routes.ts readRoute), and only a visit to this pack's own place opens it (openRoutes), so
+    // with meta.requires a place of another pack is named too (review R4 of spec A).
     if (route.opensAfter !== undefined) {
-      if (!isText(route.opensAfter)) notes.push(`${where}: opensAfter should be a place's id; the route is offered as always open.`);
-      else if (places.size > 0 && !places.has(route.opensAfter) && !hasRequires(file)) notes.push(`${where}: opensAfter "${route.opensAfter}" isn't a place in this pack, so the route never opens.`);
+      const after = isText(route.opensAfter) ? route.opensAfter.trim() : '';
+      if (!after) notes.push(`${where}: opensAfter should be a place's id; the route is offered as always open.`);
+      else if (places.size > 0 && !places.has(after)) {
+        notes.push(hasRequires(file)
+          ? `${where}: opensAfter "${after}" isn't a place in this pack; a route opens only after a visit to a place of its own pack, so if "${after}" is another pack's, the route never opens.`
+          : `${where}: opensAfter "${after}" isn't a place in this pack, so the route never opens.`);
+      }
     }
     notes.push(...barrierNotes(where, route.barrier, places, hasRequires(file)));
   }

@@ -65,8 +65,8 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an
  * unknown one, when the pack has parts; an option a toolkit part holds (a toolkit holds no rules), or one an adventure
- * part holds that extends another option (an adventure's own rules stand alone, sp-13); `meta.prefers` naming the pack
- * itself. Entries are listed by the file part they came from.
+ * part holds that extends another option (an adventure's own rules stand alone, sp-13), or that has no `on` choice
+ * (it keeps its default, #304 "B"); `meta.prefers` naming the pack itself. Entries are listed by the file part they came from.
  */
 export function partNotes(
   parts: readonly SupplementPart[] | undefined,
@@ -86,6 +86,10 @@ export function partNotes(
     else if (entry.kind === 'option' && part.kind === 'toolkit') notes.push(`${entry.key}: "${entry.name}" is in "${part.name}", a toolkit part, which holds no rules. Put it in a rules part.`);
     else if (entry.kind === 'option' && part.kind === 'adventure' && text(entry.data.extends)) {
       notes.push(`${entry.key}: "${entry.name}" is in "${part.name}", an adventure part, but extends another option, so it isn't the adventure's own rule. Put it in a rules part.`);
+    } else if (entry.kind === 'option' && part.kind === 'adventure' && !(Array.isArray(entry.data.choices) && entry.data.choices.some((c) => isRecord(c) && c.id === 'on'))) {
+      // An adventure's own rule starts "on" with its adventure (sp-4); one with no `on` choice keeps its default (#304
+      // ruled "B", 2026-11-30), and the checker says so.
+      notes.push(`${entry.key}: "${entry.name}" is an adventure's own rule in "${part.name}" but has no "on" choice, so it stays at its default when the adventure is switched on. Give it an "on" choice to start it with the adventure.`);
     }
   }
   return notes;

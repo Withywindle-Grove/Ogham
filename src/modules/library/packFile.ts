@@ -14,6 +14,7 @@ import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
+import { STORED_LISTS } from './storedLists.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -213,10 +214,10 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
 }
 
 /**
- * A treasure entry's parts that are the GM's (its magic item's truth, its worth and its item, as a place's piece keeps
- * them, pg-1), left off a table opened to players (F7, hard rule 5).
+ * What a table opened to players leaves out of each row (#308, ruled "A" 2026-11-30): the row's whole treasure. The
+ * checker's note (scripts/pack-additions.mjs, rowTreasureNotes) names the same field; change both together (cs-23).
  */
-const OPEN_TABLE_HIDDEN = ['magicItem', 'value', 'itemId'];
+const OPEN_TABLE_HIDDEN = 'treasure';
 
 /** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
 function patchName(raw: Record<string, unknown>): string {
@@ -319,22 +320,29 @@ export function readPackJson(fileText: string): ReadResult {
         } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
+      // A patch that sets `provenance` through its `change` (review R1 of spec A): the patched entry's provenance would
+      // reach players whenever the target keeps none hidden of its own, so the path is left out, as an open table's is.
+      if (kind === 'patch' && isObject(raw.change)) {
+        const change = raw.change;
+        const provenancePaths = Object.keys(change).filter((path) => pathSteps(path)[0] === 'provenance');
+        if (provenancePaths.length > 0) {
+          data = { ...data, change: Object.fromEntries(Object.entries(change).filter(([path]) => !provenancePaths.includes(path))) };
+          warnings.push(`${key}: "${name}" sets provenance through its change, which could reach players with the patched entry; it was left out. Give the entry its own provenance in its own pack, or put it in the pack's notes or meta.credits.`);
+        }
+      }
       // Treasure (F7, F8; #308): a table row's `treasure` is the hoard's shape, kept as written; a table is the GM's, so the
       // database keeps it whole from players. One opened to players ("gmOnly": false) is read whole by them, and the split
-      // takes an entry's own fields only, so each row's magic item's truth, worth and item id (the GM's, pg-1, as a
-      // place's piece keeps them) are left out (hard rule 5), as provenance is. `valueOf` other than "each" or "lot" is named; it reads as the lot.
+      // takes an entry's own fields only, so each row's whole treasure, whatever its shape, is left out (hard rule 5; #308
+      // ruled "A", 2026-11-30): the GM keeps it by taking "gmOnly": false off. `valueOf` other than "each" or "lot" is
+      // named; it reads as the lot.
       if (kind === 'table' && Array.isArray(raw.rows)) {
         const open = raw.gmOnly === false;
         const rows = raw.rows.map((row, r) => {
-          if (!isObject(row) || !Array.isArray(row.treasure)) return row;
-          warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
+          if (!isObject(row) || row.treasure === undefined) return row;
+          if (Array.isArray(row.treasure)) warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
           if (!open) return row;
-          const treasure = row.treasure.map((entry, t) => {
-            if (!isObject(entry) || OPEN_TABLE_HIDDEN.every((field) => entry[field] === undefined)) return entry;
-            warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}, treasure ${t + 1}'s magic item, worth and item would reach them; they were left out. Take "gmOnly": false off to keep them: the table is then the GM's.`);
-            return Object.fromEntries(Object.entries(entry).filter(([field]) => !OPEN_TABLE_HIDDEN.includes(field)));
-          });
-          return { ...row, treasure };
+          warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}'s treasure would reach them; it was left out. Take "gmOnly": false off to keep it: the table is then the GM's.`);
+          return Object.fromEntries(Object.entries(row).filter(([field]) => field !== OPEN_TABLE_HIDDEN));
         });
         if (open) data = { ...data, rows };
       }
@@ -377,6 +385,10 @@ export function readPackJson(fileText: string): ReadResult {
   }
 
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
+  // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
+  for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
+    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`);
+  }
 
   // Hooks are checked against the spec at import (docs/07): the pack still imports, and the preview says what's off.
   const context = hookContext(entries);
@@ -464,7 +476,7 @@ export function readPackJson(fileText: string): ReadResult {
         formatVersion: declared === 3 ? 3 : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
         source: text(meta.source),
         notes: text(meta.notes),
-        extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key))),
+        extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key) && !STORED_LISTS.includes(key))),
         ...(prefers ? { prefers } : {}),
         ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
       },

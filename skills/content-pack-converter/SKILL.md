@@ -112,7 +112,7 @@ Each is defined, with what the app does with it, in the 07 section named; read i
 | #311 | `formatVersion: 3`; a route's `opensAfter`; a `fly` way and a way's `requires` | Versions; Adventure packs §3 |
 | #312 | A map's `keys` | Adventure packs §9 |
 
-#307 (`pack:diff`) adds a script, not a field; it isn't on the integration branch yet.
+#307 (`pack:diff`) adds a script, not a field: `npm run pack:diff -- old/<name>.pack.json new/<name>.pack.json` lists the entries a new build adds, removes, renames (through `replaces`) and changes; `-- --stack <old folder> <new folder>` does it pack by pack (`docs/testing.md`, the checks table).
 
 ## Guardrails
 
