@@ -150,3 +150,5 @@ Playwright is not needed (the screen words do not change); the layout harness's 
 | `placeTypeOf`, `private.place_type`, version 4 | not found: new in this spec (expected) |
 
 No part the spec relies on is missing.
+
+**Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** E-1 A (the migration rewrites the places saved in campaigns only; library entries of packs in versions 1 to 3 are read by their version until the Pack Creator's rebuild). E-2 a pack with no places may keep its version; the checker says nothing.

@@ -180,3 +180,5 @@ A good test gives the reader or the checker a small invented pack and checks wha
 | The expected-notes tag | not found: loop 7 spec B builds it |
 | The format version for place words, the function reading a place's type by it | not found: 7b-E builds them |
 | `readArea`, `areaOf`, `canJoin`, `added`, `givenAt`, `startsUnidentified`, `meta.changelog`, `sourceWords`, the timeline and premades readers | not found: new in this spec |
+
+**Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** B-1 B (an Area's knowledge is its own `gm.sections`, shareable as any place's Knowledge). B-2 A (no field now; the option's words name the Area; a field comes with M8b). B-3 A (`startsUnidentified` always goes to the item's hidden part). B-4 A (the app reads `itemId` alone; the words match lives in the Pack Creator's build, the checker's warning is the note). Tickets: `sourceWords` on existing screens is a word change approved from the real screen at sitting C (T-1); the driver passes the Pack Creator's bundle-folder notes in the builder's brief (T-2); tickets 03 to 05 may start before 7b-E merges (T-3).

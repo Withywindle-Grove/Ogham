@@ -151,3 +151,5 @@ A good test checks what the GM sees and what a tap does: a row's words, a chapte
 | A supplement's source group with kind folds, the allowed state, the GM's flag | not found: loop 7 spec C builds them |
 | `startsOn`, the core-and-toolkit split, the reading of a core rule and of the rule an option changes | not found: 7b-A builds them |
 | `settingChapters`, `choiceCounts`, the core rule row | not found: new in this spec |
+
+**Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** C-1 7b-A (`setting-format`) wins where the two read a core rule differently; this spec's words follow. C-2 A (each core rule in the `parts` order, then the options and second-level groups that name it, then anything naming no core rule in file order). C-3 A (a pick-one is a choice, never counted as on; a chapter whose only choices are pick-ones names the chosen way).

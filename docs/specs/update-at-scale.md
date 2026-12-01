@@ -142,3 +142,5 @@ A good test checks what the GM would see and what the campaign holds after an Up
 | The preview's names, renamed in `comparePacks`, a removed entry kept, an Update's Undo, Update all | not found: loop 7 spec B builds them |
 | `meta.changelog` | not found: 7b-B reads it |
 | `changesByKind`, `placeRefresh`, `changelogBetween`, a version order | not found: new in this spec |
+
+**Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** D-1 A (a piece already shown to players keeps its words; only pieces not yet shown refresh; the place counts as edited for the rest). D-2 A ("Book's words changed" in the preview only, no new column). Tickets: the app decides which places refresh (T-4). Its refresh needs the previous version's entries, which loop 7 spec B (`supplement-import`, an Update keeps them) provides: this spec waits for it. The refresh's migration rewrites stored place words: Francis's explicit OK is asked at its ticket.

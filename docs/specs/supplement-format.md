@@ -1,5 +1,5 @@
 ---
-status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seams approved by Francis, 2026-11-30 ("yes"): seam 1 (the pack reader and the checker) and seam 2 (the database tests, for this spec's one migration)
+status: built and merged to `main` in 80985f5d (2026-12-01; tickets #302–#313, one round of review fixes); docs caught up 2026-12-01 (docs-sync). Ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C), and #340–#345 filed at sitting C (below). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seams approved by Francis, 2026-11-30 ("yes"): seam 1 (the pack reader and the checker) and seam 2 (the database tests, for this spec's one migration)
 loop: 7, spec A of three (sp-19): A format, checker and adventure shapes; B `docs/specs/supplement-import.md`; C `docs/specs/supplement-switches.md`
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-1, sp-7, sp-8 to sp-13 for the format, sp-16 all twelve items, sp-19; its "36 pain items mapped" and its two appendices). G-70 (2026-11-02) and l5b-7 for F12. The rulings of the format as built stand: of-1 to of-14, pf-19, plf-4 to plf-11, pt-9, pt-13, ls-4
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)
@@ -101,7 +101,7 @@ Loop 7 of the build loop, spec A. Francis typed `/to-spec` for loop 7 on 30 Nove
 - A patch may set a section that the target entry lacks, objects only (F3). The patch path reader (pf-19's "set creates keys") widens from a key to a section; a list is never made or padded.
 - `tables[].rows[].treasure` is read in the hoard's shape, its `gmOnly` parts included (F7); `valueOf` (`each` or `lot`, default `lot`) on a treasure row (F8).
 - A held thing (`npcs[].holds`, as built for G-228) carries the treasure row's `gmOnly` parts (F1's rest).
-- `classes[].skills` may give a skill its own `die`; the skill's chance reader (`skillChance`) uses it and the figure shows as that skill's own chance, in the space it already has (F11).
+- `classes[].skills` may give a skill its own die in `dice: { "<skill code>": "d6" }`, keyed like `names` (sitting C, A1: kept as built, not `die` on each skill); the skill's chance reader (`skillChance`) uses it and the figure shows as that skill's own chance, in the space it already has (F11).
 - `provenance` on any entry is GM-only: the reader files it with the entry's hidden fields, so the database keeps it from players by the split already built.
 - `images[].keys: [{ n, x, y, label, players }]` is read; a key with `players: false` is filed with the image entry's hidden fields, the same way (F15), riding the split as built with no second migration (A-3 A); if the split cannot take a key inside an image list without a trigger change, that is a second migration and comes back to Francis. Drawing the keys over the picture is not built here.
 - Routes: `opensAfter: <place id>` (F5); a `fly` way and `requires: "<word>"` on a way (F6), read by the routes reader. The words a GM sees are as built (the way's name and its note); a closed route is offered by nothing until the place it names has been visited. F5 to F8 are built to data and the readers only; a new screen for them waits for the follow-up page (A-2 A, ruled at sitting B).
@@ -197,3 +197,23 @@ Playwright is not needed here. `npm run check` before every commit.
 | `meta.prefers`, `meta.credits`, `parts`, `groups`, `pickOne`/`pickMany`, entry `replaces`, `provenance`, `opensAfter`, `valueOf`, `rows[].treasure`, `images[].keys`, `--stack`, `pack:diff`, format 3 | not found: new in this spec (expected) |
 
 No part the spec relies on is missing.
+
+## Built: what was ruled during the build
+
+Merged in 80985f5d (2026-12-01). The rulings and technical calls of the build, each with its 09 line (`docs/09-decisions-log.md`); the reader and checker lines themselves are in `docs/07-content-packs.md` ("What the app does with it").
+
+| Subject | What stands | Where |
+|---|---|---|
+| G-70 (#310) | An item with one hidden field keeps its whole `fields` block in the hidden part; the readable part loses only the hidden labels; a patch on a hidden label is the GM's to read. One migration (`20261130200000_g70_one_hidden_field.sql`), edited once after it ran on TEST only (a one-off; "never edit an applied migration" stands) | 09, 2026-11-30 (two lines) |
+| `opensAfter` (#311) | A place counts as visited once anyone in the campaign, any group, has stood there (a visit not undone, in an expedition not undone); once open it stays open; Move on and the players' ways-on read use the one rule | 09, 2026-11-30 |
+| `campaign_ways_on` and format 3 (#311, database half) | Migration `20261201100000`: the players' read leaves out a route whose `opensAfter` place nobody has visited; `packs.format_version` accepts 1, 2 and 3, so a format 3 file is stored as 3 and an edit keeps it 3; `readRoute` adds `opensAfter` only when the pack gives one | 09, 2026-11-30 |
+| A table opened to players (#308) | `"gmOnly": false` drops each row's whole `treasure`, with a note from `pack:check` and the importer; the GM keeps it by leaving the table the GM's | 09, 2026-11-30 |
+| An adventure's own rule with no `on` choice (#304) | Keeps its default when its adventure is switched on, as built; `pack:check` and the preview note it | 09, 2026-11-30 |
+| A map key's `x` and `y` (#312) | Percentages of the picture, 0 to 100 from the left and the top, as a pin's are; a key outside is kept and named by the reader (`pack:check` and the preview) | 09, 2026-12-01 |
+| Review R1 to R4 | A patch's `change` path starting at `provenance` is left out with a note; `parts` and `groups` are stored in the pack's extra meta as `$parts` and `$groups` (`storedLists.ts`; no migration; a file's meta cannot write them; an export writes them back at the top level), so spec C reads a stored pack's lists; `openRoutes` reads from the places routes wait for to their visits, a page at a time; `pack:check` reads `opensAfter` trimmed, notes another pack's place with `meta.requires`, and leaves the `valueOf` note to the importer | 09, 2026-12-01 |
+| Sitting C, A1, A2 | `classes[].skills.dice: { code: die }` kept (not `die` on each skill). An open table (`"gmOnly": false`) drops `provenance` at import with a note: no second migration | 09, 2026-12-01 |
+
+**Sitting C (Francis, 2026-12-01).**
+- **B:** 07 says what the code does; each unbuilt promise is a row in `11` (G-241 to G-250), and 07's "What the app does with it" lines were the check. B1: the fight engine is built, no screen runs it; wiring is owed (`08`, Roadmap). B4: a character file holds the character's row only, `grimoire-character` version 1, with no Restore (07, Character files).
+- **C (the review's other findings):** tickets filed (#340 part ids by pack and #341 group ids by pack, both spec C; #342 `valueOf` on things and #343 replaces across packs, both spec B; #344 the Expertise step shows a skill's own die, after spec A; #345 Move on re-reads ways, later). Accepted: C4 (a map read without its hidden part, with F15's screen) and C8 (`pack:diff` has no `--json`).
+- **Departures from this spec:** the table above (A1's `dice` name is the one that changes a line of this spec; the rest add detail).
