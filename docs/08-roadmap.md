@@ -46,6 +46,8 @@
 
 **Also in R1 (skill only, no app change):** **Homebrew from a request** (scope added 2026-10-30): the `content-pack-converter` skill also makes small homebrew packs from a GM's plain request, asking the follow-up questions that matter, for the many small changes made between sessions (`skills/content-pack-converter/PLAYBOOK.md`, §10). The in-app guided version stays in R2 (Guided pack conversion).
 
+**Owed: the fight screens (Francis, sitting C of loop 7 spec A, 2026-12-01, B1).** The fight engine (`src/modules/fight`) is built and tested in M6, and no screen runs it. Wiring it to a screen (the death panel, morale checks, natural-roll lines, spell disruption, We run, acts-last order) is owed; it is not scheduled, and a mockup comes first (`11` G-243; `07`, Encounters and fights).
+
 ## Scope checks
 
 There's no scope freeze. Any new feature or change to an approved design gets a scope check before anyone builds it:
