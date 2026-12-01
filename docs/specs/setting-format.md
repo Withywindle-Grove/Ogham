@@ -195,3 +195,5 @@ Playwright and the database tests are not needed here. `npm run check` before ev
 No part the spec relies on is missing.
 
 **Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** A-1 A (an old id resolved at read time; the stored pack untouched). A-2 A (data and readers now; their screens with a later page). A-3 the Pack Creator proposes the monster kinds' words, Francis rules them, 07 lists them (ticket 09 waits for that ruling). A-4 a tag is the word as listed, no brackets; a bracketed word is read the same with a note. A-5 `{ "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }`, the first value the everyday one. A-6 the side file accepts notes and warnings only, never an error. Tickets: a new note line in the import preview's existing list is words only, approved from the real screen at sitting C (T-1); the preview resolves old ids against the packs the file names in `requires` and `prefers` (T-2).
+
+A-3 ruled (2026-12-01): the 22 words in 07 statBlocks, with its folds. Francis, with the Pack Creator: "Yes, every pack"; "C: add all four"; "B: add enchanted"; "Approve all 22".
