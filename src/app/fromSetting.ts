@@ -54,7 +54,8 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
   const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
   // Movement, skills and save modifiers the race and the rules set give (ct3-10, ct3-12a).
-  const skillsFor = { klass, race, classRef: character.classRef, raceRef: character.raceRef };
+  // The level, for a skill's chance that rises by level (A-D3).
+  const skillsFor = { klass, race, classRef: character.classRef, raceRef: character.raceRef, level: character.level };
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const ofRace = joinNotes(raceNotes(race, character.scores), saveBonusNotes(race, saveKeys));
