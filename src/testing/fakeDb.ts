@@ -4328,6 +4328,19 @@ export function createFakeDb(): FakeWorld {
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const leaves = end(whole.from) === here.pack_entry_id;
           if (!leaves && !(end(whole.to) === here.pack_entry_id && plainFalse(whole.oneWay))) continue;
+          // #311 (…_sf_311_ways_on_opens_after.sql; F5, ruled A): a route whose `opensAfter` names a place is sent only
+          // once any group of the campaign has stood there (visit and expedition not undone), as openRoutes decides.
+          const opensAfter = end(whole.opensAfter);
+          if (
+            opensAfter &&
+            !tables.group_places.some(
+              (v) =>
+                v.campaign_id === campaign && !v.undone &&
+                tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone) &&
+                tables.places.some((q) => q.id === v.place_id && q.pack_id === here.pack_id && q.pack_entry_id === opensAfter),
+            )
+          )
+            continue;
           const farEntry = leaves ? end(whole.to) : end(whole.from);
           const far = tables.places.find((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id === farEntry && !p.undone && shownToGroup(p.id));
           // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
