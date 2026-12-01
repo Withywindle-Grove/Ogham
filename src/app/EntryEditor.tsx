@@ -16,6 +16,7 @@ import {
 import { workOut } from '../modules/library/formula.ts';
 import { traitNoteWords } from '../modules/library/ruleText.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
+import { isSituational, situationalWords } from '../modules/library/situational.ts';
 import { KIND_WORDS } from './PackPreview.tsx';
 import './EntryEditor.css';
 
@@ -277,12 +278,18 @@ function Labels({
   hintId?: string;
   onChange: (value: Record<string, unknown> | undefined) => void;
 }) {
-  const [pairs, setPairs] = useState<[string, string][]>(() => (isRecord(value) ? Object.entries(value).map(([k, v]) => [k, textOf(v)]) : []));
-  const update = (next: [string, string][]) => {
+  // A figure that depends on the situation shows as its words ("7, 10 in its lair", A-D6) and is kept as the pack wrote
+  // it while its words are not changed; changed words are saved as words. The third part of a pair is that value.
+  const [pairs, setPairs] = useState<[string, string, unknown?][]>(() =>
+    isRecord(value) ? Object.entries(value).map(([k, v]) => (isSituational(v) ? [k, situationalWords(v) ?? '', v] : [k, textOf(v)])) : [],
+  );
+  const writtenOf = (v: string, kept: unknown) => {
+    if (kept !== undefined && v === (situationalWords(kept) ?? '')) return kept;
+    return numbers ? wholeOf(v.replace(/^\+/, '')) : v;
+  };
+  const update = (next: [string, string, unknown?][]) => {
     setPairs(next);
-    const written = Object.fromEntries(
-      next.filter(([label]) => label.trim() !== '').map(([label, v]) => [label.trim(), numbers ? wholeOf(v.replace(/^\+/, '')) : v]),
-    );
+    const written = Object.fromEntries(next.filter(([label]) => label.trim() !== '').map(([label, v, kept]) => [label.trim(), writtenOf(v, kept)]));
     onChange(Object.keys(written).length > 0 ? written : undefined);
   };
   return (
@@ -295,14 +302,14 @@ function Labels({
       )}
       {pairs.map(([label, v], index) => (
         <div key={index} className="entry-editor__row">
-          <input className="field__input" type="text" aria-label={`${field.label} ${index + 1}: label`} value={label} onChange={(e) => update(pairs.map((p, i) => (i === index ? [e.target.value, p[1]] : p)))} />
+          <input className="field__input" type="text" aria-label={`${field.label} ${index + 1}: label`} value={label} onChange={(e) => update(pairs.map((p, i) => (i === index ? [e.target.value, p[1], p[2]] : p)))} />
           <input
             className={numbers ? 'field__input entry-editor__number' : 'field__input'}
             type="text"
             inputMode={numbers ? 'numeric' : undefined}
             aria-label={`${field.label} ${index + 1}: value`}
             value={v}
-            onChange={(e) => update(pairs.map((p, i) => (i === index ? [p[0], e.target.value] : p)))}
+            onChange={(e) => update(pairs.map((p, i) => (i === index ? [p[0], e.target.value, p[2]] : p)))}
           />
           <button type="button" className="button-secondary button-secondary--small" aria-label={`Remove ${field.label} line ${index + 1}`} onClick={() => update(pairs.filter((_, i) => i !== index))}>
             Remove
