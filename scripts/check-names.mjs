@@ -285,7 +285,7 @@ function warnNoList(todo, { readsNamesVariable = false } = {}) {
 }
 
 /** The denylist: GRIMOIRE_DENYLIST, then this copy's packs/, then the main checkout's packs/ (helper worktrees have none). */
-function findDenylist() {
+export function findDenylist() {
   if (process.env.GRIMOIRE_DENYLIST) return existsSync(process.env.GRIMOIRE_DENYLIST) ? process.env.GRIMOIRE_DENYLIST : null;
   const candidates = [];
   try {

@@ -44,6 +44,8 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 - Your `pr-text.md` (plan work: the pull request's text) is the status report in `.claude/agents/builder.md` (eight points): what's built; migrations; tests; not done or fragile; ⚑; numbered manual checks and **the gallery pictures you expect to change, and why**, announced on one line the CI reads, `Gallery pictures expected to change: <name>.png, <name>.png` (or `none`; `docs/testing.md`, Announced redraws); **after any review fix, re-read that line** and add what the fix redraws; **departures from the ticket and its spec (or the plan) and from the mockup, here and only here**; for a piece with something to see, **the built screen beside the approved picture**; the ⚑ count. End with:
   🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
+**In `pr-text.md`, quote the check's end line without its worktree path** (the file is posted on a public pull request); the Output to the driver keeps the line exact. Run `npm run pr-text:scan -- <your pr-text.md>` before you report.
+
 **Before you report,** stop every Monitor and background command you started.
 
 **Output** (to the driver, under 100 words): your branch and head commit (plan work: the pull request's number too), files changed, pictures expected to change, departures, ⚑, your last commit's `end … rc=` line from `/tmp/ogham-check-times.log`, quoted exactly (and the check's own end line if you re-ran it after the merge), and what you could not test. List a fix you saw outside your row under "Seen, not fixed" in `pr-text.md`; the driver files it. Never call a tool that needs Francis (a task queue, a prompt). Then stop; don't wait for CI, and don't expect to be resumed.
