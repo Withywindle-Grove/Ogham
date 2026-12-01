@@ -2,7 +2,7 @@
 // pack's text, `kind` one of place, npc, item, table, statBlock, spell, rule, adventureHook (pf-5a), and `id` this
 // pack's or `packId:id`. The
 // marks are never shown raw: the app shows the label as plain text (an unresolved link always; a resolved one too,
-// until a tap is cheap where it sits). Pure, shared by the app and the pack checker (scripts/pack-town.mjs).
+// except where the Link in text draws it: the GM's place facts and watch leads, pw-5, src/ui/LinkInText.tsx). Pure, shared by the app and the pack checker (scripts/pack-town.mjs).
 
 /** The kinds a link may name (pf-5; `adventureHook`, an adventure's hook, from pf-5a). */
 export const LINK_KINDS = ['place', 'npc', 'item', 'table', 'statBlock', 'spell', 'rule', 'adventureHook'] as const;

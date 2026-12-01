@@ -221,6 +221,21 @@ if (new URLSearchParams(window.location.search).get('clash') === '1') {
     data: { id: 'fen-ac', name: 'Armour class', ruleKey: 'ac-style', default: 'up', changeLater: 'never', choices: [{ id: 'up', name: 'Upwards' }, { id: 'down', name: 'Downwards' }] },
   });
 }
+// A rule whose ⓘ holds long text (loop 6, pw-2; page 55, 55-1 B), only with ?longRule=1: Armour class's description and
+// each choice's notes run to several lines, so its pop-up fits out to 720 px on a tablet.
+if (new URLSearchParams(window.location.search).get('longRule') === '1') {
+  const ac = world.tables.library_entries.find((e) => e.id === 'entry-ac-style');
+  if (!ac || typeof ac.data !== 'object' || ac.data === null) throw new Error("?longRule=1 needs the layout world's Armour class rule (entry-ac-style) with its data");
+  const data: object = ac.data;
+  ac.data = {
+    ...data,
+    notes: 'Whether a better armour class is a higher number or a lower one, which changes how every stat block, every piece of armour and every shield in the campaign reads its number.',
+    choices: [
+      { id: 'asc', name: 'Ascending', notes: 'Higher is better: an unarmoured Lantern Warden starts low and each piece of armour and each shield adds to the number.' },
+      { id: 'desc', name: 'Descending', notes: 'Lower is better: an unarmoured Lantern Warden starts high and each piece of armour and each shield takes from the number.' },
+    ],
+  };
+}
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {
@@ -1289,11 +1304,14 @@ if (townSectionsFlag === '1') {
 // and a picture, the party there during an expedition (`under`) or after it ended, a session running (`between`: the
 // band's Depart). `&name=long` gives the town a 72-character name; `&bare=1` a hamlet with no watch, facts or tables;
 // `&townPlaces=N` and `&leftovers=1` its places in town (piece F, below); `&placePicture=1|fail` a picture on the first
-// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below).
+// (piece G's sheet, below); `&eyes=some` two of the first's parts shown (piece I's eyes, below). `&links=1` (pw-5, the
+// Link in text; frame 55-8 A): a fact and a watch lead that name entries, two the pack has and one it lacks.
 const gmTownFlag = new URLSearchParams(window.location.search).get('gmTown');
 if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const query = new URLSearchParams(window.location.search);
   const bare = query.get('bare') === '1';
+  const links = query.get('links') === '1';
+  const named = 'Six [[statBlock:heron-warden|Heron Wardens]] under [[npc:captain-orla|Captain Orla]] walk the quays from dusk; at night a [[statBlock:bog-lurker|Bog lurker]] hunts the reeds past the last lamp.';
   const name = query.get('name') === 'long' ? 'Reedmouth-under-the-Heron-Wardens, Where the River Forgets Itself Among the Reeds' : bare ? 'Otter Holm' : 'Reedmouth';
   const town = bare
     ? { id: 'gm-town', name, type: 'site', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } }
@@ -1305,10 +1323,14 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
         settlement: {
           size: 'town',
           population: 1100,
-          watch: { text: 'Six Wardens with poles and nets.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' },
+          watch: {
+            text: 'Six Wardens with poles and nets.',
+            leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }, ...(links ? [{ lead: 'By night', text: named }] : [])],
+            statBlockId: 'heron-warden',
+          },
         },
         playerView: { text: 'Smoke over reed roofs; a bell at the water gate.', aspects: [{ lead: 'Water gate', text: 'New tar on the Wardens’ boats: they mean to sail.' }] },
-        facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }],
+        facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }, ...(links ? [{ lead: 'Watch', text: named }] : [])],
         gm: { text: 'Reedmouth stands where the river forgets itself among the reeds.', sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
         rules: [{ id: 'town-trouble', name: 'The watch, and trouble in town', button: { icon: 'trumpet-flag', words: 'The watch comes' }, text: 'A cry raised brings the watch.' }],
         tableIds: ['town-locals', 'town-encounters'],
@@ -1318,6 +1340,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     { id: 'entry-town-locals', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-locals', name: 'What the locals look like', data: { id: 'town-locals', name: 'What the locals look like', die: 'd6', rows: [{ min: 1, max: 6, result: 'Mud to the knee' }] } },
     { id: 'entry-town-encounters', pack_id: 'pack-river', kind: 'table', pack_entry_id: 'town-encounters', name: 'Encounters in town, by day', data: { id: 'town-encounters', name: 'Encounters in town, by day', die: 'd6', rows: [{ min: 1, max: 6, result: 'A ferry casting off' }] } },
     { id: 'entry-heron-warden', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'heron-warden', name: 'Heron Warden', data: { id: 'heron-warden', name: 'Heron Warden' } },
+    ...(links ? [{ id: 'entry-bog-lurker', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'bog-lurker', name: 'Bog lurker', data: { id: 'bog-lurker', name: 'Bog lurker', description: 'A long shape under the reeds.' } }] : []),
   );
   // Places in town (piece F, TC2; TW1b, TW12, TW1d), only with `&townPlaces=N` (0 to 40): N places one level under the
   // town, keyed 1 to N, the third a pack's shop, the fifth closed, the sixth with a very long name, and the first with a
@@ -1541,8 +1564,12 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
   const registry = createAppRegistry();
   const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
   world.signInAs(gm);
-  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
-  await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+  // With ?gmTown=under the party is already in the town (a settlement, so its place card has the calls' line: loop 6,
+  // the hook's edit box); otherwise at Saltreach.
+  if (gmTownFlag !== 'under') {
+    await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+  }
   await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-eel-weirs', hookId: 'quay-notice', actorId: null, body: 'Nailed to the quay post: the reeve wants the drowned ferry’s ledger back before the spring tide.', pays: '40 crowns for the ledger' });
   await runCommand(registry, world.db, asGm, giveRumour, { campaignId: campaign, packId: 'pack-eel-weirs', tableId: 'weirs-rumours', min: 1, max: 1, actorId: null });
   if (callsFlag === 'many') await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-lantern-barrow', hookId: 'barrow-bell', actorId: null, body: 'A bell rings under the hill at dusk.', pays: '' });

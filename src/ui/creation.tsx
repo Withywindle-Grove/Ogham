@@ -20,7 +20,7 @@
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { BookPopUpScope, BookTypeScope, CentredPopUpScope, Dialog, SheetScope } from './Dialog.tsx';
+import { BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
@@ -1175,11 +1175,9 @@ export function EntryPanel({
     // Centred and fitted to its words on a tablet on every screen, as on the Player tab (wbp-1 to wbp-3, piece N of
     // town-rest; mockup creation/wide-book-popup.html): the phone keeps its sheet from the foot.
     return (
-      <CentredPopUpScope.Provider value>
-        <Dialog label={name} meta={book ? undefined : meta} bookHeading={book} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
-          {body}
-        </Dialog>
-      </CentredPopUpScope.Provider>
+      <Dialog label={name} meta={book ? undefined : meta} bookHeading={book} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
+        {body}
+      </Dialog>
     );
   }
   return (

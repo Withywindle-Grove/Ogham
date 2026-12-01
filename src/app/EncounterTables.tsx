@@ -20,7 +20,7 @@ import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts'
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
 import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -437,34 +437,32 @@ export function TableRollPopUp({
   }, [loaded]);
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label={table?.name ?? title} onClose={onClose}>
-          {table ? (
-            <div ref={body} className="roll-pop">
-              <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
-              {goes && <GoToNumber table={table} column={column} onFound={bringUp} />}
-              <BookType>
-                <BookTapTable
-                  die={table.die ?? ''}
-                  column={column ?? 'Encounter'}
-                  label={table.name}
-                  rows={table.rows.map((row, index) => ({
-                    key: String(index),
-                    range: rowLabel(row),
-                    name: rowText(table, row, column),
-                    ...(lineOf(row) ? { line: lineOf(row)! } : {}),
-                    picked: index === picked,
-                    found: index === found,
-                    onPick: () => onRow(tapOf(table, [table.name], row, column)),
-                  }))}
-                />
-              </BookType>
-            </div>
-          ) : (
-            <CreationLoading line="Loading the table…" />
-          )}
-        </Dialog>
-      </CentredPopUpScope.Provider>
+      <Dialog label={table?.name ?? title} onClose={onClose}>
+        {table ? (
+          <div ref={body} className="roll-pop">
+            <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+            {goes && <GoToNumber table={table} column={column} onFound={bringUp} />}
+            <BookType>
+              <BookTapTable
+                die={table.die ?? ''}
+                column={column ?? 'Encounter'}
+                label={table.name}
+                rows={table.rows.map((row, index) => ({
+                  key: String(index),
+                  range: rowLabel(row),
+                  name: rowText(table, row, column),
+                  ...(lineOf(row) ? { line: lineOf(row)! } : {}),
+                  picked: index === picked,
+                  found: index === found,
+                  onPick: () => onRow(tapOf(table, [table.name], row, column)),
+                }))}
+              />
+            </BookType>
+          </div>
+        ) : (
+          <CreationLoading line="Loading the table…" />
+        )}
+      </Dialog>
     </SheetScope.Provider>
   );
 }

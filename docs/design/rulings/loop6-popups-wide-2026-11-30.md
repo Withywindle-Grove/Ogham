@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (loop 6, "pop-ups wide enough to read"; intent `docs/intents/2026-11-30-popups-wide-enough-to-read.md`; builds sweep row S-24). Ruled at sitting A, 2026-11-30; its spec, from `/to-spec`, is to come
-absorbed-into: docs/09-decisions-log.md (2026-11-30, pw-1 to pw-8); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Words and voice, rule 12; Component patterns 5; Components, the atom "Link in text", not built); docs/plans/app-sweep.md (S-24 to loop 6; S-25 stays); docs/specs/town-rest.md (story 7 and the sc5b-1 line point here); docs/design/mockups/index.md (page 55, approved). The spec to come
+absorbed-into: docs/09-decisions-log.md (2026-11-30, pw-1 to pw-8); docs/06-screens-and-design.md (Design tokens, "Pop-up widths"; Words and voice, rule 12; Component patterns 5; Components, the atom "Link in text", not built); docs/plans/app-sweep.md (S-24 to loop 6; S-25 stays); docs/specs/town-rest.md (story 7 and the sc5b-1 line point here); docs/design/mockups/index.md (page 55, approved); docs/specs/popups-wide.md (built, phone forms as built; 2026-12-01); docs/06-screens-and-design.md (Pop-up widths, phone forms and the edit box)
 supersedes: nothing as a file. Inside it: pw-1 ends fb7-7's "until then they keep beside their button" (`dec-player-popups-centred-2026-11-20.md`) and final drafts A7's "beside the button that opened it" everywhere; pw-7 rewrites 06's words rule 12 ("anchored to its button on a tablet … never a centred dialog"); pw-8 makes 09's 2026-11-26 line on the GM's detail row (centred wherever it opens) an early case of the rule
 ---
 

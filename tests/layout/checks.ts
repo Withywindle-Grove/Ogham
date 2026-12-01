@@ -53,9 +53,10 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     };
     const describe = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}"`;
 
-    // Tap targets: buttons, links, form boxes, and labels that act as buttons (the photo choosers).
+    // Tap targets: buttons, links (a Link in text is a `role=link` span, pw-5), form boxes, and labels that act as
+    // buttons (the photo choosers).
     const targets = document.querySelectorAll(
-      'button, a[href], select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), label[for], .check',
+      'button, a[href], [role=link], select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), label[for], .check',
     );
     for (const el of targets) {
       if (!visible(el)) continue;

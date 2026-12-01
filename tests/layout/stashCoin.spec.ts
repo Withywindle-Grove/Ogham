@@ -140,8 +140,8 @@ for (const size of SIZES) {
             await stashCoin(page).click();
             const take = page.getByRole('dialog', { name: 'Party stash’s coin' }).getByRole('button', { name: 'Take…' });
             await take.click();
-            // ⚑ 7, re-ruled "A" 25 Nov: the blocked-action pop-up over the coin sheet, which stays open under it; under
-            // the row on a tablet, from the foot on a phone (opened from inside a sheet, it keeps its own form).
+            // ⚑ 7, re-ruled "A" 25 Nov: the blocked-action pop-up over the coin sheet, which stays open under it; centred
+            // on a tablet (pw-1), from the foot on a phone (opened from inside a sheet, it keeps its own form).
             const why = page.getByRole('dialog', { name: 'You’re offline' });
             await expect(why).toContainText('Taking from the stash needs the party’s latest, so it waits until you’re back.');
             await expect(why).toHaveClass(/dialog--sheet/);
@@ -151,9 +151,10 @@ for (const size of SIZES) {
             await why.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
             const card = (await why.boundingBox())!;
             if (size.width >= 700) {
-              await expect(why).toHaveClass(/dialog--anchored/);
-              const row = (await take.boundingBox())!;
-              expect(card.y).toBeGreaterThanOrEqual(row.y + row.height);
+              // Centred and fitted, as every pop-up off the phone (pw-1, loop 6; page 55, 55-5 B), never beside its button.
+              await expect(why).not.toHaveClass(/dialog--anchored/);
+              expect(Math.abs(card.x + card.width / 2 - size.width / 2)).toBeLessThanOrEqual(1);
+              expect(Math.abs(card.y + card.height / 2 - size.height / 2)).toBeLessThanOrEqual(1);
             } else {
               expect(card.y + card.height).toBeCloseTo(size.height, 0);
             }
@@ -199,10 +200,10 @@ for (const size of SIZES) {
         await why.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         const card = (await why.boundingBox())!;
         if (size.width >= 700) {
-          // Beside the accent it came from (below it, else above), never over it.
-          await expect(why).toHaveClass(/dialog--anchored/);
-          const button = (await go.boundingBox())!;
-          expect(card.y >= button.y + button.height - 0.5 || card.y + card.height <= button.y + 0.5).toBe(true);
+          // Centred and fitted, as every pop-up off the phone (pw-1, loop 6; page 55, 55-5 B), never beside its button.
+          await expect(why).not.toHaveClass(/dialog--anchored/);
+          expect(Math.abs(card.x + card.width / 2 - size.width / 2)).toBeLessThanOrEqual(1);
+          expect(Math.abs(card.y + card.height / 2 - size.height / 2)).toBeLessThanOrEqual(1);
         } else {
           expect(card.y + card.height).toBeCloseTo(size.height, 0);
         }

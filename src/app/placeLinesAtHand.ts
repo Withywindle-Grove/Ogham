@@ -13,6 +13,7 @@ import type { Piece } from '../modules/expedition/placePlay.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
@@ -63,14 +64,12 @@ function placeRefsOf(place: AtHandPlace, read: AtHandRead): string[] {
 }
 
 /**
- * Where each stat line and item line stands on one place's card (piece A's rule), the pieces in the order drawn. Each
- * line is built from its pack entry, found in the place's own pack first, then in the campaign's order; a line no
- * attached pack has stands on its piece as "Not in your packs: a creature" (no name to give, never the id) and is left
- * out of the fold.
+ * The detail rows a campaign's entries give (piece A's lines, and a Link in text's pop-up, pw-5): each built from its
+ * pack entry, found in `first` (a place's own pack) before the campaign's order; a named character's block is looked
+ * for the same way. `lineOf` gives null for a kind with no row or an entry with no name but its id.
  */
-export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | null, read: AtHandRead): CardLines {
+function bookReader(read: AtHandRead, first: string | null) {
   const order = read.packs.map((p) => p.packId);
-  const first = place?.packId ?? null;
   const packs = first ? [first, ...order.filter((p) => p !== first)] : order;
   const rank = (p: string) => (packs.indexOf(p) < 0 ? packs.length : packs.indexOf(p));
   const entryOf = (kind: string, id: string) =>
@@ -118,6 +117,17 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
       detail: { name, kind: text(found.data.role) || null, shown: layOutStatBlock(words, null, nameOf), source: sourceOf(found), uses: block ? { name: block.name, shown: blockOf(block) } : null },
     };
   };
+  return { byRef, lineOf };
+}
+
+/**
+ * Where each stat line and item line stands on one place's card (piece A's rule), the pieces in the order drawn. Each
+ * line is built from its pack entry, found in the place's own pack first, then in the campaign's order; a line no
+ * attached pack has stands on its piece as "Not in your packs: a creature" (no name to give, never the id) and is left
+ * out of the fold.
+ */
+export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | null, read: AtHandRead): CardLines {
+  const { byRef, lineOf } = bookReader(read, place?.packId ?? null);
 
   const fromPack = place !== null;
   // A Treasure piece also names its hoard's things (`hoardRows`, as its find sheet reads them; 44-5 B: the Crate
@@ -144,10 +154,36 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 }
 
 /**
- * The card's lines, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
- * the log moves. Null while the first read runs or when it fails: the pieces are then drawn as before.
+ * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
+ * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
+ * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
  */
-export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[], place: AtHandPlace | null): CardLines | null {
+export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
+  const pack = link.packId || home;
+  if (!pack || !link.id) return null;
+  const { byRef, lineOf } = bookReader(read, pack);
+  const ref = `${link.kind}/${link.id}`;
+  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+}
+
+/**
+ * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
+ * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
+ */
+export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+  const kept = new Map<string, BookDetail | null>();
+  return (link, home) => {
+    const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;
+    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read));
+    return kept.get(key) ?? null;
+  };
+}
+
+/**
+ * The card's lines, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
+ * the log moves, with the reader of a link's book entry (`linkDetail`). Null while the first read runs or when it fails: the pieces are then drawn as before.
+ */
+export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[], place: AtHandPlace | null): (CardLines & { linkDetail: (link: LinkMark, home: string | null) => BookDetail | null }) | null {
   const userId = useLogUserId();
   const version = useLogVersion();
   const [read, setRead] = useState<AtHandRead | null>(null);
@@ -161,5 +197,7 @@ export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[
       live = false;
     };
   }, [db, userId, campaignId, version]);
-  return useMemo(() => (read ? cardLinesAtHand(pieces, place, read) : null), [read, pieces, place]);
+  // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
+  const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
+  return useMemo(() => (read && details ? { ...cardLinesAtHand(pieces, place, read), linkDetail: details } : null), [read, details, pieces, place]);
 }

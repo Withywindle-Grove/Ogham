@@ -7,7 +7,7 @@ import { cardLine, shortLabel, type FieldDefinition } from '../modules/character
 import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
-import { CentredPopUpScope, SheetScope } from '../ui/Dialog.tsx';
+import { SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -77,11 +77,7 @@ const RECENT_LINES = 5;
  * 2026-11-20). Every pop-up opened from the tab, or from inside one of its pop-ups, takes both.
  */
 function TabPopUps({ children }: { children: ReactNode }) {
-  return (
-    <CentredPopUpScope.Provider value>
-      <BookType popUps>{children}</BookType>
-    </CentredPopUpScope.Provider>
-  );
+  return <BookType popUps>{children}</BookType>;
 }
 
 export function PlayerScreen({
