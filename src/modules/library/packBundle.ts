@@ -120,17 +120,27 @@ export interface PackBundle {
   picture: (file: string) => ZipEntry['read'] | null;
 }
 
+/**
+ * The pack checker's side file beside a pack (spec setting-format A-D15, ruling A-F8): notes already ruled, which only
+ * `npm run pack:check` reads. Not a pack file: the app never reads it, and a bundle that carries it passes it over.
+ */
+export const CHECKER_ACCEPTS_FILE = 'checker-accepts.json';
+
 /** A path as the bundle and the pack may each write it: "./Images\Map.PNG" is "images/map.png". */
 const samePath = (path: string) => path.replaceAll('\\', '/').replace(/^(\.\/)+/, '').toLowerCase();
 
 /**
  * Reads a bundle: the pack file is the .json nearest the top (a .md when there is no .json; notes beside a .json are
  * left alone), and every other file under its folder is a picture, named by its path from there. Hidden files and a
- * Mac's "__MACOSX" folder are left out. A problem comes back as a message in plain words.
+ * Mac's "__MACOSX" folder are left out, and so is the checker's side file. A problem comes back as a message in plain
+ * words.
  */
 export async function readBundle(bytes: Uint8Array, inflate?: Inflate): Promise<{ ok: true; bundle: PackBundle } | { ok: false; message: string }> {
   try {
-    const files = readZip(bytes, inflate).filter((file) => !file.name.split('/').some((part) => part.startsWith('.') || part === '__MACOSX'));
+    const files = readZip(bytes, inflate).filter((file) => {
+      const parts = file.name.split('/');
+      return !parts.some((part) => part.startsWith('.') || part === '__MACOSX') && parts[parts.length - 1]!.toLowerCase() !== CHECKER_ACCEPTS_FILE;
+    });
     const depth = (file: ZipEntry) => file.name.split('/').length;
     const nearest = (ending: RegExp) => {
       const found = files.filter((file) => ending.test(file.name));
