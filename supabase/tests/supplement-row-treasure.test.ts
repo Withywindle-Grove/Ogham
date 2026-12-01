@@ -1,10 +1,10 @@
 // A table row's treasure and a held thing keep their hidden part for the GM, and never reach a player (F7, F1's rest;
 // docs/specs/supplement-format.md, Seam 2's hidden-part bullet; ticket #308; hard rule 5). No migration (A-3 A): a
 // table and a person are the GM's whole, by kind, so the read rules as built keep every row and every held line from
-// players; a table opened to players (fs-1) loses its rows' magic item, worth and item id in the pack reader
-// (src/modules/library/packFile.ts), since the split takes an entry's own fields only. TEST project only; invented
+// players; a table opened to players (fs-1) loses its rows' whole treasure in the pack reader
+// (src/modules/library/packFile.ts; #308 ruled "A", 2026-11-30: the GM keeps it by making the table GM-only). TEST project only; invented
 // content.
-//   Purpose: as a player, a GM-only encounter table's treasure truth, an open table's treasure truth, worth and item,
+//   Purpose: as a player, a GM-only encounter table's treasure truth, an open table's row treasure (all of it),
 //   and a held thing's truth are not readable by any way of asking (the table, the campaign's library, the secrets
 //   table); the open table itself still is. As the GM, the GM-only table's and the held thing's truth are.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -73,12 +73,12 @@ const fromLibrary = async (person: Person) => must(await person.db.rpc('campaign
 const SECRETS = new RegExp(`${DAGGER_MAKER}|${OPEN_MAKER}|${KEYS_MAKER}|Fang of the Reedwife|Bell of the Drowned Quay|Keys of the Drowned Door|"heron"|fm-drowned-quay-bell`);
 
 describe("who reads a row's treasure and a held thing's hidden part", () => {
-  it('a player reads the open table without its truth, worth or item, and nothing of the GM-only table or the guard', async () => {
+  it('a player reads the open table without its rows\' treasure, and nothing of the GM-only table or the guard', async () => {
     for (const read of [await fromTable(world.playerA), await fromLibrary(world.playerA)]) {
       expect(read.map((e) => e.pack_entry_id)).not.toContain('fm-meetings');
       expect(read.map((e) => e.pack_entry_id)).not.toContain('fm-guard');
       const open = read.find((e) => e.pack_entry_id === 'fm-finds');
-      expect((open?.data.rows as { treasure: unknown[] }[])[0]!.treasure).toEqual([{ text: 'A small green bell', qty: 1 }]);
+      expect((open?.data.rows as { treasure?: unknown[] }[])[0]!.treasure).toBeUndefined();
       expect(JSON.stringify(read)).not.toMatch(SECRETS);
     }
     expect(JSON.stringify(must(await world.playerA.db.from('library_entry_secrets').select('data').eq('pack_id', packId)))).not.toMatch(SECRETS);
