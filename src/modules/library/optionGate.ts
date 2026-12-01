@@ -14,6 +14,7 @@
 // added); rules sets keep theirs (options.ts `resolveRules`: byOption in any section). Pure; the app keeps no option ids.
 
 import { partOff, type PartGate } from './supplementParts.ts';
+import { pickOff, type PickGate } from './supplementGroups.ts';
 
 export type Choices = Readonly<Record<string, string>>;
 
@@ -162,6 +163,8 @@ export interface Gated {
   offBy: string;
   /** The toolkit or adventure part not allowed in the campaign that keeps it out (sp-8); '' while its part lets it in. */
   offPart: string;
+  /** The pick-many group that keeps this class or kindred out: not among the ids the campaign allows (sp-11, sp-3); '' while it lets it in. */
+  offGroup: string;
   /** Its fields now: its `byOption` for the choices made (null fields removed), without `byOption` itself. */
   data: Record<string, unknown>;
 }
@@ -169,21 +172,24 @@ export interface Gated {
 /**
  * Does this entry exist, and what are its fields now, for the campaign's choices (of-3) and its allowed parts (sp-8:
  * a toolkit or adventure part not allowed keeps its entries out, as an option off does; no `parts` given, or no
- * allowed list, lets every part in). The same object back when nothing changes. Options, races and rules sets keep
- * their own `byOption` (see the head of this file).
+ * allowed list, lets every part in) and its pick-many group (sp-11: a class or kindred naming one is in play only while
+ * the campaign allows its id; groups given with no ids stored, every member is off, sp-3; no groups given, nothing is
+ * gated). The same object back when nothing changes. Options, races and rules sets keep their own `byOption` (see the
+ * head of this file).
  */
-export function optionGate(entry: { kind: string; data: Record<string, unknown> }, choices: Choices, parts?: PartGate): Gated {
+export function optionGate(entry: { kind: string; packEntryId?: string; data: Record<string, unknown> }, choices: Choices, parts?: PartGate & PickGate): Gated {
   const spec = entryOptionSpec(entry.data);
   const optionOn = optionSpecOn(spec, choices);
   const offPart = partOff(entry.data, parts);
-  const inPlay = optionOn && !offPart;
+  const offGroup = pickOff(entry, parts);
+  const inPlay = optionOn && !offPart && !offGroup;
   let data = entry.data;
   if (!OWN_BY_OPTION.has(entry.kind) && entry.data.byOption !== undefined) {
     const { byOption, ...own } = entry.data;
     data = applyByOption(own, byOption, choices);
   }
   if (entry.kind === 'class') data = withOptionalWeapons(data, choices);
-  return { inPlay, offBy: optionOn ? '' : spec, offPart, data };
+  return { inPlay, offBy: optionOn ? '' : spec, offPart, offGroup, data };
 }
 
 /** An `abilities` list without the abilities whose `option` isn't in force; the same list when none goes. */

@@ -13,6 +13,7 @@ import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
+import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -186,6 +187,8 @@ export interface ReadPack {
   counts: Partial<Record<EntryKind, number>>;
   /** The pack's parts (sp-8), when the file has a `parts` list; absent for a pack without one, which reads as before. */
   parts?: SupplementPart[];
+  /** The pack's groups (sp-10, sp-11), when the file has a `groups` list; absent for a pack without one, which reads as before. */
+  groups?: SupplementGroup[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -243,9 +246,12 @@ export function readPackJson(fileText: string): ReadResult {
   // A supplement's parts (sp-8): read on their own, not as entries.
   const parts = file.parts === undefined ? undefined : readParts(file.parts);
   if (parts) warnings.push(...parts.notes);
+  // Its groups and pick lists (sp-10, sp-11): read on their own, not as entries.
+  const groups = file.groups === undefined ? undefined : readGroups(file.groups);
+  if (groups) warnings.push(...groups.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
     if (!(key in PACK_PARTS)) {
       warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
       continue;
@@ -424,7 +430,10 @@ export function readPackJson(fileText: string): ReadResult {
   // Parts and the setting a supplement was written for (sp-8, sp-9): what the checker notes, the preview too.
   const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
   const prefers = text(meta.prefers);
-  warnings.push(...partNotes(parts?.parts, entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data })), { id: text(meta.id), prefers }));
+  const named = entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data }));
+  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers }));
+  // What names a group (sp-10, sp-11): a pick-one holding other than one option, a pick-many member of another kind.
+  warnings.push(...groupNotes(groups?.groups, named));
 
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
   // Versions 1, 2 and 3 are known (I5, #311): version 3 keeps everything in 1 and 2, and its adventure parts are read
@@ -460,6 +469,7 @@ export function readPackJson(fileText: string): ReadResult {
         ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
       },
       ...(parts ? { parts: parts.parts } : {}),
+      ...(groups ? { groups: groups.groups } : {}),
       entries,
       counts,
       warnings,
