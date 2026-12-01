@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
 import { PLAYER_FACING, playerFacingEntry, readPackJson } from './packFile.ts';
-import { mapEntries, mapsForPlace, readPackMaps, readStoredMap } from './packMaps.ts';
+import { mapEntries, mapsForPlace, readPackMaps, readStoredMap, readStoredMapKeys } from './packMaps.ts';
 
 const PLACES = [
   { id: 'bh-harbour', name: 'Brackwater harbour', type: 'site' },
@@ -11,7 +11,7 @@ const PLACES = [
 ];
 const MAP = {
   id: 'bh-map-harbour', file: 'maps/bh-harbour.webp', type: 'map', title: 'Brackwater harbour', alt: 'A harbour plan with nine moorings',
-  visibility: 'revealable', playerVersionId: null, locationIds: ['bh-harbour', 'bh-quay'], keys: [{ key: '1', x: 0.25, y: 0.5 }], source: 'p. 12',
+  visibility: 'revealable', playerVersionId: null, locationIds: ['bh-harbour', 'bh-quay'], keys: [{ n: 1, x: 25, y: 50, label: 'The salt quay', players: true }], source: 'p. 12',
 };
 const pack = (images: unknown, locations: unknown = PLACES) => ({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Brackwater', version: '0.1', kind: 'adventure' }, locations, images });
 
@@ -122,5 +122,100 @@ describe('importing a pack’s maps', () => {
   // Purpose: a stored entry with odd data reads back without throwing, its name standing in for a missing title.
   it('reads a stored map with odd data', () => {
     expect(readStoredMap({ packEntryId: 'bh-map-x', name: 'Harbour', data: null })).toEqual({ id: 'bh-map-x', file: '', title: 'Harbour', alt: '', locationIds: [], source: '' });
+  });
+});
+
+// A map's keys as data (F15, sp-16; docs/specs/supplement-format.md, the pack reader's `images[].keys` bullet; #312):
+// `keys: [{ n, x, y, label, players }]`. A key players may not see is filed with the map's hidden fields, so the
+// database's split as built keeps it apart (A-3 A); a map entry is the GM's whole anyway. Invented maps only.
+describe('a map’s keys', () => {
+  const KEYS = [
+    { n: 1, x: 12, y: 30, label: 'The salt quay', players: true },
+    { n: 2, x: 48, y: 22, label: 'The net sheds', players: true },
+    { n: 3, x: 80, y: 64, label: 'The smugglers’ cellar', players: false },
+  ];
+  const keyed = (keys: unknown, extra: Record<string, unknown> = {}) => ({ ...MAP, ...extra, keys });
+  /** The GM's read of a stored entry: the readable part with the hidden part laid over it, as the database's split leaves them. */
+  const asTheGm = (data: Record<string, unknown>) => {
+    const hidden = Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : [];
+    const visible = Object.fromEntries(Object.entries(data).filter(([k]) => !hidden.includes(k) && k !== 'gmOnly'));
+    const secret = Object.fromEntries(Object.entries(data).filter(([k]) => hidden.includes(k) || k === 'gmOnly'));
+    return { visible, whole: { ...visible, ...secret } };
+  };
+
+  // Purpose: an invented map with three keys, one kept from players, reads all three for the GM, in the pack's order,
+  // with nothing said about them.
+  it('reads all three keys for the GM, the hidden one marked', () => {
+    const read = mapEntries(pack([keyed(KEYS)]));
+    expect(read.notes).toEqual([]);
+    const { whole } = asTheGm(read.entries[0]!.data);
+    expect(readStoredMapKeys(whole)).toEqual(KEYS.map((k) => ({ ...k, n: String(k.n) })));
+  });
+
+  // Purpose: a key players may not see is filed with the map's hidden fields (the split's own gmOnly list), so it is
+  // never in the part a player could be sent.
+  it('files the keys with the map’s hidden fields when one is kept from players', () => {
+    const data = mapEntries(pack([keyed(KEYS)])).entries[0]!.data;
+    expect(data.gmOnly).toEqual(['keys']);
+    expect(JSON.stringify(asTheGm(data).visible)).not.toContain('smugglers');
+    // The map's own gmOnly list keeps its fields and gains `keys` once.
+    expect(mapEntries(pack([keyed(KEYS, { gmOnly: ['source'] })])).entries[0]!.data.gmOnly).toEqual(['source', 'keys']);
+    expect(mapEntries(pack([keyed(KEYS, { gmOnly: ['keys'] })])).entries[0]!.data.gmOnly).toEqual(['keys']);
+    expect(mapEntries(pack([keyed(KEYS, { gmOnly: 'keys' })])).entries[0]!.data.gmOnly).toEqual(['keys']);
+  });
+
+  // Purpose: a map whose keys are all for players keeps them as written, with no hidden part added.
+  it('adds nothing to gmOnly when every key is for players', () => {
+    const data = mapEntries(pack([keyed(KEYS.slice(0, 2))])).entries[0]!.data;
+    expect(data.gmOnly).toBeUndefined();
+    expect(readStoredMapKeys(data).map((k) => k.label)).toEqual(['The salt quay', 'The net sheds']);
+  });
+
+  // Purpose: the checker notes a key with no `players`; it is read as the GM's (hard rule 5), so it is filed hidden.
+  it('notes a key with no players, and reads it as the GM’s', () => {
+    const read = mapEntries(pack([keyed([KEYS[0], { n: 2, x: 48, y: 22, label: 'The net sheds' }])]));
+    expect(read.notes).toEqual([`images: "bh-map-harbour", key 2 has no players (true or false), so it is read as the GM's. Write "players": true for a key players may see.`]);
+    expect(read.entries[0]!.data.gmOnly).toEqual(['keys']);
+    expect(readStoredMapKeys(read.entries[0]!.data).map((k) => k.players)).toEqual([true, false]);
+  });
+
+  // Purpose: each fault in a map's keys is named, and odd keys are filed hidden too (a key the reader can't read may
+  // still hold a word players must not see).
+  it('names each fault in the keys', () => {
+    expect(readPackMaps(pack([keyed('1, 2, 3')])).notes).toEqual([`images: "bh-map-harbour": keys should be a list, each { n, x, y, label, players }; none was read.`]);
+    expect(mapEntries(pack([keyed('1, 2, 3')])).entries[0]!.data.gmOnly).toEqual(['keys']);
+    expect(readPackMaps(pack([keyed([7, { x: 1, y: 2, label: 'A well', players: true }, { n: 3, x: 'left', y: 2, label: 'A gate', players: true }, { n: 4, x: 1, y: 2, label: ' ', players: true }, { n: 5, x: 1, y: 2, label: 'A boat', players: 'yes' }])])).notes).toEqual([
+      `images: "bh-map-harbour", key 1 isn't a key { n, x, y, label, players }; skipped.`,
+      `images: "bh-map-harbour", key 2 has no n (the number on the map); skipped.`,
+      `images: "bh-map-harbour", key 3 has an x or y that isn't a number; skipped.`,
+      `images: "bh-map-harbour", key 4 has no label; skipped.`,
+      `images: "bh-map-harbour", key 5 has players "yes", which isn't true or false, so it is read as the GM's.`,
+    ]);
+  });
+
+  // Purpose (#312 ruled "Percentages", 2026-12-01): a key's x and y are percentages of the picture, 0 to 100; one
+  // outside is kept and named, in the reader, so the import preview says it as pack:check does.
+  it('names a key whose x or y is outside 0 to 100, and keeps it', () => {
+    const read = mapEntries(pack([keyed([{ ...KEYS[0], x: 0, y: 100 }, { n: 2, x: 140, y: 22, label: 'The net sheds', players: true }, { n: 3, x: 50, y: -5, label: 'The weir', players: true }])]));
+    expect(read.notes).toEqual([
+      `images: "bh-map-harbour", key 2 has x 140 and y 22; each is a percentage of the picture, 0 to 100 (0 at the left or top), so it sits off the picture.`,
+      `images: "bh-map-harbour", key 3 has x 50 and y -5; each is a percentage of the picture, 0 to 100 (0 at the left or top), so it sits off the picture.`,
+    ]);
+    expect(readStoredMapKeys(read.entries[0]!.data).map((k) => k.n)).toEqual(['1', '2', '3']);
+  });
+
+  // Purpose: a stored map's keys read back without throwing on odd data, skipping what isn't a key.
+  it('reads stored keys from odd data', () => {
+    expect(readStoredMapKeys(null)).toEqual([]);
+    expect(readStoredMapKeys({ keys: 'x' })).toEqual([]);
+    expect(readStoredMapKeys({ keys: [7, { n: 1, x: 1, y: 2, label: 'A well' }] })).toEqual([{ n: '1', x: 1, y: 2, label: 'A well', players: false }]);
+  });
+
+  // Purpose: exporting the pack writes the keys back as one list, as the file said them, so a re-import reads the same.
+  it('exports the keys back as one list', () => {
+    const { entries } = mapEntries(pack([keyed(KEYS)]));
+    const { file } = packFile({ name: 'Brackwater', version: '0.1', kind: 'adventure' }, entries);
+    expect((file.images as Record<string, unknown>[])[0]!.keys).toEqual(KEYS);
+    expect(mapEntries(file).entries).toEqual(entries);
   });
 });

@@ -91,6 +91,24 @@ describe('1. reading a person’s holds (dg-10, dg-15)', () => {
   });
 });
 
+describe('1b. a held thing keeps its hidden part (F1’s rest, #308)', () => {
+  // Purpose: a guard's held keys keep the treasure row's hidden part: the magic item's real name, what it does and what
+  // the senses tell, as a place's treasure entry gives them; a line without one has none.
+  it('keeps the magic item’s truth on a held thing, and none on a plain one', () => {
+    const truth = { name: 'Keys of the Drowned Door', text: 'Made by the lock-witch of the quay; they open any door under water.', noticed: 'Cold, and they drip though they are dry.', source: 'p. 9' };
+    const holds = personHolds(sedge([{ itemId: 'iron-key', qty: 2, note: 'On the guard’s belt', magicItem: truth }, { itemId: 'wardens-lantern' }]), ENTRIES, ORDER);
+    expect(holds?.things[0]).toMatchObject({ itemId: 'iron-key', qty: 2, magic: { name: truth.name, text: truth.text, noticed: truth.noticed } });
+    expect(JSON.stringify(holds)).not.toContain('p. 9');
+    expect(holds?.things[1]).not.toHaveProperty('magic');
+  });
+
+  // Purpose: a magic item missing its name or its words makes no truth, as on a place's treasure entry (p2p-29).
+  it('keeps no truth from a magic item missing its name or its words', () => {
+    const holds = personHolds(sedge([{ itemId: 'iron-key', magicItem: { name: 'Keys of the Drowned Door' } }, { itemId: 'wardens-lantern', magicItem: 'cursed' }]), ENTRIES, ORDER);
+    expect(holds?.things.map((t) => t.magic)).toEqual([undefined, undefined]);
+  });
+});
+
 describe('2. finding her and her things', () => {
   // Purpose: the person is found by her id in her own pack first; an item in her pack first, then in the packs' order.
   it('finds her in the place’s pack first, and an item in her pack before the others', () => {

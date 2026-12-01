@@ -5,6 +5,7 @@ import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
+import { classSkillScale } from '../library/skillChance.ts';
 import { hpModifierOf } from './guidance.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
@@ -224,7 +225,7 @@ function skillScale(id: string, klass: Record<string, unknown> | null, rulesSets
   const rules = merged(rulesSets);
   const found = (Array.isArray(rules.skills) ? rules.skills : []).find((s) => isRecord(s) && s.id === id);
   const def = isRecord(found) ? found : {};
-  const classScale = isRecord(klass?.skills) ? klass.skills : {};
+  const classScale = classSkillScale(klass?.skills, id);
   return { die: def.die ?? classScale.die, rollMode: def.rollMode ?? classScale.rollMode };
 }
 

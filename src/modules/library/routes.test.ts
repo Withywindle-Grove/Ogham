@@ -5,7 +5,7 @@ import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
-import { readBarrier, readRoute, ROUTE_UNITS, routeWays } from './routes.ts';
+import { readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
 
 const jettyIslet = {
   id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'river', hidden: false, oneWay: false,
@@ -150,5 +150,50 @@ describe('routes are the GM’s, and an Update and an export keep them', () => {
     expect(await kindsSeen()).toEqual(['class']);
     world.signInAs(gm);
     expect(await kindsSeen()).toEqual(['class', 'route', 'route']);
+  });
+});
+
+describe('a route that opens after a visit, and ways only some can use (F5, F6; #311)', () => {
+  // Purpose: a route's `opensAfter` is read as the place it waits for; a route without one waits for nothing.
+  it('reads opensAfter', () => {
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: ' mt-sluice ', travel: { value: 1, unit: 'turn' } })?.opensAfter).toBe('mt-sluice');
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' } })).not.toHaveProperty('opensAfter');
+    expect(readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: 7, travel: { value: 1, unit: 'turn' } })).not.toHaveProperty('opensAfter');
+  });
+
+  // Purpose: a pack without `opensAfter` reads exactly as it did before #311: the route has its six keys and no
+  // seventh (the CI failure on supplement-format, dec-4a-route-kind, compared the whole route), an `opensAfter` that is
+  // blank or not words adds nothing either, and such a route is open.
+  it('adds no opensAfter key when the pack gives none', () => {
+    const before = { id: 'mt-a', from: 'mt-jetty', to: 'mt-islet', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }] };
+    for (const opensAfter of [undefined, null, '', '   ', 7, ['mt-sluice']]) {
+      const route = readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' }, ...(opensAfter === undefined ? {} : { opensAfter }) })!;
+      expect(Object.keys(route).sort()).toEqual(Object.keys(before).sort());
+      expect(route).toStrictEqual(before);
+      expect(routeOpen(route, new Set())).toBe(true);
+    }
+  });
+
+  // Purpose: a route that opens after a visit is closed until that place has been visited, and open after; a route
+  // without one is always open.
+  it('is open only once its place has been visited', () => {
+    const closed = readRoute('mt-a', { from: 'mt-jetty', to: 'mt-islet', opensAfter: 'mt-sluice', travel: { value: 1, unit: 'turn' } })!;
+    const plain = readRoute('mt-b', { from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' } })!;
+    expect(routeOpen(closed, new Set())).toBe(false);
+    expect(routeOpen(closed, new Set(['mt-jetty']))).toBe(false);
+    expect(routeOpen(closed, new Set(['mt-sluice']))).toBe(true);
+    expect(routeOpen(plain, new Set())).toBe(true);
+  });
+
+  // Purpose: a `fly` way is read like any other way, and a way's `requires` is kept as its word; one that isn't words
+  // is left out, never guessed.
+  it('reads a fly way and a way’s requires', () => {
+    expect(routeWays([
+      { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: ' wings ' },
+      { by: 'climb', name: 'Climbing', value: 3, unit: 'turn', requires: 5 },
+    ])).toEqual([
+      { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: 'wings' },
+      { by: 'climb', name: 'Climbing', value: 3, unit: 'turn' },
+    ]);
   });
 });

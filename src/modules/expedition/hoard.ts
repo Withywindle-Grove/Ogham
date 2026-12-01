@@ -159,6 +159,26 @@ export function hoardRows(piece: { kind: string; text: string; lead?: string | n
   return { name, words: null, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items)) };
 }
 
+/**
+ * A table row's treasure (F7, G-231; 07 tables): its `treasure` list read in the hoard's shape, as rows to hand out, in
+ * the pack's order; a thing's worth and its magic item's truth stay with it, the GM's (a table is the GM's: the
+ * database keeps it from players). `entry` is the place in the row's own list. No list: no rows. Never throws. Nothing
+ * hands a row's treasure out yet (A-2: its screen waits for the designer's page).
+ */
+export function rowTreasure(row: unknown, coins: readonly Denomination[], items: ReadonlySet<string>): HoardRow[] {
+  if (!isObject(row) || !Array.isArray(row.treasure)) return [];
+  return (row.treasure as unknown[]).flatMap((e, index) => (isObject(e) && words(e.text) !== '' ? rowsOf(e, index, coins, items) : []));
+}
+
+/**
+ * Whether a treasure entry's worth (`value`) is each one's or the lot's (F8, G-232): `"each"` when the pack says so,
+ * else the lot (the default; any other value is the checker's note). Read as the entry's own field only: every object
+ * has a `valueOf` method, which is never mistaken for the pack's word.
+ */
+export function treasureValueOf(entry: unknown): 'each' | 'lot' {
+  return isObject(entry) && Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value === 'each' ? 'each' : 'lot';
+}
+
 /** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */
 export const thingWords = (row: Pick<ThingRow, 'text' | 'qty'>): string => (row.qty > 1 ? `${row.text} ×${row.qty}` : row.text);
 

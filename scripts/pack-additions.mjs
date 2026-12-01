@@ -101,11 +101,13 @@ function creatureNotes(row, at) {
 /** `rows[].tableId` (G-42): a row that keeps its text and opens a sub-table; the sub-table must be in this pack. */
 function rowTableNotes(file) {
   const tables = idsOf(file, 'tables');
+  const coinKeys = currencyKeys(file);
   const notes = [];
   for (const table of entriesOf(file, 'tables')) {
     const rows = Array.isArray(table.rows) ? table.rows.filter(isObject) : [];
     rows.forEach((row, i) => {
       notes.push(...creatureNotes(row, `tables: "${label(table)}", row ${i + 1}`));
+      notes.push(...rowTreasureNotes(`tables: "${label(table)}", row ${i + 1}`, row, table.gmOnly === false, coinKeys));
       if (row.tableId === undefined) return;
       const at = `tables: "${label(table)}", row ${i + 1}`;
       if (!isText(row.tableId)) notes.push(`${at}: tableId should be a table id.`);
@@ -114,6 +116,22 @@ function rowTableNotes(file) {
       if (row.result === undefined || !isText(row.result)) notes.push(`${at}: a row with tableId keeps its own result text (the sub-table opens from it).`);
     });
   }
+  return notes;
+}
+
+/**
+ * A table row's `treasure` (F7, G-231): a list in the hoard's shape, checked as a place's treasure is (its coins, qty
+ * and magic item; `valueOf` is the importer's note, which pack:check prints). On a table opened to players
+ * (`"gmOnly": false`) the importer leaves the row's whole treasure out, whatever its shape (hard rule 5; #308 ruled
+ * "A", 2026-11-30): the note says so first. The field left out is the importer's `OPEN_TABLE_HIDDEN`
+ * (src/modules/library/packFile.ts); change both together (cs-23).
+ */
+function rowTreasureNotes(at, row, open, coinKeys) {
+  if (row.treasure === undefined) return [];
+  const notes = open ? [`${at}: the table is open to players ("gmOnly": false), so the row's treasure is left out on import; take "gmOnly": false off to keep it (the table is then the GM's).`] : [];
+  if (!Array.isArray(row.treasure)) return [...notes, `${at}: treasure should be a list of treasure entries ({ text, value?, coins?, qty?, valueOf?, magicItem? }, the hoard's shape).`];
+  notes.push(...treasureCoinNotes(at, row.treasure, coinKeys));
+  row.treasure.forEach((entry, t) => notes.push(...treasureEntryNotes(`${at}: treasure ${t + 1}`, entry)));
   return notes;
 }
 
@@ -474,23 +492,40 @@ function hoardNotes(where, loc) {
         else if (!named.has(hoard.name.trim())) notes.push(`${at}: no treasure entry here names the hoard "${hoard.name.trim()}", so its words show nowhere.`);
       });
   }
-  treasure.forEach((entry, i) => {
-    if (!isObject(entry)) return;
-    const at = `${where}: treasure ${i + 1}`;
-    if (entry.qty !== undefined && !(isWhole(entry.qty) && entry.qty >= 1)) notes.push(`${at}: qty should be a whole number of 1 or more, not ${JSON.stringify(entry.qty)} (it is read as 1).`);
-    if (entry.magicItem !== undefined) {
-      const magic = isObject(entry.magicItem) ? entry.magicItem : {};
-      const missing = ['name', 'text'].filter((k) => !isText(magic[k]));
-      if (missing.length > 0) notes.push(`${at}: magicItem should be { name, text, noticed?, source? }: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing, so it makes no piece (p2p-29).`);
-      if (magic.source !== undefined && !isText(magic.source)) notes.push(`${at}: magicItem's source should be text.`);
-      if (magic.noticed !== undefined && !isText(magic.noticed)) notes.push(`${at}: magicItem's noticed should be text (what the senses tell, b15f-2).`);
-      else if (isText(magic.noticed)) {
-        const leak = magic.noticed.match(NOTICED_LEAKS)?.[0];
-        if (leak) notes.push(`${at}: leak: magicItem's noticed says "${leak.trim()}", a conclusion; say only what the senses tell (07 noticed).`);
-        if (isText(magic.name) && magic.noticed.toLowerCase().includes(magic.name.trim().toLowerCase())) notes.push(`${at}: leak: magicItem's noticed names the item ("${magic.name.trim()}"); players read it before the eye.`);
-      }
-    }
-  });
+  treasure.forEach((entry, i) => notes.push(...treasureEntryNotes(`${where}: treasure ${i + 1}`, entry)));
+  return notes;
+}
+
+/**
+ * A magic item's truth (`magicItem: { name, text, noticed?, source? }`; p2p-29, b15f-2), on a treasure entry or a held
+ * line (F1's rest, #308): what is missing, a source or noticed that isn't text, and the leak check on `noticed`.
+ * `missingSays` says what a truth missing its name or words does where it is written.
+ */
+export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piece (p2p-29)') {
+  const notes = [];
+  const magic = isObject(magicItem) ? magicItem : {};
+  const missing = ['name', 'text'].filter((k) => !isText(magic[k]));
+  if (missing.length > 0) notes.push(`${at}: magicItem should be { name, text, noticed?, source? }: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing, ${missingSays}.`);
+  if (magic.source !== undefined && !isText(magic.source)) notes.push(`${at}: magicItem's source should be text.`);
+  if (magic.noticed !== undefined && !isText(magic.noticed)) notes.push(`${at}: magicItem's noticed should be text (what the senses tell, b15f-2).`);
+  else if (isText(magic.noticed)) {
+    const leak = magic.noticed.match(NOTICED_LEAKS)?.[0];
+    if (leak) notes.push(`${at}: leak: magicItem's noticed says "${leak.trim()}", a conclusion; say only what the senses tell (07 noticed).`);
+    if (isText(magic.name) && magic.noticed.toLowerCase().includes(magic.name.trim().toLowerCase())) notes.push(`${at}: leak: magicItem's noticed names the item ("${magic.name.trim()}"); players read it before the eye.`);
+  }
+  return notes;
+}
+
+/**
+ * One treasure entry, at a place or on a table's row (F7): its `qty` (b15f-1) and its magic item. Its `valueOf` (F8,
+ * G-232) is noted by the importer alone (packFile.ts valueOfNotes), whose notes pack:check prints, so it is said once
+ * (review R6 of spec A).
+ */
+function treasureEntryNotes(at, entry) {
+  if (!isObject(entry)) return [];
+  const notes = [];
+  if (entry.qty !== undefined && !(isWhole(entry.qty) && entry.qty >= 1)) notes.push(`${at}: qty should be a whole number of 1 or more, not ${JSON.stringify(entry.qty)} (it is read as 1).`);
+  if (entry.magicItem !== undefined) notes.push(...magicItemNotes(at, entry.magicItem));
   return notes;
 }
 
@@ -542,8 +577,8 @@ function locationNotes(file) {
 
 /**
  * An adventure's `routes` (07 Adventure packs §3; December step 4, pt-f1): each { id, from, to, travel, type?, hidden?,
- * oneWay?, notes? }, where `travel` is one amount { value, unit } or a list of ways of moving, each
- * { by, name, value, unit }. The app reads them from December step 4 (src/modules/library/routes.ts).
+ * oneWay?, opensAfter?, notes? }, where `travel` is one amount { value, unit } or a list of ways of moving, each
+ * { by, name, value, unit, requires? }. The app reads them from December step 4 (src/modules/library/routes.ts).
  */
 function routeNotes(file) {
   if (file.routes === undefined) return [];
@@ -586,12 +621,26 @@ function routeNotes(file) {
         else if (ways.has(way.by)) notes.push(`${at}: by "${way.by}" appears twice; the app keeps the first.`);
         else ways.add(way.by);
         if (!isText(way.name)) notes.push(`${at} has no name, so the app shows its id.`);
+        // Who can use the way (F6, G-230): one word, the GM's call; `fly` is a `by` like any other.
+        if (way.requires !== undefined && !isText(way.requires)) notes.push(`${at}: requires should be a word (who can use this way, like "wings"); the app leaves it out.`);
         const off = amountNote(at, way);
         if (off) notes.push(off);
       }
     } else {
       const off = amountNote(`${where}: travel`, route.travel);
       if (off) notes.push(off);
+    }
+    // A route that opens after a visit (F5, G-229): the place's id, offered by nothing until that place is visited.
+    // The id is read trimmed (routes.ts readRoute), and only a visit to this pack's own place opens it (openRoutes), so
+    // with meta.requires a place of another pack is named too (review R4 of spec A).
+    if (route.opensAfter !== undefined) {
+      const after = isText(route.opensAfter) ? route.opensAfter.trim() : '';
+      if (!after) notes.push(`${where}: opensAfter should be a place's id; the route is offered as always open.`);
+      else if (places.size > 0 && !places.has(after)) {
+        notes.push(hasRequires(file)
+          ? `${where}: opensAfter "${after}" isn't a place in this pack; a route opens only after a visit to a place of its own pack, so if "${after}" is another pack's, the route never opens.`
+          : `${where}: opensAfter "${after}" isn't a place in this pack, so the route never opens.`);
+      }
     }
     notes.push(...barrierNotes(where, route.barrier, places, hasRequires(file)));
   }

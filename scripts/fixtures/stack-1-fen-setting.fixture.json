@@ -1,0 +1,15 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "stack-fen-setting", "name": "Invented fen setting (#306)", "shortName": "Fen", "version": "0.1", "kind": "setting" },
+  "classes": [{ "id": "lantern-warden", "name": "Lantern Warden", "hitDie": "d8" }],
+  "races": [{ "id": "bog-folk", "name": "Bog folk" }],
+  "items": [
+    { "id": "reed-lamp", "name": "Reed lamp", "category": "gear", "weightCoin": 10 },
+    { "id": "peat-brick", "name": "Peat brick", "category": "gear", "weightCoin": 5 }
+  ],
+  "spells": [{ "id": "mire-grip", "name": "Mire grip", "level": 1, "lists": ["lantern-warden"] }],
+  "tables": [
+    { "id": "fen-sounds", "name": "Fen sounds", "die": "d4", "rows": [{ "min": 1, "max": 2, "result": "A heron's cry" }, { "min": 3, "max": 4, "result": "Reeds hissing" }] }
+  ]
+}

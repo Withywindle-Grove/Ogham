@@ -35,6 +35,31 @@ describe('a set that creates a path', () => {
   });
 });
 
+describe('a set that adds a section (F3, ticket #305)', () => {
+  // Purpose: a set of a group of fields on a path the entry lacks is named as a section added, a note and no error.
+  it('names each section a patch adds', () => {
+    expect(patchLibraryNotes(both({ usual: { age: { base: 20 } }, 'figures.size': { base: 40 } }))).toEqual([
+      'Mire zine: patches #1: change "usual": reed-coat: adds a section the entry doesn\'t have: usual.',
+      'Mire zine: patches #1: change "figures.size": reed-coat: adds a section the entry doesn\'t have: figures.size.',
+    ]);
+    expect(patchLibraryErrors(both({ usual: { age: { base: 20 } } }))).toEqual([]);
+  });
+
+  // Purpose: a set that would make a list, as its value or inside a new section, is refused as an error.
+  it('errs on a set that would make a list', () => {
+    expect(patchLibraryErrors(both({ titles: ['Pup'], usual: { ages: [20, 40] } }))).toEqual([
+      'Mire zine: patches #1: change "titles" is refused on reed-coat: the value set at "titles" holds a list, and a patch never makes a list; set the list in the pack that owns the entry.',
+      'Mire zine: patches #1: change "usual" is refused on reed-coat: the value set at "usual" holds a list, and a patch never makes a list; set the list in the pack that owns the entry.',
+    ]);
+  });
+
+  // Purpose: replacing a whole list the entry already has makes no list, so it is neither a note nor an error.
+  it('is silent on replacing a list the entry has', () => {
+    expect(patchLibraryNotes(both({ ranks: ['plain', 'fine'] }))).toEqual([]);
+    expect(patchLibraryErrors(both({ ranks: ['plain', 'fine'] }))).toEqual([]);
+  });
+});
+
 describe('a set that would be refused', () => {
   // Purpose (pf-19c, widening pf-19): a numeric step under a missing object is a key, not a list index: no error.
   it('takes a numeric step under a missing object as a key', () => {

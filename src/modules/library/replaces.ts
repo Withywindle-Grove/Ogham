@@ -1,0 +1,66 @@
+// Entry `replaces: [old ids]` (F4, sp-16, design/rulings/loop7-supplement-packs-2026-11-30.md; spec supplement-format,
+// ticket #305): any entry may list the ids it had before. The reader keeps the list on the entry as written; this file
+// gives the map from each old id to its new entry, for spec B's Update (carrying characters over), and the refusals
+// that keep a rename unambiguous (story 19): an old id still in the pack, the entry's own id, an id two entries both
+// claim. An old id belongs to its kind, as an entry id does (07: unique among the pack's entries of the same kind).
+// Lookups by id elsewhere don't read it yet. Pure.
+import { ID } from './entryId.ts';
+import { PACK_PARTS, type PackEntry } from './packFile.ts';
+
+const fileKey = new Map<string, string>(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
+const where = (entry: PackEntry) => `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.packEntryId}"`;
+
+interface Claim {
+  entry: PackEntry;
+  oldId: string;
+}
+
+/** Every entry's well-formed claims and the refusals, in the pack's order. */
+function read(entries: readonly PackEntry[]): { claims: Claim[]; errors: string[]; refused: Set<string> } {
+  const present = new Set(entries.map((e) => `${e.kind}/${e.packEntryId}`));
+  const claims: Claim[] = [];
+  const errors: string[] = [];
+  for (const entry of entries) {
+    const list = entry.data.replaces;
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) {
+      errors.push(`${where(entry)}: replaces should be a list of old ids, like ["<old id>"].`);
+      continue;
+    }
+    list.forEach((raw, i) => {
+      const oldId = typeof raw === 'string' ? raw.trim() : '';
+      if (!ID.test(oldId)) errors.push(`${where(entry)}: replaces entry ${i + 1} should be an old id (lowercase letters, digits and dashes).`);
+      else if (oldId === entry.packEntryId) errors.push(`${where(entry)}: replaces names its own id; an entry can't replace itself.`);
+      else if (present.has(`${entry.kind}/${oldId}`)) errors.push(`${where(entry)}: replaces names "${oldId}", which is still in this pack; an old id must be gone, or the rename is ambiguous.`);
+      else if (!claims.some((c) => c.entry === entry && c.oldId === oldId)) claims.push({ entry, oldId });
+    });
+  }
+  // An old id two entries of one kind both claim goes to neither.
+  const refused = new Set<string>();
+  const byKey = new Map<string, PackEntry[]>();
+  for (const { entry, oldId } of claims) byKey.set(`${entry.kind}/${oldId}`, [...(byKey.get(`${entry.kind}/${oldId}`) ?? []), entry]);
+  for (const [key, claimants] of byKey) {
+    if (claimants.length < 2) continue;
+    refused.add(key);
+    const oldId = key.slice(key.indexOf('/') + 1);
+    const names = claimants.map((e) => `"${e.packEntryId}"`);
+    errors.push(`${fileKey.get(claimants[0]!.kind) ?? claimants[0]!.kind}: "${oldId}" is claimed by both ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} in replaces; an old id may go to one entry only.`);
+  }
+  return { claims, errors, refused };
+}
+
+/**
+ * Each old id to the entry that replaces it, keyed "<kind>/<old id>" (an old id belongs to its kind). A refused claim
+ * (story 19) is left out, so a rename the checker refuses never moves anything.
+ */
+export function replacedBy(entries: readonly PackEntry[]): Map<string, PackEntry> {
+  const { claims, refused } = read(entries);
+  const map = new Map<string, PackEntry>();
+  for (const { entry, oldId } of claims) if (!refused.has(`${entry.kind}/${oldId}`)) map.set(`${entry.kind}/${oldId}`, entry);
+  return map;
+}
+
+/** The refusals of a pack's entry `replaces` (story 19), for pack:check: each an error, the rename left out. */
+export function replacesErrors(entries: readonly PackEntry[]): string[] {
+  return read(entries).errors;
+}

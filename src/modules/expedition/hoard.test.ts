@@ -5,7 +5,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
-import { hoardRows, type HoardRow } from './hoard.ts';
+import { hoardRows, rowTreasure, treasureValueOf, type HoardRow } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { showPiece } from './placePlay.ts';
 import { startExpedition } from './play.ts';
@@ -167,5 +167,59 @@ describe("a Treasure piece's value stays the GM's (pg-1, \"Value stays yours\")"
     const seen = (await world.db.rpc('scene_pieces', { campaign })).data as { body: string }[];
     expect(seen.map((s) => s.body)).toContain('Two moon opals');
     expect(JSON.stringify(seen)).not.toMatch(secret);
+  });
+});
+
+// #308 (F7, F8; G-231, G-232; docs/specs/supplement-format.md, the pack reader's treasure and valueOf bullets): a table
+// row's treasure is read in the hoard's shape, its hidden part (the magic item's truth, the worth) kept for the GM; a
+// treasure entry's worth is the lot's unless it says "each".
+describe("a table row's treasure, in the hoard's shape (F7, F8)", () => {
+  /** An invented encounter row: a Bog lurker with a curved green dagger whose maker only the GM knows. */
+  const LURKER_ROW = {
+    min: 1,
+    max: 2,
+    result: 'A Bog lurker, gnawing a curved green dagger',
+    // Typed loosely, as a pack's JSON is: `valueOf` is also every object's own method, which the reader must not read.
+    treasure: [
+      {
+        text: 'A curved green dagger',
+        value: { heron: 12 },
+        magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife of the lower fen; it never rusts in water.', noticed: 'The blade is green and wet to the touch.' },
+      },
+      { text: 'Eel-bone pins', qty: 4, value: { bit: 3 }, valueOf: 'each' },
+      { text: '9 herons', coins: { heron: 9 } },
+    ] as Record<string, unknown>[],
+  };
+
+  // Purpose: a row's treasure gives the same rows as a place's hoard: a thing with its worth and its magic item's real
+  // name and what the senses tell, a counted thing, and coin.
+  it("reads a row's treasure as a hoard's rows, the magic item's truth kept", () => {
+    const rows = rowTreasure(LURKER_ROW, COINS, ITEMS);
+    expect(kinds(rows)).toEqual([
+      ['thing', 'A curved green dagger'],
+      ['thing', 'Eel-bone pins'],
+      ['coin', '9 herons'],
+    ]);
+    expect(rows[0]).toMatchObject({ kind: 'thing', entry: 0, worth: { heron: 12 }, qty: 1, magic: 'Fang of the Reedwife', noticed: 'The blade is green and wet to the touch.' });
+    expect(rows[1]).toMatchObject({ kind: 'thing', entry: 1, worth: { bit: 3 }, qty: 4, magic: null });
+    expect(rows[2]).toMatchObject({ kind: 'coin', coins: { heron: 9 } });
+  });
+
+  // Purpose: a row with no treasure, or treasure that isn't a list, gives no rows and never throws.
+  it('gives nothing for a row without treasure, or with treasure that is not a list', () => {
+    expect(rowTreasure({ min: 1, max: 1, result: 'Nothing stirs' }, COINS, ITEMS)).toEqual([]);
+    expect(rowTreasure({ treasure: 'a dagger' }, COINS, ITEMS)).toEqual([]);
+    expect(rowTreasure(null, COINS, ITEMS)).toEqual([]);
+  });
+
+  // Purpose: a treasure entry's worth is the lot's by default; "each" says it is each one's; anything else reads as the
+  // lot (the checker notes it).
+  it('reads valueOf as each or lot, the lot by default', () => {
+    expect(treasureValueOf(LURKER_ROW.treasure[0])).toBe('lot');
+    expect(treasureValueOf(LURKER_ROW.treasure[1])).toBe('each');
+    expect(treasureValueOf({ text: 'Pins', valueOf: 'lot' })).toBe('lot');
+    expect(treasureValueOf({ text: 'Pins', valueOf: 'per piece' })).toBe('lot');
+    expect(treasureValueOf({ text: 'Pins', valueOf: ' each ' })).toBe('lot');
+    expect(treasureValueOf(null)).toBe('lot');
   });
 });

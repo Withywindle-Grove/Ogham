@@ -5,7 +5,7 @@
 // the rest show in "From your setting". Creation runs the level-up fills from level 0 to the starting level, plus
 // the ability fills. A hook whose test can't run is skipped, never guessed. Pure.
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
-import { bestSkill, compareChance, onScale, successChance } from './skillChance.ts';
+import { bestSkill, classSkillScale, compareChance, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
 
 export type Filled = Record<string, Value>;
@@ -257,7 +257,6 @@ export function bestFill(
   if (!Array.isArray(fill.best)) return null;
   const scale = { die: skill.die, rollMode: skill.rollMode };
   const own = klass && isRecord(klass.skills) ? klass.skills : {};
-  const classScale = { die: own.die, rollMode: own.rollMode };
   const names = isRecord(own.names) ? own.names : {};
   const classSkills: BestFill['classSkills'] = [];
   const options: { counted: string; value: number }[] = [];
@@ -269,7 +268,7 @@ export function bestFill(
     const code = isRecord(entry) && typeof entry.classSkill === 'string' ? entry.classSkill.trim() : '';
     const value = code ? classValue(code) : undefined;
     if (value === undefined || value === null) continue;
-    const chance = successChance(value, classScale);
+    const chance = successChance(value, classSkillScale(own, code));
     const shown = chance ? onScale(chance, scale) : null;
     const name = names[code];
     classSkills.push({ code, name: typeof name === 'string' && name.trim() ? name.trim() : code, value, onScale: shown });

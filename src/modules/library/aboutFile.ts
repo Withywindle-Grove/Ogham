@@ -3,6 +3,7 @@
 // summed up in one line instead of shown raw.
 
 import { BRAND } from '../../brand.ts';
+import { STORED_LISTS } from './storedLists.ts';
 
 export interface AboutLine {
   label: string;
@@ -55,6 +56,8 @@ export function aboutFile(extra: Record<string, unknown>): AboutLine[] {
   const lines: AboutLine[] = [];
   let forMakers = 0;
   for (const [key, value] of Object.entries(extra)) {
+    // The pack's parts and groups, stored here by the app (storedLists.ts), aren't something the file says about itself.
+    if (STORED_LISTS.includes(key)) continue;
     if (FOR_MAKERS.includes(key)) {
       forMakers += Array.isArray(value) ? value.length : 1;
       continue;

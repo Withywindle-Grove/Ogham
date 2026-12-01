@@ -7,7 +7,7 @@
 // to a carried line's own copy of its item (its details), so AC and damage follow the choice in play.
 //   `change` names a dotted path ("armour.ac"); `{ delta }` adds (on dice, to the modifier: "1d8" −1 → "1d8−1"),
 //   `{ times }` multiplies; a path the entry lacks changes nothing (`pack:check` says so), except that a set value
-//   creates the missing keys on its way, objects only (pf-19; patchPath.ts reads the path). Several patches on one
+//   creates the missing keys on its way, or a whole missing section, objects only, never a list (pf-19, F3; patchPath.ts reads the path). Several patches on one
 //   path: deltas add, multipliers stack, and a set value follows the pack highest in the stack. Every figure a patch
 //   changes names it ("AC −1 · Bronze, Mire zine"). Pure; nothing here touches the database.
 import { byOptionKeyOn, specParts, type Choices } from './optionGate.ts';
@@ -230,8 +230,9 @@ export function applyPatches<T extends Record<string, unknown>>(
     if (hiddenByKind(entry.kind, path)) continue;
     const at = atPath(data, path);
     // A set that would add a section a rules set doesn't have, or that its path refuses, changes nothing (pf-19, pf-19a).
-    const sets = applied.some((a) => a.change.kind === 'set');
-    const plan = sets ? planSet(data, path, entry.kind) : null;
+    // The set that wins (the pack highest in the stack), so a value that would make a list is refused (F3).
+    const winner = applied.filter((a) => a.change.kind === 'set').sort((a, b) => b.patch.rank - a.patch.rank).at(-1)?.change;
+    const plan = winner?.kind === 'set' ? planSet(data, path, entry.kind, winner.value) : null;
     if (plan?.kind === 'refused') continue;
     // A path the entry lacks: only a set value makes it, objects only (pf-19); anything else changes nothing there.
     if (!at.found && !(applied.some((a) => a.change.kind === 'set' && a.change.value !== null) && plan?.kind === 'create')) continue;

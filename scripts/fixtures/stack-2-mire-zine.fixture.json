@@ -1,0 +1,17 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "stack-mire-zine", "name": "Invented mire zine (#306)", "shortName": "Mire zine", "version": "0.1", "kind": "setting", "requires": [{ "packId": "stack-fen-setting" }] },
+  "groups": [{ "id": "kin-classes", "name": "New kin-classes", "mode": "pickMany", "of": "classes" }],
+  "classes": [
+    { "id": "lantern-warden", "name": "Lantern Warden", "hitDie": "d6", "pinnedFrom": "stack-fen-setting" },
+    { "id": "reed-stalker", "name": "Reed stalker", "hitDie": "d6", "group": "kin-classes" }
+  ],
+  "items": [{ "id": "eel-hook", "name": "Eel hook", "category": "gear", "weightCoin": 3 }],
+  "startingKits": [
+    { "id": "stalker-kit", "name": "Stalker's kit", "items": [{ "itemId": "eel-hook", "qty": 1 }, { "itemId": "reed-lamp", "qty": 1 }, { "itemId": "lost-lantern", "qty": 1 }] }
+  ],
+  "tables": [
+    { "id": "mire-finds", "name": "Mire finds", "die": "d4", "rows": [{ "min": 1, "max": 2, "result": "A rusted eel hook" }, { "min": 3, "max": 4 }] }
+  ]
+}

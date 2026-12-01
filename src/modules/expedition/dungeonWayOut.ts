@@ -19,7 +19,7 @@
 import type { Db } from '../../core/supabase.ts';
 import { withHiddenFields } from '../library/library.ts';
 import { readBarrier, readRoute } from '../library/routes.ts';
-import { waysFrom, type WayFromHere } from './moveOnWays.ts';
+import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
 
 /** Whether the party is at a way out of the dungeon, as far as the pack says. */
@@ -111,10 +111,17 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
     (routeRows.data ?? []).map((r) => ({ id: String(r.id), entryId: String(r.pack_entry_id), data: (r.data ?? {}) as Record<string, unknown> })),
   );
   if (!whole) return null;
-  const routes = whole.flatMap((r) => {
-    const route = readRoute(r.entryId, r.data);
-    return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
-  });
+  // A route that opens after a visit leads nowhere until then (F5).
+  const routes = await openRoutes(
+    db,
+    campaignId,
+    packId,
+    whole.flatMap((r) => {
+      const route = readRoute(r.entryId, r.data);
+      return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
+    }),
+  );
+  if (!routes) return null;
   const ways = waysFrom(routes, hereEntry);
   const farIds = [...new Set([...(here[0] ? exitsOf(here[0].data).to : []), ...ways.map((w) => w.farEnd)])];
   const [hereShown, ...farChains] = await Promise.all([shownToGroup(db, campaignId, String(first.place_id), Number(first.group_number)), ...farIds.map((id) => loadPlaceChain(db, packId, id))]);
