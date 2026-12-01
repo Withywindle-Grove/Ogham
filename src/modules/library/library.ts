@@ -116,9 +116,8 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
-    // The library's stored version takes 1 and 2 only (public.packs' check); a format 3 file (I5) adds nothing it
-    // reads by version, so it is kept as 2.
-    format_version: Math.min(pack.meta.formatVersion, 2),
+    // Stored as the file says it (1, 2 or 3): public.packs' check takes all three since #311's database half.
+    format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
     extra: pack.meta.extra as Json,
@@ -207,7 +206,7 @@ export const editPackEntry = defineCommand({
         name: meta.name,
         version: meta.version,
         kind: meta.kind as PackKind,
-        formatVersion: meta.format_version === 1 ? 1 : 2,
+        formatVersion: meta.format_version === 1 ? 1 : meta.format_version === 3 ? 3 : 2,
         source: meta.source,
         notes: meta.notes,
         extra: (meta.extra_meta ?? {}) as Record<string, unknown>,

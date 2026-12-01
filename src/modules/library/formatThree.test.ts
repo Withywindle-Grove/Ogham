@@ -6,7 +6,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { loadCurrentUser } from '../../core/currentUser.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { importPack } from './library.ts';
+import { editPackEntry, importPack } from './library.ts';
 import { readPackJson } from './packFile.ts';
 
 const mireTower = (formatVersion: unknown) =>
@@ -45,16 +45,26 @@ describe('a format 3 adventure pack', () => {
     expect(pack.meta.formatVersion).toBe(1);
   });
 
-  // Purpose: importing a format 3 pack saves (the library's stored version takes 1 and 2 only, so it is kept as 2) and
-  // keeps its entries.
-  it('imports, its stored version within the ones the library keeps', async () => {
+  // Purpose: importing a format 3 pack saves it with its stored version 3 (#311's database half widened the library's
+  // check) and keeps its entries; editing one of its entries keeps it 3, never 2.
+  it('imports, its stored version 3, and an entry edit keeps it 3', async () => {
     const world = createFakeDb();
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     world.signInAs(gm);
-    const made = await runCommand(createAppRegistry(), world.db, (await loadCurrentUser(world.db)) as CurrentUser, importPack, { pack: read(mireTower(3)) });
+    const user = (await loadCurrentUser(world.db)) as CurrentUser;
+    const made = await runCommand(createAppRegistry(), world.db, user, importPack, { pack: read(mireTower(3)) });
     if (!made.ok) throw new Error(made.message);
-    const stored = world.tables.packs.find((p) => p.id === made.value)!;
-    expect(stored.format_version).toBe(2);
+    const stored = () => world.tables.packs.find((p) => p.id === made.value)!;
+    expect(stored().format_version).toBe(3);
     expect(world.tables.library_entries.filter((e) => e.pack_id === made.value && e.kind === 'route')).toHaveLength(1);
+    const edited = await runCommand(createAppRegistry(), world.db, user, editPackEntry, {
+      packId: made.value,
+      ownerUserId: user.id,
+      kind: 'location',
+      packEntryId: 'mt-jetty',
+      data: { name: 'The old jetty', type: 'area' },
+    });
+    expect(edited).toMatchObject({ ok: true });
+    expect(stored().format_version).toBe(3);
   });
 });

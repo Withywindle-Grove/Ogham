@@ -38,8 +38,11 @@ export interface Route {
   oneWay: boolean;
   /** The ways of moving along it, in the pack's order; empty when the route gives no time. */
   ways: RouteWay[];
-  /** The id of the place that must be visited before the route is offered (F5, G-229); null: always open. */
-  opensAfter: string | null;
+  /**
+   * The id of the place that must be visited before the route is offered (F5, G-229). Absent when the pack gives none
+   * (always open): a route without it reads exactly as before #311.
+   */
+  opensAfter?: string;
 }
 
 /** The time units a route's `travel` may use: the clock's units, as reminders use them (07 Adventure packs §3). */
@@ -83,7 +86,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const to = words(data.to);
   if (!id || !from || !to) return null;
   const opensAfter = words(data.opensAfter);
-  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), opensAfter: opensAfter || null };
+  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), ...(opensAfter ? { opensAfter } : {}) };
 }
 
 /**
@@ -91,7 +94,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
  * id) is among `visited`, the pack ids of the places the campaign's party has been at; any other route is open.
  */
 export function routeOpen(route: Pick<Route, 'opensAfter'>, visited: ReadonlySet<string>): boolean {
-  return route.opensAfter === null || visited.has(route.opensAfter);
+  return !route.opensAfter || visited.has(route.opensAfter);
 }
 
 /**

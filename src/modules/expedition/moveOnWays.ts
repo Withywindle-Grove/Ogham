@@ -44,10 +44,10 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
  * The routes of a pack that are open in this campaign (F5, G-229): a route with `opensAfter` only once a group of the
  * campaign has been at that place, on a visit not undone, in an expedition not undone. Reads nothing more when no route
  * waits for a visit. Null when it can't be read. The GM's readers use it (Move on, the way out); the players' own read,
- * `campaign_ways_on`, does not gate yet (#311's pr-text: it needs a migration).
+ * `campaign_ways_on`, gates by the same rule (20261201100000_sf_311_ways_on_opens_after.sql).
  */
 export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[]): Promise<T[] | null> {
-  if (routes.every(({ route }) => route.opensAfter === null)) return [...routes];
+  if (routes.every(({ route }) => !route.opensAfter)) return [...routes];
   const visits = await db.from('group_places').select('place_id, expedition_id').eq('campaign_id', campaignId).eq('undone', false);
   if (visits.error) return null;
   const rows = visits.data ?? [];
