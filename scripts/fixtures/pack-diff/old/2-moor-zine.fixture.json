@@ -1,0 +1,6 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "diff-moor-zine", "name": "Invented moor zine (#307)", "version": "0.1", "kind": "setting", "requires": [{ "packId": "diff-heath-setting" }] },
+  "spells": [{ "id": "marsh-glow", "name": "Marsh glow", "level": 1 }]
+}

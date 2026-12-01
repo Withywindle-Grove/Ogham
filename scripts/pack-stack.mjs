@@ -20,7 +20,7 @@ const listOf = (file, part) => (isObject(file) && Array.isArray(file[part]) ? fi
 const idOf = (entry) => (isText(entry.id) ? entry.id.trim() : '');
 const label = (entry) => idOf(entry) || (isText(entry.name) ? entry.name.trim() : '(no id)');
 /** A pack's id in the stack: its meta.id, else its name. packs: [{ name, entries, file }] in stack order, lowest first. */
-const packIdOf = (pack) => (isText(pack.file?.meta?.id) ? pack.file.meta.id.trim() : pack.name);
+export const packIdOf = (pack) => (isText(pack.file?.meta?.id) ? pack.file.meta.id.trim() : pack.name);
 const requiresOf = (file) => (Array.isArray(file?.meta?.requires) ? file.meta.requires.map((r) => (typeof r === 'string' ? r : r?.packId)).filter(isText).map((r) => r.trim()) : []);
 
 /** T4: each `meta.requires` that isn't in the stack, or comes after the pack needing it (a campaign attaches it first). */
@@ -115,7 +115,7 @@ export function stackReferences(packs) {
 }
 
 /** A value as text with its keys in order, so two copies written in another key order compare equal. */
-const stable = (value) =>
+export const stable = (value) =>
   Array.isArray(value) ? `[${value.map(stable).join(',')}]` : isObject(value) ? `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stable(value[k])}`).join(',')}}` : JSON.stringify(value);
 
 /** T7: each entry `pinnedFrom` a pack in the stack whose copy there differs (the fields named) or is gone. Pinned from a pack not given: not seen. */

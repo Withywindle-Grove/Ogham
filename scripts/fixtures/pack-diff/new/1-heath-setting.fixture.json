@@ -1,0 +1,11 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "diff-heath-setting", "name": "Invented heath setting (#307)", "version": "0.2", "kind": "setting" },
+  "classes": [{ "id": "heath-warden", "name": "Heath Warden", "hitDie": "d6", "replaces": ["lantern-warden"] }],
+  "items": [
+    { "id": "bog-lantern", "name": "Bog lantern", "category": "gear", "weightCoin": 12 },
+    { "id": "rush-light", "name": "Rush light", "category": "gear", "weightCoin": 1 },
+    { "id": "eel-trap", "name": "Eel trap", "category": "gear", "weightCoin": 20 }
+  ]
+}
