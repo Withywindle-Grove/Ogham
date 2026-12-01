@@ -39,7 +39,8 @@ import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
-import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -156,6 +157,8 @@ async function checkOne(path) {
   }
   // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
   notes.push(...countNotes(file), ...sourceCodeNotes(file));
+  // A core entry naming an entry of the pack's own toolkit part (lb-14, A-D17): the toolkit switched off, it names nothing.
+  notes.push(...coreNamesToolkitNotes(file));
   if (notes.length > 0)
     console.log(
       `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
@@ -349,12 +352,14 @@ if (packs.length > 1) {
   if (shapes.length > 0) console.log(`Shape notes across the packs (${shapes.length}):\n${bullets(shapes)}`);
 }
 if (stacked) {
-  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies. Notes only.
+  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies; and each other
+  // pack's use of an id an entry replaces (A-D11): a reference a warning, words a note. Notes and warnings only.
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   const refs = stackReferences(packs);
+  const oldIds = oldIdUses(packs);
   console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)]]) {
-    if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
+  for (const [title, lines, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
+    if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):\n${bullets(lines)}`);
   }
 }
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));
