@@ -2,6 +2,7 @@
 //   npm run pack:check -- packs/my-pack/my-pack.pack.json
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json   (several: each, then together as a library)
 //   npm run pack:check -- ../my-packs/zine                            (a folder: every pack file in it, by name)
+//   npm run pack:check -- --stack setting zine overlay                 (a stack, lowest first, as a campaign holds it; #306)
 // Runs from this checkout on any file or folder, inside it or not (T2, ticket #302): a path is read from the folder the
 // command was typed in, and the first line names the checkout the checker ran from.
 // Prints what it holds (counts per kind, the same the app's import preview shows), anything left out and why,
@@ -38,6 +39,7 @@ import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
+import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -62,7 +64,9 @@ function packPaths(given) {
   });
 }
 console.log(`Checking with the checkout at ${CHECKOUT}`);
-const given = packPaths(process.argv.slice(2));
+// `--stack` (T4): the paths are a stack, lowest first; the stack's own checks follow the together checks.
+const stacked = process.argv.includes('--stack');
+const given = packPaths(process.argv.slice(2).filter((arg) => arg !== '--stack'));
 if (given.length === 0) {
   console.error(
     "Which file? For example: npm run pack:check -- packs/my-pack/my-pack.pack.json (name several files to check them as one library, or a folder to check every pack file in it)",
@@ -210,7 +214,8 @@ async function checkOne(path) {
   // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim.
-  const formatErrors = [...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries)];
+  // A table whose rows the app can't all show (T9), named by pack and table id.
+  const formatErrors = [...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...tableRowErrors(meta.name, file)];
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
 
@@ -342,5 +347,14 @@ if (packs.length > 1) {
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   if (overlays.summary.length > 0) console.log(`\nOverlay links:\n${bullets(overlays.summary)}`);
   if (shapes.length > 0) console.log(`Shape notes across the packs (${shapes.length}):\n${bullets(shapes)}`);
+}
+if (stacked) {
+  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies. Notes only.
+  const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
+  const refs = stackReferences(packs);
+  console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
+  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)]]) {
+    if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
+  }
 }
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));

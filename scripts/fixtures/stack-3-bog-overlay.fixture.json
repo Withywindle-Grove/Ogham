@@ -1,0 +1,7 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "stack-bog-overlay", "name": "Invented bog overlay (#306)", "shortName": "Bog overlay", "version": "0.1", "kind": "setting", "requires": [{ "packId": "stack-mire-zine" }] },
+  "classes": [{ "id": "peat-cutter", "name": "Peat cutter", "hitDie": "d6", "group": "kin-classes" }],
+  "races": [{ "id": "mire-kin", "name": "Mire kin", "startingItems": ["peat-brick", "lost-lantern"] }]
+}
