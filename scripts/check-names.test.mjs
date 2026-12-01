@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { addedLines, findInPullRequest, findNames, hookVerdict, looksBinary, parseDenylist } from './check-names.mjs';
+import { addedLines, denylistCandidates, findInPullRequest, findNames, hookVerdict, looksBinary, parseDenylist } from './check-names.mjs';
 
 describe('the real-names scan', () => {
   it('reads one name per line and skips comments and blank lines', () => {
@@ -36,6 +36,28 @@ describe('the real-names scan', () => {
   it('skips binary files such as pictures', () => {
     expect(looksBinary(Buffer.from([0x89, 0x50, 0x00, 0x47]))).toBe(true);
     expect(looksBinary(Buffer.from('plain text'))).toBe(false);
+  });
+});
+
+describe('where the real-names scan looks for its list', () => {
+  // A cloud session has no packs/ folder, so the list is also read from the notes repository cloned beside the checkout.
+  it('looks in packs/ first, then in a notes checkout beside this copy or beside the main checkout', () => {
+    const top = resolve('/work/wt-lantern');
+    const common = resolve('/work/Ogham/.git');
+    expect(denylistCandidates(top, common)).toEqual([
+      join(top, 'packs', '_design', 'denylist.txt'),
+      resolve('/work/Ogham/packs/_design/denylist.txt'),
+      resolve('/work/grimoire-notes/private-names/denylist.txt'),
+    ]);
+  });
+
+  // In the main checkout itself the two places are the same, so each is listed once.
+  it('lists each place once when this copy is the main checkout', () => {
+    const top = resolve('/work/Ogham');
+    expect(denylistCandidates(top, join(top, '.git'))).toEqual([
+      join(top, 'packs', '_design', 'denylist.txt'),
+      resolve('/work/grimoire-notes/private-names/denylist.txt'),
+    ]);
   });
 });
 
