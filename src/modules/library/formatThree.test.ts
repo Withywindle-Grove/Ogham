@@ -38,10 +38,11 @@ describe('a format 3 adventure pack', () => {
     expect(pack.warnings.filter((w) => w.includes('format version'))).toEqual([]);
   });
 
-  // Purpose: a format version the app still doesn't know (4) is named, as before, and read by what the file holds.
+  // Purpose: a format version the app still doesn't know (5; 4 is known since the place words, E-D1) is named, as
+  // before, and read by what the file holds.
   it('still names a version it does not know', () => {
-    const pack = read(mireTower(4));
-    expect(pack.warnings.some((w) => w.includes('format version 4, which') && w.includes("doesn't know"))).toBe(true);
+    const pack = read(mireTower(5));
+    expect(pack.warnings.some((w) => w.includes('format version 5, which') && w.includes("doesn't know"))).toBe(true);
     expect(pack.meta.formatVersion).toBe(1);
   });
 

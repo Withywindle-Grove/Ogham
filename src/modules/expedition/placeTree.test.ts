@@ -5,7 +5,7 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
   packId: 'pack-fen',
@@ -262,5 +262,47 @@ describe('placing the party offers Locations only (p2p-2)', () => {
     for (let i = 0; i < 50; i += 1) holdersOfLocations([HARBOUR[0]!, ...many]);
     expect(performance.now() - started).toBeLessThan(1000);
     expect(holdersOfLocations([HARBOUR[0]!, ...many]).size).toBe(91);
+  });
+});
+
+// Purpose: a place's type in a pack is read by the pack's format version (lb-18, E-D2), so an older pack's `site` and
+// `area` come out as the screen's Area and Location, a version 4 pack's words are taken as written, and a word that is
+// not a type in its version comes out empty, as an unknown word does today.
+describe('a place type read by its pack version (lb-18)', () => {
+  it('reads an older pack’s site as an area and its area as a location', () => {
+    for (const version of [1, 2, 3]) {
+      expect(placeTypeOf('site', version)).toBe('area');
+      expect(placeTypeOf('area', version)).toBe('location');
+    }
+  });
+
+  it('takes a version 4 pack’s area and location as written, and refuses its site', () => {
+    expect(placeTypeOf('area', 4)).toBe('area');
+    expect(placeTypeOf('location', 4)).toBe('location');
+    expect(placeTypeOf('site', 4)).toBe('');
+  });
+
+  it('reads region, floor, room and building alike in every version', () => {
+    for (const version of [1, 2, 3, 4]) {
+      for (const type of ['region', 'floor', 'room', 'building']) expect(placeTypeOf(type, version)).toBe(type);
+    }
+  });
+
+  it('gives empty for a word that is no type: location in an older pack, an unknown word, a missing one', () => {
+    expect(placeTypeOf('location', 3)).toBe('');
+    expect(placeTypeOf('cavern', 4)).toBe('');
+    expect(placeTypeOf('cavern', 2)).toBe('');
+    expect(placeTypeOf(undefined, 4)).toBe('');
+    expect(placeTypeOf(7, 3)).toBe('');
+  });
+
+  it('lists the six new words once, and every word it gives is one of them', () => {
+    expect([...PLACE_TYPES]).toEqual(['region', 'area', 'location', 'floor', 'room', 'building']);
+    for (const version of [1, 2, 3, 4]) {
+      for (const type of ['region', 'site', 'area', 'location', 'floor', 'room', 'building']) {
+        const read = placeTypeOf(type, version);
+        if (read !== '') expect(PLACE_TYPES).toContain(read);
+      }
+    }
   });
 });

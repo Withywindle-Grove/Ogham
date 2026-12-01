@@ -33,6 +33,26 @@ export function typeWord(place: Pick<PackPlace, 'type' | 'hex'>): string {
   return words[place.type] ?? 'Place';
 }
 
+/** A place's type in the screen's words (lb-18, E-D2): the six words a version 4 pack writes, and the app reads. */
+export const PLACE_TYPES = ['region', 'area', 'location', 'floor', 'room', 'building'] as const;
+export type PlaceType = (typeof PLACE_TYPES)[number];
+
+/** The words of format versions 1 to 3 that read differently in version 4 (lb-18): `site` was the Area, `area` the Location. */
+const OLD_WORDS: Readonly<Record<string, PlaceType>> = { site: 'area', area: 'location' };
+
+/**
+ * A place's type in the new words, read by its pack's format version (lb-18, E-D2): in versions 1 to 3 `site` is an
+ * `area` and `area` a `location`; in version 4 the type is as written; `region`, `floor`, `room` and `building` are alike
+ * in both. Anything else (`site` in version 4, `location` before it, an unknown word) is empty, as the place composer
+ * reads an unknown word. The one rule every reader of a place entry's raw `type` passes through.
+ */
+export function placeTypeOf(type: unknown, formatVersion: number): PlaceType | '' {
+  if (typeof type !== 'string') return '';
+  if (formatVersion < 4 && type in OLD_WORDS) return OLD_WORDS[type]!;
+  if (formatVersion < 4 && type === 'location') return '';
+  return (PLACE_TYPES as readonly string[]).includes(type) ? (type as PlaceType) : '';
+}
+
 /**
  * A keyed place's name for the screen (p2p-3, 2026-11-18): the key, the app's full stop, then the name ("1. The Jetty");
  * a name that already starts with its key, with or without the stop ("1 The Jetty", "1. The Jetty"), is not doubled; a
