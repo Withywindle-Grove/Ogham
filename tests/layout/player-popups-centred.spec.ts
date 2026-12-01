@@ -12,7 +12,7 @@
 //      when a long note is added (the scope check of 2026-11-20, Francis: "B").
 //   5. At 1024 × 768 and on a tablet held upright (820 × 1180) a pop-up is centred and keeps the screen's margins.
 //   6. On a phone (375 px) the sheet is at the bottom, the screen's width, as before.
-//   7. On a screen outside the tab's scope (the Pack tab) a Sheet is still placed beside the button that opened it.
+//   7. On a screen outside the tab (the Pack tab) a Sheet is centred and fitted too (pw-1: the rule on every screen).
 //   8. In dark mode a pop-up is centred and fitted the same way.
 //   9. The players' travel pop-up on the Scene (sf-15; page 44, PU1): centred on a tablet, a sheet from the foot on a
 //      phone (sf-28); a long name wraps, 999 turns fits, "Got it" is plain; light and dark.
@@ -237,15 +237,20 @@ test('on a phone the sheet is at the bottom, the screen\'s width, as before', as
   await page.screenshot({ path: 'test-results/layout-screens/fb7-skill-375.png' });
 });
 
-test('outside the tab (the Pack tab) a Sheet is still placed beside its button', async ({ page }) => {
+// Purpose (pw-1, loop 6; page 55, 55-5 B): outside the tab too (the Pack tab, a Sheet scope), a card pop-up opens
+// centred and fitted on a tablet, never beside its button: the rule is the pop-up part's default on every screen.
+test('outside the tab (the Pack tab) a Sheet is centred and fitted too', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/layout.html?as=player');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
   await page.getByRole('button', { name: /Quilted coat/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
-  await expect(dialog).toHaveClass(/dialog--anchored/);
-  await expect(dialog).not.toHaveClass(/dialog--centred/);
+  await expect(dialog).toHaveClass(/dialog--centred/);
+  const b = await expectCentred(dialog, 'an item on the Pack tab');
+  expect(b.width).toBeGreaterThanOrEqual(439.5);
+  expect(b.width).toBeLessThanOrEqual(720.5);
+  await page.screenshot({ path: 'test-results/layout-screens/pw-pack-item-1180.png' });
 });
 
 test('in dark mode a pop-up is centred and fitted the same way', async ({ page }) => {

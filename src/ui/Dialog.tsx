@@ -4,7 +4,7 @@
 // first field"). So focus goes to its first control when that's a button or a switch, and to the card itself when it's
 // a field; a field takes focus on a tap. It opens on the page itself (a portal into the body), so a column that
 // scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from './parts.tsx';
 import './Dialog.css';
@@ -28,10 +28,11 @@ export function opensKeyboard(el: Element | null): boolean {
 
 /**
  * The Sheet (final drafts A7, 2026-11-07: "pop-up" means this): inside a scope that asks for it (character creation,
- * `CreationLeave`), every Dialog that isn't Full screen is a sheet. On a phone (under 700 px) it slides over the
- * dimmed page from the bottom, the full width; on a tablet it opens beside the button that opened it (below it, else
- * above, kept on screen), the page still dimmed. ✕, Escape or a tap outside closes it, as every pop-up does. The rest
- * of the app keeps the centred card for now (A's scope: creation only).
+ * `CreationLeave`, the Pack tab, the full sheet, the Scene's sheets), every Dialog that isn't Full screen is a sheet.
+ * On a phone (under 700 px) it slides over the dimmed page from the bottom, the full width; outside the scope, or
+ * under `SheetScope.Provider value={false}` (a pop-up opened inside a sheet that keeps its own form), it is the card.
+ * On a tablet and a desktop the scope changes nothing about where it opens: every card is centred and fitted (pw-1,
+ * loop 6; "beside the button that opened it" is retired from 700 px). ✕, Escape or a tap outside closes it.
  */
 export const SheetScope = createContext(false);
 
@@ -57,23 +58,11 @@ export const BookFacesScope = createContext(false);
  */
 export const BookPopUpScope = createContext(false);
 
-/**
- * Centred pop-ups (fb7-1 to fb7-6, 2026-11-20; page 31, approved 2026-11-20): inside a scope that asks for it (the
- * Player tab's two columns, set in PlayerScreen.tsx beside `BookPopUpScope`), every pop-up that is a card (not Full
- * screen, the drawer, Side, Picture or Table) opens in the middle of the screen on a tablet, either way up, and fits its
- * content between `--popup-width-min` and `--popup-width-max` (`.dialog--centred`). A Sheet in it is never placed beside
- * its button; under 700 px it still comes up from the bottom. A pop-up opened from inside another takes the scope too
- * (a portal keeps its context). A book entry opened as a pop-up (`EntryPanel` as a sheet, creation.tsx) sets it on
- * every screen (wbp-1 to wbp-3, 2026-11-30, town-rest piece N), as `BookDetailPopUp` and the GM's Reveal pop-ups do.
- * The other screens keep "beside its button" until the app sweep (fb7-7, S-24).
- */
-export const CentredPopUpScope = createContext(false);
-
-/** Under this width a sheet comes up from the bottom; at it and over, it opens beside its button. */
+/** Under this width a sheet comes up from the bottom; at it and over, every card is centred and fitted. */
 export const SHEET_PHONE = 700;
 
-// The last thing tapped: a sheet's anchor. iPad Safari doesn't focus a tapped button, so focus alone can't say which
-// button opened it; the tap's target can.
+// The last thing tapped: the button that opened a pop-up, for focus to go back to. iPad Safari doesn't focus a tapped
+// button, so focus alone can't say which button opened it; the tap's target can.
 let lastTapped: Element | null = null;
 if (typeof document !== 'undefined') {
   document.addEventListener(
@@ -92,13 +81,6 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-}
-
-/** The element a new sheet opens beside: the button just tapped, else the one with focus (a keyboard), else none. */
-function anchorNow(): Element | null {
-  const focused = typeof document !== 'undefined' ? document.activeElement : null;
-  const candidate = lastTapped?.isConnected ? lastTapped : focused && focused !== document.body ? focused : null;
-  return candidate;
 }
 
 /**
@@ -154,34 +136,6 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
     el.focus({ preventScroll: true });
     if (document.activeElement === el) return;
   }
-}
-
-/**
- * Where a sheet sits on a tablet: below its anchor with a gap, else above it, else as low as fits; its left edge at
- * the anchor's, kept inside the screen's margins. Null (centred) without an anchor on screen. Pure, for the tests.
- */
-export function sheetPlace(anchor: { top: number; bottom: number; left: number; width: number; height: number }, card: { width: number; height: number }, screen: { width: number; height: number }, gap = 8, margin = 16): { top: number; left: number } | null {
-  if (anchor.width === 0 && anchor.height === 0) return null;
-  const below = anchor.bottom + gap;
-  const above = anchor.top - gap - card.height;
-  const top = below + card.height <= screen.height - margin ? below : above >= margin ? above : Math.max(margin, screen.height - margin - card.height);
-  const left = Math.min(Math.max(anchor.left, margin), Math.max(margin, screen.width - margin - card.width));
-  return { top, left };
-}
-
-/**
- * Keeps an open sheet on a tablet on screen without placing it again (fix-sheet-replacing-on-ipad): when its foot
- * would pass the screen's bottom margin it moves up just enough (never above the top margin); otherwise it stays
- * exactly where it is, the same object back, so nothing re-renders. It never moves down and never flips to the other
- * side of its button, so a change of its own size can't set off another: on an iPad the sheet jumped on every tap,
- * placed again from scratch each time its content or Safari's toolbar changed its height. Its left edge is kept inside
- * the side margins too, when the card's and the screen's widths are given (review of #666). Pure, for the tests.
- */
-export function sheetKeepOnScreen<P extends { top: number; left: number }>(place: P, card: { height: number; width?: number }, screen: { height: number; width?: number }, margin = 16): P {
-  const room = screen.height - margin - card.height;
-  const top = place.top <= room ? place.top : Math.min(place.top, Math.max(margin, room));
-  const left = card.width === undefined || screen.width === undefined ? place.left : Math.min(Math.max(place.left, margin), Math.max(margin, screen.width - margin - card.width));
-  return top === place.top && left === place.left ? place : { ...place, top, left };
 }
 
 /**
@@ -352,14 +306,13 @@ export function Dialog({
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
   const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !side;
-  // Centred on the Player tab (fb7-1): no anchor, so a Sheet there is never placed beside its button. It reads the
-  // centred scope alone, not `SheetScope`: every pop-up in the tab's columns is centred whatever its Sheet setting, which
-  // is safe today because no `SheetScope.Provider value={false}` sits inside them, and a pop-up opened from a pop-up has
-  // its own layout check (player-popups-centred.spec.ts). Wide keeps its own 720 px (and the phone's whole screen), so
-  // it is never fitted to its content.
-  const centred = useContext(CentredPopUpScope) && !full && !preview && !drawer && !picture && !side && !table && !wide;
-  const anchored = sheet && !centred;
+  // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
+  // centres it; nothing places it beside its button) and fits its content, 440 to 720 px (`.dialog--centred`, from
+  // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
+  // Side, Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css).
+  const centred = !full && !preview && !drawer && !picture && !side && !table && !wide;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
@@ -367,59 +320,8 @@ export function Dialog({
   const bookPopUp = (useContext(BookPopUpScope) || reading) && !full && !drawer;
   const titled = (bookHeading || bookPopUp) && !plainTitle;
   const bookCard = bookPopUp ? ' dialog--book' : '';
-  // The sheet's anchor, read once as it opens (before focus moves into it).
-  const [anchor] = useState(() => (anchored ? anchorNow() : null));
   // Who opened it, read once as it opens (before focus moves into it), for focus to go back to as it closes.
   const [openers] = useState(() => (preview || typeof document === 'undefined' ? [] : openersNow()));
-  // `top` and `left` where it sits; `capTop` where it opened, which caps its height (`--sheet-top`, T2) and never
-  // changes while it's open, so a move can't change its height and set off another move.
-  const [place, setPlace] = useState<{ top: number; left: number; capTop: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!anchored) return;
-    // The place last applied: placed once, beside its button as it opens; after that only kept on screen. `placedWidth`
-    // is the screen's width it was placed at: turned (an iPad from sideways to upright), it is placed again, once.
-    let placed: { top: number; left: number; capTop: number } | null = null;
-    let placedWidth = 0;
-    const measure = () => {
-      if (!card.current) return;
-      // On a phone it comes up from the bottom; turned back to a tablet it opens beside its button again, once.
-      if (window.innerWidth < SHEET_PHONE) {
-        placed = null;
-        return setPlace(null);
-      }
-      const screenSize = { width: window.innerWidth, height: window.innerHeight };
-      const c = card.current.getBoundingClientRect();
-      if (!placed || screenSize.width !== placedWidth) {
-        placedWidth = screenSize.width;
-        if (!anchor?.isConnected) {
-          placed = null;
-          return setPlace(null);
-        }
-        // Placed again after a turn, it is placed from its whole height (its content's), not the height its old cap
-        // (`--sheet-top`, still the old place's) had cut it down to: else a short sheet opened low and turned stayed
-        // a sliver (second review of #666).
-        const size = placed ? { width: c.width, height: Math.max(c.height, card.current.scrollHeight) } : c;
-        const at = sheetPlace(anchor.getBoundingClientRect(), size, screenSize);
-        placed = at && { ...at, capTop: at.top };
-        return setPlace(placed);
-      }
-      // Its content or the screen changed (T2, retest 4: a roll tapped adds lines, and the foot went under the bottom
-      // of an iPad's screen): up just enough to stay on screen, never placed again from its button (that made it jump
-      // between below and above on every tap, fix-sheet-replacing-on-ipad); only a turn of the screen places it again.
-      const next = sheetKeepOnScreen(placed, c, screenSize);
-      if (next === placed) return;
-      placed = next;
-      setPlace(next);
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    const watch = typeof ResizeObserver !== 'undefined' && card.current ? new ResizeObserver(measure) : null;
-    if (watch && card.current) watch.observe(card.current);
-    return () => {
-      window.removeEventListener('resize', measure);
-      watch?.disconnect();
-    };
-  }, [anchored, anchor]);
   // The latest onClose, so a re-render doesn't run the opening effect again.
   const close = useRef(onClose);
   const escape = useRef(onEscape);
@@ -541,8 +443,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${place ? ' dialog--anchored' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
-        style={place ? ({ top: place.top, left: place.left, '--sheet-top': `${place.capTop}px` } as CSSProperties) : undefined}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}

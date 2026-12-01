@@ -19,7 +19,7 @@ import { tellItem, type InventoryLine, type NamedCarrier } from '../modules/inve
 import { possessive, shownName, withThe } from '../modules/inventory/packView.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { WarningSign } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -156,71 +156,69 @@ export function RevealPopup({
 
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label="Reveal" onClose={onClose}>
-          <p className="auth__meta reveal-popup__where" data-toast-above>
-            {shownName(line.name)}, {where}
+      <Dialog label="Reveal" onClose={onClose}>
+        <p className="auth__meta reveal-popup__where" data-toast-above>
+          {shownName(line.name)}, {where}
+        </p>
+        {/* Focusable by itself (Home Two's audit of #50, finding 2): with everything told it holds no button, and a long
+            list must still scroll from the keyboard (axe's scrollable-region-focusable). */}
+        <ul className="reveal-popup__list" aria-label="What is hidden" tabIndex={0}>
+          {listed.map((fact) => {
+            const told = !hiddenNow.has(fact.id);
+            const notYet = !told && countNotSet(fact, secret);
+            const words = (
+              <>
+                <span className="reveal-popup__eye" aria-hidden="true">
+                  <Icon name={told ? 'eye' : 'eye-shut'} size={24} />
+                </span>
+                <span className="reveal-popup__fact">
+                  <span className="reveal-popup__label">{fact.label}</span>
+                  {(notYet || fact.detail) && <span className="reveal-popup__detail">{notYet ? 'Not set yet' : fact.detail}</span>}
+                </span>
+              </>
+            );
+            return (
+              <li key={fact.id}>
+                {told ? (
+                  <div className="reveal-popup__row">
+                    {words}
+                    <span className="reveal-popup__told">
+                      <Icon name="tick" size={18} /> Told
+                    </span>
+                  </div>
+                ) : notYet ? (
+                  // Blocked, so it stays tappable and says why (CLAUDE.md), in the plain look approved (⚑ 3).
+                  <button type="button" className="reveal-popup__row" aria-label={`${fact.label}: Not set yet`} onClick={() => blocked.explain(notSetTitle(unit), notSetWhy(unit))}>
+                    {words}
+                  </button>
+                ) : (
+                  <button type="button" className="reveal-popup__row" aria-busy={busy} aria-label={`Tell ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`} onClick={() => tell(fact)}>
+                    {words}
+                    <span className="reveal-popup__tell" aria-hidden="true">
+                      Tell
+                    </span>
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {failed !== null && (
+          <p className="pack__problem reveal-popup__error" role="alert">
+            <WarningSign /> {failed || `Couldn’t tell ${whoOf(carrier)}. Try again.`}
           </p>
-          {/* Focusable by itself (Home Two's audit of #50, finding 2): with everything told it holds no button, and a long
-              list must still scroll from the keyboard (axe's scrollable-region-focusable). */}
-          <ul className="reveal-popup__list" aria-label="What is hidden" tabIndex={0}>
-            {listed.map((fact) => {
-              const told = !hiddenNow.has(fact.id);
-              const notYet = !told && countNotSet(fact, secret);
-              const words = (
-                <>
-                  <span className="reveal-popup__eye" aria-hidden="true">
-                    <Icon name={told ? 'eye' : 'eye-shut'} size={24} />
-                  </span>
-                  <span className="reveal-popup__fact">
-                    <span className="reveal-popup__label">{fact.label}</span>
-                    {(notYet || fact.detail) && <span className="reveal-popup__detail">{notYet ? 'Not set yet' : fact.detail}</span>}
-                  </span>
-                </>
-              );
-              return (
-                <li key={fact.id}>
-                  {told ? (
-                    <div className="reveal-popup__row">
-                      {words}
-                      <span className="reveal-popup__told">
-                        <Icon name="tick" size={18} /> Told
-                      </span>
-                    </div>
-                  ) : notYet ? (
-                    // Blocked, so it stays tappable and says why (CLAUDE.md), in the plain look approved (⚑ 3).
-                    <button type="button" className="reveal-popup__row" aria-label={`${fact.label}: Not set yet`} onClick={() => blocked.explain(notSetTitle(unit), notSetWhy(unit))}>
-                      {words}
-                    </button>
-                  ) : (
-                    <button type="button" className="reveal-popup__row" aria-busy={busy} aria-label={`Tell ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`} onClick={() => tell(fact)}>
-                      {words}
-                      <span className="reveal-popup__tell" aria-hidden="true">
-                        Tell
-                      </span>
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {failed !== null && (
-            <p className="pack__problem reveal-popup__error" role="alert">
-              <WarningSign /> {failed || `Couldn’t tell ${whoOf(carrier)}. Try again.`}
-            </p>
-          )}
-          {tellable.length > 0 ? (
-            <div className="dialog__actions">
-              <button type="button" className="button-primary" aria-busy={busy} onClick={() => tell('everything')}>
-                Tell them everything
-              </button>
-            </div>
-          ) : (
-            <p className="auth__meta">{waiting ? `${notSetTitle(unit)}, then tell them.` : 'Nothing is left hidden.'}</p>
-          )}
-        </Dialog>
-        {blocked.sheet}
-      </CentredPopUpScope.Provider>
+        )}
+        {tellable.length > 0 ? (
+          <div className="dialog__actions">
+            <button type="button" className="button-primary" aria-busy={busy} onClick={() => tell('everything')}>
+              Tell them everything
+            </button>
+          </div>
+        ) : (
+          <p className="auth__meta">{waiting ? `${notSetTitle(unit)}, then tell them.` : 'Nothing is left hidden.'}</p>
+        )}
+      </Dialog>
+      {blocked.sheet}
     </SheetScope.Provider>
   );
 }

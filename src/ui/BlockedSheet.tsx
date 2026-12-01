@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CentredPopUpScope, Dialog, SheetScope } from './Dialog.tsx';
+import { Dialog, SheetScope } from './Dialog.tsx';
 
 /**
  * A blocked action's pop-up (06: never a disabled button; words, "Blocked action (pop-up)"): the button stays tappable
@@ -13,14 +13,13 @@ import { CentredPopUpScope, Dialog, SheetScope } from './Dialog.tsx';
  * sheet from the foot on a phone.
  */
 export function BlockedSheet({ title, why, onClose, reading = false, action }: { title: string; why: string; onClose: () => void; reading?: boolean; action?: ReactNode }) {
-  const dialog = (
+  return (
     <SheetScope.Provider value>
       <Dialog label={title} onClose={onClose} reading={reading} plainTitle={reading} {...(reading && action ? { readingAction: action } : {})}>
         {why ? <p className="blocked-sheet__why">{why}</p> : null}
       </Dialog>
     </SheetScope.Provider>
   );
-  return reading ? <CentredPopUpScope.Provider value>{dialog}</CentredPopUpScope.Provider> : dialog;
 }
 
 /** A screen's blocked-action Sheet: `explain(title, why)` opens it; render `sheet` once in the screen. */

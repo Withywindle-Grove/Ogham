@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { knowledgeSourceLine, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import type { PlaceSection } from '../modules/expedition/placeFacts.ts';
 import type { KnowledgePart } from '../modules/expedition/placeKnowledge.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
+import type { BookDetail } from './BookDetail.tsx';
 import { KnowledgeSheet, type KnowledgeSharing } from './KnowledgeSheet.tsx';
 
 afterEach(cleanup);
@@ -83,6 +85,36 @@ describe('the Knowledge sheet', () => {
   it('says so when the place has no knowledge', () => {
     const sheet = open(readPlaceFacts({}));
     expect(sheet.textContent).toContain('The pack gives no knowledge for this place.');
+  });
+});
+
+// pw-5 (spec popups-wide, #297; page 55, frame 55-8 A): on the GM's place page a name a fact marks is the Link in text.
+describe('a link in a fact (pw-5)', () => {
+  const watch = readPlaceFacts({
+    facts: [{ lead: 'Watch', text: 'Six [[statBlock:lantern-warden|Lantern Wardens]] under [[npc:captain-orla|Captain Orla]]; at night a [[statBlock:bog-lurker|Bog lurker]].' }],
+  });
+  const warden: BookDetail = { name: 'Lantern Warden', shown: { notes: ['Walks the quays with a lamp.'], descriptor: null, groups: [], abilities: [], rest: [], line: [] }, source: null };
+  const lurker: BookDetail = { ...warden, name: 'Bog lurker' };
+  const links = (link: LinkMark) => (link.id === 'lantern-warden' ? warden : link.id === 'bog-lurker' ? lurker : null);
+
+  // Purpose: each name the page can open is its own link; one it can't (Captain Orla, not in the packs) stays plain
+  // words, and a tap on a link opens that entry in the book entry pop-up, over the sheet.
+  it('draws each name it can open as a link, and a tap opens its entry', async () => {
+    const user = userEvent.setup();
+    render(<KnowledgeSheet placeName="The Lantern Quays" facts={watch} source={null} links={links} onClose={() => undefined} />);
+    const sheet = screen.getByRole('dialog', { name: 'The Lantern Quays: Knowledge' });
+    const facts = within(sheet).getByRole('group', { name: 'Facts' });
+    expect(within(facts).getAllByRole('link').map((l) => l.textContent)).toEqual(['Lantern Wardens', 'Bog lurker']);
+    expect(facts.textContent).toBe('Watch. Six Lantern Wardens under Captain Orla; at night a Bog lurker.');
+    await user.click(within(facts).getByRole('link', { name: 'Bog lurker' }));
+    expect(screen.getByRole('dialog', { name: 'Bog lurker' })).toBeTruthy();
+  });
+
+  // Purpose: without the place page's links (any other use of the facts) the names stay plain words (scope: the GM's
+  // place facts only).
+  it('keeps the names plain where no links are given', () => {
+    render(<KnowledgeSheet placeName="The Lantern Quays" facts={watch} source={null} onClose={() => undefined} />);
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 });
 

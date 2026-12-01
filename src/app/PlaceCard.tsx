@@ -65,7 +65,7 @@ import {
   type PieceKind,
   type ScenePlace,
 } from '../modules/expedition/placePlay.ts';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, OpenCard, SourceLine, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -1125,89 +1125,87 @@ function EditPiece({
   };
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label="Edit piece" onClose={drop}>
-          <form
-            className="edit-piece"
-            data-toast-above
-            onSubmit={(event) => {
-              event.preventDefault();
-              void onSave(kind, text);
-            }}
-          >
-            <div className="field">
-              <label className="label" htmlFor={id}>
-                What players will see
-              </label>
-              <textarea
-                id={id}
-                ref={grow}
-                className="field__input field__textarea edit-piece__words"
-                rows={3}
-                maxLength={PIECE_TEXT_MAX}
-                value={text}
-                onChange={(event) => {
-                  // One line, as the piece is: Enter saves, as in the field it was.
-                  setText(event.target.value.replace(/\n/g, ' '));
-                  grow(event.target);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-            </div>
-            {editing.shown && <p className="place-page__hint">{`Shown to ${who ?? 'the party'} now, players see the change as you save it.`}</p>}
-            <div className="field">
-              <span className="label" id={`${id}-kind`}>
-                Kind
-              </span>
-              <div className={`edit-piece__kinds${kinds ? ' edit-piece__kinds--open' : ''}`}>
-                <button type="button" className="edit-piece__kind" aria-expanded={kinds} aria-labelledby={`${id}-kind ${id}-picked`} onClick={() => setKinds(!kinds)}>
-                  <span id={`${id}-picked`}>{PIECE_KIND_WORDS[kind]}</span>
-                  <span className={`edit-piece__mark${kinds ? ' edit-piece__mark--open' : ''}`} aria-hidden="true">
-                    <Icon name="chevron" size={20} />
-                  </span>
-                </button>
-                {kinds && (
-                  <div className="edit-piece__list" role="group" aria-labelledby={`${id}-kind`}>
-                    {PIECE_KINDS.map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`edit-piece__option${k === kind ? ' edit-piece__option--picked' : ''}`}
-                        aria-pressed={k === kind}
-                        onClick={() => {
-                          setKind(k);
-                          setKinds(false);
-                        }}
-                      >
-                        <span className="edit-piece__tick" aria-hidden="true">
-                          {k === kind && <Icon name="tick" size={20} />}
-                        </span>
-                        {PIECE_KIND_WORDS[k]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            {onRemove && (
-              <button type="button" className="edit-piece__remove" onClick={onRemove}>
-                <Icon name="cancel" size={24} />
-                Remove this piece
+      <Dialog label="Edit piece" onClose={drop}>
+        <form
+          className="edit-piece"
+          data-toast-above
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave(kind, text);
+          }}
+        >
+          <div className="field">
+            <label className="label" htmlFor={id}>
+              What players will see
+            </label>
+            <textarea
+              id={id}
+              ref={grow}
+              className="field__input field__textarea edit-piece__words"
+              rows={3}
+              maxLength={PIECE_TEXT_MAX}
+              value={text}
+              onChange={(event) => {
+                // One line, as the piece is: Enter saves, as in the field it was.
+                setText(event.target.value.replace(/\n/g, ' '));
+                grow(event.target);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+          </div>
+          {editing.shown && <p className="place-page__hint">{`Shown to ${who ?? 'the party'} now, players see the change as you save it.`}</p>}
+          <div className="field">
+            <span className="label" id={`${id}-kind`}>
+              Kind
+            </span>
+            <div className={`edit-piece__kinds${kinds ? ' edit-piece__kinds--open' : ''}`}>
+              <button type="button" className="edit-piece__kind" aria-expanded={kinds} aria-labelledby={`${id}-kind ${id}-picked`} onClick={() => setKinds(!kinds)}>
+                <span id={`${id}-picked`}>{PIECE_KIND_WORDS[kind]}</span>
+                <span className={`edit-piece__mark${kinds ? ' edit-piece__mark--open' : ''}`} aria-hidden="true">
+                  <Icon name="chevron" size={20} />
+                </span>
               </button>
-            )}
-            <div className="dialog__actions">
-              <button type="submit" className="button-primary">
-                Save
-              </button>
+              {kinds && (
+                <div className="edit-piece__list" role="group" aria-labelledby={`${id}-kind`}>
+                  {PIECE_KINDS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`edit-piece__option${k === kind ? ' edit-piece__option--picked' : ''}`}
+                      aria-pressed={k === kind}
+                      onClick={() => {
+                        setKind(k);
+                        setKinds(false);
+                      }}
+                    >
+                      <span className="edit-piece__tick" aria-hidden="true">
+                        {k === kind && <Icon name="tick" size={20} />}
+                      </span>
+                      {PIECE_KIND_WORDS[k]}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </form>
-        </Dialog>
-      </CentredPopUpScope.Provider>
+          </div>
+          {onRemove && (
+            <button type="button" className="edit-piece__remove" onClick={onRemove}>
+              <Icon name="cancel" size={24} />
+              Remove this piece
+            </button>
+          )}
+          <div className="dialog__actions">
+            <button type="submit" className="button-primary">
+              Save
+            </button>
+          </div>
+        </form>
+      </Dialog>
     </SheetScope.Provider>
   );
 }

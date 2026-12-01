@@ -30,7 +30,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
-import { KnowledgeFold, PlaceFactLines } from './PlaceFacts.tsx';
+import { KnowledgeFold, PlaceFactLines, type FactLinks } from './PlaceFacts.tsx';
 import '../ui/bookFaces.css';
 import './KnowledgeSheet.css';
 
@@ -64,6 +64,7 @@ export function KnowledgeSheet({
   onClose,
   preview = false,
   sharing = null,
+  links,
 }: {
   placeName: string;
   facts: PlaceFacts;
@@ -76,6 +77,8 @@ export function KnowledgeSheet({
   preview?: boolean;
   /** The eyes (p4s-2); null for a read-only sheet. */
   sharing?: KnowledgeSharing | null;
+  /** The GM's place page's links in the facts (pw-5): a name a fact marks opens its book entry. */
+  links?: FactLinks | undefined;
 }) {
   const sections = knowledgeSections({ own: facts, area, reach: null });
   // Only a section the pack lists (its place known) can carry an eye.
@@ -108,7 +111,7 @@ export function KnowledgeSheet({
             {ownHas ? (
               <section className="knowledge__part" aria-label={placeName}>
                 <h3 className="book-subhead knowledge__name">{placeName}</h3>
-                <PlaceFactLines facts={facts} />
+                <PlaceFactLines facts={facts} links={links} />
                 {list('own')}
               </section>
             ) : (
@@ -117,13 +120,13 @@ export function KnowledgeSheet({
             <section className="knowledge__part" aria-label={area.name}>
               <h3 className="book-subhead knowledge__name">{area.name}</h3>
               <p className="auth__meta knowledge__area-line">{AREA_LINE}</p>
-              <PlaceFactLines facts={area.facts} />
+              <PlaceFactLines facts={area.facts} links={links} />
               {list('area')}
             </section>
           </>
         ) : (
           <>
-            <PlaceFactLines facts={facts} />
+            <PlaceFactLines facts={facts} links={links} />
             {list('own')}
           </>
         )}
