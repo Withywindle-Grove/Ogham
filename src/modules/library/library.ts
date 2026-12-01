@@ -116,7 +116,9 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
-    format_version: pack.meta.formatVersion,
+    // The library's stored version takes 1 and 2 only (public.packs' check); a format 3 file (I5) adds nothing it
+    // reads by version, so it is kept as 2.
+    format_version: Math.min(pack.meta.formatVersion, 2),
     source: pack.meta.source,
     notes: pack.meta.notes,
     extra: pack.meta.extra as Json,

@@ -20,6 +20,11 @@ export interface RouteWay {
    * player's device is sent (`campaign_ways_on`) has by, name, value and unit, and no icon.
    */
   icon?: string;
+  /**
+   * Who can use this way, as the pack's one word ("wings"; F6, G-230): the GM's call, kept as written, trimmed. Absent
+   * when the pack names none. The GM's read only: a player's device is sent by, name, value and unit, and no word.
+   */
+  requires?: string;
 }
 
 /** A route as the app reads it. */
@@ -33,6 +38,8 @@ export interface Route {
   oneWay: boolean;
   /** The ways of moving along it, in the pack's order; empty when the route gives no time. */
   ways: RouteWay[];
+  /** The id of the place that must be visited before the route is offered (F5, G-229); null: always open. */
+  opensAfter: string | null;
 }
 
 /** The time units a route's `travel` may use: the clock's units, as reminders use them (07 Adventure packs §3). */
@@ -62,7 +69,8 @@ export function routeWays(travel: unknown): RouteWay[] {
       if (!time || !by || seen.has(by)) return [];
       seen.add(by);
       const icon = words((raw as Record<string, unknown>).icon);
-      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}) }];
+      const requires = words((raw as Record<string, unknown>).requires);
+      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}), ...(requires ? { requires } : {}) }];
     });
   }
   const time = amount(travel);
@@ -74,7 +82,16 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const from = words(data.from);
   const to = words(data.to);
   if (!id || !from || !to) return null;
-  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel) };
+  const opensAfter = words(data.opensAfter);
+  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), opensAfter: opensAfter || null };
+}
+
+/**
+ * Whether a route is offered yet (F5, G-229): a route with `opensAfter` is closed until the place it names (its pack
+ * id) is among `visited`, the pack ids of the places the campaign's party has been at; any other route is open.
+ */
+export function routeOpen(route: Pick<Route, 'opensAfter'>, visited: ReadonlySet<string>): boolean {
+  return route.opensAfter === null || visited.has(route.opensAfter);
 }
 
 /**

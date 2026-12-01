@@ -48,8 +48,9 @@ describe('reading a pack file', () => {
   });
 
   it("warns about a format version it doesn't know instead of quietly reading it as version 1", () => {
-    const read = readPackJson(pack({}, 3));
-    expect(read.ok && read.pack.warnings.some((w) => w.includes(`format version 3, which ${BRAND.appName} doesn't know`))).toBe(true);
+    // Format 3 is known since #311 (I5); 4 is not.
+    const read = readPackJson(pack({}, 4));
+    expect(read.ok && read.pack.warnings.some((w) => w.includes(`format version 4, which ${BRAND.appName} doesn't know`))).toBe(true);
     expect(read.ok && readPackJson(pack({}, 2)).ok && (readPackJson(pack({}, 2)) as { pack: { warnings: string[] } }).pack.warnings).toEqual([]);
   });
 

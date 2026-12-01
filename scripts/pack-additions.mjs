@@ -580,8 +580,8 @@ function locationNotes(file) {
 
 /**
  * An adventure's `routes` (07 Adventure packs §3; December step 4, pt-f1): each { id, from, to, travel, type?, hidden?,
- * oneWay?, notes? }, where `travel` is one amount { value, unit } or a list of ways of moving, each
- * { by, name, value, unit }. The app reads them from December step 4 (src/modules/library/routes.ts).
+ * oneWay?, opensAfter?, notes? }, where `travel` is one amount { value, unit } or a list of ways of moving, each
+ * { by, name, value, unit, requires? }. The app reads them from December step 4 (src/modules/library/routes.ts).
  */
 function routeNotes(file) {
   if (file.routes === undefined) return [];
@@ -624,12 +624,19 @@ function routeNotes(file) {
         else if (ways.has(way.by)) notes.push(`${at}: by "${way.by}" appears twice; the app keeps the first.`);
         else ways.add(way.by);
         if (!isText(way.name)) notes.push(`${at} has no name, so the app shows its id.`);
+        // Who can use the way (F6, G-230): one word, the GM's call; `fly` is a `by` like any other.
+        if (way.requires !== undefined && !isText(way.requires)) notes.push(`${at}: requires should be a word (who can use this way, like "wings"); the app leaves it out.`);
         const off = amountNote(at, way);
         if (off) notes.push(off);
       }
     } else {
       const off = amountNote(`${where}: travel`, route.travel);
       if (off) notes.push(off);
+    }
+    // A route that opens after a visit (F5, G-229): the place's id, offered by nothing until that place is visited.
+    if (route.opensAfter !== undefined) {
+      if (!isText(route.opensAfter)) notes.push(`${where}: opensAfter should be a place's id; the route is offered as always open.`);
+      else if (places.size > 0 && !places.has(route.opensAfter) && !hasRequires(file)) notes.push(`${where}: opensAfter "${route.opensAfter}" isn't a place in this pack, so the route never opens.`);
     }
     notes.push(...barrierNotes(where, route.barrier, places, hasRequires(file)));
   }
