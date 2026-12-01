@@ -1,0 +1,6 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "diff-tor-zine", "name": "Invented tor zine (#307)", "version": "0.1", "kind": "setting", "requires": [{ "packId": "diff-heath-setting" }] },
+  "items": [{ "id": "tor-stone", "name": "Tor stone", "category": "gear", "weightCoin": 5 }]
+}
