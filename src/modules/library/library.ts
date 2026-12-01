@@ -8,6 +8,7 @@ import { allRows } from './allRows.ts';
 import { checkEntry } from './editor.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
+import { withStoredLists } from './storedLists.ts';
 
 export interface LibraryPack {
   id: string;
@@ -116,10 +117,13 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
+    // Stored as the file says it (1, 2 or 3): public.packs' check takes all three since #311's database half.
     format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
-    extra: pack.meta.extra as Json,
+    // The pack's parts and groups ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
+    // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
+    extra: withStoredLists(pack.meta.extra, pack) as Json,
   },
   entries: pack.entries.map((entry) => ({
     kind: entry.kind,
@@ -205,7 +209,7 @@ export const editPackEntry = defineCommand({
         name: meta.name,
         version: meta.version,
         kind: meta.kind as PackKind,
-        formatVersion: meta.format_version === 1 ? 1 : 2,
+        formatVersion: meta.format_version === 1 ? 1 : meta.format_version === 3 ? 3 : 2,
         source: meta.source,
         notes: meta.notes,
         extra: (meta.extra_meta ?? {}) as Record<string, unknown>,

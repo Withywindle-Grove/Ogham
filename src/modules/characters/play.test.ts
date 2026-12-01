@@ -416,6 +416,17 @@ describe('skills in two groups, the pack’s way (sr-2)', () => {
     expect(skills[2]!.gmRolls).toBe(true);
   });
 
+  it("a skill on its own die inside a percentage class shows that skill's chance in the pack's style (F11)", () => {
+    // Purpose: one class skill named in `skills.dice` reads on its own d6 ("2-in-6"), its chance on six sides; the
+    // class's other skills keep the class's percentage.
+    const stalkerOwnDie = { skills: { ...stalker.skills, dice: { 'slip-reeds': 'd6' } } };
+    const filled = { 'skills.slip-reeds': 2, 'skills.pick-lock': 20 };
+    const skills = skillsOf(filled, stalkerOwnDie, {}, rulesSets);
+    expect(skills.map((s) => `${s.name} ${s.shown}`)).toEqual(['Slip through reeds 2-in-6', 'Pick lock 20%']);
+    expect(skills[0]!.chance).toEqual({ hits: 2, sides: 6 });
+    expect(skills[1]!.chance).toEqual({ hits: 20, sides: 100 });
+  });
+
   it('reads a skill rolled at or over its target, a percentage die with words after it, and words as they are', () => {
     // Purpose: "5+" not "5-in-6" for an equal-or-over skill; "87%" for "d% (…)"; "1-2" stays "1-2".
     expect(skillOdds(5, 'd6', 'equal-or-over')).toEqual({ shown: '5+', odds: 'Succeeds on 5 or more, 2 in 6' });

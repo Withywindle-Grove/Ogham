@@ -59,7 +59,7 @@ function byOptionTables(value, path, out = []) {
 }
 
 /** A class's, a kindred's or a trait-list entry's abilities, each with where it sits ('ability "Old rite"'). */
-function gatedAbilities(entry) {
+export function gatedAbilities(entry) {
   const named = (list, at) => (Array.isArray(list) ? list : []).filter(isObject).map((ability) => ({ at: `${at}ability "${isText(ability.name) ? ability.name.trim() : '?'}"`, ability }));
   if (entry.kind === 'class' || entry.kind === 'race') return named(entry.data.abilities, '');
   if (entry.kind !== 'traitList') return [];
@@ -225,7 +225,7 @@ function planPatchSets(patch, found) {
     for (const [raw, value] of Object.entries(patch.change)) {
       if (!isSet(value)) continue;
       const path = raw.trim();
-      const plan = planSet(data, path, entry.kind);
+      const plan = planSet(data, path, entry.kind, value);
       if (!plans.has(path)) plans.set(path, new Map());
       const byId = plans.get(path);
       byId.set(entry.packEntryId, [...(byId.get(entry.packEntryId) ?? []), plan]);
@@ -236,8 +236,8 @@ function planPatchSets(patch, found) {
 }
 
 /**
- * Sets that a matched entry refuses (pf-19, pf-19a), against every pack being checked: a missing step whose next step
- * is a list index; a step that is there and isn't a group of fields; a field the kind hides from players by name; a
+ * Sets that a matched entry refuses (pf-19, pf-19a, F3), against every pack being checked: a set that would make a
+ * list (as its value, or inside a section it adds); a missing step whose next step is a list index; a step that is there and isn't a group of fields; a field the kind hides from players by name; a
  * section a rules set doesn't have. Errors: the app changes nothing there. (A forbidden or empty step is
  * patchPathErrors', one file alone.)
  */
@@ -313,7 +313,9 @@ export function patchLibraryNotes(packs) {
           // a set makes it.
           if (isSet(value)) {
             const making = [...(planned.get(path.trim()) ?? new Map())].filter(([, plans]) => plans.some((p) => p.kind === 'create')).map(([id]) => id);
-            if (making.length > 0) notes.push(`${where}: change "${path}": ${making.join(', ')}: sets a path the entry doesn't have: ${path.trim()}.`);
+            // A group of fields is a section added (F3, ticket #305): named as such, a note, never a refusal.
+            const section = isObject(value) ? 'adds a section' : 'sets a path';
+            if (making.length > 0) notes.push(`${where}: change "${path}": ${making.join(', ')}: ${section} the entry doesn't have: ${path.trim()}.`);
           } else if (lacking.length === new Set(found.map((e) => e.packEntryId)).size) notes.push(`${where}: change "${path}": none of the ${found.length === 1 ? 'entry' : `${found.length} entries`} it matches has that field, so it changes nothing.`);
           else if (lacking.length > 0) notes.push(`${where}: change "${path}": ${lacking.join(', ')} ${lacking.length === 1 ? 'has' : 'have'} no such field, so nothing changes there.`);
           const isDelta = isObject(value) && ('delta' in value || 'times' in value);

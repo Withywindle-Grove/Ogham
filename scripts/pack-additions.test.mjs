@@ -416,6 +416,38 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(pack({ ...base, name: 3 }))).toEqual(['routes: "mt-jetty-islet": barrier: name should be words.']);
   });
 
+  // Purpose (F5, F6; #311): a route that opens after a visit to a place of the pack, a `fly` way and a way's `requires`
+  // written as words raise nothing; an opensAfter that isn't a place's id, or names no place here, and a requires that
+  // isn't words are named, line by line.
+  it("checks a route's opensAfter and a way's requires", () => {
+    const pack = (route, way = {}) => ({
+      meta: { name: 'Mire Tower', kind: 'adventure' },
+      locations: [{ id: 'mt-jetty', name: 'The jetty' }, { id: 'mt-islet', name: 'The reed islet' }, { id: 'mt-sluice', name: 'The sluice' }],
+      routes: [{ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', travel: [{ by: 'fly', name: 'Flying', value: 1, unit: 'turn', ...way }], ...route }],
+    });
+    expect(additionNotes(pack({ opensAfter: 'mt-sluice' }, { requires: 'wings' }))).toEqual([]);
+    expect(additionNotes(pack({ opensAfter: 7 }, { requires: '' }))).toEqual([
+      'routes: "mt-jetty-islet": travel, way 1: requires should be a word (who can use this way, like "wings"); the app leaves it out.',
+      'routes: "mt-jetty-islet": opensAfter should be a place\'s id; the route is offered as always open.',
+    ]);
+    expect(additionNotes(pack({ opensAfter: 'mt-tower' }))).toEqual(['routes: "mt-jetty-islet": opensAfter "mt-tower" isn\'t a place in this pack, so the route never opens.']);
+  });
+
+  // Purpose (R4 of spec A's review): the app reads opensAfter trimmed, so " mt-sluice " is no fault; and with
+  // meta.requires a place named that isn't this pack's is still noted, since only a visit to a place of the route's own
+  // pack opens it.
+  it("reads opensAfter trimmed, and notes another pack's place with requires", () => {
+    const pack = (opensAfter, requires) => ({
+      meta: { name: 'Mire Tower', kind: 'adventure', ...(requires ? { requires } : {}) },
+      locations: [{ id: 'mt-jetty', name: 'The jetty' }, { id: 'mt-islet', name: 'The reed islet' }, { id: 'mt-sluice', name: 'The sluice' }],
+      routes: [{ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', travel: { value: 1, unit: 'turn' }, opensAfter }],
+    });
+    expect(additionNotes(pack(' mt-sluice '))).toEqual([]);
+    expect(additionNotes(pack('fen-weir', ['fen-rules']))).toEqual([
+      'routes: "mt-jetty-islet": opensAfter "fen-weir" isn\'t a place in this pack; a route opens only after a visit to a place of its own pack, so if "fen-weir" is another pack\'s, the route never opens.',
+    ]);
+  });
+
   // Purpose (p2p-6; B8's Departures, handed to the checker's next holder): an exploration mode whose id starts "app:"
   // is one of the app's own, and the app leaves such a mode out of a rules set. The checker says so in a plain line,
   // whatever the capitals; a mode with any other id gets no such line.
@@ -596,5 +628,57 @@ describe("a treasure entry's coins and how an odd coin word is read (pf-24, pf-2
     const file = withTreasure([{ text: '9 hx.', coins: { hx: 9, heron: 1.5 } }]);
     delete file.rulesSets;
     expect(treasureNotes(file)).toEqual(['locations: "reed-stair": treasure 1: coins "heron" should be a whole number of 0 or more, not 1.5.']);
+  });
+});
+
+describe("a table row's treasure and a treasure entry's valueOf (F7, F8; G-231, G-232; #308)", () => {
+  /** An invented pack with its own coins and one encounter table whose first row holds the given treasure. */
+  const withRowTreasure = (treasure, table = {}) => ({
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { id: 'fen-rules', name: 'Fen rules', kind: 'setting' },
+    rulesSets: [{ id: 'fen-set', name: 'Fen set', currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }] }],
+    tables: [{ id: 'fen-meetings', name: 'Fen meetings', die: 'd6', rows: [{ min: 1, max: 6, result: 'A Bog lurker', treasure }], ...table }],
+  });
+  const rowNotes = (file) => additionNotes(file).filter((n) => /treasure/.test(n));
+
+  // Purpose: a row's treasure written in the hoard's shape (coins, worth, qty, valueOf each or lot, a magic item with its
+  // name and words) gives no note.
+  it("says nothing of a row's treasure written in the hoard's shape", () => {
+    const good = withRowTreasure([
+      { text: 'A curved green dagger', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.', noticed: 'Green and wet to the touch.' } },
+      { text: 'Eel-bone pins', qty: 4, value: { heron: 1 }, valueOf: 'each' },
+      { text: '9 herons', coins: { heron: 9 }, valueOf: 'lot' },
+    ]);
+    expect(rowNotes(good)).toEqual([]);
+  });
+
+  // Purpose: the hoard's checks run on a row's treasure as on a place's (coin notes first, as at a place): a coin the
+  // setting lacks, a qty, a magic item missing its words; and treasure that isn't a list is named.
+  it("checks a row's treasure as a place's", () => {
+    const notes = rowNotes(withRowTreasure([{ text: 'Pins', qty: 0 }, { text: 'Dagger', magicItem: { name: 'Fang' } }, { text: '3 hx.', coins: { hx: 3 } }]));
+    expect(notes).toEqual([
+      'tables: "fen-meetings", row 1: treasure 3: coins names "hx", which isn\'t one of this setting\'s coins (heron); store the amount under the coin it is read as and say how in coinsReadAs (pf-24a).',
+      'tables: "fen-meetings", row 1: treasure 1: qty should be a whole number of 1 or more, not 0 (it is read as 1).',
+      'tables: "fen-meetings", row 1: treasure 2: magicItem should be { name, text, noticed?, source? }: text is missing, so it makes no piece (p2p-29).',
+    ]);
+    expect(rowNotes(withRowTreasure('a dagger'))).toEqual(['tables: "fen-meetings", row 1: treasure should be a list of treasure entries ({ text, value?, coins?, qty?, valueOf?, magicItem? }, the hoard\'s shape).']);
+  });
+
+  // Purpose (R6 of spec A's review): valueOf other than "each" or "lot" is the importer's note, which pack:check prints
+  // with the rest of the import's notes, so the checker's own notes leave it out and it is said once.
+  it('leaves a valueOf note to the importer, wherever the treasure is', () => {
+    expect(rowNotes(withRowTreasure([{ text: 'Pins', value: { heron: 1 }, valueOf: 'per piece' }]))).toEqual([]);
+    const place = { format: 'tabletop-pack', formatVersion: 3, meta: { id: 'reed-stair', name: 'The Reed Stair' }, locations: [{ id: 'reed-stair', name: 'The Reed Stair', treasure: [{ text: 'Opals', value: { heron: 30 }, valueOf: 2 }] }] };
+    expect(additionNotes(place).filter((n) => /valueOf/.test(n))).toEqual([]);
+  });
+
+  // Purpose (#308 ruled A): on a table opened to players, a row's whole treasure, whatever its shape, would reach them;
+  // the importer leaves it out, and the checker says so before the import does, once per row.
+  it("notes a row's treasure on a table opened to players, whatever its shape", () => {
+    const open = withRowTreasure([{ text: 'A curved green dagger', itemId: 'fang', value: { heron: 12 }, magicItem: { name: 'Fang of the Reedwife', text: 'Forged by the Reedwife.' } }, { text: 'Pins', qty: 4 }], { gmOnly: false });
+    const note = 'tables: "fen-meetings", row 1: the table is open to players ("gmOnly": false), so the row\'s treasure is left out on import; take "gmOnly": false off to keep it (the table is then the GM\'s).';
+    expect(rowNotes(open)).toEqual([note]);
+    expect(rowNotes(withRowTreasure('A string of eel-bone pins', { gmOnly: false }))[0]).toBe(note);
   });
 });

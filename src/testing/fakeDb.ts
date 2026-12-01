@@ -477,6 +477,13 @@ export function createFakeDb(): FakeWorld {
         if (names.includes(key)) hidden[key] = value;
         else if (key !== 'gmOnly') visible[key] = value;
       }
+      // One labelled custom field (`"fields.<label>"`, G-70; …_g70_one_hidden_field.sql): players keep the rest of
+      // `fields`, and the hidden part holds the whole block, so the GM's merge gives every field back.
+      const labels = oneHiddenLabels(data, names);
+      if (labels.length > 0) {
+        hidden.fields = data.fields;
+        visible.fields = Object.fromEntries(Object.entries(data.fields as Row).filter(([label]) => !labels.includes(label)));
+      }
       // Players receive a rules set's magicItems.charges (2026-10-23); the rest of magicItems stays the GM's.
       const magic = data.magicItems as Row | undefined;
       if (entry.kind === 'rulesSet' && magic && typeof magic.charges === 'object') visible.magicItems = { charges: magic.charges };
@@ -2806,6 +2813,8 @@ export function createFakeDb(): FakeWorld {
     if (!Array.isArray(whole.gmOnly)) return whole;
     const out: Row = { ...whole };
     for (const key of [...whole.gmOnly, 'gmOnly']) if (typeof key === 'string') delete out[key];
+    const labels = oneHiddenLabels(whole);
+    if (labels.length > 0) out.fields = Object.fromEntries(Object.entries(whole.fields as Row).filter(([label]) => !labels.includes(label)));
     return out;
   };
   const priceWords = (value: unknown): string =>
@@ -4319,6 +4328,19 @@ export function createFakeDb(): FakeWorld {
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const leaves = end(whole.from) === here.pack_entry_id;
           if (!leaves && !(end(whole.to) === here.pack_entry_id && plainFalse(whole.oneWay))) continue;
+          // #311 (…_sf_311_ways_on_opens_after.sql; F5, ruled A): a route whose `opensAfter` names a place is sent only
+          // once any group of the campaign has stood there (visit and expedition not undone), as openRoutes decides.
+          const opensAfter = end(whole.opensAfter);
+          if (
+            opensAfter &&
+            !tables.group_places.some(
+              (v) =>
+                v.campaign_id === campaign && !v.undone &&
+                tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone) &&
+                tables.places.some((q) => q.id === v.place_id && q.pack_id === here.pack_id && q.pack_entry_id === opensAfter),
+            )
+          )
+            continue;
           const farEntry = leaves ? end(whole.to) : end(whole.from);
           const far = tables.places.find((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id === farEntry && !p.undone && shownToGroup(p.id));
           // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
@@ -5214,6 +5236,17 @@ export function createFakeDb(): FakeWorld {
 let createdOrder = 0;
 
 /**
+ * The labels an entry hides one by one (`"fields.<label>"` in gmOnly, G-70; private.one_hidden_labels): only labels its
+ * `fields` holds, and none when the whole block is hidden. `hiddenKeys` defaults to the gmOnly list.
+ */
+function oneHiddenLabels(data: Row, hiddenKeys?: string[]): string[] {
+  const gmOnly = Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).map(String) : [];
+  const fields = data.fields;
+  if ((hiddenKeys ?? gmOnly).includes('fields') || !fields || typeof fields !== 'object' || Array.isArray(fields)) return [];
+  return gmOnly.filter((g) => g.startsWith('fields.') && g.length > 7 && g.slice(7) in (fields as Row)).map((g) => g.slice(7));
+}
+
+/**
  * Like private.patch_open_to_me / private.patch_open_to_all (look-back review of #437, 2026-11-10): what a patch's
  * targets say about who reads it. Items: the fake database lets a member read every item of a pack their campaign
  * uses, so an item counts as readable when a pack attached in a campaign that attaches the patch's pack (one of
@@ -5242,7 +5275,11 @@ function patchTargetsIn(tables: FakeWorld['tables'], packId: unknown, counts: (c
           const byOption = (whole.byOption ?? {}) as Record<string, unknown>;
           return whole.category === match.category || Object.values(byOption).some((o) => (o as Row | null)?.category === match.category);
         })
-        .flatMap((e) => Object.keys(hiddenOf(e))),
+        // A block held whole only for its one hidden label counts as that label (G-70), not the whole block.
+        .flatMap((e) => {
+          const labels = oneHiddenLabels(hiddenOf(e));
+          return labels.length > 0 ? [...Object.keys(hiddenOf(e)).filter((k) => k !== 'fields'), ...labels.map((l) => `fields.${l}`)] : Object.keys(hiddenOf(e));
+        }),
   };
 }
 

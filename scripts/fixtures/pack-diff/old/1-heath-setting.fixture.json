@@ -1,0 +1,11 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "diff-heath-setting", "name": "Invented heath setting (#307)", "version": "0.1", "kind": "setting" },
+  "classes": [{ "id": "lantern-warden", "name": "Lantern Warden", "hitDie": "d6" }],
+  "items": [
+    { "id": "bog-lantern", "name": "Bog lantern", "category": "gear", "weightCoin": 10 },
+    { "id": "peat-spade", "name": "Peat spade", "category": "gear", "weightCoin": 40 },
+    { "id": "rush-light", "name": "Rush light", "category": "gear", "weightCoin": 1 }
+  ]
+}

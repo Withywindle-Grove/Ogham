@@ -212,6 +212,24 @@ describe('the ways on', () => {
     for (const word of ['icon', 'leather-boot']) expect(JSON.stringify(rows), word).not.toContain(word);
   });
 
+  // Purpose: as the database since #311's database half (…_sf_311_ways_on_opens_after.sql; ruled A): a route whose
+  // `opensAfter` names a place is not sent until any group of the campaign has stood there, on a visit not undone;
+  // a visit by another group opens it for this one.
+  it('sends a route that opens after a visit only once anyone has stood at that place', async () => {
+    const { world, player, campaign, open, visit } = adventure();
+    const entry = world.tables.library_entries.find((e) => e.id === open)!;
+    entry.data = { ...(entry.data as Record<string, unknown>), opensAfter: 'mt-islet' };
+    showJetty(world, campaign, 'visit-jetty', 1);
+    world.signInAs(player);
+    const sent = async () => (((await world.db.rpc('campaign_ways_on', { campaign })).data ?? []) as { route_id: string }[]).map((r) => r.route_id);
+    expect(await sent()).not.toContain(open);
+    visit('visit-islet-undone', 2, 'place-islet', '2026-11-12T10:05:00Z');
+    world.tables.group_places.find((v) => v.id === 'visit-islet-undone')!.undone = true;
+    expect(await sent()).not.toContain(open);
+    visit('visit-islet', 2, 'place-islet', '2026-11-12T10:06:00Z');
+    expect(await sent()).toContain(open);
+  });
+
   // Purpose: the far end is named once a piece of it has been shown to the reader's group, with the players' name;
   // what was shown stays known on a later visit (mc-28c); a group that wasn't shown it gets no name, and a group shown
   // nothing of where it stands gets no way.

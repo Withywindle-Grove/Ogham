@@ -1,0 +1,67 @@
+// An entry's provenance is the GM's (F14, sp-16; docs/specs/supplement-format.md, Seam 2; ticket #309). The pack
+// reader files `provenance` with the entry's hidden fields (src/modules/library/packFile.ts), so the database's split
+// as built keeps it from players: no migration of its own (A-3 A). TEST project only; invented content.
+// Not run by the cloud session that wrote it (no database there): CI's database job runs it.
+//   Purpose: as a player, an entry's provenance is not readable by any way of asking (the table, the campaign's
+//   library, the secrets table); as the GM, it is.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { importPack } from '../../src/modules/library/library.ts';
+import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
+
+let world: World;
+const registry = createAppRegistry();
+const asDb = (person: Person) => person.db as unknown as Db;
+const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
+async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I) {
+  return runCommand(registry, asDb(person), await userOf(person), command, input);
+}
+
+const WHO = 'Written up by a friend of the table';
+const packFile = JSON.stringify({
+  format: 'tabletop-pack',
+  formatVersion: 2,
+  meta: { name: 'Fen Supplement', version: '1' },
+  classes: [{ id: 'reed-stalker', name: 'Reed Stalker', blurb: 'Moves unseen in the reeds.', provenance: WHO }],
+});
+
+let packId = '';
+beforeAll(async () => {
+  world = await buildWorld();
+  const read = readPackJson(packFile);
+  if (!read.ok) throw new Error(read.message);
+  const made = await as(world.gm, importPack, { pack: read.pack });
+  if (!made.ok) throw new Error(made.message);
+  packId = made.value;
+  await as(world.gm, attachPack, { campaignId: world.campaignId, packId });
+}, 300_000);
+
+afterAll(async () => {
+  await world.admin.from('packs').delete().eq('owner_user_id', world.gm.id).is('campaign_id', null);
+  await tearDownWorld(world);
+}, 60_000);
+
+describe("who reads an entry's provenance", () => {
+  it('a player reads the class without its provenance, by the table and by the campaign library', async () => {
+    const [row] = must(await world.playerA.db.from('library_entries').select('data').eq('pack_id', packId).eq('pack_entry_id', 'reed-stalker'));
+    const data = row!.data as Record<string, unknown>;
+    expect(data.blurb).toBe('Moves unseen in the reeds.');
+    expect(data.provenance).toBeUndefined();
+    expect(data.gmOnly).toBeUndefined();
+    const library = must(await world.playerA.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })) as { pack_entry_id: string; data: Record<string, unknown> }[];
+    const fromLibrary = library.find((e) => e.pack_entry_id === 'reed-stalker');
+    expect(fromLibrary?.data.blurb).toBe('Moves unseen in the reeds.');
+    expect(JSON.stringify(library)).not.toContain(WHO);
+    expect(must(await world.playerA.db.from('library_entry_secrets').select('id').eq('pack_id', packId))).toEqual([]);
+  });
+
+  it('the GM reads the provenance, through the hidden part', async () => {
+    const [secret] = must(await world.gm.db.from('library_entry_secrets').select('data').eq('pack_id', packId));
+    expect((secret!.data as Record<string, unknown>).provenance).toBe(WHO);
+  });
+});

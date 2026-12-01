@@ -12,6 +12,9 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
+import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
+import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
+import { STORED_LISTS } from './storedLists.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -90,7 +93,10 @@ const RULES_SET_GM_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmRefere
 export interface PatchTargets {
   /** Whether the reader may read this item (private.item_readable: for sale, revealed, or in a kit). */
   itemReadable: (id: string) => boolean;
-  /** The hidden fields (gmOnly lists, a rules set's GM-only sections) of every entry the patch may match. */
+  /**
+   * The hidden fields (gmOnly lists, a rules set's GM-only sections) of every entry the patch may match; a labelled
+   * custom field is its dotted path ("fields.Where", G-70).
+   */
   hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => string[];
 }
 
@@ -128,9 +134,22 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   const ids = patchIds(match);
   if (matchKind === 'item' && ids.some((id) => !targets.itemReadable(id))) return false;
   const category = typeof match.category === 'string' ? match.category.trim() : '';
-  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids });
-  return !heads.some((head) => hidden.includes(head));
+  // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
+  // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
+  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids }).map(pathSteps);
+  return !patchPaths(patch.change).some((path) => hidden.some((key) => startsWithSteps(path, key) || startsWithSteps(key, path)));
 }
+
+/** A dotted path's steps, each trimmed, as the app reads a patch's path ("armour.ac" -> ["armour", "ac"]). */
+const pathSteps = (path: string): string[] => path.trim().split('.').map((step) => step.trim());
+
+/** The paths a patch changes, as steps (private.patch_paths in the database). */
+function patchPaths(change: unknown): string[][] {
+  return isRecordValue(change) ? Object.keys(change).map(pathSteps) : [];
+}
+
+/** Whether `path` starts with every step of `start`. */
+const startsWithSteps = (path: string[], start: string[]) => start.length <= path.length && start.every((step, i) => path[i] === step);
 
 const VERSION_2_PARTS: PackPart[] = ['options', 'races', 'spells', 'spellLists', 'treasureTypes', 'startingKits', 'hooks', 'traitLists'];
 /** A valid entry id: lowercase letters, digits and dashes (its own file, entryId.ts, shared with adventureHooks.ts). */
@@ -148,12 +167,16 @@ export interface PackMeta {
   name: string;
   version: string;
   kind: PackKind;
-  /** The version the content actually follows (2 if it uses any version-2 part). */
-  formatVersion: 1 | 2;
+  /** The version the content actually follows (2 if it uses any version-2 part; 3 when the file says 3, I5). */
+  formatVersion: 1 | 2 | 3;
   source: string;
   notes: string;
   /** What else the file says about itself (author, licence…): kept and shown with the pack, not used. */
   extra: Record<string, unknown>;
+  /** The pack id of the setting a supplement was written for (sp-9): words only, never blocks, never resolves. Kept in `extra` too, so it is stored. */
+  prefers?: string;
+  /** Who wrote the pack, as text (F14). Kept in `extra` too, so it is stored. */
+  credits?: string;
 }
 
 /** The meta keys the app reads; the rest are kept as they are. */
@@ -163,6 +186,10 @@ export interface ReadPack {
   meta: PackMeta;
   entries: PackEntry[];
   counts: Partial<Record<EntryKind, number>>;
+  /** The pack's parts (sp-8), when the file has a `parts` list; absent for a pack without one, which reads as before. */
+  parts?: SupplementPart[];
+  /** The pack's groups (sp-10, sp-11), when the file has a `groups` list; absent for a pack without one, which reads as before. */
+  groups?: SupplementGroup[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -174,6 +201,23 @@ export type ReadResult = { ok: true; pack: ReadPack } | { ok: false; message: st
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * A treasure list's `valueOf` other than "each" or "lot" (F8, G-232), named; it is read as the lot. The pack's own field
+ * only: every object has a `valueOf` method.
+ */
+function valueOfNotes(at: string, treasure: unknown[]): string[] {
+  return treasure.flatMap((entry, t) => {
+    const said = isObject(entry) ? Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value : undefined;
+    return said === undefined || said === 'each' || said === 'lot' ? [] : [`${at}treasure ${t + 1}: valueOf ${JSON.stringify(said)} isn't "each" or "lot", so its worth is read as the lot's.`];
+  });
+}
+
+/**
+ * What a table opened to players leaves out of each row (#308, ruled "A" 2026-11-30): the row's whole treasure. The
+ * checker's note (scripts/pack-additions.mjs, rowTreasureNotes) names the same field; change both together (cs-23).
+ */
+const OPEN_TABLE_HIDDEN = 'treasure';
 
 /** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
 function patchName(raw: Record<string, unknown>): string {
@@ -200,9 +244,15 @@ export function readPackJson(fileText: string): ReadResult {
   const warnings: string[] = [];
   const problems: string[] = [];
   const entries: PackEntry[] = [];
+  // A supplement's parts (sp-8): read on their own, not as entries.
+  const parts = file.parts === undefined ? undefined : readParts(file.parts);
+  if (parts) warnings.push(...parts.notes);
+  // Its groups and pick lists (sp-10, sp-11): read on their own, not as entries.
+  const groups = file.groups === undefined ? undefined : readGroups(file.groups);
+  if (groups) warnings.push(...groups.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
     if (!(key in PACK_PARTS)) {
       warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
       continue;
@@ -243,22 +293,75 @@ export function readPackJson(fileText: string): ReadResult {
       if (kind === 'table' && raw.gmOnly === false && isRumoursTable(raw)) {
         return problems.push(`${key}: "${name}" is a table of rumours marked "gmOnly": false, which would show players whether each rumour is true; skipped. Take "gmOnly": false off: a table of rumours is the GM's, and a rumour reaches players when the GM gives it.`);
       }
-      // The database hides only the entry's own (top-level) fields; anything else in gmOnly hides nothing. One
-      // exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
+      // The database hides the entry's own (top-level) fields, and one labelled custom field (`"fields.<label>"`, G-70,
+      // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
+      // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
       if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
       } else if (Array.isArray(raw.gmOnly)) {
+        const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
         for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {
-          // One labelled field (`"fields.<label>"`, G-70) is ruled and not built yet (l5b-7): only a masked item keeps
-          // labelled fields back today (K22), so the warning says to hide the whole block.
-          if (/^fields\.\S/.test(field)) warnings.push(`${key}: "${name}" hides "${field}". Hiding one field isn't built yet: on a plain item nothing is hidden. Hide the whole block: "fields".`);
-          else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
+          if (field.startsWith('fields.') && field.length > 7) {
+            const label = field.slice(7);
+            if (labels.includes(label)) continue;
+            const like = labels.length > 0 ? `, like "fields.${labels[0]}"` : '';
+            warnings.push(`${key}: "${name}" hides "${field}", but it has no field labelled "${label}", so nothing is hidden. Name one of its own fields' labels${like}.`);
+          } else warnings.push(`${key}: "${name}" hides "${field}", which isn't one of its own fields, so nothing is hidden. Name a field of the entry itself, like "fields".`);
         }
       }
+      // Who wrote a line is the GM's (F14, sp-16): `provenance` joins the entry's hidden fields, which the database's split
+      // keeps from players (hard rule 5). A gmOnly that isn't a list hides nothing, so it becomes the list that hides it;
+      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out.
+      let data = raw;
+      if (raw.provenance !== undefined) {
+        if (raw.gmOnly === false) {
+          data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
+          warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
+        } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
+        else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
+      }
+      // A patch that sets `provenance` through its `change` (review R1 of spec A): the patched entry's provenance would
+      // reach players whenever the target keeps none hidden of its own, so the path is left out, as an open table's is.
+      if (kind === 'patch' && isObject(raw.change)) {
+        const change = raw.change;
+        const provenancePaths = Object.keys(change).filter((path) => pathSteps(path)[0] === 'provenance');
+        if (provenancePaths.length > 0) {
+          data = { ...data, change: Object.fromEntries(Object.entries(change).filter(([path]) => !provenancePaths.includes(path))) };
+          warnings.push(`${key}: "${name}" sets provenance through its change, which could reach players with the patched entry; it was left out. Give the entry its own provenance in its own pack, or put it in the pack's notes or meta.credits.`);
+        }
+      }
+      // Treasure (F7, F8; #308): a table row's `treasure` is the hoard's shape, kept as written; a table is the GM's, so the
+      // database keeps it whole from players. One opened to players ("gmOnly": false) is read whole by them, and the split
+      // takes an entry's own fields only, so each row's whole treasure, whatever its shape, is left out (hard rule 5; #308
+      // ruled "A", 2026-11-30): the GM keeps it by taking "gmOnly": false off. `valueOf` other than "each" or "lot" is
+      // named; it reads as the lot.
+      if (kind === 'table' && Array.isArray(raw.rows)) {
+        const open = raw.gmOnly === false;
+        const rows = raw.rows.map((row, r) => {
+          if (!isObject(row) || row.treasure === undefined) return row;
+          if (Array.isArray(row.treasure)) warnings.push(...valueOfNotes(`${key}: "${name}", row ${r + 1}, `, row.treasure));
+          if (!open) return row;
+          warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so row ${r + 1}'s treasure would reach them; it was left out. Take "gmOnly": false off to keep it: the table is then the GM's.`);
+          return Object.fromEntries(Object.entries(row).filter(([field]) => field !== OPEN_TABLE_HIDDEN));
+        });
+        if (open) data = { ...data, rows };
+      }
+      if (kind === 'location' && Array.isArray(raw.treasure)) warnings.push(...valueOfNotes(`${key}: "${name}", `, raw.treasure));
       // An item's one-unit and plural names (ruled 2026-10-26) are words the app shows: text only.
       if (kind === 'item') {
         for (const field of ['unitName', 'pluralName'].filter((f) => raw[f] !== undefined && (typeof raw[f] !== 'string' || !String(raw[f]).trim()))) {
           warnings.push(`${key}: "${name}" has a ${field} that isn't words, so the app says "${name} ×N" instead.`);
+        }
+      }
+      // A class skill's own die (F11): `skills.dice` keyed like `names`, each a plain die or "%"; anything else is read as
+      // the class's die, and the note says so.
+      if (kind === 'class' && isObject(raw.skills) && raw.skills.dice !== undefined) {
+        const dice = raw.skills.dice;
+        if (!isObject(dice)) warnings.push(`${key}: "${name}" has skills.dice that isn't a map of skill to die, so every skill uses the class's die. Write it like { "slip": "d6" }.`);
+        else {
+          for (const [code, die] of Object.entries(dice).filter(([, die]) => !(typeof die === 'string' && /^(d\d+$|d?%)/i.test(die.trim())))) {
+            warnings.push(`${key}: "${name}" gives skill "${code}" the die ${JSON.stringify(die)}, which isn't one die (like "d6") or "%", so it uses the class's die.`);
+          }
         }
       }
       // A trait list with nothing to pick from (07 traitLists) imports, and the preview says so.
@@ -277,11 +380,15 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
       // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
-      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...raw, order: index } : raw });
+      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...data, order: index } : data });
     });
   }
 
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
+  // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
+  for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
+    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`);
+  }
 
   // Hooks are checked against the spec at import (docs/07): the pack still imports, and the preview says what's off.
   const context = hookContext(entries);
@@ -332,9 +439,19 @@ export function readPackJson(fileText: string): ReadResult {
     else if (hasRaces && !raceIds.has(named)) warnings.push(`${where}: defaultRace names "${named}", which isn't one of this pack's races. Another attached pack must supply it.`);
   }
 
+  // Parts and the setting a supplement was written for (sp-8, sp-9): what the checker notes, the preview too.
+  const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
+  const prefers = text(meta.prefers);
+  const named = entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data }));
+  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers }));
+  // What names a group (sp-10, sp-11): a pick-one holding other than one option, a pick-many member of another kind.
+  warnings.push(...groupNotes(groups?.groups, named));
+
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
-  const declared = file.formatVersion === 2 ? 2 : 1;
-  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2) {
+  // Versions 1, 2 and 3 are known (I5, #311): version 3 keeps everything in 1 and 2, and its adventure parts are read
+  // by the readers already built for them.
+  const declared = file.formatVersion === 3 ? 3 : file.formatVersion === 2 ? 2 : 1;
+  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2 && file.formatVersion !== 3) {
     warnings.push(
       `The file says format version ${JSON.stringify(file.formatVersion)}, which ${BRAND.appName} doesn't know; it was read as version ${usedVersion2.length > 0 ? 2 : 1}. Check the entries before saving.`,
     );
@@ -356,11 +473,15 @@ export function readPackJson(fileText: string): ReadResult {
         name,
         version: text(meta.version),
         kind,
-        formatVersion: declared === 2 || usedVersion2.length > 0 ? 2 : 1,
+        formatVersion: declared === 3 ? 3 : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
         source: text(meta.source),
         notes: text(meta.notes),
-        extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key))),
+        extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key) && !STORED_LISTS.includes(key))),
+        ...(prefers ? { prefers } : {}),
+        ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
       },
+      ...(parts ? { parts: parts.parts } : {}),
+      ...(groups ? { groups: groups.groups } : {}),
       entries,
       counts,
       warnings,

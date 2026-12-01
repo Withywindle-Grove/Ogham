@@ -8,7 +8,7 @@ import type { Barrier, Route } from '../library/routes.ts';
 import { timeUnits } from './clock.ts';
 import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { areaSections, destinationsOf, PLAYERS_READ_WORDS, wayMoveOf } from './moveOnRows.ts';
-import { loadMoveOn, moveBlocked, moveTime, shownOf, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
+import { loadMoveOn, moveBlocked, openRoutes, moveTime, shownOf, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
 
 const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
 const plain = (r: Route) => ({ route: r, barrier: null as Barrier | null });
@@ -140,6 +140,34 @@ describe('a split party', () => {
   });
 });
 
+/**
+ * The database as a real one answers: a read with no range returns at most `max` rows (Supabase's max_rows), so a
+ * reader that doesn't page loses the rest. A range asks for its own page and is answered whole.
+ */
+function capped(db: Db, max = 1000): Db {
+  type Query = Record<string | symbol, unknown> & PromiseLike<{ data: unknown; error: unknown }>;
+  const wrap = (query: Query): Query => {
+    let ranged = false;
+    const proxy: Query = new Proxy(query, {
+      get(target, prop) {
+        if (prop === 'then') {
+          return (done: (value: unknown) => unknown, fail?: (reason: unknown) => unknown) =>
+            target.then((r) => done(ranged || !Array.isArray(r.data) ? r : { ...r, data: r.data.slice(0, max) }), fail);
+        }
+        const value = target[prop];
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => {
+          if (prop === 'range') ranged = true;
+          const out: unknown = (value as (...a: unknown[]) => unknown).apply(target, args);
+          return out === target ? proxy : out;
+        };
+      },
+    });
+    return proxy;
+  };
+  return new Proxy(db, { get: (target, prop) => (prop === 'from' ? (table: string) => wrap(target.from(table as never) as unknown as Query) : Reflect.get(target, prop)) });
+}
+
 /** A campaign at the Jetty of an invented adventure pack, its links, and a GM (Priya) and a player (Sam). */
 async function mere({ jettyShown = true }: { jettyShown?: boolean } = {}) {
   const world = createFakeDb();
@@ -210,6 +238,37 @@ describe('the GM’s read', () => {
     // Not made yet: the move makes it from the pack first.
     expect(read.farEnds.get('cave')!.placeId).toBeNull();
     expect(read.farEnds.get('islet')!.placeId).toBe('place-islet');
+  });
+
+  // Purpose (F5, G-229; #311): a route that opens after a visit is not offered until a group of the campaign has been
+  // at that place (a visit not undone), and is offered after.
+  it('offers a route that opens after a visit only once that place has been visited', async () => {
+    const t = await mere();
+    t.world.tables.library_entries.push({ id: 'entry-route-jetty-loft', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-loft', name: 'jetty-loft', data: { id: 'jetty-loft', from: 'jetty', to: 'loft', opensAfter: 'cave', travel: { value: 1, unit: 'turn' } } });
+    t.world.tables.library_entries.push({ id: 'entry-location-loft', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'loft', name: 'The Net Loft', data: { id: 'loft', name: 'The Net Loft', key: '6' } });
+    const farEnds = async () => [...((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead).ways.map((w) => w.farEnd)];
+    expect(await farEnds()).not.toContain('loft');
+    // A visit to the cave that was undone does not count.
+    const placeRow = { ...t.world.tables.places.find((p) => p.id === 'place-islet')!, id: 'place-cave', pack_entry_id: 'cave', name: 'The Sea Cave' };
+    t.world.tables.places.push(placeRow);
+    t.world.tables.group_places.push({ id: 'visit-cave-undone', campaign_id: t.campaign, expedition_id: t.expedition, group_number: 1, place_id: 'place-cave', shown: true, created_at: '2026-11-13T00:00:00Z', undone: true, moved_on: true });
+    expect(await farEnds()).not.toContain('loft');
+    t.world.tables.group_places.push({ id: 'visit-cave', campaign_id: t.campaign, expedition_id: t.expedition, group_number: 1, place_id: 'place-cave', shown: true, created_at: '2026-11-13T00:00:00Z', undone: false, moved_on: true });
+    expect(await farEnds()).toContain('loft');
+  });
+
+  // Purpose (R3 of spec A's review): a campaign with more visits than one read returns (the database's 1000 rows) still
+  // opens a route whose place was visited last: the read starts from the places routes wait for, not every visit.
+  it('opens a route after a visit even past the 1000-row cap of one read', async () => {
+    const t = await mere();
+    const cavePlace = { ...t.world.tables.places.find((p) => p.id === 'place-islet')!, id: 'place-cave', pack_entry_id: 'cave', name: 'The Sea Cave' };
+    t.world.tables.places.push(cavePlace);
+    for (let i = 0; i < 1001; i += 1) t.visit(`visit-a-${String(i).padStart(4, '0')}`, 'place-islet', 1, true);
+    t.visit('visit-z-cave', 'place-cave', 1, true);
+    const route: Route = { id: 'jetty-loft', from: 'jetty', to: 'loft', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }], opensAfter: 'cave' };
+    const closed: Route = { ...route, id: 'jetty-attic', opensAfter: 'tower' };
+    const open = await openRoutes(capped(t.world.db as unknown as Db), t.campaign, 'pack-mere', [{ route }, { route: closed }]);
+    expect(open?.map((r) => r.route.id)).toEqual(['jetty-loft']);
   });
 
   // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in

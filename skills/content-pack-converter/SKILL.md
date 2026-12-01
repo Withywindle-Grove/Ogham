@@ -67,8 +67,10 @@ packs/<source-slug>/
    - Mechanics only: `_encounterChecks`: `[ { "locationId", "encounterCheck" } ]`, merged into those locations.
 4. **Merge.** Join the pieces into `<source-slug>-<version>.pack.json`: concatenate each kind, put each `_encounterChecks` entry on its location, set the image manifest as `images`, and drop the `_` keys (keep their contents for the Reviewer's doubts and your open list). The same id from two pieces is a conflict: keep the plan owner's version and note the other. Put the pieces' doubts in `meta.notes`.
 5. **Check.**
-   - **Adventures (until M8b's importer exists):** `py skills/content-pack-converter/scripts/check_adventure.py packs/<source-slug>/<source-slug>-<version>.pack.json --id-plan packs/<source-slug>/id-plan.json --other-pack <the required setting pack file>`. It checks the v3 JSON schema (`schema/adventure-pack-v3.schema.json`), the code prefix, links, cross-pack references, images, page references and possible leaks. Then also run `npm run pack:check -- packs/<source-slug>/<source-slug>-<version>.pack.json` for the version 1 and 2 kinds (stat blocks, items, tables, treasure types, hooks, options). Until M8b it warns that it doesn't know version 3 and leaves out the new kinds (locations, routes and so on): that's expected; everything else it says counts.
+   - **Adventures (until M8b's importer exists):** `py skills/content-pack-converter/scripts/check_adventure.py packs/<source-slug>/<source-slug>-<version>.pack.json --id-plan packs/<source-slug>/id-plan.json --other-pack <the required setting pack file>`. It checks the v3 JSON schema (`schema/adventure-pack-v3.schema.json`), the code prefix, links, cross-pack references, images, page references and possible leaks. Then also run `npm run pack:check -- packs/<source-slug>/<source-slug>-<version>.pack.json` for the version 1 and 2 kinds (stat blocks, items, tables, treasure types, hooks, options). It reads format 3 as format 3 (07, Versions) and the adventure kinds the app reads (locations, routes, people, shops, hooks, maps); a part the app doesn't read yet is named as left out (07 says which, in each section's "What the app does with it" line): that's expected; everything else it says counts.
    - **Setting and homebrew:** `npm run pack:check -- packs/<source-slug>/<source-slug>-<version>.pack.json`. It prints the counts the app's import preview will show, anything left out and why, and entries the in-app editor would ask to fix. Fix and re-check until nothing is left out; explain anything the editor still asks about.
+   - **A stack** (an overlay or supplement on its setting): also `npm run pack:check -- --stack <setting> <overlay> …`, lowest first (`docs/testing.md`, the checks table).
+   - **Before you trust an empty result** (no match, no reader, nothing left out): the PC's search and shell traps in PLAYBOOK §12.
    - Save the output in `check.txt`. Send each problem back to the specialist who owns the entry (step 7), not fix it yourself, unless it's a merge slip.
 6. **Off-spec list.** Walk each kind's fields and their shapes against 07 (the adventure checker lists v3 ones as `offSpec`). Record every field or shape 07 doesn't define in `meta.proposedExtensions` (as `"items[].properties"`-style paths) and say plainly: "These aren't in the spec yet: rule on them, or I'll remove them." Don't drop them silently, and don't keep them silently. **Never invent a new shape when one in the spec fits.**
 7. **Review.** Start the Reviewer as a **new, fresh agent** (not a fork, no summary of the work so far). Give it only: the merged pack, the source PDF, 07, the ID plan (for its counts section, 07 §19.4), the image folder and the scripts. Nothing else: no outline, pieces, notes or your opinions. It writes `coverage-report.md`.
@@ -90,8 +92,27 @@ The specialists follow these; check them when you merge.
 - Empty is left out rather than written as `null` or `""`.
 - Setting and homebrew packs: rules in the book's exact wording where it carries the rule (ruled 2026-11-03: private packs may keep the books' wording); the copy check is information only. Which fields are book text and which are the pack's own, and how to extract and check them: PLAYBOOK §11. Adventures follow 07's "Adventure packs: content rules" (own words, as long as needed; exact quotes only where the wording is the clue).
 - Anything ambiguous goes in `meta.notes` rather than a guess.
+- Before shaping a field, read its 07 section's **"What the app does with it"** line: it says whether the app reads the field today, keeps it unread, or leaves it out at import.
 
 The full list is in `skills/pack-mechanics/SKILL.md`.
+
+## New fields from the supplement format (loop 7, spec `docs/specs/supplement-format.md`)
+
+Each is defined, with what the app does with it, in the 07 section named; read it there.
+
+| Ticket | Fields | 07 section |
+|---|---|---|
+| #303 | `parts` and an entry's `part`; `meta.prefers`; `meta.credits` | Format additions from the zine-compendium survey, "Supplements: parts, groups and pick lists"; JSON format (version 1), beside `meta.replaces` |
+| #304 | `groups` and a `group`; pick one, pick many; an adventure's own rules | The same "Supplements" block, "Groups and pick lists" |
+| #305 | An entry's `replaces`; a patch that adds a section | JSON format (version 1), "Entry `replaces`"; JSON format version 2, "Patches in detail" |
+| #306 | No field: `pack:check -- --stack` | `docs/testing.md`, the checks table |
+| #308 | `treasure` on a table row; `valueOf`; a held thing's `magicItem` | tables (version 1); Adventure packs §5, `holds` |
+| #309 | `skills.dice` (a skill's own die); `provenance` | classes (version 2), `skills`; Who sees what |
+| #310 | `gmOnly: ["fields.<label>"]`, one hidden field of an item (G-70) | items (version 1), `gmOnly` |
+| #311 | `formatVersion: 3`; a route's `opensAfter`; a `fly` way and a way's `requires` | Versions; Adventure packs §3 |
+| #312 | A map's `keys` | Adventure packs §9 |
+
+#307 (`pack:diff`) adds a script, not a field: `npm run pack:diff -- old/<name>.pack.json new/<name>.pack.json` lists the entries a new build adds, removes, renames (through `replaces`) and changes; `-- --stack <old folder> <new folder>` does it pack by pack (`docs/testing.md`, the checks table).
 
 ## Guardrails
 

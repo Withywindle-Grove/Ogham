@@ -165,6 +165,14 @@ describe('every worked-out figure has its breakdown (ct3-9, 2026-11-03)', () => 
     expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: rules, label: () => 'Creep' })).toEqual(['Succeeds on a 4+, roll 1d6']);
   });
 
+  it("a class skill on its own die in a percentage class is explained on that die, not the class's (F11)", () => {
+    // Purpose: a skill the class's `skills.dice` puts on a d6 reads as its target on that d6 (tfs-1); its percentage siblings keep d100.
+    const klass = { id: 'reed-stalker', skills: { die: '%', dice: { creep: 'd6' }, names: { creep: 'Creep', climb: 'Climb' } } };
+    const own = { ...input, race: {}, filled: { 'skills.creep': 2, 'skills.climb': 35 }, klass };
+    expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: [], label: () => 'Creep' })).toEqual(['Succeeds on a 5+, roll 1d6']);
+    expect(explainFigure('skills.climb', own, { ...ctx, rulesSets: [], label: () => 'Climb' })).toEqual(['Succeeds on 35 or less on d100, 35 in 100']);
+  });
+
   it('no figure is left without a line: an unknown fill says the rules give it', () => {
     // Purpose: whatever the pack fills, its tap never opens an empty pop-up.
     expect(explainFigure('title', input, ctx)).toEqual(['Title Lamplighter for a Lantern Warden at level 1.']);

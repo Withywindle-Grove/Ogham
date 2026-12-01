@@ -306,6 +306,17 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
     ]);
   });
 
+  // Purpose (F1's rest, #308): a held line may carry the treasure row's hidden part, a magic item with its name and
+  // words; one written so is silent, one missing its name or words is warned on (it keeps no truth).
+  it('checks a held thing’s magic item as a treasure row’s', () => {
+    const truth = { name: 'Keys of the Drowned Door', text: 'Made by the lock-witch of the quay.', noticed: 'Cold, and they drip.' };
+    expect(ruledFieldFindings(file([sedge([{ itemId: 'iron-key', qty: 2, magicItem: truth }])]))).toEqual([]);
+    expect(ruledFieldFindings(file([sedge([{ itemId: 'iron-key', magicItem: { name: 'Keys of the Drowned Door' } }, { itemId: 'wardens-lantern', magicItem: 'cursed' }])])).map((f) => [f.level, f.text])).toEqual([
+      ['warning', 'npcs: "mother-sedge": holds line 1: magicItem should be { name, text, noticed?, source? }: text is missing, so the held thing keeps no truth.'],
+      ['warning', 'npcs: "mother-sedge": holds line 2: magicItem should be { name, text, noticed?, source? }: name and text are missing, so the held thing keeps no truth.'],
+    ]);
+  });
+
   // Purpose: an item held by two people is warned on (dg-15: a held thing has one home), by its bare id.
   it('warns on an item held by two people', () => {
     const two = file([sedge([{ itemId: 'iron-key' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemRef: 'saltwick:iron-key' }] }], {

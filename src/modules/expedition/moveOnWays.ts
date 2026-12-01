@@ -7,8 +7,9 @@
 // src/app/MoveOn.tsx.
 
 import type { Db } from '../../core/supabase.ts';
+import { allRows } from '../library/allRows.ts';
 import { withHiddenFields } from '../library/library.ts';
-import { readBarrier, readRoute, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
+import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
@@ -38,6 +39,37 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
     if (route.to === here && !route.oneWay) return [{ route, farEnd: route.from, barrier }];
     return [];
   });
+}
+
+/**
+ * The routes of a pack that are open in this campaign (F5, G-229): a route with `opensAfter` only once a group of the
+ * campaign has been at that place, on a visit not undone, in an expedition not undone. Reads nothing more when no route
+ * waits for a visit. Null when it can't be read. The GM's readers use it (Move on, the way out); the players' own read,
+ * `campaign_ways_on`, gates by the same rule (20261201100000_sf_311_ways_on_opens_after.sql).
+ */
+export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[]): Promise<T[] | null> {
+  // Turned round (review R3 of spec A): from the few places routes wait for, to their visits, never every visit of the
+  // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
+  const waitedFor = [...new Set(routes.map(({ route }) => route.opensAfter ?? '').filter(Boolean))];
+  if (waitedFor.length === 0) return [...routes];
+  const places = await allRows((from, to) =>
+    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', waitedFor).order('id').range(from, to),
+  );
+  if (!places) return null;
+  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? String(p.pack_entry_id) : '']));
+  const visits =
+    entryOf.size === 0
+      ? []
+      : await allRows((from, to) =>
+          db.from('group_places').select('id, place_id, expedition_id').eq('campaign_id', campaignId).eq('undone', false).in('place_id', [...entryOf.keys()]).order('id').range(from, to),
+        );
+  if (!visits) return null;
+  const expeditionIds = [...new Set(visits.map((v) => String(v.expedition_id)))];
+  const live = expeditionIds.length === 0 ? [] : await allRows((from, to) => db.from('expeditions').select('id').in('id', expeditionIds).eq('undone', false).order('id').range(from, to));
+  if (!live) return null;
+  const liveIds = new Set(live.map((e) => String(e.id)));
+  const visited = new Set(visits.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
+  return routes.filter(({ route }) => routeOpen(route, visited));
 }
 
 /**
@@ -227,10 +259,16 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     (routeRows.data ?? []).map((r) => ({ id: String(r.id), entryId: String(r.pack_entry_id), data: (r.data ?? {}) as Record<string, unknown> })),
   );
   if (!whole) return null;
-  const routes = whole.flatMap((r) => {
-    const route = readRoute(r.entryId, r.data);
-    return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
-  });
+  const routes = await openRoutes(
+    db,
+    campaignId,
+    packId,
+    whole.flatMap((r) => {
+      const route = readRoute(r.entryId, r.data);
+      return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
+    }),
+  );
+  if (!routes) return null;
   const ways = waysFrom(routes, hereEntry);
   const farIds = [...new Set(ways.map((w) => w.farEnd))];
 
