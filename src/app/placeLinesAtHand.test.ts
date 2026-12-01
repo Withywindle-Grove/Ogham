@@ -7,9 +7,11 @@
 //      piece names stand in the fold, so no row is lost (DT1: Old Harl, whom no piece names).
 //   4. A character who uses the Ferryman's block gets the short row; one with a block of their own keeps their own line.
 //   5. Each row has a name, never a machine id; a thing the packs lack on a pack-made place says so.
+//   6. A link in a fact (pw-5) opens the book entry it names, from the pack it names; one not there, or of a kind the
+//      pop-up can't show, opens nothing; for one read each entry is built once.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
+import { cardLinesAtHand, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -150,5 +152,45 @@ describe('5. the edges', () => {
   it('gives an empty fold when nothing is named', () => {
     const atHand = cardLinesAtHand([piece('description', 'Mud.')], { ...wreck, entryId: 'nowhere', data: {} }, read);
     expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] }, onPieces: false });
+  });
+});
+
+describe('6. the entry a link names (pw-5, the Link in text)', () => {
+  const mark = (kind: string, id: string, packId = '') => ({ kind, packId, id, label: id });
+
+  // Purpose: a link with no pack names an entry of the text's own pack: a creature, a character (with the block they
+  // use) and a thing each give the detail the pop-up shows.
+  it("reads a creature, a character and a thing from the text's own pack", () => {
+    expect(linkDetail(mark('statBlock', 'reed-eel'), PACK, read)?.name).toBe('Eel');
+    const old = linkDetail(mark('npc', 'reed-old-harl'), PACK, read);
+    expect([old?.name, old?.kind, old?.uses?.name]).toEqual(['Old Harl', 'a ferryman', 'Ferryman']);
+    expect(linkDetail(mark('item', 'reed-lamp-oil'), PACK, read)?.rule).toBe('One flask fills a lantern once.');
+  });
+
+  // Purpose: a link that names its pack is read there, and only there.
+  it('reads a link that names its pack from that pack', () => {
+    const other = { packId: 'pack-fen', kind: 'statBlock', packEntryId: 'fen-bog-lurker', name: 'Bog lurker', data: { id: 'fen-bog-lurker', name: 'Bog lurker' } };
+    const both: AtHandRead = { packs: [...read.packs, { packId: 'pack-fen' }], entries: [...read.entries, other] };
+    expect(linkDetail(mark('statBlock', 'fen-bog-lurker', 'pack-fen'), PACK, both)?.name).toBe('Bog lurker');
+    expect(linkDetail(mark('statBlock', 'fen-bog-lurker'), PACK, both)).toBeNull();
+  });
+
+  // Purpose (07, Links): an unresolved link, a kind the pop-up can't show, or a text with no pack opens nothing.
+  it('gives nothing for a link it cannot open', () => {
+    expect(linkDetail(mark('statBlock', 'reed-no-such-beast'), PACK, read)).toBeNull();
+    expect(linkDetail(mark('place', 'the-wreck'), PACK, read)).toBeNull();
+    expect(linkDetail(mark('table', 'reed-rumours'), PACK, read)).toBeNull();
+    expect(linkDetail(mark('statBlock', 'reed-eel'), null, read)).toBeNull();
+  });
+
+  // Purpose (review R2): for one read, each link's entry is built once and kept, so a re-render, a link's check and
+  // its tap find the same entry without reading the campaign's entries again; the same name in another pack is its own.
+  it('builds each entry once per read', () => {
+    const details = linkDetailsOf(read);
+    const first = details(mark('statBlock', 'reed-eel'), PACK);
+    expect(first?.name).toBe('Eel');
+    expect(details(mark('statBlock', 'reed-eel'), PACK)).toBe(first);
+    expect(details(mark('statBlock', 'reed-eel'), null)).toBeNull();
+    expect(details(mark('statBlock', 'reed-no-such-beast'), PACK)).toBeNull();
   });
 });

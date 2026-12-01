@@ -1,5 +1,5 @@
 ---
-status: ruled at sitting B, Francis 2026-11-30 ("yes"): the spec and tickets #295, #296 (blocked by #295), #297 (sub-issues of #293). The two test seams approved by Francis, 2026-11-30 ("match")
+status: built and merged 2026-12-01 (#333; sitting C, Francis, 2026-12-01). Ruled at sitting B, Francis 2026-11-30 ("yes"): the spec and tickets #295, #296 (blocked by #295), #297 (sub-issues of #293). The two test seams approved by Francis, 2026-11-30 ("match")
 loop: 6
 rulings: docs/design/rulings/loop6-popups-wide-2026-11-30.md (pw-1 to pw-8); docs/design/rulings/dec-player-popups-centred-2026-11-20.md (fb7-1 to fb7-6, the rule as built on the Player tab; fb7-7, the sweep row this loop closes); docs/design/rulings/loop5b-wide-book-popup-2026-11-30.md (wbp-1 to wbp-3, book entries, built)
 intents: docs/intents/2026-11-30-popups-wide-enough-to-read.md (accepted)
@@ -27,6 +27,11 @@ Loop 6 of the build loop. Francis typed `/to-spec` for it on 30 November, after 
 **One rule for every pop-up, off the phone** (pw-1 to pw-4). On a tablet, either way up, and on a desktop, every pop-up that is a card opens in the middle of the screen and fits its content: 440 px at least, 720 px at most, never wider than the screen less its margins. Short choices and small forms stay near 440 by themselves; reading text widens to 720, which is the app's reading width. Wide, Full screen, Side, Table, Picture, the drawer and Hit points keep their own forms. On a phone (under 700 px), nothing changes: the sheet comes up from the bottom.
 
 **The two edit boxes are Wide** (pw-1): the hook's edit box and What players will see open at 720 px.
+
+**As built, on a phone** (sitting C, 2026-12-01; 55-9):
+- A rule's ⓘ and the calls sheet come up from the foot: `SheetScope.Provider value` at `src/app/RulesForCampaign.tsx:476` and `src/app/CallsToAdventure.tsx:184`. #296 had left them centred cards; that departure is withdrawn.
+- The hook's edit box stays the whole screen (Wide's own phone form): `SheetScope.Provider value={false}`, `src/app/CallsToAdventure.tsx:609`. Ruled by Francis, "A": it is for typing several lines. This replaces story 16's "nothing changes" for this one box.
+- What players will see stays the sheet from the foot.
 
 **A name in a fact is a link** (pw-5). A name the pack marks as a link is underlined in the accent colour. Its tap area is 44 px tall, grown by an invisible box above and below the words, so the line keeps its height; it is at least 44 px wide. A tap opens the entry it names. Two names in one fact are two links.
 
@@ -64,7 +69,7 @@ Loop 6 of the build loop. Francis typed `/to-spec` for it on 30 November, after 
 **The pop-up part (`Dialog`).**
 - The centred-and-fitted placement becomes the part's default for a card on a tablet and a desktop (from 700 px), on every screen. The part no longer reads a scope to decide it.
 - The beside-the-button placement (the anchored sheet) is retired from 700 px. Under 700 px the sheet from the bottom is unchanged.
-- The two scopes that switch placement today (the centred scope and the sheet scope's placement role) stop deciding placement. Whether they are removed or kept as no-ops is the builder's call; any other job a scope does (the sheet scope's "keeps its own form" rule for a pop-up opened inside a sheet, the book scope's "Got it") is kept, and its tests stay green.
+- The two scopes that switch placement today (the centred scope and the sheet scope's placement role) stop deciding placement. **As built:** `CentredPopUpScope` and its providers in ten screen files are removed (review fixes); `SheetScope` stays for the phone's sheet; any other job a scope does (the sheet scope's "keeps its own form" rule for a pop-up opened inside a sheet, the book scope's "Got it") is kept, and its tests stay green.
 - Wide is no longer excluded from centring: a Wide pop-up opens centred at 720 (it never fitted, and still does not). Full, Side, Table, Picture, the drawer, the preview and Hit points keep their own forms.
 - The widths stay the two tokens of fb7-3 (`--popup-width-min` 440, `--popup-width-max` 720). No new token (pw-4).
 
@@ -131,7 +136,7 @@ Every part, field and word the spec names exists; none is a ⚑ for sitting B.
 
 | Part | Where it lives |
 |---|---|
-| The pop-up part (`Dialog`) and its three scopes (`SheetScope`, `CentredPopUpScope`, `BookPopUpScope`) | `src/ui/Dialog.tsx` |
+| The pop-up part (`Dialog`) and its scopes (`SheetScope`, `BookPopUpScope`; `CentredPopUpScope` removed) | `src/ui/Dialog.tsx` |
 | The two widths `--popup-width-min`, `--popup-width-max` | `src/ui/tokens.css` |
 | The book entry pop-up a link opens (`BookDetailPopUp`) | `src/app/BookDetail.tsx` |
 | The pack's link marks, cut into plain runs and links (`linkParts`) | `src/modules/library/linkMarks.ts` |
@@ -140,4 +145,4 @@ Every part, field and word the spec names exists; none is a ⚑ for sitting B.
 | What players will see | `src/app/PlaceCard.tsx` |
 | Layout checks named in Testing Decisions | `tests/layout/` (player-popups-centred, wide-book-popups, stashTake, stashCoin, sheetSteady, townPlaceSheet, playersTown, sf16-edit-piece) |
 
-Tickets: #295 (the part's default), #296 (every screen's checks; the edit boxes Wide; blocked by #295), #297 (Link in text).
+Tickets (merged into `popups-wide`, then #333 to `main`, 2026-12-01): #295 (the part's default), #296 (every screen's checks; the edit boxes Wide; blocked by #295), #297 (Link in text).

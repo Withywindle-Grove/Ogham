@@ -3,7 +3,8 @@
 // identity, the facts as bold lead-ins in the pack's order, the GM's headed prose (`gm.sections`), the place's own
 // tables (`tableIds`, plus the tables its text links to), and a settlement's watch. All the GM's: read from the
 // pack's entry on the GM's device only (library entries never reach a player's place view), and every field optional,
-// so a pack with flat notes reads as the mockup's fallback. Link marks come out as their labels (linkMarks.ts).
+// so a pack with flat notes reads as the mockup's fallback. Link marks come out as their labels (linkMarks.ts); a
+// fact's and a watch lead's words also keep them as written (`marked`), for the Link in text (pw-5).
 // A section's `text` is rule text (pf-18b, docs/design/rulings/dec-place-sections-blocks-2026-11-18.md): a plain
 // string, or `{ blocks }` read by the one reader (readRuleText) and turned into the blocks RuleText draws (blocksOfRead).
 // Also the fallback for notes: a line that starts with a short label and a colon is set as a bold lead-in.
@@ -16,6 +17,8 @@ import { blocksOfRead, ruleBlocks, type RuleBlock } from './placeRules.ts';
 export interface LeadLine {
   lead: string;
   text: string;
+  /** The text as the pack wrote it, link marks kept, when it holds one: what the Link in text draws (pw-5). */
+  marked?: string;
 }
 
 /** A heading and its prose (gm.sections). */
@@ -62,12 +65,18 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+/** A line's words: plain, and as written when it holds a link mark (pw-5). */
+const withMarks = (written: string): { text: string; marked?: string } => {
+  const plain = plainLinks(written);
+  return plain === written ? { text: plain } : { text: plain, marked: written };
+};
+
 const leadLines = (value: unknown): LeadLine[] =>
   list(value).flatMap((line) => {
-    if (!isObject(line)) return text(line) ? [{ lead: '', text: plainLinks(text(line)) }] : [];
-    const body = plainLinks(text(line.text));
+    if (!isObject(line)) return text(line) ? [{ lead: '', ...withMarks(text(line)) }] : [];
+    const body = withMarks(text(line.text));
     const lead = plainLinks(text(line.lead));
-    return body || lead ? [{ lead, text: body }] : [];
+    return body.text || lead ? [{ lead, ...body }] : [];
   });
 
 /** The facts a location's entry gives (its `data`); a location without them reads as all empty. */

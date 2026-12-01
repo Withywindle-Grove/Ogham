@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import type { StatBlockShown } from '../modules/library/statBlockLayout.ts';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SourceLine } from '../ui/parts.tsx';
 import { StatBlock, StatLine } from './StatBlock.tsx';
@@ -100,23 +100,21 @@ export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: 
   const character = uses !== undefined;
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label={detail.name} onClose={onClose} preview={preview} bookHeading>
-          <div className="book-detail__body">
-            {detail.count && <p className="book-detail__quiet">{`How many: ${detail.count}`}</p>}
-            {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
-            <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
-            {uses && (
-              <>
-                <h3 className="book-detail__uses">{uses.name}</h3>
-                <StatBlock shown={uses.shown} source={null} />
-              </>
-            )}
-            {uses === null && <p className="book-detail__quiet">{NO_STAT_LINE}</p>}
-            {character && source && <SourceLine>{source}</SourceLine>}
-          </div>
-        </Dialog>
-      </CentredPopUpScope.Provider>
+      <Dialog label={detail.name} onClose={onClose} preview={preview} bookHeading>
+        <div className="book-detail__body">
+          {detail.count && <p className="book-detail__quiet">{`How many: ${detail.count}`}</p>}
+          {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
+          <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
+          {uses && (
+            <>
+              <h3 className="book-detail__uses">{uses.name}</h3>
+              <StatBlock shown={uses.shown} source={null} />
+            </>
+          )}
+          {uses === null && <p className="book-detail__quiet">{NO_STAT_LINE}</p>}
+          {character && source && <SourceLine>{source}</SourceLine>}
+        </div>
+      </Dialog>
     </SheetScope.Provider>
   );
 }

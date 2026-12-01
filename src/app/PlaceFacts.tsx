@@ -9,7 +9,8 @@
 //   NoteLines: the GM's notes read as the pack carries them today (frame 10): a line that starts with a label and a
 //   colon gets a bold lead-in, page numbers stay text, nothing is a tap.
 // All the GM's: the GM's device reads the pack's entry; a player's place view never receives any of it. Links show as
-// their labels; a table a link names is a tap through the Tables rows (a tap inside the prose would be under 44 px).
+// their labels; a table a link names is a tap through the Tables rows. On the GM's place page only, a fact or a watch
+// lead that names a creature, a character or a thing draws it as the Link in text (pw-5; page 55, frame 55-8 A).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
@@ -20,17 +21,30 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import type { HandRow } from '../modules/expedition/pieceNames.ts';
-import { BookHandRow, type BookDetail } from './BookDetail.tsx';
+import { BookDetailPopUp, BookHandRow, type BookDetail } from './BookDetail.tsx';
+import { LinkInText } from '../ui/LinkInText.tsx';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { ON_THEIR_ROWS } from './placeLinesAtHand.ts';
 import './PlaceFacts.css';
 
-/** One line with its bold lead-in ("Ruler. Warden Halewyn"); a plain line when it has none. */
-export function LeadText({ line, className = 'place-facts__line' }: { line: LeadLine; className?: string }) {
+/**
+ * The book entry a link in a fact names (pw-5), as its pop-up shows it; null when it can't be opened (its label then
+ * stays plain words). Given only by the GM's place page, for the place facts and the watch's leads.
+ */
+export type FactLinks = (link: LinkMark) => BookDetail | null;
+
+/**
+ * One line with its bold lead-in ("Ruler. Warden Halewyn"); a plain line when it has none. With `links`, a name the
+ * pack marks as a link is the Link in text, and a tap opens its entry in the book entry pop-up (pw-5, 55-8 A).
+ */
+export function LeadText({ line, className = 'place-facts__line', links }: { line: LeadLine; className?: string; links?: FactLinks | undefined }) {
+  const [reading, setReading] = useState<BookDetail | null>(null);
   return (
     <p className={className}>
       {line.lead && <strong>{leadWords(line.lead)}</strong>}
       {line.lead && line.text ? ' ' : ''}
-      {line.text}
+      {links && line.marked ? <LinkInText text={line.marked} canOpen={(link) => links(link) !== null} onOpen={(link) => setReading(links(link))} /> : line.text}
+      {reading && <BookDetailPopUp detail={reading} onClose={() => setReading(null)} />}
     </p>
   );
 }
@@ -40,13 +54,13 @@ export function PlaceIdentity({ identity }: { identity: string }) {
   return identity ? <p className="place-facts__identity">{identity}</p> : null;
 }
 
-/** The facts as bold lead-ins, in the pack's order. */
-export function PlaceFactLines({ facts }: { facts: Facts }) {
+/** The facts as bold lead-ins, in the pack's order; with `links`, the names they mark are links (pw-5). */
+export function PlaceFactLines({ facts, links }: { facts: Facts; links?: FactLinks | undefined }) {
   if (facts.facts.length === 0) return null;
   return (
     <div className="place-facts__facts" role="group" aria-label="Facts">
       {facts.facts.map((line, i) => (
-        <LeadText key={`${i}:${line.lead}`} line={line} />
+        <LeadText key={`${i}:${line.lead}`} line={line} links={links} />
       ))}
     </div>
   );
@@ -106,13 +120,13 @@ export function PlaceFactsBody({
  * A settlement's watch in its own box (pf-5): its words, its lead-ins, and the stat block it fights as. Drawn by the
  * place facts and, on its own, as the last part of the GM's place card in a town (trb-1).
  */
-export function PlaceWatchBox({ watch, fightsAs }: { watch: PlaceWatch; fightsAs: string }) {
+export function PlaceWatchBox({ watch, fightsAs, links }: { watch: PlaceWatch; fightsAs: string; links?: FactLinks | undefined }) {
   return (
     <div className="place-facts__watch" role="group" aria-label="The watch">
       <h4 className="place-facts__watch-title">The watch</h4>
       {watch.text && <p className="place-facts__line">{watch.text}</p>}
       {watch.leads.map((line, i) => (
-        <LeadText key={`${i}:${line.lead}`} line={line} />
+        <LeadText key={`${i}:${line.lead}`} line={line} links={links} />
       ))}
       {fightsAs && <LeadText line={{ lead: 'In a fight', text: fightsAs }} />}
     </div>

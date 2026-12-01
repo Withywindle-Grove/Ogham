@@ -11,7 +11,7 @@ import { undoLatest } from '../core/undo.ts';
 import { undoRunResult } from './undoWords.ts';
 import { editItemLook, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName, withThe } from '../modules/inventory/packView.ts';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { Run } from './packHelpers.ts';
@@ -73,62 +73,60 @@ export function WhatPlayersSee({
 
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label="What players see" onClose={onClose}>
-          {/* A toast still up when the form opens sits above it on a phone, as over the Reveal pop-up (ToastHost), so it
-              never lands on a field (Home Two's audit of #50, finding 3). */}
-          <form className="what-players-see" onSubmit={save} data-toast-above>
-            <div className="field">
-              <label className="label" htmlFor={`${id}-appears`}>
-                Appears as
-              </label>
-              <textarea
-                id={`${id}-appears`}
-                ref={grow}
-                className="field__input field__textarea what-players-see__field"
-                rows={1}
-                maxLength={200}
-                value={appearsAs}
-                onChange={(event) => {
-                  setAppearsAs(event.target.value.replace(/\n/g, ' '));
-                  grow(event.target);
-                }}
-                onKeyDown={(event) => {
-                  // One line: Enter saves, as in a plain field.
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-              <p className="auth__meta">Left empty, it reads as “{singular}”.</p>
-            </div>
-            <div className="field">
-              <label className="label" htmlFor={`${id}-noticed`}>
-                What you notice
-              </label>
-              <textarea
-                id={`${id}-noticed`}
-                ref={grow}
-                className="field__input field__textarea what-players-see__field"
-                rows={3}
-                maxLength={2000}
-                value={noticed}
-                onChange={(event) => {
-                  setNoticed(event.target.value);
-                  grow(event.target);
-                }}
-              />
-              <p className="auth__meta">Left empty, players see no such line.</p>
-            </div>
-            <div className="dialog__actions">
-              <button type="submit" className="button-primary" aria-busy={busy}>
-                Save
-              </button>
-            </div>
-          </form>
-        </Dialog>
-      </CentredPopUpScope.Provider>
+      <Dialog label="What players see" onClose={onClose}>
+        {/* A toast still up when the form opens sits above it on a phone, as over the Reveal pop-up (ToastHost), so it
+            never lands on a field (Home Two's audit of #50, finding 3). */}
+        <form className="what-players-see" onSubmit={save} data-toast-above>
+          <div className="field">
+            <label className="label" htmlFor={`${id}-appears`}>
+              Appears as
+            </label>
+            <textarea
+              id={`${id}-appears`}
+              ref={grow}
+              className="field__input field__textarea what-players-see__field"
+              rows={1}
+              maxLength={200}
+              value={appearsAs}
+              onChange={(event) => {
+                setAppearsAs(event.target.value.replace(/\n/g, ' '));
+                grow(event.target);
+              }}
+              onKeyDown={(event) => {
+                // One line: Enter saves, as in a plain field.
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <p className="auth__meta">Left empty, it reads as “{singular}”.</p>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor={`${id}-noticed`}>
+              What you notice
+            </label>
+            <textarea
+              id={`${id}-noticed`}
+              ref={grow}
+              className="field__input field__textarea what-players-see__field"
+              rows={3}
+              maxLength={2000}
+              value={noticed}
+              onChange={(event) => {
+                setNoticed(event.target.value);
+                grow(event.target);
+              }}
+            />
+            <p className="auth__meta">Left empty, players see no such line.</p>
+          </div>
+          <div className="dialog__actions">
+            <button type="submit" className="button-primary" aria-busy={busy}>
+              Save
+            </button>
+          </div>
+        </form>
+      </Dialog>
     </SheetScope.Provider>
   );
 }

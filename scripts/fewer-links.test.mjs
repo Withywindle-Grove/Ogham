@@ -131,6 +131,9 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // ds-6a (plan dec-9 piece B): "About this app" names each licence "as a link", a real <a href> inside the
       // row's sentence.
       ['.about__link', "a licence's name, a real link inside a sentence (ds-6a, fl-1)"],
+      // pw-5 (2026-11-30, design/rulings/loop6-popups-wide-2026-11-30.md; page 55, 55-8 A): a name inside a fact
+      // that names a book entry is a link, the atom "Link in text".
+      ['.link-in-text', "a name inside a fact that opens its book entry (pw-5, 55-8 A): a link inside a sentence"],
       // S8b (page 16 T2, 06-03; the lead's ruling of 2026-11-15): what a waiting encounter rolled, a link inside the
       // card's line that opens its creature or the encounter's details.
       ['.waiting-encounter__link', "what a waiting encounter rolled, opening its creature (06-03): a link inside a sentence"],
