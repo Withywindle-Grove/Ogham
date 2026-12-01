@@ -205,7 +205,7 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - `hp` may be a dice expression; the GM rolls or uses `hpAverage`.
 - Behaviour fields (`profile`, `nudges`, `abilities`, `triggers`, `actionMenu`, `tables`) are optional; see Encounters and fights (M6-13). `variants` (one block in several sizes) and `parts` (body parts with their own hit points) are in Format additions from the zine-compendium survey (G-60, G-59; 2026-11-01).
 
-*What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp` and `hpAverage` and the behaviour fields, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
+*What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp`, `hpAverage`, `description`, `abilities` and `groupAbilities`, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
 
 ### tables
 ```json
@@ -220,7 +220,7 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - **`valueOf`** on a treasure entry, on a row or at a place (F8, G-232; sp-16, built 2026-11-30, #308): `"each"` (the `value` is each one's, `qty` of them) or `"lot"` (the value is the whole entry's); `"lot"` when left out, as packs wrote it before. Invented: `{ "text": "Eel-bone pins", "qty": 4, "value": { "bit": 3 }, "valueOf": "each" }`. `pack:check` and the importer note any other value, read as the lot. **What the app does with it:** reads it with the entry (each or lot), for the GM; no screen shows a worth's each or lot yet (A-2), so the hoard's value line reads as before.
 - All numbers here are invented examples.
 
-*What the app does with it* (tables): a table is the GM's (the database sends players only one marked `"gmOnly": false`). The GM types what the dice showed and the matching row lights: every row shape is read (`min` and `max`, a composite die's `key`, a matrix, a lookup, `cells`, `items`), and an encounter row's `statBlockId`, `statBlockIds` and `count` add its creatures in Add foes. A row written oddly is left out, never guessed.
+*What the app does with it* (tables): a table is the GM's (the database sends players only one marked `"gmOnly": false`). The GM types what the dice showed and the matching row lights: every row shape is read (`min` and `max`, a composite die's `key`, a matrix, a lookup, `cells`, `items`), and an encounter's card lists a row's stat blocks: its `statBlockId` with the row's `count`, then each of `statBlockIds` with its own count. A row written oddly is left out, never guessed.
 
 ### fieldTemplates (sheet layouts)
 
@@ -822,7 +822,7 @@ A `downtime` section carried by any pack, usually a homebrew or overlay pack, so
 - **Settlements**: `lodgings[]` (`name`, `rate`, `per`, `sleeps?`, `storage?`, `tableId?` for an arrival table, `onGoodRest?` the sleep step's effect list, offered at the morning; also on a lifestyle and as `settlement.overnight.onGoodRest`, the most specific winning, `[]` = no healing; a rest-day activity may carry the same list and its `heal` may be dice, typed at the table when offered; a setting with no rest-day activity keeps its full-day heal as text until M7's Rest action (sq-5); sf-2, 2026-11-04), `storedPlaces[]` (`name`, `kind`, `fee?` as an amount or a share with `freeAfter?`, `holdsItems?`), `loans` (`{ rate, per, against }`), `lifestyles[]` behind an option (one daily cost by tier replacing lodging and meals). These settle the M5b settlement field names.
 - **Worldbuilding prompts** go in `gmReference`.
 
-*What the app does with it* (downtime): the town reads `downtime.lodgings` and `downtime.lifestyles` from any pack's section, across the stack. Nothing reads the rest of `downtime` yet (its `activities`, rolls, progress tracks, trouble tables' extra fields, `grants`, `modifierCap`, `defaultRoll`, `xpForSpending`): the stages are still to be built.
+*What the app does with it* (downtime): the town reads `lodgings` and `lifestyles` from a rules set's `downtime`, across the stack; a top-level `downtime` isn't a part the importer knows, so it is left out and named. Nothing reads the rest of `downtime` yet (its `activities`, rolls, progress tracks, trouble tables' extra fields, `grants`, `modifierCap`, `defaultRoll`, `xpForSpending`): the stages are still to be built.
 
 ## Rule hooks (format v2) — settled 2026-10-22
 
