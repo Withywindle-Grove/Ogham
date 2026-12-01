@@ -19,6 +19,51 @@ export interface SupplementPart {
   blurb?: string;
   notes?: string;
   source?: string;
+  /** Words from PART_TAGS, kept as written (lb-17); no reader reads a tag yet. */
+  tags?: string[];
+  /** A toolkit part that starts allowed when the pack is attached (lb-3, lb-12). Kept only when `true`. */
+  startsOn?: true;
+}
+
+/**
+ * The closed list of a part's tags (lb-1, lb-27): which app area or kind of content a section feeds. The only home of
+ * the list; the reader and the checker both reach it through `tagNotes` (One shared rule, one function).
+ */
+export const PART_TAGS: readonly string[] = [
+  'Downtime', 'Settlement', 'Expedition Mode', 'Sequence of Play', 'Charter', 'Generator', 'Encounter Tables', 'Advice',
+  'Knowledge', 'Rumours', 'Terminology', 'Multi-Modal', 'Character Creation', 'Advancement', 'Treasure', 'Bestiary',
+  'Hirelings', 'Secret Roll', 'Holdings',
+];
+
+/** The words the list rejects, with the advice the rulings give (lb-27). */
+const REJECTED_TAGS: Readonly<Record<string, string>> = {
+  Rumors: 'write "Rumours"',
+  'Encounter Table': 'write "Encounter Tables"',
+  Places: 'write "Knowledge"',
+  People: 'write "Knowledge"',
+  Expedition: 'pick "Multi-Modal" or "Expedition Mode" by what the section is',
+};
+
+/**
+ * What is off in a part's tags (A-D2), one note per tag: a word not on the list, with the listed word or the advice the
+ * rulings give; a bracketed word (⚑ A-4, ruled at sitting B: written without brackets, read the same).
+ */
+export function tagNotes(tags: readonly string[]): string[] {
+  const notes: string[] = [];
+  for (const tag of tags) {
+    const word = tag.trim();
+    const bare = /^\[.*\]$/.test(word) ? word.slice(1, -1).trim() : word;
+    if (PART_TAGS.includes(bare)) {
+      if (bare !== word) notes.push(`the tag "${tag}" is written without brackets: "${bare}". It is read the same.`);
+      continue;
+    }
+    const left = bare.split('=')[0]?.trim() ?? '';
+    const advice = bare.includes('=')
+      ? `write the word alone${PART_TAGS.includes(left) ? `: "${left}"` : ''}`
+      : REJECTED_TAGS[bare];
+    notes.push(advice ? `the tag "${tag}" isn't on the list; ${advice}.` : `the tag "${tag}" isn't on the list of 19 in 07 ("Supplements: parts, groups and pick lists").`);
+  }
+  return notes;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,6 +84,14 @@ export function readParts(value: unknown): { parts: SupplementPart[]; notes: str
     if (kind !== raw.kind) notes.push(`parts: "${name}" has kind ${JSON.stringify(raw.kind ?? null)}; the kinds are rules, toolkit and adventure. It is read as rules.`);
     const part: SupplementPart = { id, name, kind };
     for (const field of ['group', 'blurb', 'notes', 'source'] as const) if (text(raw[field])) part[field] = text(raw[field]);
+    if (Array.isArray(raw.tags)) {
+      const words = raw.tags.filter((t): t is string => typeof t === 'string');
+      for (const t of raw.tags.filter((t) => typeof t !== 'string')) notes.push(`parts: "${name}" has a tag that isn't a word (${JSON.stringify(t)}); left out.`);
+      part.tags = words;
+      notes.push(...tagNotes(words).map((n) => `parts: "${name}": ${n}`));
+    } else if (raw.tags !== undefined) notes.push(`parts: "${name}" has tags that aren't a list of words; left out.`);
+    if (raw.startsOn === true) part.startsOn = true;
+    else if (raw.startsOn !== undefined && raw.startsOn !== false) notes.push(`parts: "${name}" has startsOn ${JSON.stringify(raw.startsOn)}; it is true or false. It is read as false.`);
     parts.push(part);
   });
   return { parts, notes };
@@ -62,20 +115,31 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
   return gate.allowed.includes(id) ? '' : id;
 }
 
+/** The ids of the parts that start allowed when the pack is attached: its toolkit parts marked `startsOn` (A-D1).
+ * Loop 7 spec C writes them as the campaign's starting allowed list (docs/specs/supplement-switches.md). */
+export const startingParts = (parts: readonly SupplementPart[]): string[] =>
+  parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id);
+
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an
  * unknown one, when the pack has parts; an option a toolkit part holds (a toolkit holds no rules), or one an adventure
  * part holds that extends another option (an adventure's own rules stand alone, sp-13), or that has no `on` choice
- * (it keeps its default, #304 "B"); `meta.prefers` naming the pack itself. Entries are listed by the file part they came from.
+ * (it keeps its default, #304 "B"); `meta.prefers` naming the pack itself; `startsOn` on a part that is not a toolkit,
+ * or in a pack that is not a setting (A-D17). Entries are listed by the file part they came from.
  */
 export function partNotes(
   parts: readonly SupplementPart[] | undefined,
   entries: readonly { key: string; name: string; kind: string; data: Record<string, unknown> }[],
-  meta: { id: string; prefers: string },
+  meta: { id: string; prefers: string; kind: string },
 ): string[] {
   const notes: string[] = [];
   if (meta.prefers && meta.id && meta.prefers === meta.id) notes.push(`meta.prefers names this pack itself ("${meta.id}"); name the setting it was written for.`);
   if (!parts) return notes;
+  // startsOn (lb-12, A-D1): only a setting's toolkit parts start on; a supplement's start off (sp-3).
+  for (const part of parts.filter((p) => p.startsOn)) {
+    if (part.kind !== 'toolkit') notes.push(`parts: "${part.name}" is a ${part.kind} part, so startsOn means nothing there; only a toolkit part starts on.`);
+    if (meta.kind !== 'setting') notes.push(`parts: "${part.name}" has startsOn, but this pack is not a setting; a supplement's parts start off.`);
+  }
   const named = new Set(entries.map((e) => partOf(e.data)).filter(Boolean));
   for (const part of parts.filter((p) => !named.has(p.id))) notes.push(`parts: "${part.name}" is named by no entry, so it holds nothing.`);
   for (const entry of entries) {

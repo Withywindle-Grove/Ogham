@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from './packFile.ts';
 import { entriesInPlay, optionGate } from './optionGate.ts';
+import { PART_TAGS, startingParts, tagNotes } from './supplementParts.ts';
 import optionsGatesFixture from '../../../scripts/fixtures/options-gates.fixture.json?raw';
 
 // Invented content only (hard rule 2). The supplement is "the zine" (`zine-compendium`), as in the spec.
@@ -175,5 +176,121 @@ describe('the part gate', () => {
   it('keeps the option as the reason when both switch an entry off', () => {
     const gated = optionGate({ kind: 'item', data: { name: 'Chapel bell', part: 'drowned-chapel', option: 'bells' } }, {}, { parts, allowed: [] });
     expect(gated).toMatchObject({ inPlay: false, offBy: 'bells', offPart: 'drowned-chapel' });
+  });
+});
+
+// Ticket #362 (spec setting-format, A-D1, A-D2; rulings lb-3, lb-12, lb-17, lb-27; ⚑ A-4 ruled at sitting B).
+const fenSetting = (parts: unknown[], meta: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { id: 'fen-setting', name: 'The fen', kind: 'setting', ...meta },
+    parts,
+    options: [{ id: 'fen-fog', name: 'Fen fog', part: 'fen-rules', choices: [{ id: 'on' }, { id: 'off' }] }],
+    tables: [{ id: 'fen-sayings', name: 'Fen sayings', part: 'fen-lore' }],
+  });
+const fenParts = [
+  { id: 'fen-rules', name: 'Fen rules', kind: 'rules', startsOn: true },
+  { id: 'fen-lore', name: 'Fen lore', kind: 'toolkit', startsOn: true },
+];
+
+describe('a part that starts on', () => {
+  // Purpose: a setting's toolkit part marked startsOn is given as starting allowed, so a GM who attaches the setting has
+  // its toolkit without switching it on (lb-3, lb-12); a rules part never is, as the gate never holds it.
+  it('gives a setting\'s startsOn toolkit part in startingParts, never a rules part', () => {
+    expect(startingParts(readOk(fenSetting(fenParts)).parts ?? [])).toEqual(['fen-lore']);
+  });
+
+  // Purpose: a supplement's toolkit part with no startsOn starts off (sp-3), so it is not given.
+  it('does not give a supplement\'s toolkit part without startsOn', () => {
+    expect(startingParts(readOk(zine()).parts ?? [])).toEqual([]);
+  });
+});
+
+describe('the notes on startsOn', () => {
+  // Purpose: a startsOn that is neither true nor false is a reader note, and the part reads as not starting on (A-D1).
+  it('notes a startsOn that is not true or false and reads it as false', () => {
+    const pack = readOk(fenSetting([{ id: 'fen-rules', name: 'Fen rules', kind: 'rules' }, { id: 'fen-lore', name: 'Fen lore', kind: 'toolkit', startsOn: 'yes' }]));
+    expect(pack.parts?.[1]).toEqual({ id: 'fen-lore', name: 'Fen lore', kind: 'toolkit' });
+    expect(startingParts(pack.parts ?? [])).toEqual([]);
+    expect(pack.warnings).toContain('parts: "Fen lore" has startsOn "yes"; it is true or false. It is read as false.');
+  });
+
+  // Purpose: the checker notes startsOn on a part that is not a toolkit, where it means nothing (lb-12, A-D17).
+  it('notes startsOn on a part that is not a toolkit', () => {
+    expect(readOk(fenSetting(fenParts)).warnings).toEqual([
+      'parts: "Fen rules" is a rules part, so startsOn means nothing there; only a toolkit part starts on.',
+    ]);
+  });
+
+  // Purpose: the checker notes startsOn in a pack that is not a setting, so a supplement's toolkit does not start on by
+  // mistake (lb-3, lb-12, A-D17).
+  it('notes startsOn in a pack that is not a setting', () => {
+    const parts = [{ id: 'mire-beasts', name: 'Beasts of the mire', kind: 'toolkit', startsOn: true }];
+    const pack = readOk(zine({ parts, options: [], items: [] }));
+    expect(pack.warnings).toEqual(['parts: "Beasts of the mire" has startsOn, but this pack is not a setting; a supplement\'s parts start off.']);
+  });
+});
+
+describe('tags from one list', () => {
+  const tagged = (tags: unknown) => readOk(fenSetting([{ id: 'fen-rules', name: 'Fen rules', kind: 'rules', tags }, { id: 'fen-lore', name: 'Fen lore', kind: 'toolkit' }]));
+
+  // Purpose: a part keeps its tags as written, and a word on the list of 19 gives no note (lb-17, lb-27).
+  it('keeps listed tags with no note', () => {
+    const pack = tagged(['Encounter Tables', 'Character Creation', 'Secret Roll']);
+    expect(pack.parts?.[0]?.tags).toEqual(['Encounter Tables', 'Character Creation', 'Secret Roll']);
+    expect(pack.warnings).toEqual([]);
+  });
+
+  // Purpose: a word the list rejects is noted with the listed word the rulings give for it (lb-27).
+  it('names the listed word for a rejected word', () => {
+    expect(tagNotes(['Rumors', 'Encounter Table', 'Places', 'People'])).toEqual([
+      'the tag "Rumors" isn\'t on the list; write "Rumours".',
+      'the tag "Encounter Table" isn\'t on the list; write "Encounter Tables".',
+      'the tag "Places" isn\'t on the list; write "Knowledge".',
+      'the tag "People" isn\'t on the list; write "Knowledge".',
+    ]);
+  });
+
+  // Purpose: "Expedition" and the "= value" form get the advice the rulings give, not a guessed word (lb-27).
+  it('advises on Expedition and the "= value" form', () => {
+    expect(tagNotes(['Expedition', 'Generator = weather'])).toEqual([
+      'the tag "Expedition" isn\'t on the list; pick "Multi-Modal" or "Expedition Mode" by what the section is.',
+      'the tag "Generator = weather" isn\'t on the list; write the word alone: "Generator".',
+    ]);
+  });
+
+  // Purpose: a word on no list and with no ruled replacement is noted, pointing to the list in 07.
+  it('notes any other word', () => {
+    expect(tagNotes(['Lantern lore'])).toEqual(['the tag "Lantern lore" isn\'t on the list of 19 in 07 ("Supplements: parts, groups and pick lists").']);
+  });
+
+  // Purpose: ⚑ A-4 (ruled at sitting B): a tag is the word as listed, no brackets; a bracketed word is read the same, with
+  // a note. A bracketed rejected word is noted with its listed word.
+  it('reads a bracketed word the same, with a note', () => {
+    expect(tagNotes(['[Rumours]', '[Rumors]'])).toEqual([
+      'the tag "[Rumours]" is written without brackets: "Rumours". It is read the same.',
+      'the tag "[Rumors]" isn\'t on the list; write "Rumours".',
+    ]);
+  });
+
+  // Purpose: the reader notes a part's off tags through the one function, naming the part.
+  it('notes a part\'s off tags in the reader, naming the part', () => {
+    expect(tagged(['Rumors']).warnings).toEqual(['parts: "Fen rules": the tag "Rumors" isn\'t on the list; write "Rumours".']);
+  });
+
+  // Purpose: tags that are not a list of words are noted; words are kept and anything else is left out.
+  it('notes tags that are not a list of words', () => {
+    expect(tagged('Rumours').warnings).toEqual(['parts: "Fen rules" has tags that aren\'t a list of words; left out.']);
+    expect(tagged('Rumours').parts?.[0]).not.toHaveProperty('tags');
+    const mixed = tagged(['Rumours', 7]);
+    expect(mixed.parts?.[0]?.tags).toEqual(['Rumours']);
+    expect(mixed.warnings).toEqual(['parts: "Fen rules" has a tag that isn\'t a word (7); left out.']);
+  });
+
+  // Purpose: the list holds the 19 words of lb-27, each once.
+  it('holds the 19 words', () => {
+    expect(new Set(PART_TAGS).size).toBe(19);
+    expect(tagNotes([...PART_TAGS])).toEqual([]);
   });
 });

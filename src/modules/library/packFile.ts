@@ -443,7 +443,8 @@ export function readPackJson(fileText: string): ReadResult {
   const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
   const prefers = text(meta.prefers);
   const named = entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data }));
-  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers }));
+  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
+  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers, kind }));
   // What names a group (sp-10, sp-11): a pick-one holding other than one option, a pick-many member of another kind.
   warnings.push(...groupNotes(groups?.groups, named));
 
@@ -464,7 +465,6 @@ export function readPackJson(fileText: string): ReadResult {
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
-  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
 
   return {
     ok: true,
