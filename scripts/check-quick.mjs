@@ -4,9 +4,11 @@
 // within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
 // test files, and those are left to the full check. It runs outside the check slot, so it can run while a full check
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
-// check: commit through the hook.
+// check: commit through the hook. At the end it lists the database tests that import a changed file: the cloud has
+// no Postgres, so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
@@ -33,6 +35,35 @@ export function pickFiles(paths, exists = existsSync) {
 export function testBudget(value) {
   const secs = Number(value);
   return Number.isInteger(secs) && secs > 0 ? secs : 150;
+}
+
+const DB_TESTS = 'supabase/tests';
+const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+
+/**
+ * The database tests that cover a change: each file in `tests` ({ path, text }, paths repo-relative under
+ * supabase/tests/) that imports one of the `changed` paths directly, by a relative import. An import may leave out
+ * the extension or name another one (.js for .ts). Returns their paths, sorted.
+ */
+export function coveringDbTests(changed, tests) {
+  const bare = (path) => path.replace(CODE_EXT, '');
+  const wanted = new Set(changed.filter((path) => CODE_EXT.test(path)).map(bare));
+  return tests
+    .filter(({ path, text }) =>
+      [...text.matchAll(RELATIVE_IMPORT)].some((match) => wanted.has(bare(posix.join(posix.dirname(path), match[1])))),
+    )
+    .map(({ path }) => path)
+    .sort();
+}
+
+/** The code files under supabase/tests/, with their text. */
+function dbTestFiles() {
+  if (!existsSync(DB_TESTS)) return [];
+  return readdirSync(DB_TESTS, { recursive: true })
+    .map((name) => `${DB_TESTS}/${String(name).split('\\').join('/')}`)
+    .filter((path) => CODE_EXT.test(path))
+    .map((path) => ({ path, text: readFileSync(path, 'utf8') }));
 }
 
 function gitLines(args) {
@@ -106,6 +137,11 @@ async function main() {
       `\ncheck:quick: passed in part in ${secs()} s (${done}): the related tests ran past their budget and were stopped; the full check runs them.`,
     );
   else console.log(`\ncheck:quick: passed in ${secs()} s (${done}). Not the full check: commit through the hook.`);
+  const covering = coveringDbTests(paths, dbTestFiles());
+  if (covering.length > 0) {
+    console.log('\nDatabase tests that cover your change (CI runs them; read their assertions):');
+    for (const path of covering) console.log(`  ${path}`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

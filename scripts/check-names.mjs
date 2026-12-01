@@ -278,22 +278,37 @@ const PR_SCAN_COMMAND = 'node scripts/check-names.mjs --pr origin/main --show';
 function warnNoList(todo, { readsNamesVariable = false } = {}) {
   const where = process.env.GRIMOIRE_DENYLIST
     ? `no file at GRIMOIRE_DENYLIST (${process.env.GRIMOIRE_DENYLIST})`
-    : 'no file at packs/_design/denylist.txt (in this checkout or the main one), GRIMOIRE_DENYLIST unset';
+    : 'no file at packs/_design/denylist.txt (in this checkout or the main one) or at grimoire-notes/private-names/denylist.txt beside either, GRIMOIRE_DENYLIST unset';
   const why = `There is no private list here (${where}${readsNamesVariable ? ', and GRIMOIRE_NAMES empty' : ''}), so nothing was checked.`;
   const rule = '!'.repeat(72);
   console.warn(`\n${rule}\nWARNING: not scanned for private names.\n${why}\n${todo}\n${rule}\n`);
 }
 
-/** The denylist: GRIMOIRE_DENYLIST, then this copy's packs/, then the main checkout's packs/ (helper worktrees have none). */
+/** Where the private notes repository keeps the names list, relative to the folder that holds it. */
+export const NOTES_LIST = join('grimoire-notes', 'private-names', 'denylist.txt');
+
+/**
+ * The places the denylist is looked for, in order: this copy's packs/, the main checkout's packs/ (helper worktrees
+ * have none), then a checkout of the private notes repository beside this copy or beside the main checkout (a cloud
+ * session clones it there). `top` is the repo's top level, `common` its common git dir.
+ */
+export function denylistCandidates(top, common) {
+  const main = dirname(common);
+  const packs = [top, main].map((root) => join(root, 'packs', '_design', 'denylist.txt'));
+  const notes = [dirname(top), dirname(main)].map((parent) => join(parent, NOTES_LIST));
+  return [...new Set([...packs, ...notes])];
+}
+
+/** The denylist: GRIMOIRE_DENYLIST, else the first of denylistCandidates that exists. */
 export function findDenylist() {
   if (process.env.GRIMOIRE_DENYLIST) return existsSync(process.env.GRIMOIRE_DENYLIST) ? process.env.GRIMOIRE_DENYLIST : null;
-  const candidates = [];
+  let candidates;
   try {
-    candidates.push(join(git(['rev-parse', '--show-toplevel']).trim(), 'packs', '_design', 'denylist.txt'));
-    const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
-    candidates.push(join(dirname(common), 'packs', '_design', 'denylist.txt'));
+    const top = git(['rev-parse', '--show-toplevel']).trim();
+    candidates = denylistCandidates(top, resolve(git(['rev-parse', '--git-common-dir']).trim()));
   } catch {
-    candidates.push(join(dirname(fileURLToPath(import.meta.url)), '..', 'packs', '_design', 'denylist.txt'));
+    const top = join(dirname(fileURLToPath(import.meta.url)), '..');
+    candidates = [join(top, 'packs', '_design', 'denylist.txt'), join(dirname(top), NOTES_LIST)];
   }
   return candidates.find((path) => existsSync(path)) ?? null;
 }

@@ -4,7 +4,8 @@
 //
 // Usage: npm run pr-text:scan -- <file>
 // The list is the private-names scan's own (scripts/check-names.mjs): GRIMOIRE_NAMES, else the denylist file.
-// With no list at hand, the path check still runs and a warning says the names were not checked.
+// With no list at hand, the path check still runs and a warning says the names were not checked; in a cloud session
+// (CLAUDE_CODE_REMOTE set) it fails instead, since the notes repository can be cloned beside Ogham there.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +41,13 @@ function main(argv) {
   const listPath = findDenylist();
   const listText = process.env.GRIMOIRE_NAMES || (listPath ? readFileSync(listPath, 'utf8') : '');
   const names = parseDenylist(listText);
-  if (names.length === 0) console.warn('WARNING: no private list here, so names were not checked; only local paths were.');
+  if (names.length === 0) {
+    if (process.env.CLAUDE_CODE_REMOTE) {
+      console.error('no private names list: in a cloud session, clone the notes repository beside Ogham');
+      return 1;
+    }
+    console.warn('WARNING: no private list here, so names were not checked; only local paths were.');
+  }
   const problems = scanText(readFileSync(file, 'utf8'), names);
   for (const { line, kind } of problems) console.error(`${file}:${line}: ${kind}`);
   if (problems.length > 0) {
