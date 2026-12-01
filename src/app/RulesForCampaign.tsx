@@ -39,7 +39,7 @@ import {
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
 import { stackOrder } from '../modules/library/stack.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow } from '../ui/ruleRows.tsx';
 import { loadMethodOf } from './loadMethod.ts';
@@ -471,7 +471,11 @@ export function RulesForCampaign({
   return (
     <div ref={here} className="campaign-rules__screen">
       <h3 className="label">Rules for this campaign</h3>
-      <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} />
+      {/* A rule's ⓘ and its choices: the sheet from the foot on a phone (55-9, approved 2026-11-30); from 700 px a
+          centred card fitted to its content, as every card (pw-1). */}
+      <SheetScope.Provider value>
+        <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} />
+      </SheetScope.Provider>
       {/* The foot (lr-8): Copy the set-up (cs-set-1), Reset to the books' defaults when there are optional rules, then
           Retire campaign…. */}
       <div className="campaign-rules__foot">

@@ -305,6 +305,11 @@ for (const size of [
       if (size.name === 'phone') {
         expect(cut.over).toBe(true);
         expect(title.height).toBeGreaterThan(sub.height * 1.5);
+      } else {
+        // On a tablet the line is whole, or it is cut only because the panel is already at its widest, 720 px (review
+        // R3: a panel narrower than the rule would cut it and still pass the style checks above).
+        const panelWidth = (await panel.boundingBox())?.width ?? 0;
+        expect(cut.over ? Math.abs(panelWidth - 720) <= 1 : true, `the line is whole, or cut at a 720 px panel (${Math.round(panelWidth)} px)`).toBe(true);
       }
       for (const box of await panel.locator('.list-row__body').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(Math.round(box)).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);

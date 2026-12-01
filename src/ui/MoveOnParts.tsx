@@ -17,7 +17,7 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
-import { CentredPopUpScope, Dialog, SheetScope } from './Dialog.tsx';
+import { Dialog, SheetScope } from './Dialog.tsx';
 import { DiceWords } from './dice.tsx';
 import { WAY_MARK, wayIconOf } from './iconSet.ts';
 import { Icon, StepIcon } from './icons.tsx';
@@ -376,11 +376,9 @@ export function MoveOnSheet({
       // start again on each (review of #755: focus fell to the page). The step is the standard pop-up, as tall as its
       // words (PU1 A, sf-15): centred on a tablet, a sheet from the foot on a phone (sf-28), never the wide one.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <CentredPopUpScope.Provider value>
-          <Dialog label={move.title} over="Move on" onClose={onClose} preview={preview}>
-            <WayBody move={move} onMove={() => onMove(step.id, step.key)} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
-          </Dialog>
-        </CentredPopUpScope.Provider>
+        <Dialog label={move.title} over="Move on" onClose={onClose} preview={preview}>
+          <WayBody move={move} onMove={() => onMove(step.id, step.key)} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
+        </Dialog>
       </SheetScope.Provider>
     );
   }
@@ -456,12 +454,10 @@ export function ProposalSheet({
 export function TravelPopUp({ title, time, words, onClose, preview = false }: { title: string; time: string; words: string; onClose: () => void; preview?: boolean }) {
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label={title} onClose={onClose} preview={preview} reading plainTitle>
-          <MoveSummary move={{ title, takes: time }} />
-          <p className="travel-pop__words">{words}</p>
-        </Dialog>
-      </CentredPopUpScope.Provider>
+      <Dialog label={title} onClose={onClose} preview={preview} reading plainTitle>
+        <MoveSummary move={{ title, takes: time }} />
+        <p className="travel-pop__words">{words}</p>
+      </Dialog>
     </SheetScope.Provider>
   );
 }

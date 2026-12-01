@@ -167,6 +167,19 @@ export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead
 }
 
 /**
+ * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
+ * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
+ */
+export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+  const kept = new Map<string, BookDetail | null>();
+  return (link, home) => {
+    const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;
+    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read));
+    return kept.get(key) ?? null;
+  };
+}
+
+/**
  * The card's lines, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
  * the log moves, with the reader of a link's book entry (`linkDetail`). Null while the first read runs or when it fails: the pieces are then drawn as before.
  */
@@ -184,6 +197,7 @@ export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[
       live = false;
     };
   }, [db, userId, campaignId, version]);
-  // The same read serves the Link in text's pop-ups (pw-5): no second load.
-  return useMemo(() => (read ? { ...cardLinesAtHand(pieces, place, read), linkDetail: (link: LinkMark, home: string | null) => linkDetail(link, home, read) } : null), [read, pieces, place]);
+  // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
+  const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
+  return useMemo(() => (read && details ? { ...cardLinesAtHand(pieces, place, read), linkDetail: details } : null), [read, details, pieces, place]);
 }

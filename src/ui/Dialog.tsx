@@ -58,14 +58,6 @@ export const BookFacesScope = createContext(false);
  */
 export const BookPopUpScope = createContext(false);
 
-/**
- * Centred pop-ups (fb7-1 to fb7-6, 2026-11-20, the Player tab; wbp-1 to wbp-3, book entries): once the scope that
- * asked for the centred, fitted card. Since pw-1 (loop 6, 2026-11-30) that card is every pop-up's default on every
- * screen, so `Dialog` no longer reads this scope and it changes nothing; its providers are left in place (the spec's
- * "kept as a no-op", the builder's call), so no screen's file changes for it.
- */
-export const CentredPopUpScope = createContext(false);
-
 /** Under this width a sheet comes up from the bottom; at it and over, every card is centred and fitted. */
 export const SHEET_PHONE = 700;
 

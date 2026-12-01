@@ -4,7 +4,7 @@
 // box (A1's check.showWords keeps them and nothing of the check). With nothing written it stays a button and says why
 // (EN6 E). A sheet from the foot on a phone; on a tablet Wide, 720 px, centred (pw-1, loop 6).
 import { useId, useState } from 'react';
-import { CentredPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import './RevealToPlayers.css';
@@ -35,41 +35,39 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
   };
   return (
     <SheetScope.Provider value>
-      <CentredPopUpScope.Provider value>
-        <Dialog label="Reveal to players" over="An encounter" wide onClose={onClose}>
-          <div className="reveal-words">
-            <label className="reveal-words__label" htmlFor={id}>
-              What players will see
-            </label>
-            <textarea
-              id={id}
-              className="field__input field__textarea reveal-words__box"
-              rows={revealRows(words)}
-              maxLength={REVEAL_WORDS_MAX}
-              value={words}
-              aria-describedby={`${id}-goes`}
-              onChange={(e) => {
-                setWords(e.target.value);
-                if (e.target.value.trim()) setEmpty(false);
-              }}
-            />
-            {empty && (
-              <p className="reveal-words__why" role="alert">
-                <WarningLine>Write what the players will see.</WarningLine>
-              </p>
-            )}
-            <p id={`${id}-goes`} className="reveal-words__goes">
-              Players get these words and nothing else.
+      <Dialog label="Reveal to players" over="An encounter" wide onClose={onClose}>
+        <div className="reveal-words">
+          <label className="reveal-words__label" htmlFor={id}>
+            What players will see
+          </label>
+          <textarea
+            id={id}
+            className="field__input field__textarea reveal-words__box"
+            rows={revealRows(words)}
+            maxLength={REVEAL_WORDS_MAX}
+            value={words}
+            aria-describedby={`${id}-goes`}
+            onChange={(e) => {
+              setWords(e.target.value);
+              if (e.target.value.trim()) setEmpty(false);
+            }}
+          />
+          {empty && (
+            <p className="reveal-words__why" role="alert">
+              <WarningLine>Write what the players will see.</WarningLine>
             </p>
-          </div>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary reveal-words__show" onClick={show}>
-              <Icon name="eye" size={20} />
-              <span>Show players</span>
-            </button>
-          </div>
-        </Dialog>
-      </CentredPopUpScope.Provider>
+          )}
+          <p id={`${id}-goes`} className="reveal-words__goes">
+            Players get these words and nothing else.
+          </p>
+        </div>
+        <div className="dialog__actions">
+          <button type="button" className="button-primary reveal-words__show" onClick={show}>
+            <Icon name="eye" size={20} />
+            <span>Show players</span>
+          </button>
+        </div>
+      </Dialog>
     </SheetScope.Provider>
   );
 }

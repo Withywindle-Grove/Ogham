@@ -4,9 +4,10 @@
 // middle of the screen and fits its content (`.dialog--centred`, 440 to 720 px), on every screen, without any scope
 // around it. Nothing places it beside the button that opened it. Wide is centred at its own 720; Full, Side, Table,
 // Picture and the drawer keep their own forms; under 700 px a sheet still comes up from the bottom. jsdom draws no
-// layout, so a card's place is read from what the part sets on it: the centred-and-fitted form, and no place of its
-// own (no `top` or `left`), which leaves it to the dimmed page that centres it. The widths themselves are measured in
-// a real browser (tests/layout/player-popups-centred.spec.ts, wide-book-popups.spec.ts, stashTake.spec.ts).
+// layout and reads no media query, so these tests only say which form the part gives a pop-up; where it opens and
+// how wide it is, at each screen width, are proven in a real browser (tests/layout/popupsWide.spec.ts,
+// player-popups-centred.spec.ts, wide-book-popups.spec.ts, stashTake.spec.ts). The one guard here on the 700 px line
+// is the test that reads Dialog.css.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,9 +63,9 @@ async function tapOpen(name = 'Storm lantern', label = 'Storm lantern'): Promise
   return screen.getByRole('dialog', { name: label });
 }
 
-/** Whether the card is centred and fitted: the fitted form, and no place of its own beside a button. */
+/** Whether the part gave the card the centred, fitted form (its place and width are the layout checks'). */
 function centredAndFitted(card: HTMLElement): boolean {
-  return card.classList.contains('dialog--centred') && !card.classList.contains('dialog--anchored') && card.style.top === '' && card.style.left === '';
+  return card.classList.contains('dialog--centred');
 }
 
 describe('one rule for every pop-up off the phone (pw-1)', () => {
@@ -88,21 +89,7 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
     expect(card.classList.contains('dialog--sheet')).toBe(true);
   });
 
-  // Purpose: an upright tablet (820 px) and a desktop window (1600 px) keep the same rule (pw-3, pw-4; 55-2 A, 55-7 A).
-  it('keeps the rule upright and on a desktop', async () => {
-    for (const width of [820, 1600]) {
-      screenWidth(width);
-      const { unmount } = render(
-        <SheetScope.Provider value>
-          <Opener />
-        </SheetScope.Provider>,
-      );
-      expect(centredAndFitted(await tapOpen()), `at ${width} px`).toBe(true);
-      unmount();
-    }
-  });
-
-  // Purpose: a Wide pop-up opens centred at its own width (720), never fitted to its content and never beside its button.
+  // Purpose: a Wide pop-up keeps its own width (720), never fitted to its content.
   it('centres a Wide card at its own width', async () => {
     render(
       <SheetScope.Provider value>
@@ -112,12 +99,9 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
     const card = await tapOpen();
     expect(card.classList.contains('dialog--wide')).toBe(true);
     expect(card.classList.contains('dialog--centred')).toBe(false);
-    expect(card.classList.contains('dialog--anchored')).toBe(false);
-    expect(card.style.top).toBe('');
   });
 
-  // Purpose: Full screen, Side, Table, Picture and the drawer keep their own forms: none is fitted to its content, and
-  // none is placed beside its button.
+  // Purpose: Full screen, Side, Table, Picture and the drawer keep their own forms: none is fitted to its content.
   it('leaves Full, Side, Table, Picture and the drawer their own forms', async () => {
     const forms: [Partial<Parameters<typeof Dialog>[0]>, string][] = [
       [{ full: true }, 'dialog--full'],
@@ -135,8 +119,6 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
       const card = await tapOpen();
       expect(card.classList.contains(form), form).toBe(true);
       expect(card.classList.contains('dialog--centred'), `${form}: not fitted`).toBe(false);
-      expect(card.classList.contains('dialog--anchored'), `${form}: not beside its button`).toBe(false);
-      expect(card.style.top, form).toBe('');
       unmount();
     }
   });
@@ -153,8 +135,8 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
     expect(dialog.slice(dialog.lastIndexOf('@media', centred)).startsWith('@media (min-width: 700px) {')).toBe(true);
   });
 
-  // Purpose: on a phone (under 700 px) nothing changes: inside a sheet scope the pop-up is the sheet from the bottom
-  // (55-9), never placed beside its button.
+  // Purpose: on a phone (under 700 px) nothing changes: inside a sheet scope the pop-up is the Sheet, whose backdrop
+  // brings it up from the bottom (55-9; measured at 375 px in tests/layout/popupsWide.spec.ts).
   it('keeps the sheet from the bottom on a phone', async () => {
     screenWidth(375);
     render(
@@ -165,8 +147,6 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
     const card = await tapOpen();
     expect(card.classList.contains('dialog--sheet')).toBe(true);
     expect(card.parentElement!.classList.contains('dialog__backdrop--sheet')).toBe(true);
-    expect(card.classList.contains('dialog--anchored')).toBe(false);
-    expect(card.style.top).toBe('');
   });
 
   // Purpose: a pop-up opened from inside another follows the same rule, and closing it gives focus back to the button

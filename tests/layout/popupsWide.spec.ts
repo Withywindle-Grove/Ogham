@@ -8,6 +8,8 @@
 //      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1).
 //   4. On a phone (375 px) What players will see is the sheet from the bottom, the screen's full width, as before; the
 //      hook's edit box, being Wide, is the whole screen (Wide's own form on a phone).
+//   5. On a phone (375 px) a rule's ⓘ on the Rules tab and a call to adventure are the sheet from the bottom, the
+//      screen's full width (55-9, approved 2026-11-30; review of loop 6, leftover item 1).
 // Each pop-up leaves no layout problem; its picture is saved for sitting C (layout-screens/popups-wide-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -106,15 +108,34 @@ for (const size of [
   });
 }
 
-// Purpose 4.
+/** The sheet from the bottom: the screen's full width, its foot on the screen's foot. */
+async function expectSheet(dialog: Locator, what: string) {
+  const sheet = await boxOf(dialog);
+  expect(Math.round(sheet.width), `${what}: the full width`).toBe(sheet.screenWidth);
+  expect(Math.round(sheet.left), `${what}: from the left edge`).toBe(0);
+  expect(Math.abs(sheet.bottom - sheet.screenHeight), `${what}: on the screen's foot`).toBeLessThanOrEqual(1);
+}
+
+// Purposes 4 and 5.
 test.describe('on a phone (375 × 812)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
+  // Purpose 5.
+  test("a rule's ⓘ and a call to adventure are the sheet from the bottom", async ({ page }) => {
+    await openRules(page);
+    await page.getByRole('button', { name: 'About Armour class' }).first().click();
+    await expectSheet(ruleInfo(page), "the rule's ⓘ");
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.screenshot({ path: 'test-results/layout-screens/popups-wide-rule-375.png' });
+
+    await openCall(page);
+    await expectSheet(page.getByRole('dialog', { name: 'A debt come due' }), 'the call to adventure');
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.screenshot({ path: 'test-results/layout-screens/popups-wide-hook-375.png' });
+  });
+
   test('What players will see is the sheet from the bottom, full width; the edit box is the whole screen', async ({ page }) => {
-    const sheet = await boxOf(await openReveal(page));
-    expect(Math.round(sheet.width)).toBe(sheet.screenWidth);
-    expect(Math.round(sheet.left)).toBe(0);
-    expect(Math.abs(sheet.bottom - sheet.screenHeight)).toBeLessThanOrEqual(1);
+    await expectSheet(await openReveal(page), 'What players will see');
     expect(await layoutProblems(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/layout-screens/popups-wide-reveal-375.png' });
 

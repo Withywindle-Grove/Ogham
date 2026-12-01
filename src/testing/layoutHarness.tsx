@@ -224,8 +224,9 @@ if (new URLSearchParams(window.location.search).get('clash') === '1') {
 // A rule whose ⓘ holds long text (loop 6, pw-2; page 55, 55-1 B), only with ?longRule=1: Armour class's description and
 // each choice's notes run to several lines, so its pop-up fits out to 720 px on a tablet.
 if (new URLSearchParams(window.location.search).get('longRule') === '1') {
-  const ac = world.tables.library_entries.find((e) => e.id === 'entry-ac-style')!;
-  const data = ac.data as Record<string, unknown>;
+  const ac = world.tables.library_entries.find((e) => e.id === 'entry-ac-style');
+  if (!ac || typeof ac.data !== 'object' || ac.data === null) throw new Error("?longRule=1 needs the layout world's Armour class rule (entry-ac-style) with its data");
+  const data: object = ac.data;
   ac.data = {
     ...data,
     notes: 'Whether a better armour class is a higher number or a lower one, which changes how every stat block, every piece of armour and every shield in the campaign reads its number.',

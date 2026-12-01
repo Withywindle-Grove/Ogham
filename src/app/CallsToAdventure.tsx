@@ -65,7 +65,7 @@ import {
   type RumourTable,
 } from '../modules/library/rumours.ts';
 import { BookTapHead } from '../ui/creation.tsx';
-import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
+import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DieGlyph, dieOf } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, OptionRow, RowList, SkeletonRows, SourceLine } from '../ui/parts.tsx';
@@ -176,12 +176,16 @@ type SheetProps = {
 /**
  * The sheet, every step of it, in the book's scope (dec-12 E; the lead's ruling for E: the whole Calls to adventure
  * sheet, B's frames with it): BookTypeScope draws each step's Dialog in the book's faces, its title included.
+ * In `SheetScope` (55-9, approved 2026-11-30): on a phone each step is the sheet from the foot; from 700 px a centred
+ * card fitted to its content, as every card (pw-1). The edit box keeps Wide's own form (`EditWords`).
  */
 export function CallsSheet(props: SheetProps) {
   return (
-    <BookTypeScope.Provider value>
-      <CallsSheetSteps {...props} />
-    </BookTypeScope.Provider>
+    <SheetScope.Provider value>
+      <BookTypeScope.Provider value>
+        <CallsSheetSteps {...props} />
+      </BookTypeScope.Provider>
+    </SheetScope.Provider>
   );
 }
 
@@ -592,46 +596,52 @@ export function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Frame 4: the words and what it pays, as plain fields starting from the book's; this send only. Wide (pw-1, 55-3 D). */
+/**
+ * Frame 4: the words and what it pays, as plain fields starting from the book's; this send only. Wide (pw-1, 55-3 D),
+ * outside the sheet's scope, so on a phone it keeps Wide's own form, the whole screen (as #296 built it; sitting C's
+ * ⚑ on it stands).
+ */
 function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook; words: Words; onUse: (next: Words) => void; onCancel: () => void; onClose: () => void }) {
   const [body, setBody] = useState(words.body);
   const [pays, setPays] = useState(words.pays);
   const show = useToast();
   return (
-    <Dialog label="Edit before sending" wide onClose={onClose}>
-      <p className="calls__kicker">{hook.name}</p>
-      <textarea className="calls__field calls__words" aria-label="The words to send" rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
-      <label className="calls__pays">
-        <span>Pays</span>
-        <input className="calls__field" type="text" maxLength={500} value={pays} onChange={(e) => setPays(e.target.value)} />
-      </label>
-      <div>
-        <button
-          type="button"
-          className="button-secondary button-secondary--small"
-          onClick={() => {
-            setBody(hook.text);
-            setPays(hook.pays);
-          }}
-        >
-          Back to the book's words
-        </button>
-      </div>
-      <div className="calls__foot">
-        <button type="button" className="button-secondary" onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            if (!body.trim()) return show({ text: 'Write the words to send.', error: true });
-            onUse({ key: words.key, body: body.trim(), pays: pays.trim() });
-          }}
-        >
-          Use these words
-        </button>
-      </div>
-    </Dialog>
+    <SheetScope.Provider value={false}>
+      <Dialog label="Edit before sending" wide onClose={onClose}>
+        <p className="calls__kicker">{hook.name}</p>
+        <textarea className="calls__field calls__words" aria-label="The words to send" rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
+        <label className="calls__pays">
+          <span>Pays</span>
+          <input className="calls__field" type="text" maxLength={500} value={pays} onChange={(e) => setPays(e.target.value)} />
+        </label>
+        <div>
+          <button
+            type="button"
+            className="button-secondary button-secondary--small"
+            onClick={() => {
+              setBody(hook.text);
+              setPays(hook.pays);
+            }}
+          >
+            Back to the book's words
+          </button>
+        </div>
+        <div className="calls__foot">
+          <button type="button" className="button-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button-primary"
+            onClick={() => {
+              if (!body.trim()) return show({ text: 'Write the words to send.', error: true });
+              onUse({ key: words.key, body: body.trim(), pays: pays.trim() });
+            }}
+          >
+            Use these words
+          </button>
+        </div>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }
