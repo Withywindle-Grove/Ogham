@@ -78,6 +78,8 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 | Overlay `links[].packId` (Encounters and fights) | The same: an old id finds the replacing pack. |
 | `npm run pack:check` | Checks `replaces`: a list of ids, never the pack's own `meta.id`, and never the id of another pack in your library (one that isn't the pack being replaced). It reads one file, so it can't see the library, and says so. |
 
+*What the app does with it* (`meta`): the importer keeps `name`, `version`, `kind`, `source` and `notes` itself, and every other meta key with the pack as written, listed under "About this file" (`shortName` as "Short name"). `shortName` names the pack in a rules pop-up's source line; `meta.id` (else the slug of `shortName`, else of the name) is how another pack's `requires` finds it. `meta.replaces` is read by `pack:check` alone: the app doesn't read it yet, so an update is the pack you pick, and a `requires` or overlay link naming an old id finds nothing (the table above is the ruling, not yet built).
+
 `meta.prefers` (optional, every pack kind; sp-9, loop 7): `"<pack id>"`, the setting a supplement was written for. Beside `meta.requires`, which stays a hard need: `prefers` never blocks and never resolves anything. *What the app does with it:* reads it into the pack's meta and keeps it with the pack; the words ("Written for <setting>", and on another setting "Written for <setting>; some rules may not fit") come with spec C's screens. `pack:check` notes a `prefers` naming the pack's own `meta.id`.
 
 `meta.credits` (optional, every pack kind; F14, loop 7): text, who wrote the pack and its articles. *What the app does with it:* reads it into the pack's meta and keeps it with the pack (shown under "About this file", as other meta words), never in player text.
@@ -106,21 +108,26 @@ Every array is optional. Every entry needs an `id` (lowercase, dashes), unique a
 - Light items: `"lightTypeId": "torch"`.
 - **`food`** (optional; ruled 2026-10-30): `"fresh"` | `"preserved"` | `"cooked"`, for items eaten at camp (05, Eating suggests cooked first, then fresh, then preserved). Portions made by cooking are `"cooked"`.
 
+*What the app does with it* (items): the importer keeps each item as written; a player reads an item that is for sale, known, or in a kit. A line made from an item copies its name, weight, slots and stack, and the database fills in the details a player may see. The load reads `weightCoin` or `slots` by the campaign's mode, `stack`, `container`, `fixedWeightCoin`, `weightEmpty` and `weightFull`, and `carryBonus`; Add item and the shop read `forSale`, `bundle` and `unitName`; the light reads `lightTypeId`; camp's eating reads `food`; an unidentified item's face reads `appearsAs`, `noticed` and `looks`. Nothing reads `weightFactor` yet: a line weighs what the item's own weight says.
+
 ### lightTypes
 ```json
 { "id": "torch", "name": "Torch", "duration": 6, "unit": "turn", "radius": "30 ft", "warnAt": 1 }
 ```
+*What the app does with it* (lightTypes): players read light types. The light reads `duration` (a whole number, a level formula or `"permanent"`, which never runs out) in its `unit`, warns at `warnAt` (one step before it runs out when left out), and shows `radius` as written.
 
 ### classes
 ```json
 { "id": "lantern-warden", "name": "Lantern Warden", "xpTableId": "warden-xp",
   "hitDie": "d8", "fields": { "primeStat": "WIS" }, "notes": "" }
 ```
+*What the app does with it* (classes): players read classes. Creation and the sheet find the class's XP table by `xpTableId` (in its own pack, else the nearest pack below), and creation's HP prompt names `hitDie` ("d8 each"); the rules browser shows every other field in plain words. The version 2 fields are under classes below.
 
 ### xpTables
 ```json
 { "id": "warden-xp", "levels": [ { "level": 2, "xp": 2000 }, { "level": 3, "xp": 4000 } ] }
 ```
+*What the app does with it* (xpTables): players read XP tables. A character's level and the XP to the next one come from `levels` (each row's `level` and `xp`), on creation's starting XP, the sheet and levelling up.
 
 ### rulesSets (campaign settings presets)
 ```json
@@ -178,11 +185,15 @@ A rules set may also give `startingMoney` (text or dice, e.g. `"4d4 × 5 gp"`; i
 
 Race and class **requirements** are written `{ "<ABILITY>": <minimum> }` (e.g. `{ "STR": 9 }`; ruled 2026-10-25): a choice whose scores fall short is greyed out at creation, with the reason.
 
+*What the app does with it* (rulesSets): players read rules sets, less their GM-only sections, which the database keeps apart; a byOption, in the set or in a section, is merged over its base by the options reader. `time` fills a new campaign's time lengths; `currency` gives the purse its coins (the top rules set that names any); `encumbrance` is the load (its modes, tiers, armour rows, `treasureWeights`, `containers`, `separateCategories`, `miscGearCoin`); `itemCategories` orders Add item and gives an unidentified item its face; `magicItems.charges` gives a charged item its dice and whether its count is hidden; `startingMoney`, `startingGear`, `startingEquipment`, `creation.kits.pick`, `hitPoints` and the requirements are creation's; reference sections are shown as written and read by `lookup()`. Nothing in the app reads `levelLoss` (Lose a level is R2), `campaignFlags`, `xpPartySplit` or `initiative` yet (the fight screens that would read `initiative` aren't wired; see Encounters and fights).
+
 ### conditions
 ```json
 { "id": "stunned", "name": "Stunned", "defaultRounds": 1, "notes": "Short reminder text" }
 ```
 A condition may carry **`icon`** (a name from the app's fixed list of symbols; without one it shows its first letter in a circle) and **`stacks: true`** (each mark adds 1: "×2"). Ruled 2026-10-25. **The status symbols** (R3-6, 2026-11-08, mockup `design/mockups/players/03-status-symbols.html`): `icon` names one of 25: `flame`, `star`, `ghost`, `shield`, `arrow-forward`, `arrow-back`, `bolt`, `eye-slash`, `eye-half`, `sun-slash`, `lock`, `chain`, `bed`, `moon`, `stone`, `spiral`, `hand`, `drop`, `blot`, `feather`, `bread`, `cup`, `snowflake`, `skull`, `crack`; any other value shows the first letter, and `pack:check` warns. A condition may carry **`tone`** (new 2026-11-08, R3-6): `light`, `harm`, `boon` or `neutral`, the colour of its Status ring on the Player screen (the lit-light glow, danger, info or ink); without one, or with any other value, the ring is ink, and `pack:check` warns on a value outside the four. `tone` is the ring's colour only: **`family`** keeps its meaning below (the pack's grouping in + Status). Invented example: `{ "id": "fen-sting", "name": "Fen sting", "icon": "drop", "tone": "harm", "notes": "Slow for a turn" }`. `notes` is the **brief effect** shown under the status's name everywhere (M5 gate B6, 2026-11-01); `pack:check` warns when it's missing. A condition may carry **`family`** (ruled 2026-11-01, B6; G-46): a short name shared by related conditions (the pack's kinds of poison, say); the + Status pop-up groups them behind one row named after it. Families come only from the pack: the app has no list of its own. A condition may instead have **ordered levels** (ruled 2026-10-30, WA3): a status that steps up and down through named levels, shown by its current level's name: **`levels: [{ id, name, effects }]`**, in order, with step up and step down (confirmed 2026-10-30; invented example: Dazed → Reeling → Out cold). The inebriation rule, a fae-woodland option, is the first user. A condition with **`appliesTo: "item"`** is a damaged-item state (bent, broken; G-52, 2026-11-01; Format additions from the zine-compendium survey).
+
+*What the app does with it* (conditions): players read conditions. + Status lists them with `notes` as the brief effect, groups a `family` behind one row, and starts a timer at `defaultRounds`; the Player screen's Status ring reads `icon`, `tone`, `stacks` ("×2") and `levels` (the current level's name). `appliesTo: "item"` is kept; nothing tells an item's state from a person's yet.
 
 ### statBlocks
 ```json
@@ -193,6 +204,8 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - `fields` is free-form label → value, so any system's stat line fits.
 - `hp` may be a dice expression; the GM rolls or uses `hpAverage`.
 - Behaviour fields (`profile`, `nudges`, `abilities`, `triggers`, `actionMenu`, `tables`) are optional; see Encounters and fights (M6-13). `variants` (one block in several sizes) and `parts` (body parts with their own hit points) are in Format additions from the zine-compendium survey (G-60, G-59; 2026-11-01).
+
+*What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp`, `hpAverage`, `description`, `abilities` and `groupAbilities`, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
 
 ### tables
 ```json
@@ -206,6 +219,8 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - **`treasure`** on a row (F7, G-231; sp-16, built 2026-11-30, spec supplement-format, #308): what the row's find carries, a list of treasure entries in the hoard's shape (Adventure packs §2: `text`, `value`, `coins` with `coinsReadAs`, `qty`, `itemId`, `magicItem: { name, text, noticed?, source? }`, and `valueOf` below). Invented: `{ "min": 1, "max": 2, "result": "A Bog lurker, gnawing a curved green dagger", "statBlockId": "bog-lurker", "treasure": [ { "text": "A curved green dagger", "value": { "heron": 12 }, "magicItem": { "name": "Fang of the Reedwife", "text": "Forged by the Reedwife of the lower fen; it never rusts in water.", "noticed": "The blade is green and wet to the touch." } } ] }`. The same `magicItem` may ride a person's `holds` line (§5), so a guard's keys keep their truth (F1's rest). `pack:check` checks a row's treasure as a place's (its coins, `qty`, `valueOf` and magic item, the leak check on `noticed`), and on a person's held line the magic item the same way. **What the app does with it:** the importer keeps the row's treasure as written, hidden part and all; a table is the GM's, so the database keeps every row of it from players. On a table opened to players (`"gmOnly": false`) the importer leaves each row's `magicItem`, `value` and `itemId` out, and says so (the database hides an entry's own fields only; hard rule 5); its words, count and coin reach players with the table: take `"gmOnly": false` off to keep the row's treasure the GM's. The app reads a row's treasure as a hoard's rows (a thing with its worth and its magic item's name, coin), and a held line's truth with the person's things, the GM's like the person; nothing hands a row's treasure out or shows it yet (A-2: its screen waits for the designer's page "Adventure shapes and Update all").
 - **`valueOf`** on a treasure entry, on a row or at a place (F8, G-232; sp-16, built 2026-11-30, #308): `"each"` (the `value` is each one's, `qty` of them) or `"lot"` (the value is the whole entry's); `"lot"` when left out, as packs wrote it before. Invented: `{ "text": "Eel-bone pins", "qty": 4, "value": { "bit": 3 }, "valueOf": "each" }`. `pack:check` and the importer note any other value, read as the lot. **What the app does with it:** reads it with the entry (each or lot), for the GM; no screen shows a worth's each or lot yet (A-2), so the hoard's value line reads as before.
 - All numbers here are invented examples.
+
+*What the app does with it* (tables): a table is the GM's (the database sends players only one marked `"gmOnly": false`). The GM types what the dice showed and the matching row lights: every row shape is read (`min` and `max`, a composite die's `key`, a matrix, a lookup, `cells`, `items`), and an encounter's card lists a row's stat blocks: its `statBlockId` with the row's `count`, then each of `statBlockIds` with its own count. A row written oddly is left out, never guessed.
 
 ### fieldTemplates (sheet layouts)
 
@@ -222,6 +237,8 @@ A field `from` a table may carry **`alsoFills: "<field key>"`** (cw-12, 2026-11-
 
 A field may carry **`fill`** (ruled 2026-10-25): the filled value it shows, named like hook targets: `abilityModifiers.<KEY>`, `saves.<key>`, `attack`, `hitDice`, `spellSlots`, `skills.<code>`, `title` (invented: `{ "key": "saveR", "label": "Save vs river", "type": "number", "fill": "saves.R" }`). The field shows the filled value; a hand edit follows the keep-or-use rule. Filled values no field claims show in a read-only "From your setting" block.
 
+*What the app does with it* (fieldTemplates): players read sheet layouts. Creation asks every field marked `required` (never one marked `atCreation: false`), lists a field `from` a table and fills its `alsoFills` field with the pick; the sheet shows each field's `fill` as the worked-out figure, with its breakdown. `abilityModifierColumns` and `alignmentBlurbs` are read from the rules set on the scores' lines and the Name step.
+
 ### calendars (basic calendar in M5; the rest R3)
 ```json
 { "id": "my-world", "name": "Reckoning of the river towns",
@@ -237,6 +254,8 @@ A field may carry **`fill`** (ruled 2026-10-25): the filled value it shows, name
 
 **`defaultStart`** (optional; ruled 2026-10-29, confirmed 2026-10-30): the calendar's suggested start date, `{ "month": 1, "day": 1 }` (months counted from 1, as in `events`). It prefills the campaign's **Calendar start** (05, Seasons, weather and the calendar); without it the time strip shows "Day N" until the GM sets a date or answers "Which season?". Leave it out unless the book gives one (no invented rules).
 
+*What the app does with it* (calendars): the clock reads `daysPerWeek`, `months` (their days and seasons) and each month's `extraDays` (outside the week unless `inWeek: true`), and `defaultStart` prefills Calendar start; players read a calendar's names, months and seasons through `campaign_calendars`. `weekdays` (the names), `moons`, `events`, a month's `moon` and `seasonPhase` are kept; nothing reads them yet (R3).
+
 ## JSON format version 2 (additions)
 
 Version 2 keeps everything in version 1 and adds the kinds and fields below. They were found by converting a complete published system as a private test (2026-10-18), and adopted from that pack's shapes (2026-10-22). **Only the core fields are needed for the app to work**; everything system-specific is optional, so a homebrew pack can be tiny. The importer accepts both versions.
@@ -244,6 +263,8 @@ Version 2 keeps everything in version 1 and adds the kinds and fields below. The
 **Any entry** may carry `source` (a page reference such as `"Book p. 42"`, or an object keyed by class when pages differ; shown in rules popups from M4 as "From your setting: <short name> · <page>", where the short name is the pack's optional `meta.shortName` or else its name; no line when there's no source; a class-keyed source shows the character's class, else all), `notes` (up to three short sentences) and `shareable` (informational).
 
 **Formulas.** Wherever a number can depend on level, a pack may give `{ "formula": "6 + level" }` instead of a number. Allowed: numbers, `level` (the caster's or owner's level), `+ - * /` (also `×` `÷`), brackets, `floor()`, and dice such as `1d6`, `d8`, `level d6` or `(level + 1)d4`. The app works out the number or dice expression (e.g. `1d6 + floor(level / 2)` at level 3 is `1d6 + 1`); it never rolls. Results are whole numbers: a fraction is rounded down and shown as "(rounded down)". Anything else stays text, as written. Limits: levels 1–99, at most 100 dice, 200 characters. ◈ Variables other than level are deliberately left open.
+
+*What the app does with it* (any entry, formulas): a rules pop-up ends with `source` as "From your setting: <short name> · <page>" (a class-keyed source by the character's class); the rules browser shows `notes` and every other field in plain words; `shareable` is kept, and nothing reads it. A formula is worked out by the one evaluator wherever a figure is read (a light's duration, a spell's range, a filled field), never rolled.
 
 **options** (rules choices made when a campaign attaches the pack)
 ```json
@@ -277,6 +298,10 @@ Version 2 keeps everything in version 1 and adds the kinds and fields below. The
 `category` (optional, display only, ruled 2026-10-24): a heading the optional-rules list groups the option under within its pack (the converter sets `"Adventure mechanics"` on an adventure's mechanics). It never affects choices.
 A rules set can then carry `"byOption": { "lantern-oil=off": { ... settings ... } }`, merged over its defaults when that choice is picked.
 
+*What the app does with it* (creation methods): creation reads the `creation-method` option's choices, each one's `races` (`none`, `required`, else optional) and `methods`, and offers the classes whose `creationMethods` include the method.
+
+*What the app does with it* (options): a campaign's Rules tab lists each option by its `category` (or group), its choices as a segmented control or a ▾ row (`short`), and keeps the GM's pick, locked by `changeLater`; `requires` hides an add-on until its parent's choice is made. The options reader merges each `byOption` over its base; the option gate takes an entry whose `option` is off out of every list behind it; `ruleKey` and `extends` join options across packs (one pick per rule); patches apply to the entries they match, in every attached pack. `sheetFields` is read by `pack:check` alone.
+
 **races**
 ```json
 { "id": "marsh-folk", "name": "Marsh folk", "abilityModifiers": { "DEX": 1 }, "vision": "sees in the dark 30 ft",
@@ -285,6 +310,8 @@ A rules set can then carry `"byOption": { "lantern-oil=off": { ... settings ... 
 **A class reaching other packs' races (G-06's race side; ruled 2026-11-03, `design/rulings/m5b-packs-g80-g06-2026-11-03.md` pg-2; built in M5b).** A class may carry `raceMaxLevels: { "<raceId>": <level> | null }` (`null` = no limit). Wherever a race's class limits are read (creation's class offer, level-up's cap), every attached class's `raceMaxLevels` merges into that race's `classMaxLevels`. The race wins when it already names the class (`pack:check` warns of the clash); an unknown race id is a warning; a race not named stays closed to the class.
 
 A race's `classMaxLevels` as an empty table (`{}`) means no class limits: every class is offered (a conversion may lift limits this way; `npm run pack:check` notes it; ruled 2026-10-26). Races may also carry `requirements`, `npcOnlyClasses`, `saveBonusByCon` {saves, byCon [{con, bonus}]} (ruled 2026-11-25, not built: an entry that names a whole save always holds and is counted into it; one written for part of a save holds at times; 05, "Save bonuses in the number") and `optionalAbilities` (used when an option is on).
+
+*What the app does with it* (races): players read races. Creation offers classes by the race's `classMaxLevels` (an empty table: every class), `npcOnlyClasses` and `requirements`, with every attached class's `raceMaxLevels` merged in; creation adds its `abilityModifiers` to the scores, and an option that is on merges its `optionalAbilities` in; the saves read `saveBonusByCon`. The rules browser shows `vision`, `languages` and `abilities` as written.
 
 **classes.** Core: `id`, `name`, `xpTableId`, `hitDie` (e.g. `"d8"`). Optional:
 - `progression` [{level, xp, hitDice, saves {...}, spellSlots? [...], hpGain?}], with the attack as `attack` (one number) or `thac0` + `attackBonus` (both kept), and `conModifierApplies` (false once CON stops adding). When present, the app uses it to fill the sheet on level-up. **`hpGain`** (ruled 2026-10-29, E44): `{ "fixed": 2, "addCon": false }` on a row whose HP gain is a set number instead of a roll (`addCon`: whether the CON modifier is added); level-up then hides the roll tiles. The app never guesses a fixed gain from `hitDice` text.
@@ -300,6 +327,8 @@ A race's `classMaxLevels` as an empty table (`{}`) means no class limits: every 
   - **`scrollCopy`** (E42): `{ note, consumesScroll: true }`, the copy-into-book rule shown as text, and whether copying uses the scroll up (default true).
   - `blockedBy` (ruled 2026-10-25, B25): gear that stops this class casting, `{ armour: [armour types] | "any", shields?: true | "wood" | "metal", tags?: [item tags], castingTypes?: [casting types this applies to], note }`. Such gear can still be equipped (if `armourAllowed` permits it); the character gets a derived status while it's worn. `statusName` names that status (default "Can't cast").
 - `turningTableId`, `trackingByLevel` (system-specific references).
+
+*What the app does with it* (classes, version 2): creation offers a class by its `creationMethods` and `requirements`, shows `race` on the Race row, the prime requisites' XP modifier (`primeXp`, `primeRequisiteNote`) and its `firstSpells`; the sheet fills its figures from `progression` at the character's level, its powers' dots from `abilities[].uses`, its skills from `skills`; the equip check reads `armourAllowed`, `weaponsAllowed` and `spellcasting.blockedBy` (`statusName`); magic reads `spellcasting` (`learnByLevel`, `scrollCopy`, `known`). Nothing reads a row's `hpGain` yet (level-up asks for the roll), nor `turningTableId` or `trackingByLevel`; the rules browser shows them as written.
 
 **spells** and **spellLists**
 ```json
@@ -318,6 +347,8 @@ A race's `classMaxLevels` as an empty table (`{}`) means no class limits: every 
 
 Spells may also carry `castingTypes` [`arcane` | `divine`], `reversible` and `reversedName`, `saves` [save keys], and `concentration`. A duration can be `{value, unit}`, `{formula, unit, text?}` (`text` keeps the book's wording beside the worked-out formula), `{roll, unit}` (rolled by the GM) or plain text. **Any** field can instead be an object keyed by class id when it differs between lists.
 
+*What the app does with it* (spells and spell lists): players read spells and lists. Magic and creation's spells step read each spell's `lists` (or a list's `levels`), its range and duration (worked out at the caster's level), `reversible` and a field keyed by class; a list's `levelNames` names its levels. Nothing reads a list's `extends` yet, and `pack:check` doesn't check it; a spell's `uncommon` is checked by `pack:check` alone.
+
 **tables** (new shapes)
 - Composite dice: `"die": "d4/d10"` with a `"key"` on each row (e.g. `"3/7"`).
 - Nested: a row's result may name another table, or the table gives `"nextTablePattern": "wild-{result}"`. Table ids match whatever their case, and a trailing marker on the result (`*`, `†`, `‡`) is dropped: the cell `B-Animal*` opens `wild-b-animal`. `pack:check` notes a filled-in id that isn't a table in the pack, and an `onHit.columns` or `encounterColumn` label that isn't a column of its table (the app opens the first column instead; pack review area 2, 2026-11-03).
@@ -326,10 +357,13 @@ Spells may also carry `castingTypes` [`arcane` | `divine`], `reversible` and `re
 - `"kind": "matrix"` (rows × columns, e.g. level × target): `columns` [labels] and rows `{ "level", "results": [...] }`; `"kind": "lookup"` (key → value, no die): rows `{ "key", "value" }` or `{ "key", "values": [...] }`.
 - Rows may carry **`spells`** (a list of spell ids; ruled 2026-11-02): the spells the roll gives, read by First spells — a whole-book row lists every spell of the book; `pack:check` warns on a `rollTable` row without it. Rows may have `group` (a sub-heading) and `note`. A table may have **`group`** (ruled 2026-11-09, G-215): the book's heading over it, which the sheet's Details ledger groups by; none where the book has none. A table may have `dieNote`, `option` and `roll` (die text for lookups), and **`description`** (ruled 2026-11-01, M5 gate B2; G-44): one line saying what the table covers, shown under its name in the GM's table list. In the table itself every row shows a one-line description at every level: its `note`, or, when the result names a stat block, that block's `description` (converters fill `note` where the book gives one; `pack:check` warns when either isn't text). `option` is `"<optionId>"` (shown when that option's choice is `on`) or `"<optionId>=<choiceId>"` (shown for that choice), written like `byOption` keys (ruled 2026-10-24; the same meaning on every adventure entry, see Adventure packs §14). Tables are GM-only without any `gmOnly`; `"gmOnly": false` opens one to campaign members (GM-only sections, above). A row may carry **`tableId`** beside `result` to open a sub-table from its own text (G-42, ruled 2026-11-01; see Format additions from the zine-compendium survey).
 
+*What the app does with it* (tables, new shapes): the table reader reads each shape (a composite die's `key`, a matrix's `columns` and `results`, a lookup's `key` and `value` or `values`), opens a nested table by a row's `tableId`, its `tableRef` or the `nextTablePattern`, and First spells reads a row's `spells`; the sheet's Details groups tables by `group`.
+
 **treasureTypes** (may also carry `name` and `averageGp`, as text)
 ```json
 { "id": "tt-k", "letter": "K", "kind": "hoard", "entries": [ { "chance": 40, "amount": "2d6 × 100 sp" }, { "chance": 10, "amount": "1 magic item" } ] }
 ```
+*What the app does with it* (treasureTypes): a treasure type is the GM's, kept as written and shown in the rules browser; nothing rolls or reads its `entries` (the GM rolls them at the table).
 
 **items** (new optional fields): typed blocks `weapon`, `armour`, `animal`, `vehicle`; free-form `fields`; `slot` (`armour`, `shield`, `hand`, or `worn` for things worn without taking a hand or the armour place — gauntlets, rings, cloaks, boots; any number may be worn, bonuses count while worn; mb-5, 2026-11-04); `hands` (1 or 2); `armourType` (a type named in classes' `armourAllowed`, or `chosen` when the GM picks the base armour on handing it out; it alone decides who may wear the armour); `armour.type` (the `armour` block's `type`, below: the category the armour **carries as**, for load and movement; defaults to `armourType`; magic armour that is lighter to carry names the lighter category here; `pack:check` lists items where the two differ; al-1, 2026-11-05, G-145); `weaponTags` (e.g. `Melee`, `Missile`, `Blunt`); **`weapon.improvised`** (optional boolean, R3-12, 2026-11-08): true for an improvised weapon (a chair leg, a reed pole), which is not a weapon type, so never a weapon skill pick; a variant (an item with `baseId`) isn't one either, its base type's skill covering it; `pack:check` names an `improvised` that isn't true or false; `material` on shields; `cursed`; **`availability: { where?: [settlement sizes], chance?, rarity?, note? }`** (a6-2, 2026-11-05, G-121: where the item is sold, in the setting's own size names as `settlement.availability.bySize` writes them; its chance of being in stock, "x-in-6" or "always"; the book's rarity word; anything else as a note; shown on the GM's buy card after the M5b gate, and used by Ask for… once places have sizes, M8b); `charges` {initial (a number or dice), rechargeable, note?, unit?, units?} (`unit` and `units`, ruled 2026-11-28, dg-5, dg-18; built by loop 3, `specs/dec5-gaps.md`: what the count counts, "portion" and "portions"; `units` defaults to `unit` + "s"; without `unit` the app says "charge"; a unit is a countable word, "flask", not "oil"; `pack:check` warns on a unit that ends in "s", and notes an item with `charges` and no `unit`, F9, #302); `gmOnly` (list of field names hidden from the holder until revealed); `fuelItemId`; `properties` [{name, note}]; `container`; `usableBy` (class ids or tags); `shareable` (informational in R1). Shield `material` is a list (`["wood", "metal"]`). A **found** scroll carries `castingType` (`arcane` / `divine`), chosen when the GM hands it out. `unitName` and `pluralName` (ruled 2026-10-26): one unit of a stackable item ("torch") and two or more ("torches"), for toasts and the how-many prompt; without them the app says "Torch ×3". The checker warns when they aren't text.
 
@@ -342,6 +376,8 @@ Spells may also carry `castingTypes` [`arcane` | `divine`], `reversible` and `re
 
 Hooks read `slot`, `hands`, `armourAllowed`, `spellcasting` (with `blockedBy`) and `castingType`. Gear the class's `armourAllowed` or `weaponsAllowed` doesn't permit is blocked from being equipped (ruled 2026-10-25); `blockedBy` gear is allowed, with the derived status.
 
+*What the app does with it* (items, version 2; the armour block): the sheet's AC reads the worn `armour` block (`ac` or `aac` by the rules set's direction, `acBonus`, `magicBonus`), the load reads `armour.type` as the class it carries as, and the At hand list reads `weapon` (its damage, `modes`), `slot` and `hands`; a magic item's `baseId` or `baseArmour` gives its base. Armour or a weapon the class's `armourAllowed` or `weaponsAllowed` doesn't permit is blocked from being worn or held; other gear the hooks warn on is worn anyway. `weapon.baseWeapon` is read by `pack:check` alone.
+
 **startingKits** [{id, name, classIds?, items [{itemId, qty}], costGp?, rolls?, classItems?}] — `qty` may be dice and `itemId` may name a required pack's item (G-57, 2026-11-01; Format additions from the zine-compendium survey)
 ```json
 { "id": "warden-kit", "name": "Warden's kit", "classIds": ["lantern-warden"],
@@ -353,10 +389,13 @@ A kit without `costGp` is free. A **rolled kit** has `rolls` [{name, die, times?
   "rolls": [ { "name": "Armour", "die": "d6", "rows": [ { "min": 1, "max": 3, "items": [] },
     { "min": 4, "max": 6, "items": [ { "itemId": "quilted-coat", "qty": 1 } ] } ] } ] }
 ```
+*What the app does with it* (startingKits): players read kits. Creation's Gear step offers a class the kits naming it in `classIds` (and those naming none), charges `costGp` (none: free), adds each line's `qty` of its item (dice rolled at the table), offers each of `rolls` (only to its `forClasses`; a `distinct` roll allows no row twice), and shows `classItems` as "Also".
 
 **lightTypes**: `warnAt` is the pack's warning time and wins; without it the warning comes one turn before burnout (ruled 2026-10-30, A6). `duration` may be a formula; `fuelItemId` names the item consumed when it runs out. A light item is marked **`consumed: true`** (it leaves play when it burns out) or is a holder with **`fuel: "<item id>"`** (it stays; one fuel item is used); with neither, the GM is asked once per light type. **`warnAt`** (`{value, unit}`, per light type) sets when the warning shows; by default one step before it runs out. Ruled 2026-10-25.
 
 **statBlocks** (new optional fields): `abilities` [{name, note}], `hpAverage`, `description` (one short line), `group` and `groupAbilities` (shared by every member of a family, e.g. great cats), `hpVaries` (true when Hit Dice depend on age, size or summoning; the app asks the GM for HD before working out hp).
+
+*What the app does with it* (lightTypes and statBlocks, version 2): the light reads `consumed` and `fuel` (or `fuelItemId`) on the light type, and `warnAt` and a formula `duration` as above. The GM's stat block draws `description`, `abilities` and `groupAbilities`; the rules browser labels `hpVaries`, and nothing asks the GM for Hit Dice from it yet.
 
 **Structured Markdown** stays version 1 in R1 (item, light, class, xp, condition, statblock, field, rules, calendar, table). The new kinds are JSON only.
 
@@ -378,6 +417,8 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
   { "id": "roam", "name": "Roaming", "step": { "value": 1, "unit": "day" }, "procedure": [], "checks": [], "movement": {}, "rest": {},
     "terrain": [], "camp": {}, "activities": [], "weather": {} } ] }
 ```
+*What the app does with it* (exploration, modes): players read a rules set's `exploration`; with `playerReadable: true` the scene shows them every procedure as a reference list. The expedition engine reads each mode (its `step`, `procedure`, `checks`, `movement`, `rest`, `terrain`, `terrainClasses`, `camp`, `activities`, `weather`), leaves out one whose id starts `app:`, reads `note` (or `notes`) and `option` (or `onlyWithOption`) wherever they sit, and draws `icon` from its 19; another icon shows the plain dot.
+
 
 **GM reference panels** (`gmReference`, ruled 2026-11-01, M5 gate B4; G-45): on a rules set or an adventure, GM-only: `[ { "id", "title", "entries": [ { "heading", "text", "tableId"?, "source"? } ] } ]`. Each panel shows after the app's standard ones (Combat, Dungeons, Class abilities, Equipment, Tables) on the GM reference screen (05), tagged with where it came from; `text` is the book's rule in the pack's own words with its page in `source`; `tableId` names a table the entry opens. `npm run pack:check` warns when a panel has no entries or an entry no text. Read from M5b.
 
@@ -399,11 +440,15 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
   "chance": { "die": "d8", "on": [1] }, "onHit": { "tableChoices": ["creep-shallow", "creep-deep"], "note": "Pick by depth." } }
 ```
 
+*What the app does with it* (panels, player actions, steps, checks): the GM reference screen shows each `gmReference` panel after its own, the GM's alone; Something else… lists `playerActions` under their `group`. The scene runs each procedure step by its `kind` (a `roll` opens its table, or the season's by `tableBySeason`) and each check on its `every` and `when`, its chance from `chance`, `byTerrain` with `terrainChance`, or the terrain's `chanceDie`, its `modifiers` (`ifPartyHas`, a `weatherTag`, a `routeType`), `alsoWhen` and `onlyWhen`, and on a hit its `onHit` (`tableId`, `tableChoices`, `regionTables`); the GM types every die.
+
 **Movement.** Turn by turn: `{ "kind": "perStep", "formula": "…", "familiarFormula": "…", "unit": "ft" }`, shown as information. Day by day: `{ "kind": "budget", "name": "…", "unit": "points" | "miles", "perDay": "<formula of speed>", "forced": { "factor"?: <number>, "add"?: <int>, "stack"?: "once" | "add", "note"? }, "routes": [{ "id", "name", "cost"?, "column"?, "note"? }], "mounted": <int>, "vehicle": <int>, "costPer": { "value": 4, "unit": "mile" } }`. **`unit`** defaults to `"ft"`. `perDay` is rounded down; **`mounted`** and **`vehicle`** are whole-number speeds that replace the party's speed in `perDay` when it rides or has a cart (confirmed 2026-10-30). Format names confirmed 2026-10-30:
 - **`routes`**: the pack's routes (Wild, Road, River…), each with an optional `cost`, the encounter-table `column` it uses, and a `note`. A route's `id` is what checks' `routeType` modifiers and `alsoWhen` name. It replaces `roads` and `tracks` (the private packs move in their next candidates).
 - **`forced`**: either `factor` (the pack's factor on the day's budget, rounded down) or `add` (whole points); **`stack`** says whether repeats stack (`"add"`) or not (`"once"`, the default). **`costPer`** (G-07) is the distance one terrain cost covers (it replaces `terrainCostPer` and `movement.hexSize`; the hex size itself stays on `hexGrid`, G-05).
 
 **Terrain:** `terrain: [{id, name, class?, cost?, searchCost?, lostChance?, wanderChance?, mounts?, vehicles?, encounterTableId?, encounterColumn?, note?}]` and `terrainClasses: [{id, name?, cost, searchCost, lostChance, wanderChance, mounts: "ride" | "lead" | "none", vehicles}]`, both **inside the mode**. A terrain names a `class` and takes its numbers unless it overrides them, or gives its numbers inline with no class (both are valid). `encounterTableId` is the table rolled when a wandering check (one using `wanderChance`) hits there; **terrain faces** with no die use the check's own die if it has one, else the mode's **`chanceDie`** (`"d6"`, a mode field), else d6 (ruled 2026-10-29), and the prompt reads "1–2 on d6"; **`encounterColumn`** picks that table's column by terrain (it beats the check's `onHit.columns` when both are set). Locations carry `terrain`; adventure packs may add terrain types (prefixed with their code). The converter turns percentage-style rules into costs and chances and lists the conversions in its report.
+
+*What the app does with it* (movement, terrain): a day mode's `budget` movement gives the day's points (`perDay`, `forced`, `routes` with their `cost` and `column`); a turn mode's `perStep` formula is shown as information. Terrain and its class give a hex's `cost`, `searchCost`, `lostChance`, `wanderChance`, `mounts`, `vehicles` and encounter table. Nothing reads `costPer` or `familiarFormula` yet.
 
 **Camp:** `camp: { procedure: [steps], quick: { option: "<option id>" }, note? }`, or **`camp: { sameAs: "<mode id>" }`** to reuse another mode's camp (it replaces `camp.procedure` written as a mode id). By default only `watches`, the night `check` and the sleep `roll` prompt; a sleep step may carry `onGoodRest` effects (e.g. `[{ "heal": 1 }]`), which the app offers with one confirm, and **`onBadRest`** `[{ "condition": "<condition id>" }]`, offered the same way. A dungeon mode may define its own camp. M5b additions (ruled 2026-10-30; names fixed the same day, and revised that night):
 - The camp's `procedure` gives the order (05: set up → fire, cooking, campfire talk → eat → watches → night check → sleep); steps it leaves out are skipped.
@@ -428,11 +473,15 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
   "result": "1d4 bundles", "onlyIn": ["roam"], "onlyOnTerrain": ["marsh"] }
 ```
 
+*What the app does with it* (camp, activities): the camp card runs the camp's `procedure` in its order (or the `sameAs` mode's), with `cooking` portions counted as cooked food, the `sleep` rows' result and `onGoodRest` or `onBadRest` effects offered to the GM; the activity buttons offer each activity where `onlyIn` and `onlyOnTerrain` allow, to those `requires` lets act (at most `maxActors`), take its `cost`, read its `chance` (best of the skills listed; `bestOf`), `modifiers`, `result`, `tableId` or `tableByTerrain`, `bySeason` and `bySpecialSeason`, and put `yields` (or `units`) in the finder's pack.
+
 **Seasons and weather:** `seasons: [{id, name}]`; **`weather`** sits at the rules-set level as the default for day-by-day modes (a mode's own `weather` overrides it): `weather.tables` keyed by season id or `any`, rolled once a day unless **`rollEvery`** `{ value, unit }` says otherwise, with rows carrying `tags` (`poor-visibility`, `impeded`, `wet`…); `weather.onlyWithOption` (it replaces `weather.option`): with that option off, the whole weather block and every procedure step of kind weather (a `roll` with the `weather` icon) are skipped, with no prompt (ruled 2026-10-29). **`weather.tags`** (ruled 2026-10-25) is keyed by tag id: `{name, budget?, note?, warn?}`. **`note`** (one field; confirmed 2026-10-30, merging the provisional `effect` into it, which the importer keeps reading as an alias — ruled 2026-11-01, engine reconcile ⚑ 4; A11) is the pack's player-facing text for the tag, shown after its name ("Wet · lighting a campfire is hard"), with any number it changes ("Travel impeded · −2 travel points"); it shows on the weather card and the weather prompt (fires, food). A rolled weather lasts until the next `rollEvery` step (A12). `budget` is added to today's travel budget (shown on the budget line: "Weather −2"); `warn` is text the GM sees when the party moves (nothing is ever blocked). Changes to check chances stay as checks' `weatherTag` modifiers. Players see the weather, the budget line and each tag's name and effects in plain words (ruled 2026-10-30, D1, replacing "never tag names"); the weather tables stay GM-only. Invented example: `"tags": { "mired": { "name": "Mired", "budget": -2 }, "fog": { "name": "Fog", "warn": "Hard to keep your bearings" } }`. Special seasons: `{id, name, weatherTableId?, weatherFrom?, encounterSwap?, effects?, start? (kept for R3)}`; **`encounterSwap`** `{ chance: { die, on: [ints] }, tableId }` (singular; it replaces `encounterSwaps`); `weatherFrom` is a season id, `effects` text. Daylight: optional sunrise and sunset, **`daylight.byMonth`** `[{ month, sunrise: "HH:MM", sunset: "HH:MM" }]` (by season works the same way).
 
 **Rest:** per mode, `rest: { every: {…}, length: {…}, condition: "<condition id>", note? }`, or `null` for no rest in that mode.
 
 **Time lengths:** `time.turnsPerHour` (a whole number; when given it wins over the hour worked out from `turnMinutes`; confirmed 2026-10-29, and `npm run pack:check` warns when `turnMinutes` × `turnsPerHour` isn't 60). `time.extra: [{id, name, minutes | hours | days, showOnClock?}]`, usable in reminders' `every`. At most one shows on the clock, and only if it divides a day evenly.
+
+*What the app does with it* (weather, rest, time): the weather card asks for a roll on `weather.tables` by season (or `any`) once a day or on `rollEvery`, its rows' `tags` read by checks and effects; a mode's `rest` prompts its rest; the clock reads `time.turnsPerHour` and shows at most one `time.extra` length marked `showOnClock`.
 
 **Leaving the dungeon** (ruled 2026-10-29, D24; 2026-10-30, DG17–DG19): a rules set's **`dungeonExit`** turns on the **Leave the dungeon** button and its escape rolls (05) when it's present (and its `onlyWithOption` is on, if it has one):
 
@@ -446,6 +495,8 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
 - `modifiers`: switches on the prompt, each with its value; `depth` `{ per, value }` means "`value` for every `per` levels down" (confirmed 2026-10-29), the levels counted below the first (the stepper reads "levels below the first", T3): `{ "per": 2, "value": -1 }` gives −1 on 2–3 levels below, −2 on 4–5 (worked out by the app).
 - `onFail.table`: the table the GM rolls for a character who fails; `safePaths` (optional note): the pack's procedure, shown by "Use safe paths".
 
+*What the app does with it* (leaving the dungeon): `dungeonExit` turns on Leave the dungeon; the prompt reads its `roll`, `who`, `modifiers`, `depth` (counted below the first level), `onFail.table` and `safePaths`.
+
 **Settlements** (M5b; ruled 2026-10-30, settlement dry run, ST1–ST12; 05 Settlements): a settlement mode's `step` is a part of the day (morning, afternoon, night). The town screen reads the pack's settlement services (used goods, a jeweller…), lodgings with their rates, the lifestyle option's daily cost, the availability chance for buying, the sale-price rule and the town activities. **Fields (ruled 2026-11-03, `design/rulings/m5b-settlement-switches-2026-11-03.md` st-2):** `settlement.services[] { id, name, kind: buy | sell | identify | store | loan | other, rate?, note }` (a seller's `rate` is the share of the price it pays; `other` is offered as a town activity); `settlement.availability { bySize: [{ size, chance }] }` (the Hit / Miss on Ask for…); **a settlement's own place** in a region or adventure pack may carry `settlement: { size, population? }` (ruled 2026-11-05, G-157): `size` is one of the sizes the rules set's `bySize` names (the checker says so when it isn't) ; `population` is a whole number for the GM's card. **The app keeps no size on a place today** (the builder's check, 2026-11-05: the GM's buy card lists every size's chance and the GM picks; nothing reads pack locations into places yet), so both are carried by the pack until M8b reads locations: then one size on the place, a GM picker with the rules set's sizes, Ask for… showing that one chance, filled from the pack's location; `settlement.salePrice { default, byService? }`; a town mode's `step: { "value": 1, "unit": "partOfDay" }` (morning, afternoon, night). Lodgings, stored places, loans and lifestyles: the Downtime section's shapes (dt-46). A setting without a settlement mode (classic-advanced) still gets the town screen (05).
 
 **Rules-set sections the engine reads** (G-07): **`wildEncounters`** `{ typeTableId, commonTables: { <type>: <table id> }, regionalTables: { <region>: <table id> }, aquaticTableId, activityTableId, lairChance, lairMultiplier, surprise, distance }`, used by `onHit.regionTables`; `regionalTables` is keyed by region name until G-05 rules regions, then by region id.
@@ -455,6 +506,8 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
 **Waiting for G-05** (the hex maps and regions design session, before M8b's design): `hexGrid` at the rules-set level and its extra fields, and the pack-root `regions` kind stay as they are; the checker leaves them alone.
 
 **Hexes, roads and hidden features** (adventure and setting packs; M8b). A region may carry **`hexGrid`**: `size`, `orientation` (`flat` | `pointy`), `coords` (`offset-odd-columns`, `offset-even-columns`, `offset-odd-rows`, `offset-even-rows`), `keyFormat` (e.g. `CCRR`), and `defaultTerrain` for blank hexes; hex locations carry `hex` keys and, like any location, **`terrain`** (a terrain id from the mode's list; the checker accepts it; a hex with two terrains keeps the second in text; G-155, 2026-11-05). Roads and tracks are routes with `type: "road" | "track"` and a `distance`; a feature may be `seenFromRoad: true`. **`hiddenUntilSearched: true`** works on secrets, clues and sub-locations. A map image may carry **`gridOverlay`** (`{ origin: {x, y}, hexWidth }` in image pixels), reserved for tapping hexes in R2.
+
+*What the app does with it* (settlements, wild encounters, reference, hexes): the town reads `settlement.services` and the downtime `lodgings` and `lifestyles`; a place's `settlement.size` is kept on the place, and its shop's stock table reads it against each item's `availability`; nothing reads `settlement.availability.bySize` yet. A check's `regionTables` hit opens `wildEncounters.regionalTables` for the region; `typeTableId` and `aquaticTableId` are read, the rest of `wildEncounters` is kept. Reference-only sections show as written. Nothing reads `hexGrid` or `regions` yet.
 
 ## Sheet, skills, effects and options (ruled 2026-10-25)
 
@@ -477,6 +530,8 @@ All examples invented.
 - **Activities** (day modes in R1, DG12; the full shape is in Exploration): `chance: { "skill": "<id>" }`, `who: "one" | "several" | "party"`, `secret: true` (the GM's prompt and result only), `requires` (`{ skill?, item? }`), `onlyIn` (modes) and `onlyOnTerrain` (terrains).
 - **Options:** `category` on each option, with the rules set's **`optionCategories`** (their order; "Other" last), and `presets` (preset ids) on options, named in **`optionPresets`** (`[{id, name, notes}]`).
 - **Spellcasting:** `reverseAt: "memorise" | "cast"` (default `cast`).
+
+*What the app does with it* (sheet, skills, effects, options): players read trait lists; creation rolls or picks on one `rolls` times (`distinct`: no entry twice) and a sheet field `from` it lists its entries. The sheet reads the rules set's `abilities`, `abilityAffects` (the caption) and `abilityModifierNotes` (the pop-up), `attack.damageScore` and `attack.unarmouredAC`, `literacyNote`, `alignments` and `alignmentNotes`, `weaponProficiency` (while its option is on), `saveModifiers` (a `raceField` value from the kindred), `skills` merged with the class's (`rollMode`, `gmRolls`), `movement.combat` and each mode's `{formula, unit}`; the load reads `encumbrance.labels`, slot `bands` and `unencumbering`; an effect reads `durationHidden`; the Rules tab reads `optionPresets`. Nothing reads `movement.unit`, `movement.explorationUnit` (the speed's unit comes from the load's movement text), `optionCategories` or `reverseAt` yet.
 
 ## Characters, XP and spells (M7 and M7b; ruled 2026-10-28)
 
@@ -507,6 +562,8 @@ All fields are optional, and all examples are invented. `npm run pack:check` che
 
 A similar invented pack is the checker's test fixture (`scripts/fixtures/m7-format.fixture.json`).
 
+*What the app does with it* (characters, XP and spells): creation's choice rows show `blurb`, each step reads `creationGuide` and `creation.require`; a rest or a new day gives back the uses of a power whose `uses.per` is `rest` or `day` (the rest stay with the table); XP and levels read the prime requisite bonus (`primeXp`, `primeRequisiteXp`). Nothing in the app reads `spellcasting.recover`, `xp.treasure`, `xp.retainerShare`, `xp.rounding`, `xp.maxOneLevelPerSession` or `levelUp.when` yet; `pack:check` checks all of them but `xp.maxOneLevelPerSession`.
+
 ## Character files (`tabletop-character`, version 1; M7b)
 
 A character downloaded with **Download a copy** (05, Characters) is a JSON file. Like `tabletop-pack`, the format ID names no product and is frozen (ruled 2026-10-28, M7-9).
@@ -528,6 +585,8 @@ A character downloaded with **Download a copy** (05, Characters) is a JSON file.
 - **Never in a player's download:** GM-only data (hidden item facts, GM notes, anything the player can't see in the app).
 - **Restore** reads `tabletop-character` version 1 and the older `grimoire-character` version 1 (the same shape). Each entry is matched by its pack's `meta.id` plus its entry id, then by exact name within the same kind; what still doesn't match (class, items, spells) is listed for the GM and kept as plain text on the sheet.
 
+*What the app does with it* (character files): Download a copy (from Remove character) writes a file with `format: "grimoire-character"`, `version: 1`, `exportedAt`, `campaignName` and `character`, the character's row less the ids above; the inventory, spells, purse, pack list and portrait aren't in it yet, and nothing restores a file yet.
+
 ## Encounters and fights (rules sets, stat blocks, new kinds; ruled 2026-10-26, built in M6)
 
 Every field below is optional: a pack without them still works, with the generic fallbacks 05 describes. All names and numbers in the examples are invented. `npm run pack:check` checks `pursuit`, `death`'s structured helps, `morale.triggers`, reaction rows' `meaning` and `grantsTempHp` against the shapes below, and names the new shape for `abilityLoss.pick`.
@@ -548,6 +607,8 @@ Every field below is optional: a pack without them still works, with the generic
 
 **Temporary HP** (`grantsTempHp`; ruled 2026-10-29, read from M7; 11 G-23): spells, class and race abilities, and items may carry `grantsTempHp` `{ dice | formula, duration }`, for example `{ "dice": "1d6", "duration": "1 turn" }` or `{ "formula": "level", "duration": "until rest" }` (invented). Using the source gives the target that much bonus HP (the roll entered at the table; a formula worked out for the user), with a timer from `duration` (05, Bonus HP). In M6 bonus HP is entered by hand (Add bonus HP…).
 
+*What the app does with it* (rules set fields, temporary HP): the sheet marks a character Down at `death.at`, and its saves and skills read `rolls` (the die, and whether a roll passes at or over); creation reads `defaultRace`. The GM reference screen's fight panel shows `initiative`, `combat`, `morale`, `death` and `pursuit` as written. Nothing else reads them yet: the fight engine that would read `initiative` and `death.dying` is built but no screen runs it, so there is no death panel, morale check, natural-roll line, spell disruption, We run or acts-last order; a reaction row's `meaning` and `grantsTempHp` are kept, and `pack:check` checks them.
+
 **Stat block behaviour fields** (M6-13; read by the foe nudges, M6-2a):
 - `profile` { wants, appearance, voice, intelligence, morality?, other?: [{ label, text }] }: the foe card shows the named lines in that order, then `other` (any further book line); `pack:check` warns on an unknown profile key (fi-7, 2026-11-04).
 - `nudges` [{ text, when: `start` | `winning` | `losing` | `belowHalf` | `alone` | `leaderDown` | `any` }]: one or two lines show by the fight's state; untagged lines show first.
@@ -560,6 +621,8 @@ Every field below is optional: a pack without them still works, with the generic
 **New kinds** (M6-13):
 - **`modifications`**: { id, name, statChanges: { hd?, ac?, morale?, hp?, … }, adds: { abilities?, nudges? }, notes }. Chosen in Add foes ("Elite", invented); applying one changes the stats shown and adds its lines.
 - **`overlays`**: { id, name, keepNumbers: true (default) | false, links: [{ packId?, statBlockId, behaviourId }], behaviours: [{ id, name, profile, nudges, abilities, triggers, actionMenu, tables, numbers? }] }. An overlay lays one source's behaviours on another pack's stat blocks: with `keepNumbers` the stat block's numbers stay and only the behaviour is added. Explicit `links` come first; otherwise the app suggests a name match and the GM confirms once per campaign (remembered); nothing links silently. `npm run pack:check` validates both kinds and lists each link and whether its stat block exists in the packs it names.
+
+*What the app does with it* (stat block behaviour, new kinds): the GM's stat block draws its `abilities` and the rules browser shows `profile`, `nudges`, `triggers`, `actionMenu` and `tables` in plain words; no foe card, nudge or Roll tactics reads them yet. `modifications` and `overlays` are kinds the importer doesn't know: it leaves them out and says so (`pack:check` checks overlays).
 
 **Table uses registry** ("table of tables"; M6-10, ruled 2026-10-29, replacing the closed `use` list): a table carries **`uses: [paths]`**, dotted paths shown in collapsible groups: Encounters · Fights · Treasure · Places · People · World · Other. A single string is read as a one-item list, and the older **`use`** is read as an alias for `uses`. A table can have several uses; tables with none leave it out. **An item's own table** (it-1, 2026-11-04, `design/rulings/m5b-item-tables-2026-11-04.md`): an item may name a table in `refs.tableId`; that table's use says when it's rolled — `treasure.itemFound` (the GM, at hand-out; the result is written onto the item as its identity; GM-only until then), `treasure.itemUse` (the holder, from the item's pop-up; GM-only row parts as usual) or `treasure.itemReference` (replacing the plain `treasure` use on such tables); `pack:check` warns on an item's table with none of the three; the app reads them in M7.
 
@@ -579,6 +642,8 @@ Every field below is optional: a pack without them still works, with the generic
 - **Creation slots and `join`** (ct-5, ct-7, 2026-11-06, `design/rulings/m5b-creation-tables-2026-11-06.md`; G-201, G-192; built in #529): a table names its creation slot in `uses`: `creation.names`, `creation.details` or `creation.trinket`. Creation offers any attached pack's table for a slot the chosen kindred doesn't fill, the GM's pack order deciding between packs; it is optional and Next never checks it. A name table may carry **`join`**, how its columns join (default a space): with `""` two halves make one word, at creation and in the GM's Tables, the app dropping one hyphen on each side of the seam ("Adder-" and "-bald" give "Adderbald").
 - **`forRaces` on a creation-slot table** (G-203, ruled 2026-11-07, a): a table whose uses include `creation.names`, `creation.details` or `creation.trinket` may carry **`forRaces: [raceIds]`** (one id is read as a list), so an overlay pack can offer a kindred tables of its own. Slot by slot, the kindred's own `tables` show first, then the tables bound to it (every attached pack, in the GM's order), each "Optional, from <pack>" (one row per name table, one row per details table; Design, 2026-11-07: offered to that kindred, not instead of its own). A bound table displaces the unbound slot tables (ct-5) for the slots it fills. The trinket is one table: the kindred's own, else the first bound one. A table bound to other kindreds is never offered. `pack:check` notes a race id the pack doesn't have (fine if another attached pack has it), `forRaces` on a table with no creation slot, and a `forRaces` that isn't a list of ids. Invented example: `{ "id": "otter-names", "name": "Otter kin names", "die": "d6", "uses": ["creation.names"], "forRaces": ["otter-kin"], "gmOnly": false, "rows": [ … ] }`.
 - **`rollPrompt` on a describing table** (R3-2, ruled 2026-11-08): an optional string, the pack's own words for the first line of the table's sheet at creation ("Roll d6 twice: a reed name, then a pool name."). Without it the app says only "Roll d<N>, then tap the rows."; the app never composes a prompt from the parts' names. `pack:check` names a `rollPrompt` that isn't words. Invented example: `{ "id": "otter-names", "name": "Otter kin names", "die": "d6", "uses": ["creation.names"], "columns": ["Given", "Pool"], "rollPrompt": "Roll d6 twice: a given name, then a pool name.", "gmOnly": false, "rows": [ … ] }`.
+
+*What the app does with it* (table uses): creation offers a table for its slot by `creation.names`, `creation.details` or `creation.trinket` in `uses`, to the kindreds `forRaces` names, with its `rollPrompt`; a rumours table is one with `world.rumours` (or `"kind": "rumours"`). The other uses and `meta.tableUses` are kept: the GM's table lists don't group or filter by them yet.
 
 **Matrices and lookups** (`kind: "matrix"`, `kind: "lookup"`) stay pack-only: the quick table builder can't make them, and the in-app editor can't create one from scratch; to get a new one, copy an existing table and edit the copy (ruled 2026-10-29). On a copy, a **lookup** table's rows can be edited (the step 7c forms); a **matrix** table changes only its name, die and notes, and its rows stay as they are (ruled 2026-10-30). To change a matrix's rows, export the pack and fix them with the converter (editing matrix rows in the app is in the parking lot, 08).
 
@@ -642,6 +707,8 @@ Twenty-one register rows (11, G-42 and G-48 to G-67) from one six-issue zine con
 
 **Not modelled.** A two-class character switching daily with one hit-point pool (G-64) stays text on the race. Downtime projects costing weeks and gold (G-54) wait for the downtime design session with G-32.
 
+*What the app does with it* (the zine survey's shapes; parts and groups have their own lines above): a rules overlay's kinds read as any pack's, on top of the pack it requires. The table reader reads a range written as text (`8+`, `≤2`) and a row's `tableId` (the row opens that table); creation reads a trait-list entry's `items`, `spells` and `abilities` and a kit line's dice `qty`; magic reads `spellcasting.known`; the Expertise step reads `skills.points`; At hand names what a weapon's `applies.conditionId` inflicts. A rules pack's `locations` are kept as the GM's places. Nothing reads a condition's `appliesTo: "item"`, a stat block's `variants` or `parts`, `progression[].armourClass` or `extra`, `levelZero`, `materials`, `encumbrance.mode: "items"` or `retainers.xpShare` yet.
+
 ## Patrons, and the December additions (ruled 2026-11-07 to 2026-11-12)
 
 All optional; a pack without them reads as before. Examples are invented. The town, place, person, hoard, hook, map-key and region fields of pf-2 … pf-12b are in `design/rulings/dec-pack-formats-2026-11-11.md` until the pull request that reads each one lands (those read so far are written where they are read: pf-2 under encounter rows, pf-3 under pieces, pf-6 under `treasure`, pf-5's links and pf-5a under Links, pf-5's place facts and pf-12a under Place facts, pf-7 in §7a, pf-12 and pf-12b below).
@@ -681,6 +748,8 @@ A patron whose followers' alignments can't meet the class's own limit is closed 
 
 **`pinnedFrom`** (sn-1b, `design/rulings/dec-pinned-source-2026-11-13.md`). An entry may carry `pinnedFrom`: the id of the pack it was copied from, as a plain string, on the entry itself (beside `id` and `name`). For a **class** or a **race**, an entry that carries it is treated, for the source line, as belonging to the pack it names when that pack is attached to the campaign: the pinned one reads "From <the named pack's short name>", a same-named entry beside it "From <its own pack's short name>".
 
+*What the app does with it* (patrons and the December additions): players read patrons (less `cult` and `statBlockId`, which the database keeps from them); creation gives a class a patron names in `followers.classes` the Patron step, filtered by `alignments`, gated by `option`, sent to the GM when `approval` is `"gm"`; the sheet reads `holyGarb` (its items given free), `marks` and the `spells` swaps by tier. `meta.statBlockLayout` lays out the GM's stat blocks. The scene's step strip reads the procedure in force: the party's place's own `procedure` (or a place it sits in), else the mode's, else the rules set's. A place's `rules` (with `gmOnly`, `button`, `tableId`), `identity`, `facts` and `gm.sections` are read for the GM's place page and, rule by rule, for players once the place is shown. Links `[[kind:id|label]]` are read in any text. `pinnedFrom` names the pack a class or race was copied from. A `meta.sourceTitles` entry written `{ title, audience }` isn't read yet: only a bare title is.
+
 ### Rule text set out like the book (pf-18)
 
 `design/rulings/dec-rule-text-blocks-2026-11-13.md`. A place rule's `text`, an area's `gm.text`, a location's GM section's `text` (`gm.sections[].text`; pf-18b, `design/rulings/dec-place-sections-blocks-2026-11-18.md`), a procedure step's `text` and a common player action's `text` (`exploration.playerActions[].text`; d5-16, `design/rulings/dec5-flags-sitting-2026-11-20.md`, ruled 2026-11-20; read since its own pull request: the players' rule sheet sets it out block by block, the GM reference reads it as its plain words; an action whose `text` can't be read is left off the players' Activities card) have one shape. The value is either a plain string (always valid) or an object `{ "blocks": [ … ] }`; never a bare list. A block is an object with one marker key; there is no `kind` word.
@@ -711,6 +780,8 @@ A trait's text takes the shape too (tfb-5, 2026-11-19): a class's or a kindred's
   { "source": "p. 12" } ] }
 ```
 
+*What the app does with it* (rule text): one reader takes a place rule's `text`, an area's `gm.text`, a GM section's `text`, a procedure step's `text`, a trait's `abilities[].note` and a common player action's `text`, as a plain string or as blocks; a block it can't use is left out and named, never shown as raw JSON, and the links inside are read.
+
 ## Creation rules as data (ruled 2026-11-01, `design/rulings/m5b-0c-creation-rebuild-2026-11-01.md` cr-19 … cr-24)
 
 Guided creation can enforce only what a pack says as data. Both test settings kept these rules as prose; from m5b-0c the app reads the shapes below and `npm run pack:check` says what's missing. All examples invented.
@@ -735,6 +806,8 @@ Guided creation can enforce only what a pack says as data. Both test settings ke
 - **Trait-list entries:** `money` (a number or dice, added to starting money) and `spells.roll { listId, level }` (a roll added to the Magic step); entry items and kit lines prefer item ids, a `{ name }` line becomes a one-off item (approved with the new character, bq3-6) and `pack:check` notes it (`design/rulings/m5b-0c-creation-recheck-2026-11-03.md` rc-2, rc-3). Limits are **hard** when the book says must, cannot or only, **soft** when it says uncommon, typically or with the GM's leave (rc-5).
 - **Later:** `spells[].usage { per, times? }` and the runes' level-band form (M7, with G-63).
 
+*What the app does with it* (creation rules as data): guided creation reads `scores` (dice, limits, `startOver`), `abilityAdjustment` as data (a string gives no Adjust scores step), `languages` (`common`, `list`, `extraFrom`, each language's `roll` and `learnableBy`, with the `extraLanguages` column), `alignmentVisibility` (who sees the alignment), and an ability's `kind` for the entry pop-up's headings. From the survey it reads a race's `tables` (`growth` too), `firstSpells` and `startingItems`, a soft `classMaxLevels`, a class's `alignments`, `race` and `replacesRaceTraits`, progression `acBonus` and `saveBonus`, a field's `forClasses` and `help`, a kit row's `ifSize` and `oneOf`, and a trait-list entry's `money` and `spells.roll`. `spells[].usage` is later, and nothing reads it.
+
 ## Downtime (ruled 2026-11-02, `design/rulings/m7-downtime-format-2026-11-02.md`, dt-46 … dt-50)
 
 A `downtime` section carried by any pack, usually a homebrew or overlay pack, so a downtime supplement sits on any setting. No new pack kind. Ids resolve within the section (activities refer to each other). The app reads the fields in stages (dt-46: **1** M7, **2** M7 or just after, **3** with M8b); a field not read yet shows to the GM as one plain line in the activity's terms. Survey: `design/notes/downtime-pack-shapes-2026-11-02.md`. Examples invented.
@@ -748,6 +821,8 @@ A `downtime` section carried by any pack, usually a homebrew or overlay pack, so
 - **Rules set** (`downtime` in a rules set or the section): `abilityModifiers` (a downtime-only score-to-modifier table), `modifierCap`, `defaultRoll`, `xpForSpending` (behind an option).
 - **Settlements**: `lodgings[]` (`name`, `rate`, `per`, `sleeps?`, `storage?`, `tableId?` for an arrival table, `onGoodRest?` the sleep step's effect list, offered at the morning; also on a lifestyle and as `settlement.overnight.onGoodRest`, the most specific winning, `[]` = no healing; a rest-day activity may carry the same list and its `heal` may be dice, typed at the table when offered; a setting with no rest-day activity keeps its full-day heal as text until M7's Rest action (sq-5); sf-2, 2026-11-04), `storedPlaces[]` (`name`, `kind`, `fee?` as an amount or a share with `freeAfter?`, `holdsItems?`), `loans` (`{ rate, per, against }`), `lifestyles[]` behind an option (one daily cost by tier replacing lodging and meals). These settle the M5b settlement field names.
 - **Worldbuilding prompts** go in `gmReference`.
+
+*What the app does with it* (downtime): the town reads `lodgings` and `lifestyles` from a rules set's `downtime`, across the stack; a top-level `downtime` isn't a part the importer knows, so it is left out and named. Nothing reads the rest of `downtime` yet (its `activities`, rolls, progress tracks, trouble tables' extra fields, `grants`, `modifierCap`, `defaultRoll`, `xpForSpending`): the stages are still to be built.
 
 ## Rule hooks (format v2) — settled 2026-10-22
 
@@ -778,6 +853,8 @@ Setting rules may include `hooks`: small rules the app interprets. The runner is
 | `every` | no (remind) | `{value, unit}`; repeats on the game clock |
 | `note` | no | For the GM and the editor only; never shown at the table |
 
+*What the app does with it* (hook fields): players read hooks. The importer checks each hook (its `kind`, `when`, `appliesTo`, `test` of at most 300 characters, `message`, `offer`, `target`, `value` or `from`, `multiplier`, `every`) and the preview lists what's wrong (the pack still imports). It knows four kinds, `fill`, `warn`, `factor` and `remind`: the preview names a `modify` hook as a mistake, and it never runs. Three run: `fill` (on `levelUp` and `abilityScoreChanged`, worked out at creation and on the sheet), `warn` (on `equip`, with its `offer`), and `remind` (on `turnAdvanced`). A `factor` hook is checked and kept; nothing applies it yet.
+
 ### Events (`when`)
 
 Each event provides the names a `test` or `message` can use. Every event also provides `campaign`, for its flags (`campaign.flags.<id>`, as in the examples below; 2026-10-25).
@@ -799,6 +876,8 @@ Each event provides the names a `test` or `message` can use. Every event also pr
 | `checkDue` | An exploration check or activity prompts (2026-10-25) | `check`, `party`, `location`, `weather`, `mode`, and `actor` for activities |
 
 A reminder fires **once per clock jump**, with a count: moving the clock six turns at once shows "Encounter check due (×3)", not three reminders.
+
+*What the app does with it* (events): the importer knows the twelve events above from `characterCreated` to `adventureEnded`, each with its names and `campaign`; `checkDue` isn't one of them, so the preview names a hook on it as a mistake. Only `levelUp` and `abilityScoreChanged` (fill), `equip` (warn) and `turnAdvanced` (remind) have a runner today; a hook on another event is kept and never runs.
 
 ### The `test` language
 
@@ -826,8 +905,12 @@ Rules:
 - A test is at most 300 characters.
 - Mistakes are caught at import (the preview lists them), not at the table.
 
+*What the app does with it* (the test language): one evaluator parses and works out every test and formula, with the functions `floor`, `ceil`, `min`, `max`, `count`, `has`, `lookup`, `allows` and `primeXp`; the preview names any other function as a mistake, `partyWith` included.
+
 ### Message placeholders
 `{character.name}`, `{character.class.name}`, `{item.name}`, `{equipped.armour.name}`, `{light.name}`: any name from the event works. An unknown placeholder shows as blank, and the import preview warns about it.
+
+*What the app does with it* (placeholders): the importer warns on a placeholder whose first name the event doesn't provide ("will show blank"); the warn and remind cards fill the rest from the event.
 
 ### What `target` can be
 - **fill:** `abilityModifiers`, `hitDice`, `attack`, `saves`, `spellSlots`, `skills`, `title`, or a campaign field key from the sheet layout.
@@ -836,6 +919,8 @@ Rules:
 
 New targets are added to this spec when a milestone needs them, never invented by a pack.
 
+*What the app does with it* (targets): the importer takes a fill's `abilityModifiers`, `hitDice`, `attack`, `saves`, `spellSlots`, `skills`, `title` or a field key of the campaign's sheet layout, and a factor's `xp`, `wage` or `share`: the preview names `xpAward` as unknown, and no `modify` target is read.
+
 ### What `allows()` checks
 
 | Rule | The item passes when |
@@ -843,6 +928,8 @@ New targets are added to this spec when a milestone needs them, never invented b
 | `armourAllowed` (armour) | `types` is `"any"`, or includes `item.armourType` or `item.armour.tier`. `chosen`: the chosen base's type (or tier) is checked; before a base is chosen it passes when one of the bases in `armour.baseArmour.choose` fits (or none are listed), and is blocked when none fits (area 3 re-check, 2026-11-03; `plans/m5b-review-area-3.md`) |
 | `armourAllowed` (shield) | `shields` is `true`; or it's `"wood"` / `"metal"` and that's in `item.material`. A shield of both asks once: "Wooden or metal?" |
 | `weaponsAllowed` | Mode `any`: not in `exclude`. Mode `list`: in `ids`, or carries a tag in `alsoAllowTags`. Mode `tags`: carries a tag in `allowTags`; with `oneHandedMelee`, also any one-handed melee weapon. `optional` ids pass only when their option is on |
+
+*What the app does with it* (`allows()`): the equip check and a hook's test read a class's `armourAllowed` and `weaponsAllowed` as the table says; armour or a weapon that fails is blocked from being worn or held, with the reason.
 
 ### Examples (invented)
 
@@ -864,6 +951,8 @@ New targets are added to this spec when a milestone needs them, never invented b
 - A `lootSplit` event for treasure XP (M7).
 
 Every new event, target or function needs a scope check (`08-roadmap.md`, Scope checks). ◈ A general rule engine stays out of scope.
+
+*What the app does with it* (planned additions): none is built: there is no race-bonus fill source, `initiativeModifier` target or `lootSplit` event.
 
 ## Homebrew
 
@@ -913,6 +1002,8 @@ die: d6
 
 Kinds: `item`, `light`, `class`, `xp`, `condition`, `statblock`, `field`, `rules`, `calendar`, `table`. Unknown keys on a stat block become `fields`. The importer shows a preview and lists anything it couldn't parse before saving. Parsing is lenient on format and strict on meaning: key case, extra spaces and trailing punctuation are ignored; units written after numbers are accepted ("50 coins", "6 turns", "1 gp"); synonyms and abbreviations are not guessed. Unknown keys on stat blocks become fields; on other kinds they appear as warnings in the preview and are never dropped silently. Nothing is saved until the preview is confirmed.
 
+*What the app does with it* (Structured Markdown): Import a file reads a Markdown file with the same parser (its ten kinds) into a version 1 pack and shows the same preview as a JSON file.
+
 ## In-app editor
 
 Every kind has a simple form that writes the same JSON (M3). Inside a campaign, entries are saved in the campaign's own homebrew, started on the first save (ruled 2026-10-25, replacing "the top homebrew pack, or one the GM picks"); imported homebrew packs are edited from the Rules library. Editing an entry from other setting rules makes a homebrew version with the same kind and id, which wins (homebrew is above every setting and adventure pack; it asks once if a higher homebrew already has the entry or a per-entry exception points elsewhere) and leaves the original untouched, so updating that pack from a newer file never loses an edit; deleting the homebrew version brings the original back. Forms keep any keys they don't show (and say which: "Kept as it is: progression"), and an entry is checked before saving (a name, whole numbers, formulas using level, complete rows). Every change to homebrew entries is logged in the campaign (players see lines for the kinds they can read), changes can be undone, and a retired campaign's homebrew can't change.
@@ -935,13 +1026,15 @@ Players in a campaign see the player-facing kinds of its attached setting rules:
 
 **From 2026-11-07 (Francis, the zine's Q1 and Q2):** a class or race may carry **`description`**, the book's descriptive paragraph in the pack's own words (plain text), shown behind the one-line `blurb` when the name is tapped (the entry sheet); optional, and without it today's behaviour; the zine first, the other packs later. A **GM reference panel may carry `"gmOnly": false`**: campaign members then read it in the players' reference, panel by panel; GM-only stays the default; enforced like a table's `gmOnly: false` (a panel's entries reach a player's device only when it is false), with a visibility test run as a player.
 
+*What the app does with it* (who sees what): the database decides, never the screen. A campaign member reads the player-facing kinds (classes, races, items, spells, spell lists, conditions, light types, starting kits, options, rules sets, XP tables, hooks, trait lists, sheet layouts, patches, patrons), a table marked `"gmOnly": false` (never a rumours table), and an item only when it is for sale, known or in a kit; every entry's `gmOnly` fields, a patron's `cult` and `statBlockId`, and a rules set's GM-only sections are kept in the GM's part. Every other kind is the GM's. A class's or race's `description` shows behind its `blurb`. A GM reference panel marked `"gmOnly": false` still reaches only the GM: the database doesn't open it, and no players' reference reads it yet.
+
 ## Deleting
 
 The GM can delete setting rules from their library. If no campaign uses them, a plain confirm. If any does, a warning lists each campaign and what it loses (the pack's optional rules; the rules behind characters' classes and races, which keep their names; its items, monsters and tables), and **Delete for good** or **Cancel** follow. Each affected campaign's log records the removal.
 
 ## Versions
 
-The importer reads `formatVersion` 1, 2 and 3 (I5, built #311: a version 3 file was read as version 1 before). The importer reads what a file actually contains. *What the app does with it:* a file that says 3 is read as version 3, its adventure parts by the readers built for them, with no version note; the library stores it as version 2, the highest it keeps (version 3 adds nothing the app reads by version). If the stated `formatVersion` doesn't match (a version-1 file using version-2 kinds), it imports it and warns in the preview instead of refusing. A `formatVersion` the app doesn't know is warned about too. Meta keys the app doesn't use (author, licence…) are kept with the pack and shown under "About this file".
+The importer reads `formatVersion` 1, 2 and 3 (I5, built #311: a version 3 file was read as version 1 before). The importer reads what a file actually contains. *What the app does with it:* a file that says 3 is read as version 3, its adventure parts by the readers built for them, with no version note; the library stores it as version 3, and an edit to one of its entries keeps it 3 (version 3 adds nothing the app reads by version). If the stated `formatVersion` doesn't match (a version-1 file using version-2 kinds), it imports it and warns in the preview instead of refusing. A `formatVersion` the app doesn't know is warned about too. Meta keys the app doesn't use (author, licence…) are kept with the pack and shown under "About this file".
 
 Updating a pack from a newer file writes a line in the log of every campaign using it: players' line names what changed among the kinds they can see; the GM's names the rest. Neither can be undone.
 
@@ -957,6 +1050,8 @@ Ruled 2026-10-24. It extends this document for `meta.kind: "adventure"` and is b
 - **`meta.code`:** 2–6 lowercase letters. Every id in an adventure pack starts with it plus a dash (`mf-…`), so an adventure's entries never override a setting's entries by accident.
 - **`meta.requires`:** `[ { "packId": "river-rules", "minVersion": "1.0" } ]`. The import preview warns when one is missing, and never refuses.
 - **`meta.pageOffset`:** printed page = PDF page − offset. Page references use **printed** numbers.
+
+*What the app does with it* (pack basics): a file that says 3 is read as version 3 (Versions); `meta.id` is how another pack's `requires` finds it, and `meta.requires` tells a campaign that lacks a pack it needs (the attach step and its ▲ line). `meta.code` and `meta.pageOffset` are kept with the pack's meta; the app reads neither (the converter's own checker checks the code prefix).
 
 ### 2. `locations` (ruling 2, ruling 11)
 
@@ -1002,6 +1097,8 @@ One kind for every place, nested through `parentId`: region → site → floor o
 - **Pieces for Show players** (ruled 2026-11-01, M5 gate B1; G-43): the app shows a room to players **piece by piece** (05, the room's GM layer). The pieces come from `playerView.text` (the description), each `playerView.exits[]`, each `playerView.people[]` (its `description`), each `clues[].text`, each `treasure[].text` (never `value`, `itemId` or the item's hidden fields: a magic item shows its appearance only), each `contents[]` and `hazards[]` entry's optional **`appearance`** (a one-line look players may be shown; a `contents` entry without one falls back to the matching `playerView.people[]` description, and a `hazards` entry without one isn't showable). Never a piece: `gm`, `quotes`, `readAloud`, `trigger`, `effect`, `statBlockId`, `count`. Read from M8b; `pack:check` warns when `appearance` isn't text. **`playerView.aspects: [{ lead, text }]`** (pf-3, 2026-11-11; mc-17): each aspect is a piece of its own, hidden until shown, in the pack's order, its `lead` shown bold before the text; `playerView.text` stays the short read-aloud.
 - **The location browser** (M8b) has search by key or name and a "recently visited" list, so any room is two or three taps away.
 
+*What the app does with it* (locations): a location is the GM's entry. The GM makes a campaign place from one: its name, `playerView.name`, `type`, region and `key` (the number a shop there is named by), the GM's notes from `gm`, and unshown pieces from `playerView.text`, each exit, each person, each clue, quote and hazard, which reach players only once the GM shows them; an exit's `to` can be a way out of the dungeon. `hoards` and a treasure entry's `magicItem` are read for the place's hoard, `wayOut` ends Move on's list, and `encounterCheck` is the place's own check. The GM's list of a pack's places reads each one's `type`, `parentId`, `key`, `hex` and `terrain`. Nothing reads `readAloud` or a treasure's old `valueGp` yet.
+
 ### 3. `routes` and the hour unit (ruling 3)
 
 ```json
@@ -1019,6 +1116,8 @@ One kind for every place, nested through `parentId`: region → site → floor o
 - **`hour`** is a time unit worked out from the rules set's `time.turnMinutes` (or given by `time.turnsPerHour`, which wins; G-07). The clock keeps the exact time underneath, counted in seconds (ruled 2026-10-29), so a turn length that doesn't divide 60 still works. `hour` can be used in `travel`, `every` and reminders.
 - **M5:** the GM's one advance is Next turn (Next day in a day-by-day mode); other moves of the clock go through Travel (M8b) or Set time… (a logged correction; ruled 2026-10-29, D19, replacing the +1 hour button).
 - **M8b: Travel** in Explore pre-fills the route's time. The GM can change it before confirming, and it's logged and undoable. Checks that fall due along the way show once, with a count.
+
+*What the app does with it* (routes, the hour): a route is the GM's entry; the routes reader reads `from`, `to`, `hidden`, `oneWay`, `travel` (one amount, or ways with `by`, `name`, time and `icon`) and `barrier` (the GM's alone), and players get the ways on from their place through the database's own narrow read. `type` and `notes` are kept; nothing reads them. The clock works out `hour` from `time.turnMinutes`, or takes `time.turnsPerHour`.
 
 ### 4. `encounterCheck` (ruling 4)
 
@@ -1045,6 +1144,8 @@ It sits on a location and covers everything inside it unless a child location ha
   - the **active check** shown on the Explore panel, with its source ("Abbey · from the adventure" or "Every 2 turns · yours").
 - **The GM's own encounter-check reminders** (ruled 2026-10-24): in M5 a GM reminder can be marked "Encounter check", separate from other checks. While the party is in a location with its own check, that check replaces the GM's encounter-check reminders; all other reminders keep running. **Use my check here instead** (one tap, per location, logged) keeps the GM's reminder there. On leaving, the GM's reminder resumes from the current time, with no catch-up backlog.
 
+*What the app does with it* (`encounterCheck`): the nearest place in the chain that has a check decides; the check is read as an exploration check (`every`, `chance`, `tableId`, `onlyAt`, `byTrack` as a modifier, `name`, its `note` as its sentence), `none: true` stands in as "No encounters here", and `tableRef` names a required pack's table. Nothing reads `atNight` yet.
+
 ### 5. `npcs` and `factions` (ruling 5)
 
 ```json
@@ -1067,6 +1168,8 @@ It sits on a location and covers everything inside it unless a child location ha
 - **Read from dec-3** (2026-11-15, town row W8): the importer keeps each of `npcs` as a GM-only library entry (kind `npc`; never sent to a player), its fields as written, and its place in the list as `order` (the importer's, never written back to a file). A place's sheet shows them in the keeper's box (06, TC4); `factions` are still left out.
 - **The people of one place come in the pack's own order** (ruled 2026-11-25, `plans/dec-16-town-carry.md` ⚑ 2; read from its row TC4): the importer keeps each person's position in `npcs`, and a place's sheet lists the people whose `locationId` is that place in that order. No field names a keeper: **the pack's writer puts a place's keeper first.** A pack imported before TC4 lists its people by name until its next import.
 
+*What the app does with it* (npcs, factions): each person is the GM's entry, kept as written with its place in the list; a person's sheet reads it and what it `holds`. `factions` isn't a part the importer knows: it leaves them out and says so. No Introduce, People handout, status or `relations` reads them yet.
+
 ### 6. `shops` (ruling 6)
 
 ```json
@@ -1087,17 +1190,23 @@ It sits on a location and covers everything inside it unless a child location ha
 - **A shop's map number is its place's** (tsn-1 to tsn-5, 2026-11-29, `design/rulings/town-shop-numbers-2026-11-29.md`): `locationId` names a location of the same pack, and that location's `key` is the number the app names the shop by ("At 3. The Reed Market."; the stop is the app's, p2p-3). A shop entry carries no number of its own. A place with no `key` reads by its plain name. `pack:check`: a shop whose `locationId` names no location of the pack (or that has none) is an error; a shop's place with no `key` while another place under the same town has one is a note; two places under the same town with the same `key` is a note. A town is a location carrying `settlement`, and its places are those whose `parentId` names it; a note never fails the check.
 - **Read from dec-3** (2026-11-15, town row W9; sh-1, sh-2): the importer keeps each of `shops` as a GM-only library entry (kind `shop`; never sent to a player), its fields as written (each stock line's `itemRef`, price and availability unchanged). A stock line's item is read as the bare item id (the `<pack>:` prefix dropped) in one place, `src/modules/library/packShops.ts`. No screen shows them yet.
 
+*What the app does with it* (shops): each shop is the GM's entry, kept as written; the town's stock table for a place reads the shop whose `locationId` is that place, its `stock` lines (an `itemRef`'s pack prefix dropped) with their prices and availability, and names the shop by its place's `key`. Nothing reads `services`, `buys` or `gm` yet.
+
 ### 7. Rumours (ruling 7)
 
 - Rumours are a table with the `world.rumours` use (Table uses registry); the older `"kind": "rumours"` is read as that use (ruled 2026-10-29). Rows may carry **`truth`**, always one of the strings `"true"`, `"false"` or `"partial"` (ruled 2026-10-24). It's GM only and never sent. The importer quietly converts plain `true` and `false`, with a note in the preview. A rumours table is the GM's: one marked `"gmOnly": false` is skipped at import, in words, and named by pack:check, since opening it would send every row's truth to players (dec-12 E, hard rule 5), and the database keeps it the GM's whatever it says (rm-3); a rumour reaches players when the GM gives its row, as its words only, named "A rumour" (rm-1, rm-2). A rules set may not name a rumours table as a weather table: pack:check's error (a player rolling the weather would read its rumours).
 - **Told rumours are campaign state,** dimmed for the GM. Rolling a told one offers "Already told: roll again?".
 - **Send** shares a row's text in one tap and keeps it in Handouts by default.
 
+*What the app does with it* (rumours): a rumours table is read by its `world.rumours` use or the old kind, and each row's `truth` (`true`, `false`, `partial`) for the GM; a rumours table marked `"gmOnly": false` is refused at import.
+
 ### 7a. `adventureHooks` (pf-7, pf-7a)
 
 - An adventure carries every hook its book offers: **`adventureHooks: [{ id, name, text, pays, giverNpcId? }]`**, the text in the book's own words, GM-only until sent. `giverNpcId` is optional: a hook may be posted at a place and shared from a shareable section rather than given by a person.
 - Not `hooks`: that name is the format's rule hooks (Rule hooks). "Call to adventure" is a word for the screen, never for the format.
 - A link may name a hook: `[[adventureHook:id|label]]` (Links, in the December additions).
+
+*What the app does with it* (`adventureHooks`): the importer reads each hook (`id`, `name`, `text`, `pays`, `giverNpcId`; a giver the pack doesn't have reads as none) as the GM's entry; a send is its own record.
 
 ### 8. `tracks` (ruling 8, ruling 10)
 
@@ -1124,6 +1233,8 @@ It sits on a location and covers everything inside it unless a child location ha
 - **`onTick`** is a GM-only nudge on each change. **Manual ticks** are allowed any time.
 - **Dice stay at the table:** the GM enters every roll.
 
+*What the app does with it* (tracks): `tracks` isn't a part the importer knows: it leaves them out and says so, so nothing reads a track, its roster or `onTick` yet.
+
 ### 9. `images` (ruling 9)
 
 ```json
@@ -1148,6 +1259,8 @@ It sits on a location and covers everything inside it unless a child location ha
   - **Kept with the pack**, each made smaller as a place's map is (mc-32), in the private bucket `pack-files` at `<pack id>/<map id>`: written by the pack's owner; read by the owner and by the GM of a campaign that uses the pack; never by a player (03). The app ties each map to its places with no tap: the first time the GM opens a place whose map came with the pack (its own, or that of the nearest place it sits in, 05, "A place's map", 2026-11-24), it is copied into the campaign as the GM-only map of 5m-2; a map with no picture kept is asked for by hand ("+ Map"), as before.
   - `npm run pack:check` takes a bundle too: it checks the pack file inside and names each map whose picture is missing (a note; the exit code stays).
 
+*What the app does with it* (images): only `type: "map"` is read, as the GM's entry (its `file`, `title`, `alt`, `locationIds` checked against the pack's places, `keys` above); handouts, art and crops are left out, said once, and nothing reads `visibility`, `playerVersionId` or `pins` yet. A .zip bundle's map pictures are kept with the pack.
+
 ### 10. `timeline` (ruling 10)
 
 ```json
@@ -1158,6 +1271,8 @@ It sits on a location and covers everything inside it unless a child location ha
 - **Start adventure** (one tap, logged) sets the adventure's day 1 to the campaign's current day.
 - **Beats remind the GM** when their day comes, and the adventure overview lists what's coming.
 - **Conditional beats** ("if the party does nothing…") stay as GM notes with their page.
+
+*What the app does with it* (timeline): `timeline` isn't a part the importer knows: it leaves the beats out and says so.
 
 ### 11. `premades` (ruling 12)
 
@@ -1176,9 +1291,13 @@ It sits on a location and covers everything inside it unless a child location ha
 - **`use: "retainer"`** pre-mades are NPCs with stat blocks until hirelings (M9).
 - **The GM can hide** a pre-made. All are offered by default.
 
+*What the app does with it* (premades): `premades` isn't a part the importer knows: it leaves them out and says so, so creation offers none yet.
+
 ### 12. Existing kinds in adventure packs
 
 `statBlocks` (the adventure always carries its own printed stat blocks, prefixed), `items`, `tables` (encounter tables, night events, getting lost; nested tables per v2), `treasureTypes` and `hooks`.
+
+*What the app does with it* (existing kinds): read exactly as in versions 1 and 2.
 
 ### 13. References between packs (ruling 13)
 
@@ -1186,6 +1305,8 @@ It sits on a location and covers everything inside it unless a child location ha
 - **A reference resolves through the campaign's pack priority order,** so homebrew edits apply.
 - **Pins in a conversion pack** (ruled 2026-11-04; items after the area 3 re-check, stat blocks `design/rulings/m5b-pack-review-area-4-2026-11-04.md` fi-2). When two settings in one stack share an id, the conversion pack between them carries one entry for that id, so the order of the two settings no longer decides: for items the base setting's entry, for stat blocks the setting being played (conv-fae-woodland-to-classic: classic-advanced's 35 items, fae-woodland's 27 monsters). `npm run pack:check`, given the packs in stack order, warns once per stat-block or item id that two packs share with different stats when no pack above both carries it ("add it to a conversion pack or put the right one on top"). With no conversion attached, the pack on top wins (eq-4). G-130 stays ◈ for a format answer.
 - **Unresolved references** are listed in the import preview ("3 items need River Rules"). Those entries still import and show by name with a "needs …" mark.
+
+*What the app does with it* (references): a shop line's and a held line's `itemRef`, a table row's `statBlockRef` and `tableRef`, and an encounter check's `tableRef` are read as `<meta.id>:<id>`; a pinned copy names its pack by `pinnedFrom`. `classRef` and `itemRefs` sit on premades, which aren't read. The import preview doesn't list unresolved references yet.
 
 ### 14. Turning mechanics off (toggle rule; ruled 2026-10-24)
 
@@ -1203,6 +1324,8 @@ It sits on a location and covers everything inside it unless a child location ha
   - told rumours marked;
   - the active check shown.
 - **Defaults are on,** and every switch says what "off" does.
+
+*What the app does with it* (switches): `option` on an entry is read by the option gate (the entry is out while its choice is off), `onlyWithOption` as its alias. The Campaign › During play switches aren't built.
 
 ### 15. Campaign state (not pack data)
 
@@ -1237,6 +1360,8 @@ The pack can be updated from a newer file without losing any of it.
 | Timeline, stat blocks, tables | Never |
 
 The database enforces all of this. M8b adds a visibility test per new kind, run as a player.
+
+*What the app does with it* (who sees what, adventures): locations, routes, people, shops, maps, hooks, stat blocks and tables are the GM's entries, never sent to a player; players get a place's pieces once shown, the ways on through the database's narrow read, and a rumour or hook once sent. Tracks, timeline and pre-mades aren't imported, so their rows here wait.
 
 ### 17. Prep mode (prep mode ruling)
 
