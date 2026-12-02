@@ -729,11 +729,24 @@ describe("the review's Gear card and the GM's Carrying treasure switch (ca-2)", 
     expect(summary()).toBe("7 items, Move 3 paces, carrying treasure (the GM's call)");
   });
 
-  it("switched off: the line says not carrying treasure (the GM's call), at the pack's own move with no treasure", async () => {
-    armourWorld();
+  // With 999 coins' weight of pearls in the pack the rules would say Carrying treasure (Move 3 paces); only the switch,
+  // passed through to the review, keeps the faster move, so this case fails if the review stops passing it (seam 3).
+  it("switched off with treasure in the pack: the faster move, and the line says not carrying treasure (the GM's call)", async () => {
+    const { campaign } = armourWorld();
     const user = openApp();
-    await toReview(user, { kit: true, background: 'later', atGear: () => Object.assign(tam(), { carrying_treasure: false }) });
-    expect(summary()).toBe("7 items, Move 5 paces, not carrying treasure (the GM's call)");
+    await toReview(user, {
+      kit: true,
+      background: 'later',
+      atGear: () => {
+        Object.assign(tam(), { carrying_treasure: false });
+        world.tables.inventory_lines.push({
+          id: 'line-pearls', campaign_id: campaign, actor_id: tam().id, location_id: null, library_entry_id: null, name: 'Moon pearls', category: 'gem', weight_coin: 1, slots: null, stack: 1, qty: 999,
+          container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+          charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-12-02T10:00:00Z',
+        });
+      },
+    });
+    expect(summary()).toBe("1006 items, Move 5 paces, not carrying treasure (the GM's call)");
   });
 
   it('with no switch set, the line is as it was', async () => {

@@ -9,6 +9,8 @@
 //      GM's call)" or "…, Move 5 paces, not carrying treasure (the GM's call)".
 //   3. With no switch set, the card's line is as before, "7 items, Move 5 paces" (59-3 "no switch"); with nothing
 //      taken, "Nothing yet" (59-3 "nothing yet").
+//   4. On a tablet (1180 × 820) the Gear step's tally says the same words as 59-1 and
+//      59-2 with the switch set, light and dark, and its picture is saved for sitting C (not a gallery picture).
 //   All: nothing runs past the screen, nothing is under 14 px, and they pass the accessibility check.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -78,9 +80,9 @@ const FRAMES = [
   { flag: 'off', tally: '59-2', move: 'Move 5 paces', why: "Not carrying treasure, the GM's call", treasure: 'Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure', line: /^\d+ items, Move 5 paces, not carrying treasure \(the GM's call\)$/ },
 ] as const;
 
-const setUp = async (page: Page, scheme: 'light' | 'dark', flag: string) => {
+const setUp = async (page: Page, scheme: 'light' | 'dark', flag: string, size = { width: 375, height: 812 }) => {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize(size);
   await page.goto(`/layout.html?as=new&gear=1&armour=${flag}`);
 };
 
@@ -105,6 +107,25 @@ for (const scheme of ['light', 'dark'] as const) {
       const gear = await toReview(page);
       await expect(gear.locator('.creation-review__line').filter({ hasText: /^\d+ items/ })).toHaveText(frame.line);
       await pictureGear(page, gear, `59-3-${frame.flag}-375-${scheme}`);
+    });
+  }
+
+  for (const frame of FRAMES) {
+    test(`switch ${frame.flag}: the tally (${frame.tally}) on the tablet's Gear step (1180 × 820, ${scheme})`, async ({ page }) => {
+      await setUp(page, scheme, frame.flag, { width: 1180, height: 820 });
+      await toGear(page);
+
+      const tally = page.locator('.gear-tally__load');
+      const tier = tally.locator('.pack__tier');
+      await expect(tier).toHaveText(frame.move);
+      await expect(tally).toContainText(frame.why);
+      await expect(tally).toContainText(frame.treasure);
+      expect((await tier.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await tally.scrollIntoViewIfNeeded();
+      expect(await smallestText(page, '.gear-tally__load')).toBeGreaterThanOrEqual(14);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/carrier-load-${frame.tally}-1180-${scheme}.png`, fullPage: true });
     });
   }
 
