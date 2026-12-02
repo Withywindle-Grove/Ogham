@@ -12,7 +12,7 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
-import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
+import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
 
@@ -362,6 +362,19 @@ export function readPackJson(fileText: string): ReadResult {
           for (const [code, die] of Object.entries(dice).filter(([, die]) => !(typeof die === 'string' && /^(d\d+$|d?%)/i.test(die.trim())))) {
             warnings.push(`${key}: "${name}" gives skill "${code}" the die ${JSON.stringify(die)}, which isn't one die (like "d6") or "%", so it uses the class's die.`);
           }
+        }
+      }
+      // A stat block's kinds (A-D7; ⚑ A-3): words from the one closed list, a fold read as its listed word, any other
+      // word kept as written; what is off is noted through `kindNotes`, as the checker reads it. Nothing reads them yet.
+      if (kind === 'statBlock' && raw.kinds !== undefined) {
+        if (!Array.isArray(raw.kinds)) {
+          data = Object.fromEntries(Object.entries(data).filter(([field]) => field !== 'kinds'));
+          warnings.push(`${key}: "${name}" has kinds that aren't a list of words; left out.`);
+        } else {
+          const words = raw.kinds.filter((k): k is string => typeof k === 'string');
+          for (const k of raw.kinds.filter((k) => typeof k !== 'string')) warnings.push(`${key}: "${name}" has a kind that isn't a word (${JSON.stringify(k)}); left out.`);
+          warnings.push(...kindNotes(words).map((n) => `${key}: "${name}": ${n}`));
+          data = { ...data, kinds: words.map((w) => kindOf(w) || w) };
         }
       }
       // A trait list with nothing to pick from (07 traitLists) imports, and the preview says so.

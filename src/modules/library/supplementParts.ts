@@ -66,6 +66,72 @@ export function tagNotes(tags: readonly string[]): string[] {
   return notes;
 }
 
+/**
+ * The closed list of a stat block's kinds (A-D7; ⚑ A-3, ruled 2026-12-01; C-F7, G-135): which kinds of creature a spell
+ * may later reach. The only home of the list, beside the tags'; the reader and the checker both reach it through
+ * `kindNotes` (One shared rule, one function). Nothing in the app reads a block's kinds yet: the magic loop will.
+ */
+export const STAT_BLOCK_KINDS: readonly string[] = [
+  'undead', 'person', 'mortal', 'fairy', 'demi-fey', 'animal', 'reptile', 'snake', 'fish', 'bird', 'bug', 'plant',
+  'fungus', 'ooze', 'construct', 'enchanted', 'dragon', 'monstrosity', 'demon', 'elemental', 'lycanthrope', 'shapechanger',
+];
+
+/** A word a book uses, read as the listed word, with a note naming it (07 "### statBlocks", Folds). */
+const KIND_FOLDS: Readonly<Record<string, string>> = {
+  ghost: 'undead', ghostly: 'undead', spectral: 'undead', phantom: 'undead', 'spirit of the dead': 'undead',
+  human: 'person', demihuman: 'person', humanoid: 'person', 'human-like': 'person',
+  beast: 'animal', mammal: 'animal',
+  serpent: 'snake',
+  insect: 'bug', arachnid: 'bug', vermin: 'bug',
+  fungi: 'fungus', mould: 'fungus',
+  slime: 'ooze', jelly: 'ooze', pudding: 'ooze',
+  golem: 'construct', 'living statue': 'construct',
+  wyrm: 'dragon', drake: 'dragon',
+  devil: 'demon', fiend: 'demon', daemon: 'demon',
+  'were-beast': 'lycanthrope',
+  'shape changer': 'shapechanger',
+  fae: 'fairy', fey: 'fairy',
+  'fantastic creature': 'monstrosity', 'fantastic monster': 'monstrosity',
+};
+
+/** Words 07 names as not kinds, with why (07 "### statBlocks", Not kinds). */
+const NOT_KINDS: Readonly<Record<string, string>> = {
+  summoned: 'being summoned is a state the app knows, not a kind',
+  living: 'it names no kind',
+  incorporeal: 'it is a trait; put it in tags',
+  swarm: 'it is a trait; put it in tags',
+  regenerating: 'it is a trait; put it in tags',
+  'spell-caster': 'it is a trait; put it in tags',
+  giant: 'it is a size, not a kind',
+  large: 'it is a size, not a kind',
+  monster: 'it fits any kind',
+  creature: 'it fits any kind',
+};
+
+/** The listed word a block's kind is read as ('' when it is neither on the list nor a fold). */
+export const kindOf = (word: string): string => {
+  const bare = word.trim().toLowerCase();
+  return STAT_BLOCK_KINDS.includes(bare) ? bare : (KIND_FOLDS[bare] ?? '');
+};
+
+/**
+ * What is off in a stat block's kinds (A-D7, A-D17), one note per word: a fold (read as the listed word), a word 07
+ * names as not a kind, or a word off the list (kept as written; no spell will reach it). A listed word draws none.
+ */
+export function kindNotes(kinds: readonly string[]): string[] {
+  const notes: string[] = [];
+  for (const word of kinds) {
+    const read = kindOf(word);
+    if (read === word) continue;
+    if (read) notes.push(`the kind "${word}" is read as "${read}"; write "${read}".`);
+    else {
+      const why = NOT_KINDS[word.trim().toLowerCase()];
+      notes.push(why ? `"${word}" isn't a kind: ${why}.` : `the kind "${word}" isn't on the list of ${STAT_BLOCK_KINDS.length} in 07 ("statBlocks").`);
+    }
+  }
+  return notes;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 

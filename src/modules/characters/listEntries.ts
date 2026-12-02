@@ -15,6 +15,7 @@ import { alignmentLine, alignmentRows } from './whoTheyAre.ts';
 import type { Trait } from './bonuses.ts';
 import type { RuleTextBlocks } from '../library/ruleText.ts';
 import type { AbilityRoll } from '../library/abilityRoll.ts';
+import { resolveReplaced } from '../library/stack.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
 export interface ListedEntry {
@@ -138,7 +139,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   if (!step) return [];
   // A list rolled more than once (pf-16) holds several picks: each entry picked, once.
   const ids = [...new Set(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
-  const itemName = (id: string) => ctx.all.find((e) => e.kind === 'item' && e.packEntryId === id)?.name;
+  const itemName = (id: string) => resolveReplaced(ctx.all, 'item', id)?.name;
   const list = ctx.all.find((e) => e.kind === 'traitList' && e.packEntryId === step.list.id);
   return ids.flatMap((id) => {
     const entry = step.list.entries.find((e) => e.id === id);
