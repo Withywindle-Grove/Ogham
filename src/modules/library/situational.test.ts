@@ -41,7 +41,7 @@ describe('a stat block figure that depends on the situation', () => {
 
   // Purpose: a die written in capitals ("2D8") is a die as "2d8" is, so its count is never taken for a figure (review of
   // spec setting-format, finding 2).
-  it.fails('a die in capitals is never a figure', () => {
+  it('a die in capitals is never a figure', () => {
     expect(firstFigure('2D8')).toBeNull();
     expect(firstFigure('3D6 ft')).toBeNull();
   });

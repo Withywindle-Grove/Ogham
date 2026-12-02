@@ -159,7 +159,7 @@ describe("the editor's stat line", () => {
 
   // Purpose: a figure written another way (no everyday value, or its condition as words) shows as its words, never
   // "[object Object]", and is kept as the pack wrote it while its words are not changed (review finding 3).
-  it.fails('shows a figure written another way as words, and keeps it', async () => {
+  it('shows a figure written another way as words, and keeps it', async () => {
     const noValue = { when: [{ value: 10, when: 'in its lair' }] };
     const whenAsWords = { value: 7, when: 'in its lair' };
     const onSave = vi.fn<(data: Record<string, unknown>) => Promise<string | null>>(async () => null);

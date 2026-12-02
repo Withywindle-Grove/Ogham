@@ -104,7 +104,7 @@ export function hiddenScanFindings(file) {
   const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
   const faceOf = (item, withAppearsAs = true) =>
     hintWords([item.category, withAppearsAs ? item.appearsAs : '', ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])].filter(isText).join(' '));
-  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && isText(item.name) && startsHidden(item, unidentified)).map((item) => [item.id.trim(), item]));
+  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && startsHidden(item, unidentified)).map((item) => [item.id.trim(), item]));
   const named = new Map(entriesOf(file, 'items').filter((item) => isText(item.id)).map((item) => [item.id.trim(), item]));
 
   // A held line's magic item goes with its item's scan when the item is a hidden one of this pack (the one walk finds it).
@@ -128,7 +128,10 @@ export function hiddenScanFindings(file) {
     if (category && !new RegExp(`^${category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(id)) {
       found.push({ level: 'warning', text: `items: "${id}": an item that starts unidentified or cursed takes its category's neutral id, "${category}-<nn>" ("${category}-07"), so the id players' devices get hints at nothing (lb-10).` });
     }
-    const fields = shownFields(item).map(({ field, text }) => ({
+    // An item with no name keeps its scan, its truth read from its id (review finding 6); its id is then its truth, so
+    // only the neutral-id warning above reads it.
+    const unnamed = !isText(item.name);
+    const fields = shownFields(item).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
       text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).
@@ -137,6 +140,7 @@ export function hiddenScanFindings(file) {
     }));
     for (const { at, magic } of heldBy.get(id) ?? []) fields.push({ at, field: "magicItem's noticed", text: magic.noticed, advice: SENSES });
     const truth = itemTruth(item);
+    if (unnamed) for (const word of hintWords(id)) truth.add(word);
     for (const { magic } of heldBy.get(id) ?? []) for (const word of magicTruth(magic)) truth.add(word);
     found.push(...scanHidden({ lead, truth, face: faceOf(item), fields }));
   }

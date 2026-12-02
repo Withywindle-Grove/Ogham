@@ -7,9 +7,11 @@
 import { ID } from './entryId.ts';
 import { PACK_PARTS, type PackEntry } from './packFile.ts';
 
+/** A group read as an entry for the refusals (its `replaces`, 07 "groups[].replaces"). */
+const GROUP = 'group';
 // The file part of a kind, read when a message is built, never while the file loads: packFile.ts reaches this file
 // through the groups' reader (supplementGroups.ts → stack.ts), so PACK_PARTS isn't there yet at load time.
-const partOfKind = (kind: string): string => Object.entries(PACK_PARTS).find(([, k]) => k === kind)?.[0] ?? kind;
+const partOfKind = (kind: string): string => Object.entries(PACK_PARTS).find(([, k]) => k === kind)?.[0] ?? (kind === GROUP ? 'groups' : kind);
 const where = (entry: AnyEntry) => `${partOfKind(entry.kind)}: "${entry.packEntryId}"`;
 
 /** An entry as any reader holds it (a reader's own entry type may name its kind as plain text, and may carry no name). */
@@ -68,4 +70,18 @@ export function replacedBy<T extends AnyEntry>(entries: readonly T[]): Map<strin
 /** The refusals of a pack's entry `replaces` (story 19), for pack:check: each an error, the rename left out. */
 export function replacesErrors(entries: readonly PackEntry[]): string[] {
   return read(entries).errors;
+}
+
+/**
+ * The refusals of the pack's groups' `replaces` (07: a pick-many group may carry it the same way; review of spec
+ * setting-format, finding 4), for pack:check: the same as an entry's, a group read as an entry of its own kind. A group
+ * with no valid id is the groups' reader's note, so it is passed over here.
+ */
+export function groupReplacesErrors(groups: unknown): string[] {
+  if (!Array.isArray(groups)) return [];
+  const asEntries = groups.flatMap((raw: unknown) => {
+    if (typeof raw !== 'object' || raw === null || !('id' in raw) || typeof raw.id !== 'string' || !ID.test(raw.id.trim())) return [];
+    return [{ kind: GROUP, packEntryId: raw.id.trim(), data: 'replaces' in raw ? { replaces: raw.replaces } : {} }];
+  });
+  return read(asEntries).errors;
 }

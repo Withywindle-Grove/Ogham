@@ -57,7 +57,7 @@ describe('the neutral id (A-D13)', () => {
 
   // Purpose: a hidden item with no name is still scanned, its truth read from its id: its id warns on the pattern, and
   // a noticed that shares a word with the id warns too (review finding 6).
-  it.fails('scans a hidden item with no name, its truth from its id', () => {
+  it('scans a hidden item with no name, its truth from its id', () => {
     const found = texts(pack([{ id: 'reedwife-ring', category: 'ring', noticed: 'Cold; the reedwife sings in it.' }]));
     expect(found).toHaveLength(2);
     expect(found[0]).toContain('items: "reedwife-ring": an item that starts unidentified or cursed takes');

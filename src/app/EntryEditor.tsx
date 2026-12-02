@@ -16,7 +16,7 @@ import {
 import { workOut } from '../modules/library/formula.ts';
 import { traitNoteWords } from '../modules/library/ruleText.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
-import { isSituational, situationalWords } from '../modules/library/situational.ts';
+import { fieldWords } from '../modules/library/situational.ts';
 import { KIND_WORDS } from './PackPreview.tsx';
 import './EntryEditor.css';
 
@@ -278,13 +278,14 @@ function Labels({
   hintId?: string;
   onChange: (value: Record<string, unknown> | undefined) => void;
 }) {
-  // A figure that depends on the situation shows as its words ("7, 10 in its lair", A-D6) and is kept as the pack wrote
-  // it while its words are not changed; changed words are saved as words. The third part of a pair is that value.
+  // A figure that depends on the situation, or any other object, shows as its words ("7, 10 in its lair", A-D6; review
+  // finding 3) and is kept as the pack wrote it while its words are not changed; changed words are saved as words. The
+  // third part of a pair is that value.
   const [pairs, setPairs] = useState<[string, string, unknown?][]>(() =>
-    isRecord(value) ? Object.entries(value).map(([k, v]) => (isSituational(v) ? [k, situationalWords(v) ?? '', v] : [k, textOf(v)])) : [],
+    isRecord(value) ? Object.entries(value).map(([k, v]) => (typeof v === 'object' && v !== null ? [k, fieldWords(v), v] : [k, textOf(v)])) : [],
   );
   const writtenOf = (v: string, kept: unknown) => {
-    if (kept !== undefined && v === (situationalWords(kept) ?? '')) return kept;
+    if (kept !== undefined && v === fieldWords(kept)) return kept;
     return numbers ? wholeOf(v.replace(/^\+/, '')) : v;
   };
   const update = (next: [string, string, unknown?][]) => {
