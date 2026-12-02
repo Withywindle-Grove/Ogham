@@ -5,11 +5,12 @@
 // details (`supabase db dump --dry-run`); we run that script with PostgreSQL's own pg_dump (the PostgreSQL 17
 // command-line tools), so no Docker is needed and no password is typed. The script is never printed or saved.
 //
-// It stops unless the CLI is linked to the main project (db-backup-lib.mjs): it dumps whatever is linked and names the
-// files main-…, so a link to the test project would have saved the test project's data under the main project's name.
+// It stops unless the CLI is linked to the main project and each dump script it prints names the main project
+// (db-backup-lib.mjs): it dumps whatever project the CLI resolves (SUPABASE_PROJECT_ID wins over the link) and names the
+// files main-…, so another project would have had its data saved under the main project's name.
 import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
+import { dumpTargetProblem, LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
 
 let linkedRef = null;
 try {
@@ -43,6 +44,12 @@ for (const [label, flags] of [
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
+  // The script names the project it dumps; it must be the main one (only the reason is printed, never the script).
+  const target = dumpTargetProblem(script);
+  if (target) {
+    console.error(`db:backup stopped: ${target}`);
+    process.exit(1);
+  }
   // The CLI abbreviates --quote-all-identifiers, which Windows' pg_dump doesn't accept.
   const runnable = script.replaceAll('--quote-all-identifier ', '--quote-all-identifiers ');
   const dump = spawnSync(BASH, ['-s'], {

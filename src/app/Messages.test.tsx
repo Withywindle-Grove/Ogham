@@ -126,7 +126,7 @@ describe('messaging', () => {
 
   // Purpose (review of #414): the toast's Undo takes back this send, found by its own request id; a message the GM
   // sent from another tab while the toast was up stays sent.
-  it.fails('Undo on the toast takes back this send, not a newer one the GM sent from another tab', async () => {
+  it('Undo on the toast takes back this send, not a newer one the GM sent from another tab', async () => {
     const t = table();
     const { user } = await gmWrites(t, 'You hear chanting.');
     // Another tab: the same GM sends again within the toast's seconds.

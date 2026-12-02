@@ -146,7 +146,7 @@ export interface Draft {
 const NOT_TAKEN_BACK = "The message went without its picture: it couldn't be uploaded. Check your connection and send the picture again.";
 
 /** This send's own line, found by the send's request id (as giveEventId does), for taking it back. */
-async function sendEventId(db: Db, campaignId: string, requestId: string): Promise<string | null> {
+export async function sendEventId(db: Db, campaignId: string, requestId: string): Promise<string | null> {
   const { data, error } = await db
     .from('events')
     .select('id')
