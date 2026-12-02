@@ -13,7 +13,6 @@ import { describeEntry, type Line } from './describe.ts';
 import { buildReference, type ReferencePackInput } from './gmReference.ts';
 import { readPackFile } from './packMarkdown.ts';
 import type { PackEntry } from './packFile.ts';
-import { pursuitParts } from './situational.ts';
 import { layOutStatBlock, type StatBlockShown } from './statBlockLayout.ts';
 
 afterEach(cleanup);
@@ -59,7 +58,7 @@ describe('the pack reader keeps both as written', () => {
     const block = read.pack.entries.find((e) => e.kind === 'statBlock')!;
     expect((block.data.fields as Record<string, unknown>).Morale).toEqual(MORALE);
     const rules = read.pack.entries.find((e) => e.kind === 'rulesSet')!;
-    expect(pursuitParts(rules.data.pursuit)).toEqual(parts);
+    expect((rules.data.pursuit as Record<string, unknown>).parts).toEqual(parts);
     expect((rules.data.pursuit as Record<string, unknown>).evade).toBe('Slip away on a 1 in 6.');
   });
 });

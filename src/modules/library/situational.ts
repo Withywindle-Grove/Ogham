@@ -8,8 +8,9 @@
 // that shows a stat block's field ("7, 10 in its lair, 12 at night"), so the object never reaches a screen as
 // "[object Object]". A plain value gives itself in both.
 //
-// A rules set's `pursuit.parts: [{ heading, text }]` holds the book's several pursuit procedures, read in order beside
-// the built `note`, `evade` and `drop`. No screen shows the parts yet (⚑ A-2, ruled A: their screens come with a later page).
+// A rules set's `pursuit.parts: [{ heading, text }]` holds the book's several pursuit procedures, kept as written beside
+// the built `note`, `evade` and `drop`. No screen shows the parts yet (⚑ A-2, ruled A: their screens, and the reader
+// they call, come with a later page; review finding 8 took out a reader only tests called).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -77,27 +78,6 @@ export function fieldWords(field: unknown): string {
   const when = Array.isArray(field.when) ? situationsOf(field.when).join(', ') : plain(field.when);
   const words = [plain(field.value), when].filter((part): part is string => !!part).join(listed ? ', ' : ' ');
   return words || JSON.stringify(field);
-}
-
-/** One part of a rules set's pursuit: its heading and its words. */
-export interface PursuitPart {
-  heading: string;
-  text: string;
-}
-
-/**
- * A rules set's `pursuit.parts`, in the pack's order. A part with no words is left out (the checker names it); a part
- * with no heading keeps its words under an empty heading. A pursuit without parts gives none, and its `note`, `evade`
- * and `drop` read as built.
- */
-export function pursuitParts(pursuit: unknown): PursuitPart[] {
-  if (!isRecord(pursuit) || !Array.isArray(pursuit.parts)) return [];
-  return pursuit.parts.flatMap((part) => {
-    if (!isRecord(part)) return [];
-    const text = typeof part.text === 'string' ? part.text.trim() : '';
-    if (!text) return [];
-    return [{ heading: typeof part.heading === 'string' ? part.heading.trim() : '', text }];
-  });
 }
 
 /**

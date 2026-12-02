@@ -303,7 +303,7 @@ type SkillsFor = {
  */
 function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown }, level: number | undefined): number | null {
   if (!isRecord(value) || !('byLevel' in value)) return whole(value);
-  const row = level === undefined ? null : rowAtLevel<{ value?: unknown }>(value.byLevel, level);
+  const row = level === undefined ? null : rowAtLevel(value.byLevel, level);
   if (!row) return null;
   if (typeof row.value === 'number') return whole(row.value);
   const chance = successChance(row.value, scale);

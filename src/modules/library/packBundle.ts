@@ -139,7 +139,7 @@ export async function readBundle(bytes: Uint8Array, inflate?: Inflate): Promise<
   try {
     const files = readZip(bytes, inflate).filter((file) => {
       const parts = file.name.split('/');
-      return !parts.some((part) => part.startsWith('.') || part === '__MACOSX') && parts[parts.length - 1]!.toLowerCase() !== CHECKER_ACCEPTS_FILE;
+      return !parts.some((part) => part.startsWith('.') || part === '__MACOSX') && (parts.at(-1) ?? '').toLowerCase() !== CHECKER_ACCEPTS_FILE;
     });
     const depth = (file: ZipEntry) => file.name.split('/').length;
     const nearest = (ending: RegExp) => {

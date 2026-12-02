@@ -51,11 +51,14 @@ const givenOf = (first: unknown): string[] => (isRecord(first) && Array.isArray(
  * it; F41: cantrips keyed by class showed as "Level 1").
  */
 function levelOn(list: SpellEntry, id: string, spell: SpellEntry | undefined, spells: readonly SpellEntry[], classId = ''): number | null {
-  const levels = Array.isArray(list.data.levels) ? list.data.levels.filter((l) => isRecord(l) && typeof l.level === 'number' && Array.isArray(l.spells)) : [];
-  for (const l of levels) if ((l.spells as unknown[]).map(String).includes(id)) return l.level as number;
+  const levels = (Array.isArray(list.data.levels) ? list.data.levels : []).flatMap((l: unknown) => {
+    if (!isRecord(l) || typeof l.level !== 'number' || !Array.isArray(l.spells)) return [];
+    const named: unknown[] = l.spells;
+    return [{ level: l.level, spells: named.map(String) }];
+  });
+  for (const l of levels) if (l.spells.includes(id)) return l.level;
   // A list naming the spell's old id lists it (spellIdNow; A-D12, #365): only a spell with old ids can be named so.
-  if (spell && Array.isArray(spell.data.replaces))
-    for (const l of levels) if ((l.spells as unknown[]).some((s) => spellIdNow(spells, String(s)) === id)) return l.level as number;
+  if (spell && Array.isArray(spell.data.replaces)) for (const l of levels) if (l.spells.some((s) => spellIdNow(spells, s) === id)) return l.level;
   const on = spell && isRecord(spell.data.lists) ? (spell.data.lists[list.packEntryId] ?? (classId ? spell.data.lists[classId] : undefined)) : undefined;
   return typeof on === 'number' ? on : null;
 }

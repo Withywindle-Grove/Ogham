@@ -87,7 +87,7 @@ export const groupOf = (data: Record<string, unknown>): string => text(data.grou
  * The group an id names now: the group with that id, else the one whose `replaces` names it (`resolveReplaced`; spec
  * setting-format A-D12, #365). Undefined when no group has it, now or before.
  */
-export function groupNamed(groups: readonly SupplementGroup[], groupId: string): SupplementGroup | undefined {
+function groupNamed(groups: readonly SupplementGroup[], groupId: string): SupplementGroup | undefined {
   const own = groups.find((g) => g.id === groupId);
   if (own || !groupId) return own;
   const asEntries = groups.map((group) => ({ group, kind: 'group', packEntryId: group.id, data: group.replaces ? { replaces: group.replaces } : {} }));
