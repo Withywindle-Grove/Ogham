@@ -61,7 +61,7 @@ function table() {
  * sunset 15 minutes into the day, rushlights, and marsh folk who see in the dark.
  */
 function withSetting(campaign: string, gm: string) {
-  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   entry('rulesSet', 'fen-rules', 'Fen rules', {
@@ -287,7 +287,7 @@ describe("the Compact time strip at a place whose own check stands in (dec-7 pie
     const { gm, campaign, clock } = table();
     withSetting(campaign, gm);
     const harbour = { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'region', encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, tableId: 'harbour-things' } };
-    const jetty = { id: 'the-jetty', name: '1 The jetty', type: 'site', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a mooring ring.' } };
+    const jetty = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a mooring ring.' } };
     for (const data of [harbour, jetty]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const user = await openGm(gm);
     const sections = () => within(screen.getByRole('navigation', { name: 'Campaign sections' }));

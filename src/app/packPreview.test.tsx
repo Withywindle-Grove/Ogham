@@ -15,7 +15,7 @@ import { PackPreview } from './PackPreview.tsx';
 afterEach(cleanup);
 
 const show = (file: Record<string, unknown>, attached: NamingPack[] = []) => {
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, ...file }));
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, ...file }));
   if (!read.ok) throw new Error(read.message);
   render(<PackPreview preview={{ mode: 'import', pack: read.pack }} busy={false} onSave={() => {}} onCancel={() => {}} attached={attached} />);
 };
@@ -41,7 +41,7 @@ describe('the import preview', () => {
       classes,
       locations: [
         { id: 'the-reed-inn', name: 'The Reed Inn', type: 'building', playerView: { text: 'Smoke, eel stew and a low ceiling.' }, gm: { notes: 'The keeper fences stolen lanterns.' } },
-        { id: 'the-old-weir', name: 'The Old Weir', type: 'area' },
+        { id: 'the-old-weir', name: 'The Old Weir', type: 'location' },
       ],
     });
     expect(screen.getByText('Places, kept as text for now')).toBeTruthy();

@@ -11,12 +11,14 @@ import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type Cu
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
+import { PLACE_TYPES } from './placeTree.ts';
 
 /** A pack's location as the campaign's library holds it (a CampaignEntry of kind `location`). */
 export interface PackPlaceEntry {
   packId: string;
   packEntryId: string;
   name: string;
+  /** The entry's data, its `type` in the new words: `loadPackPlaceEntry` reads it by its pack's version (E-D2). */
   data: Record<string, unknown>;
 }
 
@@ -58,7 +60,6 @@ export interface PackPlaceParts {
 
 /** The longest GM fact a piece carries (place_pieces.gm_*). */
 export const PIECE_GM_MAX = 1000;
-const PACK_TYPES = ['region', 'site', 'area', 'floor', 'room', 'building'] as const;
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -286,7 +287,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   const details: PackPlaceDetails = {
     players_name: text(view.name).slice(0, 200),
     terrain_id: text(data.terrain).slice(0, 200),
-    pack_type: (PACK_TYPES as readonly string[]).includes(type) ? type : '',
+    pack_type: (PLACE_TYPES as readonly string[]).includes(type) ? type : '',
     pack_parent_id: text(data.parentId).slice(0, 200),
     pack_key: text(data.key).slice(0, 200),
     region_id: regionOfPlace(data, regionalTables).slice(0, 200),

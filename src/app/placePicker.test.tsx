@@ -41,17 +41,17 @@ const fen = (entryId: string, name: string, type: string, parentId: string | nul
 });
 const PLACES: PackPlace[] = [
   fen('region', 'The Long Fen', 'region', null),
-  fen('hex-0412', 'Heron Isle', 'area', 'region', { key: '0412', hex: '0412', terrain: 'marsh' }),
-  fen('heron-site', 'Heron Isle', 'site', 'hex-0412'),
-  fen('chapel', 'The Sunken Chapel', 'site', 'hex-0412'),
-  fen('hex-0413', 'Saltreach and the Eel Weirs', 'area', 'region', { key: '0413', hex: '0413' }),
+  fen('hex-0412', 'Heron Isle', 'location', 'region', { key: '0412', hex: '0412', terrain: 'marsh' }),
+  fen('heron-site', 'Heron Isle', 'area', 'hex-0412'),
+  fen('chapel', 'The Sunken Chapel', 'area', 'hex-0412'),
+  fen('hex-0413', 'Saltreach and the Eel Weirs', 'location', 'region', { key: '0413', hex: '0413' }),
 ];
 const typedPlace = (id: string, name: string): Place => ({ id, campaignId: campaign, name, description: '', notes: null, version: 1, notesVersion: 1, pack: null, playersName: '', regionId: '', terrainId: '' });
 
 /** The same places as library entries in the stand-in, attached to the campaign. */
 function seedPack() {
   world.tables.campaign_packs.push({ id: 'cp-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Marches', option_choices: {}, priority: 1 });
-  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gmId, campaign_id: null, name: 'Fen Marches', kind: 'homebrew', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gmId, campaign_id: null, name: 'Fen Marches', kind: 'homebrew', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   for (const p of PLACES) {
     const data: Record<string, unknown> = { id: p.entryId, name: p.name, type: p.type, parentId: p.parentId ?? undefined, key: p.key ?? undefined, hex: p.hex ?? undefined, terrain: p.terrain ?? undefined, playerView: { text: `What players notice at ${p.name}.` }, gm: { notes: `The GM's notes on ${p.name}.` } };
     world.tables.library_entries.push({ id: `entry-${p.entryId}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: p.entryId, name: p.name, data });
@@ -118,7 +118,7 @@ describe('the picker', () => {
   });
 
   it('Near here lists the current place\'s own places and its neighbours, and marks the current place "here now"', async () => {
-    const here: Place = { ...typedPlace('p-hex', 'Heron Isle'), pack: { packId: 'pack-fen', entryId: 'hex-0412', type: 'area', parentId: 'region', key: '0412' } };
+    const here: Place = { ...typedPlace('p-hex', 'Heron Isle'), pack: { packId: 'pack-fen', entryId: 'hex-0412', type: 'location', parentId: 'region', key: '0412' } };
     render(<PlacePickerBody places={PLACES} recent={[here]} current={here} onPick={() => undefined} />);
     const near = within(screen.getByRole('region', { name: 'Near here' }));
     expect(near.getAllByRole('button').map((b) => b.textContent)).toEqual(['Heron Isle (Area)', 'The Sunken Chapel (Area)', 'Saltreach and the Eel Weirs (Hex), 0413']);
@@ -153,11 +153,11 @@ describe('the picker', () => {
 const reed = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({ ...fen(entryId, name, type, parentId, extra), packId: 'pack-reed', packName: 'The Reed Marches', packKind: 'adventure' });
 const HARBOUR: PackPlace[] = [
   reed('island', 'Saltwick Island', 'region', null),
-  reed('harbour', 'The Drowned Harbour', 'site', 'island'),
-  reed('anchorage', 'The Anchorage', 'area', 'harbour'),
-  reed('jetty', 'The Jetty', 'area', 'harbour', { key: '1' }),
-  reed('wreck', 'The Wreck', 'area', 'harbour', { key: '2' }),
-  reed('village', 'Saltwick Village', 'site', 'island', { settlement: true }),
+  reed('harbour', 'The Drowned Harbour', 'area', 'island'),
+  reed('anchorage', 'The Anchorage', 'location', 'harbour'),
+  reed('jetty', 'The Jetty', 'location', 'harbour', { key: '1' }),
+  reed('wreck', 'The Wreck', 'location', 'harbour', { key: '2' }),
+  reed('village', 'Saltwick Village', 'area', 'island', { settlement: true }),
 ];
 /** A place the campaign already has from the adventure (the party stood there before). */
 const visited = (id: string, from: PackPlace): Place => ({ ...typedPlace(id, from.name), pack: { packId: from.packId, entryId: from.entryId, type: from.type, parentId: from.parentId ?? '', key: from.key ?? '' } });
@@ -244,7 +244,7 @@ describe('the picker offers Locations only where a pack gives them (p2p-2)', () 
   // Purpose: Near here at a Location lists the other Locations of its Area; and for a party that stood at the Area
   // before this rule, it lists the Area's Locations and the village, never the Area's neighbours that hold Locations.
   it('Near here lists Locations, and no Area or Region that holds them', () => {
-    const wrecks = [...HARBOUR, reed('north-bar', 'The North Bar', 'site', 'island'), reed('bar-hulk', 'The Hulk', 'area', 'north-bar')];
+    const wrecks = [...HARBOUR, reed('north-bar', 'The North Bar', 'area', 'island'), reed('bar-hulk', 'The Hulk', 'location', 'north-bar')];
     render(<PlacePickerBody places={wrecks} recent={[]} current={visited('p-jetty', HARBOUR[3]!)} onPick={() => undefined} />);
     expect(within(screen.getByRole('region', { name: 'Near here' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['The Anchorage (Location)', 'The Wreck (Location)']);
     cleanup();
