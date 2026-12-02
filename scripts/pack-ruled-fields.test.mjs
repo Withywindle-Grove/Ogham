@@ -195,7 +195,8 @@ describe('an unidentified item’s words (K22, ⚑ 4 and ⚑ 5)', () => {
   it('is silent for words or nothing, and warns on anything else', () => {
     const file = {
       rulesSets: [{ id: 'fen-rules', name: 'Fen rules', itemCategories: [{ id: 'ring', name: 'Rings', singular: 'Ring', unidentified: true }, { id: 'wand', name: 'Wands' }, { id: 'rod', name: 'Rods', singular: 3 }] }],
-      items: [{ id: 'bronze-ring', name: 'Ring of the Drowned Bell', category: 'ring', looks: 'A plain band of old bronze.' }, { id: 'ash-wand', name: 'Ash wand' }, { id: 'reed-rod', name: 'Reed rod', looks: '' }],
+      // The ring takes its category's neutral id (A-D13, #366), so the only warnings are the two this test is about.
+      items: [{ id: 'ring-03', name: 'Ring of the Drowned Bell', category: 'ring', looks: 'A plain band of old bronze.' }, { id: 'ash-wand', name: 'Ash wand' }, { id: 'reed-rod', name: 'Reed rod', looks: '' }],
     };
     const found = ruledFieldFindings(file);
     expect(found.map((f) => f.level)).toEqual(['warning', 'warning']);
@@ -223,7 +224,7 @@ describe('an unidentified or cursed item’s id (Francis, 2026-11-22, "A", findi
     const ids = ruledFieldFindings(file).map((f) => f.text.match(/^items: "([^"]+)" starts unidentified/)?.[1]).filter(Boolean);
     expect(ids).toEqual(['ring-of-the-drowned-bell', 'cursed-blade-of-sorrow', 'grim-hook']);
     // A word the face shows anyway (the category's "ring") is no hint; the rest are named.
-    expect(ruledFieldFindings(file).find((f) => f.text.includes('ring-of-the-drowned-bell'))?.text).toContain('shares "drowned", "bell" with');
+    expect(ruledFieldFindings(file).find((f) => f.text.startsWith('items: "ring-of-the-drowned-bell" starts'))?.text).toContain('shares "drowned", "bell" with');
   });
 
   // Purpose (#176): an id that spells an unidentified item's true name is warned about with or without an apostrophe
@@ -240,7 +241,7 @@ describe('an unidentified or cursed item’s id (Francis, 2026-11-22, "A", findi
     };
     const ids = ruledFieldFindings(file).map((f) => f.text.match(/^items: "([^"]+)" starts unidentified/)?.[1]).filter(Boolean);
     expect(ids).toEqual(['wardens-lamp', 'Wardens-Lantern', 'bogwardens-lamp']);
-    expect(ruledFieldFindings(file).find((f) => f.text.includes('"wardens-lamp"'))?.text).toContain('shares "wardens" with');
+    expect(ruledFieldFindings(file).find((f) => f.text.startsWith('items: "wardens-lamp" starts'))?.text).toContain('shares "wardens" with');
   });
 });
 
