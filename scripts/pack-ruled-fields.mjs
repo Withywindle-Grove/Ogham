@@ -21,6 +21,7 @@
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 
@@ -154,14 +155,19 @@ function chargeUnitFindings(file) {
 // line naming no item, a qty that isn't whole and 1 or more, holds that isn't a list, an item held by two people (a held
 // thing has one home). A note: a person with holds whom no place's `playerView.people` names (the app shows her nowhere).
 const MISSING_SEEN = 'the GM sees "One thing she carries isn’t in your packs."';
-/** A line's item as `{ pack, id, ref }` (pack null: this pack's itemId), or null when it names none. */
-function heldItemOf(line) {
-  if (!isObject(line)) return null;
-  if (isText(line.itemId)) return { pack: null, id: line.itemId.trim(), ref: line.itemId.trim() };
-  if (!isText(line.itemRef)) return null;
-  const ref = line.itemRef.trim();
-  const at = ref.indexOf(':');
-  return at < 0 ? { pack: null, id: ref, ref } : { pack: ref.slice(0, at).trim(), id: ref.slice(at + 1).trim(), ref };
+/**
+ * Each held line's item, read with the one walk (packReferences, A-D10): `Map<"<person index>:<line index>", { pack, id, ref }>`
+ * (pack null: this pack's itemId). A line naming no item has no entry. The indexes are the lists' own, so a line that isn't
+ * an object still counts.
+ */
+function heldItems(file) {
+  const held = new Map();
+  for (const r of packReferences(file)) {
+    const [part, person, field, line] = r.path;
+    if (part !== 'npcs' || field !== 'holds') continue;
+    held.set(`${person}:${line}`, { pack: r.pack ?? null, id: r.id, ref: String(r.path.reduce((at, key) => at?.[key], file)).trim() });
+  }
+  return held;
 }
 const itemIdsOf = (file) => new Set(entriesOf(file, 'items').flatMap((item) => (isText(item.id) ? [item.id.trim()] : [])));
 
@@ -171,15 +177,16 @@ function holdsFindings(file) {
   const items = itemIdsOf(file);
   const named = new Set(entriesOf(file, 'locations').flatMap((place) => (isObject(place.playerView) && Array.isArray(place.playerView.people) ? place.playerView.people.filter(isObject).map((p) => p.npcId) : [])).filter(isText).map((id) => id.trim()));
   const holder = new Map();
-  for (const person of entriesOf(file, 'npcs')) {
-    if (person.holds === undefined) continue;
+  const held = heldItems(file);
+  for (const [n, person] of (Array.isArray(file.npcs) ? file.npcs : []).entries()) {
+    if (!isObject(person) || person.holds === undefined) continue;
     const at = `npcs: "${label(person)}"`;
     if (!Array.isArray(person.holds)) {
       found.push({ level: 'warning', text: `${at}: holds should be a list of lines ({ "itemId": … }); the app reads none.` });
       continue;
     }
     person.holds.forEach((line, i) => {
-      const item = heldItemOf(line);
+      const item = held.get(`${n}:${i}`);
       if (!item) return found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").` });
       const ours = item.pack === null || item.pack === own;
       if (ours && !items.has(item.id)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names "${item.ref}", which isn’t an item in this pack; ${MISSING_SEEN}` });
@@ -207,13 +214,10 @@ export function holdsRefNotes(packs) {
   const notes = [];
   for (const p of packs) {
     const own = isText(p.file?.meta?.id) ? p.file.meta.id.trim() : null;
-    for (const person of entriesOf(p.file, 'npcs')) {
-      if (!Array.isArray(person.holds)) continue;
-      person.holds.forEach((line, i) => {
-        const item = heldItemOf(line);
-        const other = item && item.pack !== null && item.pack !== own ? byId.get(item.pack) : undefined;
-        if (other && !itemIdsOf(other.file).has(item.id)) notes.push(`${p.name}, npcs: "${label(person)}": holds line ${i + 1} names "${item.ref}", which isn’t an item in ${other.name}; ${MISSING_SEEN}`);
-      });
+    for (const [key, item] of heldItems(p.file)) {
+      const [n, i] = key.split(':').map(Number);
+      const other = item.pack !== null && item.pack !== own ? byId.get(item.pack) : undefined;
+      if (other && !itemIdsOf(other.file).has(item.id)) notes.push(`${p.name}, npcs: "${label(p.file.npcs[n])}": holds line ${i + 1} names "${item.ref}", which isn’t an item in ${other.name}; ${MISSING_SEEN}`);
     }
   }
   return notes;
