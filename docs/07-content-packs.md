@@ -205,6 +205,38 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - `hp` may be a dice expression; the GM rolls or uses `hpAverage`.
 - Behaviour fields (`profile`, `nudges`, `abilities`, `triggers`, `actionMenu`, `tables`) are optional; see Encounters and fights (M6-13). `variants` (one block in several sizes) and `parts` (body parts with their own hit points) are in Format additions from the zine-compendium survey (G-60, G-59; 2026-11-01).
 
+- **`kinds`** (optional; ruled 2026-12-01, ⚑ A-3, C-F7, G-135): one or more words from the closed list below, for example `"kinds": ["undead"]` on a "Drowned piper". A block may carry several (a snake: `animal`, `reptile`, `snake`). A word off the list is a checker note, never an error. Nothing in the app reads `kinds` yet; a later spell loop will.
+
+| Word | Meaning |
+|---|---|
+| undead | the dead risen or lingering |
+| person | humans, demihumans and human-like monsters |
+| mortal | the mortal folk of a setting that splits mortals from fairies |
+| fairy | fairies, sprites and their like |
+| demi-fey | half-fairy beings |
+| animal | normal and giant animals |
+| reptile | reptiles (snakes, lizards, crocodiles) |
+| snake | snakes and serpents |
+| fish | fish |
+| bird | birds |
+| bug | insects, spiders, centipedes |
+| plant | plants and plant-like monsters |
+| fungus | moulds, mushrooms, fungus folk |
+| ooze | slimes, jellies, puddings |
+| construct | made or animated things (statues, golems) |
+| enchanted | made, animated or kept going by magic (being summoned stays a state the app knows, not this word) |
+| dragon | dragons, drakes, wyrms |
+| monstrosity | unnatural beasts, in every pack |
+| demon | demons and devils |
+| elemental | elementals |
+| lycanthrope | were-creatures |
+| shapechanger | form-takers, were-creatures included |
+
+- `person` and `mortal` stay apart on purpose: spells in different settings reach different groups.
+- **Folds** (a word a book uses, read as the listed word, with a note naming it): ghost, ghostly, spectral, phantom, spirit of the dead → undead. human, demihuman, humanoid, human-like → person. beast, mammal → animal. serpent → snake. insect, arachnid, vermin → bug. fungi, mould → fungus. slime, jelly, pudding → ooze. golem, living statue → construct. wyrm, drake → dragon. devil, fiend, daemon → demon. were-beast → lycanthrope. shape changer → shapechanger. fae, fey → fairy. fantastic creature, fantastic monster → monstrosity.
+- **Not kinds** (no word): summoned (a state); living; incorporeal, swarm, regenerating, spell-caster (traits; they stay `tags`); giant, large (size); monster, creature (any kind).
+- A block whose kind the GM decides (a class person "by kindred") carries no word for now (G-251). So do blocks no spell names (giants, hags, sea folk, divine beings and the like).
+
 *What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp`, `hpAverage`, `description`, `abilities` and `groupAbilities`, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
 
 ### tables

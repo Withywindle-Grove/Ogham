@@ -72,8 +72,14 @@ export const USES_PER = ['day', 'rest', 'fight', 'week', 'turn', 'year', 'ever']
 /** When a character may level (`levelUp.when`). */
 export const LEVEL_WHEN = ['downtime', 'anyTime'];
 
-/** The keys an item's `armour` block may have (07, "The armour block on items"). */
-export const ARMOUR_KEYS = ['base', 'ac', 'aac', 'acBonus', 'type', 'magicBonus', 'baseArmour', 'tier'];
+/**
+ * The keys an item's `armour` block may have (07, "The armour block on items"); `vs` (worth more against one kind of
+ * attack, kept and never added, A-D4) and `for` (barding's "mount", kept as data with no note, A-D8; lb-23).
+ */
+export const ARMOUR_KEYS = ['base', 'ac', 'aac', 'acBonus', 'type', 'magicBonus', 'baseArmour', 'tier', 'vs', 'for'];
+
+/** The armour keys that aren't a whole number. */
+const ARMOUR_NOT_NUMBERS = ['type', 'baseArmour', 'tier', 'vs', 'for'];
 
 /** Old keys on an armour block that `type` replaced (ruled 2026-10-29). */
 const ARMOUR_OLD_TYPE_KEYS = ['class', 'bulk'];
@@ -610,9 +616,14 @@ function armourNotes(where, armour, itemsById) {
     const instead = key === 'ascending' ? ' (write aac)' : key === 'descending' ? ' (write ac)' : '';
     notes.push(`${where}: armour.${key} isn't read${instead}; the block takes ${list(ARMOUR_KEYS)}.`);
   }
-  for (const key of ARMOUR_KEYS.filter((k) => k !== 'type' && k !== 'baseArmour' && k !== 'tier' && armour[k] !== undefined && !isWhole(armour[k]))) {
+  for (const key of ARMOUR_KEYS.filter((k) => !ARMOUR_NOT_NUMBERS.includes(k) && armour[k] !== undefined && !isWhole(armour[k]))) {
     notes.push(`${where}: armour.${key} should be a whole number.`);
   }
+  // An armour.vs row with no `against` (A-D17).
+  const vs = Array.isArray(armour.vs) ? armour.vs : [];
+  vs.forEach((row, i) => {
+    if (!isObject(row) || !isText(row.against)) notes.push(`${where}: armour.vs row ${i + 1} has no against, so it says nothing of what it's worth more against.`);
+  });
   if (armour.type !== undefined && !ARMOUR_TYPES.includes(armour.type)) notes.push(`${where}: armour.type "${armour.type}" isn't one of ${list(ARMOUR_TYPES)}.`);
   if (armour.baseArmour !== undefined) {
     const choose = isObject(armour.baseArmour) ? armour.baseArmour.choose : undefined;
@@ -625,6 +636,32 @@ function armourNotes(where, armour, itemsById) {
       }
     }
     if (['base', 'ac', 'aac'].some((k) => armour[k] !== undefined)) notes.push(`${where}: armour has both baseArmour and its own AC; with baseArmour, AC is the chosen base's plus magicBonus.`);
+  }
+  return notes;
+}
+
+/**
+ * A rules set skill's chance by level (A-D3, A-D17; lb-23 C-F2): its `default`, or a `fill.races` or `fill.classes`
+ * entry, written `{ "byLevel": [{ "level", "value" }] }`. A row with no whole level never counts, and is noted.
+ */
+function skillChanceNotes(file) {
+  const notes = [];
+  for (const rules of entriesOf(file, 'rulesSets')) {
+    for (const skill of (Array.isArray(rules.skills) ? rules.skills : []).filter(isObject)) {
+      const fill = isObject(skill.fill) ? skill.fill : {};
+      const chances = [
+        ['default', skill.default],
+        ...['races', 'classes'].flatMap((key) => (isObject(fill[key]) ? Object.entries(fill[key]).map(([ref, value]) => [`fill.${key} "${ref}"`, value]) : [])),
+      ];
+      for (const [at, chance] of chances) {
+        if (!isObject(chance) || !Array.isArray(chance.byLevel)) continue;
+        const odd = chance.byLevel.flatMap((row, i) => (isObject(row) && Number.isInteger(row.level) ? [] : [i + 1]));
+        if (odd.length === 0) continue;
+        const rows = odd.length === 1 ? `row ${odd[0]} has` : `rows ${odd.slice(0, -1).join(', ')} and ${odd.at(-1)} have`;
+        const named = isText(skill.name) ? skill.name : label(skill);
+        notes.push(`rulesSets: "${label(rules)}": skill "${named}" ${at}: byLevel ${rows} no whole level, so ${odd.length === 1 ? 'it never counts' : 'they never count'}.`);
+      }
+    }
   }
   return notes;
 }
@@ -745,7 +782,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));
