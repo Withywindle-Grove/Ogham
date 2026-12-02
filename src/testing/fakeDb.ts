@@ -6264,7 +6264,7 @@ class Query implements PromiseLike<Result> {
       }
       if (this.columns.includes('packs(')) {
         const pack = this.tables.packs.find((p) => p.id === row.pack_id);
-        copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0 } : null;
+        copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0, format_version: pack.format_version ?? 1 } : null;
       }
       if (this.columns.includes('campaigns(')) {
         const campaign = this.tables.campaigns.find((c) => c.id === row.campaign_id);

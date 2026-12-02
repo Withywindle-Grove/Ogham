@@ -8,6 +8,7 @@ import { allRows } from './allRows.ts';
 import { checkEntry } from './editor.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
+import { placesInNewWords } from './placeWords.ts';
 import { withStoredLists } from './storedLists.ts';
 
 export interface LibraryPack {
@@ -117,7 +118,8 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
-    // Stored as the file says it (1, 2 or 3): public.packs' check takes all three since #311's database half.
+    // Stored as the file says it (1 to 4): public.packs' check takes 1 to 3 since #311's database half, and 4 from
+    // place-words E-D6's migration.
     format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
@@ -158,14 +160,16 @@ export const copyHomebrewToLibrary = defineCommand({
   target: (input: { campaignId: string; packId: string; name: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    const pack = await db.from('packs').select('id').eq('id', input.packId);
+    const pack = await db.from('packs').select('id, format_version').eq('id', input.packId);
     if (pack.error) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
     if (pack.data.length === 0) return notAllowed();
-    const entries = await loadPackEntries(db, input.packId);
-    if (!entries) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
-    if (entries.length === 0) return failed("There's nothing in it to copy yet.");
+    const stored = await loadPackEntries(db, input.packId);
+    if (!stored) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
+    if (stored.length === 0) return failed("There's nothing in it to copy yet.");
+    // A homebrew holding places is copied as version 4, its places in the new words (E-D4); else as version 2, as before.
+    const { formatVersion, entries } = placesInNewWords(stored, pack.data[0]!.format_version, 2);
     const copy: ReadPack = {
-      meta: { name: `${input.name} (copy)`, version: '1', kind: 'homebrew', formatVersion: 2, source: '', notes: '', extra: {} },
+      meta: { name: `${input.name} (copy)`, version: '1', kind: 'homebrew', formatVersion: formatVersion as ReadPack['meta']['formatVersion'], source: '', notes: '', extra: {} },
       entries,
       counts: {},
       warnings: [],
@@ -209,7 +213,8 @@ export const editPackEntry = defineCommand({
         name: meta.name,
         version: meta.version,
         kind: meta.kind as PackKind,
-        formatVersion: meta.format_version === 1 ? 1 : meta.format_version === 3 ? 3 : 2,
+        // Kept as stored (1 to 4): a version 4 pack saved back as 2 would read its places in the old words (E-D4).
+        formatVersion: meta.format_version === 1 || meta.format_version === 3 || meta.format_version === 4 ? meta.format_version : 2,
         source: meta.source,
         notes: meta.notes,
         extra: (meta.extra_meta ?? {}) as Record<string, unknown>,

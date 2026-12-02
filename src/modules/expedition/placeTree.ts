@@ -54,6 +54,16 @@ export function placeTypeOf(type: unknown, formatVersion: number): PlaceType | '
 }
 
 /**
+ * The inverse of `placeTypeOf` (E-D4): a type in the new words, written in a pack of the given format version. From
+ * version 4 as it is; before it, an `area` is written `site` and a `location` `area`. The one case that writes an old
+ * version: a place saved into a campaign's homebrew stored in an older version.
+ */
+export function placeTypeIn(type: PlaceType, formatVersion: number): string {
+  if (formatVersion >= 4) return type;
+  return Object.keys(OLD_WORDS).find((old) => OLD_WORDS[old] === type) ?? type;
+}
+
+/**
  * A keyed place's name for the screen (p2p-3, 2026-11-18): the key, the app's full stop, then the name ("1. The Jetty");
  * a name that already starts with its key, with or without the stop ("1 The Jetty", "1. The Jetty"), is not doubled; a
  * name that is only its key, and a name with no key, stay as they are. The name's capitals are the pack's. One helper
