@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 58, adventure shapes and Update all (loops 7 and 7b, approved 2026-12-02 with one fix: Import files)</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --popup-width-min:440px; --popup-width-max:720px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:760px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); --foot-h:calc(var(--tap) + var(--space-2) * 2); }
+  .cut { width:var(--device-cut-w); height:var(--device-tablet-h); }
+  .bar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .ph .bar { grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); padding:0 var(--space-2); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; }
+  .body { padding:var(--space-4) var(--space-5); }
+  .ph .body { padding:var(--space-3) var(--space-4); }
+  .col { max-width:var(--device-cut-w); margin:0 auto; }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .h2 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); line-height:1.2; margin:0 0 var(--space-1); }
+  .guide { margin:0 0 var(--space-4); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* the source group's head, the kind folds (GroupToggle) and the topic groups; one indent at most (C2) */
+  .src { border-top:3px double var(--rule); margin-top:var(--space-3); padding-top:var(--space-2); }
+  .shead { padding:var(--space-1) 0 var(--space-2); }
+  .shead .name { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); font-variant:small-caps; overflow-wrap:anywhere; }
+  .fold { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:baseline; padding:var(--space-2) 0; box-sizing:border-box; min-height:calc(var(--tap) + var(--space-1)); border-bottom:var(--line-hair) dotted var(--rule); }
+  .fold b { font-family:var(--font-heading); font-size:var(--text-20); font-variant:small-caps; font-weight:var(--weight-heading); }
+  .fold .c { font-size:var(--text-14); color:var(--muted); }
+  .fold .when { display:block; font-size:var(--text-14); color:var(--muted); }
+  .fold.l2 { min-height:var(--tap); }
+  .fold.l2 b { font-size:var(--text-16); font-variant:normal; font-family:var(--font-body); font-weight:var(--weight-bold); }
+  .ind { margin-left:var(--space-5); }
+  .chev { color:var(--muted); }
+  /* a rule row (RuleRow) */
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .row.stack { grid-template-columns:minmax(0,1fr); }
+  .row.stack .right { justify-content:flex-start; }
+  .row .n { font-weight:var(--weight-bold); overflow-wrap:anywhere; display:flex; align-items:center; gap:var(--space-1); }
+  .row .m { font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .row .right { display:flex; align-items:center; gap:var(--space-2); }
+  /* a group of pick-list buttons shares one width, the widest one's (Francis, approval 30 Nov) */
+  .picks { display:grid; grid-template-columns:minmax(0,1fr) max-content; column-gap:var(--space-3); }
+  .picks > .row { grid-column:1 / -1; grid-template-columns:subgrid; }
+  .picks > .row .right .btn { width:100%; }
+  .picks.stack { grid-template-columns:max-content minmax(0,1fr); }
+  .picks.stack > .row > :first-child { grid-column:1 / -1; }
+  .picks.stack > .row > .right { grid-column:1; }
+  .seg { display:inline-flex; }
+  .seg span { min-height:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:var(--line-control) solid var(--control); background:var(--sheet); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .seg span + span { margin-left:calc(var(--line-control) * -1); }
+  .seg span:first-child { border-radius:var(--radius) 0 0 var(--radius); } .seg span:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+  .seg span.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); position:relative; z-index:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn small { font-weight:normal; font-size:var(--text-14); color:var(--muted); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.full { width:100%; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; margin:calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) calc(var(--space-3) * -1); }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  /* the Switch (ds-1c; bare variant tg-1): the track 52 by 28, the knob with a cross off and a tick on; on, the Selected wash, its edge and the glow */
+  .sw { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap); flex:none; }
+  .tr { position:relative; display:block; box-sizing:border-box; width:calc(var(--space-7) + var(--space-1)); height:calc(var(--space-5) + var(--space-1)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--sheet); }
+  .th { position:absolute; top:50%; left:var(--line-control); transform:translateY(-50%); box-sizing:border-box; width:calc(var(--space-5) - var(--line-selected)); height:calc(var(--space-5) - var(--line-selected)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); box-shadow:var(--shadow-button); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); line-height:1; color:var(--ink); }
+  [aria-checked="true"] > .tr, [aria-checked="true"] .right > .tr { border:var(--line-selected) solid var(--selected-edge); background:var(--selected); box-shadow:0 0 var(--space-2) var(--line-hair) color-mix(in srgb, var(--light-glow) 60%, transparent); }
+  [aria-checked="true"] > .tr > .th, [aria-checked="true"] .right > .tr > .th { left:calc(100% - var(--space-5) + var(--line-selected) - var(--line-hair)); border-color:var(--selected-edge); background:var(--sheet); }
+  .warnl { display:flex; gap:var(--space-2); align-items:center; color:var(--warning); font-weight:var(--weight-bold); margin-top:var(--space-1); }
+  .warnl svg { flex:none; }
+  .warnrow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:var(--tap); border-top:var(--line-hair) dotted var(--rule); margin-top:var(--space-2); }
+  .warnrow .warnl { margin:0; }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:center; box-sizing:border-box; height:var(--foot-h); padding:0 var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .ph .foot { padding:0 var(--space-4); display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); }
+  .scrolled { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-1); }
+  .goes { position:absolute; left:0; right:0; bottom:var(--foot-h); text-align:center; font-size:var(--text-14); color:var(--muted); background:linear-gradient(transparent, var(--page) 60%); padding:var(--space-6) 0 var(--space-1); z-index:2; }
+  .veil { position:absolute; inset:0; background:var(--scrim); z-index:4; }
+  .pop { position:absolute; left:50%; transform:translateX(-50%); top:var(--space-6); background:var(--popup); border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-4); box-sizing:border-box; box-shadow:var(--shadow-popup); z-index:5; }
+  .pop.w440 { width:var(--popup-width-min); } .pop.w720 { width:var(--popup-width-max); }
+  .sheetup { position:absolute; left:0; right:0; bottom:0; background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; border-top:var(--line-hair) solid var(--control); padding:var(--space-3) var(--space-4) var(--space-4); max-height:88%; overflow:hidden; box-shadow:var(--shadow-popup); z-index:5; }
+  .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:start; gap:var(--space-2); }
+  .hd .h2 { overflow-wrap:anywhere; margin-top:var(--space-2); }
+  .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .allrow { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin:var(--space-2) 0; }
+  .allrow .cnt { flex:1 1 auto; font-weight:var(--weight-bold); }
+  .ph .allrow .cnt { flex-basis:100%; }
+  .ph .allrow .btn { flex:1 1 0; }
+  .two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 var(--space-5); }
+  /* the toast in its dress (tr-1): the sheet's corner, ink back, page words, the pop-up shadow, the draining bar (tr-6) */
+  .toast { position:absolute; bottom:calc(var(--foot-h) + var(--space-3)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); min-width:calc(var(--tap) * 5); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; overflow:hidden; z-index:6; }
+  .tab .toast { left:50%; transform:translateX(-50%); bottom:var(--space-4); }
+  .ph .toast { left:var(--space-4); right:var(--space-4); }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  .toast .drain { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); width:55%; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--page) 65%, var(--ink)); }
+  .band { position:absolute; left:0; right:0; bottom:var(--foot-h); height:calc(var(--space-3) + var(--radius-sheet)); background:var(--page); z-index:5; }
+  /* the GM's character card */
+  .pc { padding:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--sheet); margin-bottom:var(--space-2); }
+  .pc .top { display:grid; grid-template-columns:calc(var(--space-7) + var(--space-2)) minmax(0,1fr) var(--space-5); gap:var(--space-3); align-items:center; }
+  .av { width:calc(var(--space-7) + var(--space-2)); height:calc(var(--space-7) + var(--space-2)); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .pc .n { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .lst { margin:0 0 var(--space-3); padding:0; list-style:none; }
+  .lst li { padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); overflow-wrap:anywhere; }
+  .lst li b { display:block; }
+  .kv { display:flex; justify-content:space-between; gap:var(--space-2); min-height:var(--tap); align-items:center; border-bottom:var(--line-hair) dotted var(--rule); }
+  .grey { filter:grayscale(1); }
+  .tag { font-size:var(--text-14); color:var(--muted); }
+  .sub { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); }
+  /* ---- page 58's own additions, tokens only ---- */
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* a pop-up's head with the run's "1 of 3" beside the ✕ (the Move on queue's pattern) */
+  .hd.q { grid-template-columns:minmax(0,1fr) auto var(--tap); align-items:center; }
+  .hd.q .of { font-size:var(--text-14); color:var(--muted); white-space:nowrap; }
+  .lead { font-size:var(--text-14); color:var(--muted); margin:0; overflow-wrap:anywhere; }
+  /* the run's order */
+  .ord { display:grid; grid-template-columns:var(--space-6) minmax(0,1fr); gap:var(--space-2); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .ord .no { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; }
+  .ord b { display:block; overflow-wrap:anywhere; }
+  .ord .m { font-size:var(--text-14); color:var(--muted); }
+  /* a row with a count line and a chevron: the whole row is the tap (56-5's count rows, two lines) */
+  .kv2 { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-1) 0; box-sizing:border-box; border-bottom:var(--line-hair) dotted var(--rule); }
+  .kv2 b { display:block; overflow-wrap:anywhere; }
+  .kv2 .m { display:block; font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .kv2 .go { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--ink); font-weight:var(--weight-bold); white-space:nowrap; }
+  /* the foot of a pop-up: the safe way out at the left, the accent at the right; a phone's share the width */
+  .pfoot { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); margin-top:var(--space-4); }
+  .pfoot.end { justify-content:flex-end; }
+  .ph .pfoot .btn { flex:1 1 0; }
+  /* on a phone the sheet's foot stays in view, over the scrolled words (06: the sticky bottom action bar) */
+  /* a tablet pop-up taller than the screen scrolls inside, its foot in view */
+  .pop.tall { max-height:calc(100% - var(--space-6) * 2); overflow:hidden; padding-bottom:calc(var(--tap) + var(--space-3) * 2 + var(--space-2)); }
+  .pop.tall > .pfoot { position:absolute; left:0; right:0; bottom:0; margin:0; padding:var(--space-3) var(--space-4); background:var(--popup); border-top:var(--line-hair) solid var(--rule); box-sizing:border-box; }
+  .ph .sheetup { padding-bottom:calc(var(--tap) + var(--space-3) * 2 + var(--space-2)); }
+  .ph .sheetup > .pfoot { position:absolute; left:0; right:0; bottom:0; margin:0; padding:var(--space-3) var(--space-4); background:var(--popup); border-top:var(--line-hair) solid var(--rule); box-sizing:border-box; }
+  .ph .pfoot.end .btn { flex:1 1 auto; }
+  /* Compare: the GM's words beside the book's new words; stacked on a phone */
+  .cmp { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 var(--space-5); }
+  .cmp .ph2 { grid-column:1 / -1; font-weight:var(--weight-bold); border-top:var(--line-hair) dotted var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
+  .cmp .who { font-size:var(--text-14); color:var(--muted); font-variant:small-caps; font-weight:var(--weight-bold); margin:var(--space-1) 0 0; }
+  .cmp p { margin:0 0 var(--space-2); overflow-wrap:anywhere; }
+  .ph .cmp { grid-template-columns:minmax(0,1fr); }
+  /* the changelog */
+  .cl { margin:0; }
+  .cl dt { font-weight:var(--weight-bold); margin-top:var(--space-2); }
+  .cl dd { margin:0; overflow-wrap:anywhere; }
+  /* the Move on rows (DestinationRow) and the way buttons (WayButton) */
+  .area { font-family:var(--font-heading); font-variant:small-caps; font-weight:var(--weight-heading); font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .drow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); background:var(--sheet); min-height:calc(var(--space-8) + var(--space-5)); box-sizing:border-box; }
+  .drow .nm { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; overflow-wrap:anywhere; }
+  .drow .m { display:block; font-size:var(--text-14); color:var(--muted); }
+  .drow .ways { display:flex; gap:var(--space-2); }
+  .ph .drow.wrap { grid-template-columns:minmax(0,1fr); }
+  .ph .drow.wrap .ways > * { flex:1 1 0; }
+  .wb { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; width:calc(var(--space-8) + var(--space-6)); min-height:calc(var(--space-8) + var(--space-2)); border:var(--line-selected) solid var(--ink); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); line-height:1.2; padding:var(--space-1); }
+  .wb small { font-weight:normal; font-size:var(--text-14); }
+  .else { display:flex; justify-content:space-between; align-items:center; min-height:calc(var(--tap) + var(--space-3)); border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); background:var(--sheet); }
+  /* a way's step: label and value lines (MoveSummary) */
+  .st { display:grid; grid-template-columns:var(--space-5) max-content minmax(0,1fr); gap:var(--space-2); align-items:baseline; padding:var(--space-1) 0; }
+  .st b { white-space:nowrap; }
+  .st .ic { color:var(--ink); align-self:center; display:flex; }
+  .over { font-family:var(--font-heading); font-variant:small-caps; font-weight:var(--weight-heading); font-size:var(--text-14); color:var(--muted); margin:0; }
+  /* the encounter card and its Detail rows */
+  .wfy { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); color:var(--accent); margin:0 0 var(--space-2); }
+  .wfy-box { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-3); background:var(--sheet); }
+  .ecard { border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-3); background:var(--sheet); }
+  .ecard .h { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .det { display:grid; grid-template-columns:minmax(0,1fr) var(--space-5); align-items:center; gap:var(--space-2); padding:var(--space-2) 0; min-height:var(--tap); border-top:var(--line-hair) dotted var(--rule); box-sizing:border-box; }
+  .det b { overflow-wrap:anywhere; }
+  .det .m { display:block; font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .picked { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; border-top:var(--line-hair) dotted var(--rule); padding-top:var(--space-2); margin-top:var(--space-1); }
+  .btns { display:flex; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+  .ph .btns .btn { flex:1 1 0; }
+  /* the find sheet's rows (HoardSheet), the worth line under a thing (⚑ 8) */
+  .hrow { display:grid; grid-template-columns:minmax(0,1fr) var(--space-5); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-1) 0; border-bottom:var(--line-hair) dotted var(--rule); box-sizing:border-box; }
+  .hrow b { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .hrow .m { display:block; font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .gmonly { display:flex; align-items:center; gap:var(--space-1); font-size:var(--text-14); color:var(--muted); }
+  /* the import preview as built (inline on the library page) and the notes' groups */
+  .prev { border-top:3px double var(--rule); padding-top:var(--space-3); }
+  .label { font-family:var(--font-heading); font-variant:small-caps; font-weight:var(--weight-heading); font-size:var(--text-16); margin:var(--space-3) 0 var(--space-1); }
+  .nl { margin:0; padding-left:var(--space-5); }
+  .nl li { margin:var(--space-1) 0; overflow-wrap:anywhere; }
+  .nfold { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:center; min-height:var(--tap); border-top:var(--line-hair) dotted var(--rule); border-bottom:var(--line-hair) dotted var(--rule); margin-top:var(--space-2); }
+  .nfold b { display:block; }
+  .nfold .m { display:block; font-size:var(--text-14); color:var(--muted); }
+  /* the Rules library's head and a pack row (PackRow) */
+  .lhead { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; margin-bottom:var(--space-3); }
+  .lhead .t { flex:1 1 auto; font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); }
+  .prow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); padding:var(--space-3) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .ph .prow { grid-template-columns:minmax(0,1fr); }
+  .prow .nm { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .prow .m { font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .prow .acts { display:flex; gap:var(--space-2); align-items:flex-start; }
+  .offl { background:var(--surface); border-bottom:var(--line-hair) solid var(--rule); padding:var(--space-2) var(--space-4); font-size:var(--text-14); }
+  .flagnote { font-size:var(--text-14); }
+  .mini { display:flex; gap:var(--space-5); flex-wrap:wrap; align-items:flex-start; }
+  /* ---- the redraw of 2026-12-01 (rulings and picks), tokens only ---- */
+  /* H11: the frame labels on the Sheet colour, as the captions are */
+  .pair > div > p { background:var(--sheet); color:var(--ink); padding:var(--space-1) var(--space-2); border-radius:var(--radius); display:inline-block; }
+  /* H1: the phone bar's back cell whole, its chevron inside its 44 px */
+  .ph .bar .back { width:var(--tap); justify-content:center; font-size:var(--text-24); text-decoration:none; }
+  /* H3: a skipped line: the sign and the file's name in the warning colour, the reason regular ink */
+  .skip { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-2); align-items:start; margin-top:var(--space-1); }
+  .skip svg { color:var(--warning); margin-top:var(--space-1); }
+  .skip b { color:var(--warning); }
+  .skip span { overflow-wrap:anywhere; }
+  /* critique 2 and H5: a preview's sections in the heading face; a sub-group stays bold body */
+  .sec { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); margin:var(--space-4) 0 var(--space-1); line-height:1.2; }
+  /* critique 1: the accent names the next file; a long name wraps inside the button */
+  .btn.next { white-space:normal; text-align:center; padding-top:var(--space-1); padding-bottom:var(--space-1); }
+  /* critique 3: the find field at the head of a kind's list over 50 */
+  .find { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:0 var(--space-3); color:var(--muted); margin:var(--space-2) 0; box-sizing:border-box; }
+  /* critique 4 and H6: Compare's column heads once; changed words underlined, with words for a screen reader */
+  .cmp .colh { font-size:var(--text-14); color:var(--muted); margin:var(--space-1) 0 0; }
+  .cmp .who { font-variant:normal; font-weight:normal; }
+  .cmp u { text-decoration-thickness:var(--line-selected); text-underline-offset:var(--space-1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  /* H5: the changelog's dates as muted small lines above each note */
+  .cl dt { font-weight:normal; font-size:var(--text-14); color:var(--muted); }
+  /* ⚑ 9 B and H7: the expected notes' fold, one line, its head as its neighbours' */
+  .nfold .label { margin:0; }
+  /* H9: the accent busy, as built (buttons.css: aria-busy, never disabled) */
+  .btn.busy { opacity:0.75; cursor:progress; }
+  .kv2.c3 { grid-template-columns:minmax(0,1fr) auto auto; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names and numbers only. "Fen Rules, Advanced" stands for a setting, "The Reed Zine" for a supplement, "The Drowned Abbey…"
+// for an adventure; places, characters, campaigns, coins ("bits") and dates are made up for this page.
+const warnSvg = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 17.5v.5" stroke="currentColor" stroke-width="2"/></svg>`;
+const S = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ico = (p, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+// Stand-in pictures in one stroke; the app's icon set draws the real ones.
+const IC = {
+  pins: `<path d="M7 20s-4-5-4-8a4 4 0 0 1 8 0c0 3-4 8-4 8z" ${S}/><circle cx="7" cy="12" r="1.3" fill="currentColor"/><path d="M17 14s-3-4-3-6a3 3 0 0 1 6 0c0 2-3 6-3 6z" ${S}/>`,
+  oars: `<path d="M5 3l14 18M19 3 5 21" ${S}/><path d="M3.5 4.5l3-3M17.5 4.5l3-3" ${S}/>`,
+  boot: `<path d="M8 3h5v9l6 3v5H6V12z" ${S}/><path d="M6 17h13" ${S}/>`,
+  climb: `<circle cx="13" cy="4" r="2" ${S}/><path d="M13 6v6l-4 3M13 12l4 4v5M9 9l4-1 4-3M5 21h14" ${S}/>`,
+  clock: `<circle cx="12" cy="12" r="8.5" ${S}/><path d="M12 7v5l3 2" ${S}/>`,
+  swords: `<path d="M4 4l16 16M20 4 4 20M4 4h3M4 4v3M20 4h-3M20 4v3M15 18l3-3M6 15l3 3" ${S}/>`,
+  feet: `<path d="M8 4c2 0 2 6 0 7s-3-6 0-7zM16 10c2 0 2 6 0 7s-3-6 0-7z" ${S}/><path d="M7 14h2M15 20h2" ${S}/>`,
+  who: `<circle cx="12" cy="8" r="3.5" ${S}/><path d="M5 20c1-4 4-6 7-6s6 2 7 6" ${S}/>`,
+  eyeshut: `<path d="M2.5 8c2.6 4.4 5.8 6.4 9.5 6.4s6.9-2 9.5-6.4" ${S}/><path d="M12 14.4v4.6M7.2 13.4l-1.7 3.8M16.8 13.4l1.7 3.8" ${S}/>`,
+  eye: `<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" ${S}/><circle cx="12" cy="12" r="3" ${S}/>`,
+  mail: `<rect x="3" y="5" width="18" height="14" rx="1" ${S}/><path d="M3 6l9 7 9-7" ${S}/>`,
+  check: `<path d="M5 12l5 5 9-10" ${S}/>`,
+  hand: `<path d="M3 14h4l5 3h6a2 2 0 0 0 0-4h-5M7 14l4-4h4" ${S}/>`,
+};
+// H3: a skipped file: the sign and its name in the warning colour, the reason in regular ink.
+const skip = (name, why) => `<div class="skip">${warnSvg}<span><b>${name}</b> ${why}</span></div>`;
+const warn = (w) => `<div class="warnl">${warnSvg}<span>${w}</span></div>`;
+const bar = (left, title) => `<div class="bar"><span>${left}</span><span class="t">${title}</span><span></span></div>`;
+const toast = (words, undo = 'Undo') => `<div class="toast" role="status"><span>${words}</span><span class="u" role="button">${undo}</span><span class="drain" aria-hidden="true"></span></div>`;
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.full ? ' full' : ''}${o.next ? ' next' : ''}${o.busy ? ' busy' : ''}" role="button"${o.busy ? ' aria-busy="true"' : ''}>${w}</span>`;
+const x = '<span class="x" role="button" aria-label="Close">✕</span>';
+const hd = (title, of) => of ? `<div class="hd q"><p class="h2">${title}</p><span class="of">${of}</span>${x}</div>` : `<div class="hd"><p class="h2">${title}</p>${x}</div>`;
+const hdo = (over, title) => `<div class="hd"><div><p class="over">${over}</p><p class="h2">${title}</p></div>${x}</div>`;
+// H4: the row's words ("Compare") and its › in columns of their own, never glued.
+const kv2 = (b, m, go = '') => go
+  ? `<div class="kv2 c3" role="button"><span><b>${b}</b>${m ? `<span class="m">${m}</span>` : ''}</span><span class="go">${go}</span><span class="chev">›</span></div>`
+  : `<div class="kv2" role="button"><span><b>${b}</b>${m ? `<span class="m">${m}</span>` : ''}</span><span class="chev">›</span></div>`;
+const sec = (w) => `<p class="sec">${w}</p>`;
+const SET = 'Fen Rules, Advanced';
+const ZINE = 'The Reed Zine, issues 1 to 7';
+const MOD1 = 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate';
+
+// ---- 58-1: the Rules library, the way in to Update all (⚑ 1 B: no new button; Import files takes several files) ----
+const prow = (nm, lines, ph) => `<div class="prow"><div><div class="nm">${nm}</div>${lines.map((l) => `<div class="m">${l}</div>`).join('')}</div><div class="acts">${btn('Browse')}${btn('Update')}<span class="btn" role="button" aria-label="More for ${nm}">⋯</span></div></div>`;
+const rows = (ph) => `
+  ${prow(SET, ['The rules of the fen country, advanced edition.', '12 classes, 6 kindreds, 214 spells, 812 items', 'Used by 3 campaigns. Version 3, 12 Nov.'], ph)}
+  ${prow(ZINE, ['Needs: ' + SET, '31 rules, 30 toolkit, 6 adventures', 'Used by 2 campaigns. Version 7, 20 Nov.'], ph)}
+  ${prow(MOD1, ['Needs: The Reed Zine', '1 area, 17 locations, 9 creatures', 'Used by 1 campaign. Version 2, 20 Nov.'], ph)}`;
+const f1t = (m) => `<div class="dev cut ${m}">${bar('<span class="back">‹ Your campaigns</span>', '')}<div class="body">
+  <div class="lhead"><span class="t">Rules library</span>${btn('Import files', { pri: true })}</div>${rows(false)}</div></div>`;
+const f1p = (m) => `<div class="dev ph ${m}">${bar('<span class="back" role="link" aria-label="Back to your campaigns">‹</span>', 'Rules library')}<div class="body">${rows(true)}</div><div class="goes">The list goes on below.</div><div class="foot" style="grid-template-columns:1fr">${btn('Import files', { pri: true })}</div></div>`;
+
+// ---- 58-2: the run's order, before anything is saved (B4) ----
+const ord = (n, name, m) => `<div class="ord"><span class="no">${n}</span><span><b>${name}</b><span class="m">${m}</span></span></div>`;
+const plan = (ph) => `${hd('Update from 5 files')}
+  <p class="sub">In this order</p>
+  ${ord(1, SET, 'Update. In 3 campaigns.')}
+  ${ord(2, ZINE, 'Update. In 2 campaigns. Needs Fen Rules, Advanced.')}
+  ${ord(3, MOD1, 'New: added to your library. Needs The Reed Zine.')}
+  <p class="sub">Skipped: 2</p>
+  ${skip('Moss Rules Companion', 'needs Moss Rules, which is not in your library or in these files.')}
+  ${skip('reed-notes.txt', 'is not a rules file.')}
+  <div class="pfoot end">${btn('Start with ' + SET, { pri: true })}</div>`;
+const f2t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop" style="width:calc(var(--popup-width-min) + var(--space-8) + var(--space-4))">${plan(false)}</div></div>`;
+const f2p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${plan(true)}</div></div>`;
+
+// ---- 58-3: one file of the run: 56-5's preview, its counter, then the end and a stop ----
+const chars = `${sec('2 characters it changes')}
+  <ul class="lst">
+    <li><b>Wren Ashgrove-Underhill of the Cinder Roads</b>Her class Lamp-bearer is now called Lantern Warden. She keeps it.<br><span class="tag">The Marsh Road</span></li>
+    <li><b>Pell</b>His spell Mud step is no longer in Fen Rules, Advanced. It stays on his sheet, marked Off.<br><span class="tag">Winter at Reedholm</span></li>
+  </ul>`;
+const kinds = `${sec('What changed')}
+  ${kv2('Classes', '3 renamed')}
+  ${kv2('Spells', '1 removed, 14 new, 40 reworded')}
+  ${kv2('Items', '812 reworded')}
+  ${kv2('Optional rules', '9,999 reworded')}
+  ${kv2('Kindreds', '2 new')}`;
+// Critique 2: Places and Why it changed under sub-headings of their own, apart from the kinds.
+const placeWhy = `${sec('Places in your campaigns')}
+  ${kv2('14 take the book’s new words', 'In 2 campaigns')}
+  ${kv2('2 keep your words', 'Book’s words changed: compare them')}
+  ${sec('Why it changed')}
+  ${kv2('7 notes', 'Newest 28 November')}`;
+const step = (ph) => `${hd('Update ' + SET, '1 of 3')}
+  ${chars}${kinds}
+  ${placeWhy}
+  <div class="pfoot end">${btn('Update, then The Reed Zine', { pri: true, next: true })}</div>`;
+const f3t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop tall" style="width:calc(var(--popup-width-min) + var(--space-8) + var(--space-4))">${step(false)}</div></div>`;
+const f3p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${step(true).replace('<div class="pfoot end">', '<p class="small" style="text-align:center">Places and why it changed below</p><div class="pfoot end">')}</div></div>`;
+const f3end = (m) => `<div class="dev ph ${m}">${bar('<span class="back" role="link" aria-label="Back to your campaigns">‹</span>', 'Rules library')}<div class="body">${rows(true)}</div><div class="band"></div>${toast('Updated 2 and added 1.')}<div class="foot" style="grid-template-columns:1fr">${btn('Import files', { pri: true })}</div></div>`;
+const stopped = (ph) => `${hd('Stopped at The Reed Zine')}
+  <p>Fen Rules, Advanced is updated. The Reed Zine could not be saved: the connection dropped. Nothing of it changed.</p>
+  <p>The Drowned Abbey waits for it.</p>
+  <div class="pfoot">${btn('Close')}${btn('Try again', { pri: true })}</div>`;
+const f3stop = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${stopped(true)}</div></div>`;
+
+// ---- 58-4: the grouped preview of one Update (C-I1), and a kind opened ----
+const one = (ph) => `${hd('Update ' + SET)}${chars}${kinds}
+  ${placeWhy}
+  <div class="pfoot end">${btn('Update in 3 campaigns', { pri: true })}</div>`;
+const f4t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop tall" style="width:calc(var(--popup-width-min) + var(--space-8) + var(--space-4))">${one(false)}</div></div>`;
+const ITEMS = ['Bog-iron lantern, hooded and shuttered, with a spare horn pane', 'Eel trap', 'Fen boots', 'Heron-feather cloak', 'Lamp oil, a flask', 'Peat bricks', 'Reed mat', 'Rope, 50 ft', 'Salt pork', 'Silt sieve'];
+const findIc = `<path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.3 15.3 20 20" ${S}/>`;
+// Critique 3: a find field at the head of a kind's list over 50.
+const kindOpen = (ph) => `${hd('Items, 812 reworded')}
+  <div class="find" role="searchbox" aria-label="Find an item">${ico(findIc, 20)}<span>Find an item</span></div>
+  <ul class="lst">${ITEMS.map((i) => `<li>${i}</li>`).join('')}</ul>
+  <p class="small" style="text-align:center">802 more below, A to Z</p>
+  <div class="pfoot">${btn('Back')}</div>`;
+const f4p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${kindOpen(true)}</div></div>`;
+const renamed = `${hd('Classes, 3 renamed')}
+  <ul class="lst"><li><b>Lantern Warden</b>was Lamp-bearer. Wren uses it.</li><li><b>Fen-walker</b>was Marsh scout</li><li><b>Keeper of the Sluices and the Seven Locks</b>was Lock-keeper</li></ul>
+  <div class="pfoot">${btn('Back')}</div>`;
+const f4r = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${renamed}</div></div>`;
+
+// ---- 58-5: the same preview, scrolled to the places and why it changed (A-I2, D-1 A, D-2 A, A-F7) ----
+const places = (ph) => `${sec('Places in your campaigns')}
+  ${kv2('14 take the book’s new words', 'In The Marsh Road and Winter at Reedholm')}
+  <p class="sub">2 keep your words</p>
+  ${kv2('The Sunken Mill', 'The Marsh Road. Book’s words changed.', 'Compare')}
+  ${kv2('4. The Customs Shed', 'Winter at Reedholm. Book’s words changed. 2 parts players saw kept.', 'Compare')}
+  <p class="small">Reed Hollow is run by Ada: its places stay as they are.</p>
+  ${sec('Why it changed')}
+  <dl class="cl">
+    <dt>28 November</dt><dd>A Lantern Warden’s chance now rises at levels 4 and 8.</dd>
+    <dt>20 November</dt><dd>The Sunken Mill rewritten: a second way into the cellar.</dd>
+    <dt>12 November</dt><dd>Spelling fixed in 812 items.</dd>
+  </dl>
+  ${'<div class="fold l2" role="button" aria-expanded="false"><span class="chev">▸</span><span><b>4 more</b><span class="c">, 2 to 10 November</span></span></div>'}
+  <div class="pfoot end">${btn('Update in 3 campaigns', { pri: true })}</div>`;
+const f5t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop" style="width:calc(var(--popup-width-min) + var(--space-8) + var(--space-4))">
+  <p class="scrolled">Scrolled on: the characters and what changed are above (58-4).</p>${places(false)}</div></div>`;
+const f5p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup"><p class="scrolled">Scrolled on, past what changed.</p>${places(true)}</div></div>`;
+
+// ---- 58-6: Compare (D-2 A: only in the preview; it only shows) ----
+// H6: on a tablet the two column heads once, at the top; stacked on a phone each block keeps its head, plain, sentence case.
+// Critique 4: the book's changed words underlined, with words for a screen reader; never colour alone.
+const chg = (w) => `<span class="sr">changed: </span><u>${w}</u><span class="sr">, end of change</span>`;
+const cmpPart = (part, mine, book, ph) => `<div class="ph2">${part}</div><div>${ph ? '<p class="who colh">Your words</p>' : ''}<p>${mine}</p></div><div>${ph ? '<p class="who colh">The book’s new words</p>' : ''}<p>${book}</p></div>`;
+const compare = (ph) => `${hd('The Sunken Mill')}
+  <p class="lead">The Marsh Road</p>
+  <p class="small">The book’s changed words are underlined.</p>
+  <div class="cmp">
+    ${ph ? '' : '<p class="colh">Your words</p><p class="colh">The book’s new words</p>'}
+    ${cmpPart('Your notes', 'A mill on stilts. Old Tam keeps it and owes the party a favour since the flood.', 'A mill on stilts ' + chg('over the race. The wheel turns though no water runs. A trapdoor under the millstone leads to the cellar.'), ph)}
+    ${cmpPart('What the players see', 'A tall mill, its wheel still.', 'A tall mill ' + chg('on stilts') + '. Its wheel ' + chg('turns, slowly, over dry mud') + '.', ph)}
+  </div>
+  <div class="pfoot">${btn('Back')}</div>`;
+const f6t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop w720" style="width:calc(var(--device-cut-w) - var(--space-6))">${compare(false)}</div></div>`;
+const f6p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${compare(true)}</div></div>`;
+
+// ---- 58-7: the import preview (as built, in the page) with the expected notes grouped (B5) ----
+const notes = (open) => `<p class="label">Good to know</p>
+  <ul class="nl"><li>Bog lurker’s attack is words only: no numbers were read from it.</li><li>The table Abbey bells has no row for 7.</li></ul>
+  <div class="nfold" role="button" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span><p class="label">23 expected notes</p></div>
+  ${open ? `<ul class="nl"><li>Places kept as text until their release: 17.</li><li>The river gate’s way out is read as words.</li><li>Lantern oil is named by The Reed Zine, not here.</li></ul><p class="small">20 more below</p>` : ''}
+  <p class="label">Skipped</p>
+  <ul class="nl"><li>The creature Bell-wight has no name in its second form.</li></ul>`;
+const importPrev = (ph, open) => `<div class="prev">
+  <p class="h2">Import ${MOD1}?</p>
+  <p class="small">Version 2, Adventure, The Reed Zine 3</p>
+  <p>1 area, 17 locations, 9 creatures, 2 tables.</p>
+  ${notes(open)}
+  <div class="pfoot${ph ? '' : ' end'}" style="${ph ? '' : 'gap:var(--space-3)'}">${btn('Cancel')}${btn('Save to your library', { pri: true })}</div></div>`;
+const f7t = (m) => `<div class="dev cut ${m}">${bar('<span class="back">‹ Your campaigns</span>', '')}<div class="body"><div class="lhead"><span class="t">Rules library</span></div>${importPrev(false, false)}</div></div>`;
+const f7p = (m) => `<div class="dev ph ${m}">${bar('<span class="back" role="link" aria-label="Back to your campaigns">‹</span>', 'Rules library')}<div class="body">${importPrev(true, true)}</div></div>`;
+
+// ---- 58-8: F5 and F6 on the GM's Move on, and the players' side ----
+const wb = (pic, word, time) => `<span class="wb" role="button">${ico(IC[pic], 22)}<span>${word}</span><small>${time}</small></span>`;
+const drow = (nm, ways, line = '', cls = '') => `<div class="drow${cls ? ' ' + cls : ''}"><span><span class="nm">${nm}</span>${line ? `<span class="m">${line}</span>` : ''}</span><span class="ways">${ways}</span></div>`;
+const moveList = (ph) => `${hdo('Move on', 'From 1. The Jetty, where to?')}
+  ${drow('2. The Wreck', wb('oars', 'Row', '1 turn'))}
+  ${drow('4. The Sluice', wb('boot', 'Walk', '2 turns'))}
+  ${drow('6. The Heron Tower of the Lower Fen', wb('climb', 'Climb', '3 turns') + wb('pins', 'Fly', '1 turn'), '', ph ? 'wrap' : '')}
+  <div class="else" role="button"><span>Somewhere else…</span><span class="chev">›</span></div>`;
+const f8a = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop w720" style="width:calc(var(--device-cut-w) - var(--space-6))">${moveList(false)}</div></div>`;
+const f8b = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${moveList(true)}</div></div>`;
+const stepGm = (ph) => `${hdo('Move on', 'Flying to 6. The Heron Tower of the Lower Fen')}
+  <div class="st"><span class="ic">${ico(IC.clock, 20)}</span><b>Takes</b><span>1 turn.</span></div>
+  <div class="st"><span class="ic">${ico(IC.who, 20)}</span><b>Only for</b><span>those with wings.</span></div>
+  <div class="st"><span class="ic">${ico(IC.swords, 20)}</span><b>Then</b><span>a roll on Encounters on the water.</span></div>
+  <div class="pfoot">${btn('Back')}<span class="btn pri" role="button">${ico(IC.feet, 20)}Move</span></div>`;
+const f8c = (m) => `<div class="dev cut ${m}" style="height:calc(var(--device-tablet-h) / 2)"><div class="veil"></div><div class="pop w440">${stepGm(false)}</div></div>`;
+const f8cp = (m) => `<div class="dev ph ${m}" style="height:calc(var(--device-phone-h) / 2)"><div class="veil"></div><div class="sheetup">${stepGm(true)}</div></div>`;
+const f8d = (m) => `<div class="dev ph ${m}" style="height:calc(var(--device-phone-h) / 2)"><div class="body"><p class="wfy">Where to?</p>
+  ${drow('6. Unexplored', wb('climb', 'Climb', '3 turns') + wb('pins', 'Fly', '1 turn'), 'Climbing or flying.', 'wrap')}</div>
+  <div class="veil"></div><div class="sheetup">${hd('Fly to 6. Unexplored')}<div class="st"><span class="ic">${ico(IC.clock, 20)}</span><b>Takes</b><span>1 turn.</span></div><p>Your GM moves the party. Say where you want to go.</p><div class="pfoot end">${btn('Got it')}</div></div></div>`;
+
+// ---- 58-9: F7 and F8: a table row's treasure on the encounter card, and its find sheet ----
+const card = (ph) => `<p class="wfy">Waiting for you</p><div class="ecard">
+  <div class="h">${ico(IC.swords, 24)}<span>An encounter</span></div>
+  <p style="margin:var(--space-2) 0">A bog lurker, gnawing a curved green dagger.</p>
+  <div class="det" role="button"><span><b>Bog lurker</b><span class="m">Level 2, armour 7, hit points 2d8 (9)</span></span><span class="chev">›</span></div>
+  <div class="det" role="button"><span><b>Treasure</b><span class="m">A curved green dagger and 3 more</span></span><span class="chev">›</span></div>
+  <div class="picked"><span class="small">Encounters on the water, 1–2.</span>${btn('Change…')}</div>
+  <div class="btns">${btn(ico(IC.eye, 20) + 'Reveal…')}${btn(ico(IC.mail, 20) + 'Message…')}${btn(ico(IC.check, 20) + 'Done', { pri: true })}</div></div>`;
+const f9t = (m) => `<div class="dev cut ${m}" style="height:auto"><div class="body"><p class="scrolled">The Scene, its band and facts above, as built.</p>${card(false)}</div></div>`;
+const hrow = (b, mline) => `<div class="hrow" role="button"><span><b>${b}</b>${mline ? `<span class="m">${mline}</span>` : ''}</span><span class="chev">›</span></div>`;
+const findSheet = (ph) => `${hdo('An encounter', 'Treasure')}
+  <p>A bog lurker, gnawing a curved green dagger.</p>
+  ${hrow('A curved green dagger', 'Its real name: Fang of the Reedwife.')}
+  ${hrow('Eel-bone pins ×4', '3 bits each, 12 in all')}
+  ${hrow('Dried eels ×6', '20 bits for the lot')}
+  ${hrow('40 bits', '')}
+  <div class="gmonly">${ico(IC.eyeshut, 18)}<span>Only you see this.</span></div>
+  <div class="pfoot end">${btn(ico(IC.hand, 20) + 'Send all', { pri: true })}</div>`;
+const f9p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${findSheet(true)}</div></div>`;
+
+// ---- 58-10: the states of Update all ----
+const mini = (m, inner, o = {}) => `<div class="dev ph ${m}" style="height:calc(var(--device-phone-h) / 2)">${o.off ? '<div class="offl">Offline. Changes wait and send when the connection is back.</div>' : ''}<div class="veil"></div><div class="sheetup">${inner}</div></div>`;
+const sLoad = `${hd('Update from 5 files')}<p aria-busy="true">Reading 5 files…</p><div class="pfoot end">${btn('Reading…', { pri: true, busy: true })}</div>`;
+const sNone = `${hd('Nothing to update')}<p>None of these 3 files is a rules file.</p><div class="pfoot">${btn('Close')}${btn('Pick other files', { pri: true })}</div>`;
+const sCycle = `${hd('Update from 2 files')}<p class="sub">Skipped: 2</p>${skip('Bog Rules and Mire Rules', 'each need the other, so neither can go first.')}<div class="pfoot">${btn('Close')}${btn('Pick other files', { pri: true })}</div>`;
+const sOff = `${hd('Can’t update offline')}<p>Updating needs the connection. Try again when it’s back.</p><div class="pfoot">${btn('Close')}</div>`;
+const f10 = (m) => `<div class="mini">${mini(m, sLoad)}${mini(m, sNone)}${mini(m, sCycle)}${mini(m, sOff, { off: true })}</div>`;
+
+// ---- 58-11: greyscale ----
+const f11 = (m) => `<div class="dev ph ${m} grey" style="height:auto"><div class="body">
+  ${kv2('The Sunken Mill', 'The Marsh Road. Book’s words changed.', 'Compare')}
+  ${skip('reed-notes.txt', 'is not a rules file.')}
+  <div class="nfold"><span class="chev">▸</span><p class="label">23 expected notes</p></div>
+  <p>A tall mill ${chg('on stilts')}.</p>
+  <div class="pfoot">${btn('Back')}${btn('Update', { pri: true })}</div></div></div>`;
+
+const pair = (fn, labelL = 'Light', labelD = 'Dark', shot = '') => `<div class="pair"><div><p>${labelL}</p><div${shot ? ` data-shot="${shot}-light"` : ''}>${fn('light')}</div></div><div><p>${labelD}</p><div${shot ? ` data-shot="${shot}-dark"` : ''}>${fn('dark')}</div></div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = (n) => `<span class="flag">⚑ ${n}</span>`;
+
+document.getElementById('out').innerHTML = `
+<h1>Page 58: adventure shapes and Update all (loops 7 and 7b)</h1>
+<p class="note"><b>Approved 2026-12-02 with one fix (Import files): rulings recorded 2026-12-01; redrawn with the picks.</b> Drawn 2026-12-01 from a brief (Francis said yes to drawing it, 1 Dec). Francis ruled ⚑ 1 to ⚑ 12 the same day (“go with your recommendations and all hallmark fixes”), picked critique findings 1, 2, 3, 4, 5, 7 and 9 and every hallmark finding, H1 to H11; this redraw applies them all (<code>docs/design/rulings/page-58-adventure-shapes-update-all-2026-12-01.md</code>). The follow-up page that loop 7's A-2 A and B-3 A and loop 7b's D spec wait for: the adventure shapes F5 to F8 on screen (<code>docs/specs/supplement-format.md</code>), Update all from several files and the grouped import notes (<code>docs/specs/supplement-import.md</code>, B4, B5), and Update at scale (<code>docs/specs/update-at-scale.md</code>: the grouped preview, the places refreshed and kept, Compare, the changelog; ticket #384). Frame 56-5 (approved 2026-11-30) is the preview's base; the Move on rows, the way step, the encounter card and the find sheet are the approved and built ones (pages 44, 30). Not drawn here: the C-F items (armour against one attack, pursuit in parts, a figure that depends on the situation), which get a page of their own later (⚑ 11 A).</p>
+
+<h1>58-1. The Rules library: the way in to Update all</h1>
+${frame('58-1', 'Tablet (cut, 760) and phone. ⚑ 1 B: no new button. <b>Import files</b>, the one accent, takes several files at once; a file already in the library becomes an Update, and with more than one file 58-2 opens. A browser picks files, not a folder, so “from a folder” is read as “the files of a folder”. The pack rows as built (PackRow: Browse, Update, ⋯). A long adventure name wraps. H1: the phone bar’s back cell drawn whole, its chevron inside its 44 px.', pair(f1t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-1-library-tablet') + gap + pair(f1p, 'Light, phone', 'Dark, phone', '58-1-library-375'))}
+
+<h1>58-2. Update all: the order, before anything is saved</h1>
+${frame('58-2', 'B4, opened from Import files with several files (⚑ 1 B): the app orders the picked files by what each needs (never by file name), pairs each with its library pack or marks it new, and says so first. A pack whose need is missing, a cycle and a file that is not a rules file are named and skipped: the sign and the name in the warning colour, the reason in regular ink (H3). One accent, <b>Start with &lt;first file&gt;</b> (critique 9); ✕ closes and saves nothing. No version numbers, no “pack” (C7, S9 of page 56).', pair(f2t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-2-order-tablet') + gap + pair(f2p, 'Light, phone', 'Dark, phone', '58-2-order-375'))}
+
+<h1>58-3. Update all: each file in turn, the end and a stop</h1>
+${frame('58-3', 'Each file’s preview is 56-5’s with the grouping of 58-4, with <b>1 of 3</b> beside the ✕ (the Move on queue’s pattern). Its accent names the next file, “Update, then The Reed Zine” (critique 1; the last file’s accent says what it does, as a single Update or Import does; a long name wraps inside the button). ⚑ 2 A: no Skip; ✕ ends the run, what is saved stays and the toast says it. ⚑ 3 A: at the end one toast, “Updated 2 and added 1.”, one Undo for the whole run. A failure stops the run (B4): it names what was saved and what was not, and offers Try again from there.', pair(f3t, 'Light, tablet (cut), file 1 of 3', 'Dark, tablet (cut), file 1 of 3', '58-3-step-tablet') + gap + pair(f3p, 'Light, phone, file 1 of 3', 'Dark, phone, file 1 of 3', '58-3-step-375') + gap + pair(f3end, 'Light, phone, the end', 'Dark, phone, the end', '58-3-end-375') + gap + pair(f3stop, 'Light, phone, stopped (error)', 'Dark, phone, stopped (error)', '58-3-stopped-375'))}
+
+<h1>58-4. One Update, grouped by kind</h1>
+${frame('58-4', 'C-I1: the characters stay first (56-5); below them <b>What changed</b>, one row a kind in a fixed order, its counts in words (“3 renamed”, “812 reworded”), a kind with nothing changed left out. Then <b>Places in your campaigns</b> and <b>Why it changed</b> under sub-headings of their own (critique 2), the sections in the heading face (H5). A row opens the kind’s list as a step of the same pop-up, with Back; a kind of more than 50 has a find field at its head (critique 3). 9,999 fits at 375.', pair(f4t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-4-grouped-tablet') + gap + pair(f4p, 'Light, phone, a kind opened', 'Dark, phone, a kind opened', '58-4-kind-375') + gap + pair(f4r, 'Light, phone, renames', 'Dark, phone, renames', '58-4-renamed-375'))}
+
+<h1>58-5. The places and why it changed</h1>
+${frame('58-5', 'A-I2 with D-1 A and D-2 A. How many places take the book’s new words (a row opening their names), then each place that keeps the GM’s words by name with its campaign, “Book’s words changed.” and <b>Compare</b>, the row’s › in a column of its own (H4). ⚑ 10 A: a place players have seen part of is listed with the kept places, “Book’s words changed. 2 parts players saw kept.” (critique 5). A campaign whose GM is someone else is named and left (story 25). Then <b>Why it changed</b>, the file’s own notes, newest first, each date a muted line above its note (H5), three shown and the rest folded (⚑ 12 A).', pair(f5t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-5-places-tablet') + gap + pair(f5p, 'Light, phone', 'Dark, phone', '58-5-places-375'))}
+
+<h1>58-6. Compare</h1>
+${frame('58-6', 'D-2 A: only from the preview, and it only shows. A step of the same pop-up, Wide on a tablet: the GM’s words beside the book’s new words, one part at a time, only the parts that differ. The column heads once, at the top, in sentence case (H6); stacked on a phone each block keeps its plain head. The book’s changed words are underlined, and a screen reader hears “changed:” before them (critique 4); colour carries nothing. Back returns to the preview at its place.', pair(f6t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-6-compare-tablet') + gap + pair(f6p, 'Light, phone', 'Dark, phone', '58-6-compare-375'))}
+
+<h1>58-7. The import notes, the expected ones grouped</h1>
+${frame('58-7', 'B5: the import preview as built (in the page, not a pop-up), its real notes first; the notes the reader tags as expected go under one folded line, “23 expected notes”, its head styled as its neighbours’ (⚑ 9 B, H7). Folded on the tablet, opened on the phone. Skipped stays its own group.', pair(f7t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-7-notes-tablet') + gap + pair(f7p, 'Light, phone, opened', 'Dark, phone, opened', '58-7-notes-375'))}
+
+<h1>58-8. A route that opens after a visit (F5), flying and who can (F6)</h1>
+${frame('58-8', 'The GM’s Move on as built (WT1, PU1), tablet and phone alike. ⚑ 4 A: a route not yet open is not listed until the party has been to the place it names (F5: “offered by nothing” until then). ⚑ 5 A: the Fly way carries the plain way mark, as any way without a picture. Then the GM’s step for the Fly way: ⚑ 6 A, the way’s <code>requires</code> as a line, “Only for: those with wings.”. Last, the players’ row and travel pop-up: no such line (the players’ ways never carry it, as built). Long place names wrap; on a phone the way buttons drop under the name.', pair(f8a, 'Light, tablet (cut), as built', 'Dark, tablet (cut), as built', '58-8-move-on-tablet') + gap + pair(f8b, 'Light, phone, as built', 'Dark, phone, as built', '58-8-move-on-375') + gap + pair(f8c, 'Light, tablet (cut), the step', 'Dark, tablet (cut), the step', '58-8-step-tablet') + gap + pair(f8cp, 'Light, phone, the step', 'Dark, phone, the step', '58-8-step-375') + gap + pair(f8d, 'Light, phone, a player', 'Dark, phone, a player', '58-8-player-375'))}
+
+<h1>58-9. A table row that holds treasure (F7) and what a thing is worth (F8)</h1>
+${frame('58-9', '⚑ 7 A: a rolled row with treasure gets one more Detail row on the encounter card, <b>Treasure</b>; past three things it counts, “A curved green dagger and 3 more” (critique 7). A tap opens the find sheet as a hoard’s (send to a character or the party stash, Undo), titled Treasure over “An encounter”, as the built sheets carry a heading there (critique 8 kept). The magic item’s real name is the GM’s, under its plain name. ⚑ 8 A: the worth under a thing, GM only: “3 bits each, 12 in all” for <code>each</code>, “20 bits for the lot” for <code>lot</code>; coin has none. The coin row keeps its ›: the built hoard sheet opens coin like any row, to send it (H8, checked in <code>HoardSheet.tsx</code>). No Edit row: a table row is not a piece.', pair(f9t, 'Light, tablet (cut), the card', 'Dark, tablet (cut), the card', '58-9-card-tablet') + gap + pair(f9p, 'Light, phone, the find sheet', 'Dark, phone, the find sheet', '58-9-find-375'))}
+
+<h1>58-10. Update all’s states</h1>
+${frame('58-10', 'Loading (reading the files: the accent busy as built, “Reading…”, never greyed, H9), nothing to update (an empty pick), a cycle (each named, and the same way forward, Pick other files, H10), offline (the offline line at the top as built; a tap on Import files says why, as a blocked action does).', pair(f10, 'Light, phone', 'Dark, phone', '58-10-states-375').replace('class="pair"', 'class="pair" style="flex-direction:column"'))}
+
+<h1>58-11. Greyscale strip</h1>
+${frame('58-11', 'Colour carries nothing alone on this page: the kept place says “Book’s words changed.” in words, the skipped file has its sign and its words, the fold its chevron, Compare’s changed words an underline and words for a screen reader, the accent its fill and its words. Measured (06 tokens), light / dark, on the pop-up: ink <b>17.89 / 13.01</b>; muted lines <b>7.13 / 6.79</b>; the Warning colour <b>7.48 / 10.68</b>; the accent button’s words <b>10.43 / 6.42</b>; the control edge <b>3.75 / 2.97</b> (the dark pop-up’s edge as built; sp-22 raises it by a token change in spec C, not drawn here); the frame labels, ink on the Sheet colour, <b>17.89 / 17.89</b> (H11; the page’s chrome uses the light tokens).', pair(f11, 'Light, grey', 'Dark, grey', '58-11-greyscale'))}
+
+<h1>⚑ Ruled 2026-12-01 (Francis: “go with your recommendations and all hallmark fixes”)</h1>
+<table class="sc">
+<tr><th>⚑</th><th>Where</th><th>Question</th><th>Ruling</th><th>The other option (not taken)</th></tr>
+<tr><td>1</td><td>58-1</td><td>The way in to Update all</td><td><b>B</b>: no new button. Import files takes several files; a file already in the library becomes an Update; 58-2 opens the same. A browser picks files, not a folder: “folder” is read as “the files of a folder”. Settles H2.</td><td>A: a secondary “Update from files…” beside Import files.</td></tr>
+<tr><td>2</td><td>58-3</td><td>Skip one file during the run</td><td><b>A</b>: no Skip; ✕ ends the run, what is saved stays.</td><td>B: “Skip this one”, later files that need it skipped too.</td></tr>
+<tr><td>3</td><td>58-3</td><td>Undo after the run</td><td><b>A</b>: one toast, one Undo for the whole run (each file’s own Undo, B-2 A, in reverse).</td><td>B: no Undo on the toast; each file undone from the log.</td></tr>
+<tr><td>4</td><td>58-8</td><td>A route not yet open, for the GM</td><td><b>A</b>: as built, not listed until the visit (critique 6 falls away).</td><td>B: a GM-only dashed row.</td></tr>
+<tr><td>5</td><td>58-8</td><td>A picture for Fly</td><td><b>A</b>: as built, the plain way mark.</td><td>B: a wing, added to the icon set.</td></tr>
+<tr><td>6</td><td>58-8</td><td>The words for a way’s <code>requires</code>, GM only</td><td><b>A</b>: a line in the step, “Only for: those with wings.”.</td><td>B: on the row. C: no words.</td></tr>
+<tr><td>7</td><td>58-9</td><td>A table row’s treasure on screen</td><td><b>A</b>: a Treasure Detail row on the encounter card, opening the find sheet with Send.</td><td>B: words on the card, no send.</td></tr>
+<tr><td>8</td><td>58-9</td><td>A thing’s worth on the find sheet, GM only</td><td><b>A</b>: “3 bits each, 12 in all”, “20 bits for the lot”.</td><td>B: no worth shown.</td></tr>
+<tr><td>9</td><td>58-7</td><td>The words of the expected notes’ fold</td><td><b>B</b>: “23 expected notes”, one line, its head styled as its neighbours’ (also H7).</td><td>A: “Expected: 23” over a second line.</td></tr>
+<tr><td>10</td><td>58-5</td><td>A place players have seen part of (D-1 A)</td><td><b>A</b>: listed with the kept places, with Compare.</td><td>B: counted with the refreshed places.</td></tr>
+<tr><td>11</td><td>not drawn</td><td>The C-F items’ words</td><td><b>A</b>: a page of their own, later; left out of this page.</td><td>B: added to this page.</td></tr>
+<tr><td>12</td><td>58-5</td><td>The changelog’s heading and its fold</td><td><b>A</b>: “Why it changed”, by date, three shown, the rest folded.</td><td>B: “What’s new”, all shown.</td></tr>
+</table>
+
+<h1>Ruled before: the sheet these screens follow</h1>
+<table class="sc">
+<tr><th>Ruling</th><th>What it says for this page</th></tr>
+<tr><td>sp-16 (09, 2026-11-30)</td><td>F5 <code>opensAfter</code>, F6 a <code>fly</code> way and <code>requires</code> (the GM’s call shown as text), F7 a row’s treasure in the hoard’s shape, F8 <code>valueOf</code> each or lot; the Update preview names the characters (56-5)</td></tr>
+<tr><td>sp-17, sp-21, sp-22, sp-23</td><td>No trial copy; 56-5 as redrawn (C7: no version numbers, no “pack”; S10: no explaining line under a title); the dark pop-up’s control edge raised by a token in spec C</td></tr>
+<tr><td>A-2 A, B-2 A, B-3 A (09, 2026-11-30)</td><td>F5 to F8, Update all and the grouped notes built to data and logic, their screens on this page; an Update has Undo</td></tr>
+<tr><td>07, F5 and F6 as built (#311)</td><td>A route not open is left out of Move on and the players’ ways; <code>requires</code> kept for the GM, never sent to a player; a <code>fly</code> way shows the plain way mark</td></tr>
+<tr><td>07, F7 and F8 as built (#308)</td><td>A row’s treasure is the GM’s; nothing hands it out yet; no screen shows each or lot yet</td></tr>
+<tr><td>Spec B, B4 and B5</td><td>Order by <code>requires</code>; a cycle or missing need named and skipped; each file’s preview in turn; stop at the first failure saying what was done; a new file imported in the same run; expected notes under one folded line with its count</td></tr>
+<tr><td>lb-24 C-I1, A-I2; 7b D-1 A, D-2 A (09, 2026-12-01)</td><td>Grouped by kind, counts, “Items, 812 reworded ›”; unedited places refreshed, edited ones keep the GM’s words with “Book’s words changed” and Compare ›; a piece shown to players keeps its words; Compare only in the preview</td></tr>
+<tr><td>lb-23 A-F7</td><td>The changelog shown in the Update preview, newest first</td></tr>
+<tr><td>App-wide</td><td>One accent a screen; no disabled buttons; Undo over confirm; the toast’s dress (tr-1); pop-ups centred and fitted on a tablet, a sheet on a phone (pw-1, pw-7); a pop-up’s step keeps the same pop-up (Move on); words rule 11 (no middle dot, no link ending in ›)</td></tr>
+</table>
+
+<h1>The words</h1>
+<table class="sc">
+<tr><th>Where</th><th>Words</th></tr>
+<tr><td>Library</td><td>“Import files” takes several files (⚑ 1 B); no new words</td></tr>
+<tr><td>The order</td><td>“Update from 5 files”, “In this order”, “Update. In 3 campaigns.”, “New: added to your library.”, “Needs &lt;name&gt;.”, “Skipped: 2”, “&lt;name&gt; needs &lt;name&gt;, which is not in your library or in these files.”, “&lt;file&gt; is not a rules file.”, “&lt;A&gt; and &lt;B&gt; each need the other, so neither can go first.”, “Start with &lt;first file&gt;”</td></tr>
+<tr><td>The run</td><td>“1 of 3”; “Update, then &lt;next file&gt;”; toast “Updated 2 and added 1.” with Undo; “Stopped at &lt;name&gt;”, “&lt;name&gt; is updated. &lt;name&gt; could not be saved: &lt;reason&gt;. Nothing of it changed.”, “&lt;name&gt; waits for it.”, “Try again”, “Close”; “Reading 5 files…”, “Reading…”; “Nothing to update”, “None of these 3 files is a rules file.”, “Pick other files”; “Can’t update offline”</td></tr>
+<tr><td>What changed</td><td>“2 characters it changes”, “What changed”; “&lt;Kind&gt;” over “3 renamed”, “1 removed, 14 new, 40 reworded”; opened: “Items, 812 reworded”, “Find an item”, “was Lamp-bearer. Wren uses it.”, “802 more below, A to Z”</td></tr>
+<tr><td>Places</td><td>“Places in your campaigns”, “14 take the book’s new words”, “In 2 campaigns”, “2 keep your words”, “Book’s words changed: compare them”, “Book’s words changed.”, “Compare”, “Book’s words changed. 2 parts players saw kept.”, “Reed Hollow is run by Ada: its places stay as they are.”</td></tr>
+<tr><td>Compare</td><td>“The book’s changed words are underlined.”, “Your words”, “The book’s new words”, “Your notes”, “What the players see”, “Back”; heard only: “changed:”, “end of change”</td></tr>
+<tr><td>Changelog</td><td>“Why it changed”, “7 notes”, “Newest 28 November”; a date then the line; “4 more, 2 to 10 November”</td></tr>
+<tr><td>Notes</td><td>“23 expected notes” (⚑ 9 B)</td></tr>
+<tr><td>Move on</td><td>“Only for: those with wings.” (⚑ 6 A)</td></tr>
+<tr><td>Treasure</td><td>Detail row “Treasure”, “&lt;first thing&gt; and 3 more”; the sheet “Treasure” over “An encounter”; “Its real name: &lt;name&gt;.”; “3 bits each, 12 in all”, “20 bits for the lot” (⚑ 8 A)</td></tr>
+</table>
+
+<h1>States</h1>
+<table class="sc">
+<tr><th>State</th><th>What shows</th></tr>
+<tr><td>Empty</td><td>No character changed: 56-5’s list not drawn. A kind with nothing changed: left out. No places made from it: the Places section not drawn. No changelog: no “Why it changed”. An empty pick: “Nothing to update” (58-10). No expected notes: no fold. One file picked: the single Import or Update, as built, no order step.</td></tr>
+<tr><td>Loading</td><td>Reading the files: “Reading 5 files…”, the accent busy, “Reading…” (58-10). Saving one file: the accent busy, as built (“Saving…”).</td></tr>
+<tr><td>Partial</td><td>A run stopped after file 1 (58-3, stopped); a place partly refreshed (⚑ 10 A); a pack whose need is missing, skipped (58-2).</td></tr>
+<tr><td>Overflow</td><td>9,999 reworded at 375 (58-4); 812 items in a kind’s list, a find field at its head, A to Z; long adventure, place, class and character names wrap (58-1, 58-2, 58-4, 58-8); a long next file’s name wraps inside the accent (58-3); seven changelog notes, three shown; four things on the Treasure row counted past three (58-9).</td></tr>
+<tr><td>Error</td><td>A file that fails: the run stops and says what was saved (58-3); a file that is not a rules file: skipped, named (58-2); a cycle: named, Pick other files (58-10).</td></tr>
+<tr><td>Offline</td><td>The offline line at the top; a tap on Import files or Update says why (58-10).</td></tr>
+<tr><td>A player</td><td>Sees no library, no preview and no <code>requires</code>; a route not yet open is absent; a refreshed place’s unshown parts stay unshown.</td></tr>
+</table>
+
+<h1>Impeccable critique (condensed port; no detector ran)</h1>
+<p class="note">Run on this page as first drawn, 2026-12-01, by the designer who drew it (not an independent critic). Mode: Operate. <b>28 / 40</b> as first drawn. Personas walked: Francis updating a stack on the iPad between sessions; a GM on a phone checking one Update at the table; a screen-reader user. Francis picked 1, 2, 3, 4, 5, 7 and 9 on 2026-12-01; the redraw applies them. Not re-scored after the redraw.</p>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Suggested fix</th><th>Ruled</th></tr>
+<tr><td>1</td><td>58-3: during a run the GM cannot see where he is in the whole job beyond “1 of 3”.</td><td>Name the next file in the foot’s accent (“Update, then The Reed Zine”).</td><td><b>Applied</b></td></tr>
+<tr><td>2</td><td>58-4: “What changed” rows and the Places and Why rows look the same.</td><td>Give Places and Why it changed their own sub-headings.</td><td><b>Applied</b></td></tr>
+<tr><td>3</td><td>58-4: a kind of 812 has no find field.</td><td>A find field at the head of a kind’s list over 50.</td><td><b>Applied</b></td></tr>
+<tr><td>4</td><td>58-6: Compare leaves the GM to spot the difference.</td><td>Mark the changed words (an underline, with words for a screen reader), never colour alone.</td><td><b>Applied</b></td></tr>
+<tr><td>5</td><td>58-5: the partly refreshed place’s row is three muted lines at 375.</td><td>“Book’s words changed. 2 parts players saw kept.”</td><td><b>Applied</b></td></tr>
+<tr><td>6</td><td>58-8: the closed route (⚑ 4 B) may read as a disabled button.</td><td>Words only, under “Not open yet”.</td><td>Moot: ⚑ 4 A, no such row</td></tr>
+<tr><td>7</td><td>58-9: the Treasure Detail row lists every thing on one muted line.</td><td>Count past three: “A curved green dagger and 3 more”.</td><td><b>Applied</b></td></tr>
+<tr><td>8</td><td>58-9: the find sheet’s eyebrow “An encounter” over “Treasure”.</td><td>Keep for consistency, or “Treasure from the encounter”.</td><td>Not applied: the built pattern kept</td></tr>
+<tr><td>9</td><td>58-2: “Start” names no result.</td><td>“Start with &lt;first file&gt;”.</td><td><b>Applied</b></td></tr>
+<tr><td>10</td><td>58-7: the import preview in the page, the Update preview a pop-up.</td><td>Move the import preview into the same pop-up, later.</td><td>Not applied: later scope</td></tr>
+<tr><td>11</td><td>58-10: the offline pop-up repeats the offline line.</td><td>Fine as the blocked-action pattern.</td><td>Not applied: kept</td></tr>
+<tr><td>12</td><td>Dark pop-ups: the secondary buttons’ edge is 2.97:1.</td><td>Spec C’s token change.</td><td>Not applied: spec C</td></tr>
+</table>
+
+<h1>Hallmark findings (condensed port; no linter ran)</h1>
+<p class="note">Run 2026-12-01 on the PNGs of this page as first drawn, read by eye against the port’s Floor and Reflexes (type, colour, controls and words). Francis took all eleven on 2026-12-01; the redraw applies each.</p>
+<table class="sc">
+<tr><th>#</th><th>Frame</th><th>What was wrong</th><th>Fix</th><th>Ruled</th></tr>
+<tr><td>H1</td><td>58-1 phone, 58-3 the end</td><td>The back link clipped to a sliver of “‹”.</td><td>The back cell whole, the chevron inside its 44 px.</td><td><b>Applied</b> (58-7 phone too)</td></tr>
+<tr><td>H2</td><td>58-1</td><td>Two Update buttons that mean different things.</td><td>⚑ 1 B: drop “Update from files…”.</td><td><b>Applied</b> by ⚑ 1 B</td></tr>
+<tr><td>H3</td><td>58-2 phone</td><td>Skipped lines louder than the files that will run.</td><td>Sign and name in the warning colour, the reason regular ink.</td><td><b>Applied</b> (58-10’s cycle too)</td></tr>
+<tr><td>H4</td><td>58-5</td><td>“Compare ›” glued an arrow to the words.</td><td>“Compare” alone; the › in its own column.</td><td><b>Applied</b></td></tr>
+<tr><td>H5</td><td>58-5</td><td>Heads and dates all bold body: no levels.</td><td>Section heads in the heading face; dates muted small above each note.</td><td><b>Applied</b> (58-3 and 58-4 too)</td></tr>
+<tr><td>H6</td><td>58-6</td><td>Small-caps labels repeated over every part.</td><td>One column-head row at the top, sentence case.</td><td><b>Applied</b> (a phone stacks, so each block keeps a plain head)</td></tr>
+<tr><td>H7</td><td>58-7</td><td>The fold’s head in a second style among small-caps heads.</td><td>The fold’s head as its neighbours’; app-wide small caps a later question.</td><td><b>Applied</b> with ⚑ 9 B</td></tr>
+<tr><td>H8</td><td>58-9 phone</td><td>The coin row carries a ›.</td><td>Drop it unless the built hoard sheet opens coin.</td><td><b>Applied: kept.</b> <code>HoardSheet.tsx</code> opens every row, coin included (“coin a row like any other”), to send it</td></tr>
+<tr><td>H9</td><td>58-10 loading</td><td>The accent read “Start”, not busy.</td><td>The built busy state.</td><td><b>Applied</b> (“Reading…”, aria-busy, as <code>buttons.css</code>)</td></tr>
+<tr><td>H10</td><td>58-10 a cycle</td><td>Only Close.</td><td>“Pick other files” beside Close.</td><td><b>Applied</b></td></tr>
+<tr><td>H11</td><td>The page</td><td>Frame labels white on grey, 3.75:1.</td><td>The labels on the Sheet colour.</td><td><b>Applied</b></td></tr>
+</table>
+
+<h1>Self-review (designer.md checklist), after the redraw</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the order before Start, “1 of 3” and the next file on the accent, the toast, the stop says what was saved. Language: no “pack”, no versions in the preview; “Start with &lt;file&gt;” names its result. Control: ✕ saves nothing before Start and ends the run after it, Undo after (⚑ 3 A), Back on every step. Consistency: one way in (Import files), 56-5’s rows, the Move on step, the Detail row and the find sheet as built. Error prevention: the order and skips said before anything is saved. Recognition: a find field on long kinds; changed words marked in Compare.</td></tr>
+<tr><td>Every state</td><td>The table above; 58-3 and 58-10 draw loading, error, empty and offline.</td></tr>
+<tr><td>Contrast</td><td>58-11’s pairs; all text ≥ 4.5:1 both modes; control edges ≥ 3:1 except the dark pop-up’s 2.97 (as built, sp-22); the busy accent at the built 0.75 opacity is not measured here.</td></tr>
+<tr><td>44 px targets, 8 px between</td><td>Rows ≥ 56 px, buttons, the find field, the phone back cell and ✕ 44 px, way buttons 96 × 72, 8 px apart.</td></tr>
+<tr><td>375 px</td><td>Every changed frame has a phone picture; the accent “Update, then The Reed Zine” fits, a longer name wraps inside it.</td></tr>
+<tr><td>Messy data</td><td>Long adventure, class, place and character names; 9,999, 812, 0 (left out) and 1.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>None disabled (offline and busy say why); no confirm; one accent per screen (Import files, Start with…, Update then…, Update in N campaigns, Done, Send all, Save to your library, Pick other files, Try again).</td></tr>
+<tr><td>Not checked</td><td>A screen reader (the run’s focus between steps; Compare’s heard “changed:” marks); text size Large; real stack sizes on a real iPad; whether a tablet browser lets one pick many files from a cloud folder (Francis’s set-up).</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
