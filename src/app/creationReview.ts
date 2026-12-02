@@ -5,7 +5,7 @@ import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
-import { treasureWhy } from './LoadSummary.tsx';
+import { treasureWhy } from './packHelpers.ts';
 import { tierWords } from './packHelpers.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
