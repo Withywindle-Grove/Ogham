@@ -259,8 +259,11 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       prefers: 'river-rules',
       $parts: [
         { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
-        ...Array.from({ length: 999 }, (_, n) => ({ id: `tool-${n + 1}`, name: `Toolkit article ${n + 1}`, kind: 'toolkit' })),
-        { id: 'abbey', name: 'The Drowned Abbey', kind: 'adventure' },
+        // 999 toolkit articles (#326; 56-3): the first two named and holding things, the rest folded under "997 more".
+        { id: 'tool-1', name: 'Marsh creatures', kind: 'toolkit', source: 'Reed Zine 2' },
+        { id: 'tool-2', name: 'Fen herbs and remedies', kind: 'toolkit', source: 'Reed Zine 3' },
+        ...Array.from({ length: 997 }, (_, n) => ({ id: `tool-${n + 3}`, name: `Toolkit article ${n + 3}`, kind: 'toolkit' })),
+        { id: 'abbey', name: 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate', kind: 'adventure', source: 'Reed Zine 3' },
       ],
       $groups: [
         { id: 'characters', name: 'Characters' },
@@ -286,6 +289,16 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   zineOption({ id: 'scrolls-anyone', name: 'Scrolls read by anyone', group: 'magic', source: 'Reed Zine 4, p. 11' });
   zineOption({ id: 'sharp-reeds', name: 'Sharp reeds', group: 'fights', source: 'Reed Zine 2, p. 9' });
   zineOption({ id: 'rising-water', name: 'Rising water', part: 'abbey', source: 'Reed Zine 3, p. 40' });
+  zineOption({ id: 'lamp-oil', name: 'Lamp oil runs short', part: 'abbey', source: 'Reed Zine 3, p. 41' });
+  // What the toolkit articles and the adventure hold (#326: "Reed Zine 2. 8 creatures, 1 table").
+  const zineEntry = (kind: string, id: string, part: string, extra: Record<string, unknown> = {}) =>
+    world.tables.library_entries.push({ id: `entry-zine-${id}`, pack_id: 'pack-reed-zine', kind, pack_entry_id: id, name: id, data: { id, name: id, part, ...extra } });
+  for (let n = 1; n <= 8; n += 1) zineEntry('statBlock', `marsh-beast-${n}`, 'tool-1');
+  zineEntry('table', 'marsh-encounters', 'tool-1', { rows: [] });
+  for (let n = 1; n <= 12; n += 1) zineEntry('item', `fen-herb-${n}`, 'tool-2');
+  zineEntry('table', 'fen-remedies', 'tool-2', { rows: [] });
+  zineEntry('location', 'abbey-grounds', 'abbey', { type: 'site' });
+  for (let n = 1; n <= 17; n += 1) zineEntry('location', `abbey-room-${n}`, 'abbey', { type: 'area', parentId: 'abbey-grounds' });
   // Three pick lists in one topic (#327; 56-1, 56-2): 5 new classes, 999 new kindreds and 16 kin-classes, one with a
   // long name, so their buttons ("0 of 5", "0 of 999", "0 of 16 allowed") share one width and the pop-up wraps.
   const member = (kind: 'class' | 'race', group: string, id: string, name: string, extra: Record<string, unknown> = {}) =>

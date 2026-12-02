@@ -9,10 +9,14 @@
 //     rows one indent in: a rule, a pick-one (one option, "Pick one." before its source) or a pick list (pick many;
 //     its members, `pickMembers`; its visit's toast, `pickVisitWords`; C3). A rule set under a heading joins its
 //     heading's rows (one indent at most). Three topics or more are folds; two or fewer plain headings. A topic's timing is said once on its line; a row that differs says its own.
-//   * An adventure's own rules are its adventure's (C05, #326), never in the Optional rules kind.
+//   * The GM toolkit and Adventures kinds (C05, #326; 56-3; sp-12, sp-4, sp-13): one row per article, the whole row a
+//     Switch saying what it holds ("Reed Zine 2. 8 creatures, 1 table", `partHolds`); the allowed ones always show, the
+//     rest fold ("28 more, none allowed", `partFold`; both in partRows.ts). An adventure's own rules are its adventure's, never in the
+//     Optional rules kind: listed under it while it is allowed, each "From <adventure>".
 // A pack without parts has no layout: it draws as today.
 
 import { allowedParts, allowedPicks } from './campaignAllowed.ts';
+import { partHolds, type PartRow } from './partRows.ts';
 import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
@@ -44,7 +48,16 @@ export const TIMING_WORDS: Record<OptionalRule['changeLater'], string> = {
 
 /** One row of a topic: a rule (a pick-one among them), or a pick list (pick many). */
 export type SupplementItem =
-  | { kind: 'rule'; rule: OptionalRule; pickOne: boolean; on: boolean; /** Its own timing when it differs from its topic's, else ''. */ when: string }
+  | {
+      kind: 'rule';
+      rule: OptionalRule;
+      pickOne: boolean;
+      on: boolean;
+      /** Its own timing when it differs from its topic's, else ''. */
+      when: string;
+      /** An adventure's own rule (sp-13): the adventure's name, its source line "From <adventure>". */
+      from?: string;
+    }
   | { kind: 'pick'; group: SupplementGroup; members: number; allowed: number; on: boolean };
 
 export interface SupplementTopic {
@@ -71,9 +84,9 @@ export interface SupplementLayout {
   writtenFor: string;
   /** The Optional rules kind; null when the pack has no rules to switch. */
   rules: (SupplementKind & { topics: SupplementTopic[]; loose: SupplementItem[]; foldTopics: boolean }) | null;
-  /** The GM toolkit and Adventures kinds (their rows are #326's); null when the pack has none. */
-  toolkit: (SupplementKind & { parts: SupplementPart[] }) | null;
-  adventures: (SupplementKind & { parts: SupplementPart[] }) | null;
+  /** The GM toolkit and Adventures kinds, a row per article in the pack's order; null when the pack has none. */
+  toolkit: (SupplementKind & { rows: PartRow[] }) | null;
+  adventures: (SupplementKind & { rows: PartRow[] }) | null;
 }
 
 const none = (n: number) => (n === 0 ? 'none' : String(n));
@@ -166,7 +179,18 @@ export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> &
     ...(adventureParts.length > 0 ? [plural(adventureParts.length, 'adventure', 'adventures')] : []),
     `${none(on)} on`,
   ].join(', ');
-  const partsKind = (list: SupplementPart[]) => (list.length > 0 ? { count: `${list.length}, ${none(allowedOf(list))} allowed`, parts: list } : null);
+  // An adventure's own rules (sp-13): its options on offer, "From <adventure>" (their timing is not said: 56-3).
+  const ownRules = (part: SupplementPart) =>
+    source.rules
+      .filter((r) => partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === r.id)?.data ?? {}) === part.id)
+      .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: ruleOn(rule), when: '', from: part.name }));
+  const partRow = (part: SupplementPart): PartRow => ({
+    part,
+    meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id))].filter(Boolean).join('. '),
+    allowed: partsAllowed.includes(part.id),
+    rules: part.kind === 'adventure' ? ownRules(part) : [],
+  });
+  const partsKind = (list: SupplementPart[]) => (list.length > 0 ? { count: `${list.length}, ${none(allowedOf(list))} allowed`, rows: list.map(partRow) } : null);
   return {
     holds,
     writtenFor: supplement.writtenFor,
@@ -182,6 +206,8 @@ export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> &
  * from its topic's: "Reed Zine 5, p. 30. Until the campaign starts".
  */
 export function supplementSourceLine(item: Extract<SupplementItem, { kind: 'rule' }>, shortName: string): string {
+  // An adventure's own rule says whose it is (sp-13; 56's words table: "From <adventure>").
+  if (item.from) return `From ${item.from}`;
   const where = [item.pickOne ? 'Pick one.' : '', item.rule.source || shortName].filter(Boolean).join(' ');
   return item.when ? `${where}. ${item.when}` : where;
 }
@@ -233,10 +259,17 @@ export function pickOneChoices<C extends { name: string; short?: string }>(choic
 
 /**
  * What a supplement's row says in place of the built row's own (C2, C10): its source line, and for a pick-one its
- * choices with the first named by the setting. `sources` are the campaign's sources on offer.
+ * choices with the first named by the setting; for an adventure's own rule, "From <adventure>" and on as its default
+ * (sp-4). `sources` are the campaign's sources on offer.
  */
-export function supplementRow(item: Extract<SupplementItem, { kind: 'rule' }>, source: RuleSource, sources: readonly RuleSource[]): { source: string; choices?: OptionalRule['choices'] } {
+export function supplementRow(
+  item: Extract<SupplementItem, { kind: 'rule' }>,
+  source: RuleSource,
+  sources: readonly RuleSource[],
+): { source: string; choices?: OptionalRule['choices']; defaultChoice?: string } {
   const line = supplementSourceLine(item, source.shortName);
+  // An adventure's own rule starts on with its adventure (sp-4, sp-13: "on by default"), so on is not "changed" (56-3).
+  if (item.from && item.rule.choices.some((c) => c.id === 'on')) return { source: line, defaultChoice: 'on' };
   return item.pickOne ? { source: line, choices: pickOneChoices(item.rule.choices, settingNameFor(item.rule, source.packId, sources)) } : { source: line };
 }
 
@@ -292,3 +325,4 @@ export function pickVisitWords(groupName: string, added: readonly string[], remo
 export function pickVisit(before: readonly string[], after: readonly string[]): { added: string[]; removed: string[] } {
   return { added: after.filter((id) => !before.includes(id)), removed: before.filter((id) => !after.includes(id)) };
 }
+

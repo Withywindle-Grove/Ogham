@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPackJson } from './packFile.ts';
 import { readOptions } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
+import { notInCampaignWords, partFold, partHolds, partToastWords, type PartRow } from './partRows.ts';
 import {
   pickCountWords,
   pickMembers,
@@ -245,5 +246,117 @@ describe('a pick list (C3; 56-2)', () => {
   it('nets a visit out', () => {
     expect(pickVisit(['a', 'b'], ['b', 'c', 'd'])).toEqual({ added: ['c', 'd'], removed: ['a'] });
     expect(pickVisit(['a'], ['a'])).toEqual({ added: [], removed: [] });
+  });
+});
+
+describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
+  // The zine with its articles' sources, a long adventure holding places, creatures and tables, and two own rules.
+  const LONG = 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate';
+  const articles = () =>
+    zine({
+      parts: [
+        { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
+        { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit', source: 'Reed Zine 2' },
+        { id: 'herbs', name: 'Fen herbs and remedies', kind: 'toolkit', source: 'Reed Zine 3' },
+        { id: 'abbey', name: LONG, kind: 'adventure', source: 'Reed Zine 3' },
+      ],
+      options: [
+        { id: 'cantrips', name: 'Cantrips', part: 'reed-1', group: 'magic', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+        { id: 'rising-water', name: 'Rising water', part: 'abbey', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+        { id: 'lamp-oil', name: 'Lamp oil runs short', part: 'abbey', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+      ],
+      statBlocks: [
+        ...['bog-lurker', 'mire-hound', 'reed-cat'].map((id) => ({ id, name: id, part: 'marsh' })),
+        { id: 'drowned-monk', name: 'Drowned monk', part: 'abbey' },
+      ],
+      items: [{ id: 'mire-moss', name: 'Mire moss', part: 'herbs' }, { id: 'eel-oil', name: 'Eel oil', part: 'herbs' }],
+      tables: [
+        { id: 'marsh-encounters', name: 'Marsh encounters', part: 'marsh', rows: [] },
+        { id: 'abbey-1', name: 'Abbey wandering', part: 'abbey', rows: [] },
+        { id: 'abbey-2', name: 'Abbey treasure', part: 'abbey', rows: [] },
+      ],
+      locations: [
+        { id: 'abbey-grounds', name: 'The abbey grounds', type: 'site', part: 'abbey' },
+        { id: 'nave', name: 'The nave', type: 'area', parentId: 'abbey-grounds', part: 'abbey' },
+        { id: 'crypt', name: 'The crypt', type: 'area', parentId: 'abbey-grounds', part: 'abbey' },
+      ],
+    });
+
+  // Purpose: each article's row says its source, then what it holds in 56's words ("3 creatures, 1 table"; places
+  // first, by the screen's word for their type), its own rules left out of that line.
+  it('says what each article holds', () => {
+    const layout = supplementLayout(zineSource({}, articles()))!;
+    expect(layout.toolkit?.rows.map((r) => [r.part.name, r.meta, r.allowed])).toEqual([
+      ['Marsh creatures', 'Reed Zine 2. 3 creatures, 1 table', false],
+      ['Fen herbs and remedies', 'Reed Zine 3. 2 things', false],
+    ]);
+    expect(layout.adventures?.rows[0]?.meta).toBe('Reed Zine 3. 1 area, 2 locations, 1 creature, 2 tables');
+  });
+
+  // Purpose: an article that holds nothing says only its source, and one without a source only what it holds.
+  it('leaves out what an article has not', () => {
+    expect(partHolds([])).toBe('');
+    expect(partHolds([{ kind: 'statBlock', data: {} }, { kind: 'option', data: {} }])).toBe('1 creature');
+    expect(partHolds([{ kind: 'location', data: { type: 'region' } }, { kind: 'location', data: { type: 'area', hex: '0101' } }, { kind: 'map', data: {} }])).toBe('1 region, 1 hex, 1 map');
+  });
+
+  // Purpose: an adventure's own rules are listed with it, each saying "From <adventure>" (sp-13), and are counted
+  // neither among the Optional rules (Cantrips and the two pick lists) nor in the head; allowed, they start on with it (sp-4, through the stored choices).
+  it('lists an adventure’s own rules under it, from the adventure', () => {
+    const off = supplementLayout(zineSource({}, articles()))!;
+    expect(off.holds).toBe('3 rules, 2 toolkit, 1 adventure, none on');
+    expect(off.adventures?.rows[0]?.rules.map((r) => [r.rule.name, r.on])).toEqual([['Rising water', false], ['Lamp oil runs short', false]]);
+    const on = supplementLayout(zineSource({ '$part:abbey': 'on', 'rising-water': 'on', 'lamp-oil': 'on' }, articles()))!;
+    const own = on.adventures!.rows[0]!;
+    expect(own.allowed).toBe(true);
+    expect(own.rules.map((r) => [supplementSourceLine(r, 'Reed Zine'), r.on])).toEqual([[`From ${LONG}`, true], [`From ${LONG}`, true]]);
+    expect(on.holds).toBe('3 rules, 2 toolkit, 1 adventure, 1 on');
+    expect(on.rules?.count).toBe('3, none on');
+  });
+
+  const rows = (n: number, allowed: readonly number[] = []): PartRow[] =>
+    Array.from({ length: n }, (_, i) => ({ part: { id: `a${i + 1}`, name: `Article ${i + 1}`, kind: 'toolkit' }, meta: '', allowed: allowed.includes(i + 1), rules: [] }));
+  const ids = (list: readonly PartRow[]) => list.map((r) => r.part.id);
+
+  // Purpose: with nothing allowed, the first two articles show and the rest fold, "28 more, none allowed" (56-1); every
+  // allowed article shows wherever it sits, the fold counting what it hides (56-3, C9).
+  it('folds the articles not allowed, past the first two', () => {
+    const none = partFold(rows(30));
+    expect([ids(none.shown), none.folded.length, none.name, none.count]).toEqual([['a1', 'a2'], 28, '28 more', 'none allowed']);
+    const some = partFold(rows(30, [1, 2, 17]));
+    expect([ids(some.shown), some.name, some.count]).toEqual([['a1', 'a2', 'a17'], '27 more', 'none allowed']);
+    expect(partFold(rows(999)).name).toBe('997 more');
+  });
+
+  // Purpose: a fold never hides one row alone, and two articles or fewer have no fold at all.
+  it('draws no fold for one row left over', () => {
+    expect(partFold(rows(3)).folded).toEqual([]);
+    expect(partFold(rows(2)).folded).toEqual([]);
+    expect(partFold(rows(0)).shown).toEqual([]);
+  });
+
+  // Purpose: while the fold is open, a row switched on there stays in it, the fold's count saying so ("1 allowed").
+  it('holds the folded rows while the fold is open', () => {
+    const held = ids(partFold(rows(6)).folded);
+    const after = partFold(rows(6, [4]), held);
+    expect([ids(after.folded), after.name, after.count]).toEqual([['a3', 'a4', 'a5', 'a6'], '4 more', '1 allowed']);
+  });
+
+  // Purpose: the Rules tab's toast after an article's switch, in page 56's past tense.
+  it('words the toast', () => {
+    expect(partToastWords('Marsh creatures', true)).toBe('Allowed Marsh creatures.');
+    expect(partToastWords('Marsh creatures', false)).toBe('Switched off Marsh creatures.');
+  });
+
+  // Purpose: the library marks an entry of an article the campaign doesn't allow "Not in this campaign", and nothing
+  // else: not an entry of an allowed article, of the rules part, or of a pack without parts.
+  it('marks an entry of an article not allowed', () => {
+    const pack = readOk(articles());
+    const zinePack = { packId: 'zine', optionChoices: { '$part:herbs': 'on' }, parts: pack.parts! };
+    const packs = [zinePack, { packId: 'fen', optionChoices: {} }];
+    expect(notInCampaignWords({ packId: 'zine', data: { part: 'marsh' } }, packs)).toBe('Not in this campaign');
+    expect(notInCampaignWords({ packId: 'zine', data: { part: 'herbs' } }, packs)).toBe('');
+    expect(notInCampaignWords({ packId: 'zine', data: { part: 'reed-1' } }, packs)).toBe('');
+    expect(notInCampaignWords({ packId: 'fen', data: { part: 'marsh' } }, packs)).toBe('');
   });
 });

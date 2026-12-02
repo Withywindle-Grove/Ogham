@@ -378,6 +378,19 @@
   margin-inline-start: var(--space-5);
 }
 
+/* A GM toolkit or adventure article (C05; 56-3): the whole row the Switch (ds-1c), its name and what it holds at the
+   left, the track at the right, on a phone too; the row's padding sits outside the Switch, so two rows keep 8 px. */
+.part-row > .switch {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+.part-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Pick lists side by side (sp-23; 56-1, 56-6): one column of buttons, every one the widest's width, at the rows' right
    on a tablet; on a phone under their words, at the left, still one width. Each row is a subgrid of the group's. */
 .supplement__picks {

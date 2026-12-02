@@ -33,6 +33,7 @@ import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
+import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
@@ -212,6 +213,7 @@ export function SetupRulesStep({
   encumbrance,
   onChoices,
   onAllow,
+  onAllowPart,
   picks = {},
   onPick,
   onReset,
@@ -234,6 +236,8 @@ export function SetupRulesStep({
   onChoices: (packId: string, choices: Choices) => void;
   /** A pick list's members allowed or not (C3, sp-11), applied to the pack's choices as they stand when it runs. */
   onAllow?: (packId: string, memberIds: readonly string[], allowed: boolean) => void;
+  /** A GM toolkit or adventure article allowed or not (C05, sp-12), applied to the pack's choices as they stand when it runs (sp-4 with it). */
+  onAllowPart?: (packId: string, part: SupplementPart, allowed: boolean) => void;
   /** The GM's picks for the `ruleKey` groups (which pack's rule counts), and choosing from a clash callout makes one. */
   picks?: RuleGroupPicks;
   onPick?: (ruleKey: string, packId: string) => void;
@@ -268,7 +272,7 @@ export function SetupRulesStep({
     if (result.ok) apply(changesWith(sources, { [full.packId]: result.choices }), 'next');
   };
   // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
-  const row = (source: RuleSource, rule: RuleSource['rules'][number], own: { source?: string; choices?: RuleChoice[] } = {}) => (
+  const row = (source: RuleSource, rule: RuleSource['rules'][number], own: { source?: string; choices?: RuleChoice[]; defaultChoice?: string } = {}) => (
     <RuleRow
       key={rule.id}
       name={rule.name}
@@ -276,7 +280,7 @@ export function SetupRulesStep({
       source={own.source ?? [source.shortName, rule.source, WHEN_WORDS[rule.changeLater]].filter(Boolean).join(', ')}
       choices={own.choices ?? rule.choices}
       current={choiceOf(rule, source.choices)}
-      defaultChoice={rule.defaultChoice}
+      defaultChoice={own.defaultChoice ?? rule.defaultChoice}
       decided={decidedAbove(clashes, source.packId, rule)}
       manual={rule.manual}
       onChoose={(choiceId) => choose(source, rule.id, choiceId)}
@@ -338,7 +342,7 @@ export function SetupRulesStep({
           // A pick list (C3; 56-2): each switch at once, one toast for the visit with Undo.
           const pickRow = (item: { group: Parameters<typeof pickMembers>[0] }) =>
             onAllow && source.supplement ? <PickListRow name={item.group.name} members={pickMembers(item.group, source.supplement, source.choices)} onChange={(ids, allowed) => onAllow(source.packId, ids, allowed)} /> : null;
-          return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} />;
+          return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} onAllowPart={onAllowPart && ((part, allowed) => onAllowPart(source.packId, part, allowed))} />;
         }
         return (
           <RuleSourceGroup

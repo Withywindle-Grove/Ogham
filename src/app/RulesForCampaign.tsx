@@ -42,7 +42,9 @@ import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
-import { withPicks } from '../modules/library/campaignAllowed.ts';
+import { partToastWords } from '../modules/library/partRows.ts';
+import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
@@ -67,6 +69,14 @@ const sourceGroup = (linkId: string) => `optional:${linkId}`;
 /** The Character fields group's id (N20). */
 const CHARACTER_FIELDS = 'fields';
 /** A phone keeps one group open at a time (lr-7); the phone breakpoint of docs/06 Layouts. */
+/** A change to a pack link's choices, applied to them as they stand when it runs (C3, C05). */
+type ChoicesUpdate = (choices: Choices) => Choices;
+/** The link's choices before and after a saved change of its allowed state. */
+interface AllowSaved {
+  before: Choices;
+  after: Choices;
+}
+
 const RETIRED_WORDS = 'This campaign is retired: nothing in it can change. Bring it back to change its rules.';
 
 export function RulesForCampaign({
@@ -234,29 +244,49 @@ export function RulesForCampaign({
     toast({ text, onUndo: () => void setOptions(plan.changes.map((c) => ({ linkId: c.linkId, choices: c.previous })), plan.mode?.previous) });
   }
 
-  // A pick list's members allowed or not (C3, sp-11): saved at once, one rules.setOptions each, in the order tapped, each
-  // on the link's choices as they stand after the one before (a quick second tap never undoes the first). No toast
-  // here: closing the pop-up shows one for the visit (`allowVisit`).
-  function allow(linkId: string, memberIds: readonly string[], allowed: boolean): Promise<boolean> {
+  // The campaign's allowed state changed (C3, C05): saved at once, one rules.setOptions each, in the order tapped, each on
+  // the link's choices as they stand after the one before (a quick second tap never undoes the first). The choices
+  // before and after, or null when it did not save (the error toast says why).
+  function allowWith(linkId: string, update: ChoicesUpdate): Promise<AllowSaved | null> {
     const run = allowing.current.then(async () => {
       const found = await loadCampaignSetting(db, user.id, campaign.id);
       const link = found?.packs.find((p) => p.id === linkId);
-      if (!link) return false;
-      return setOptions([{ linkId, choices: withPicks(link.optionChoices, memberIds, allowed) }], undefined);
+      if (!link) return null;
+      const after = update(link.optionChoices);
+      return (await setOptions([{ linkId, choices: after }], undefined)) ? { before: link.optionChoices, after } : null;
     });
-    const settled = run.catch(() => false);
+    const settled = run.catch(() => null);
     allowing.current = settled;
     return settled;
   }
 
+  // A pick list's members allowed or not (C3, sp-11). No toast here: closing the pop-up shows one for the visit.
+  const allow = (linkId: string, memberIds: readonly string[], allowed: boolean): Promise<boolean> =>
+    allowWith(linkId, (choices) => withPicks(choices, memberIds, allowed)).then((saved) => saved !== null);
+
   // A visit's Undo (56-2): each member back as it was when the pop-up opened, in one change.
   function allowBack(linkId: string, visit: { added: string[]; removed: string[] }) {
-    const run = allowing.current.then(async () => {
-      const found = await loadCampaignSetting(db, user.id, campaign.id);
-      const link = found?.packs.find((p) => p.id === linkId);
-      return link ? setOptions([{ linkId, choices: withPicks(withPicks(link.optionChoices, visit.added, false), visit.removed, true) }], undefined) : false;
+    void allowWith(linkId, (choices) => withPicks(withPicks(choices, visit.added, false), visit.removed, true));
+  }
+
+  // A GM toolkit or adventure article allowed or not (C05, sp-12; 56-3), an adventure's own rules on with it (sp-4): one
+  // change, then a toast with Undo, which puts back only the keys this change moved. Blocked on a retired campaign.
+  function allowPart(link: CampaignPack, part: SupplementPart, allowed: boolean) {
+    if (retired) return toast({ text: RETIRED_WORDS });
+    const entries = setting?.all.filter((e) => e.packId === link.packId) ?? [];
+    void allowWith(link.id, (choices) => withPartAllowed(choices, part, allowed, entries)).then((saved) => {
+      if (!saved) return;
+      const moved = Object.keys(saved.after).filter((key) => saved.after[key] !== saved.before[key]);
+      const back = (choices: Choices): Choices => {
+        const out = { ...choices };
+        for (const key of moved) {
+          if (saved.before[key] === undefined) delete out[key];
+          else out[key] = saved.before[key]!;
+        }
+        return out;
+      };
+      toast({ text: partToastWords(part.name, allowed), onUndo: () => void allowWith(link.id, back) });
     });
-    allowing.current = run.catch(() => false);
   }
 
   // The app's own rules in their topic groups, shared with campaign creation's App section (tf-7; appRules.tsx).
@@ -398,7 +428,7 @@ export function RulesForCampaign({
   }
 
   // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
-  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices'] } = {}) => (
+  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices']; defaultChoice?: string } = {}) => (
     <RuleRow
       key={option.id}
       name={option.name}
@@ -406,7 +436,7 @@ export function RulesForCampaign({
       source={own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', ')}
       choices={own.choices ?? option.choices}
       current={choiceOf(option, source.choices)}
-      defaultChoice={option.defaultChoice}
+      defaultChoice={own.defaultChoice ?? option.defaultChoice}
       decided={decidedAbove(clashes, source.packId, option)}
       manual={option.manual}
       blocked={whyBlocked(option)}
@@ -456,6 +486,7 @@ export function RulesForCampaign({
             layout={layout}
             top={presets}
             ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
+            onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
             pickRow={(item) => (
               <PickListRow
                 name={item.group.name}

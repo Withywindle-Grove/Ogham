@@ -18,7 +18,8 @@
 //     (`topic`) says its timing under its line (`when`).
 //   SupplementGroup: a supplement's group (C2; mockup december/56): its name, what it holds, "Written for", then the
 //     Optional rules kind with its topics, one indent at most (supplementList.ts gives the shape and the words); pick
-//     lists side by side share one width of button (sp-23).
+//     lists side by side share one width of button (sp-23). Then the GM toolkit and Adventures kinds: a whole-row
+//     Switch per article, the rest folded ("28 more, none allowed"), an allowed adventure's own rules under it (C05).
 //   PickListRow and PickListSheet: a pick list's row, "0 of 16 allowed ▾", and the choices' pop-up in its pick-many
 //     variant: Allow all, Allow none, a Switch per member; each switch saves at once, closing hands back the visit (C3).
 //   RuleKeyCard: two packs with the same `ruleKey` (tf-1): every pack's choices in one list, under each pack's name;
@@ -32,7 +33,9 @@
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch } from './parts.tsx';
 import { useToast } from './ToastHost.tsx';
@@ -413,7 +416,8 @@ export function GroupToggle({
  * as folds (a topic holding a choice opens first), two or fewer as plain headings; the timing once on the topic's line;
  * every row one indent in, never more. `ruleRow` draws a rule (a pick-one among them, as `RuleRow`); `pickRow` a pick
  * list (#327), nothing without it. Then the GM toolkit and Adventures kinds, each a fold with its count, open on set-up
- * too; a kind the pack has nothing of draws no fold; their rows are `partRows`' (#326), nothing under them without it.
+ * too; a kind the pack has nothing of draws no fold. In each, a row per article (`PartRows`, #326), switched through
+ * `onAllowPart`; an allowed adventure's own rules under it, drawn by `ruleRow`.
  */
 export function SupplementGroup({
   title,
@@ -421,7 +425,7 @@ export function SupplementGroup({
   startOpen = false,
   ruleRow,
   pickRow,
-  partRows,
+  onAllowPart,
   top,
 }: {
   title: string;
@@ -429,8 +433,8 @@ export function SupplementGroup({
   startOpen?: boolean;
   ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
   pickRow?: (item: Extract<SupplementItem, { kind: 'pick' }>) => ReactNode;
-  /** A GM toolkit or Adventures kind's rows (#326), given its parts. */
-  partRows?: (kind: 'toolkit' | 'adventure', parts: NonNullable<SupplementLayout['toolkit']>) => ReactNode;
+  /** A GM toolkit or adventure article allowed or not (sp-12): the caller saves it (sp-4 for an adventure's own rules). */
+  onAllowPart?: (part: SupplementPart, allowed: boolean) => void;
   /** Under the head: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
 }) {
@@ -518,11 +522,71 @@ export function SupplementGroup({
         return (
           <div key={kind} className="supplement__kind">
             <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} />
-            {open && partRows?.(kind, parts)}
+            {open && <PartRows rows={parts.rows} onAllow={onAllowPart} ruleRow={ruleRow} />}
           </div>
         );
       })}
     </section>
+  );
+}
+
+/**
+ * A GM toolkit or Adventures kind's rows (C05, sp-12; mockup december/56, frame 56-3, approved 2026-11-30): one row per
+ * article, the whole row a Switch (ds-1c) with its name and what it holds ("Reed Zine 2. 8 creatures, 1 table"), no ⓘ.
+ * The allowed ones always show, with the first two; the rest fold under "28 more, none allowed" (C9, `partFold`), held as
+ * they were while that fold stays open. An allowed adventure's own rules sit under its row, one step further in, each
+ * "From <adventure>" (sp-13, 56-3); switched off, they hide with it.
+ */
+function PartRows({
+  rows,
+  onAllow,
+  ruleRow,
+}: {
+  rows: readonly PartRow[];
+  onAllow?: (part: SupplementPart, allowed: boolean) => void;
+  ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
+}) {
+  // The folded ids as the fold opened (null while it is folded).
+  const [held, setHeld] = useState<string[] | null>(null);
+  const fold = partFold(rows, held);
+  const row = (r: PartRow) => (
+    <Fragment key={r.part.id}>
+      <div className="rule-row part-row">
+        <Switch
+          label={
+            <span className="part-row__text">
+              <span className="rule-row__name">
+                {r.part.name}
+                {/* Read out as one sentence: "Marsh creatures. Reed Zine 2. 8 creatures, 1 table". */}
+                {r.meta && <span className="visually-hidden">. </span>}
+              </span>
+              {r.meta && <span className="rule-row__source">{r.meta}</span>}
+            </span>
+          }
+          on={r.allowed}
+          onChange={(allowed) => onAllow?.(r.part, allowed)}
+        />
+      </div>
+      {r.allowed && r.rules.length > 0 && (
+        <div className="supplement__rows supplement__own" role="group" aria-label={`${r.part.name}: its own rules`}>
+          {r.rules.map((item) => (
+            <Fragment key={`rule:${item.rule.id}`}>{ruleRow(item)}</Fragment>
+          ))}
+        </div>
+      )}
+    </Fragment>
+  );
+  const folded = fold.folded.length > 0;
+  return (
+    <div className="supplement__rows">
+      {fold.shown.map(row)}
+      {folded && (
+        <div className="supplement__topic">
+          <GroupToggle topic name={fold.name} count={fold.count} open={held !== null} onToggle={() => setHeld(held ? null : fold.folded.map((r) => r.part.id))} />
+          {held && fold.folded.map(row)}
+        </div>
+      )}
+    </div>
   );
 }
 
