@@ -53,8 +53,8 @@ describe('the "Shared, turn N." words', () => {
 });
 
 describe("a Location's Knowledge with its Area's (sf-13, sf-21; KN1)", () => {
-  const AREA = { entryId: 'drowned-harbour', name: 'The Drowned Harbour', data: { type: 'site', parentId: 'saltwick', facts: [{ lead: 'Tides', text: 'Two a day.' }], gm: { sections: [{ heading: 'How the harbour silted', text: 'In a single winter.' }, { heading: 'The wreck’s cargo', text: 'Salt and a chest.' }] } } };
-  const WRECK = { entryId: 'the-wreck', name: '2. The Wreck', data: { type: 'area', parentId: 'drowned-harbour', gm: { sections: [{ heading: 'Who strips her', text: 'Three ferrymen.' }] } } };
+  const AREA = { entryId: 'drowned-harbour', name: 'The Drowned Harbour', data: { type: 'area', parentId: 'saltwick', facts: [{ lead: 'Tides', text: 'Two a day.' }], gm: { sections: [{ heading: 'How the harbour silted', text: 'In a single winter.' }, { heading: 'The wreck’s cargo', text: 'Salt and a chest.' }] } } };
+  const WRECK = { entryId: 'the-wreck', name: '2. The Wreck', data: { type: 'location', parentId: 'drowned-harbour', gm: { sections: [{ heading: 'Who strips her', text: 'Three ferrymen.' }] } } };
   const REGION = { entryId: 'saltwick', name: 'Saltwick Island', data: { type: 'region', gm: { sections: [{ heading: 'The island', text: 'Not here.' }] } } };
   const own = readPlaceFacts(WRECK.data);
 
@@ -74,9 +74,9 @@ describe("a Location's Knowledge with its Area's (sf-13, sf-21; KN1)", () => {
   // Purpose: a Location with nothing of its own still has its Area's part (the sheet says "Nothing written for this
   // place alone."); one whose Area has nothing keeps an Area part with no knowledge (the sheet's "neither" line).
   it("keeps the Area's part when the place has nothing, and when the Area has nothing", () => {
-    const bare = knowledgeParts(readPlaceFacts({}), [{ ...WRECK, data: { type: 'area', parentId: 'drowned-harbour' } }, AREA]);
+    const bare = knowledgeParts(readPlaceFacts({}), [{ ...WRECK, data: { type: 'location', parentId: 'drowned-harbour' } }, AREA]);
     expect(knowledgeSections(bare).map((s) => s.from)).toEqual(['area', 'area']);
-    const quiet = knowledgeParts(own, [WRECK, { ...AREA, data: { type: 'site' } }]);
+    const quiet = knowledgeParts(own, [WRECK, { ...AREA, data: { type: 'area' } }]);
     expect(quiet.area?.facts.sections).toEqual([]);
     expect(knowledgeSections(quiet).map((s) => s.from)).toEqual(['own']);
   });

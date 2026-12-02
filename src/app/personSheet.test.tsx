@@ -143,7 +143,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     id: 'customs-shed',
     name: 'The Customs Shed',
     key: '4',
-    type: 'site',
+    type: 'area',
     playerView: {
       text: 'A low shed of tarred planks, a brazier, a ledger chained to the desk.',
       people: [{ npcId: 'mother-sedge', description: SEDGE_WORDS }, { npcId: 'old-harl', description: 'A ferryman asleep on a coil of rope.' }],
@@ -153,7 +153,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     id: 'watch-house',
     name: 'The Watch House',
     key: '6',
-    type: 'site',
+    type: 'area',
     playerView: { text: 'A stone room with a cold hearth and a bench.', people: [{ npcId: 'mother-sedge', description: SEDGE_WORDS }] },
   };
   /** The expedition's step for the "turn N" words: a turn of ten minutes, the expedition started at the clock's 0. */
@@ -169,7 +169,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     world.addMember(campaign, samId, 'player', wren);
     world.signInAs(gmId);
     forgetPackPlaces();
-    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
     entry('location', SHED.id, SHED.name, SHED);
     entry('location', WATCH.id, WATCH.name, WATCH);

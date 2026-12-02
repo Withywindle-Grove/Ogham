@@ -86,7 +86,7 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
   let campaign: string;
   const registry = createAppRegistry();
   const harbour = { id: 'p-harbour', name: 'The Drowned Harbour', version: 1, pack: { packId: 'pack-marsh', entryId: 'harbour', type: 'region', parentId: '', key: '' } };
-  const jetty = { id: 'p-jetty', name: '1 The jetty', version: 1, pack: { packId: 'pack-marsh', entryId: 'jetty', type: 'site', parentId: 'harbour', key: '1' } };
+  const jetty = { id: 'p-jetty', name: '1 The jetty', version: 1, pack: { packId: 'pack-marsh', entryId: 'jetty', type: 'area', parentId: 'harbour', key: '1' } };
 
   beforeEach(() => {
     world = createFakeDb();
@@ -120,7 +120,7 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
   // Purpose (B14, p2p-27): a picture that came with the pack is offered at the place to the GM of a campaign that uses
   // the pack (whoever owns the pack), and fetched from where the pack keeps it; a player is offered and fetches nothing.
   it("the picture that came with the pack is offered to the campaign's GM, and never to a player", async () => {
-    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '' });
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     const kept = new Blob(['the chart, bundled'], { type: 'image/png' });
     world.files.set('pack-files/pack-marsh/harbour-chart', kept);
     expect(await loadPlaceMap(world.db, campaign, harbour)).toEqual({ kind: 'wanted', map: { ...chart, locationIds: ['harbour', 'jetty'] }, packed: 'pack-marsh/harbour-chart' });

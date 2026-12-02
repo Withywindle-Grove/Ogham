@@ -12,6 +12,7 @@ export interface PackPlace {
   packKind: string;
   entryId: string;
   name: string;
+  /** The place's type in the new words (`placeTypeOf`, read by its pack's version when loaded); '' for an unknown one. */
   type: string;
   parentId: string | null;
   /** The map label; a hex's map number (07 `key`). */
@@ -24,12 +25,13 @@ export interface PackPlace {
   terrain: string | null;
 }
 
-/** The words for a type (07: region, site, area, floor, room, building); a hex is "Hex" (the mockup). */
+/**
+ * The words for a type (`PLACE_TYPES`, the new words every loader gives: `placeTypeOf`); a hex is "Hex" (the mockup).
+ * The screen's words are p2p-1's (2026-11-18): Region, Area, Location; lb-18 brought the pack's words to them.
+ */
 export function typeWord(place: Pick<PackPlace, 'type' | 'hex'>): string {
   if (place.hex) return 'Hex';
-  // p2p-1 (2026-11-18): on screen the pack's `site` is an Area and its `area` a Location; a Region stays a Region. The
-  // pack's `type` values don't change.
-  const words: Record<string, string> = { region: 'Region', site: 'Area', area: 'Location', floor: 'Floor', room: 'Room', building: 'Building' };
+  const words: Record<string, string> = { region: 'Region', area: 'Area', location: 'Location', floor: 'Floor', room: 'Room', building: 'Building' };
   return words[place.type] ?? 'Place';
 }
 
@@ -65,13 +67,18 @@ export function keyedName(key: string | null | undefined, name: string): string 
   return `${key}. ${rest}`;
 }
 
-/** A Location (p2p-1): the pack's `area` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */
+/** A Location (p2p-1): a `location` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */
 export function isLocation(place: Pick<PackPlace, 'type' | 'hex'>): boolean {
-  return place.type === 'area' && !place.hex;
+  return place.type === 'location' && !place.hex;
+}
+
+/** An Area (p2p-1): an `area` (lb-18; a version 1 to 3 pack's `site`, read by `placeTypeOf`). */
+export function isArea(place: Pick<PackPlace, 'type'>): boolean {
+  return place.type === 'area';
 }
 
 /**
- * The places that are never a row to pick (p2p-2; the plan's ⚑ 6, ruled 2026-11-18): an Area (the pack's `site`) or a
+ * The places that are never a row to pick (p2p-2; the plan's ⚑ 6, ruled 2026-11-18): an Area or a
  * Region with a Location under it, however deep. There the party stands only at a Location, so Move on always works.
  * Everything else stays as it was until the dungeon and wilderness sittings: a place with no Locations of its own (a
  * wilderness Region and its hexes, a dungeon's floors and rooms, an Area that holds none) is still a place to pick.
@@ -87,7 +94,7 @@ export function holdersOfLocations(places: readonly PackPlace[]): ReadonlySet<Pa
     let at = place.parentId ? byId.get(idOf(place.packId, place.parentId)) : undefined;
     while (at && !climbed.has(at)) {
       climbed.add(at);
-      if (at.type === 'site' || at.type === 'region') holders.add(at);
+      if (isArea(at) || at.type === 'region') holders.add(at);
       at = at.parentId ? byId.get(idOf(at.packId, at.parentId)) : undefined;
     }
   }

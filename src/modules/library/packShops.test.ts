@@ -19,9 +19,9 @@ const STALL = {
 };
 const pack = (shops: unknown[]) => ({
   format: 'tabletop-pack',
-  formatVersion: 3,
+  formatVersion: 4,
   meta: { name: 'Brackwater shops', version: '0.1', kind: 'adventure' },
-  locations: [{ id: 'bh-quay', name: 'The quay', type: 'area' }],
+  locations: [{ id: 'bh-quay', name: 'The quay', type: 'location' }],
   shops,
 });
 
