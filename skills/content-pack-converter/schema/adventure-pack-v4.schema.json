@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "tabletop-pack, format version 3 (adventure kinds)",
- "description": "Written from docs/07-content-packs.md, Adventure packs (format version 3), ruled 2026-10-24. Used by the converter until M8b's importer exists. Where this file and 07 differ, 07 wins. The v3 kinds list their fields so unknown ones show as off-spec; v1/v2 kinds are only checked for an id here (npm run pack:check checks them).",
+ "title": "tabletop-pack, format version 4 (adventure kinds)",
+ "description": "Written from docs/07-content-packs.md, Adventure packs (format version 3), ruled 2026-10-24, and Versions (version 4: a place's type in the screen's words, lb-18). Used by the converter until M8b's importer exists. Where this file and 07 differ, 07 wins. The adventure kinds list their fields so unknown ones show as off-spec; v1/v2 kinds are only checked for an id here (npm run pack:check checks them).",
  "type": "object",
  "required": [
   "format",
@@ -17,7 +17,8 @@
    "enum": [
     1,
     2,
-    3
+    3,
+    4
    ]
   },
   "meta": {
@@ -388,8 +389,8 @@
     "type": {
      "enum": [
       "region",
-      "site",
       "area",
+      "location",
       "floor",
       "room",
       "building",

@@ -405,7 +405,7 @@ describe('a place from a pack, as the town page reads it (2c)', () => {
     const gm = fake.addPerson('priya@lantern.example', 'Priya');
     const campaign = fake.addCampaign('The Reed Marches', gm);
     fake.signInAs(gm);
-    fake.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'Reed port', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-11T12:00:00Z', extra_meta: {} });
+    fake.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'Reed port', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-11T12:00:00Z', extra_meta: {} });
     fake.tables.campaign_packs.push({ campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'Reed port', priority: 1 });
     const entry = (kind: string, id: string, name: string, more: Record<string, unknown>) =>
       fake.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...more } });
@@ -416,7 +416,7 @@ describe('a place from a pack, as the town page reads it (2c)', () => {
   };
   const packRow = (traps = ''): GroupPlace => {
     const base = row([], traps);
-    return { ...base, place: { ...base.place!, name: 'Reedmouth', pack: { packId: 'pack-reed', entryId: 'reedmouth', type: 'site', parentId: '', key: '' }, settlement: { size: 'town', population: null } } };
+    return { ...base, place: { ...base.place!, name: 'Reedmouth', pack: { packId: 'pack-reed', entryId: 'reedmouth', type: 'area', parentId: '', key: '' }, settlement: { size: 'town', population: null } } };
   };
   const town = {
     identity: 'A river town of reed-cutters, held by the [[npc:wardens|Heron Wardens]].',
@@ -514,11 +514,11 @@ describe('the Location’s card, redrawn (B3)', () => {
     const gm = fake.addPerson('priya@lantern.example', 'Priya');
     const campaign = fake.addCampaign('The Reed Marches', gm);
     fake.signInAs(gm);
-    fake.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'Reed port', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-11T12:00:00Z', extra_meta: {} });
+    fake.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'Reed port', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-11T12:00:00Z', extra_meta: {} });
     fake.tables.campaign_packs.push({ campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'Reed port', priority: 1 });
     fake.tables.library_entries.push({ id: 'entry-reedmouth', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'reedmouth', name: 'Reedmouth', data: { id: 'reedmouth', name: 'Reedmouth', identity: 'A river town of reed-cutters.' } });
     const base = row([piece('a', 'Tarred roofs on stilts.')]);
-    card({ ...base, place: { ...base.place!, name: 'Reedmouth', playersName: 'The river town', pack: { packId: 'pack-reed', entryId: 'reedmouth', type: 'site', parentId: '', key: '' } } }, fake.db);
+    card({ ...base, place: { ...base.place!, name: 'Reedmouth', playersName: 'The river town', pack: { packId: 'pack-reed', entryId: 'reedmouth', type: 'area', parentId: '', key: '' } } }, fake.db);
     expect(await screen.findByText('A river town of reed-cutters.')).toBeTruthy();
     expect(screen.queryByText(/Players see/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rename for players' })).toBeNull();
@@ -551,7 +551,7 @@ describe('the Location’s card, redrawn (B3)', () => {
 
   it('the place page’s Notes is absent with nothing written and no source line', () => {
     const base = row([]);
-    const fromPack = { ...base.place!, pack: { packId: 'pack-reed', entryId: 'jetty', type: 'area', parentId: '', key: '' } };
+    const fromPack = { ...base.place!, pack: { packId: 'pack-reed', entryId: 'jetty', type: 'location', parentId: '', key: '' } };
     const { container } = render(<NotesFold page place={fromPack} source={null} onSave={() => undefined} />);
     expect(container.textContent).toBe('');
     cleanup();

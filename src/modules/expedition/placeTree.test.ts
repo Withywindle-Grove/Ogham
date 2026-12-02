@@ -5,7 +5,8 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
   packId: 'pack-fen',
@@ -24,14 +25,14 @@ const fen = (entryId: string, name: string, type: string, parentId: string | nul
 
 const PLACES: PackPlace[] = [
   fen('region', 'The Long Fen', 'region', null),
-  fen('hex-0413', 'Saltreach and the Eel Weirs', 'area', 'region', { key: '0413', hex: '0413' }),
-  fen('hex-0412', 'Heron Isle', 'area', 'region', { key: '0412', hex: '0412' }),
-  fen('heron-site', 'Heron Isle', 'site', 'hex-0412'),
-  fen('chapel', 'The Sunken Chapel', 'site', 'hex-0412'),
-  fen('reed-road', 'Along the Reed Road', 'site', 'hex-0412'),
-  fen('saltreach', 'Saltreach', 'site', 'hex-0413', { settlement: true }),
+  fen('hex-0413', 'Saltreach and the Eel Weirs', 'location', 'region', { key: '0413', hex: '0413' }),
+  fen('hex-0412', 'Heron Isle', 'location', 'region', { key: '0412', hex: '0412' }),
+  fen('heron-site', 'Heron Isle', 'area', 'hex-0412'),
+  fen('chapel', 'The Sunken Chapel', 'area', 'hex-0412'),
+  fen('reed-road', 'Along the Reed Road', 'area', 'hex-0412'),
+  fen('saltreach', 'Saltreach', 'area', 'hex-0413', { settlement: true }),
   fen('fish-salt', 'Fish Market', 'building', 'saltreach'),
-  fen('ford', "Marlow's Ford", 'site', 'hex-0413'),
+  fen('ford', "Marlow's Ford", 'area', 'hex-0413'),
   fen('fish-ford', 'Fish Market', 'building', 'ford'),
   fen('fish-ford-2', 'Fish Market', 'building', 'ford', { key: '7' }),
   { ...fen('stair', "The Fishers' Stair", 'room', null), packId: 'pack-abbey', packName: 'The Drowned Abbey', packKind: 'adventure' },
@@ -60,13 +61,13 @@ describe('the words for a place (⚑ 10)', () => {
     expect(keyedName('', 'The Anchorage')).toBe('The Anchorage');
   });
 
-  // Purpose (p2p-1, 2026-11-18): on screen the pack's `site` reads "Area" and its `area` reads "Location", a Region stays
+  // Purpose (p2p-1, 2026-11-18; lb-18): on screen an `area` reads "Area" and a `location` reads "Location", a Region stays
   // a Region, and the words a place picker shows carry the new word.
-  it('reads a site as an Area and an area as a Location', () => {
-    expect(typeWord({ type: 'site', hex: null })).toBe('Area');
-    expect(typeWord({ type: 'area', hex: null })).toBe('Location');
+  it('reads an area as an Area and a location as a Location', () => {
+    expect(typeWord({ type: 'area', hex: null })).toBe('Area');
+    expect(typeWord({ type: 'location', hex: null })).toBe('Location');
     expect(typeWord({ type: 'region', hex: null })).toBe('Region');
-    expect(wordsFor(PLACES, { ...PLACES[0]!, type: 'site', name: 'The Drowned Harbour' })).toBe('The Drowned Harbour (Area)');
+    expect(wordsFor(PLACES, { ...PLACES[0]!, type: 'area', name: 'The Drowned Harbour' })).toBe('The Drowned Harbour (Area)');
   });
 
   it('two places of one name but different types are told apart by the type alone', () => {
@@ -93,9 +94,9 @@ describe('the tree', () => {
   // then the rest by number as numbers; 0 is a number; a number with a letter sorts after its number; a shared number
   // keeps the pack's order.
   describe('the Locations\' order (Q1)', () => {
-    const loc = (entryId: string, key: string | null, parentId = 'harbour') => fen(entryId, `The ${entryId}`, 'area', parentId, { key });
+    const loc = (entryId: string, key: string | null, parentId = 'harbour') => fen(entryId, `The ${entryId}`, 'location', parentId, { key });
     const HARBOUR: PackPlace[] = [
-      fen('harbour', 'The Drowned Harbour', 'site', null),
+      fen('harbour', 'The Drowned Harbour', 'area', null),
       loc('shed', '10'),
       loc('wreck', '2'),
       loc('anchorage', null),
@@ -107,7 +108,7 @@ describe('the tree', () => {
       loc('pier', '5'),
       loc('twin', '2'),
       fen('cellar', 'The Cellar', 'room', 'harbour'),
-      fen('hex-0102', 'Reedwater', 'area', 'harbour', { key: '0102', hex: '0102' }),
+      fen('hex-0102', 'Reedwater', 'location', 'harbour', { key: '0102', hex: '0102' }),
       loc('far', '999'),
     ];
 
@@ -140,7 +141,7 @@ describe('the tree', () => {
 
     // Purpose: rooms keep the pack's order even with numbers (until their own sitting); search keeps best match first.
     it('leaves rooms and search as they were', () => {
-      const rooms = [fen('vault', 'Vault', 'site', null), fen('r3', 'R three', 'room', 'vault', { key: '3' }), fen('r1', 'R one', 'room', 'vault', { key: '1' })];
+      const rooms = [fen('vault', 'Vault', 'area', null), fen('r3', 'R three', 'room', 'vault', { key: '3' }), fen('r1', 'R one', 'room', 'vault', { key: '1' })];
       expect(childrenOf(rooms, rooms[0]!).map((p) => p.entryId)).toEqual(['r3', 'r1']);
       expect(searchPlaces(HARBOUR, 'the').map((p) => p.entryId).slice(0, 3)).toEqual(['harbour', 'shed', 'wreck']);
     });
@@ -176,7 +177,7 @@ describe('search', () => {
   });
 
   it('900 places search in well under a second', () => {
-    const many: PackPlace[] = Array.from({ length: 900 }, (_, i) => fen(`hex-${i}`, `Place ${i} of the fen`, 'area', 'region', { key: String(1000 + i), hex: String(1000 + i) }));
+    const many: PackPlace[] = Array.from({ length: 900 }, (_, i) => fen(`hex-${i}`, `Place ${i} of the fen`, 'location', 'region', { key: String(1000 + i), hex: String(1000 + i) }));
     const started = performance.now();
     for (let i = 0; i < 50; i += 1) searchPlaces(many, 'of the fen');
     expect(performance.now() - started).toBeLessThan(1000);
@@ -189,13 +190,13 @@ describe('search', () => {
 const reed = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({ ...fen(entryId, name, type, parentId, extra), packId: 'pack-reed', packName: 'The Reed Marches', packKind: 'adventure' });
 const HARBOUR: PackPlace[] = [
   reed('island', 'Saltwick Island', 'region', null),
-  reed('harbour', 'The Drowned Harbour', 'site', 'island'),
-  reed('anchorage', 'The Anchorage', 'area', 'harbour'),
-  reed('jetty', 'The Jetty', 'area', 'harbour', { key: '1' }),
-  reed('wreck', 'The Wreck', 'area', 'harbour', { key: '2' }),
+  reed('harbour', 'The Drowned Harbour', 'area', 'island'),
+  reed('anchorage', 'The Anchorage', 'location', 'harbour'),
+  reed('jetty', 'The Jetty', 'location', 'harbour', { key: '1' }),
+  reed('wreck', 'The Wreck', 'location', 'harbour', { key: '2' }),
   reed('hold', 'The Hold', 'room', 'wreck'),
-  reed('village', 'Saltwick Village', 'site', 'island', { settlement: true }),
-  reed('cellars', 'The Lantern Cellars', 'site', 'island'),
+  reed('village', 'Saltwick Village', 'area', 'island', { settlement: true }),
+  reed('cellars', 'The Lantern Cellars', 'area', 'island'),
   reed('cellar-floor', 'The Upper Cellar', 'floor', 'cellars'),
   reed('cellar-room', 'The Wine Vault', 'room', 'cellar-floor'),
 ];
@@ -204,9 +205,12 @@ const idsOf = (list: Iterable<PackPlace>) => [...list].map((p) => p.entryId);
 describe('placing the party offers Locations only (p2p-2)', () => {
   // Purpose: a Location is the pack's `area`; a hex, though the pack types it `area` too, is a Hex and not a Location.
   it('a Location is the pack’s area that is not a hex', () => {
-    expect(isLocation({ type: 'area', hex: null })).toBe(true);
-    expect(isLocation({ type: 'area', hex: '0412' })).toBe(false);
-    expect(isLocation({ type: 'site', hex: null })).toBe(false);
+    expect(isLocation({ type: 'location', hex: null })).toBe(true);
+    expect(isLocation({ type: 'location', hex: '0412' })).toBe(false);
+    expect(isLocation({ type: 'area', hex: null })).toBe(false);
+    // An Area is an `area` (lb-18): `isArea` beside `isLocation`, so no caller compares the word by hand.
+    expect(isArea({ type: 'area' })).toBe(true);
+    expect(isArea({ type: 'location' })).toBe(false);
     expect(isLocation({ type: 'region', hex: null })).toBe(false);
   });
 
@@ -250,17 +254,65 @@ describe('placing the party offers Locations only (p2p-2)', () => {
 
   // Purpose: a pack whose places name each other as parents in a circle never hangs the app.
   it('a loop of parents in a pack ends', () => {
-    const loop = [reed('a', 'Ring Quay', 'site', 'b'), reed('b', 'Ring Isle', 'region', 'a'), reed('c', 'The Ring Stair', 'area', 'a')];
+    const loop = [reed('a', 'Ring Quay', 'area', 'b'), reed('b', 'Ring Isle', 'region', 'a'), reed('c', 'The Ring Stair', 'location', 'a')];
     expect(idsOf(holdersOfLocations(loop)).sort()).toEqual(['a', 'b']);
   });
 
   // Purpose: 900 places, the size of a large region pack, are sorted into pick and not-pick fast enough to do on each
   // opening of the picker on a phone.
   it('900 places are sorted in well under a second', () => {
-    const many: PackPlace[] = Array.from({ length: 900 }, (_, i) => reed(`loc-${i}`, `Location ${i}`, i % 10 === 0 ? 'site' : 'area', i % 10 === 0 ? 'island' : `loc-${i - (i % 10)}`));
+    const many: PackPlace[] = Array.from({ length: 900 }, (_, i) => reed(`loc-${i}`, `Location ${i}`, i % 10 === 0 ? 'area' : 'location', i % 10 === 0 ? 'island' : `loc-${i - (i % 10)}`));
     const started = performance.now();
     for (let i = 0; i < 50; i += 1) holdersOfLocations([HARBOUR[0]!, ...many]);
     expect(performance.now() - started).toBeLessThan(1000);
     expect(holdersOfLocations([HARBOUR[0]!, ...many]).size).toBe(91);
+  });
+});
+
+// Purpose: a place's type in a pack is read by the pack's format version (lb-18, E-D2), so an older pack's `site` and
+// `area` come out as the screen's Area and Location, a version 4 pack's words are taken as written, and a word that is
+// not a type in its version comes out empty, as an unknown word does today.
+describe('a place type read by its pack version (lb-18)', () => {
+  it('reads an older pack’s site as an area and its area as a location', () => {
+    for (const version of [1, 2, 3]) {
+      expect(placeTypeOf('site', version)).toBe('area');
+      expect(placeTypeOf('area', version)).toBe('location');
+    }
+  });
+
+  it('takes a version 4 pack’s area and location as written, and refuses its site', () => {
+    expect(placeTypeOf('area', 4)).toBe('area');
+    expect(placeTypeOf('location', 4)).toBe('location');
+    expect(placeTypeOf('site', 4)).toBe('');
+  });
+
+  it('reads region, floor, room and building alike in every version', () => {
+    for (const version of [1, 2, 3, 4]) {
+      for (const type of ['region', 'floor', 'room', 'building']) expect(placeTypeOf(type, version)).toBe(type);
+    }
+  });
+
+  it('gives empty for a word that is no type: location in an older pack, an unknown word, a missing one', () => {
+    expect(placeTypeOf('location', 3)).toBe('');
+    expect(placeTypeOf('cavern', 4)).toBe('');
+    expect(placeTypeOf('cavern', 2)).toBe('');
+    expect(placeTypeOf(undefined, 4)).toBe('');
+    expect(placeTypeOf(7, 3)).toBe('');
+  });
+
+  it('lists the six new words once, and every word it gives is one of them', () => {
+    expect([...PLACE_TYPES]).toEqual(['region', 'area', 'location', 'floor', 'room', 'building']);
+    for (const version of [1, 2, 3, 4]) {
+      for (const type of ['region', 'site', 'area', 'location', 'floor', 'room', 'building']) {
+        const read = placeTypeOf(type, version);
+        if (read !== '') expect(PLACE_TYPES).toContain(read);
+      }
+    }
+  });
+
+  // Purpose: the one table of cases the database's private.place_type and the fake database's ways-on twin are held to
+  // (E-D8) is the rule this function gives, word for word and version for version.
+  it.each(PLACE_TYPE_CASES)('reads $word in version $formatVersion as "$type", as the shared table says', ({ word, formatVersion, type }) => {
+    expect(placeTypeOf(word, formatVersion)).toBe(type);
   });
 });

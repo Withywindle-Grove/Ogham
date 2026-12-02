@@ -22,7 +22,7 @@ import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
-import type { PackPlace } from './placeTree.ts';
+import { placeTypeOf, type PackPlace } from './placeTree.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { plainLinks } from '../library/linkMarks.ts';
@@ -166,6 +166,8 @@ export interface PicturePiece {
 export const shownCount = (pieces: readonly Piece[]): number => pieces.filter((p) => p.shown).length;
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
+/** A pack's raw place `type`, its blanks trimmed as the database's readers trim it (`btrim` before `private.place_type`). */
+const rawType = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
 /** A piece's lead-in (2c, pf-3) only when it has one: a piece without one reads exactly as before. */
 const leadOf = (value: unknown): { lead?: string } => (typeof value === 'string' && value ? { lead: value } : {});
 const num = (value: unknown, fallback = 1) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -208,6 +210,8 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   if (links.error) return null;
   const packs = (links.data ?? []).map((l) => ({ id: String(l.pack_id), name: String(l.pack_name), kind: String((l.packs as { kind?: unknown } | null)?.kind ?? 'setting') }));
   if (packs.length === 0) return [];
+  const versions = await loadFormatVersions(db, packs.map((p) => p.id));
+  if (!versions) return null;
   const out: PackPlace[] = [];
   const PAGE = 1000;
   for (let from = 0; ; from += PAGE) {
@@ -229,7 +233,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
         packKind: pack.kind,
         entryId: String(r.pack_entry_id),
         name: text(r.name),
-        type: text(r.type),
+        type: placeTypeOf(rawType(r.type), versions.get(pack.id) ?? 1),
         parentId: text(r.parent) || null,
         key: text(r.key) || null,
         hex: text(r.hex) || null,
@@ -246,11 +250,37 @@ const packPlacesCache = new Map<string, PackPlace[]>();
 /** Forget the cached list (the campaign's packs changed, or a test). */
 export const forgetPackPlaces = (campaignId?: string) => (campaignId ? packPlacesCache.delete(campaignId) : packPlacesCache.clear());
 
-/** One location entry whole (its GM side included), for the pick: null when it isn't there. */
+/**
+ * Each pack's format version, by pack id (lb-18, E-D2): the version its places' types are read by. A pack the reader
+ * can read its entries of, it can read the row of (one read rule, m3). A pack not found reads as version 1, as the
+ * pack file reader reads a file that names none. Null when the packs can't be read.
+ */
+export async function loadFormatVersions(db: Db, packIds: readonly string[]): Promise<Map<string, number> | null> {
+  const ids = [...new Set(packIds)];
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('packs').select('id, format_version').in('id', ids);
+  if (error) return null;
+  return new Map((data ?? []).map((row) => [String(row.id), typeof row.format_version === 'number' ? row.format_version : 1]));
+}
+
+/**
+ * A location entry's data with its `type` in the new words, read by its pack's format version (E-D2): every loader of a
+ * place entry passes it through here, so the rest of the app compares the new words only (E-D3). Its blanks are trimmed
+ * first, as the database trims them, so a padded word reads the same on both sides.
+ */
+export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
+
+/**
+ * One location entry whole (its GM side included), for the pick, its `type` in the new words (`withPlaceType`): null
+ * when it isn't there or can't be read.
+ */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
-  const { data, error } = await db.from('library_entries').select('pack_id, pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', entryId).maybeSingle();
-  if (error || !data) return null;
-  return { packId: String(data.pack_id), packEntryId: String(data.pack_entry_id), name: text(data.name), data: (data.data ?? {}) as Record<string, unknown> };
+  const [{ data, error }, versions] = await Promise.all([
+    db.from('library_entries').select('pack_id, pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', entryId).maybeSingle(),
+    loadFormatVersions(db, [packId]),
+  ]);
+  if (error || !data || !versions) return null;
+  return { packId: String(data.pack_id), packEntryId: String(data.pack_entry_id), name: text(data.name), data: withPlaceType((data.data ?? {}) as Record<string, unknown>, versions.get(packId) ?? 1) };
 }
 
 /**

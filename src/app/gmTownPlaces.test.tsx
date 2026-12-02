@@ -33,7 +33,7 @@ let gmId: string;
 let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
-const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'site', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
+const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'area', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
 const OWN = [
   { id: 'tanner', key: '5', name: 'Hob Tanner’s (bladesmith)', identity: 'A forge that never seems to go out.' },
   { id: 'market', key: '3', name: 'The Reed Market', identity: 'Open stalls under a thatched roof.' },
@@ -52,15 +52,15 @@ const SETTING: TownRules = {
 };
 
 function seed(own: readonly { id: string; key: string | null; name: string; identity?: string }[]) {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   world.tables.library_entries.push({ id: 'entry-town', pack_id: 'pack-reed', kind: 'location', pack_entry_id: TOWN.id, name: TOWN.name, data: TOWN });
   for (const p of own) {
-    const data = { id: p.id, name: p.name, type: 'area', parentId: TOWN.id, key: p.key, identity: p.identity ?? '' };
+    const data = { id: p.id, name: p.name, type: 'location', parentId: TOWN.id, key: p.key, identity: p.identity ?? '' };
     world.tables.library_entries.push({ id: `entry-${p.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: p.id, name: p.name, data });
   }
   // A place inside a place (2b): the chapel's crypt, two levels under the town.
-  world.tables.library_entries.push({ id: 'entry-crypt', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'crypt', name: 'The crypt', data: { id: 'crypt', name: 'The crypt', type: 'area', parentId: 'chapel', key: '1a' } });
+  world.tables.library_entries.push({ id: 'entry-crypt', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'crypt', name: 'The crypt', data: { id: 'crypt', name: 'The crypt', type: 'location', parentId: 'chapel', key: '1a' } });
   // The pack's shop at the market (sh-1).
   world.tables.library_entries.push({ id: 'entry-shop', pack_id: 'pack-reed', kind: 'shop', pack_entry_id: 'reed-market', name: 'The Reed Market', data: { name: 'The Reed Market', locationId: 'market' } });
 }
