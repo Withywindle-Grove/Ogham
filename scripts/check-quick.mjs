@@ -1,15 +1,18 @@
 // The quick check (npm run check:quick): a few minutes' run a builder makes before queueing for the full check.
 // In order, stopping at the first failure: the type check; eslint on the files changed against origin/main
-// (committed, staged, unstaged and new); `vitest related` on the changed source and test files, on one worker and
+// (committed, staged, unstaged and new); the changed test files and the test files that import a changed file
+// directly, with no time budget; then `vitest related` on the changed source and test files, on one worker and
 // within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
 // test files, and those are left to the full check. It runs outside the check slot, so it can run while a full check
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
-// check: commit through the hook. At the end it lists the database tests that import a changed file: the cloud has
-// no Postgres, so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec).
+// check: commit through the hook. It lists the database tests that import a changed file: the cloud has no Postgres,
+// so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
+// line, so a builder reading the tail sees it (retro of loop 7b, change 1).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, posix } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TESTED = /\.(ts|tsx|js|jsx|mjs)$/;
@@ -40,11 +43,13 @@ export function testBudget(value) {
 const DB_TESTS = 'supabase/tests';
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+// The unit test files vitest runs (vite.config.ts, test.include).
+const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
 
 /**
- * The database tests that cover a change: each file in `tests` ({ path, text }, paths repo-relative under
- * supabase/tests/) that imports one of the `changed` paths directly, by a relative import. An import may leave out
- * the extension or name another one (.js for .ts). Returns their paths, sorted.
+ * The files in `tests` ({ path, text }, paths repo-relative) that import one of the `changed` paths directly, by a
+ * relative import. An import may leave out the extension or name another one (.js for .ts). Returns their paths,
+ * sorted. Used for the database tests that cover a change, and for the unit tests run first.
  */
 export function coveringDbTests(changed, tests) {
   const bare = (path) => path.replace(CODE_EXT, '');
@@ -57,12 +62,40 @@ export function coveringDbTests(changed, tests) {
     .sort();
 }
 
-/** The code files under supabase/tests/, with their text. */
-function dbTestFiles() {
-  if (!existsSync(DB_TESTS)) return [];
-  return readdirSync(DB_TESTS, { recursive: true })
-    .map((name) => `${DB_TESTS}/${String(name).split('\\').join('/')}`)
-    .filter((path) => CODE_EXT.test(path))
+/**
+ * The unit test files to run first, with no budget: each changed test file, and each test file in `tests`
+ * ({ path, text }) that imports a changed file directly. Returns their paths, sorted.
+ */
+export function directTests(changed, tests) {
+  const own = changed.filter((path) => UNIT_TEST.test(path));
+  return [...new Set([...own, ...coveringDbTests(changed, tests)])].sort();
+}
+
+/**
+ * How many of the related test files did not run, from the progress the reporter wrote (scripts/check-quick-reporter.mjs):
+ * a "total N" line, then one "done <file>" line per file that ended. Returns { notRun, total }, or null when the
+ * progress holds no total (the run was stopped before vitest collected its files).
+ */
+export function notRun(progress) {
+  const total = /^total (\d+)$/m.exec(progress ?? '');
+  if (!total) return null;
+  const done = new Set((progress.match(/^done .+$/gm) ?? []).map((line) => line.slice(5)));
+  return { notRun: Math.max(Number(total[1]) - done.size, 0), total: Number(total[1]) };
+}
+
+/** The quick check's last line, when nothing failed: `tests` is 'passed' or 'stopped'; `missed` is from notRun(). */
+export function verdict({ tests, secs, done, missed = null, budget = 150 }) {
+  if (tests !== 'stopped') return `check:quick: passed in ${secs} s (${done}). Not the full check: commit through the hook.`;
+  const count = missed ? `${missed.notRun} of ${missed.total} related test files did not run` : 'some related test files did not run';
+  return `check:quick: passed in part in ${secs} s (${done}): ${count} (the ${budget} s budget ran out). The full check runs them.`;
+}
+
+/** The code files under `dir` whose repo-relative path matches `keep`, with their text. */
+function filesWithText(dir, keep) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true })
+    .map((name) => `${dir}/${String(name).split('\\').join('/')}`)
+    .filter((path) => keep.test(path) && !path.includes('/node_modules/'))
     .map((path) => ({ path, text: readFileSync(path, 'utf8') }));
 }
 
@@ -123,25 +156,35 @@ async function main() {
   if (!step('type check (tsc --noEmit)', 'npx', ['tsc', '--noEmit'])) fail('the type check');
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
   else if (!step(`lint (${lint.length} changed files)`, 'npx', ['eslint', '--no-warn-ignored', ...lint])) fail('lint');
+  const direct = directTests(paths, [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)]);
+  if (direct.length > 0) {
+    const args = ['vitest', 'run', '--maxWorkers=1', ...direct];
+    if (!step(`tests that import a changed file, or changed (${direct.length} files, no time limit)`, 'npx', args))
+      fail('the tests that import a changed file');
+  }
   let tests = 'passed';
+  let missed = null;
+  const budget = testBudget(process.env.OGHAM_QUICK_TEST_SECS);
   if (related.length === 0) console.log('\ncheck:quick: tests: no changed source or test file');
   else {
-    const budget = testBudget(process.env.OGHAM_QUICK_TEST_SECS);
-    const args = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...related];
-    tests = await timedStep(`tests related to ${related.length} changed files`, 'npx', args, budget);
-    if (tests === 'failed') fail('the tests');
+    const scratch = mkdtempSync(join(tmpdir(), 'check-quick-'));
+    const progress = join(scratch, 'progress.txt');
+    process.env.OGHAM_QUICK_PROGRESS = progress;
+    const reporter = fileURLToPath(new URL('./check-quick-reporter.mjs', import.meta.url));
+    const skip = direct.flatMap((path) => ['--exclude', `**/${path}`]);
+    const args = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', '--reporter=default', `--reporter=${reporter}`, ...skip, ...related];
+    tests = await timedStep(`the other tests related to ${related.length} changed files`, 'npx', args, budget);
+    if (tests === 'stopped') missed = notRun(existsSync(progress) ? readFileSync(progress, 'utf8') : '');
+    rmSync(scratch, { recursive: true, force: true });
+    if (tests === 'failed') fail('the related tests');
   }
-  const done = `types, lint on ${lint.length} files, tests related to ${related.length} files`;
-  if (tests === 'stopped')
-    console.log(
-      `\ncheck:quick: passed in part in ${secs()} s (${done}): the related tests ran past their budget and were stopped; the full check runs them.`,
-    );
-  else console.log(`\ncheck:quick: passed in ${secs()} s (${done}). Not the full check: commit through the hook.`);
-  const covering = coveringDbTests(paths, dbTestFiles());
+  const covering = coveringDbTests(paths, filesWithText(DB_TESTS, CODE_EXT));
   if (covering.length > 0) {
     console.log('\nDatabase tests that cover your change (CI runs them; read their assertions):');
     for (const path of covering) console.log(`  ${path}`);
   }
+  const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file, tests related to ${related.length} files`;
+  console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget })}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

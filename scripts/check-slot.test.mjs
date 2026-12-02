@@ -126,6 +126,21 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(run('true').status).toBe(0);
   });
 
+  // A failed run's output must outlive the session that started it: the slot keeps it in a file and names that file
+  // on an `out` line right after the `end` line, which still ends with the worktree so the builders' waits match.
+  it('keeps the full output of a failed run and names its file after the end line', () => {
+    const { repo, run, log } = setUp();
+    const result = run('sh', '-c', 'echo a real test failed; echo to stderr >&2; exit 3');
+    expect(result.status).toBe(3);
+    expect(result.stdout).toContain('a real test failed');
+    const lines = log().trim().split('\n');
+    const end = lines.findIndex((line) => / end .* rc=3 secs=\d+ /.test(line));
+    expect(lines[end]).toMatch(new RegExp(` end .* rc=[0-9]+ secs=[0-9]+ ${repo}$`));
+    const out = /^\S+ out \S+ (\S+)$/.exec(lines[end + 1])[1];
+    expect(out).toMatch(new RegExp(`/ogham-check-out/repo-\\d{6}\\.log$`));
+    expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
+  });
+
   // A node_modules/node_modules symlink is removed before the run, and one line in the log says so.
   it('removes a node_modules/node_modules link and logs it', () => {
     const { repo, run, log } = setUp();
