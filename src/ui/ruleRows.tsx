@@ -2,8 +2,9 @@
 // library/03-campaign-rules). Built once for the new campaign's step 3 and reused, editable in place, by Rules for
 // this campaign (plan m5b-0d build order 4).
 //   RuleRow: name · what it does (the pack's words) · source and page · when it can change, in words · "changed (the
-//     book: …)" at once when it isn't the default (tf-2); up to 3 short choices as a segmented control, the
-//     description behind ⓘ (tf-3); otherwise the current choice as a button with "1 of N" and ▾ opening a sheet;
+//     book: …)" at once when it isn't the default (tf-2); a two-state rule (on/off, yes/no: `switchChoices`) as the
+//     bare Switch (sp-14, tg-1) and up to 3 short choices as a segmented control, the description behind ⓘ (tf-3);
+//     otherwise the current choice as a button with "1 of N" and ▾ opening a sheet;
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
@@ -26,7 +27,7 @@
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
 import { useId, useState, type ReactNode } from 'react';
 import { Dialog } from './Dialog.tsx';
-import { ButtonRow, InfoButton } from './parts.tsx';
+import { ButtonRow, InfoButton, Switch } from './parts.tsx';
 import './ruleRows.css';
 
 export interface RuleChoice {
@@ -65,6 +66,22 @@ export function segmentLabels(choices: readonly RuleChoice[]): string[] | null {
   if (choices.length < 2 || choices.length > 3 || fromSeveralPacks(choices)) return null;
   const labels = choices.map((c) => c.short ?? (c.name.length <= SHORT_LABEL ? c.name : ''));
   return labels.every((l) => l !== '' && l.length <= SHORT_LABEL) ? labels : null;
+}
+
+const ON_WORDS = new Set(['on', 'yes']);
+const OFF_WORDS = new Set(['off', 'no']);
+
+/**
+ * A two-state rule's choices (sp-14, C-2 A ruled at sitting B, 2026-11-30): exactly two choices from one pack, one
+ * reading on and the other off by its id or its name (on/off, yes/no, in either order); null otherwise, so two named
+ * ways ("Ascending", "Descending") and three choices or more keep their segments or ▾ button.
+ */
+export function switchChoices(choices: readonly RuleChoice[]): { on: string; off: string } | null {
+  if (choices.length !== 2 || fromSeveralPacks(choices)) return null;
+  const reads = (c: RuleChoice, words: Set<string>) => words.has(c.id.trim().toLowerCase()) || words.has(c.name.trim().toLowerCase());
+  const on = choices.filter((c) => reads(c, ON_WORDS) && !reads(c, OFF_WORDS));
+  const off = choices.filter((c) => reads(c, OFF_WORDS) && !reads(c, ON_WORDS));
+  return on.length === 1 && off.length === 1 ? { on: on[0]!.id, off: off[0]!.id } : null;
 }
 
 /** A rule's choices in a sheet (lr-6, the › of a multi-choice rule): tap one to choose it; the sheet closes. */
@@ -178,9 +195,12 @@ export function RuleRow({
   const currentName = currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
   const changed = !decided && current !== defaultChoice;
-  const labels = decided ? null : segmentLabels(choices);
+  // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
+  const pair = decided ? null : switchChoices(choices);
+  const labels = decided || pair ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
+  else if (pair) control = <Switch bare label={name} on={current === pair.on} onChange={(on) => choose(on ? pair.on : pair.off)} />;
   else if (labels) {
     control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} />;
   } else if (choices.length > 1) {
@@ -200,8 +220,9 @@ export function RuleRow({
       </button>
     );
   }
-  // On a segmented row the description waits behind ⓘ (tf-3), with each choice's notes.
-  const aboutBehindInfo = Boolean(labels) && Boolean(about || choices.some((c) => c.notes));
+  // On a segmented or switch row the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
+  const compact = Boolean(labels || pair);
+  const aboutBehindInfo = compact && Boolean(about || choices.some((c) => c.notes));
   return (
     <div className="rule-row" role="group" aria-label={name}>
       <div className="rule-row__text">
@@ -209,7 +230,7 @@ export function RuleRow({
           {name}
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
-        {about && !labels && <span className="rule-row__about">{about}</span>}
+        {about && !compact && <span className="rule-row__about">{about}</span>}
         <span className="rule-row__source">
           {source}
           {changed && (
@@ -229,7 +250,7 @@ export function RuleRow({
           </span>
         )}
       </div>
-      {control && <div className="rule-row__control">{control}</div>}
+      {control && <div className={pair ? 'rule-row__control rule-row__control--switch' : 'rule-row__control'}>{control}</div>}
       {open && (
         <RuleChoiceSheet name={name} meta={source} about={about} choices={choices} current={current} defaultChoice={defaultChoice} onChoose={onChoose} onClose={() => setOpen(false)} />
       )}

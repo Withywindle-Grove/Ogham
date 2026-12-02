@@ -197,7 +197,7 @@ describe('set-up step 3: optional rules by source', () => {
     expect(order()).toEqual(['Creation method', 'Item load', 'Re-roll low hit points', 'Weapon skills']);
     const skills = within(screen.getByRole('group', { name: 'Weapon skills' }));
     expect(skills.getByText('Fen Rules, p. 31, can change, asks first')).toBeTruthy();
-    await user.click(skills.getByRole('button', { name: 'On' }));
+    await user.click(skills.getByRole('switch', { checked: false }));
     expect(screen.getByRole('button', { name: /4 rules, 1 changed/ })).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 rule changed');
     expect(order()).toEqual(['Creation method', 'Item load', 'Re-roll low hit points', 'Weapon skills']);
@@ -275,8 +275,8 @@ describe('set-up step 3: optional rules by source', () => {
   it("Reset to the books' defaults, then Undo, puts the changes back", async () => {
     fenRules();
     const user = await toRulesStep('Fen Rules, Advanced');
-    await user.click(within(screen.getByRole('group', { name: 'Re-roll low hit points' })).getByRole('button', { name: 'On' }));
-    await user.click(within(screen.getByRole('group', { name: 'Weapon skills' })).getByRole('button', { name: 'On' }));
+    await user.click(within(screen.getByRole('group', { name: 'Re-roll low hit points' })).getByRole('switch', { checked: false }));
+    await user.click(within(screen.getByRole('group', { name: 'Weapon skills' })).getByRole('switch', { checked: false }));
     expect(screen.getByRole('button', { name: /2 changed/ })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
@@ -334,9 +334,9 @@ describe('set-up step 3: optional rules by source', () => {
     expect(screen.getByRole('button', { name: /Fen Rules, Advanced, 1 rule, none changed/ })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Reed chorus' })).toBeNull();
 
-    await user.click(within(screen.getByRole('group', { name: 'Lantern songs' })).getByRole('button', { name: 'On' }));
-    await user.click(within(await screen.findByRole('group', { name: 'Reed chorus' })).getByRole('button', { name: 'On' }));
-    await user.click(within(screen.getByRole('group', { name: 'Lantern songs' })).getByRole('button', { name: 'Off' }));
+    await user.click(within(screen.getByRole('group', { name: 'Lantern songs' })).getByRole('switch', { checked: false }));
+    await user.click(within(await screen.findByRole('group', { name: 'Reed chorus' })).getByRole('switch', { checked: false }));
+    await user.click(within(screen.getByRole('group', { name: 'Lantern songs' })).getByRole('switch', { checked: true }));
     expect(screen.queryByRole('group', { name: 'Reed chorus' })).toBeNull();
 
     await user.click(within(screen.getByRole('group', { name: 'Presets' })).getByRole('button', { name: 'First night' }));
@@ -345,7 +345,7 @@ describe('set-up step 3: optional rules by source', () => {
     await user.click(preview.getByRole('button', { name: 'Use First night' }));
     expect(await screen.findByText('First night: 1 rule changed')).toBeTruthy();
     // The add-on went back to Off with its parent, so it comes back off.
-    expect(within(await screen.findByRole('group', { name: 'Reed chorus' })).getByRole('button', { name: 'Off', pressed: true })).toBeTruthy();
+    expect(within(await screen.findByRole('group', { name: 'Reed chorus' })).getByRole('switch', { checked: false })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('group', { name: 'Reed chorus' })).toBeNull();
 
