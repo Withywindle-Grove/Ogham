@@ -435,7 +435,7 @@ Every value in code comes from a token in `src/ui/tokens.css`; the gallery test 
 | Page / Surface / Sheet | #FAFAF7 / #F2F1EC / #FFFFFF | #12100D / #1C1915 / #1E1A16 |
 | Ink / Muted | #191714 / #5E574C | #F1EADC / #B5AA96 |
 | Rule (passive dividers only) | #D6D3CC | #3A342B |
-| **Control border** (anything tappable, ≥3:1) | #8A8378 | #756B5A |
+| **Control border** (anything tappable, ≥3:1 on every ground it sits on: page, surface, sheet, pop-up, Selected wash; `--control`) | #8A8378 | #807564 (was #756B5A, 2.97:1 on the pop-up; sp-22, 2026-11-30) |
 | Accent / text on accent | #6E2A1F / #FFFFFF | Copper #C9875A / #12100D |
 | **Selected wash** / its border (every selected state: choice options, segments, chips, tabs; tf-4, 2026-11-03) | #F3E7E3 / Accent #6E2A1F | #3A2A20 / Copper #C9875A |
 | Warning (▲) | #7A4A00 | #F2D46B |

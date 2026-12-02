@@ -188,7 +188,7 @@
     --ink: #f1eadc;
     --muted: #b5aa96;
     --rule: #3a342b; /* passive dividers only */
-    --control: #756b5a; /* the edge of anything tappable (≥3:1) */
+    --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --outline: #e4dccb; /* focus ring */
     --accent: #c9875a;
     --on-accent: #12100d;
@@ -251,7 +251,7 @@
   --ink: #f1eadc;
   --muted: #b5aa96;
   --rule: #3a342b; /* passive dividers only */
-  --control: #756b5a; /* the edge of anything tappable (≥3:1) */
+  --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --outline: #e4dccb; /* focus ring */
   --accent: #c9875a;
   --on-accent: #12100d;
