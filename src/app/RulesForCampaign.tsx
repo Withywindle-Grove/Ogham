@@ -79,9 +79,9 @@ interface AllowSaved {
 }
 
 /** A change to the allowed state when the campaign's rules couldn't be read first: nothing is saved. */
-const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
+export const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
 
-const RETIRED_WORDS = 'This campaign is retired: nothing in it can change. Bring it back to change its rules.';
+export const RETIRED_WORDS = 'This campaign is retired: nothing in it can change. Bring it back to change its rules.';
 
 export function RulesForCampaign({
   db,

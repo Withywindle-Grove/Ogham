@@ -212,6 +212,15 @@
   flex: 1 1 100%;
 }
 
+/* The GM's flag (#329; 56-4): its Warning line a row of its own under the character's, the name still beside its doors. */
+.gm__character-row:has(> .switched-off) {
+  flex-wrap: wrap;
+}
+
+.gm__character-row:has(> .switched-off) .gm__row-main {
+  flex: 1 1 0;
+}
+
 /* The GM's view, couldn't load (M3k): the warning, then Try again under it. */
 .gm__view-error {
   display: flex;

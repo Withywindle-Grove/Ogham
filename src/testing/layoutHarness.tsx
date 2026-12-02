@@ -312,11 +312,42 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   // holding a herb from it, so switching either off names who uses it ("Wren of the Lantern Wardens, Hollis and 1 more
   // use it.") and its rows say so.
   const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
-  if (inUse) {
+  // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
+  // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
+  const flag = new URLSearchParams(window.location.search).get('flag') === '1';
+  if (inUse || flag) {
     for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
     world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
   }
-  world.tables.campaign_packs.push({ id: 'campaign-pack-reed-zine', campaign_id: campaign, pack_id: 'pack-reed-zine', option_choices: inUse ? { '$pick:kin-01': 'on', '$part:tool-2': 'on' } : {}, overrides: {}, priority: 3 });
+  world.tables.campaign_packs.push({
+    id: 'campaign-pack-reed-zine',
+    campaign_id: campaign,
+    pack_id: 'pack-reed-zine',
+    option_choices: inUse ? { '$pick:kin-01': 'on', '$part:tool-2': 'on' } : flag ? { '$pick:kin-01': 'off', '$part:tool-2': 'on' } : {},
+    overrides: {},
+    priority: 3,
+  });
+  if (flag)
+    world.tables.events.push({
+      id: 'event-kin-off',
+      seq: 90,
+      campaign_id: campaign,
+      type: 'rules.setOptions',
+      level: 'simple',
+      actor_user_id: gm,
+      target_table: 'campaign_packs',
+      target_id: 'campaign-pack-reed-zine',
+      before: { option_choices: { '$pick:kin-01': 'on', '$part:tool-2': 'on' } },
+      after: { option_choices: { '$pick:kin-01': 'off', '$part:tool-2': 'on' } },
+      fiat: false,
+      reason: null,
+      reverts_event_id: null,
+      audience: 'all',
+      owner_user_id: null,
+      reveal_at: 'now',
+      request_id: 'request-kin-off',
+      created_at: '2026-12-02T12:00:00Z',
+    });
 }
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
