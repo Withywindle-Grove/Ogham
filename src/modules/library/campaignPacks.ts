@@ -5,6 +5,7 @@
 import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
 import { storedGroups, storedParts } from './storedLists.ts';
+import { storedPrefers } from './supplementList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
 import type { SupplementPart } from './supplementParts.ts';
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
@@ -55,6 +56,8 @@ export interface CampaignPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when its file has a `groups` list: the campaign allows a pick-many group's members one by one. */
   groups?: SupplementGroup[];
+  /** The setting a supplement was written for (`meta.prefers`, sp-9): a pack id, words only ("Written for …"); absent without one. */
+  prefers?: string;
 }
 
 /** An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). */
@@ -117,6 +120,7 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
       sourceTitles: readSourceTitles(row.packs?.extra_meta),
       statBlockLayout: readStatBlockLayout(row.packs?.extra_meta),
       ...listsOf(row.packs?.extra_meta),
+      ...(storedPrefers(row.packs?.extra_meta) ? { prefers: storedPrefers(row.packs?.extra_meta) } : {}),
       version: row.packs?.version ?? '',
       kind: (row.packs?.kind ?? 'setting') as PackKind,
       optionChoices: asChoices(row.option_choices),

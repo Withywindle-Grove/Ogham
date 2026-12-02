@@ -41,7 +41,8 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow } from '../ui/ruleRows.tsx';
+import { supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
@@ -305,6 +306,17 @@ export function RulesForCampaign({
     rules: readOptions(setting!.all.filter((e) => e.kind === 'option' && e.packId === link.packId)),
     choices: link.optionChoices,
     presets: readPresets(setting!.all.filter((e) => e.kind === 'rulesSet' && e.packId === link.packId)),
+    // A supplement (a pack with parts) draws as its group (C2; 56-3), "Written for" naming the pack it prefers (sp-9).
+    ...(link.parts
+      ? {
+          supplement: {
+            parts: link.parts,
+            ...(link.groups ? { groups: link.groups } : {}),
+            entries: setting!.all.filter((e) => e.packId === link.packId),
+            writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
+          },
+        }
+      : {}),
   })));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
@@ -357,13 +369,14 @@ export function RulesForCampaign({
     if (plan) setPreview({ plan, options: planOf(plan.changes) });
   }
 
-  const rowOf = (source: (typeof sources)[number], option: OptionalRule) => (
+  // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
+  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices'] } = {}) => (
     <RuleRow
       key={option.id}
       name={option.name}
       about={withFieldsAdded(option.notes, fieldsAddedBy(setting?.all ?? [], option.id))}
-      source={[source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', ')}
-      choices={option.choices}
+      source={own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', ')}
+      choices={own.choices ?? option.choices}
       current={choiceOf(option, source.choices)}
       defaultChoice={option.defaultChoice}
       decided={decidedAbove(clashes, source.packId, option)}
@@ -400,6 +413,26 @@ export function RulesForCampaign({
     ) : undefined;
   shown.forEach((source, index) => {
     const changedCount = changedFirst(source.rules, source.choices).changed.length;
+    const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
+    // A supplement (a pack with parts) draws as its group, its kinds folded until the GM opens them (C2; 56-3).
+    const layout = supplementLayout(source);
+    if (layout) {
+      groups.push({
+        id: sourceGroup(source.link.id),
+        name: source.name,
+        rules: [],
+        lead: index === 0 ? clashCallouts : undefined,
+        supplement: (
+          <SupplementGroup
+            title={source.name}
+            layout={layout}
+            top={presets}
+            ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
+          />
+        ),
+      });
+      return;
+    }
     groups.push({
       id: sourceGroup(source.link.id),
       name: `Optional rules: ${source.name}`,
@@ -408,7 +441,7 @@ export function RulesForCampaign({
       source: {
         count: countLine(source.rules.length, changedCount),
         rows: source.rules.map((option) => ({ id: option.id, changed: choiceOf(option, source.choices) !== option.defaultChoice, row: rowOf(source, option) })),
-        top: <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />,
+        top: presets,
       },
     });
   });

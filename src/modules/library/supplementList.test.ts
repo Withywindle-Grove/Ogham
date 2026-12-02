@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { readPackJson } from './packFile.ts';
+import { readOptions } from './options.ts';
+import type { RuleSource } from './ruleGroups.ts';
+import {
+  pickOneChoices,
+  settingNameFor,
+  storedPrefers,
+  supplementLayout,
+  supplementSourceLine,
+  writtenForWords,
+  type SupplementItem,
+} from './supplementList.ts';
+
+// Invented content only (hard rule 2). "The Reed Zine" is the supplement (`reed-zine`), written for "Fen Rules,
+// Advanced" (`fen-rules`), the setting.
+
+const zine = (extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    format: 'tabletop-pack',
+    formatVersion: 3,
+    meta: { id: 'reed-zine', name: 'The Reed Zine, issues 1 to 7', kind: 'homebrew', prefers: 'fen-rules' },
+    groups: [
+      { id: 'characters', name: 'Characters' },
+      { id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
+      { id: 'new-kindreds', name: 'New kindreds', parentId: 'characters', mode: 'pickMany', of: 'races' },
+      { id: 'magic', name: 'Magic' },
+      { id: 'casting', name: 'Spell casting', parentId: 'magic', mode: 'pickOne' },
+      { id: 'fights', name: 'Fights, equipment and treasure' },
+    ],
+    parts: [
+      { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
+      { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit' },
+      { id: 'herbs', name: 'Fen herbs and remedies', kind: 'toolkit' },
+      { id: 'abbey', name: 'The Drowned Abbey', kind: 'adventure' },
+    ],
+    options: [
+      { id: 'start-zero', name: 'Start at level 0', part: 'reed-1', group: 'characters', changeLater: 'lock', source: 'Reed Zine 5, p. 30', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+      {
+        id: 'zine-casting', name: 'Spell casting', part: 'reed-1', group: 'casting', source: 'Reed Zine 6, p. 14',
+        choices: [{ id: 'setting', name: "The setting's way", short: 'Setting' }, { id: 'tiring', name: 'Tiring' }, { id: 'wild', name: 'Wild' }],
+      },
+      { id: 'cantrips', name: 'Cantrips', part: 'reed-1', group: 'magic', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+      { id: 'scrolls', name: 'Scrolls read by anyone', part: 'reed-1', group: 'magic', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+      { id: 'sharp-reeds', name: 'Sharp reeds', part: 'reed-1', group: 'fights', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+      { id: 'rising-water', name: 'Rising water', part: 'abbey', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
+    ],
+    classes: [
+      { id: 'reed-witch', name: 'Reed witch', part: 'reed-1', group: 'new-classes' },
+      { id: 'heron-knight', name: 'Heron knight', part: 'reed-1', group: 'new-classes' },
+    ],
+    races: [{ id: 'moss-kin', name: 'Moss-kin', part: 'reed-1', group: 'new-kindreds' }],
+    statBlocks: [{ id: 'bog-lurker', name: 'Bog lurker', part: 'marsh' }],
+    items: [{ id: 'mire-moss', name: 'Mire moss', part: 'herbs' }],
+    ...extra,
+  });
+
+const readOk = (text: string) => {
+  const read = readPackJson(text);
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+};
+
+/** The zine as a rule source, its choices as given (allowed parts and picks under their reserved keys among them). */
+function zineSource(choices: Record<string, string> = {}, text = zine()): RuleSource {
+  const pack = readOk(text);
+  return {
+    packId: 'zine-pack',
+    name: pack.meta.name,
+    shortName: 'Reed Zine',
+    kind: 'homebrew',
+    rules: readOptions(pack.entries),
+    choices,
+    ...(pack.parts ? { supplement: { parts: pack.parts, ...(pack.groups ? { groups: pack.groups } : {}), entries: pack.entries, writtenFor: 'Written for Fen Rules, Advanced' } } : {}),
+  };
+}
+
+const names = (items: readonly SupplementItem[]) => items.map((i) => (i.kind === 'rule' ? i.rule.name : `${i.group.name} (pick list)`));
+
+describe('a supplement on the Optional rules list', () => {
+  // Purpose: the head says what the supplement holds, by kind, and how much is on, with nothing on when it is attached
+  // (sp-3), and "Written for" as given; the adventure's own rule is the adventure's, not one of the 6 rules (56-1).
+  it('says what it holds and how much is on', () => {
+    const layout = supplementLayout(zineSource())!;
+    expect(layout.holds).toBe('7 rules, 2 toolkit, 1 adventure, none on');
+    expect(layout.writtenFor).toBe('Written for Fen Rules, Advanced');
+    expect(layout.rules?.count).toBe('7, none on');
+    expect(layout.toolkit?.count).toBe('2, none allowed');
+    expect(layout.adventures?.count).toBe('1, none allowed');
+  });
+
+  // Purpose: a rule switched on, a pick list with a member allowed and a toolkit article allowed each count once as on,
+  // read from the rules and the parts, never from the choices' reserved keys (C-1 A; 56-3's "6 on").
+  it('counts what is on from the rules and the parts', () => {
+    const layout = supplementLayout(zineSource({ cantrips: 'on', '$pick:reed-witch': 'on', '$part:marsh': 'on', '$part:gone': 'on' }))!;
+    expect(layout.holds).toBe('7 rules, 2 toolkit, 1 adventure, 3 on');
+    expect(layout.rules?.count).toBe('7, 2 on');
+    expect(layout.toolkit?.count).toBe('2, 1 allowed');
+    expect(layout.rules?.topics.map((t) => t.count)).toEqual(['3 rules, 1 on', '3 rules, 1 on', '1 rule, none on']);
+  });
+
+  // Purpose: the rules sit under their topics in the pack's order, one indent at most: a pick list and a pick-one sit
+  // in their heading's rows, first; three topics are folds, and a topic holding a choice opens first (56-1).
+  it('puts each rule under its topic, one indent', () => {
+    const rules = supplementLayout(zineSource())!.rules!;
+    expect(rules.topics.map((t) => [t.name, names(t.items), t.startOpen])).toEqual([
+      ['Characters', ['New classes (pick list)', 'New kindreds (pick list)', 'Start at level 0'], true],
+      ['Magic', ['Spell casting', 'Cantrips', 'Scrolls read by anyone'], true],
+      ['Fights, equipment and treasure', ['Sharp reeds'], false],
+    ]);
+    expect(rules.loose).toEqual([]);
+    expect(rules.foldTopics).toBe(true);
+    const pick = rules.topics[0]!.items[0]!;
+    expect(pick).toMatchObject({ kind: 'pick', members: 2, allowed: 0, on: false });
+    expect(rules.topics[1]!.items.find((i) => i.kind === 'rule' && i.rule.id === 'zine-casting')).toMatchObject({ pickOne: true });
+  });
+
+  // Purpose: a topic's timing is said once, the one most of its rows share (a pick list changes any time); a row that
+  // differs says its own at the end of its source line, and a pick-one says "Pick one." first (C3; 56's words).
+  it('says the timing once, and a differing row its own', () => {
+    const rules = supplementLayout(zineSource())!.rules!;
+    expect(rules.topics.map((t) => t.when)).toEqual(['Can change any time', 'Can change any time', 'Can change any time']);
+    const startZero = rules.topics[0]!.items[2]!;
+    const casting = rules.topics[1]!.items[0]!;
+    if (startZero?.kind !== 'rule' || casting.kind !== 'rule') throw new Error('rules expected');
+    expect(supplementSourceLine(startZero, 'Reed Zine')).toBe('Reed Zine 5, p. 30. Until the campaign starts');
+    expect(supplementSourceLine(casting, 'Reed Zine')).toBe('Pick one. Reed Zine 6, p. 14');
+  });
+
+  // Purpose: with two topics or fewer the topics are plain headings, not folds (sp-10, C2).
+  it('shows two topics as plain headings', () => {
+    const text = zine();
+    const pack = JSON.parse(text) as { groups: { id: string }[]; options: { group?: string }[] };
+    pack.groups = pack.groups.filter((g) => g.id !== 'fights');
+    pack.options = pack.options.map((o) => (o.group === 'fights' ? { ...o, group: 'magic' } : o));
+    expect(supplementLayout(zineSource({}, JSON.stringify(pack)))!.rules!.foldTopics).toBe(false);
+  });
+
+  // Purpose: a supplement with no toolkit and no adventure draws no such kind, and its head doesn't name them (38).
+  it('draws no empty kind', () => {
+    const text = JSON.stringify({ ...JSON.parse(zine()), parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }], statBlocks: [], items: [], options: JSON.parse(zine()).options.slice(0, 5) });
+    const layout = supplementLayout(zineSource({}, text))!;
+    expect(layout.toolkit).toBeNull();
+    expect(layout.adventures).toBeNull();
+    expect(layout.holds).toBe('7 rules, none on');
+  });
+
+  // Purpose: a pack without parts has no layout, so it draws as today (38).
+  it('leaves a pack without parts as it is', () => {
+    const plain = JSON.stringify({ format: 'tabletop-pack', formatVersion: 1, meta: { name: 'Moss Rules', kind: 'setting' }, options: [{ id: 'cantrips', name: 'Cantrips', category: 'Magic', choices: [{ id: 'off' }, { id: 'on' }] }] });
+    expect(supplementLayout(zineSource({}, plain))).toBeNull();
+  });
+
+  // Purpose: a rule naming neither a group nor a category sits under the kind itself, saying its own timing.
+  it('keeps a rule in no topic under the kind', () => {
+    const pack = JSON.parse(zine()) as { options: Record<string, unknown>[] };
+    pack.options.push({ id: 'lantern-oil', name: 'Lanterns need oil', part: 'reed-1', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] });
+    const rules = supplementLayout(zineSource({}, JSON.stringify(pack)))!.rules!;
+    expect(names(rules.loose)).toEqual(['Lanterns need oil']);
+    expect(rules.loose[0]).toMatchObject({ when: 'Can change any time' });
+  });
+});
+
+describe('the words around a supplement', () => {
+  // Purpose: "Written for" names the preferred setting by its name; on another setting it adds the warning, and nothing
+  // else changes (sp-9); a setting nobody has is named by its id, as a missing `requires` is.
+  it('says what it was written for', () => {
+    const fen = { refId: 'fen-rules', name: 'Fen Rules, Advanced' };
+    const moss = { refId: 'moss-rules', name: 'Moss Rules' };
+    expect(writtenForWords('fen-rules', [fen])).toBe('Written for Fen Rules, Advanced');
+    expect(writtenForWords('fen-rules', [moss], [fen, moss])).toBe('Written for Fen Rules, Advanced; some rules may not fit.');
+    expect(writtenForWords('fen-rules', [moss])).toBe('Written for fen-rules; some rules may not fit.');
+    expect(writtenForWords(undefined, [fen])).toBe('');
+    expect(storedPrefers({ prefers: ' fen-rules ' })).toBe('fen-rules');
+    expect(storedPrefers({})).toBeUndefined();
+  });
+
+  // Purpose: a pick-one's first choice is shown by the attached setting's name, its short label dropped so a segment
+  // says the name (C10); with no setting attached it keeps its own name.
+  it("names a pick-one's first choice by the setting", () => {
+    const zineRules = zineSource();
+    const casting = zineRules.rules.find((r) => r.id === 'zine-casting')!;
+    const setting: RuleSource = { packId: 'fen-pack', name: 'Fen Rules, Advanced', shortName: 'Fen Rules', kind: 'setting', rules: [], choices: {} };
+    const name = settingNameFor(casting, zineRules.packId, [setting, zineRules]);
+    expect(name).toBe('Fen Rules, Advanced');
+    expect(pickOneChoices(casting.choices, name).map((c) => [c.name, c.short])).toEqual([
+      ['Fen Rules, Advanced', undefined],
+      ['Tiring', undefined],
+      ['Wild', undefined],
+    ]);
+    expect(settingNameFor(casting, zineRules.packId, [zineRules])).toBe('');
+    expect(pickOneChoices(casting.choices, '')[0]!.name).toBe("The setting's way");
+  });
+});

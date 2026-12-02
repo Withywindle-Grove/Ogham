@@ -196,6 +196,8 @@ export interface RuleGroup {
    * it stays open (tf-2, tf-5).
    */
   source?: { count: string; rows: RuleSourceRow[]; top?: ReactNode };
+  /** A supplement's group (`SupplementGroup`, C2): drawn in place of the fold, its name a heading (56-3); its kinds fold themselves. */
+  supplement?: ReactNode;
   /** Drawn above the group's header whether it's open or not (the `ruleKey` clash callout before the sources). */
   lead?: ReactNode;
 }
@@ -292,7 +294,9 @@ export function RulesForThisCampaign({
                 else groupEls.current.delete(g.id);
               }}
             >
-              {g.source ? (
+              {g.supplement ? (
+                g.supplement
+              ) : g.source ? (
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>

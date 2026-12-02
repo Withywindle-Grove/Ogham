@@ -14,7 +14,10 @@
 //     ones first, in an order that holds while it stays open (tf-2, tf-5: no Show all); "none" and nothing to open
 //     for a pack without optional rules.
 //   GroupToggle: a group's fold line, "▸ Time and calendar, 4 settings, none changed" (Rules for this campaign's
-//     topic groups, lr-7); the two cards below fold with it too (rc-fold, Francis 2026-11-20).
+//     topic groups, lr-7); the two cards below fold with it too (rc-fold, Francis 2026-11-20). A supplement's topic
+//     (`topic`) says its timing under its line (`when`).
+//   SupplementGroup: a supplement's group (C2; mockup december/56): its name, what it holds, "Written for", then the
+//     Optional rules kind with its topics, one indent at most (supplementList.ts gives the shape and the words).
 //   RuleKeyCard: two packs with the same `ruleKey` (tf-1): every pack's choices in one list, under each pack's name;
 //     one tap is the campaign's answer (that choice, and that pack for the group), ✓ on the one that counts. Folded
 //     to a plain row, "▸ Initiative ties, Roll again (Fen Rules)", while a choice counts; open (its box under the
@@ -25,7 +28,8 @@
 //     one quiet button per preset, opening its preview.
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
+import type { SupplementItem, SupplementLayout } from '../modules/library/supplementList.ts';
 import { Dialog } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch } from './parts.tsx';
 import './ruleRows.css';
@@ -361,9 +365,25 @@ export function RuleSourceGroup({
  * A group's fold line (lr-7): the chevron, the name, then the quiet words after a comma ("Time and calendar, 4
  * settings, none changed"). The topic groups of Rules for this campaign and the rule cards (rc-fold) share it.
  */
-export function GroupToggle({ name, count, open, onToggle }: { name: string; count: string; open: boolean; onToggle: () => void }) {
+export function GroupToggle({
+  name,
+  count,
+  open,
+  onToggle,
+  when,
+  topic = false,
+}: {
+  name: string;
+  count: string;
+  open: boolean;
+  onToggle: () => void;
+  /** A supplement's topic: its timing, said once under its line while it is open (C3; 56-1). */
+  when?: string;
+  /** A supplement's topic fold (56-1): the name in the body's bold, a step smaller than a kind's or a source's. */
+  topic?: boolean;
+}) {
   return (
-    <button type="button" className="campaign-rules__toggle" aria-expanded={open} onClick={onToggle}>
+    <button type="button" className={topic ? 'campaign-rules__toggle campaign-rules__toggle--topic' : 'campaign-rules__toggle'} aria-expanded={open} onClick={onToggle}>
       <span className="campaign-rules__chevron" aria-hidden="true">
         {open ? '▾' : '▸'}
       </span>
@@ -371,8 +391,96 @@ export function GroupToggle({ name, count, open, onToggle }: { name: string; cou
       <span className="campaign-rules__label">
         <span className="campaign-rules__name">{name}</span>
         <span className="campaign-rules__count">, {count}</span>
+        {when && open && (
+          <span className="campaign-rules__when">
+            <span className="visually-hidden">.</span>{' '}
+            {when}
+          </span>
+        )}
       </span>
     </button>
+  );
+}
+
+/**
+ * A supplement's group (C2; mockup december/56, frames 56-1, 56-3 and 56-6, approved 2026-11-30): its name as a heading
+ * (not a fold), what it holds and "Written for <setting>" under it, the pack's presets, then the Optional rules kind as
+ * a fold (open from the start on set-up, `startOpen`). In it, the rules under no topic, then each topic: three or more
+ * as folds (a topic holding a choice opens first), two or fewer as plain headings; the timing once on the topic's line;
+ * every row one indent in, never more. `ruleRow` draws a rule (a pick-one among them, as `RuleRow`); `pickRow` a pick
+ * list (#327), nothing without it. The GM toolkit and Adventures kinds are #326's.
+ */
+export function SupplementGroup({
+  title,
+  layout,
+  startOpen = false,
+  ruleRow,
+  pickRow,
+  top,
+}: {
+  title: string;
+  layout: SupplementLayout;
+  startOpen?: boolean;
+  ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
+  pickRow?: (item: Extract<SupplementItem, { kind: 'pick' }>) => ReactNode;
+  /** Under the head: the pack's presets (`RulePresets`, A8). */
+  top?: ReactNode;
+}) {
+  const id = useId();
+  const rules = layout.rules;
+  const [kindOpen, setKindOpen] = useState(startOpen);
+  const [openTopics, setOpenTopics] = useState<string[]>(() => rules?.topics.filter((t) => t.startOpen).map((t) => t.key) ?? []);
+  const item = (i: SupplementItem) => (i.kind === 'rule' ? <Fragment key={`rule:${i.rule.id}`}>{ruleRow(i)}</Fragment> : <Fragment key={`pick:${i.group.id}`}>{pickRow?.(i)}</Fragment>);
+  return (
+    <section className="rule-group supplement" aria-labelledby={id}>
+      <div className="supplement__head">
+        <h2 id={id} className="rule-group__heading rule-group__title">
+          {title}
+        </h2>
+        <p className="supplement__line">{layout.holds}</p>
+        {layout.writtenFor && <p className="supplement__line">{layout.writtenFor}</p>}
+      </div>
+      {top}
+      {rules && (
+        <div className="supplement__kind">
+          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={() => setKindOpen((o) => !o)} />
+          {kindOpen && (
+            <>
+              {rules.loose.length > 0 && <div className="supplement__rows">{rules.loose.map(item)}</div>}
+              {rules.topics.map((topic) => {
+                const open = !rules.foldTopics || openTopics.includes(topic.key);
+                return (
+                  <div key={topic.key} className="supplement__topic" role="group" aria-label={topic.name}>
+                    {rules.foldTopics ? (
+                      <GroupToggle
+                        topic
+                        name={topic.name}
+                        count={topic.count}
+                        when={topic.when}
+                        open={open}
+                        onToggle={() => setOpenTopics((keys) => (keys.includes(topic.key) ? keys.filter((k) => k !== topic.key) : [...keys, topic.key]))}
+                      />
+                    ) : (
+                      <h3 className="supplement__topic-head">
+                        <span className="campaign-rules__name">{topic.name}</span>
+                        <span className="campaign-rules__count">, {topic.count}</span>
+                        {topic.when && (
+                          <span className="campaign-rules__when">
+                            <span className="visually-hidden">.</span>{' '}
+                            {topic.when}
+                          </span>
+                        )}
+                      </h3>
+                    )}
+                    {open && <div className="supplement__rows">{topic.items.map(item)}</div>}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
