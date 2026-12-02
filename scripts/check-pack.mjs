@@ -41,6 +41,7 @@ import { replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
+import { areaEntrances, areaNotes } from './pack-areas.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -159,9 +160,18 @@ async function checkOne(path) {
   notes.push(...countNotes(file), ...sourceCodeNotes(file));
   // A treasure line naming one of the pack's items by its words, with no itemId (A-I1, #376): a warning.
   notes.push(...treasureItemNotes([{ name: meta.name, file, entries }]));
+  // An Area's mode, arrival place and settlement block (lb-19, #372).
+  notes.push(...areaNotes(file));
   if (notes.length > 0)
     console.log(
       `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
+    );
+
+  // Each Area's entrances (lb-19, #372): routes into it from another Area; a list, not a fault.
+  const entrances = areaEntrances(file);
+  if (entrances.length > 0)
+    console.log(
+      `\nEntrances, per Area (${entrances.length}; routes into it from another Area):\n${entrances.map((m) => `  - ${m}`).join("\n")}`,
     );
 
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".

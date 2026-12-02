@@ -247,7 +247,7 @@ Computed per carrier: total load, capacity (base + containers + override), tier,
 
 ## Adventures (M8b)
 
-Adventure packs (`07-content-packs.md`, Adventure packs (format version 3)) add the kinds **locations** (nested region → area → location or floor → room or building, in format version 4's words, a version 1 to 3 pack writing `site` for an Area and `area` for a Location; each with a player layer and a GM layer), **routes**, **npcs**, **factions**, **shops**, **tracks** (with rosters), **images**, **timeline** and **premades**. They are library entries like every other kind; their fields are in 07.
+Adventure packs (`07-content-packs.md`, Adventure packs (format version 3)) add the kinds **locations** (nested region → area → location or floor → room or building, in format version 4's words, a version 1 to 3 pack writing `site` for an Area and `area` for a Location; each with a player layer and a GM layer), **routes**, **npcs**, **factions**, **shops**, **tracks** (with rosters), **images**, **timeline** and **premades**. They are library entries like every other kind; their fields are in 07. A place of type `area` is an **Area** (lb-19): it may carry `mode` (`pointToPoint`, `dungeon` or `settlement`) and `arrivalId` (a Location inside it, where the party arrives); its knowledge is its own `gm.sections`; a settlement Area carries its `settlement` block. Kept on the GM's place entry; read later (07 §2).
 
 **Campaign state for adventures** — kept per campaign: the adventure's start day; opened and visited locations, and the one currently open; day or night; told rumours; NPC introductions and status; shop stock; track values and roster states; claimed and dead pre-mades; revealed images and Handouts; locations marked reviewed in prep mode.
 
