@@ -40,4 +40,40 @@ describe('db:backup dumps only the main project', () => {
     expect(check).toBeGreaterThan(read);
     expect(check).toBeLessThan(backup.indexOf('npx supabase db dump'));
   });
+
+  // Purpose (review of #414): the CLI can dump another project than the link file names (its --project-ref flag, then
+  // SUPABASE_PROJECT_ID, win over supabase/.temp/project-ref), so the backup goes on only when the dump script itself
+  // names the main project, in its host or its user; and the refusal never repeats the script or any of its values.
+  it.fails('goes on only when the dump script itself names the main project, and never repeats the script', async () => {
+    const { MAIN_PROJECT_REF, dumpTargetProblem } = await lib();
+    const script = (host, user) => `export PGHOST="${host}"\nexport PGUSER="${user}"\nexport PGPASSWORD="not-a-real-password"\npg_dump --schema-only\n`;
+    expect(dumpTargetProblem(script(`db.${MAIN_PROJECT_REF}.supabase.co`, 'cli_login_postgres'))).toBeNull();
+    expect(dumpTargetProblem(script('aws-0-eu-west-2.pooler.supabase.com', `cli_login_postgres.${MAIN_PROJECT_REF}`))).toBeNull();
+    const other = dumpTargetProblem(script('db.abcdefghijklmnopqrst.supabase.co', 'cli_login_postgres'));
+    expect(other).toMatch(/not the main project/);
+    expect(other).toMatch(/SUPABASE_PROJECT_ID/);
+    expect(other).not.toMatch(/not-a-real-password|abcdefghijklmnopqrst|PGHOST|pooler/);
+    // A longer name that only contains the main project's ref is not the main project.
+    expect(dumpTargetProblem(script(`db.x${MAIN_PROJECT_REF}.supabase.co`, 'cli_login_postgres'))).toMatch(/not the main project/);
+    for (const nothing of ['', undefined, null]) expect(dumpTargetProblem(nothing), String(nothing)).toMatch(/not the main project/);
+  });
+
+  // Purpose (review of #414): db-backup.mjs checks each dump script before it runs it, never after.
+  it.fails('checks each dump script before it runs it', async () => {
+    const backup = source('db-backup.mjs');
+    const asked = backup.indexOf('npx supabase db dump');
+    const checked = backup.indexOf('dumpTargetProblem(');
+    expect(checked).toBeGreaterThan(asked);
+    expect(checked).toBeLessThan(backup.indexOf('spawnSync(BASH'));
+  });
+
+  // Purpose (review of #414): with no link at all, the backup says to link the main project in this folder
+  // (`supabase link`), as the CLI reads the link from the folder it runs in.
+  it.fails('says to link the main project in this folder when there is no link', async () => {
+    const { linkedProjectProblem } = await lib();
+    for (const none of ['', undefined]) {
+      expect(linkedProjectProblem(none)).toMatch(/in this folder/);
+      expect(linkedProjectProblem(none)).toMatch(/supabase link/);
+    }
+  });
 });

@@ -11,6 +11,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
+import { runCommand } from '../core/commands.ts';
+import { sendMessages } from '../modules/messages/messages.ts';
+import { registry } from './services.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -119,6 +122,22 @@ describe('messaging', () => {
     open(t, 'sam');
     expect(await screen.findByRole('button', { name: 'Messages' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: 'Message from the GM' })).toBeNull();
+  });
+
+  // Purpose (review of #414): the toast's Undo takes back this send, found by its own request id; a message the GM
+  // sent from another tab while the toast was up stays sent.
+  it.fails('Undo on the toast takes back this send, not a newer one the GM sent from another tab', async () => {
+    const t = table();
+    const { user } = await gmWrites(t, 'You hear chanting.');
+    // Another tab: the same GM sends again within the toast's seconds.
+    const otherTab = await runCommand(registry, world.db, t.users.gm, sendMessages, {
+      campaignId: t.campaign,
+      to: [{ id: t.wren, ownerUserId: t.sam }],
+      draft: { body: 'Meet at the ford.', disappears: false, attachment: null },
+    });
+    expect(otherTab.ok).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(rows().map((m) => m.body)).toEqual(['Meet at the ford.']));
   });
 
   it("Disappears once read: Sam sees it with Close; after Close it is gone from Sam's thread and stays in the GM's", async () => {
