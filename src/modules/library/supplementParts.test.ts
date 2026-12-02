@@ -205,6 +205,15 @@ describe('a part that starts on', () => {
   it('does not give a supplement\'s toolkit part without startsOn', () => {
     expect(startingParts(readOk(zine()).parts ?? [])).toEqual([]);
   });
+
+  // Purpose: a toolkit part marked startsOn in a pack that is not a setting still starts off (sp-3), whatever reader
+  // asks, not only behind the checker's note (review finding 5). Called through Reflect.apply until startingParts
+  // takes the pack's kind; the fix calls it directly.
+  it.fails("does not give a startsOn toolkit part of a pack that isn't a setting", () => {
+    const parts = readOk(fenSetting(fenParts)).parts ?? [];
+    expect(Reflect.apply(startingParts, undefined, [parts, 'supplement'])).toEqual([]);
+    expect(Reflect.apply(startingParts, undefined, [parts, 'setting'])).toEqual(['fen-lore']);
+  });
 });
 
 describe('the notes on startsOn', () => {

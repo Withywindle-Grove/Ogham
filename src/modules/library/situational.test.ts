@@ -39,6 +39,13 @@ describe('a stat block figure that depends on the situation', () => {
     expect(firstFigure('')).toBeNull();
   });
 
+  // Purpose: a die written in capitals ("2D8") is a die as "2d8" is, so its count is never taken for a figure (review of
+  // spec setting-format, finding 2).
+  it.fails('a die in capitals is never a figure', () => {
+    expect(firstFigure('2D8')).toBeNull();
+    expect(firstFigure('3D6 ft')).toBeNull();
+  });
+
   // Purpose: a first value written as words is read the same way ("60 ft, 120 ft flying").
   it('a situational field whose values are words', () => {
     const speed = { value: '60 ft', when: [{ value: '120 ft', when: 'flying' }] };

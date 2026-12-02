@@ -156,6 +156,29 @@ describe("the editor's stat line", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave.mock.calls[0]![0].fields).toEqual({ Armour: '7', Morale: '8' });
   });
+
+  // Purpose: a figure written another way (no everyday value, or its condition as words) shows as its words, never
+  // "[object Object]", and is kept as the pack wrote it while its words are not changed (review finding 3).
+  it.fails('shows a figure written another way as words, and keeps it', async () => {
+    const noValue = { when: [{ value: 10, when: 'in its lair' }] };
+    const whenAsWords = { value: 7, when: 'in its lair' };
+    const onSave = vi.fn<(data: Record<string, unknown>) => Promise<string | null>>(async () => null);
+    render(
+      <EntryEditor
+        kind="statBlock"
+        entry={{ kind: 'statBlock', packEntryId: 'bog-lurker', name: 'Bog lurker', data: { id: 'bog-lurker', name: 'Bog lurker', fields: { Armour: '7', Morale: noValue, Speed: whenAsWords } } }}
+        entries={[]}
+        usedIds={new Set(['bog-lurker'])}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+    expect(document.body.innerHTML).not.toContain('[object Object]');
+    expect(screen.getByLabelText('Stat line 2: value')).toHaveProperty('value', '10 in its lair');
+    expect(screen.getByLabelText('Stat line 3: value')).toHaveProperty('value', '7 in its lair');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]![0].fields).toEqual({ Armour: '7', Morale: noValue, Speed: whenAsWords });
+  });
 });
 
 describe('no screen shows pursuit.parts yet (⚑ A-2)', () => {

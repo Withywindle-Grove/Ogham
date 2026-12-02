@@ -60,6 +60,15 @@ describe('pack:check on a figure that depends on the situation', () => {
     ]);
   });
 
+  // Purpose: a figure with conditions but no everyday value, and one with its condition written as words, are each
+  // named, so a pack writer can fix the shape the app can't read as a figure (review finding 3).
+  it.fails('notes a figure with no value, and one with its condition as words', () => {
+    expect(encounterNotes(lurker({ Morale: { when: [{ value: 10, when: 'in its lair' }] }, Speed: { value: 7, when: 'in its lair' } }))).toEqual([
+      'statBlocks: "bog-lurker": the field "Morale" has conditions but no everyday value; write the everyday figure first, like { "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }.',
+      'statBlocks: "bog-lurker": the field "Speed" has its "when" as words; write each condition as a list, like { "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }.',
+    ]);
+  });
+
   // Purpose: run end to end, both notes print and never change the exit code.
   it('prints both notes and exits 0', () => {
     const { out, code } = check({

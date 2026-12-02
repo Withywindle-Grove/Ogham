@@ -55,6 +55,15 @@ describe('the neutral id (A-D13)', () => {
     expect(patterned).toEqual(['bronze-band', 'sorrow-blade', 'bent-spear', 'rusted-coat']);
   });
 
+  // Purpose: a hidden item with no name is still scanned, its truth read from its id: its id warns on the pattern, and
+  // a noticed that shares a word with the id warns too (review finding 6).
+  it.fails('scans a hidden item with no name, its truth from its id', () => {
+    const found = texts(pack([{ id: 'reedwife-ring', category: 'ring', noticed: 'Cold; the reedwife sings in it.' }]));
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain('items: "reedwife-ring": an item that starts unidentified or cursed takes');
+    expect(found[1]).toMatch(/^items: "reedwife-ring" starts unidentified or cursed, and its noticed shares "reedwife" with its truth;/);
+  });
+
   // Purpose: a category whose id holds a leak word ("magic-misc") gives a neutral id the scan passes over, since the face
   // shows the category anyway.
   it('is quiet for "magic-misc-07"', () => {
