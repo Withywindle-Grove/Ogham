@@ -27,6 +27,11 @@ Then: the pack format (07) where a question shows a gap; the rebuilds that follo
 - Order: loop 7c starts only after the complete retros of loops 7 and 7b, the architecture pass and the code audit.
 - Before the design sitting: a project review of the pack rules (the `project-review` agent, reports only) lists every rule in the places above, marks duplicates, contradictions, stale lines and gaps, and proposes one home for each. It may run beside the code reviews, after the weekly reset.
 
+## Added 2026-12-02: the rebuilt packs sit beside the old ones
+- The packs the skill builds after loop 7c are told apart from the existing packs, so the existing campaign and its packs stay as they are, and a new campaign on the new packs can be compared with it. Both on the live app.
+- Think long-term: the old packs are in effect deprecated, and the new packs will not always be "new". Mark which packs are the better, up-to-date ones in the least obtrusive way possible.
+- The existing campaign is retired once everything has moved to the new campaign. Neither campaign has started past character creation, so nothing is carried from one to the other.
+
 ## Out of scope
 The packs themselves (they stay private, built by the Pack Creator).
 
