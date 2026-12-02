@@ -6,6 +6,7 @@
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
 import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
   packId: 'pack-fen',
@@ -307,5 +308,11 @@ describe('a place type read by its pack version (lb-18)', () => {
         if (read !== '') expect(PLACE_TYPES).toContain(read);
       }
     }
+  });
+
+  // Purpose: the one table of cases the database's private.place_type and the fake database's ways-on twin are held to
+  // (E-D8) is the rule this function gives, word for word and version for version.
+  it.each(PLACE_TYPE_CASES)('reads $word in version $formatVersion as "$type", as the shared table says', ({ word, formatVersion, type }) => {
+    expect(placeTypeOf(word, formatVersion)).toBe(type);
   });
 });

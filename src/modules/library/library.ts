@@ -117,7 +117,7 @@ const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
-    // Stored as the file says it (1, 2 or 3): public.packs' check takes all three since #311's database half.
+    // Stored as the file says it (1 to 4): public.packs' check takes 1 to 3 since #311's database half, and 4 since place-words #357.
     format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
@@ -209,7 +209,8 @@ export const editPackEntry = defineCommand({
         name: meta.name,
         version: meta.version,
         kind: meta.kind as PackKind,
-        formatVersion: meta.format_version === 1 ? 1 : meta.format_version === 3 ? 3 : 2,
+        // As stored (1 to 4; place-words #357 widened the check to 4): a version 4 pack kept as 2 would read its Areas as Locations.
+        formatVersion: meta.format_version === 1 || meta.format_version === 3 || meta.format_version === 4 ? meta.format_version : 2,
         source: meta.source,
         notes: meta.notes,
         extra: (meta.extra_meta ?? {}) as Record<string, unknown>,
