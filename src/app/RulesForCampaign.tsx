@@ -77,6 +77,9 @@ interface AllowSaved {
   after: Choices;
 }
 
+/** A change to the allowed state when the campaign's rules couldn't be read first: nothing is saved. */
+const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
+
 const RETIRED_WORDS = 'This campaign is retired: nothing in it can change. Bring it back to change its rules.';
 
 export function RulesForCampaign({
@@ -251,7 +254,11 @@ export function RulesForCampaign({
     const run = allowing.current.then(async () => {
       const found = await loadCampaignSetting(db, user.id, campaign.id);
       const link = found?.packs.find((p) => p.id === linkId);
-      if (!link) return null;
+      // The link couldn't be read (gone, or no copy here): nothing saved, and the switch says so rather than doing nothing.
+      if (!link) {
+        toast({ text: READ_FAILED_WORDS, error: true });
+        return null;
+      }
       const after = update(link.optionChoices);
       return (await setOptions([{ linkId, choices: after }], undefined)) ? { before: link.optionChoices, after } : null;
     });

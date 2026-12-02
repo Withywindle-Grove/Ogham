@@ -226,4 +226,16 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     expect(await screen.findByText(/This campaign is retired/)).toBeTruthy();
     expect(stored()).toEqual({});
   });
+
+  // Purpose: when the campaign's rules can't be read again before saving (the link gone), the tap says so and saves
+  // nothing, never doing nothing silently.
+  it('says so when the campaign’s rules cannot be read first', async () => {
+    campaign();
+    const { user, zine } = await openKinds();
+    world.tables.campaign_packs.splice(world.tables.campaign_packs.findIndex((l) => l.id === 'link-zine'), 1);
+    forgetCampaignSetting();
+    await user.click(zine.getByRole('switch', { name: /^Marsh creatures\./ }));
+    expect(await screen.findByText("Couldn't read this campaign's rules, so nothing changed. Try again.")).toBeTruthy();
+    expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(0);
+  });
 });
