@@ -4,6 +4,9 @@
 // exceptions, and each campaign can have its own homebrew pack. Every change here is logged in the campaign.
 import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
+import { storedGroups, storedParts } from './storedLists.ts';
+import type { SupplementGroup } from './supplementGroups.ts';
+import type { SupplementPart } from './supplementParts.ts';
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -48,6 +51,10 @@ export interface CampaignPack {
   sourceTitles?: SourceTitles;
   /** How the pack lays out its stat blocks (07 `meta.statBlockLayout`, pf-13); absent or null without one. */
   statBlockLayout?: StatBlockLayout | null;
+  /** The pack's parts (sp-8; storedLists.ts), when its file has a `parts` list: the campaign allows its toolkit and adventure parts one by one (campaignAllowed.ts). */
+  parts?: SupplementPart[];
+  /** The pack's groups (sp-10, sp-11), when its file has a `groups` list: the campaign allows a pick-many group's members one by one. */
+  groups?: SupplementGroup[];
 }
 
 /** An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). */
@@ -81,6 +88,13 @@ const shortNameOf = (meta: unknown): string | null => {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 };
 
+/** A pack's stored `parts` and `groups` (storedLists.ts), each only when its file has one. */
+const listsOf = (meta: unknown): { parts?: SupplementPart[]; groups?: SupplementGroup[] } => {
+  const parts = storedParts(meta);
+  const groups = storedGroups(meta);
+  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}) };
+};
+
 /** The setting rules attached to a campaign, top of the stack first. Null if they couldn't be loaded. */
 export async function loadCampaignPacks(db: Db, campaignId: string): Promise<CampaignPack[] | null> {
   const [{ data, error }, secrets] = await Promise.all([
@@ -102,6 +116,7 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
       refId: packRefId(row.packs?.extra_meta, row.packs?.name ?? ''),
       sourceTitles: readSourceTitles(row.packs?.extra_meta),
       statBlockLayout: readStatBlockLayout(row.packs?.extra_meta),
+      ...listsOf(row.packs?.extra_meta),
       version: row.packs?.version ?? '',
       kind: (row.packs?.kind ?? 'setting') as PackKind,
       optionChoices: asChoices(row.option_choices),

@@ -25,7 +25,8 @@ export type ResolvedEntry = CampaignEntry & {
   preferred: boolean;
   /**
    * Set when the campaign's options switch it off (its `option` spec, of-3; optionGate.ts): kept in the setting so a
-   * character who already has it still shows it, and left out of every list (`entriesInPlay`).
+   * character who already has it still shows it, and left out of every list (`entriesInPlay`). For an entry the campaign
+   * doesn't allow (its part, or its pick-many group; campaignAllowed.ts), the reserved key that keeps it out, with no `offLabel`.
    */
   optionOff?: string;
   /** The words for `optionOff` on a row ("Off · Bronze": the choice that switches it off; bq3-17 (6)). */
