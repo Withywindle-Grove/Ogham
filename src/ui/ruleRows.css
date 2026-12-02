@@ -377,3 +377,98 @@
   flex-direction: column;
   margin-inline-start: var(--space-5);
 }
+
+/* Pick lists side by side (sp-23; 56-1, 56-6): one column of buttons, every one the widest's width, at the rows' right
+   on a tablet; on a phone under their words, at the left, still one width. Each row is a subgrid of the group's. */
+.supplement__picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: var(--space-3);
+}
+
+.supplement__picks > .rule-pick {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.supplement__picks > .rule-pick > .rule-row__control {
+  grid-column: 2;
+  max-inline-size: none;
+}
+
+.supplement__picks .rule-pick__button {
+  inline-size: 100%;
+}
+
+/* The group's last row keeps its dotted rule when a row follows the group. */
+.supplement__picks:not(:last-child) > .rule-pick:last-child {
+  border-block-end: var(--line-hair) dotted var(--row-rule);
+}
+
+@media (max-width: 599px) {
+  .supplement__picks {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .supplement__picks > .rule-pick > .rule-row__text {
+    grid-column: 1 / -1;
+  }
+
+  .supplement__picks > .rule-pick > .rule-row__control {
+    grid-column: 1;
+  }
+}
+
+/* The choices' pop-up, pick many (C3; 56-2): the count, then Allow all and Allow none, 8 px apart; on a phone the
+   count on its own line and the two buttons sharing the width. */
+.pick-sheet__all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.pick-sheet__count {
+  flex: 1 1 auto;
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+/* A member per row; two columns in the Wide pop-up from 700 px, one in the sheet. */
+.pick-sheet__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-5);
+}
+
+.pick-member__name {
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.pick-member__name .info-button {
+  vertical-align: middle;
+}
+
+@media (min-width: 700px) {
+  .pick-sheet__rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* In two columns the last row of each keeps its rule only when another row sits under it. */
+  .pick-sheet__rows > .pick-member:nth-last-child(2):nth-child(odd) {
+    border-block-end: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .pick-sheet__count {
+    flex-basis: 100%;
+  }
+
+  .pick-sheet__all > .button-secondary {
+    flex: 1 1 0;
+  }
+}

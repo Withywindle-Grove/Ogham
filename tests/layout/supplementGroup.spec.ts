@@ -32,7 +32,7 @@ async function openRulesTab(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   const group = page.getByRole('region', { name: ZINE });
-  const kind = group.getByRole('button', { name: /^Optional rules, 7/ });
+  const kind = group.getByRole('button', { name: /^Optional rules, 9/ });
   await kind.scrollIntoViewIfNeeded();
   if ((await kind.getAttribute('aria-expanded')) !== 'true') await kind.click();
   await expect(group.getByRole('switch', { name: 'Cantrips' })).toBeVisible();
@@ -42,7 +42,7 @@ async function openRulesTab(page: Page) {
 
 /** Every target in the group: 44 px, 8 px from the others; rows one indent in from the kind's line, never more. */
 async function checkGroup(group: Locator, width: number) {
-  await expect(group.getByText('7 rules, 999 toolkit, 1 adventure, none on')).toBeVisible();
+  await expect(group.getByText('9 rules, 999 toolkit, 1 adventure, none on')).toBeVisible();
   await expect(group.getByText('Written for River Rules')).toBeVisible();
   const m = await group.evaluate((root) => {
     const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom, 0);

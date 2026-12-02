@@ -7,8 +7,8 @@
 //     setting, "Written for <setting>; some rules may not fit."; nothing blocked).
 //   * The Optional rules kind: its topics (the pack's headings, a category with no group read as one), each with its
 //     rows one indent in: a rule, a pick-one (one option, "Pick one." before its source) or a pick list (pick many;
-//     drawn by #327). A rule set under a heading joins its heading's rows (one indent at most). Three topics or more
-//     are folds; two or fewer plain headings. A topic's timing is said once on its line; a row that differs says its own.
+//     its members, `pickMembers`; its visit's toast, `pickVisitWords`; C3). A rule set under a heading joins its
+//     heading's rows (one indent at most). Three topics or more are folds; two or fewer plain headings. A topic's timing is said once on its line; a row that differs says its own.
 //   * An adventure's own rules are its adventure's (C05, #326), never in the Optional rules kind.
 // A pack without parts has no layout: it draws as today.
 
@@ -238,4 +238,57 @@ export function pickOneChoices<C extends { name: string; short?: string }>(choic
 export function supplementRow(item: Extract<SupplementItem, { kind: 'rule' }>, source: RuleSource, sources: readonly RuleSource[]): { source: string; choices?: OptionalRule['choices'] } {
   const line = supplementSourceLine(item, source.shortName);
   return item.pickOne ? { source: line, choices: pickOneChoices(item.rule.choices, settingNameFor(item.rule, source.packId, sources)) } : { source: line };
+}
+
+/** One member of a pick list as its pop-up draws it (56-2): its name, its source line, what it is (behind ⓘ), allowed or not. */
+export interface PickMember {
+  id: string;
+  name: string;
+  /** Its own page reference, else the part it comes in ("Reed Zine 2"), else ''. */
+  source: string;
+  /** Its description and notes, for its ⓘ; '' with none. */
+  about: string;
+  allowed: boolean;
+}
+
+const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * A pick list's members (C3; sp-11), in the pack's order: each class or kindred naming the group, allowed when the
+ * campaign stores it "on" (`$pick:<id>`, campaignAllowed.ts; none stored: none allowed, sp-3).
+ */
+export function pickMembers(group: SupplementGroup, supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries'>, choices: Choices): PickMember[] {
+  const picked = allowedPicks(choices);
+  return groupMembers(group.id, supplement.entries, supplement.groups).map((entry) => ({
+    id: entry.packEntryId,
+    name: words(entry.data.name) || entry.packEntryId,
+    source: words(entry.data.source) || (supplement.parts.find((p) => p.id === partOf(entry.data))?.name ?? ''),
+    about: [words(entry.data.description), words(entry.data.notes)].filter(Boolean).join(' '),
+    allowed: picked.includes(entry.packEntryId),
+  }));
+}
+
+/** A pick list's state, on its row's button and at its pop-up's head: "3 of 16 allowed" (56's words table). */
+export const pickCountWords = (allowed: number, of: number): string => `${allowed} of ${of} allowed`;
+
+/** A list's members as a toast names them: its name with a small first letter ("Kin-classes" → "kin-classes"). */
+const membersNoun = (groupName: string) => groupName.charAt(0).toLowerCase() + groupName.slice(1);
+
+/**
+ * The one toast that closes a visit to a pick list (C4 of the critique; 56-2, 56's words table): "Allowed 3
+ * kin-classes." and, both ways, "Allowed 3 kin-classes, removed 1.". One member is named ("Allowed Lantern Warden.");
+ * a visit that only removed says "Removed 2 kin-classes." (not drawn on page 56). '' when the visit changed nothing,
+ * so no toast shows. `added` and `removed` are the members' names, the net change between opening and closing.
+ */
+export function pickVisitWords(groupName: string, added: readonly string[], removed: readonly string[]): string {
+  const some = (names: readonly string[]) => (names.length === 1 ? names[0]! : `${names.length} ${membersNoun(groupName)}`);
+  if (added.length > 0 && removed.length > 0) return `Allowed ${some(added)}, removed ${removed.length}.`;
+  if (added.length > 0) return `Allowed ${some(added)}.`;
+  if (removed.length > 0) return `Removed ${some(removed)}.`;
+  return '';
+}
+
+/** A visit's net change: the members allowed at its close and not at its opening, and the other way round, by id. */
+export function pickVisit(before: readonly string[], after: readonly string[]): { added: string[]; removed: string[] } {
+  return { added: after.filter((id) => !before.includes(id)), removed: before.filter((id) => !after.includes(id)) };
 }

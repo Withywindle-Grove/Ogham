@@ -41,8 +41,9 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
-import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
+import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { withPicks } from '../modules/library/campaignAllowed.ts';
+import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
@@ -108,6 +109,8 @@ export function RulesForCampaign({
   // The clock, for the first day's start time (B13): whether it has moved decides if the start time can still move it.
   const [startClock, setStartClock] = useState<{ clock: Clock; moved: boolean } | 'unread' | null>(null);
   const here = useRef<HTMLDivElement>(null);
+  // A pick list's saves, one after another (C3): each reads the link's choices as the last one left them.
+  const allowing = useRef<Promise<unknown>>(Promise.resolve());
   const toast = useToast();
   // Changes save at once; "Saved" follows the last one (ruled 2026-10-26).
   const savedToast = useSavedToast();
@@ -229,6 +232,31 @@ export function RulesForCampaign({
     const done = await setOptions(plan.changes.map((c) => ({ linkId: c.linkId, choices: c.next })), plan.mode?.next);
     if (!done) return;
     toast({ text, onUndo: () => void setOptions(plan.changes.map((c) => ({ linkId: c.linkId, choices: c.previous })), plan.mode?.previous) });
+  }
+
+  // A pick list's members allowed or not (C3, sp-11): saved at once, one rules.setOptions each, in the order tapped, each
+  // on the link's choices as they stand after the one before (a quick second tap never undoes the first). No toast
+  // here: closing the pop-up shows one for the visit (`allowVisit`).
+  function allow(linkId: string, memberIds: readonly string[], allowed: boolean): Promise<boolean> {
+    const run = allowing.current.then(async () => {
+      const found = await loadCampaignSetting(db, user.id, campaign.id);
+      const link = found?.packs.find((p) => p.id === linkId);
+      if (!link) return false;
+      return setOptions([{ linkId, choices: withPicks(link.optionChoices, memberIds, allowed) }], undefined);
+    });
+    const settled = run.catch(() => false);
+    allowing.current = settled;
+    return settled;
+  }
+
+  // A visit's Undo (56-2): each member back as it was when the pop-up opened, in one change.
+  function allowBack(linkId: string, visit: { added: string[]; removed: string[] }) {
+    const run = allowing.current.then(async () => {
+      const found = await loadCampaignSetting(db, user.id, campaign.id);
+      const link = found?.packs.find((p) => p.id === linkId);
+      return link ? setOptions([{ linkId, choices: withPicks(withPicks(link.optionChoices, visit.added, false), visit.removed, true) }], undefined) : false;
+    });
+    allowing.current = run.catch(() => false);
   }
 
   // The app's own rules in their topic groups, shared with campaign creation's App section (tf-7; appRules.tsx).
@@ -428,6 +456,16 @@ export function RulesForCampaign({
             layout={layout}
             top={presets}
             ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
+            pickRow={(item) => (
+              <PickListRow
+                name={item.group.name}
+                members={source.supplement ? pickMembers(item.group, source.supplement, source.choices) : []}
+                blocked={retired ? RETIRED_WORDS : undefined}
+                onBlocked={(why) => toast({ text: why })}
+                onChange={(ids, allowed) => allow(source.link.id, ids, allowed)}
+                onUndo={(visit) => allowBack(source.link.id, visit)}
+              />
+            )}
           />
         ),
       });
