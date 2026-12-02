@@ -1,6 +1,7 @@
 // An adventure's Areas in the pack checker (lb-19; spec adventure-format, B1, ticket #372): an Area's `mode`, its
 // `arrivalId` and its `settlement` block, checked as 07 Adventure packs §2 says, and each Area's entrances listed (routes
-// into it from another Area). Notes and a list only: nothing blocks an import, and the exit code stays.
+// into it from another Area), and the links the Pack Creator added counted per Area (#373). Notes and lists only:
+// nothing blocks an import, and the exit code stays.
 // The app's one reading of an Area (src/modules/expedition/areas.ts) decides what an Area is and which Area a place sits
 // in; a place's type is read by the file's version there (placeTypeOf), never compared here.
 //
@@ -79,4 +80,33 @@ export function areaEntrances(file) {
     byArea.set(into, lines);
   }
   return read.filter((p) => byArea.has(p)).map((area) => `${nameOf(area)} (${area.entryId}): ${byArea.get(area).join('; ')}`);
+}
+
+/**
+ * The links the Pack Creator added, per Area (lb-21; spec adventure-format, B2, #373): each route marked `added: true`,
+ * counted under the Area its `from` sits in (`areaOf`), as lines "<Area>: N added link(s): <from> to <to>; …", in the
+ * pack's order, for the Pack Creator to take to the GM before the pack is finalized. A link whose `from` sits in no
+ * Area (or is no place of the pack) is counted under "Outside any Area", last, so none goes uncounted. Empty when none.
+ */
+export function areaAddedLinks(file) {
+  if (!isObject(file) || !Array.isArray(file.routes)) return [];
+  const { read, byId, rawById } = Array.isArray(file.locations) ? placesOf(file) : { read: [], byId: new Map(), rawById: new Map() };
+  const nameOf = (id) => {
+    const raw = rawById.get(id);
+    return raw && isText(raw.name) ? raw.name.trim() : id;
+  };
+  const OUTSIDE = 'Outside any Area';
+  const byArea = new Map();
+  for (const route of file.routes.filter((r) => isObject(r) && r.added === true)) {
+    const fromId = isText(route.from) ? route.from.trim() : '';
+    const toId = isText(route.to) ? route.to.trim() : '';
+    const from = byId.get(fromId);
+    const area = from ? areaOf(from, read) : null;
+    const key = area ?? OUTSIDE;
+    const lines = byArea.get(key) ?? [];
+    lines.push(`${nameOf(fromId) || '(no from)'} to ${nameOf(toId) || '(no to)'}`);
+    byArea.set(key, lines);
+  }
+  const line = (name, links) => `${name}: ${links.length} added link${links.length === 1 ? '' : 's'}: ${links.join('; ')}`;
+  return [...read.filter((p) => byArea.has(p)).map((area) => line(nameOf(area.entryId), byArea.get(area))), ...(byArea.has(OUTSIDE) ? [line(OUTSIDE, byArea.get(OUTSIDE))] : [])];
 }

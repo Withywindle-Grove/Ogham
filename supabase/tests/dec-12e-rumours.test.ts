@@ -8,7 +8,8 @@
 //   * the truth and the note are in no payload a player receives: the given rows, the log's lines, and what a player
 //     gets back from give_rumour (a refusal);
 //   * Undo marks a give undone and players no longer read it;
-//   * a second give of a row to the same hearer is refused in words; a player can't give, nor change a give's kind.
+//   * a second give of a row to the same hearer is refused in words; a player can't give, nor change a give's kind;
+//   * a row's `givenAt` (#373) stays on the GM's table, in no give a player reads.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -53,7 +54,8 @@ beforeAll(async () => {
           uses: ['world.rumours'],
           rows: [
             { min: 1, max: 1, result: COG, truth: 'true', note: NOTE },
-            { min: 2, max: 3, result: `${TIDEWIFE} ([[npc:ew-tidewife|ask her]])`, truth: 'partial', note: NOTE },
+            // Heard at one place (givenAt, #373): the GM's alone, never part of a give.
+            { min: 2, max: 3, result: `${TIDEWIFE} ([[npc:ew-tidewife|ask her]])`, truth: 'partial', note: NOTE, givenAt: 'ew-quay-steps' },
             { min: 4, max: 4, result: LIGHT, truth: 'false', note: NOTE },
           ],
         },
@@ -149,6 +151,22 @@ describe('giving a row (rumour.give)', () => {
     const rows = must(await world.admin.from('hook_sends').select('*').eq('campaign_id', world.campaignId).eq('kind', 'rumour'));
     expect(rows.length).toBeGreaterThan(0);
     noTruth(JSON.stringify(rows));
+  });
+
+  // Purpose: a row's `givenAt` (#373) stays on the GM's table, but a given rumour carries its words alone to a
+  // player: no player's gives nor log lines hold `givenAt` or the place it names, nor does the stored give.
+  it('keeps givenAt for the GM: no give, stored or read by a player, carries it', async () => {
+    const table = must(await world.admin.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'table').eq('pack_entry_id', TABLE).single());
+    expect(JSON.stringify(table.data)).toContain('"givenAt":"ew-quay-steps"');
+    const stored = JSON.stringify(must(await world.admin.from('hook_sends').select('*').eq('campaign_id', world.campaignId).eq('kind', 'rumour')));
+    for (const person of [world.playerA, world.playerB]) {
+      const rows = await givesAs(person);
+      expect(rows.some((r) => r.hook_key === `${TABLE}#2-3`)).toBe(true);
+      for (const payload of [JSON.stringify(rows), await linesAs(person), stored]) {
+        expect(payload).not.toContain('givenAt');
+        expect(payload).not.toContain('ew-quay-steps');
+      }
+    }
   });
 
   // Purpose: a second give of a row to the same hearer is refused in words, and nothing is written.

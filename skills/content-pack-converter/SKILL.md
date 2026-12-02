@@ -114,6 +114,7 @@ Each is defined, with what the app does with it, in the 07 section named; read i
 | #311 | `formatVersion: 3`; a route's `opensAfter`; a `fly` way and a way's `requires` | Versions; Adventure packs §3 |
 | #312 | A map's `keys` | Adventure packs §9 |
 | #356 to #361 | `formatVersion: 4`; a place's `type` in the screen's words (`area`, `location`) | Versions; Adventure packs §2 |
+| #373 | A person's `canJoin`; a route's `added` (the GM check of added links before a pack is finalized: `pack-places`, Routes); a rumour row's and a hook's `givenAt` | Adventure packs §3, §5, §7, §7a |
 
 #307 (`pack:diff`) adds a script, not a field: `npm run pack:diff -- old/<name>.pack.json new/<name>.pack.json` lists the entries a new build adds, removes, renames (through `replaces`) and changes; `-- --stack <old folder> <new folder>` does it pack by pack (`docs/testing.md`, the checks table).
 

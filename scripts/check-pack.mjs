@@ -41,7 +41,8 @@ import { replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
-import { areaEntrances, areaNotes } from './pack-areas.mjs';
+import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
+import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -162,6 +163,8 @@ async function checkOne(path) {
   notes.push(...treasureItemNotes([{ name: meta.name, file, entries }]));
   // An Area's mode, arrival place and settlement block (lb-19, #372).
   notes.push(...areaNotes(file));
+  // A person's canJoin, a route's added, a rumour row's or a hook's givenAt (#373).
+  notes.push(...adventureMarkNotes(file));
   if (notes.length > 0)
     console.log(
       `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
@@ -172,6 +175,13 @@ async function checkOne(path) {
   if (entrances.length > 0)
     console.log(
       `\nEntrances, per Area (${entrances.length}; routes into it from another Area):\n${entrances.map((m) => `  - ${m}`).join("\n")}`,
+    );
+
+  // The links the Pack Creator added, per Area (lb-21, #373): to take to the GM before the pack is finalized.
+  const added = areaAddedLinks(file);
+  if (added.length > 0)
+    console.log(
+      `\nAdded links, per Area (links the book doesn't draw; take them to the GM before the pack is finalized):\n${added.map((m) => `  - ${m}`).join("\n")}`,
     );
 
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
