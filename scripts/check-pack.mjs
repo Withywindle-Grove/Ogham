@@ -39,7 +39,7 @@ import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
-import { pinnedCopyNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -353,7 +353,7 @@ if (stacked) {
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   const refs = stackReferences(packs);
   console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)]]) {
+  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)]]) {
     if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
   }
 }
