@@ -22,10 +22,10 @@ const idsOf = (file, part) => new Set(entriesOf(file, part).map((e) => e.id).fil
 const hasRequires = (file) => isObject(file.meta) && Array.isArray(file.meta.requires) && file.meta.requires.length > 0;
 
 /**
- * The format version a file's place words are read by (lb-18, E-D10): 4 when it says 4; anything else is read by the
- * importer as version 1 to 3, whose place words are the same.
+ * The format version a file's place words are read by (lb-18, E-D10): the version it names, 1 to 4; anything else (none,
+ * 0, 5, a fraction) is read by the importer as an older version, whose place words are version 1's, so it reads as 1.
  */
-const placeVersion = (file) => (file.formatVersion === 4 ? 4 : typeof file.formatVersion === 'number' && file.formatVersion >= 1 ? file.formatVersion : 1);
+const placeVersion = (file) => ([1, 2, 3, 4].includes(file.formatVersion) ? file.formatVersion : 1);
 
 /**
  * The note for a place type the file's version doesn't read (07 Adventure packs §2; E-D10), or null. The words are the

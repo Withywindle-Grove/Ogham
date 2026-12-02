@@ -1726,9 +1726,13 @@ export function createFakeDb(): FakeWorld {
         if ([pc.gm_value, pc.gm_trigger, pc.gm_stat_line].some((v) => String(v ?? '').length > 1000)) return plain("A piece's GM note is at most 1000 characters.");
       }
       const nothing = (v: unknown) => (typeof v === 'string' && v ? v : null);
+      // The stored type is read from the entry (its GM-only part over it), trimmed, by its pack's format version, never
+      // the `pack_type` the app sends (E-D9; …_place_words_357_stored_types.sql).
+      const whole: Row = { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) };
+      const entryType = placeTypeOf(typeof whole.type === 'string' ? whole.type.trim() : null, Number(tables.packs.find((k) => k.id === pack)?.format_version ?? 1));
       const place: Row = {
         ...packlessPlace, id: newId('place'), campaign_id: campaign, name: entry.name, description: '', version: 1, undone: false, created_by: me(),
-        pack_id: pack, pack_entry_id: entry_id, pack_type: nothing(facts.pack_type), pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
+        pack_id: pack, pack_entry_id: entry_id, pack_type: entryType || null, pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
         players_name: String(facts.players_name ?? '').trim(), terrain_id: nothing(facts.terrain_id), region_id: nothing(facts.region_id),
         settlement: facts.settlement && typeof facts.settlement === 'object' ? facts.settlement : null,
         created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString(),

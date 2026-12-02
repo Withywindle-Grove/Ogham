@@ -166,6 +166,8 @@ export interface PicturePiece {
 export const shownCount = (pieces: readonly Piece[]): number => pieces.filter((p) => p.shown).length;
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
+/** A pack's raw place `type`, its blanks trimmed as the database's readers trim it (`btrim` before `private.place_type`). */
+const rawType = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
 /** A piece's lead-in (2c, pf-3) only when it has one: a piece without one reads exactly as before. */
 const leadOf = (value: unknown): { lead?: string } => (typeof value === 'string' && value ? { lead: value } : {});
 const num = (value: unknown, fallback = 1) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -231,7 +233,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
         packKind: pack.kind,
         entryId: String(r.pack_entry_id),
         name: text(r.name),
-        type: placeTypeOf(r.type, versions.get(pack.id) ?? 1),
+        type: placeTypeOf(rawType(r.type), versions.get(pack.id) ?? 1),
         parentId: text(r.parent) || null,
         key: text(r.key) || null,
         hex: text(r.hex) || null,
@@ -263,9 +265,10 @@ export async function loadFormatVersions(db: Db, packIds: readonly string[]): Pr
 
 /**
  * A location entry's data with its `type` in the new words, read by its pack's format version (E-D2): every loader of a
- * place entry passes it through here, so the rest of the app compares the new words only (E-D3).
+ * place entry passes it through here, so the rest of the app compares the new words only (E-D3). Its blanks are trimmed
+ * first, as the database trims them, so a padded word reads the same on both sides.
  */
-export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(data.type, formatVersion) });
+export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
 
 /**
  * One location entry whole (its GM side included), for the pick, its `type` in the new words (`withPlaceType`): null

@@ -5,10 +5,15 @@
 //   * both read as the same places, each the same Area or Location, with the same words and the same holders of
 //     Locations;
 //   * `area` in a version 3 pack is a Location, in a version 4 pack an Area; `site` in a version 4 pack is no type;
-//   * one place's entry and a place's chain carry the type in the new words, and a place made from it stores them.
+//   * one place's entry and a place's chain carry the type in the new words, and a place made from it stores them;
+//   * a word with blanks around it (`site ` in version 3) is trimmed first, as the database trims it, so the app and
+//     the database read the same place as the same Area;
+//   * the stand-in database stores the type read from the entry, never the `pack_type` the app sends (E-D9).
 import { beforeEach, describe, expect, it } from 'vitest';
+import { runCommand } from '../../core/commands.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { composePackPlace } from './placeFromPack.ts';
+import { composePackPlace, placeFromPack } from './placeFromPack.ts';
 import { knowledgeParts } from './placeKnowledge.ts';
 import { forgetPackPlaces, loadPackPlaceEntry, loadPackPlaces } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
@@ -98,5 +103,37 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
       expect(parts.area?.entryId).toBe('eel-weirs');
       expect(parts.reach).toBe('The Eel Weirs');
     }
+  });
+
+  // Purpose (review of #387, finding 1): a pack's word with blanks around it reads as the database reads it (trimmed),
+  // so a version 3 `site ` is the same Area in the GM's picker, in one place's entry and in its chain as the database
+  // stores and names it.
+  it('trims a padded word before reading it, as the database does', async () => {
+    const packId = seedMirefen(3);
+    for (const e of world.tables.library_entries.filter((x) => x.pack_id === packId)) {
+      const data = e.data as Record<string, unknown>;
+      if (data.type === 'site') data.type = ' site ';
+      if (e.pack_entry_id === 'weir-1') data.type = 'area\t';
+    }
+    const places = (await loadPackPlaces(world.db, campaign)) ?? [];
+    expect(places.find((p) => p.entryId === 'eel-weirs')?.type).toBe('area');
+    expect(places.find((p) => p.entryId === 'weir-1')?.type).toBe('location');
+    expect((await loadPackPlaceEntry(world.db, packId, 'eel-weirs'))?.data.type).toBe('area');
+    const chain = (await loadPlaceChain(world.db, packId, 'weir-1')) ?? [];
+    expect(chain.map((e) => e.data.type)).toEqual(['location', 'area', 'region']);
+  });
+
+  // Purpose (review of #387, finding 4(a)): the stand-in database stores a place's type read from its entry by its
+  // pack's version, as the real make_place_from_pack does (E-D9), so a device sending an older word (`area` for a
+  // version 3 Location) still stores `location`, and the app's tests see what the database would store.
+  it('stores the type read from the entry, not the one the app sends', async () => {
+    const packId = seedMirefen(3);
+    const entry = await loadPackPlaceEntry(world.db, packId, 'weir-1');
+    if (!entry) throw new Error('not read');
+    const oldDevice = { ...entry, data: { ...entry.data, type: 'area' } };
+    const gm = { id: gmId, roles: { [campaign]: 'gm' as const } };
+    const made = await runCommand(createAppRegistry(), world.db, gm, placeFromPack, { campaignId: campaign, entry: oldDevice });
+    if (!made.ok) throw new Error(made.message);
+    expect(world.tables.places.find((p) => p.id === made.value.id)?.pack_type).toBe('location');
   });
 });

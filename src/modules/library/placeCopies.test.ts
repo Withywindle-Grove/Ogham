@@ -61,6 +61,18 @@ describe('an export keeps each place what it is', () => {
     expect(placesOf(again)).toEqual(placesOf(read(MIREFEN_V3)));
   });
 
+  // Purpose (review of #387, finding 1): a version 3 word with blanks around it (`site `, which the database trims and
+  // reads as an Area) exports as version 4's `area`, so the export reads as the same Area; it is not carried padded
+  // into version 4, where `site` is no type.
+  it('reads a padded word trimmed, as the database does', () => {
+    const { file } = packFile({ name: 'Mirefen', version: '1', kind: 'adventure', formatVersion: 3 }, [
+      { kind: 'location', packEntryId: 'old-sluice', name: 'Old Sluice', data: { id: 'old-sluice', name: 'Old Sluice', type: 'site ' } },
+      { kind: 'location', packEntryId: 'mill-race', name: 'Mill race', data: { id: 'mill-race', name: 'Mill race', type: ' location' } },
+    ]);
+    expect(file.formatVersion).toBe(4);
+    expect((file.locations as { type?: string }[]).map((l) => l.type)).toEqual(['area', undefined]);
+  });
+
   // Purpose: a pack with no places exports exactly as it did before this change (version 2, entries as stored).
   it('writes a pack with no places as before', () => {
     const { file } = packFile({ name: 'Reed Rules', version: '1', kind: 'setting', formatVersion: 3 }, [

@@ -230,6 +230,9 @@ describe('place.fromPack through the stand-in database', () => {
     campaign = world.addCampaign('The Ash Barrows', gmId);
     const wren = world.addCharacter(campaign, 'Wren', { ownerId: samId });
     world.addMember(campaign, samId, 'player', wren);
+    // The region pack writes its places in version 4's words (`location`, `area`): the stored type is read from the
+    // entry by its pack's version, as the database reads it (E-D9), so the pack's row names its version.
+    world.tables.packs.push({ id: 'pack-region', owner_user_id: gmId, campaign_id: null, name: 'Oath Isle region', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-region', campaign_id: campaign, pack_id: 'pack-region', option_choices: {}, priority: 1 });
     world.tables.library_entries.push(
       { id: 'entry-hex', pack_id: 'pack-region', kind: 'location', pack_entry_id: 'oath-hex', name: 'Oath Isle', data: oathIsle('oath-hex', 'location').data },

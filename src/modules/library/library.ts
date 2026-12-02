@@ -161,14 +161,15 @@ export const copyHomebrewToLibrary = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const pack = await db.from('packs').select('id, format_version').eq('id', input.packId);
     if (pack.error) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
-    if (pack.data.length === 0) return notAllowed();
+    const row = pack.data[0];
+    if (!row) return notAllowed();
     const stored = await loadPackEntries(db, input.packId);
     if (!stored) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
     if (stored.length === 0) return failed("There's nothing in it to copy yet.");
     // A homebrew holding places is copied as version 4, its places in the new words (E-D4); else as version 2, as before.
-    const { formatVersion, entries } = placesInNewWords(stored, pack.data[0]!.format_version, 2);
+    const { formatVersion, entries } = placesInNewWords(stored, row.format_version, 2);
     const copy: ReadPack = {
-      meta: { name: `${input.name} (copy)`, version: '1', kind: 'homebrew', formatVersion: formatVersion as ReadPack['meta']['formatVersion'], source: '', notes: '', extra: {} },
+      meta: { name: `${input.name} (copy)`, version: '1', kind: 'homebrew', formatVersion, source: '', notes: '', extra: {} },
       entries,
       counts: {},
       warnings: [],

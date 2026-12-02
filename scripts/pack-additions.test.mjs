@@ -313,6 +313,20 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(v4)).toContain('locations: "eel-trap": type "trap" isn\'t one of region, area, location, floor, room, building.');
   });
 
+  // Purpose (review of #387, finding 3): a file naming a version the app doesn't know (5) is read by the importer as an
+  // older version, so the checker reads its place words as version 1's, not version 4's: `site` and `area` get no note,
+  // and version 4's `location` is noted.
+  it('reads an unknown format version\'s place words as version 1\'s, as the importer does', () => {
+    const v5 = { ...good(), formatVersion: 5, locations: [
+      { id: 'old-sluice', name: 'Old Sluice', type: 'site' },
+      { id: 'sluice-gate', name: 'Sluice gate', type: 'area', parentId: 'old-sluice' },
+      { id: 'mill-race', name: 'Mill race', type: 'location', parentId: 'old-sluice' },
+    ] };
+    expect(additionNotes(v5).filter((n) => /word/.test(n))).toEqual([
+      'locations: "mill-race": location is a version 4 word; set formatVersion to 4, or write area.',
+    ]);
+  });
+
   /** An invented Area, Old Sluice, holding one Location, in a pack of the given version's words; `mark` goes on the Area. */
   const sluice = (formatVersion, mark) => ({ ...good(), formatVersion, locations: [
     { id: 'old-sluice', name: 'Old Sluice', type: formatVersion === 4 ? 'area' : 'site', ...mark },

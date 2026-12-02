@@ -50,7 +50,7 @@ const OLD_WORDS: Readonly<Record<string, PlaceType>> = { site: 'area', area: 'lo
  */
 export function placeTypeOf(type: unknown, formatVersion: number): PlaceType | '' {
   if (typeof type !== 'string') return '';
-  if (formatVersion < 4 && type in OLD_WORDS) return OLD_WORDS[type]!;
+  if (formatVersion < 4 && Object.hasOwn(OLD_WORDS, type)) return OLD_WORDS[type]!;
   if (formatVersion < 4 && type === 'location') return '';
   return (PLACE_TYPES as readonly string[]).includes(type) ? (type as PlaceType) : '';
 }
