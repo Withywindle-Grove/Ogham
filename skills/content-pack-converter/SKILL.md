@@ -81,6 +81,7 @@ packs/<source-slug>/
    - the off-spec list;
    - the open list (or "nothing open");
    - for adventures: upload the contents of `images/` to a Google Drive folder and pick that folder at import (07 §9).
+   - for a bundle (07 §9, "The folder a bundle is zipped from"): one folder, the pack file at its top, each map's picture under it at the path its `file` names; zip the folder whole. The pictures to put in are the ones the maps' `file` paths name, so read them from the pack, not from a list kept by hand; `npm run pack:check -- <the .zip>` names any that is missing.
 
 ## Field mapping reminders (setting and homebrew; also the v1/v2 kinds in adventures)
 
@@ -92,6 +93,7 @@ The specialists follow these; check them when you merge.
 - Empty is left out rather than written as `null` or `""`.
 - Setting and homebrew packs: rules in the book's exact wording where it carries the rule (ruled 2026-11-03: private packs may keep the books' wording); the copy check is information only. Which fields are book text and which are the pack's own, and how to extract and check them: PLAYBOOK §11. Adventures follow 07's "Adventure packs: content rules" (own words, as long as needed; exact quotes only where the wording is the clue).
 - Anything ambiguous goes in `meta.notes` rather than a guess.
+- Treasure (a place's `treasure` and `hoards`, a table row's `treasure`) keeps the book's printed order, with no `order` field; every treasure line that names an item carries its `itemId`, matched by its words in the build. The app reads the `itemId` alone; `pack:check` warns on a line whose words name an item but has none (07 Adventure packs §2, "The printed order and the item").
 - Before shaping a field, read its 07 section's **"What the app does with it"** line: it says whether the app reads the field today, keeps it unread, or leaves it out at import.
 
 The full list is in `skills/pack-mechanics/SKILL.md`.
