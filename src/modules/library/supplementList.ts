@@ -17,6 +17,7 @@
 
 import { allowedParts, allowedPicks } from './campaignAllowed.ts';
 import { partHolds, type PartRow } from './partRows.ts';
+import { pieceKey, switchedOffWords, whoUsesWords } from './pieceUsers.ts';
 import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
@@ -282,15 +283,23 @@ export interface PickMember {
   /** Its description and notes, for its ⓘ; '' with none. */
   about: string;
   allowed: boolean;
+  /** The characters using it, by name (#328; `charactersUsing`): its rows say so while it is off. Absent where none are read (set-up). */
+  usedBy?: readonly string[];
 }
 
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /**
  * A pick list's members (C3; sp-11), in the pack's order: each class or kindred naming the group, allowed when the
- * campaign stores it "on" (`$pick:<id>`, campaignAllowed.ts; none stored: none allowed, sp-3).
+ * campaign stores it "on" (`$pick:<id>`, campaignAllowed.ts; none stored: none allowed, sp-3). With `usersOf` (the
+ * Rules tab, #328), each says who uses it, asked by its key ("race/ash-kin", `pieceKey`).
  */
-export function pickMembers(group: SupplementGroup, supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries'>, choices: Choices): PickMember[] {
+export function pickMembers(
+  group: SupplementGroup,
+  supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries'>,
+  choices: Choices,
+  usersOf?: (key: string) => readonly string[],
+): PickMember[] {
   const picked = allowedPicks(choices);
   return groupMembers(group.id, supplement.entries, supplement.groups).map((entry) => ({
     id: entry.packEntryId,
@@ -298,6 +307,7 @@ export function pickMembers(group: SupplementGroup, supplement: Pick<SupplementS
     source: words(entry.data.source) || (supplement.parts.find((p) => p.id === partOf(entry.data))?.name ?? ''),
     about: [words(entry.data.description), words(entry.data.notes)].filter(Boolean).join(' '),
     allowed: picked.includes(entry.packEntryId),
+    ...(usersOf ? { usedBy: usersOf(pieceKey(entry)) } : {}),
   }));
 }
 
@@ -310,15 +320,22 @@ const membersNoun = (groupName: string) => groupName.charAt(0).toLowerCase() + g
 /**
  * The one toast that closes a visit to a pick list (C4 of the critique; 56-2, 56's words table): "Allowed 3
  * kin-classes." and, both ways, "Allowed 3 kin-classes, removed 1.". One member is named ("Allowed Lantern Warden.");
- * a visit that only removed says "Removed 2 kin-classes." (not drawn on page 56). '' when the visit changed nothing,
- * so no toast shows. `added` and `removed` are the members' names, the net change between opening and closing.
+ * a visit that only removed says "Removed 2 kin-classes." (not drawn on page 56), one member alone "Switched off
+ * Moss-kin." (56-3's words). '' when the visit changed nothing, so no toast shows. `added` and `removed` are the
+ * members' names, the net change between opening and closing.
+ *   `inUse` (#328; 56-3, sp-15): the removed members characters use, with their names. One member alone is 56's toast,
+ * "Switched off Ash-kin. Wren and Pell use it."; in a larger visit the sentence follows the visit's words, naming the
+ * member ("Wren and Pell use Ash-kin."), or "them" when two or more are in use, each character once.
  */
-export function pickVisitWords(groupName: string, added: readonly string[], removed: readonly string[]): string {
+export function pickVisitWords(groupName: string, added: readonly string[], removed: readonly string[], inUse: readonly { name: string; users: readonly string[] }[] = []): string {
+  if (added.length === 0 && removed.length === 1) return switchedOffWords(removed[0]!, inUse.find((u) => u.name === removed[0])?.users ?? []);
   const some = (names: readonly string[]) => (names.length === 1 ? names[0]! : `${names.length} ${membersNoun(groupName)}`);
-  if (added.length > 0 && removed.length > 0) return `Allowed ${some(added)}, removed ${removed.length}.`;
-  if (added.length > 0) return `Allowed ${some(added)}.`;
-  if (removed.length > 0) return `Removed ${some(removed)}.`;
-  return '';
+  const visit =
+    added.length > 0 && removed.length > 0 ? `Allowed ${some(added)}, removed ${removed.length}.` : added.length > 0 ? `Allowed ${some(added)}.` : removed.length > 0 ? `Removed ${some(removed)}.` : '';
+  const used = inUse.filter((u) => u.users.length > 0 && removed.includes(u.name));
+  if (!visit || used.length === 0) return visit;
+  const who = used.length === 1 ? whoUsesWords(used[0]!.users, used[0]!.name) : whoUsesWords([...new Set(used.flatMap((u) => u.users))], 'them');
+  return `${visit} ${who}`;
 }
 
 /** A visit's net change: the members allowed at its close and not at its opening, and the other way round, by id. */

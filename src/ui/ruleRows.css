@@ -391,6 +391,11 @@
   gap: var(--space-1);
 }
 
+/* A piece off that characters use (#328; 56-3): the Warning line under its row's words, wrapping a long name. */
+.rule-row__used {
+  overflow-wrap: anywhere;
+}
+
 /* Pick lists side by side (sp-23; 56-1, 56-6): one column of buttons, every one the widest's width, at the rows' right
    on a tablet; on a phone under their words, at the left, still one width. Each row is a subgrid of the group's. */
 .supplement__picks {

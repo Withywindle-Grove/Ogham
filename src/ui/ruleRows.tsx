@@ -22,6 +22,8 @@
 //     Switch per article, the rest folded ("28 more, none allowed"), an allowed adventure's own rules under it (C05).
 //   PickListRow and PickListSheet: a pick list's row, "0 of 16 allowed ▾", and the choices' pop-up in its pick-many
 //     variant: Allow all, Allow none, a Switch per member; each switch saves at once, closing hands back the visit (C3).
+//     A member off that characters use says so on both (#328; 56-3): "Used by 2 characters" on its own row, "Ash-kin is
+//     off and used by 2 characters" on the list's row; the visit's toast names who ("Wren and Pell use it.").
 //   RuleKeyCard: two packs with the same `ruleKey` (tf-1): every pack's choices in one list, under each pack's name;
 //     one tap is the campaign's answer (that choice, and that pack for the group), ✓ on the one that counts. Folded
 //     to a plain row, "▸ Initiative ties, Roll again (Fen Rules)", while a choice counts; open (its box under the
@@ -34,10 +36,11 @@
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
+import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
-import { ButtonRow, InfoButton, Switch } from './parts.tsx';
+import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
 
@@ -426,6 +429,7 @@ export function SupplementGroup({
   ruleRow,
   pickRow,
   onAllowPart,
+  partUsers,
   top,
 }: {
   title: string;
@@ -435,6 +439,8 @@ export function SupplementGroup({
   pickRow?: (item: Extract<SupplementItem, { kind: 'pick' }>) => ReactNode;
   /** A GM toolkit or adventure article allowed or not (sp-12): the caller saves it (sp-4 for an adventure's own rules). */
   onAllowPart?: (part: SupplementPart, allowed: boolean) => void;
+  /** The characters holding something from an article, by name (the Rules tab, #328): its row says so while it is off. */
+  partUsers?: (part: SupplementPart) => readonly string[];
   /** Under the head: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
 }) {
@@ -522,7 +528,7 @@ export function SupplementGroup({
         return (
           <div key={kind} className="supplement__kind">
             <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} />
-            {open && <PartRows rows={parts.rows} onAllow={onAllowPart} ruleRow={ruleRow} />}
+            {open && <PartRows rows={parts.rows} onAllow={onAllowPart} users={partUsers} ruleRow={ruleRow} />}
           </div>
         );
       })}
@@ -540,15 +546,19 @@ export function SupplementGroup({
 function PartRows({
   rows,
   onAllow,
+  users,
   ruleRow,
 }: {
   rows: readonly PartRow[];
   onAllow?: (part: SupplementPart, allowed: boolean) => void;
+  /** Who holds something from an article (#328): switched off, its row says "Used by 2 characters" (56-3's words). */
+  users?: (part: SupplementPart) => readonly string[];
   ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
 }) {
   // The folded ids as the fold opened (null while it is folded).
   const [held, setHeld] = useState<string[] | null>(null);
   const fold = partFold(rows, held);
+  const used = (r: PartRow) => (r.allowed ? 0 : (users?.(r.part).length ?? 0));
   const row = (r: PartRow) => (
     <Fragment key={r.part.id}>
       <div className="rule-row part-row">
@@ -561,6 +571,12 @@ function PartRows({
                 {r.meta && <span className="visually-hidden">. </span>}
               </span>
               {r.meta && <span className="rule-row__source">{r.meta}</span>}
+              {used(r) > 0 && (
+                <span className="rule-row__used">
+                  <span className="visually-hidden">. </span>
+                  <WarningLine>{usedByWords(used(r))}</WarningLine>
+                </span>
+              )}
             </span>
           }
           on={r.allowed}
@@ -619,10 +635,17 @@ export function PickListRow({
   const toast = useToast();
   const [open, setOpen] = useState<string[] | null>(null);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
+  // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
+  const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
     <div className="rule-row rule-pick" role="group" aria-label={name}>
       <div className="rule-row__text">
         <span className="rule-row__name">{name}</span>
+        {offAndUsed.map((m) => (
+          <span key={m.id} className="rule-row__used">
+            <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
+          </span>
+        ))}
       </div>
       <div className="rule-row__control">
         <button
@@ -647,7 +670,9 @@ export function PickListRow({
             const visit = pickVisit(open, now);
             setOpen(null);
             const names = (ids: readonly string[]) => ids.flatMap((id) => members.filter((m) => m.id === id).map((m) => m.name));
-            const text = pickVisitWords(name, names(visit.added), names(visit.removed));
+            // A member switched off that characters use is named with them (#328; 56-3).
+            const inUse = members.filter((m) => visit.removed.includes(m.id) && (m.usedBy?.length ?? 0) > 0).map((m) => ({ name: m.name, users: m.usedBy! }));
+            const text = pickVisitWords(name, names(visit.added), names(visit.removed), inUse);
             if (!text) return;
             const undo = () => {
               if (onUndo) return onUndo(visit);
@@ -712,6 +737,12 @@ export function PickListSheet({ name, members, onChange, onClose }: { name: stri
                   {m.about && <InfoButton label={m.name} onOpen={() => setAbout(m)} />}
                 </span>
                 {m.source && <span className="rule-row__source">{m.source}</span>}
+                {/* Off and in use (#328; 56-3): its own row says so, as the GM switches it. */}
+                {!on.includes(m.id) && (m.usedBy?.length ?? 0) > 0 && (
+                  <span className="rule-row__used">
+                    <WarningLine>{usedByWords(m.usedBy!.length)}</WarningLine>
+                  </span>
+                )}
               </div>
               <div className="rule-row__control rule-row__control--switch">
                 <Switch bare label={m.name} on={on.includes(m.id)} onChange={(allowed) => change([m.id], allowed)} />

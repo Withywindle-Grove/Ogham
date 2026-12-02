@@ -43,6 +43,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
+import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
@@ -145,6 +146,21 @@ export function RulesForCampaign({
       current = false;
     };
   }, [db, campaign.id, logVersion, fieldsVersion, fieldsChanged]);
+
+  // Who uses what (#328; sp-15): the campaign's characters as the GM reads them, read only when a supplement is attached
+  // (its switches are the only readers). Unread, the rows and toasts name no one.
+  const [usesWorld, setUsesWorld] = useState<UsesWorld | null>(null);
+  const hasSupplement = setting?.packs.some((p) => p.parts) ?? false;
+  useEffect(() => {
+    if (!hasSupplement) return;
+    let current = true;
+    void loadUsesWorld(db, campaign.id).then((found) => current && setUsesWorld(found));
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, hasSupplement, logVersion]);
+  // The characters using any of these entries of a pack, by name, each once.
+  const usersOf = (keys: readonly string[], packId: string): string[] => (usesWorld ? charactersUsing(keys, usesWorld, packId) : []);
 
   useEffect(() => {
     if (!settings) return;
@@ -292,7 +308,9 @@ export function RulesForCampaign({
         }
         return out;
       };
-      toast({ text: partToastWords(part.name, allowed), onUndo: () => void allowWith(link.id, back) });
+      // Switched off, the toast names who holds something from it (#328; 56-3): "Wren and Pell use it."
+      const users = allowed ? [] : usersOf(partKeys(entries, part.id), link.packId);
+      toast({ text: partToastWords(part.name, allowed, users), onUndo: () => void allowWith(link.id, back) });
     });
   }
 
@@ -494,10 +512,11 @@ export function RulesForCampaign({
             top={presets}
             ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
             onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
+            partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
             pickRow={(item) => (
               <PickListRow
                 name={item.group.name}
-                members={source.supplement ? pickMembers(item.group, source.supplement, source.choices) : []}
+                members={source.supplement ? pickMembers(item.group, source.supplement, source.choices, (key) => usersOf([key], source.packId)) : []}
                 blocked={retired ? RETIRED_WORDS : undefined}
                 onBlocked={(why) => toast({ text: why })}
                 onChange={(ids, allowed) => allow(source.link.id, ids, allowed)}

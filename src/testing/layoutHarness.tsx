@@ -307,7 +307,16 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   for (let n = 1; n <= 999; n += 1) member('race', 'new-kindreds', `kindred-${String(n).padStart(3, '0')}`, `Marsh kindred ${n}`);
   const kin = ['Ash-born warden of the burnt marches and the cinder roads beyond them', 'Bog lurker-kin', 'Lantern Warden', 'Mire-dancer', 'Reed-singer', 'Stone-sleeper', 'Toad-speaker', 'Gloam runner', 'Hollow knight', 'Moth-caller', 'Fen-singer', 'Barrow-keeper', 'Ember-wright', 'Wick-thief', 'Heron-sworn', 'Silt-oracle'];
   kin.forEach((name, n) => member('class', 'kin-classes', `kin-${String(n + 1).padStart(2, '0')}`, name, { source: `Reed Zine ${2 + Math.floor(n / 3)}`, description: `${name}: a kin-class of the reed country, half kindred and half calling.` }));
-  world.tables.campaign_packs.push({ id: 'campaign-pack-reed-zine', campaign_id: campaign, pack_id: 'pack-reed-zine', option_choices: {}, overrides: {}, priority: 3 });
+  // A piece in use (#328; 56-3), only with &inuse=1 too: the long-named kin-class allowed and taken by the campaign's
+  // first four characters (the GM sees three: Rush is a player's draft), and Fen herbs and remedies allowed with Wren
+  // holding a herb from it, so switching either off names who uses it ("Wren of the Lantern Wardens, Hollis and 1 more
+  // use it.") and its rows say so.
+  const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
+  if (inUse) {
+    for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
+    world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
+  }
+  world.tables.campaign_packs.push({ id: 'campaign-pack-reed-zine', campaign_id: campaign, pack_id: 'pack-reed-zine', option_choices: inUse ? { '$pick:kin-01': 'on', '$part:tool-2': 'on' } : {}, overrides: {}, priority: 3 });
 }
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.

@@ -221,6 +221,17 @@ describe('a pick list (C3; 56-2)', () => {
     expect(pickMembers(group, source.supplement!, {}).filter((m) => m.allowed)).toEqual([]);
   });
 
+  // Purpose: on the Rules tab each member says who uses it, asked by its kind and id (#328); set-up asks no one.
+  it('says who uses each member when asked', () => {
+    const source = zineSource();
+    const group = source.supplement!.groups!.find((g) => g.id === 'new-classes')!;
+    const asked: string[] = [];
+    const members = pickMembers(group, source.supplement!, source.choices, (key) => (asked.push(key), key === 'class/reed-witch' ? ['Wren'] : []));
+    expect(members.map((m) => m.usedBy)).toEqual([['Wren'], []]);
+    expect(asked).toEqual(['class/reed-witch', 'class/heron-knight']);
+    expect(pickMembers(group, source.supplement!, source.choices).every((m) => m.usedBy === undefined)).toBe(true);
+  });
+
   // Purpose: the row's button and the pop-up's head say how many are allowed of how many (56's words table), 0 and 999
   // included.
   it('says how many are allowed', () => {
@@ -237,8 +248,19 @@ describe('a pick list (C3; 56-2)', () => {
     expect(pickVisitWords('Kin-classes', ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper'], ['Toad-speaker'])).toBe('Allowed 3 kin-classes, removed 1.');
     expect(pickVisitWords('Kin-classes', ['Lantern Warden'], [])).toBe('Allowed Lantern Warden.');
     expect(pickVisitWords('New kindreds', [], ['Moss-kin', 'Ash-kin'])).toBe('Removed 2 new kindreds.');
-    expect(pickVisitWords('New kindreds', [], ['Moss-kin'])).toBe('Removed Moss-kin.');
+    expect(pickVisitWords('New kindreds', [], ['Moss-kin'])).toBe('Switched off Moss-kin.');
     expect(pickVisitWords('Kin-classes', [], [])).toBe('');
+  });
+
+  // Purpose: a visit that switched off a member characters use names them (56-3, #328): one member alone is 56's
+  // toast, "Switched off Ash-kin. Wren and Pell use it."; in a larger visit the member is named after the visit's
+  // words, and two or more in use say "them".
+  it('names who uses a member switched off', () => {
+    const ash = { name: 'Ash-kin', users: ['Wren', 'Pell'] };
+    expect(pickVisitWords('New kindreds', [], ['Ash-kin'], [ash])).toBe('Switched off Ash-kin. Wren and Pell use it.');
+    expect(pickVisitWords('New kindreds', [], ['Ash-kin'], [{ name: 'Ash-kin', users: ['Wren', 'Pell', 'Tam', 'Moss', 'Brannoch'] }])).toBe('Switched off Ash-kin. Wren, Pell and 3 more use it.');
+    expect(pickVisitWords('New kindreds', ['Heron-folk'], ['Ash-kin'], [ash])).toBe('Allowed Heron-folk, removed 1. Wren and Pell use Ash-kin.');
+    expect(pickVisitWords('New kindreds', [], ['Ash-kin', 'Moss-kin'], [ash, { name: 'Moss-kin', users: ['Pell', 'Tam'] }])).toBe('Removed 2 new kindreds. Wren, Pell and 1 more use them.');
   });
 
   // Purpose: a visit's change is the net one between opening and closing: a member switched on and off again is no
@@ -346,6 +368,13 @@ describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
   it('words the toast', () => {
     expect(partToastWords('Marsh creatures', true)).toBe('Allowed Marsh creatures.');
     expect(partToastWords('Marsh creatures', false)).toBe('Switched off Marsh creatures.');
+  });
+
+  // Purpose: an article switched off that characters hold things from names them (56-3's words, #328); switched on, it
+  // names no one.
+  it('names who uses an article switched off', () => {
+    expect(partToastWords('Fen herbs and remedies', false, ['Wren'])).toBe('Switched off Fen herbs and remedies. Wren uses it.');
+    expect(partToastWords('Fen herbs and remedies', true, ['Wren'])).toBe('Allowed Fen herbs and remedies.');
   });
 
   // Purpose: the library marks an entry of an article the campaign doesn't allow "Not in this campaign", and nothing
