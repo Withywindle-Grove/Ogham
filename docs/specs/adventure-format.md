@@ -81,6 +81,7 @@ Loop 7b of the build loop, spec B. It lets the pack format say what an adventure
 33. As the Pack Creator, I want one 07 line saying how to lay out a bundle's folder, so that every bundle zips the same way (A-T4).
 34. As the Pack Creator, I want a pack of the old format version, and a pack without any of these fields, to read as today, so that nothing in use breaks.
 35. As the Pack Creator, I want 07 to say, for each new field, what the app does with it today ("kept; read later" where so), so that I know what reaches the table.
+36. As the GM, I want the trip back to an Area's arrival place to cost no time from any Location in the Area, and leaving it to cost the usual time, so that a "0." arrival place works as the book's hub (ar-1, 2 Dec).
 
 ## Implementation Decisions
 
@@ -89,6 +90,7 @@ Loop 7b of the build loop, spec B. It lets the pack format say what an adventure
 - **One shared rule, one function:** `areaOf(place, places)` gives the Area a place sits in (the nearest Area up its `parentId` chain, itself included). B1 adds it; the arrival check, the entrance list, the added-link count (B2) and `givenAt` (B2) reuse it.
 - The checker's notes (`pack:check`, file and `--stack`): a `mode` outside the three words; `mode`, `arrivalId` or `knowledge` on a place that is not an Area; an `arrivalId` that is not a Location inside its Area (by `areaOf`); a settlement Area without its `settlement` block, or an Area with a `settlement` block and another `mode` or none (lb-19's mismatch); `knowledge` that is not words. A list per Area of its entrances: routes whose `to` is in it and whose `from` is in another Area.
 - The importer keeps the fields on the place entry as written (a location is the GM's entry, never sent to a player). Nothing in the app reads `mode`, `arrivalId` or `knowledge` yet; 07 says so.
+- **The free return** (ar-1, `design/rulings/adventure-arrival-return-2026-12-02.md`): inside an Area with an `arrivalId`, a trip to the arrival place costs no time from any Location in the Area; leaving it costs its way's own time; a trip from another Area (an entrance) costs its way's time. An app rule, not pack data: no new field, nothing for the Pack Creator to write. B1 adds it as one pure function beside `areaOf` (a trip's from and to and the places in; whether it is a free return out); nothing reads it in this spec. Move on, the database's move of no time (today refused below 1 turn) and any screen are its play (G-251, Out of Scope).
 - An Area's own rules stay options naming the adventure's part (loop 7's `adventureRules`), campaign-wide. How an option says which Area it belongs to is not ruled: ⚑ B-2.
 
 **People who can join, added links, given at a place (B2).**
@@ -131,6 +133,7 @@ A good test gives the reader or the checker a small invented pack and checks wha
 **Seam 1: the pack reader and `pack:check`** (prior art: the reader's own tests, the checker's script tests and fixtures, the map keys' and `opensAfter`'s tests of loop 7 spec A).
 - An Area in the new format version with each mode reads; its `arrivalId` outside it, a missing settlement block, a `mode` on a Location, each gives its note; an old-version pack reads as today.
 - An entrance from another Area is listed; added links are counted per Area.
+- The free return (ar-1), on an invented Area "Mirefen" whose arrival place is "0. The Landing": from "4. The Drowned Chapel" to The Landing is free; from The Landing to "1. The Reed Causeway" is not; from a Location of another Area to The Landing is not; an Area without `arrivalId` has none.
 - `canJoin` and a pet without stats; `givenAt` naming nothing; `added` as "yes".
 - A timeline and premades read with expected notes, a premade's class missing from the stack noted; a changelog's bad date noted; a source list read by `sourceWords`.
 - A treasure line matching an item by words with no `itemId` warned, across a stack too; one with its `itemId` silent.
@@ -145,7 +148,7 @@ A good test gives the reader or the checker a small invented pack and checks wha
 - Any screen (the follow-up page "Adventure shapes and Update all").
 - The place words themselves, the format version and the migration of stored place types (7b-E).
 - The setting's format (7b-A); the switches (7b-C); the Update preview (7b-D).
-- Playing an Area's mode, arriving at its arrival place, an Area's rules limited to it (after M8b), joining (M9), the timeline's reminders and the premades at creation (the appendix's loops), storing `timeline` and `premades` in the library.
+- Playing an Area's mode, arriving at its arrival place, playing the free return (Move on, a move of no time, its screen: G-251, ⚑ AR-1 to AR-4), an Area's rules limited to it (after M8b), joining (M9), the timeline's reminders and the premades at creation (the appendix's loops), storing `timeline` and `premades` in the library.
 - The adventure's rebuild (loop 10) and its GM check of added links (lb-21, the Pack Creator's).
 - Stub places (lb-23: none exist).
 
