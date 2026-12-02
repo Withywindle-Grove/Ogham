@@ -26,7 +26,7 @@ Agent-facing files use the terms of the [Dictionary of AI Coding](https://github
 
 ## Roles and models
 
-Claude may change the roles, models and batching below under Technical ownership (`CLAUDE.md`), but not in a way that raises spend or the session or memory limits. Agents live in `.claude/agents/` (`claude --agent driver`). Fable is the advisor of every session (`advisorModel` in `.claude/settings.json`); workers inherit it, and an agent file cannot set it. Off until the weekly usage reset (2026-12-01, `docs/09-decisions-log.md`): no advisor, and every agent runs on Opus.
+Claude may change the roles, models and batching below under Technical ownership (`CLAUDE.md`), but not in a way that raises spend or the session or memory limits. Agents live in `.claude/agents/` (`claude --agent driver`). Fable is the advisor of every session (`advisorModel` in `.claude/settings.json`); workers inherit it, and an agent file cannot set it. Off from 2026-12-01 to the weekly reset; back on 2026-12-02 (`docs/09-decisions-log.md`).
 
 | Agent | Model, effort | Does |
 |---|---|---|
