@@ -3,7 +3,8 @@
 // - the neutral id (A-D13): an item that starts unidentified or cursed whose id isn't its category's `<category>-<nn>`
 //   is a warning, naming the pattern;
 // - the scan (A-D14, the 22 Nov id warning widened): for each such item, every field a player's device may get before a
-//   reveal (its id, `appearsAs`, `noticed`, `looks`, each `fields` label and value it doesn't keep from players) and each
+//   reveal (its id, `appearsAs`, `noticed`, `looks`, `blurb` or `summary`, `tags`, `weaponTags`, `charges.note`,
+//   `availability.note`, each `fields` label and value it doesn't keep from players; #409) and each
 //   held line's `magicItem.noticed` naming it (found with the one walk, packReferences), and for each other magic item's
 //   truth (a place's or a table row's treasure, a held line naming no hidden item) its `noticed`, are read for (a) a word
 //   of three letters or more shared with its truth and (b) the leak words; a word its face shows anyway is passed over.
@@ -57,14 +58,21 @@ function itemTruth(item) {
 }
 
 /**
- * What a player's device may get of an item before a reveal, `[{ field, text }]`: its id, appearsAs, noticed and looks,
- * and each custom field (label and value) it doesn't keep from players. A field labelled for a fact (Bonus, Curse…) is
+ * What a player's device may get of an item before a reveal, `[{ field, text }]`: its id, appearsAs, noticed, looks,
+ * blurb or summary, tags, weaponTags, the notes on its charges and availability (#409), and each custom field (label and value) it doesn't keep from players. A field labelled for a fact (Bonus, Curse…) is
  * off the face until its fact is told (07 item categories, K22a), so it is passed over too.
  */
 function shownFields(item) {
   const gmOnly = new Set(Array.isArray(item.gmOnly) ? item.gmOnly.filter(isText) : []);
   const out = [{ field: 'id', text: item.id }];
-  for (const key of ['appearsAs', 'noticed', 'looks']) if (!gmOnly.has(key) && isText(item[key])) out.push({ field: key, text: item[key] });
+  for (const key of ['appearsAs', 'noticed', 'looks', 'blurb', 'summary']) if (!gmOnly.has(key) && isText(item[key])) out.push({ field: key, text: item[key] });
+  // The face's other words (#409): its tags, and the notes on its charges and availability. `replaces` is not here: the
+  // database keeps it off a player's copy while the item is hidden (lb-28).
+  for (const key of ['tags', 'weaponTags']) {
+    const words = !gmOnly.has(key) && Array.isArray(item[key]) ? item[key].filter(isText) : [];
+    if (words.length > 0) out.push({ field: key, text: words.join(' ') });
+  }
+  for (const key of ['charges', 'availability']) if (!gmOnly.has(key) && isObject(item[key]) && isText(item[key].note)) out.push({ field: `${key}.note`, text: item[key].note });
   if (isObject(item.fields) && !gmOnly.has('fields')) {
     const kept = new Set([...hiddenLabels(item), ...factFields(item).map((f) => f.label)]);
     for (const [name, value] of Object.entries(item.fields)) {

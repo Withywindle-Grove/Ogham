@@ -83,6 +83,32 @@ describe('the scan of every field a player gets (A-D14)', () => {
     expect(texts(pack([reedwife({ looks: 'The Reedwife’s band.', noticed: 'Reedwife.', fields: { Maker: 'The Reedwife' }, gmOnly: ['looks', 'noticed', 'fields'] })]))).toEqual([]);
   });
 
+  // Purpose: the scan also reads every field of words the face keeps (#409): `blurb` (or its older `summary`), `tags`,
+  // `weaponTags`, `charges.note` and `availability.note`, naming each; one the item keeps from players (gmOnly) is not
+  // scanned.
+  it('reads the blurb, summary, tags, weaponTags, charges note and availability note, and passes over a hidden one', () => {
+    const found = texts(
+      pack([
+        reedwife({
+          blurb: 'Breathe as the Reedwife does.',
+          summary: 'Reedwife gift.',
+          tags: ['Reedwife'],
+          weaponTags: ['Enchanted'],
+          charges: { initial: 3, note: 'One Reedwife wish each.' },
+          availability: { note: 'Magical, and rare.' },
+        }),
+      ]),
+    );
+    expect(found.map((t) => t.match(/and its (.+?) (?:shares|says)/)?.[1])).toEqual(['blurb', 'summary', 'tags', 'weaponTags', 'charges.note', 'availability.note']);
+    expect(texts(pack([reedwife({ blurb: 'Reedwife.', tags: ['Reedwife'], charges: { note: 'Reedwife.' }, gmOnly: ['blurb', 'tags', 'charges'] })]))).toEqual([]);
+  });
+
+  // Purpose: a hidden item's `replaces` is not scanned: the database keeps it off a player's copy while the item is hidden
+  // (lb-28, #409), so an old id that names the truth draws no warning.
+  it('passes over replaces, which never reaches a player while the item is hidden', () => {
+    expect(texts(pack([reedwife({ replaces: ['ring-of-the-reedwife'] })]))).toEqual([]);
+  });
+
   // Purpose: the truth is every fact the app keeps hidden on the item, not its name alone: a power's words reach the scan.
   it('reads the truth from every hidden fact, a power included', () => {
     const found = texts(pack([reedwife({ name: 'Fen ring', noticed: 'It hums under water.', properties: [{ name: 'Hums under water', note: 'warns of eels' }] })]));
