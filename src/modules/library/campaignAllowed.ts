@@ -1,0 +1,125 @@
+// What a campaign allows of a supplement (docs/specs/supplement-switches.md, "The campaign's allowed state"; C-1 A,
+// ruled at sitting B): its toolkit and adventure parts (sp-12) and the members of its pick-many groups (sp-11), kept
+// per attached pack inside the pack link's own option choices under reserved keys, so `rules.setOptions` saves them,
+// logs them and undoes them as built, with no migration and no new command.
+//   "$part:<part id>" and "$pick:<class or kindred id>", each "on" or "off". An option's id is lowercase letters,
+// digits and dashes (entryId.ts ID), so a reserved key never meets one. "off" is written when the GM switches a piece
+// off, so a reader can tell "switched off" from "never stored" (a setting's `startsOn` part, docs/specs/setting-switches.md).
+// Attaching a supplement stores none of them: every part and every member is off (sp-3). Allowing an adventure turns its
+// own rules on in the same change (sp-4); switching it off leaves their choices stored, and the campaign reads them at
+// their defaults while it is off (campaignSetting.ts choicesInPlay). Pure.
+
+import type { Choices } from './optionGate.ts';
+import { startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';
+import type { PartGate, SupplementPart } from './supplementParts.ts';
+
+export const PART_KEY = '$part:';
+export const PICK_KEY = '$pick:';
+
+/** The reserved key a part's allowed state is stored under. */
+export const partKey = (partId: string) => `${PART_KEY}${partId}`;
+/** The reserved key a pick-many member's allowed state is stored under. */
+export const pickKey = (memberId: string) => `${PICK_KEY}${memberId}`;
+/** Whether an option-choices key is one of the campaign's allowed state, not an option's. */
+export const isAllowedKey = (key: string) => key.startsWith(PART_KEY) || key.startsWith(PICK_KEY);
+
+const idsUnder = (choices: Choices, prefix: string) =>
+  Object.entries(choices).flatMap(([key, value]) => (key.startsWith(prefix) && value === 'on' ? [key.slice(prefix.length)] : []));
+
+/** The part ids a pack link allows, in the order stored. */
+export const allowedParts = (choices: Choices): string[] => idsUnder(choices, PART_KEY);
+/** The pick-many member ids a pack link allows, in the order stored. */
+export const allowedPicks = (choices: Choices): string[] => idsUnder(choices, PICK_KEY);
+
+/** A link's choices without the allowed state: the options' own choices alone. */
+export function optionChoicesOnly(choices: Choices): Choices {
+  return Object.keys(choices).some(isAllowedKey) ? Object.fromEntries(Object.entries(choices).filter(([key]) => !isAllowedKey(key))) : choices;
+}
+
+/** One attached pack as the gate reads it: its stored choices, and the parts and groups its file has (absent: none). */
+export interface AllowedSource {
+  optionChoices: Choices;
+  parts?: readonly SupplementPart[];
+  groups?: readonly SupplementGroup[];
+}
+
+/**
+ * The part and pick-many gate for one attached pack (optionGate.ts): a pack with parts allows only the parts stored
+ * "on" (none stored: none, sp-3); a pack with groups allows only the members stored "on". A pack with neither gets no
+ * gate, so it reads as before.
+ */
+export function gateOf(pack: AllowedSource): (PartGate & PickGate) | undefined {
+  if (!pack.parts && !pack.groups) return undefined;
+  return {
+    parts: pack.parts ?? [],
+    ...(pack.parts ? { allowed: allowedParts(pack.optionChoices) } : {}),
+    ...(pack.groups ? { groups: pack.groups, picked: allowedPicks(pack.optionChoices) } : {}),
+  };
+}
+
+/**
+ * The link's choices with a part allowed or not (sp-12), the one change `rules.setOptions` saves (its Undo saves the
+ * choices before). Allowing an adventure turns each of its own rules with an `on` choice on with it (sp-4); switching
+ * it off leaves their choices as stored. `entries` are the pack's own entries (its options among them).
+ */
+export function withPartAllowed(
+  choices: Choices,
+  part: SupplementPart,
+  allowed: boolean,
+  entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[],
+): Choices {
+  const own = allowed && part.kind === 'adventure' ? startingChoices([part], entries, [part.id]) : {};
+  return { ...choices, ...own, [partKey(part.id)]: allowed ? 'on' : 'off' };
+}
+
+/** The link's choices with these pick-many members allowed or not (sp-11; Allow all and Allow none are one change). */
+export function withPicks(choices: Choices, memberIds: readonly string[], allowed: boolean): Choices {
+  return { ...choices, ...Object.fromEntries(memberIds.map((id) => [pickKey(id), allowed ? 'on' : 'off'])) };
+}
+
+/** A logged change as the switch-off reader needs it (core/events.ts LogEvent). */
+interface LoggedChange {
+  type: string;
+  seq: number;
+  targetTable: string;
+  targetId: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+const stateIn = (row: Record<string, unknown> | null, key: string): string | undefined => {
+  const choices = row?.option_choices;
+  if (!choices || typeof choices !== 'object' || Array.isArray(choices)) return undefined;
+  const value = (choices as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : undefined;
+};
+
+/**
+ * When a piece was switched off (56-4: "Switched off on 2 December, in New kindreds."), read from the change's own
+ * logged event: the newest `rules.setOptions` line on the pack link whose choices took the piece's key from "on" to
+ * anything else (an Undo is a new `rules.setOptions` too). Null when no such line is found, or the newest line on the
+ * key left it on. `key` is `partKey` or `pickKey`; the events are the campaign's `rules.setOptions` lines (loadCommandLog).
+ */
+export function switchedOffAt(events: readonly LoggedChange[], linkId: string, key: string): { at: string } | null {
+  const touching = events
+    .filter((e) => e.type === 'rules.setOptions' && e.targetTable === 'campaign_packs' && e.targetId === linkId && stateIn(e.before, key) !== stateIn(e.after, key))
+    .sort((a, b) => b.seq - a.seq);
+  const newest = touching[0];
+  if (!newest || stateIn(newest.before, key) !== 'on' || stateIn(newest.after, key) === 'on') return null;
+  return { at: newest.createdAt };
+}
+
+/**
+ * The list a piece is switched in (56-4's "in New kindreds"): a pick-many member's group, or a part's group, by name.
+ * Null when the key names nothing in the pack, or the part sits in no group.
+ */
+export function listOf(key: string, pack: Pick<AllowedSource, 'parts' | 'groups'>, entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]): string | null {
+  const groupName = (id: unknown) => (typeof id === 'string' ? (pack.groups?.find((g) => g.id === id.trim())?.name ?? null) : null);
+  if (key.startsWith(PART_KEY)) return groupName(pack.parts?.find((p) => p.id === key.slice(PART_KEY.length))?.group);
+  if (key.startsWith(PICK_KEY)) {
+    const id = key.slice(PICK_KEY.length);
+    return groupName(entries.find((e) => (e.kind === 'class' || e.kind === 'race') && e.packEntryId === id)?.data.group);
+  }
+  return null;
+}
