@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B. Written by the driver from Francis's `/to-spec` of 2026-12-02. The test seams as Francis gave them, 2026-12-02 ("yes"): seam 1 (one function in the inventory module, one test table), seam 2 (a guard test: no screen works out a load itself), seam 3 (the existing screen tests of the starting gear tally and the creation review)
+status: sitting B done 2026-12-02 (Francis "yes"; tickets #406, #407). Written by the driver from Francis's `/to-spec` of 2026-12-02. The test seams as Francis gave them, 2026-12-02 ("yes"): seam 1 (one function in the inventory module, one test table), seam 2 (a guard test: no screen works out a load itself), seam 3 (the existing screen tests of the starting gear tally and the creation review)
 loop: architecture pass 2, candidate 3 (arch2-1, arch2-2: built first of the three)
 rulings: docs/design/rulings/arch-pass-2-2026-12-02.md (arch2-6, corrected by ca-7); docs/design/rulings/arch-carrier-load-2026-12-02.md (ca-1 to ca-7)
 intents: docs/intents/2026-12-02-arch-carrier-load.md (accepted 2026-12-02)
@@ -60,7 +60,7 @@ What a player sees (page 59):
 A good test asks the function or the screen what a person would see, never which helper ran. Each test states its purpose as a plain sentence first.
 
 - **Seam 1, the module (one test table).** C-D1 in armour mode with the switch on, off and unset, each with and without treasure; worn armour light and heavy; a one-off waiting for approval; an animal kept apart; another carrier's lines left out; slot mode and coin mode unchanged from `carriedLoad`'s own answers. Prior art: the encumbrance tests and `packLoad.test.tsx`.
-- **Seam 2, the guard (ca-5).** A test reads the source of `src/` and fails when `carriedLoad` is called outside the inventory module and the gallery's two specimen pages, and when a screen filters lines by `approval` and `isSeparate` to make a load. Prior art: the repo's other source-reading guard tests (the hard-rule checks).
+- **Seam 2, the guard (ca-5).** A test reads the source of `src/` and fails when `carriedLoad` is called outside the inventory module and the gallery's two specimen pages, and when a screen filters lines by `approval` and `isSeparate` to make a load. Prior art: the repo's other source-reading guard tests (`packCache.test.ts`, `noMiddleDot.test.tsx`).
 - **Seam 3, the screens.** The existing component tests of the starting gear tally and the creation review gain: with the GM's switch set, "the GM's call" shows (ca-1, ca-2), and the move follows the switch; with no switch, the output is unchanged. Prior art: `loadSummary.test.tsx`, `burdenPopUp.test.tsx`.
 - **Pictures.** The gallery pictures do not change (no specimen draws a switch on these two screens). The layout specs of the starting gear and the review run unchanged; a picture that moves is a departure.
 
@@ -71,6 +71,32 @@ A good test asks the function or the screen what a person would see, never which
 - The GM's approval view: it does not draw the Gear summary (ca-4).
 - A note about the change (ca-3).
 - Where the switch is set (the Pack tab's Switch, eq-3): unchanged.
+
+## The parts it relies on (scout, 2026-12-02)
+
+Paths are under `src/`.
+
+| Part | Where it lives |
+|---|---|
+| carriedLoad | encumbrance.ts near :325 |
+| wornArmour | encumbrance.ts near :315 |
+| toLoadLine | encumbrance.ts near :382 |
+| isSeparate | packView.ts near :30 |
+| actorLoad | packView.ts near :247 (only caller travelView.ts near :95) |
+| loadTreasureSwitch | treasureSwitch.ts near :42 |
+| loadTreasureSwitches | treasureSwitch.ts near :35 |
+| LoadSummary's treasure prop | LoadSummary.tsx near :50 (TreasureControl, gmSwitch/onSwitch near :17-18) |
+| "the GM's call" | LoadSummary.tsx near :26 |
+| "The rules suggest" | LoadSummary.tsx near :32 |
+| gearGroups | creationReview.ts near :197 (sole caller Characters.tsx near :1156) |
+| the tally's load | StartingGear.tsx near :355 |
+| the review's Gear step load | Characters.tsx near :1147 |
+| useCarriedLoad | useCarriedLoad.ts near :22 |
+| the overview's load | CharacterOverview.tsx near :102 |
+| the Pack tab's loadOf | PackScreen.tsx near :270 |
+| the gallery specimens | PackLoadSpecimens.tsx near :95, PackStandardSpecimens.tsx near :190 |
+| tests | loadSummary.test.tsx, burdenPopUp.test.tsx, packLoad.test.tsx, encumbrance.test.ts |
+| prior art for the guard test | packCache.test.ts near :147, noMiddleDot.test.tsx near :10 |
 
 ## Further Notes
 
