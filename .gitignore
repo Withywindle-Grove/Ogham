@@ -19,6 +19,7 @@ backups/
 !.env.example
 !.env.test.example
 !.env.seed.example
+!.env.bench.example
 
 # Private content packs (IP) — never commit
 packs/

@@ -21,6 +21,8 @@
     "db:push": "supabase db push --linked",
     "db:push:test": "node scripts/db-push-test.mjs",
     "seed:test": "node scripts/seed-test-campaigns.mjs",
+    "bench:setup": "node scripts/bench-setup.mjs",
+    "bench:run": "node scripts/bench-run.mjs",
     "db:types": "supabase gen types typescript --linked --schema public > src/core/database.types.ts",
     "test:layout": "playwright test",
     "db:backup": "node scripts/db-backup.mjs",
