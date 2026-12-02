@@ -604,22 +604,12 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      # The run is still going (this job is part of it), so each failed job's log is fetched on its own.
+      # Each failed job's log, its last 400 lines, into triage/failed.log (the script says how, and why it passes
+      # gh's --allow-escape-sequences: without it every log came back empty until December 2026).
       - name: Collect the failed logs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p triage
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
-            --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"' > triage/jobs.tsv
-          : > triage/failed.log
-          while IFS=$'\t' read -r id name; do
-            echo "===== Job: $name =====" >> triage/failed.log
-            # The last 400 lines hold the error; colour codes and timestamps are stripped.
-            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" \
-              | sed -E 's/\x1b\[[0-9;]*m//g; s/^[0-9T:.-]+Z //' | tail -n 400 >> triage/failed.log || true
-          done < triage/jobs.tsv
-          echo "Failed jobs:" && cut -f2 triage/jobs.tsv
+        run: bash .github/scripts/triage-collect.sh triage
       - name: Triage
         id: triage
         uses: anthropics/claude-code-action@v1.0.280
@@ -651,6 +641,13 @@ jobs:
             echo "$RESULT" | jq -r '.body'; echo; echo "[The run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } > triage/comment.md
           bash .github/scripts/pr-comment.sh "${{ github.event.pull_request.number }}" grimoire-triage triage/comment.md
+      # When Claude gave no answer, the reason: the action hides Claude's output and, with --json-schema, stops before
+      # printing the run's errors. Only the final result's status, error fields and the start of its text are printed.
+      - name: Why the triage gave no answer
+        if: failure() && steps.triage.outcome == 'failure'
+        env:
+          EXECUTION_FILE: ${{ steps.triage.outputs.execution_file }}
+        run: node .github/scripts/triage-why.mjs "$EXECUTION_FILE"
 
   # Announced redraws (ci-announced-redraws, Francis 2026-11-20: "do the second saving too - write them both so they
   # persist past this session"). A pull request that changes gallery pictures on purpose names them in its text, on
