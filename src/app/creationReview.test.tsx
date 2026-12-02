@@ -88,8 +88,8 @@ const tams = () => world.tables.actors.filter((a) => String(a.name).startsWith('
 const tam = () => tams()[0]!;
 const toasts = async (text: string) => expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
 
-/** Scores, Kindred (bog folk), the warden (or klass), Who they are (Tam, leaning Reed or lean), Gear (100), Languages (Reedspeak), backgrounds (later or picked): the review. */
-async function toReview(user: User, { background = 'pick' as 'pick' | 'later', kit = false, money = true, hp = false, klass = 'Lantern Warden', lean = 'Reed' } = {}) {
+/** Scores, Kindred (bog folk), the warden (or klass), Who they are (Tam, leaning Reed or lean), Gear (100), Languages (Reedspeak), backgrounds (later or picked): the review. `atGear` runs on arriving at Gear. */
+async function toReview(user: User, { background = 'pick' as 'pick' | 'later', kit = false, money = true, hp = false, klass = 'Lantern Warden', lean = 'Reed', atGear = () => {} } = {}) {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await user.click(await screen.findByRole('button', { name: 'Create your character' }));
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
@@ -110,6 +110,7 @@ async function toReview(user: User, { background = 'pick' as 'pick' | 'later', k
   await pick(user, lean);
   await next(user);
   await screen.findByRole('heading', { name: 'Gear' });
+  atGear();
   if (money) {
     await user.clear(screen.getByRole('textbox', { name: 'Starting coin' }));
     await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '100');
@@ -699,5 +700,46 @@ describe('the creation review (cr-18)', () => {
     await screen.findByRole('heading', { name: 'Bog folk backgrounds', level: 1 });
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
+  });
+});
+
+// Purposes (spec carrier-load, ca-2, frame 59-3; seam 3), in plain words:
+//   In armour mode, when the GM has set the character's Carrying treasure switch, the Gear card's line counts it as the
+//   Pack tab does and names it: "7 items, Move 3 paces, carrying treasure (the GM's call)", or "not carrying treasure"
+//   with the faster move when it is switched off.
+//   With no switch set, the line is as it was: the count and the pack's own move, nothing more.
+describe("the review's Gear card and the GM's Carrying treasure switch (ca-2)", () => {
+  /** Invented armour rows: the Waxed coat (light) worn moves 5 paces without treasure, 3 with. */
+  function armourWorld() {
+    const made = fenWorld();
+    Object.assign(world.tables.campaigns.find((c) => c.id === made.campaign)!, { settings: { encumbrance: { mode: 'armour' } } });
+    for (const found of world.tables.library_entries.filter((e) => e.kind === 'rulesSet')) {
+      const data = found.data as Record<string, unknown>;
+      const armour = { maxLoadCoin: 999, movement: [{ armour: 'none', withoutTreasure: '7 paces', withTreasure: '5 paces' }, { armour: 'light', withoutTreasure: '5 paces', withTreasure: '3 paces' }], armourTypes: { light: 'light', heavy: 'heavy' } };
+      found.data = { ...data, encumbrance: { ...(data.encumbrance as Record<string, unknown>), armour, treasureWeights: { gem: 1 } } };
+    }
+    return made;
+  }
+  const summary = () => lines('Gear').find((l) => /^\d+ items/.test(l));
+
+  it("switched on: the slower move, and the line says carrying treasure (the GM's call)", async () => {
+    armourWorld();
+    const user = openApp();
+    await toReview(user, { kit: true, background: 'later', atGear: () => Object.assign(tam(), { carrying_treasure: true }) });
+    expect(summary()).toBe("7 items, Move 3 paces, carrying treasure (the GM's call)");
+  });
+
+  it("switched off: the line says not carrying treasure (the GM's call), at the pack's own move with no treasure", async () => {
+    armourWorld();
+    const user = openApp();
+    await toReview(user, { kit: true, background: 'later', atGear: () => Object.assign(tam(), { carrying_treasure: false }) });
+    expect(summary()).toBe("7 items, Move 5 paces, not carrying treasure (the GM's call)");
+  });
+
+  it('with no switch set, the line is as it was', async () => {
+    armourWorld();
+    const user = openApp();
+    await toReview(user, { kit: true, background: 'later' });
+    expect(summary()).toBe('7 items, Move 5 paces');
   });
 });

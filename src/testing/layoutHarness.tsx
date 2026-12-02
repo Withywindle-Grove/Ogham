@@ -8,6 +8,8 @@
 //               Fenward, with a full right column, a lit storm lantern and oil, a spear in hand, a pinned knife and
 //               four statuses; every Player screen row of plan dec-13 is pictured against it
 //   &gear=1     "The Fen Muster" on the invented fixture pack, Jo (?as=new) joined with no character: creation's Gear step
+//               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
+//               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
@@ -1068,6 +1070,32 @@ if (new URLSearchParams(window.location.search).get('gear') === '1') {
     .forEach((f, order) =>
       world.tables.field_definitions.push({ id: `field-gear-${f.key}`, campaign_id: muster, applies_to: 'pc', key: f.key, label: f.label, type: f.type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: false, created_at: '2026-11-20T12:00:00Z' }),
     );
+}
+
+// One carried load (spec carrier-load, page 59), only with ?gear=1&armour=on|off: The Fen Muster's load in armour mode
+// by invented rows (the Waxed coat, light, worn moves 5 paces without treasure, 3 with; 999 coins' weight at most; a gem
+// is treasure). Once Jo's character is made (Who they are), `window.__gmSetsTreasure()` sets the GM's Carrying treasure
+// switch on it: `on` with nothing that counts as treasure (frame 59-1), `off` with 999 coins' weight of moon pearls
+// in the pack (frame 59-2). The Gear step reads it on its next read (a kit taken).
+const armourFlag = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('armour') : null;
+if (armourFlag === 'on' || armourFlag === 'off') {
+  const muster = world.tables.campaigns.find((c) => c.name === 'The Fen Muster')!;
+  Object.assign(muster, { settings: { encumbrance: { mode: 'armour' } } });
+  const armour = { maxLoadCoin: 999, movement: [{ armour: 'none', withoutTreasure: '7 paces', withTreasure: '5 paces' }, { armour: 'light', withoutTreasure: '5 paces', withTreasure: '3 paces' }], armourTypes: { light: 'light', heavy: 'heavy' } };
+  for (const found of world.tables.library_entries.filter((e) => e.pack_id === 'pack-fen-gear' && e.kind === 'rulesSet')) {
+    const data = found.data as Record<string, unknown>;
+    found.data = { ...data, encumbrance: { ...(data.encumbrance as Record<string, unknown>), armour, treasureWeights: { gem: 1 } } };
+  }
+  (window as unknown as { __gmSetsTreasure: () => void }).__gmSetsTreasure = () => {
+    const made = world.tables.actors.find((a) => a.campaign_id === muster.id && a.owner_user_id === jo)!;
+    made.carrying_treasure = armourFlag === 'on';
+    if (armourFlag === 'off')
+      world.tables.inventory_lines.push({
+        id: 'line-muster-pearls', campaign_id: muster.id, actor_id: made.id, location_id: null, library_entry_id: null, name: 'Moon pearls', category: 'gem', weight_coin: 1, slots: null, stack: 1, qty: 999,
+        container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+        charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-12-02T10:00:00Z',
+      });
+  };
 }
 
 // A skipped First spells (L5, 23-H3), only with ?gear=1&skipped=1: in The Fen Muster the Marsh Chaplain is renamed
