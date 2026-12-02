@@ -87,6 +87,18 @@ describe('pack:check with checker-accepts.json', () => {
     expect(code).toBe(1);
   });
 
+  // Purpose: an "Error: …" line printed among the format notes is never folded either, even by a line naming its words.
+  it('never folds an error among the format notes', () => {
+    const broken = pack({ locations: [{ id: 'reed-ford', name: 'Reed ford', part: 'fen-rules', encounterCheck: { name: '' } }] });
+    const error = 'Error: locations: "reed-ford": encounterCheck.name should be words';
+    expect(check(broken).out, 'the fixture has the error among its format notes').toContain(`  - ${error}`);
+    const { out, code } = check(broken, [{ note: error, entry: 'reed-ford', ruling: 'lb-14' }]);
+    expect(out).toContain(`  - ${error}`);
+    expect(out).toContain(`accepted note matches only an error, which is never accepted: "${error}" (reed-ford, lb-14)`);
+    expect(out.trimEnd().endsWith('0 notes accepted (checker-accepts.json)')).toBe(true);
+    expect(code).toBe(1);
+  });
+
   // Purpose: a side file that can't be used is a note, never a failure, and accepts nothing.
   it('notes a side file it cannot read, exit 0', () => {
     const unreadable = check(pack(), '{ not json');
