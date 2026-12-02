@@ -1,0 +1,25 @@
+// Types for scripts/bench-steps.mjs, so tests/layout/bench.spec.ts can use the bench's browser steps under the type check.
+import type { Page } from '@playwright/test';
+
+export interface BenchScreen {
+  name: string;
+  what: string;
+}
+
+export const SCREENS: BenchScreen[];
+
+export function pickScreens(named?: string[]): string[];
+
+export interface BenchInput {
+  /** Where the app starts (its Your campaigns). */
+  home: string;
+  /** The file as Playwright takes a picked file. */
+  file: { name: string; mimeType: string; buffer: unknown };
+  packName: string;
+  campaign: string;
+  /** The folder the pictures are saved in. */
+  out: string;
+  screens?: string[];
+}
+
+export function runBenchSteps(page: Page, input: BenchInput): Promise<{ saved: string[]; notes: string[]; updated: boolean }>;

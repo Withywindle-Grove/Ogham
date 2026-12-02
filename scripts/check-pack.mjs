@@ -38,6 +38,7 @@ import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
+import { renamedStillNamed, stillNamedLine } from '../src/modules/library/renamedStillNamed.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
@@ -356,5 +357,8 @@ if (stacked) {
   for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)]]) {
     if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
   }
+  // An id one pack renames (entry `replaces`) that another pack of the stack still names (#343). Notes only.
+  const stillNamed = renamedStillNamed(packs).map(stillNamedLine);
+  if (stillNamed.length > 0) console.log(`Renamed ids another pack still names (${stillNamed.length}):\n${bullets(stillNamed)}`);
 }
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));
