@@ -33,7 +33,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `driver` | Opus, medium | The one session Francis talks to. Orders the work, briefs and starts workers, looks at pictures, merges |
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
-| `builder` | Opus, medium; Sonnet for a row that meets the trial's test (`builder.md`, The Sonnet trial) | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
+| `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
 | `pack-reviewer` | Opus, high | Read-only: an independent re-check of each pack review or build against the books, the private pack and the app, in a fresh session; it reads the pack session's note last (`docs/plans/pack-review-method.md`) |
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts, changelog, the inventory's Code column |
