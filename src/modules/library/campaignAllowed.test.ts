@@ -25,7 +25,9 @@ import {
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
 import { entriesInPlay } from './optionGate.ts';
+import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
+import { changesWith } from './ruleGroups.ts';
 import type { SupplementPart } from './supplementParts.ts';
 
 const KIN_CLASSES = ['ash-kin-warden', 'reed-kin-singer', 'moss-kin-tracker', 'salt-kin-diver'];
@@ -58,6 +60,7 @@ let gm: string;
 let campaignId: string;
 let user: CurrentUser;
 let linkId: string;
+let zinePackId: string;
 const registry = createAppRegistry();
 const run = <I, T, O>(command: Command<I, T, O>, input: I) => runCommand(registry, world.db, user, command, input);
 
@@ -77,6 +80,7 @@ beforeEach(async () => {
   if (!read.ok) throw new Error(read.message);
   const zine = await run(importPack, { pack: read.pack });
   if (!zine.ok) throw new Error(zine.message);
+  zinePackId = zine.value;
   await run(attachPack, { campaignId, packId: 'pack-fen' });
   const attached = await run(attachPack, { campaignId, packId: zine.value });
   if (!attached.ok) throw new Error(attached.message);
@@ -213,6 +217,34 @@ describe('a switch-off, read from its logged event (56-4)', () => {
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
     expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'))).toBeNull();
     expect(switchedOffAt(log, linkId, pickKey('salt-kin-diver'))).toBeNull();
+  });
+});
+
+describe('the allowed state survives a rule change', () => {
+  // Purpose: changing an ordinary rule through the built plan (changesWith, as the Rules tab and Reset do) keeps the
+  // reserved keys in the choices it saves, so a rule change never switches a part or a member off.
+  it('keeps $part and $pick keys through changesWith', async () => {
+    const stored = withPicks(withPartAllowed((await zineLink()).optionChoices, await part('mire-beasts'), true, zineEntries()), ['ash-kin-warden'], true);
+    const source = { packId: zinePackId, name: 'Reed Zine', shortName: 'Reed Zine', kind: 'setting' as const, rules: readOptions(zineEntries().filter((e) => e.kind === 'option').map((e) => ({ ...e, kind: 'option' as const, name: e.packEntryId }))), choices: stored };
+    const [change] = changesWith([source], { [zinePackId]: { ...stored, 'reed-dice': 'on' } });
+    expect(change?.next).toMatchObject({ 'reed-dice': 'on', '$part:mire-beasts': 'on', '$pick:ash-kin-warden': 'on' });
+  });
+});
+
+describe('a patch in a part not allowed (sp-8)', () => {
+  // Purpose: a patch the toolkit article holds applies nowhere until the article is allowed, whatever its choice.
+  it('applies only once its part is allowed', async () => {
+    world.tables.library_entries.push({
+      id: 'zine-hound-gone',
+      pack_id: zinePackId,
+      kind: 'patch',
+      pack_entry_id: 'hound-gone',
+      name: 'Hounds leave the mire',
+      data: { id: 'hound-gone', part: 'mire-beasts', byOption: 'reed-dice=off', match: { kind: 'statBlock', ids: ['marsh-hound'] }, option: null },
+    });
+    expect(offered(await loaded()).foes).toEqual(['marsh-hound']);
+    await save(withPartAllowed((await zineLink()).optionChoices, await part('mire-beasts'), true, zineEntries()));
+    expect(offered(await loaded()).foes).toEqual(['bog-lurker']);
   });
 });
 

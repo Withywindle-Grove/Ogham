@@ -182,7 +182,8 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // entries (the winning copy included), each figure changed named for the breakdown; a patch that removes the
   // entry marks it off like an option does, with the choice's words ("Off · Bronze").
   const order = stackOrder(packs);
-  const patches = patchesInPlay(readPatches(stacked, order), choices);
+  // A patch in a part the campaign doesn't allow applies nowhere (sp-8), whatever its choice.
+  const patches = patchesInPlay(readPatches(stacked.filter((e) => e.kind !== 'patch' || !keptOut(e)), order), choices);
   const label = (spec: string) => choiceWords(stacked, spec);
   const inPlayOf = <T extends ResolvedEntry>(entry: T): T => {
     const { inPlay, offBy, data } = optionGate(entry, choices);
@@ -231,7 +232,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !isAllowedKey(id) && !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
   const bottomUp = [...stackOrder(packs)].reverse();
   const sets = bottomUp.flatMap((pack) =>
-    resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
+    resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e)).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
   );
   const sections = sets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
