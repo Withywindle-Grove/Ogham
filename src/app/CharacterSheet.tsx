@@ -201,6 +201,7 @@ import {
   fieldsInPlay,
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
+import { resolveReplaced } from "../modules/library/stack.ts";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -2068,11 +2069,11 @@ function SheetView({
         ? `${p.uses.count - spent} of ${p.uses.count} left`
         : usesWords(p.uses.count, p.uses.per)
       : "";
-    const spell = p.spellId
-      ? setting?.all.find(
-          (e) => e.kind === "spell" && e.packEntryId === p.spellId,
-        )
-      : undefined;
+    // A spell id another pack has since renamed finds the new spell (A-D12, #364).
+    const spell =
+      p.spellId && setting
+        ? resolveReplaced(setting.all, "spell", p.spellId)
+        : undefined;
     const opened: ValueEntry = {
       key,
       name: p.name,

@@ -3,22 +3,25 @@
 // gives the map from each old id to its new entry, for spec B's Update (carrying characters over), and the refusals
 // that keep a rename unambiguous (story 19): an old id still in the pack, the entry's own id, an id two entries both
 // claim. An old id belongs to its kind, as an entry id does (07: unique among the pack's entries of the same kind).
-// Lookups by id elsewhere don't read it yet. Pure.
+// A lookup by id that fails reads it through `resolveReplaced` (stack.ts; spec setting-format A-D12, ticket #364). Pure.
 import { ID } from './entryId.ts';
 import { PACK_PARTS, type PackEntry } from './packFile.ts';
 
 const fileKey = new Map<string, string>(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
-const where = (entry: PackEntry) => `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.packEntryId}"`;
+const where = (entry: AnyEntry) => `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.packEntryId}"`;
 
-interface Claim {
-  entry: PackEntry;
+/** An entry as any reader holds it (a reader's own entry type may name its kind as plain text). */
+type AnyEntry = Omit<PackEntry, 'kind'> & { kind: string };
+
+interface Claim<T extends AnyEntry = PackEntry> {
+  entry: T;
   oldId: string;
 }
 
 /** Every entry's well-formed claims and the refusals, in the pack's order. */
-function read(entries: readonly PackEntry[]): { claims: Claim[]; errors: string[]; refused: Set<string> } {
+function read<T extends AnyEntry>(entries: readonly T[]): { claims: Claim<T>[]; errors: string[]; refused: Set<string> } {
   const present = new Set(entries.map((e) => `${e.kind}/${e.packEntryId}`));
-  const claims: Claim[] = [];
+  const claims: Claim<T>[] = [];
   const errors: string[] = [];
   for (const entry of entries) {
     const list = entry.data.replaces;
@@ -37,7 +40,7 @@ function read(entries: readonly PackEntry[]): { claims: Claim[]; errors: string[
   }
   // An old id two entries of one kind both claim goes to neither.
   const refused = new Set<string>();
-  const byKey = new Map<string, PackEntry[]>();
+  const byKey = new Map<string, T[]>();
   for (const { entry, oldId } of claims) byKey.set(`${entry.kind}/${oldId}`, [...(byKey.get(`${entry.kind}/${oldId}`) ?? []), entry]);
   for (const [key, claimants] of byKey) {
     if (claimants.length < 2) continue;
@@ -53,9 +56,9 @@ function read(entries: readonly PackEntry[]): { claims: Claim[]; errors: string[
  * Each old id to the entry that replaces it, keyed "<kind>/<old id>" (an old id belongs to its kind). A refused claim
  * (story 19) is left out, so a rename the checker refuses never moves anything.
  */
-export function replacedBy(entries: readonly PackEntry[]): Map<string, PackEntry> {
+export function replacedBy<T extends AnyEntry>(entries: readonly T[]): Map<string, T> {
   const { claims, refused } = read(entries);
-  const map = new Map<string, PackEntry>();
+  const map = new Map<string, T>();
   for (const { entry, oldId } of claims) if (!refused.has(`${entry.kind}/${oldId}`)) map.set(`${entry.kind}/${oldId}`, entry);
   return map;
 }
