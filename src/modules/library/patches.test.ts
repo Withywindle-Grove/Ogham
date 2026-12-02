@@ -158,3 +158,32 @@ describe('applying patches to one entry', () => {
     expect(applyPatches(coat, patches, words).data).toBe(coat.data);
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a patch's `match.ids` naming an entry's old id (the entry's `replaces`)
+// applies to the renamed entry, resolved through `resolveReplaced` when the patches are read; the stored pack is never
+// rewritten. Invented: the setting renamed its "lantern-of-the-drowned" to "lantern-07".
+describe('a patch naming an old id', () => {
+  const lantern = { kind: 'item', packId: 'base', packEntryId: 'lantern-07', name: 'Drowned lantern', data: { category: 'gear', value: { gp: 5 }, replaces: ['lantern-of-the-drowned'] } };
+  const zinePatch = patch({ byOption: 'metals=bone', match: { kind: 'item', ids: ['lantern-of-the-drowned'] }, change: { 'value.gp': { delta: 2 } } });
+
+  // Purpose: a zine's patch whose match.ids names the setting's old "lantern-of-the-drowned" applies to "lantern-07".
+  it('applies to the renamed entry', () => {
+    const [read] = readPatches([lantern, zinePatch], packs);
+    expect(read!.match.ids).toEqual(['lantern-07']);
+    expect(applyPatches(lantern, [read!]).data.value).toEqual({ gp: 7 });
+  });
+
+  // Purpose: a patch naming an id an entry still has is read as written: the entry with the id itself wins, even when
+  // another entry claims it as its old id.
+  it('keeps an id an entry still has', () => {
+    const old = { kind: 'item', packId: 'zine', packEntryId: 'lantern-of-the-drowned', name: 'Old lantern', data: {} };
+    const [read] = readPatches([lantern, old, zinePatch], packs);
+    expect(read!.match.ids).toEqual(['lantern-of-the-drowned']);
+  });
+
+  // Purpose: an id no entry has, now or before, is kept as written, so the patch still matches nothing.
+  it('keeps an unknown id as written', () => {
+    const [read] = readPatches([lantern, patch({ byOption: 'metals=bone', match: { kind: 'item', ids: ['bog-lamp'] }, change: { x: 1 } })], packs);
+    expect(read!.match.ids).toEqual(['bog-lamp']);
+  });
+});

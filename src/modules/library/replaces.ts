@@ -7,11 +7,13 @@
 import { ID } from './entryId.ts';
 import { PACK_PARTS, type PackEntry } from './packFile.ts';
 
-const fileKey = new Map<string, string>(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
-const where = (entry: AnyEntry) => `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.packEntryId}"`;
+// The file part of a kind, read when a message is built, never while the file loads: packFile.ts reaches this file
+// through the groups' reader (supplementGroups.ts → stack.ts), so PACK_PARTS isn't there yet at load time.
+const partOfKind = (kind: string): string => Object.entries(PACK_PARTS).find(([, k]) => k === kind)?.[0] ?? kind;
+const where = (entry: AnyEntry) => `${partOfKind(entry.kind)}: "${entry.packEntryId}"`;
 
-/** An entry as any reader holds it (a reader's own entry type may name its kind as plain text). */
-type AnyEntry = Omit<PackEntry, 'kind'> & { kind: string };
+/** An entry as any reader holds it (a reader's own entry type may name its kind as plain text, and may carry no name). */
+type AnyEntry = Omit<PackEntry, 'kind' | 'name'> & { kind: string };
 
 interface Claim<T extends AnyEntry = PackEntry> {
   entry: T;
@@ -47,7 +49,7 @@ function read<T extends AnyEntry>(entries: readonly T[]): { claims: Claim<T>[]; 
     refused.add(key);
     const oldId = key.slice(key.indexOf('/') + 1);
     const names = claimants.map((e) => `"${e.packEntryId}"`);
-    errors.push(`${fileKey.get(claimants[0]!.kind) ?? claimants[0]!.kind}: "${oldId}" is claimed by both ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} in replaces; an old id may go to one entry only.`);
+    errors.push(`${partOfKind(claimants[0]!.kind)}: "${oldId}" is claimed by both ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} in replaces; an old id may go to one entry only.`);
   }
   return { claims, errors, refused };
 }
