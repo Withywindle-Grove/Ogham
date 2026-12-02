@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 59, one carried load (arch-carrier-load, sitting A, proposal, not yet approved)</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the
+     grey around the drawings, the notes) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own widths (--device-*), the drawing's frame, and the load bar's 8 px height, as PackScreen.css draws it. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --device-phone-w:375px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --warning:#7A4A00; --bar-track:#e6e4de; }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --warning:#F2D46B; --bar-track:#2a251e; }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note, .cap { max-width:calc(var(--device-phone-w) * 4 + var(--space-5) * 3); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); padding:var(--space-2) var(--space-3); }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  .row4 { display:flex; gap:var(--space-5); align-items:flex-start; }
+  .row4 > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); font-weight:var(--weight-bold); }
+  .grey { filter:grayscale(1); }
+  /* the device, cut to the part that changes */
+  .dev { width:var(--device-phone-w); background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); overflow:hidden; }
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; }
+  .body { padding:var(--space-3) var(--space-4) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .h2 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); line-height:1.2; margin:0 0 var(--space-2); overflow-wrap:anywhere; }
+  .elided { font-size:var(--text-14); color:var(--muted); border:var(--line-hair) dashed var(--rule); border-radius:var(--radius); padding:var(--space-2) var(--space-3); margin:0 0 var(--space-3); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  /* the Gear step's tally (cr-14; StartingGear.tsx tallyOf) */
+  .tally { display:flex; flex-direction:column; gap:var(--space-2); }
+  .meta { font-size:var(--text-14); color:var(--muted); margin:0; overflow-wrap:anywhere; }
+  /* LoadSummary in armour mode (PackScreen.css .pack__load): the tier button, the bar, the treasure lines */
+  .load { display:flex; flex-direction:column; align-items:center; gap:var(--space-2); }
+  .tier { min-height:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); color:var(--ink); text-decoration:underline dotted; text-underline-offset:var(--space-1); }
+  .track { position:relative; width:100%; height:8px; border-radius:var(--radius); background:var(--bar-track); }
+  .fill { position:absolute; inset:0 auto 0 0; border-radius:var(--radius); background:var(--ink); }
+  .tlines { align-self:stretch; display:flex; flex-direction:column; gap:var(--space-1); }
+  .tlines p { margin:0; }
+  .tlines strong { font-weight:var(--weight-bold); }
+  /* the review's card (ReviewSections, creation.tsx) */
+  .card { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); background:var(--sheet); padding:var(--space-3); }
+  .card .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-2); margin-bottom:var(--space-1); }
+  .card .hd b { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .line { margin:0; padding:var(--space-1) 0; overflow-wrap:anywhere; }
+  .sub { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .fold { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); }
+  .fold .sq { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; font-weight:var(--weight-bold); }
+  /* what changes, marked for the reader of this page only (not part of the screen) */
+  .chg { outline:var(--line-selected) dashed var(--warning); outline-offset:var(--space-1); border-radius:var(--radius); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:calc(var(--device-phone-w) * 4 + var(--space-5) * 3); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+</style>
+</head>
+<body>
+<h1>Page 59: one carried load (arch2-6), the two screens that change</h1>
+<div class="note">
+  <p><b>The intent:</b> <code>docs/intents/2026-12-02-arch-carrier-load.md</code>. <b>Ruled:</b> arch2-6, one load everywhere, as the Pack tab counts it. <b>Draft rulings and ⚑:</b> <code>docs/design/rulings/draft-arch-carrier-load-2026-12-02.md</code>.</p>
+  <p><b>What the code says (read 2026-12-02 at <code>e513a085</code>):</b> both screens already count the worn armour: <code>carriedLoad</code>'s default reads it from the lines (<code>wornArmour</code>). What they leave out is the GM's <b>Carrying treasure</b> switch. So the two screens differ from the Pack tab only when the GM has set that switch for this character, and only in the move and the "Carrying treasure" line; the treasure's weight is the same either way. The difference can go both ways: the switch can be on with no treasure (slower, frame 59-1) or off with treasure (faster, frame 59-2). <span class="flag">⚑ 1</span></p>
+  <p><b>Invented data:</b> armour mode, the heaviest armour row (a Ring coat, worn). Moves are the pack's words; "5 paces" and "3 paces" are invented. The bar is the treasure's weight against the most. Everything outside the dashed box is as built and as approved (creation/06-gear, creation/12-rework-phone, creation/final/12-review-no-ovals); the dashed outline marks what changes and is not part of the screen.</p>
+</div>
+<div id="out"></div>
+
+<h1>Critique (uiux self-review; the impeccable skill is not installed in this cloud session)</h1>
+<table class="sc">
+  <tr><th>#</th><th>Finding</th><th>Where</th></tr>
+  <tr><td>1</td><td><b>Visibility of system status, consistency (H1, H4).</b> After the change, frame 59-1 says "Carrying treasure" over "Treasure 0 of 999 coins' weight". Without a why, a player reads a contradiction. The Pack tab and the full sheet say ", the GM's call". The ⚑ 2 column adds the same why (LoadSummary's <code>treasure</code> with no switch button, as PackLoad passes it).</td><td>59-1, 59-2 · ⚑ 2</td></tr>
+  <tr><td>2</td><td><b>Match with the real world (H2).</b> The review's line "12 items, Move 3 paces" says nothing about why the move is slower than the kit suggests. The ⚑ 3 column adds the treasure state in words; it lengthens the line (999 items at 375 px wraps to two lines, drawn).</td><td>59-3 · ⚑ 3</td></tr>
+  <tr><td>3</td><td><b>Recognition, not recall (H6).</b> A player who saw "Move 5 paces" on this step before the change sees "Move 3 paces" with nothing new in the pack. No message is drawn for it; the why in finding 1 covers it if ⚑ 2 is taken. A one-off note would be a new piece and is not proposed.</td><td>⚑ 4</td></tr>
+  <tr><td>4</td><td><b>States.</b> Mode none: both screens show no load (unchanged). Nothing yet (0 items): the review says "Nothing yet" with no load (unchanged, drawn in 59-3). Loading: the tally waits for the pack read as today; the switch is one more read in the same <code>Promise.all</code> (no new state). Error: if the switch read fails, follow the pack (null), as the Pack tab does. Offline: the last read, as today. Over the most: "Over the limit" wins over the move, unchanged; not drawn.</td><td>all</td></tr>
+  <tr><td>5</td><td><b>Messy data.</b> A long name in the app bar ellipses (drawn); 0 and 999 treasure, 999 items, the heaviest armour row drawn. 999 of 999 is not over (over is past the most).</td><td>59-1 to 59-3</td></tr>
+  <tr><td>6</td><td><b>Targets, accent, disabled.</b> The move ("Move 3 paces") stays the 44 px button that opens the Burden pop-up; Change and Undo last 44 px with 8 px between. No accent button in the cut (the step's Next is below it, unchanged). Nothing disabled, nothing to confirm.</td><td>all</td></tr>
+  <tr><td>7</td><td><b>Contrast and colour.</b> Only tokens. Muted text on the sheet: light #5E574C on #FFFFFF 7.1:1; dark #B5AA96 on #1E1A16 7.5:1. Ink on page 17.1:1 light, 15.9:1 dark. No distinction rests on colour alone here (the warning colour is used only when over the most, which is not drawn), so no greyscale strip is needed; one greyscale copy of 59-1 is at the foot for Francis to judge anyway.</td><td>all</td></tr>
+  <tr><td>8</td><td><b>Not checked.</b> The tablet's two-column Gear step (creation/16) puts the same tally in its second column; same words, not drawn. The GM's approval of a character: whether the GM reads this same review card (⚑ 5). The built fonts: the page uses the token font stacks, not the app's loaded faces.</td><td>⚑ 5</td></tr>
+</table>
+
+<script>
+// Invented names and numbers only.
+const LONG = 'Ysolde Marrowgate-Thistlewood of the Seventh Lantern Watch';
+const tally = (o) => `
+  <div class="bar"><span class="back">Back</span><span class="t">${LONG}</span><span></span></div>
+  <div class="body">
+    <p class="counter">Step 6 of 9</p>
+    <p class="h2">Gear</p>
+    <p class="elided">The money, the kits and Browse the shop: as built, unchanged.</p>
+    <div class="tally">
+      <span class="btn" style="align-self:flex-start">Undo last</span>
+      <p class="meta">Last taken: Lantern Warden's kit</p>
+      <div class="load chg">
+        <span class="tier">Move ${o.move}</span>
+        <div class="track"><span class="fill" style="width:${o.fill}%"></span></div>
+        <div class="tlines">
+          <p><strong>${o.carrying ? 'Carrying treasure' : 'Not carrying treasure'}</strong>${o.why ? `<span class="meta">, the GM's call</span>` : ''}</p>
+          <p class="meta">Treasure ${o.treasure} of 999 coins’ weight${o.why && o.suggest ? `. The rules suggest ${o.suggest}` : ''}</p>
+        </div>
+      </div>
+    </div>
+  </div>`;
+const review = (o) => `
+  <div class="bar"><span class="back">Back</span><span class="t">${LONG}</span><span></span></div>
+  <div class="body">
+    <p class="counter">Review</p>
+    <p class="elided">The cards above Gear: as built, unchanged.</p>
+    <div class="card">
+      <div class="hd"><b>Gear</b><span class="btn">Change</span></div>
+      ${o.items === 0 ? '' : `<p class="line">Lantern Warden's kit</p><p class="sub">Ring coat, Reed spear, Storm lantern, Dry rations ×3</p>
+      <p class="line">Bought</p><p class="sub">${o.items === 999 ? 'Iron spike ×990, Reed rope' : 'Reed rope, Chalk'}</p>
+      <div class="fold"><span class="sq">+</span><span>Given</span><span class="meta">3 items</span></div>`}
+      <p class="line ${o.items === 0 ? '' : 'chg'}">${o.items === 0 ? 'Nothing yet' : `${o.items} items, Move ${o.move}${o.words ? `, ${o.words}` : ''}`}</p>
+      <p class="line">Starting coin</p><p class="sub">100 rolled, 60 spent, 40 left</p>
+    </div>
+  </div>`;
+const cols = (draw, sets) => `<div class="row4">${sets.map(([label, mode, o]) => `<div><p>${label}</p><div class="dev ${mode}">${draw(o)}</div></div>`).join('')}</div>`;
+const four = (draw, today, after) => cols(draw, [['Light · today', 'light', today], ['Light · after', 'light', after], ['Dark · today', 'dark', today], ['Dark · after', 'dark', after]]);
+const two = (draw, label, o) => cols(draw, [[`Light · ${label}`, 'light', o], [`Dark · ${label}`, 'dark', o]]);
+
+// 59-1: Ring coat worn, no treasure in the pack (0), the GM switched Carrying treasure on.
+const t1 = { move: '5 paces', fill: 0, carrying: false, treasure: '0' };
+const a1 = { move: '3 paces', fill: 0, carrying: true, treasure: '0' };
+// 59-2: Ring coat worn, 999 of 999 coins' weight of treasure, the GM switched it off.
+const t2 = { move: '3 paces', fill: 100, carrying: true, treasure: '999' };
+const a2 = { move: '5 paces', fill: 100, carrying: false, treasure: '999' };
+
+document.getElementById('out').innerHTML = `
+<div class="cap"><b>59-1 · The Gear step's tally (StartingGear), 375 px.</b> Ring coat worn (the heaviest row); no treasure in the pack; the GM has switched Carrying treasure <b>on</b>. Today the step says the pack's own view; after, as the Pack tab: slower.</div>
+${four(tally, t1, a1)}
+<div class="cap"><span class="flag">⚑ 2</span> After, with the why under the move (LoadSummary's <code>treasure</code> with no button, as the full sheet's Pack load passes it).</div>
+${two(tally, 'after, with the why', { ...a1, why: true, suggest: 'Not carrying treasure' })}
+
+<div class="cap"><b>59-2 · The same tally, the other way.</b> Ring coat worn; 999 of 999 coins' weight of treasure; the GM has switched Carrying treasure <b>off</b>. Today: slower than the Pack tab; after: faster, as the Pack tab. "Heavier" in arch2-6 is not always so. <span class="flag">⚑ 1</span></div>
+${four(tally, t2, a2)}
+<div class="cap"><span class="flag">⚑ 2</span> After, with the why.</div>
+${two(tally, 'after, with the why', { ...a2, why: true, suggest: 'Carrying treasure' })}
+
+<div class="cap"><b>59-3 · The review's Gear card (Characters.tsx, the Gear step summary), 375 px.</b> The same character as 59-1: 12 items; then 999 items as 59-2; then nothing yet (no load, unchanged).</div>
+${four(review, { items: 12, move: '5 paces' }, { items: 12, move: '3 paces' })}
+${four(review, { items: 999, move: '3 paces' }, { items: 999, move: '5 paces' })}
+<div class="cap"><span class="flag">⚑ 3</span> After, with the treasure state in words on the summary line; and Nothing yet (0 items), unchanged.</div>
+${cols(review, [['Light · after, with words', 'light', { items: 12, move: '3 paces', words: "carrying treasure (the GM's call)" }], ['Dark · after, with words', 'dark', { items: 999, move: '5 paces', words: "not carrying treasure (the GM's call)" }], ['Light · nothing yet', 'light', { items: 0 }], ['Dark · nothing yet', 'dark', { items: 0 }]])}
+
+<div class="cap"><b>59-4 · Greyscale copy of 59-1</b> (no distinction rests on colour; for Francis to judge).</div>
+<div class="grey">${four(tally, t1, a1)}</div>
+`;
+</script>
+</body>
+</html>
