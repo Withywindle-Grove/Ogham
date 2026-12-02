@@ -52,3 +52,7 @@ All eleven applied, each as its row's Fix says: H1 the phone bar's back cell who
 - The page's screens: Francis approves the redrawn page, or not, at his final look.
 - The C-F items' screens (p58-11): a later page; `docs/specs/setting-format.md`'s ⚑ A-2 A stands.
 - Whether built small-caps labels stay app-wide (H7's second half).
+
+## Approval (2026-12-02)
+
+Francis approved page 58 with one fix ("Approve page 58 with that fix"): the library button "Import a file" reads **"Import files"**, because ⚑ 1 B lets it take several files. The page, its index rows and the pictures that show the button carry the new words. `docs/07-content-packs.md` line 1002 still says "Import a file" (it names the older single-file reader); it changes with B4's ticket.

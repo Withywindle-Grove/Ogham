@@ -32,7 +32,7 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 
 **The preview names who changes** (frame 56-5). Before the counts, "2 characters it changes": each character by name and campaign, and in a sentence what changes for them ("Her kindred Ash-kin is now called Ash-born. She keeps it." / "His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off."). Then the counts, each opening its list: Renamed, Removed, New, Changed. One accent button, "Update in 3 campaigns". No version numbers, no "pack", no trial copy (sp-17): the names and Undo answer I3.
 
-**Update all from several files** (I2; p58-1). No new button: the library owner picks several pack files through Import a file (a browser picks files, not a folder; "from a folder" reads "the files of a folder"); a file already in the library becomes an Update, and with more than one file the order step opens (frame 58-2); the app orders them by `requires`, previews each in turn with its names and counts, and updates them in that order.
+**Update all from several files** (I2; p58-1). No new button: the library owner picks several pack files through Import files (the button reads so from page 58, 2026-12-02; a browser picks files, not a folder; "from a folder" reads "the files of a folder"); a file already in the library becomes an Update, and with more than one file the order step opens (frame 58-2); the app orders them by `requires`, previews each in turn with its names and counts, and updates them in that order.
 
 **Expected notes fold** (I4). Import notes the reader tags as expected (a known interim, a field kept as text until its release) are grouped under one folded line, "23 expected notes", its head styled as its neighbours' (p58-9); the rest show first.
 
@@ -87,6 +87,7 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 - A pure function orders a set of read packs by `requires` (a cycle or a missing need is named and that pack skipped) and pairs each with its library pack (by `meta.id` and `meta.replaces`) or marks it new.
 - Each pack's update runs the same command as a single Update, in order, stopping at the first failure with what was done said.
 - The run (page 58, p58-2, p58-3): no Skip; ✕ ends the run and what is saved stays; at the end one toast with one Undo for the whole run, each file's Undo (B-2 A) in reverse.
+- The built Import button's label becomes "Import files" with this ticket (page 58, approved 2026-12-02).
 
 **Grouped import notes (B5; data and logic; its screen waits for the follow-up page, B-3 A).** The reader's notes gain a tag, expected or not; the expected set is a list kept beside the reader (a field read as text until its release, a known interim). The checker prints them grouped the same way.
 
