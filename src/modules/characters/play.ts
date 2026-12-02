@@ -153,7 +153,18 @@ export function weaponMagic(
   // K22a: a bonus the GM told (the line's revealed fields hold "bonus") is the player's, curse or not.
   const toldOf = (thing: { told?: readonly string[] }) => thing.told?.includes('bonus') === true;
   const hiddenOf = (thing: { data: Record<string, unknown>; category?: string; told?: readonly string[] }) =>
-    bonusHidden({ name: '', slot: null, armour: null, category: thing.category ?? text(thing.data.category), cursed: thing.data.cursed === true, told: thing.told }, rulesSets);
+    bonusHidden(
+      {
+        name: '',
+        slot: null,
+        armour: null,
+        category: thing.category ?? text(thing.data.category),
+        cursed: thing.data.cursed === true,
+        ...(typeof thing.data.startsUnidentified === 'boolean' ? { startsUnidentified: thing.data.startsUnidentified } : {}),
+        told: thing.told,
+      },
+      rulesSets,
+    );
   const marked = (hidden: boolean) => (hidden ? HIDDEN_FROM_PLAYER : '');
   // Each `bonusVs` entry as a note under the roll it changes (mw-2); `named` leads it with the thing's name (the ammunition's).
   const notesVs = (data: Record<string, unknown>, hidden: boolean, named: string) => {
@@ -834,6 +845,8 @@ export interface WornGear {
   armour: unknown;
   category?: string;
   cursed?: boolean;
+  /** The item's own `startsUnidentified` (#375), over its category: only the GM's copy of the entry holds it. */
+  startsUnidentified?: boolean;
   /** The facts the GM has told on the item's line (K22b, its `revealedFields`): "bonus" makes its bonus the player's. */
   told?: readonly string[];
   /**
@@ -897,15 +910,29 @@ export function wornForAc(details: Record<string, unknown>): boolean {
 
 /**
  * Whether a worn item's magic bonus is hidden from the player (the 2026-10-24 rule, as ruled for AC on 2026-10-29):
- * the item is unidentified, that is in a category the rules set marks `unidentified: true`, or cursed, and the GM hasn't
+ * the item starts unidentified (startsUnidentified: its own value, else its category, and any cursed item), and the GM hasn't
  * told its bonus (K22a: the line's revealed fields hold "bonus" once told; until then the player's numbers leave it out).
  */
 export function bonusHidden(gear: WornGear, rulesSets: readonly Record<string, unknown>[]): boolean {
   if (gear.told?.includes('bonus')) return false;
-  if (gear.cursed === true) return true;
-  if (!gear.category) return false;
+  return startsUnidentified(gear, rulesSets);
+}
+
+/**
+ * Whether an item starts unidentified (#375; the database's private.is_masked reads it the same way): the item's own
+ * `startsUnidentified` (true or false) decides over its category's `unidentified: true`, and a cursed item starts
+ * unidentified either way. The app's one reading of it. A player's copy never holds `startsUnidentified` (it is always
+ * the GM's, ⚑ B-3 = A), so on a player's device it reads by the category and the curse.
+ */
+export function startsUnidentified(
+  item: { category?: string | undefined; cursed?: boolean | undefined; startsUnidentified?: unknown },
+  rulesSets: readonly Record<string, unknown>[],
+): boolean {
+  if (item.cursed === true) return true;
+  if (typeof item.startsUnidentified === 'boolean') return item.startsUnidentified;
+  if (!item.category) return false;
   return rulesSets.some(
-    (rules) => Array.isArray(rules.itemCategories) && rules.itemCategories.some((c) => isRecord(c) && c.id === gear.category && c.unidentified === true),
+    (rules) => Array.isArray(rules.itemCategories) && rules.itemCategories.some((c) => isRecord(c) && c.id === item.category && c.unidentified === true),
   );
 }
 

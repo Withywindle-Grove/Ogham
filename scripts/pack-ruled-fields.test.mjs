@@ -226,6 +226,22 @@ describe('an unidentified or cursed item’s id (Francis, 2026-11-22, "A", findi
     expect(ruledFieldFindings(file).find((f) => f.text.includes('ring-of-the-drowned-bell'))?.text).toContain('shares "drowned", "bell" with');
   });
 
+  // Purpose (#375): the warning follows the item's own `startsUnidentified` over its category, and a curse over both:
+  // the Ash-glass lens (true, in a plain category) and the cursed Bog-iron ring (false) are warned on; the Reed whistle
+  // (false, in a category marked unidentified) is silent.
+  it('follows an item’s own startsUnidentified over its category', () => {
+    const file = {
+      rulesSets: [{ id: 'fen-rules', name: 'Fen rules', itemCategories: [{ id: 'trinket', name: 'Trinkets' }, { id: 'curio', name: 'Curios', unidentified: true }] }],
+      items: [
+        { id: 'ash-glass-lens', name: 'Ash-glass lens', category: 'trinket', startsUnidentified: true },
+        { id: 'reed-whistle', name: 'Reed whistle', category: 'curio', startsUnidentified: false },
+        { id: 'bog-iron-ring', name: 'Bog-iron ring', category: 'curio', cursed: true, startsUnidentified: false },
+      ],
+    };
+    const ids = ruledFieldFindings(file).map((f) => f.text.match(/^items: "([^"]+)" starts unidentified/)?.[1]).filter(Boolean);
+    expect(ids).toEqual(['ash-glass-lens', 'bog-iron-ring']);
+  });
+
   // Purpose (#176): an id that spells an unidentified item's true name is warned about with or without an apostrophe
   // in the name, typographic (’) or straight ('), and whatever its case or hyphens; an id that hints at nothing stays silent.
   it('warns on an id that spells a true name with an apostrophe, ’ or \'', () => {
