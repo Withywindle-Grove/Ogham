@@ -10,7 +10,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { heldOrder, RuleClashCallout, RuleKeyCard, RuleRow, RuleSourceGroup, segmentLabels, type RuleChoice } from './ruleRows.tsx';
+import { heldOrder, RuleClashCallout, RuleKeyCard, RuleRow, RuleSourceGroup, segmentLabels, switchChoices, type RuleChoice } from './ruleRows.tsx';
 
 afterEach(cleanup);
 
@@ -73,6 +73,88 @@ describe('a rule row', () => {
   });
 });
 
+// sp-14 (C-2 A, ruled at sitting B, 2026-11-30): a two-state rule is the bare Switch beside its ⓘ; segments stay for
+// three choices or more, and for two named ways.
+describe('a two-state rule is the Switch (sp-14)', () => {
+  const ON_OFF: RuleChoice[] = [
+    { id: 'off', name: 'Off', notes: 'Lanterns burn as long as the night lasts.' },
+    { id: 'on', name: 'On', notes: 'A lantern needs a flask of oil each night.' },
+  ];
+
+  // Purpose: only exactly two choices from one pack, one reading on and the other off (by id or name, yes/no too, in
+  // either order) are two-state; two named ways, three choices, or two packs' choices are not.
+  it('knows a two-state rule by its words, in either order', () => {
+    expect(switchChoices(ON_OFF)).toEqual({ on: 'on', off: 'off' });
+    expect(switchChoices([{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }])).toEqual({ on: 'on', off: 'off' });
+    expect(switchChoices([{ id: 'n', name: 'No' }, { id: 'y', name: 'Yes' }])).toEqual({ on: 'y', off: 'n' });
+    expect(switchChoices([{ id: 'yes', name: 'Allowed' }, { id: 'no', name: 'Not allowed' }])).toEqual({ on: 'yes', off: 'no' });
+    expect(switchChoices([{ id: 'off', name: 'Off' }, { id: 'lifted', name: 'Lifted' }])).toBeNull();
+    expect(switchChoices([{ id: 'asc', name: 'Ascending' }, { id: 'desc', name: 'Descending' }])).toBeNull();
+    expect(switchChoices([...ON_OFF, { id: 'half', name: 'Half' }])).toBeNull();
+    expect(switchChoices([{ id: 'on', name: 'On', pack: 'Fen Rules' }, { id: 'off', name: 'Off', pack: 'Reed Zine' }])).toBeNull();
+  });
+
+  // Purpose: an on/off rule shows the bare Switch read with the rule's name and its state, not two segments; the
+  // description waits behind ⓘ with each choice's notes.
+  it('draws the bare Switch named by its row, the description behind ⓘ', async () => {
+    const user = userEvent.setup();
+    render(<RuleRow name="Lanterns need oil" about="Whether a lantern burns oil." source="Fen Rules, p. 12" choices={ON_OFF} current="off" defaultChoice="off" onChoose={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Lanterns need oil' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.querySelector('[data-mark]')?.getAttribute('data-mark')).toBe('cross');
+    expect(screen.queryByRole('group', { name: 'Choose Lanterns need oil' })).toBeNull();
+    expect(screen.queryByText('Whether a lantern burns oil.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Lanterns need oil' }));
+    const about = within(screen.getByRole('dialog', { name: 'Lanterns need oil' }));
+    expect(about.getByText('Whether a lantern burns oil.')).toBeTruthy();
+    expect(about.getByText(/A lantern needs a flask of oil each night/)).toBeTruthy();
+  });
+
+  // Purpose: a tap on the Switch chooses the other state, both ways, by the choices' ids.
+  it('saves on a tap, on and off', async () => {
+    const onChoose = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<RuleRow name="Slow healing" source="Fen Rules" choices={[{ id: 'y', name: 'Yes' }, { id: 'n', name: 'No' }]} current="n" defaultChoice="n" onChoose={onChoose} />);
+    await user.click(screen.getByRole('switch', { name: 'Slow healing' }));
+    expect(onChoose).toHaveBeenLastCalledWith('y');
+    rerender(<RuleRow name="Slow healing" source="Fen Rules" choices={[{ id: 'y', name: 'Yes' }, { id: 'n', name: 'No' }]} current="y" defaultChoice="n" onChoose={onChoose} />);
+    const toggle = screen.getByRole('switch', { name: 'Slow healing' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.querySelector('[data-mark]')?.getAttribute('data-mark')).toBe('tick');
+    await user.click(toggle);
+    expect(onChoose).toHaveBeenLastCalledWith('n');
+  });
+
+  // Purpose: a switched rule away from its default still says "changed (the book: …)" as built.
+  it('says "changed (the book: Off)" when on against the book', () => {
+    render(<RuleRow name="Lanterns need oil" source="Fen Rules" choices={ON_OFF} current="on" defaultChoice="off" onChoose={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Lanterns need oil' }).textContent).toContain('Fen Rules, changed (the book: Off)');
+  });
+
+  // Purpose: a locked two-state rule's Switch stays tappable and says why, choosing nothing (never disabled).
+  it('a blocked Switch says why and changes nothing', async () => {
+    const onChoose = vi.fn();
+    const onBlocked = vi.fn();
+    const user = userEvent.setup();
+    render(<RuleRow name="Lanterns need oil" source="Fen Rules" choices={ON_OFF} current="off" defaultChoice="off" onChoose={onChoose} blocked="Locked once the campaign starts." onBlocked={onBlocked} />);
+    const toggle = screen.getByRole('switch', { name: 'Lanterns need oil' });
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    await user.click(toggle);
+    expect(onBlocked).toHaveBeenCalledWith('Locked once the campaign starts.');
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  // Purpose: three choices keep their segments, and two named ways keep theirs, with no Switch.
+  it('three choices and two named ways keep segments', () => {
+    render(<RuleRow name="Initiative ties" source="Fen Rules" choices={TIES} current="again" defaultChoice="again" onChoose={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Choose Initiative ties' })).toBeTruthy();
+    cleanup();
+    render(<RuleRow name="Armour" source="Fen Rules" choices={[{ id: 'asc', name: 'Ascending' }, { id: 'desc', name: 'Descending' }]} current="asc" defaultChoice="asc" onChoose={vi.fn()} />);
+    expect(within(screen.getByRole('group', { name: 'Choose Armour' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ascending', 'Descending']);
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
 /** Three on/off rules in one group, the GM toggling them. */
 function Group() {
   const [values, setValues] = useState<Record<string, string>>({ oil: 'off', heal: 'on', reroll: 'off' });
@@ -104,8 +186,8 @@ describe('a source group (tf-2, tf-5)', () => {
     render(<Group />);
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
     expect(order()).toEqual(['Slow healing', 'Lanterns need oil', 'Re-roll hit points']);
-    await user.click(within(screen.getByRole('group', { name: 'Choose Re-roll hit points' })).getByRole('button', { name: 'On' }));
-    await user.click(within(screen.getByRole('group', { name: 'Choose Slow healing' })).getByRole('button', { name: 'Off' }));
+    await user.click(screen.getByRole('switch', { name: 'Re-roll hit points' }));
+    await user.click(screen.getByRole('switch', { name: 'Slow healing' }));
     expect(order()).toEqual(['Slow healing', 'Lanterns need oil', 'Re-roll hit points']);
     expect(within(screen.getByRole('group', { name: 'Re-roll hit points' })).getByText('changed')).toBeTruthy();
     const head = screen.getByRole('button', { name: /^Fen Rules/ });

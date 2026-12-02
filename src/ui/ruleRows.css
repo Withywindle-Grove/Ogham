@@ -134,6 +134,11 @@
   .rule-row__control {
     flex: 1 1 100%;
   }
+
+  /* A two-state rule's bare Switch (sp-14) stays at the row's right on a phone too (56-6): only buttons drop under. */
+  .rule-row__control.rule-row__control--switch {
+    flex: none;
+  }
 }
 
 /* The current choice as a button (tf-3): its name, "1 of N" and ▾; long names wrap inside it. On a phone the

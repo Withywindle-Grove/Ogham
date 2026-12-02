@@ -3934,12 +3934,12 @@ describe('Campaign → Setting rules', () => {
     await user.click(within(rules.getByRole('group', { name: 'Choose Armour class' })).getByRole('button', { name: 'Ascending' }));
     expect(await screen.findByText("Armour class can't change once the campaign has started.")).toBeTruthy();
     // Warn: it asks first, then changes with Undo.
-    await user.click(within(rules.getByRole('group', { name: 'Choose Slow healing' })).getByRole('button', { name: 'Yes' }));
+    await user.click(rules.getByRole('switch', { name: 'Slow healing' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Change Slow healing?' })).getByRole('button', { name: 'Change to Yes' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
     // Allow: at once, logged, with Undo.
-    await user.click(within(rules.getByRole('group', { name: 'Choose Lanterns need oil' })).getByRole('button', { name: 'Yes' }));
+    await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'on', 'slow-healing': 'on' }));
     expect(await screen.findByText('Lanterns need oil: Yes')).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(2);
@@ -4056,7 +4056,7 @@ describe('Campaign → Setting rules', () => {
     expect(armour.getByRole('button', { name: 'About Armour class' })).toBeTruthy();
     expect(armour.getByText(/^River Rules, can't change once the campaign starts/)).toBeTruthy();
     // Changing one there is logged.
-    await user.click(within(rules.getByRole('group', { name: 'Choose Lanterns need oil' })).getByRole('button', { name: 'No' }));
+    await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'off', 'ac-style': 'asc' }));
     expect(world.tables.events.some((e) => e.type === 'rules.setOptions')).toBe(true);
   });
