@@ -71,7 +71,7 @@ function table() {
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
   Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, hp_current: 4, hp_max: 6 });
-  world.tables.packs.push({ id: 'pack-quay', owner_user_id: gm, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.packs.push({ id: 'pack-quay', owner_user_id: gm, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   world.tables.library_entries.push(
     {
       id: 'entry-quay-rules',
@@ -1174,7 +1174,7 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
    */
   function packTown(gm: string, campaign: string, opts: { settingShop?: boolean; shops?: boolean } = {}) {
     const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
-    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Adventure', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Adventure', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Adventure', option_choices: {}, overrides: {}, priority: 0 });
     const entry = (name: string, kind: string) => ({ name, kind, shown: true, open: true });
     const list = { ...(town.town as Record<string, unknown>) };

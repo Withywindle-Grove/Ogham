@@ -127,10 +127,10 @@ describe('composePackPlace: the pieces', () => {
   });
 
   it('a bare location (most region hexes: no player text) makes no piece, and keeps its name, type, parent, key and terrain', () => {
-    const made = composePackPlace({ packId: 'p', packEntryId: 'hex-0510', name: 'The Lair', data: { type: 'area', parentId: 'the-region', key: '0510', terrain: 'hilly-forest', gm: { notes: 'Rugged ground.' } } });
+    const made = composePackPlace({ packId: 'p', packEntryId: 'hex-0510', name: 'The Lair', data: { type: 'location', parentId: 'the-region', key: '0510', terrain: 'hilly-forest', gm: { notes: 'Rugged ground.' } } });
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.pieces).toEqual([]);
-    expect(made.parts.details).toEqual({ players_name: '', terrain_id: 'hilly-forest', pack_type: 'area', pack_parent_id: 'the-region', pack_key: '0510', region_id: '', settlement: null });
+    expect(made.parts.details).toEqual({ players_name: '', terrain_id: 'hilly-forest', pack_type: 'location', pack_parent_id: 'the-region', pack_key: '0510', region_id: '', settlement: null });
     expect(made.parts.notes.traps).toBe('Rugged ground.');
   });
 
@@ -230,10 +230,13 @@ describe('place.fromPack through the stand-in database', () => {
     campaign = world.addCampaign('The Ash Barrows', gmId);
     const wren = world.addCharacter(campaign, 'Wren', { ownerId: samId });
     world.addMember(campaign, samId, 'player', wren);
+    // The region pack writes its places in version 4's words (`location`, `area`): the stored type is read from the
+    // entry by its pack's version, as the database reads it (E-D9), so the pack's row names its version.
+    world.tables.packs.push({ id: 'pack-region', owner_user_id: gmId, campaign_id: null, name: 'Oath Isle region', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-region', campaign_id: campaign, pack_id: 'pack-region', option_choices: {}, priority: 1 });
     world.tables.library_entries.push(
-      { id: 'entry-hex', pack_id: 'pack-region', kind: 'location', pack_entry_id: 'oath-hex', name: 'Oath Isle', data: oathIsle('oath-hex', 'area').data },
-      { id: 'entry-site', pack_id: 'pack-region', kind: 'location', pack_entry_id: 'oath-site', name: 'Oath Isle', data: oathIsle('oath-site', 'site').data },
+      { id: 'entry-hex', pack_id: 'pack-region', kind: 'location', pack_entry_id: 'oath-hex', name: 'Oath Isle', data: oathIsle('oath-hex', 'location').data },
+      { id: 'entry-site', pack_id: 'pack-region', kind: 'location', pack_entry_id: 'oath-site', name: 'Oath Isle', data: oathIsle('oath-site', 'area').data },
       { id: 'entry-abbey', pack_id: 'pack-abbey', kind: 'location', pack_entry_id: 'abbey-14', name: 'Chapter house of the drowned', data: chapterHouse().data },
     );
     world.signInAs(gmId);
@@ -244,14 +247,14 @@ describe('place.fromPack through the stand-in database', () => {
   const pick = (entry: PackPlaceEntry, user = gm) => runCommand(registry, world.db, user, placeFromPack, { campaignId: campaign, entry });
 
   it('picking the same location twice gives one place; two locations may share a name', async () => {
-    const first = await pick(oathIsle('oath-hex', 'area'));
-    const again = await pick(oathIsle('oath-hex', 'area'));
-    const other = await pick(oathIsle('oath-site', 'site'));
+    const first = await pick(oathIsle('oath-hex', 'location'));
+    const again = await pick(oathIsle('oath-hex', 'location'));
+    const other = await pick(oathIsle('oath-site', 'area'));
     if (!first.ok || !again.ok || !other.ok) throw new Error('not ok');
     expect(again.value.id).toBe(first.value.id);
     expect(other.value.id).not.toBe(first.value.id);
     expect(world.tables.places.filter((p) => p.name === 'Oath Isle' && !p.undone)).toHaveLength(2);
-    expect(first.value.pack).toEqual({ packId: 'pack-region', entryId: 'oath-hex', type: 'area', parentId: '', key: '' });
+    expect(first.value.pack).toEqual({ packId: 'pack-region', entryId: 'oath-hex', type: 'location', parentId: '', key: '' });
     // One line for the making, none for the repeat.
     expect(world.tables.events.filter((e) => e.type === 'place.fromPack' && e.target_table === 'places')).toHaveLength(2);
   });
@@ -293,16 +296,16 @@ describe('place.fromPack through the stand-in database', () => {
   });
 
   it("a player can't pick; a pack not attached to the campaign, or an entry it doesn't hold, is refused", async () => {
-    expect((await pick(oathIsle('oath-hex', 'area'), sam)).ok).toBe(false);
+    expect((await pick(oathIsle('oath-hex', 'location'), sam)).ok).toBe(false);
     const notAttached = await pick(chapterHouse());
     expect(!notAttached.ok && notAttached.message).toBe("That place isn't in an attached pack.");
-    const unknown = await pick({ ...oathIsle('oath-nowhere', 'site') });
+    const unknown = await pick({ ...oathIsle('oath-nowhere', 'area') });
     expect(!unknown.ok && unknown.message).toBe("That place isn't in an attached pack.");
   });
 
   it('Start expedition and Where now? by place id land on the place meant, even with another of the same name', async () => {
-    const hex = await pick(oathIsle('oath-hex', 'area'));
-    const site = await pick(oathIsle('oath-site', 'site'));
+    const hex = await pick(oathIsle('oath-hex', 'location'));
+    const site = await pick(oathIsle('oath-site', 'area'));
     if (!hex.ok || !site.ok) throw new Error('not ok');
     const started = await runCommand(registry, world.db, gm, startExpedition, { campaignId: campaign, mode: 'trek', placeId: site.value.id });
     if (!started.ok) throw new Error(started.message);
@@ -323,7 +326,7 @@ describe('place.fromPack through the stand-in database', () => {
   });
 
   it("the party's region is the picked place's (⚑ 7), read for the scene's situation; none at a typed place", async () => {
-    const entry: PackPlaceEntry = { ...oathIsle('oath-hex', 'area'), data: { ...oathIsle('oath-hex', 'area').data, encounterCheck: { tableRef: 'fen:enc-high-wold' } } };
+    const entry: PackPlaceEntry = { ...oathIsle('oath-hex', 'location'), data: { ...oathIsle('oath-hex', 'location').data, encounterCheck: { tableRef: 'fen:enc-high-wold' } } };
     const started = await runCommand(registry, world.db, gm, startExpedition, { campaignId: campaign, mode: 'trek', packEntry: entry, regionalTables: { 'high-wold': 'enc-high-wold' } });
     if (!started.ok) throw new Error(started.message);
     expect(await loadRegionNow(world.db, campaign, started.value.id)).toBe('high-wold');

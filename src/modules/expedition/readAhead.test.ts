@@ -22,7 +22,7 @@ const GULLS = {
   data: {
     id: 'gull-rock',
     key: '4',
-    type: 'area',
+    type: 'location',
     parentId: 'cove',
     playerView: { text: 'A white rock loud with gulls.', aspects: [{ lead: 'Nests', text: 'Dozens, some still warm.' }] },
     treasure: [{ text: 'A brass ring in a nest.', value: { herons: 3 } }],
@@ -40,7 +40,7 @@ describe('reading ahead’s page', () => {
     campaign = world.addCampaign('The Ash Barrows', gmId);
     world.signInAs(gmId);
     gm = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
-    world.tables.packs.push({ id: 'pack-cove', owner_user_id: gmId, campaign_id: null, name: 'The Cove', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    world.tables.packs.push({ id: 'pack-cove', owner_user_id: gmId, campaign_id: null, name: 'The Cove', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-cove', campaign_id: campaign, pack_id: 'pack-cove', pack_name: 'The Cove', option_choices: {}, priority: 1 });
     world.tables.library_entries.push({ id: 'entry-gull-rock', pack_id: 'pack-cove', kind: 'location', pack_entry_id: GULLS.packEntryId, name: GULLS.name, data: GULLS.data });
   });
@@ -50,7 +50,7 @@ describe('reading ahead’s page', () => {
     const read = readAheadFromPack(campaign, GULLS)!;
     expect(read.place.id).toBe('ahead:pack-cove/gull-rock');
     expect(read.place.name).toBe('Gull Rock');
-    expect(read.place.pack).toMatchObject({ packId: 'pack-cove', entryId: 'gull-rock', key: '4', type: 'area' });
+    expect(read.place.pack).toMatchObject({ packId: 'pack-cove', entryId: 'gull-rock', key: '4', type: 'location' });
     expect(read.place.notes?.traps).toContain('The gulls rise if anyone climbs.');
     expect(read.pieces.map((p) => [p.kind, p.lead ?? '', p.text])).toEqual([
       ['description', '', 'A white rock loud with gulls.'],

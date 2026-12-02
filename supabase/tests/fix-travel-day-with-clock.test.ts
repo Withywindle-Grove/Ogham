@@ -190,7 +190,7 @@ describe("Next day's arrival reads the place from the GM's part of the travel ro
     const mill = must(
       await world.admin
         .from('places')
-        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: 'The old mill', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'site' })
+        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: 'The old mill', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'area' })
         .select('id')
         .single(),
     ) as { id: string };

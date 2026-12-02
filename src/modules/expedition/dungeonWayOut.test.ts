@@ -11,9 +11,9 @@ import type { ChainEntry } from './placeRules.ts';
 /** The pack's places, by id: each with its type and the place it sits in. */
 const PLACES: Record<string, { type: string; parentId?: string; data?: Record<string, unknown> }> = {
   moor: { type: 'region' },
-  'moor-road': { type: 'area', parentId: 'moor' },
-  chapel: { type: 'site', parentId: 'moor' },
-  'chapel-yard': { type: 'area', parentId: 'chapel' },
+  'moor-road': { type: 'location', parentId: 'moor' },
+  chapel: { type: 'area', parentId: 'moor' },
+  'chapel-yard': { type: 'location', parentId: 'chapel' },
   crypt: { type: 'floor', parentId: 'chapel' },
   'crypt-deep': { type: 'floor', parentId: 'crypt' },
   porch: { type: 'room', parentId: 'chapel-yard' },
@@ -47,20 +47,20 @@ const shownAll = (...ws: WayFromHere[]) => new Set(ws.map((w) => w.route.id));
 const NONE_SHOWN = new Set<string>();
 
 describe('what the dungeon is', () => {
-  // Purpose: the dungeon is the site the place sits in, however many levels down the place is.
-  it('is the nearest site in the chain, through nested levels', () => {
+  // Purpose: the dungeon is the Area the place sits in, however many levels down the place is.
+  it('is the nearest Area in the chain, through nested levels', () => {
     expect(dungeonOf(chain('well'))).toBe('chapel');
     expect(dungeonOf(chain('ossuary'))).toBe('chapel');
     expect(dungeonOf(chain('chapel'))).toBe('chapel');
   });
 
-  // Purpose: where the pack names no site, the dungeon is the outermost place that isn't a region.
-  it('is the outermost place below the region when no site is named', () => {
+  // Purpose: where the pack names no Area, the dungeon is the outermost place that isn't a region.
+  it('is the outermost place below the region when no Area is named', () => {
     const untyped: ChainEntry[] = [
       { packId: 'p', entryId: 'cell', name: '', data: { parentId: 'level-2' } },
       { packId: 'p', entryId: 'level-2', name: '', data: { parentId: 'level-1' } },
       { packId: 'p', entryId: 'level-1', name: '', data: { parentId: 'fen', type: 'floor' } },
-      { packId: 'p', entryId: 'fen', name: '', data: { type: 'Region' } },
+      { packId: 'p', entryId: 'fen', name: '', data: { type: 'region' } },
     ];
     expect(dungeonOf(untyped)).toBe('level-1');
     expect(dungeonOf(untyped.slice(0, 2))).toBe('level-2');
@@ -77,20 +77,20 @@ describe('the exits a place lists', () => {
 
 describe('at a way out', () => {
   // Purpose: an exit whose far end is outside the dungeon makes the place a way out, and names where it leads.
-  it('is AT when an exit leads outside the site', () => {
+  it('is AT when an exit leads outside the Area', () => {
     const here = chain('porch', exits({ text: 'Lychgate', to: 'moor-road' }, { text: 'Door', to: 'chapel-yard' }));
     expect(wayOutOf(here, [], chains, NONE_SHOWN)).toEqual({ kind: 'at', leadsTo: ['moor-road'] });
   });
 
   // Purpose: a way (a route) from here, shown to the players, whose far end is outside the dungeon counts as a way out too.
-  it('is AT when a shown way leads outside the site', () => {
+  it('is AT when a shown way leads outside the Area', () => {
     const ways = [way('chapel-yard'), way('moor-road')];
     expect(wayOutOf(chain('porch'), ways, chains, shownAll(...ways))).toEqual({ kind: 'at', leadsTo: ['moor-road'] });
   });
 
-  // Purpose: levels nest, so outside means outside the whole site, not only the place's direct parent: a deep room
+  // Purpose: levels nest, so outside means outside the whole Area, not only the place's direct parent: a deep room
   // whose exit climbs to the level above is still inside.
-  it('counts the whole site, not only the direct parent, in nested levels', () => {
+  it('counts the whole Area, not only the direct parent, in nested levels', () => {
     const deep = chain('well', exits({ text: 'Rope up', to: 'ossuary' }));
     expect(wayOutOf(deep, [], chains, NONE_SHOWN)).toEqual({ kind: 'not' });
     const shaft = chain('well', exits({ text: 'Long shaft', to: 'moor' }));
@@ -128,7 +128,7 @@ describe('hidden ways out (the lead, 2026-11-14: a way out counts only if it is 
 
 describe('a Location the pack marks a way out (B10; p2p-22, p2p-31)', () => {
   // Purpose: where the pack marks the place itself `wayOut: true`, the party is AT a way out whatever its links say, as
-  // Move on's End expedition row says there; a mark written as words, or on the site above it, changes nothing.
+  // Move on's End expedition row says there; a mark written as words, or on the Area above it, changes nothing.
   it('is AT where the place carries the mark', () => {
     const ways = [way('vestry')];
     expect(wayOutOf(chain('ossuary', { wayOut: true }), ways, chains, shownAll(...ways))).toEqual({ kind: 'at', leadsTo: [] });
@@ -144,7 +144,7 @@ describe('not at a way out', () => {
     expect(wayOutOf(chain('ossuary'), ways, chains, shownAll(...ways))).toEqual({ kind: 'not' });
   });
 
-  // Purpose: a place whose exits are all known and all lead to places in the site is not a way out.
+  // Purpose: a place whose exits are all known and all lead to places in the Area is not a way out.
   it('is NOT when every known exit stays inside', () => {
     const here = chain('ossuary', exits({ text: 'Low door', to: 'vestry' }, { text: 'Steps down', to: 'crypt-deep' }));
     const ways = [way('vestry')];
@@ -183,7 +183,7 @@ async function chapelWorld(at: string | null, hereData: Record<string, unknown> 
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.addMember(campaign, sam, 'player', world.addCharacter(campaign, 'Wren', { ownerId: sam }));
-  world.tables.packs.push({ id: 'pack-chapel', owner_user_id: gm, campaign_id: null, name: 'Sunken Chapel', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-14T00:00:00Z', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-chapel', owner_user_id: gm, campaign_id: null, name: 'Sunken Chapel', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-14T00:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-chapel', campaign_id: campaign, pack_id: 'pack-chapel', pack_name: 'Sunken Chapel', option_choices: {}, overrides: {}, priority: 1 });
   for (const [id, p] of Object.entries(PLACES)) {
     const data = { id, name: id, type: p.type, ...(p.parentId ? { parentId: p.parentId } : {}), ...(id === at ? hereData : {}) };

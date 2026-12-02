@@ -175,7 +175,7 @@ async function mere({ jettyShown = true }: { jettyShown?: boolean } = {}) {
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.addMember(campaign, sam, 'player', world.addCharacter(campaign, 'Wren', { ownerId: sam }));
-  world.tables.packs.push({ id: 'pack-mere', owner_user_id: gm, campaign_id: null, name: 'Mere Tower', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-14T00:00:00Z', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-mere', owner_user_id: gm, campaign_id: null, name: 'Mere Tower', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-14T00:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-mere', campaign_id: campaign, pack_id: 'pack-mere', pack_name: 'Mere Tower', option_choices: {}, overrides: {}, priority: 1 });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-mere', kind, pack_entry_id: id, name, data: { id, name, ...data } });
@@ -375,8 +375,8 @@ describe('the GM’s read', () => {
       const e = entries.find((x) => x.kind === 'location' && x.pack_entry_id === id)!;
       e.data = { ...(e.data as Record<string, unknown>), parentId };
     };
-    entries.push({ id: 'entry-location-beach', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'beach', name: 'The Shingle Beach', data: { id: 'beach', name: 'The Shingle Beach', type: 'site' } });
-    entries.push({ id: 'entry-location-harbour', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'harbour', name: 'The Drowned Harbour', data: { id: 'harbour', name: 'The Drowned Harbour', type: 'site' } });
+    entries.push({ id: 'entry-location-beach', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'beach', name: 'The Shingle Beach', data: { id: 'beach', name: 'The Shingle Beach', type: 'area' } });
+    entries.push({ id: 'entry-location-harbour', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'harbour', name: 'The Drowned Harbour', data: { id: 'harbour', name: 'The Drowned Harbour', type: 'area' } });
     entries.push({ id: 'entry-route-jetty-weir', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-weir', name: 'jetty-weir', data: { id: 'jetty-weir', from: 'jetty', to: 'weir', travel: [{ by: 'walk', name: 'Walking', value: 2, unit: 'turn' }] } });
     for (const id of ['jetty', 'islet', 'weir', 'tower']) setParent(id, 'harbour');
     setParent('cave', 'beach');

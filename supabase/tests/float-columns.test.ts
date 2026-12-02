@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KNOWN_FLOAT_COLUMNS } from './float-columns.known.ts';
 import { floatProblems, type FoundFloatColumn } from './floatProblems.ts';
 import { runSql } from './sqlQuery.mjs';
-import { MAIN_PROJECT_REF } from './testProject.ts';
+import { sqlTarget } from './sqlTarget.ts';
 
 const MIGRATIONS = Object.values(import.meta.glob<string>('../migrations/*.sql', { query: '?raw', import: 'default', eager: true }));
 // The base types that break hard rule 8: `numeric` (with or without a scale), `real` and `double precision`. A column
@@ -24,22 +24,8 @@ const suffix = Math.random().toString(36).slice(2, 10);
 const PLANTED = `private.${PLANTED_PREFIX}${suffix}`;
 const PLANTED_DOMAIN = `private.planted_float_amount_${suffix}`;
 
-/** Where the CLI connects: the same database the other database tests use. */
-function target(): string[] {
-  const apiUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-  if (/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(apiUrl)) return ['--local'];
-  const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co\/?$/.exec(apiUrl)?.[1];
-  if (!ref) throw new Error('The float check needs VITE_SUPABASE_URL in .env.test: the test project, or a local Supabase (see docs/testing.md).');
-  if (ref === MAIN_PROJECT_REF) throw new Error('VITE_SUPABASE_URL points at the main project. Use the test project.');
-  const dbUrl = (import.meta.env.SUPABASE_TEST_DB_URL as string | undefined)?.trim() ?? '';
-  if (!dbUrl) throw new Error('The float check needs SUPABASE_TEST_DB_URL in .env.test, the test project\'s database address (see docs/testing.md).');
-  if (dbUrl.includes(MAIN_PROJECT_REF)) throw new Error('SUPABASE_TEST_DB_URL points at the main project. Use the test project.');
-  if (!dbUrl.includes(ref)) throw new Error('SUPABASE_TEST_DB_URL is not the database of the project in VITE_SUPABASE_URL: give the same project\'s.');
-  return ['--db-url', dbUrl];
-}
-
 /** Runs one SQL statement (the CLI takes one at a time) and returns what it prints. */
-const run = (sql: string): string => runSql(target(), sql);
+const run = (sql: string): string => runSql(sqlTarget(), sql);
 
 /** Runs one select and returns its rows. */
 const query = <Row>(sql: string): Row[] => JSON.parse(run(sql)) as Row[];

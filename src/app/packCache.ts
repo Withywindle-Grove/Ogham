@@ -20,8 +20,10 @@ import { dexiePackStore } from './packCacheDexie.ts';
  * The store's format. A new number deletes every stored copy on the next start (one re-download after that update).
  * 2: entries are read by campaign (`campaign_library`, hd-2): a copy stored under the older read could hold an item
  * another campaign had opened.
+ * 3: each pack in a stored packs list carries its format version (place-words E-D5), which says how its places'
+ * `type` reads (`placeTypeOf`): a copy stored before it could serve an older pack's places offline in the wrong words.
  */
-export const CACHE_FORMAT = 2;
+export const CACHE_FORMAT = 3;
 /** How many campaigns one person keeps on a device: beyond the most recently opened, the oldest go (chosen; rarely reached). */
 export const CAMPAIGNS_KEPT = 5;
 
