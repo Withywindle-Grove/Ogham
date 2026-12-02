@@ -3,7 +3,7 @@
 // become the names of the entries they point to, and anything else shows as "Label: value". Formulas stay as
 // text; working them out is the formula evaluator's job.
 import { percent } from './percent.ts';
-import { packAndPage, titledSource, type SourceTitles } from './sourceTitles.ts';
+import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
 import { workOut } from './formula.ts';
 import type { PackEntry } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextWords } from './ruleText.ts';
@@ -249,7 +249,7 @@ export function hasFormula(entry: PackEntry): boolean {
  */
 export function sourceLine(source: unknown, shortName: string, nameOf: (id: string) => string | undefined, classId?: string, titles: SourceTitles = {}): string | null {
   let page: string | null = null;
-  if (typeof source === 'string') page = source.trim() || null;
+  if (typeof source === 'string' || Array.isArray(source)) page = sourceWords(source) || null;
   else if (isRecord(source)) {
     const own = classId !== undefined ? source[classId] : undefined;
     page =

@@ -18,6 +18,7 @@
 // Values in words, never raw keys (tf-11): an optional rule's "<option>=<choice>" (a `byOption` key, an `option`
 // value) reads "<option's name> · <choice's name>" from the campaign's options ("Initiative ties · Roll again").
 import { groupActions, readPlayerActions } from '../expedition/playerActions.ts';
+import { sourceWords } from './sourceTitles.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
@@ -91,9 +92,9 @@ const words = (value: unknown): string | null => {
 };
 const at = (data: Record<string, unknown>, path: string[]): unknown => path.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), data);
 
-/** A page reference: a string as it is; one keyed by class, every class's page. */
+/** A page reference: a string as it is, a list of pages as one line (sourceWords); one keyed by class, every class's page. */
 function sourceOf(value: unknown, nameOf: (id: string) => string | undefined): string | null {
-  if (typeof value === 'string') return words(value);
+  if (typeof value === 'string' || Array.isArray(value)) return sourceWords(value) || null;
   if (!isRecord(value)) return null;
   const pages = Object.entries(value).flatMap(([id, page]) => (words(page) ? [`${nameOf(id) ?? id} ${String(page).trim()}`] : []));
   return pages.length > 0 ? pages.join('; ') : null;

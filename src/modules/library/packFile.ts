@@ -15,6 +15,7 @@ import { isRumoursTable } from './rumours.ts';
 import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
+import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -177,6 +178,8 @@ export interface PackMeta {
   prefers?: string;
   /** Who wrote the pack, as text (F14). Kept in `extra` too, so it is stored. */
   credits?: string;
+  /** What changed in each version (07 §1, A-F7; #374): kept in `extra` too, so it is stored. Absent without one. */
+  changelog?: ChangelogEntry[];
 }
 
 /** The meta keys the app reads; the rest are kept as they are. */
@@ -250,9 +253,14 @@ export function readPackJson(fileText: string): ReadResult {
   // Its groups and pick lists (sp-10, sp-11): read on their own, not as entries.
   const groups = file.groups === undefined ? undefined : readGroups(file.groups);
   if (groups) warnings.push(...groups.notes);
+  // An adventure's timeline and premades (07 §10, §11; #374): read and checked, left out of the library, one note each.
+  warnings.push(...keptPartNotes(file));
+  const changelog = readChangelog(meta.changelog);
+  warnings.push(...changelog.notes);
 
   for (const [key, value] of Object.entries(file)) {
     if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
+    if ((KEPT_PARTS as readonly string[]).includes(key)) continue;
     if (!(key in PACK_PARTS)) {
       warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
       continue;
@@ -479,6 +487,7 @@ export function readPackJson(fileText: string): ReadResult {
         extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key) && !STORED_LISTS.includes(key))),
         ...(prefers ? { prefers } : {}),
         ...(text(meta.credits) ? { credits: text(meta.credits) } : {}),
+        ...(changelog.changelog.length > 0 ? { changelog: changelog.changelog } : {}),
       },
       ...(parts ? { parts: parts.parts } : {}),
       ...(groups ? { groups: groups.groups } : {}),

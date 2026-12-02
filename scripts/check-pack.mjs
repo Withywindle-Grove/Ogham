@@ -38,7 +38,8 @@ import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
-import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
+import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
+import { premadeRefNotes } from './pack-premades.mjs';
 import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
@@ -155,7 +156,8 @@ async function checkOne(path) {
     );
   }
   // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
-  notes.push(...countNotes(file), ...sourceCodeNotes(file));
+  // A source list of pages holding something that isn't words (A-F6, #374).
+  notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file));
   if (notes.length > 0)
     console.log(
       `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
@@ -353,7 +355,7 @@ if (stacked) {
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   const refs = stackReferences(packs);
   console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)]]) {
+  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)]]) {
     if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
   }
 }

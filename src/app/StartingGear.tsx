@@ -10,7 +10,7 @@
 // something back refunds its full price (ruled 2026-10-26).
 // Follow-up A (cf-4, ruled 2026-11-02): the setting's `startingEquipment` is a Given group at the top (ticked, never
 // put back here, in the pack and so in the load), and Browse the shop is absent when `startingGear.shop` is false.
-import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { packAndPage, sourceWords } from '../modules/library/sourceTitles.ts';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { withThe } from '../core/nameWords.ts';
@@ -327,7 +327,7 @@ export function StartingGear({
   const itemsBought = bought.filter((p) => !kitOf(p));
   const sourceOf = (entry: ResolvedEntry) => {
     const pack = setting.packs.find((p) => p.packId === entry.packId);
-    const page = typeof entry.data.source === 'string' ? entry.data.source.trim() : '';
+    const page = sourceWords(entry.data.source);
     // The page alone when it names its book already (07 meta.sourceTitles, retest 4 T6).
     return packAndPage(pack?.shortName ?? pack?.name ?? '', page, pack?.sourceTitles);
   };
