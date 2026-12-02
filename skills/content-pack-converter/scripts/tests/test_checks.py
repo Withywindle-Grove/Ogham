@@ -20,7 +20,7 @@ BOOK = [
 
 
 def adventure(**parts):
-    pack = {"format": "tabletop-pack", "formatVersion": 3,
+    pack = {"format": "tabletop-pack", "formatVersion": 4,
             "meta": {"name": "Mire ford", "id": "mire-ford", "kind": "adventure", "code": "mf",
                      "requires": [{"packId": "river-rules", "minVersion": "1.0"}]}}
     pack.update(parts)
@@ -104,6 +104,23 @@ class AdventureCheck(unittest.TestCase):
         report = check(pack)
         self.assertEqual(report["errors"], [])
         self.assertEqual(report["offSpec"], [])
+
+    def test_a_version_4_pack_writes_the_screens_place_words(self):
+        # A version 4 adventure whose Area holds a Location (types area and location) passes with no version warning.
+        sluice = room(id="mf-old-sluice", name="Old Sluice", key=None, type="area")
+        weir = room(id="mf-weir", name="The Weir", key="1", type="location", parentId="mf-old-sluice")
+        report = check(adventure(locations=[sluice, weir]))
+        self.assertEqual(report["errors"], [])
+        self.assertFalse(any("formatVersion" in w for w in report["warnings"]))
+
+    def test_a_version_3_pack_is_told_to_write_version_4(self):
+        # A version 3 adventure is warned to write version 4, and site, a version 3 word, is an error in version 4.
+        old = adventure(locations=[room(type="room")])
+        old["formatVersion"] = 3
+        self.assertTrue(any("formatVersion should be 4" in w for w in check(old)["warnings"]))
+        errors = " ".join(check(adventure(locations=[room(type="site")]))["errors"])
+        self.assertIn('"site" isn\'t one of', errors)
+        self.assertIn('"location"', errors)
 
     def test_ids_without_the_code_and_broken_links_are_errors(self):
         # An id missing the pack code and a link to a missing stat block are both caught.

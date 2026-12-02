@@ -38,6 +38,8 @@ export interface SupplementSource {
   entries: readonly ListEntry[];
   /** "Written for Fen Rules, Advanced" (and "; some rules may not fit." on another setting), '' when it names none. */
   writtenFor: string;
+  /** The pack's format version, which decides how a place's stored `type` reads (lb-18, E-D2); absent: 1. */
+  formatVersion?: number;
 }
 
 /** A topic's timing, said once on its line (C3; 56's words table). `warn` has no words of its own on page 56 (⚑). */
@@ -187,7 +189,7 @@ export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> &
       .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: ruleOn(rule), when: '', from: part.name }));
   const partRow = (part: SupplementPart): PartRow => ({
     part,
-    meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id))].filter(Boolean).join('. '),
+    meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id), supplement.formatVersion)].filter(Boolean).join('. '),
     allowed: partsAllowed.includes(part.id),
     rules: part.kind === 'adventure' ? ownRules(part) : [],
   });

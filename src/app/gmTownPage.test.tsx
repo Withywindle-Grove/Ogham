@@ -43,7 +43,7 @@ const WATCH_WORDS = 'Six Wardens with poles and nets.';
 const REEDMOUTH = {
   id: 'reedmouth',
   name: 'Reedmouth',
-  type: 'site',
+  type: 'area',
   identity: 'A river town of reed-cutters and ferrymen.',
   playerView: { text: 'Smoke over reed roofs; a bell at the water gate.', aspects: [{ lead: 'Water gate', text: 'New tar on the Wardens’ boats.' }] },
   facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }],
@@ -56,12 +56,12 @@ const REEDMOUTH = {
   rules: [{ id: 'trouble', name: 'Trouble in town', button: 'The watch comes', text: 'A cry raised brings the watch.' }],
   tableIds: ['locals'],
 };
-const HAMLET = { id: 'otter-holm', name: 'Otter Holm', type: 'site', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } };
+const HAMLET = { id: 'otter-holm', name: 'Otter Holm', type: 'area', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } };
 const LOCALS = { id: 'locals', name: 'What the locals look like', die: 'd6', rows: [{ min: 1, max: 6, result: 'Mud to the knee' }] };
 const LIVING: TownRules = { services: [], lodgings: [], lifestyles: [{ name: 'Comfortable', rate: '2 herons a day' }] };
 
 function seed() {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   for (const data of [REEDMOUTH, HAMLET]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   world.tables.library_entries.push({ id: 'entry-locals', pack_id: 'pack-reed', kind: 'table', pack_entry_id: LOCALS.id, name: LOCALS.name, data: LOCALS });
@@ -249,7 +249,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
     world.addMember(campaign, sam, 'player', wren);
-    world.tables.packs.push({ id: 'pack-quay', owner_user_id: gmId, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-quay', owner_user_id: gmId, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
     world.tables.library_entries.push({
       id: 'entry-quay-rules',
       pack_id: 'pack-quay',

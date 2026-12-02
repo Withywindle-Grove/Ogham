@@ -397,6 +397,7 @@ export function RulesForCampaign({
             ...(link.groups ? { groups: link.groups } : {}),
             entries: setting!.all.filter((e) => e.packId === link.packId),
             writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
+            ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
           },
         }
       : {}),

@@ -24,9 +24,9 @@ const WARDEN = {
 };
 const pack = (npcs: unknown[]) => ({
   format: 'tabletop-pack',
-  formatVersion: 3,
+  formatVersion: 4,
   meta: { name: 'Brackwater people', version: '0.1', kind: 'adventure' },
-  locations: [{ id: 'bh-quay', name: 'The quay', type: 'area' }],
+  locations: [{ id: 'bh-quay', name: 'The quay', type: 'location' }],
   npcs,
 });
 

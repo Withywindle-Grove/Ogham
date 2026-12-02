@@ -48,10 +48,21 @@ describe('reading a pack file', () => {
   });
 
   it("warns about a format version it doesn't know instead of quietly reading it as version 1", () => {
-    // Format 3 is known since #311 (I5); 4 is not.
-    const read = readPackJson(pack({}, 4));
-    expect(read.ok && read.pack.warnings.some((w) => w.includes(`format version 4, which ${BRAND.appName} doesn't know`))).toBe(true);
+    // Format 4 is known since the place words (E-D1, lb-18); 5 is not.
+    const read = readPackJson(pack({}, 5));
+    expect(read.ok && read.pack.warnings.some((w) => w.includes(`format version 5, which ${BRAND.appName} doesn't know`))).toBe(true);
+    expect(read.ok && read.pack.meta.formatVersion).toBe(1);
     expect(read.ok && readPackJson(pack({}, 2)).ok && (readPackJson(pack({}, 2)) as { pack: { warnings: string[] } }).pack.warnings).toEqual([]);
+  });
+
+  // Purpose: a version 4 file (the place words, E-D1) reads with no note and keeps its version as 4, and versions 1 to 3
+  // read as they did, so the version can later decide how a place's type is read.
+  it('reads format versions 1 to 4 as written, each with no note', () => {
+    for (const version of [1, 2, 3, 4]) {
+      const read = readPackJson(pack({}, version));
+      expect(read.ok && read.pack.meta.formatVersion).toBe(version);
+      expect(read.ok && read.pack.warnings).toEqual([]);
+    }
   });
 
   it('reads the pack, its kind and every entry, and counts them by kind', () => {

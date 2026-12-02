@@ -3,7 +3,7 @@
 // article's row says it holds, which rows fold, the toast's words, and the library's "Not in this campaign" mark.
 // supplementList.ts builds the rows (`supplementLayout`); `PartRows` (src/ui/ruleRows.tsx) draws them.
 
-import { typeWord } from '../expedition/placeTree.ts';
+import { placeTypeOf, typeWord } from '../expedition/placeTree.ts';
 import { gateOf, type AllowedSource } from './campaignAllowed.ts';
 import { KIND_WORDS } from './kindWords.ts';
 import { wordPair } from './libraryList.ts';
@@ -25,8 +25,12 @@ export interface PartRow {
   rules: Extract<SupplementItem, { kind: 'rule' }>[];
 }
 
-/** A place's word as an article's line counts it: the screen's word for its type ("area", "location"; p2p-1, placeTree.ts). */
-const placeWord = (data: Record<string, unknown>) => typeWord({ type: words(data.type), hex: words(data.hex) || null }).toLowerCase();
+/**
+ * A place's word as an article's line counts it: the screen's word for its type ("area", "location"; p2p-1,
+ * placeTree.ts), the stored type read by its pack's format version (lb-18, E-D2: `placeTypeOf`).
+ */
+const placeWord = (data: Record<string, unknown>, formatVersion: number) =>
+  typeWord({ type: placeTypeOf(words(data.type), formatVersion), hex: words(data.hex) || null }).toLowerCase();
 
 /** The words an article's line uses where they differ from the library's (56-3: "8 creatures", "12 things"). */
 const PART_WORDS: Partial<Record<EntryKind, [string, string]>> = { statBlock: ['creature', 'creatures'], item: ['thing', 'things'] };
@@ -38,10 +42,10 @@ const PLACE_ORDER = ['region', 'area', 'location', 'floor', 'room', 'building', 
  * What a GM toolkit or adventure article holds, as its row says it (sp-12; 56-3: "8 creatures, 1 table", "1 area, 17
  * locations, 9 creatures, 2 tables"): its places first, by the screen's word for their type, then each other kind in the
  * library's order (`holdsLine`'s), creatures and things in 56's words. Options are left out (an adventure's own rules
- * are listed under it). '' when it holds nothing.
+ * are listed under it). '' when it holds nothing. `formatVersion` is the pack's (absent: 1, as the place loaders read it).
  */
-export function partHolds(entries: readonly { kind: string; data: Record<string, unknown> }[]): string {
-  const placeWords = entries.filter((e) => e.kind === 'location').map((e) => placeWord(e.data));
+export function partHolds(entries: readonly { kind: string; data: Record<string, unknown> }[], formatVersion = 1): string {
+  const placeWords = entries.filter((e) => e.kind === 'location').map((e) => placeWord(e.data, formatVersion));
   const places = PLACE_ORDER.flatMap((word) => {
     const n = placeWords.filter((w) => w === word).length;
     return n === 0 ? [] : [`${n} ${n === 1 ? word : wordPair(word)[1]}`];

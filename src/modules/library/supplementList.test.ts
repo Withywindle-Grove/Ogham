@@ -76,7 +76,7 @@ function zineSource(choices: Record<string, string> = {}, text = zine()): RuleSo
     kind: 'homebrew',
     rules: readOptions(pack.entries),
     choices,
-    ...(pack.parts ? { supplement: { parts: pack.parts, ...(pack.groups ? { groups: pack.groups } : {}), entries: pack.entries, writtenFor: 'Written for Fen Rules, Advanced' } } : {}),
+    ...(pack.parts ? { supplement: { parts: pack.parts, ...(pack.groups ? { groups: pack.groups } : {}), entries: pack.entries, writtenFor: 'Written for Fen Rules, Advanced', formatVersion: pack.meta.formatVersion } } : {}),
   };
 }
 
@@ -313,6 +313,14 @@ describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
       ['Fen herbs and remedies', 'Reed Zine 3. 2 things', false],
     ]);
     expect(layout.adventures?.rows[0]?.meta).toBe('Reed Zine 3. 1 area, 2 locations, 1 creature, 2 tables');
+  });
+
+  // Purpose: an article's places are counted by their pack's format version (lb-18): before version 4 `site` is an
+  // area and `area` a location; in version 4 the words are read as written.
+  it('counts places in the words of their pack’s version', () => {
+    const places = (types: string[]) => types.map((type) => ({ kind: 'location', data: { type } }));
+    expect(partHolds(places(['site', 'area', 'area']), 3)).toBe('1 area, 2 locations');
+    expect(partHolds(places(['area', 'location', 'location']), 4)).toBe('1 area, 2 locations');
   });
 
   // Purpose: an article that holds nothing says only its source, and one without a source only what it holds.

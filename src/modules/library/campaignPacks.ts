@@ -48,6 +48,11 @@ export interface CampaignPack {
    * in fixtures built by hand (tests): read as 0.
    */
   contentRev?: number;
+  /**
+   * The pack's format version (`packs.format_version`), which says how its places' `type` reads (lb-18, E-D2:
+   * `placeTypeOf`); the device's copy carries it too (E-D5). Absent in fixtures built by hand (tests).
+   */
+  formatVersion?: number;
   /** The pack's sources map (07 `meta.sourceTitles`, G-212): code → the book's own title; absent or {} without one. */
   sourceTitles?: SourceTitles;
   /** How the pack lays out its stat blocks (07 `meta.statBlockLayout`, pf-13); absent or null without one. */
@@ -103,7 +108,7 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
   const [{ data, error }, secrets] = await Promise.all([
     db
       .from('campaign_packs')
-      .select('id, campaign_id, pack_id, option_choices, priority, packs(name, version, kind, campaign_id, extra_meta, content_rev)')
+      .select('id, campaign_id, pack_id, option_choices, priority, packs(name, version, kind, campaign_id, extra_meta, content_rev, format_version)')
       .eq('campaign_id', campaignId),
     loadExceptions(db, campaignId),
   ]);
@@ -128,6 +133,7 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
       overrides: secrets.get(row.id) ?? {},
       campaignHomebrew: row.packs?.campaign_id === row.campaign_id,
       contentRev: typeof row.packs?.content_rev === 'number' ? row.packs.content_rev : 0,
+      ...(typeof row.packs?.format_version === 'number' ? { formatVersion: row.packs.format_version } : {}),
     })),
   );
 }

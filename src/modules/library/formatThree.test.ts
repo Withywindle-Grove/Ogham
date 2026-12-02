@@ -9,6 +9,7 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { editPackEntry, importPack } from './library.ts';
 import { readPackJson } from './packFile.ts';
 
+// Written in version 3's place words on purpose (`area` a Location; lb-18): the pack is read as versions 1 and 3 below.
 const mireTower = (formatVersion: unknown) =>
   JSON.stringify({
     format: 'tabletop-pack',
@@ -38,10 +39,11 @@ describe('a format 3 adventure pack', () => {
     expect(pack.warnings.filter((w) => w.includes('format version'))).toEqual([]);
   });
 
-  // Purpose: a format version the app still doesn't know (4) is named, as before, and read by what the file holds.
+  // Purpose: a format version the app still doesn't know (5; 4 is known since the place words, E-D1) is named, as
+  // before, and read by what the file holds.
   it('still names a version it does not know', () => {
-    const pack = read(mireTower(4));
-    expect(pack.warnings.some((w) => w.includes('format version 4, which') && w.includes("doesn't know"))).toBe(true);
+    const pack = read(mireTower(5));
+    expect(pack.warnings.some((w) => w.includes('format version 5, which') && w.includes("doesn't know"))).toBe(true);
     expect(pack.meta.formatVersion).toBe(1);
   });
 
@@ -66,5 +68,27 @@ describe('a format 3 adventure pack', () => {
     });
     expect(edited).toMatchObject({ ok: true });
     expect(stored().format_version).toBe(3);
+  });
+
+  // Purpose: a version 4 pack (the place words, lb-18) is stored as 4 once the library's check takes it (#357), and
+  // editing one of its entries keeps it 4: kept as 2, its Areas (`area`) would read as Locations.
+  it('imports a format 4 pack as 4, and an entry edit keeps it 4', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    world.signInAs(gm);
+    const user = (await loadCurrentUser(world.db)) as CurrentUser;
+    const made = await runCommand(createAppRegistry(), world.db, user, importPack, { pack: read(mireTower(4)) });
+    if (!made.ok) throw new Error(made.message);
+    const stored = () => world.tables.packs.find((p) => p.id === made.value)!;
+    expect(stored().format_version).toBe(4);
+    const edited = await runCommand(createAppRegistry(), world.db, user, editPackEntry, {
+      packId: made.value,
+      ownerUserId: user.id,
+      kind: 'location',
+      packEntryId: 'mt-jetty',
+      data: { name: 'The old jetty', type: 'area' },
+    });
+    expect(edited).toMatchObject({ ok: true });
+    expect(stored().format_version).toBe(4);
   });
 });

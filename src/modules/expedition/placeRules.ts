@@ -19,7 +19,7 @@ import { capitalised } from '../../core/chargeUnit.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
-import { readsAs } from './placePlay.ts';
+import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
@@ -389,15 +389,21 @@ export async function loadRuleSwitches(db: Db, campaignId: string): Promise<Rule
   return (data ?? []).map((r) => ({ packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true }));
 }
 
-/** The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits in. */
+/**
+ * The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits
+ * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2).
+ */
 export async function loadPlaceChain(db: Db, packId: string, entryId: string): Promise<ChainEntry[] | null> {
+  const versions = await loadFormatVersions(db, [packId]);
+  if (!versions) return null;
+  const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
     const { data, error } = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', next).maybeSingle();
     if (error) return null;
     if (!data) break;
-    const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: (data.data ?? {}) as Record<string, unknown> };
+    const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: withPlaceType((data.data ?? {}) as Record<string, unknown>, version) };
     chain.push(entry);
     next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
   }
