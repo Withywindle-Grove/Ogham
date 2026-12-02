@@ -3,12 +3,12 @@
 Author: architecture pass 2 (loop step 7), from Francis's rulings · Date: 2026-12-02 · Status: accepted (arch2-1, arch2-2, arch2-6, Francis: "yes")
 
 ## Problem
-"This carrier's load" is worked out in five screens and once more in the inventory module. Three of them leave out the worn armour and the Carrying treasure switch. In armour mode the Gear step summary and the starting-gear screen show a lighter load than the Pack tab and the database do. A comment says three places read the module's sum; only travel does.
+"This carrier's load" is worked out in five screens and once more in the inventory module. Three of them leave out the worn armour and the Carrying treasure switch. In armour mode the Gear step summary and the starting-gear screen show a lighter load than the Pack tab and the database do. (Corrected by ca-7: armour is already counted; only the GM's switch is left out, and the load can differ either way.) A comment says three places read the module's sum; only travel does.
 
 ## Outcome
 The inventory module answers "this carrier's load": which lines count, the armour worn and the Carrying treasure switch go inside it. Every screen counts it as the Pack tab does, and the database's own sum agrees.
 
-**Visible, ruled (arch2-6):** in armour mode the Gear step summary and the starting-gear screen show the heavier load. No stored data changes.
+**Visible, ruled (arch2-6):** in armour mode the Gear step summary and the starting-gear screen show the heavier load (corrected by ca-7: as the Pack tab shows it, heavier or lighter). No stored data changes.
 
 ## Touches
 - `src/modules/inventory/encumbrance.ts` and `src/modules/inventory/packView.ts` (`actorLoad`, near line 247; latent gap, only travel calls it, in slot mode).

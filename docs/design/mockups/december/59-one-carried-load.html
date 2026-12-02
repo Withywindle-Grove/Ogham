@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 59, one carried load (arch-carrier-load, sitting A, proposal, not yet approved)</title>
+<title>December: page 59, one carried load (arch-carrier-load, sitting A, approved 2026-12-02)</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the
      grey around the drawings, the notes) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -63,10 +63,10 @@
 </style>
 </head>
 <body>
-<h1>Page 59: one carried load (arch2-6), the two screens that change</h1>
+<h1>Page 59: one carried load (arch2-6, ca-1 to ca-7), the two screens that change. Approved 2026-12-02</h1>
 <div class="note">
-  <p><b>The intent:</b> <code>docs/intents/2026-12-02-arch-carrier-load.md</code>. <b>Ruled:</b> arch2-6, one load everywhere, as the Pack tab counts it. <b>Draft rulings and ⚑:</b> <code>docs/design/rulings/draft-arch-carrier-load-2026-12-02.md</code>.</p>
-  <p><b>What the code says (read 2026-12-02 at <code>e513a085</code>):</b> both screens already count the worn armour: <code>carriedLoad</code>'s default reads it from the lines (<code>wornArmour</code>). What they leave out is the GM's <b>Carrying treasure</b> switch. So the two screens differ from the Pack tab only when the GM has set that switch for this character, and only in the move and the "Carrying treasure" line; the treasure's weight is the same either way. The difference can go both ways: the switch can be on with no treasure (slower, frame 59-1) or off with treasure (faster, frame 59-2). <span class="flag">⚑ 1</span></p>
+  <p><b>The intent:</b> <code>docs/intents/2026-12-02-arch-carrier-load.md</code>. <b>Ruled:</b> arch2-6, one load everywhere, as the Pack tab counts it. <b>Rulings:</b> <code>docs/design/rulings/arch-carrier-load-2026-12-02.md</code> (ca-1 to ca-7). <b>Approved by Francis 2026-12-02</b>; the "today" frames are references, not part of the build.</p>
+  <p><b>What the code says (read 2026-12-02 at <code>e513a085</code>):</b> both screens already count the worn armour: <code>carriedLoad</code>'s default reads it from the lines (<code>wornArmour</code>). What they leave out is the GM's <b>Carrying treasure</b> switch. So the two screens differ from the Pack tab only when the GM has set that switch for this character, and only in the move and the "Carrying treasure" line; the treasure's weight is the same either way. The difference can go both ways: the switch can be on with no treasure (slower, frame 59-1) or off with treasure (faster, frame 59-2).</p>
   <p><b>Invented data:</b> armour mode, the heaviest armour row (a Ring coat, worn). Moves are the pack's words; "5 paces" and "3 paces" are invented. The bar is the treasure's weight against the most. Everything outside the dashed box is as built and as approved (creation/06-gear, creation/12-rework-phone, creation/final/12-review-no-ovals); the dashed outline marks what changes and is not part of the screen.</p>
 </div>
 <div id="out"></div>
@@ -74,14 +74,14 @@
 <h1>Critique (uiux self-review; the impeccable skill is not installed in this cloud session)</h1>
 <table class="sc">
   <tr><th>#</th><th>Finding</th><th>Where</th></tr>
-  <tr><td>1</td><td><b>Visibility of system status, consistency (H1, H4).</b> After the change, frame 59-1 says "Carrying treasure" over "Treasure 0 of 999 coins' weight". Without a why, a player reads a contradiction. The Pack tab and the full sheet say ", the GM's call". The ⚑ 2 column adds the same why (LoadSummary's <code>treasure</code> with no switch button, as PackLoad passes it).</td><td>59-1, 59-2 · ⚑ 2</td></tr>
-  <tr><td>2</td><td><b>Match with the real world (H2).</b> The review's line "12 items, Move 3 paces" says nothing about why the move is slower than the kit suggests. The ⚑ 3 column adds the treasure state in words; it lengthens the line (999 items at 375 px wraps to two lines, drawn).</td><td>59-3 · ⚑ 3</td></tr>
-  <tr><td>3</td><td><b>Recognition, not recall (H6).</b> A player who saw "Move 5 paces" on this step before the change sees "Move 3 paces" with nothing new in the pack. No message is drawn for it; the why in finding 1 covers it if ⚑ 2 is taken. A one-off note would be a new piece and is not proposed.</td><td>⚑ 4</td></tr>
-  <tr><td>4</td><td><b>States.</b> Mode none: both screens show no load (unchanged). Nothing yet (0 items): the review says "Nothing yet" with no load (unchanged, drawn in 59-3). Loading: the tally waits for the pack read as today; the switch is one more read in the same <code>Promise.all</code> (no new state). Error: if the switch read fails, follow the pack (null), as the Pack tab does. Offline: the last read, as today. Over the most: "Over the limit" wins over the move, unchanged; not drawn.</td><td>all</td></tr>
-  <tr><td>5</td><td><b>Messy data.</b> A long name in the app bar ellipses (drawn); 0 and 999 treasure, 999 items, the heaviest armour row drawn. 999 of 999 is not over (over is past the most).</td><td>59-1 to 59-3</td></tr>
-  <tr><td>6</td><td><b>Targets, accent, disabled.</b> The move ("Move 3 paces") stays the 44 px button that opens the Burden pop-up; Change and Undo last 44 px with 8 px between. No accent button in the cut (the step's Next is below it, unchanged). Nothing disabled, nothing to confirm.</td><td>all</td></tr>
-  <tr><td>7</td><td><b>Contrast and colour.</b> Only tokens. Muted text on the sheet: light #5E574C on #FFFFFF 7.1:1; dark #B5AA96 on #1E1A16 7.5:1. Ink on page 17.1:1 light, 15.9:1 dark. No distinction rests on colour alone here (the warning colour is used only when over the most, which is not drawn), so no greyscale strip is needed; one greyscale copy of 59-1 is at the foot for Francis to judge anyway.</td><td>all</td></tr>
-  <tr><td>8</td><td><b>Not checked.</b> The tablet's two-column Gear step (creation/16) puts the same tally in its second column; same words, not drawn. The GM's approval of a character: whether the GM reads this same review card (⚑ 5). The built fonts: the page uses the token font stacks, not the app's loaded faces.</td><td>⚑ 5</td></tr>
+  <tr><td>1</td><td><b>Visibility of system status, consistency (H1, H4).</b> Without a why, "Carrying treasure" over "Treasure 0 of 999 coins' weight" reads as a contradiction. The tally therefore carries ", the GM's call" and "The rules suggest …", as the Pack tab does (ca-1).</td><td>59-1, 59-2</td></tr>
+  <tr><td>2</td><td><b>Match with the real world (H2).</b> The review's line names the treasure state only when the GM has set the switch (ca-2); otherwise it is as today (drawn: "no switch"). It lengthens the line; 999 items wraps at 375 px (drawn).</td><td>59-3</td></tr>
+  <tr><td>3</td><td><b>Recognition, not recall (H6).</b> No note about the change (ca-3); the why in finding 1 covers it.</td><td>all</td></tr>
+  <tr><td>4</td><td><b>States.</b> Mode none: no load (unchanged). Nothing yet: "Nothing yet", no load (drawn). Loading: the switch is one more read in the same <code>Promise.all</code>. Error: if the switch read fails, follow the pack (null), as the Pack tab does. Offline: the last read. Over the most: "Over the limit" wins, unchanged, not drawn.</td><td>all</td></tr>
+  <tr><td>5</td><td><b>Messy data.</b> A long name in the app bar ellipses; 0 and 999 treasure, 999 items, the heaviest armour row. 999 of 999 is not over.</td><td>59-1 to 59-3</td></tr>
+  <tr><td>6</td><td><b>Targets, accent, disabled.</b> The move stays the 44 px button that opens the Burden pop-up; Change and Undo 44 px with 8 px between. No accent button in the cut. Nothing disabled, nothing to confirm.</td><td>all</td></tr>
+  <tr><td>7</td><td><b>Contrast and colour.</b> Only tokens. Muted on sheet: light #5E574C on #FFFFFF 7.1:1; dark #B5AA96 on #1E1A16 7.5:1. Ink on page 17.1:1 light, 15.9:1 dark. No distinction rests on colour alone, so no greyscale strip.</td><td>all</td></tr>
+  <tr><td>8</td><td><b>Not checked.</b> The tablet's two-column Gear step (same tally, not drawn); the built fonts (token stacks used). The GM's approval does not draw this card (ca-4).</td><td>-</td></tr>
 </table>
 
 <script>
@@ -121,8 +121,6 @@ const review = (o) => `
     </div>
   </div>`;
 const cols = (draw, sets) => `<div class="row4">${sets.map(([label, mode, o]) => `<div><p>${label}</p><div class="dev ${mode}">${draw(o)}</div></div>`).join('')}</div>`;
-const four = (draw, today, after) => cols(draw, [['Light · today', 'light', today], ['Light · after', 'light', after], ['Dark · today', 'dark', today], ['Dark · after', 'dark', after]]);
-const two = (draw, label, o) => cols(draw, [[`Light · ${label}`, 'light', o], [`Dark · ${label}`, 'dark', o]]);
 
 // 59-1: Ring coat worn, no treasure in the pack (0), the GM switched Carrying treasure on.
 const t1 = { move: '5 paces', fill: 0, carrying: false, treasure: '0' };
@@ -132,24 +130,18 @@ const t2 = { move: '3 paces', fill: 100, carrying: true, treasure: '999' };
 const a2 = { move: '5 paces', fill: 100, carrying: false, treasure: '999' };
 
 document.getElementById('out').innerHTML = `
-<div class="cap"><b>59-1 · The Gear step's tally (StartingGear), 375 px.</b> Ring coat worn (the heaviest row); no treasure in the pack; the GM has switched Carrying treasure <b>on</b>. Today the step says the pack's own view; after, as the Pack tab: slower.</div>
-${four(tally, t1, a1)}
-<div class="cap"><span class="flag">⚑ 2</span> After, with the why under the move (LoadSummary's <code>treasure</code> with no button, as the full sheet's Pack load passes it).</div>
-${two(tally, 'after, with the why', { ...a1, why: true, suggest: 'Not carrying treasure' })}
+<div class="cap"><b>59-1 · The Gear step's tally (StartingGear), 375 px.</b> Ring coat worn (the heaviest row); no treasure in the pack; the GM has switched Carrying treasure <b>on</b>. First two: today (reference only). Last two: after, with the why under the move (ca-1).</div>
+${cols(tally, [['Light · today (reference)', 'light', t1], ['Dark · today (reference)', 'dark', t1], ['Light · after, with the why', 'light', { ...a1, why: true, suggest: 'Not carrying treasure' }], ['Dark · after, with the why', 'dark', { ...a1, why: true, suggest: 'Not carrying treasure' }]])}
 
-<div class="cap"><b>59-2 · The same tally, the other way.</b> Ring coat worn; 999 of 999 coins' weight of treasure; the GM has switched Carrying treasure <b>off</b>. Today: slower than the Pack tab; after: faster, as the Pack tab. "Heavier" in arch2-6 is not always so. <span class="flag">⚑ 1</span></div>
-${four(tally, t2, a2)}
-<div class="cap"><span class="flag">⚑ 2</span> After, with the why.</div>
-${two(tally, 'after, with the why', { ...a2, why: true, suggest: 'Carrying treasure' })}
+<div class="cap"><b>59-2 · The same tally, the other way.</b> Ring coat worn; 999 of 999 coins' weight of treasure; the GM has switched Carrying treasure <b>off</b>. Today: slower than the Pack tab (reference); after, with the why: faster, as the Pack tab (ca-1, ca-7).</div>
+${cols(tally, [['Light · today (reference)', 'light', t2], ['Dark · today (reference)', 'dark', t2], ['Light · after, with the why', 'light', { ...a2, why: true, suggest: 'Carrying treasure' }], ['Dark · after, with the why', 'dark', { ...a2, why: true, suggest: 'Carrying treasure' }]])}
 
-<div class="cap"><b>59-3 · The review's Gear card (Characters.tsx, the Gear step summary), 375 px.</b> The same character as 59-1: 12 items; then 999 items as 59-2; then nothing yet (no load, unchanged).</div>
-${four(review, { items: 12, move: '5 paces' }, { items: 12, move: '3 paces' })}
-${four(review, { items: 999, move: '3 paces' }, { items: 999, move: '5 paces' })}
-<div class="cap"><span class="flag">⚑ 3</span> After, with the treasure state in words on the summary line; and Nothing yet (0 items), unchanged.</div>
-${cols(review, [['Light · after, with words', 'light', { items: 12, move: '3 paces', words: "carrying treasure (the GM's call)" }], ['Dark · after, with words', 'dark', { items: 999, move: '5 paces', words: "not carrying treasure (the GM's call)" }], ['Light · nothing yet', 'light', { items: 0 }], ['Dark · nothing yet', 'dark', { items: 0 }]])}
-
-<div class="cap"><b>59-4 · Greyscale copy of 59-1</b> (no distinction rests on colour; for Francis to judge).</div>
-<div class="grey">${four(tally, t1, a1)}</div>
+<div class="cap"><b>59-3 · The review's Gear card (Characters.tsx), 375 px.</b> Today (reference): 12 items, then 999 items.</div>
+${cols(review, [['Light · today (reference)', 'light', { items: 12, move: '5 paces' }], ['Dark · today (reference)', 'dark', { items: 12, move: '5 paces' }], ['Light · today (reference)', 'light', { items: 999, move: '3 paces' }], ['Dark · today (reference)', 'dark', { items: 999, move: '3 paces' }]])}
+<div class="cap">After, with words (ca-2): the treasure state is named only when the GM has set the switch. Then the card with no switch set (unchanged, as today).</div>
+${cols(review, [['Light · after, with words', 'light', { items: 12, move: '3 paces', words: "carrying treasure (the GM's call)" }], ['Dark · after, with words', 'dark', { items: 999, move: '5 paces', words: "not carrying treasure (the GM's call)" }], ['Light · no switch (unchanged)', 'light', { items: 12, move: '5 paces' }], ['Dark · no switch (unchanged)', 'dark', { items: 999, move: '3 paces' }]])}
+<div class="cap">Nothing yet (0 items), unchanged.</div>
+${cols(review, [['Light · nothing yet', 'light', { items: 0 }], ['Dark · nothing yet', 'dark', { items: 0 }]])}
 `;
 </script>
 </body>
