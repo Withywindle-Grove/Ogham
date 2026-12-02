@@ -612,7 +612,7 @@ jobs:
         run: bash .github/scripts/triage-collect.sh triage
       - name: Triage
         id: triage
-        uses: anthropics/claude-code-action@v1.0.280
+        uses: anthropics/claude-code-action@v1.0.290
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
