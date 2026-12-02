@@ -17,7 +17,7 @@ const TRUTH = 'The hooded lantern in the strongbox. Lit, it burns no oil and sho
 const WRECK = {
   id: 'the-wreck',
   name: 'The Wreck',
-  type: 'area',
+  type: 'location',
   source: 'p. 14',
   playerView: { text: 'A cog on her side on the bar.', aspects: [{ lead: 'Mast', text: 'Gulls quarrel on it.' }] },
   hoards: [{ name: 'Strongbox', text: WORDS }],

@@ -58,8 +58,9 @@ async function harbour({ routes = true, areas = false } = {}) {
   world.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'Harbour', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-20T12:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-harbour', campaign_id: campaign, pack_id: PACK, pack_name: 'Harbour', option_choices: {}, overrides: {}, priority: 1 });
   // areas: the harbour is an Area with a players' name, its places numbered; the landing on the shingle, another Area
-  // nobody has been to, is reached by rowing (sf-9; WT1 B). The Areas are typed "site" and their places "area", as a
-  // pack types them (p2p-1): the read names a `site` on a visit alone (20261127140000_sf_9_ways_on_area_is_site.sql).
+  // nobody has been to, is reached by rowing (sf-9; WT1 B). Kept on purpose in a version 2 pack's words (lb-18): the
+  // Areas typed "site" and their places "area", so the read names an older pack's Area on a visit alone
+  // (20261127140000_sf_9_ways_on_area_is_site.sql). The version 4 case is #357's, beside the fake database's ways-on twin.
   const inHarbour = (data: Record<string, unknown>, key: string) => (areas ? { ...data, key, parentId: 'harbour' } : data);
   const places: Record<string, unknown>[] = [inHarbour(JETTY, '1'), inHarbour(WRECK, '2'), inHarbour(SHED, '4'), inHarbour(CAVE, '5')];
   if (areas) {

@@ -33,7 +33,7 @@ let gmId: string;
 let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
-const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'site', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
+const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'area', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
 const CHAPEL = {
   id: 'chapel',
   key: '1',
@@ -48,15 +48,15 @@ const SETTING: TownRules = {
 };
 
 function seed(own: readonly Record<string, unknown>[]) {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   world.tables.library_entries.push({ id: 'entry-town', pack_id: 'pack-reed', kind: 'location', pack_entry_id: TOWN.id, name: TOWN.name, data: TOWN });
   for (const p of own) {
-    const data = { type: 'area', parentId: TOWN.id, ...p };
+    const data = { type: 'location', parentId: TOWN.id, ...p };
     world.tables.library_entries.push({ id: `entry-${String(p.id)}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: String(p.id), name: String(p.name), data });
   }
   // A place inside a place: the chapel's crypt.
-  world.tables.library_entries.push({ id: 'entry-crypt', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'crypt', name: 'The crypt', data: { id: 'crypt', name: 'The crypt', type: 'area', parentId: 'chapel', key: '1a', playerView: { text: 'Low and damp.' } } });
+  world.tables.library_entries.push({ id: 'entry-crypt', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'crypt', name: 'The crypt', data: { id: 'crypt', name: 'The crypt', type: 'location', parentId: 'chapel', key: '1a', playerView: { text: 'Low and damp.' } } });
 }
 
 /** The party in Reedmouth during an expedition. */

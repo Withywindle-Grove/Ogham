@@ -9,6 +9,7 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { editPackEntry, importPack } from './library.ts';
 import { readPackJson } from './packFile.ts';
 
+// Written in version 3's place words on purpose (`area` a Location; lb-18): the pack is read as versions 1 and 3 below.
 const mireTower = (formatVersion: unknown) =>
   JSON.stringify({
     format: 'tabletop-pack',
