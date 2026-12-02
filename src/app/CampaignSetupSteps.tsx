@@ -32,7 +32,8 @@ import {
 import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
-import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, type RuleChoice } from '../ui/ruleRows.tsx';
+import { supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
+import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
@@ -263,13 +264,14 @@ export function SetupRulesStep({
     const result = changeRule(full.rules, full.choices, ruleId, choiceId, { attaching: true });
     if (result.ok) apply(changesWith(sources, { [full.packId]: result.choices }), 'next');
   };
-  const row = (source: RuleSource, rule: RuleSource['rules'][number]) => (
+  // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
+  const row = (source: RuleSource, rule: RuleSource['rules'][number], own: { source?: string; choices?: RuleChoice[] } = {}) => (
     <RuleRow
       key={rule.id}
       name={rule.name}
       about={rule.notes}
-      source={[source.shortName, rule.source, WHEN_WORDS[rule.changeLater]].filter(Boolean).join(', ')}
-      choices={rule.choices}
+      source={own.source ?? [source.shortName, rule.source, WHEN_WORDS[rule.changeLater]].filter(Boolean).join(', ')}
+      choices={own.choices ?? rule.choices}
       current={choiceOf(rule, source.choices)}
       defaultChoice={rule.defaultChoice}
       decided={decidedAbove(clashes, source.packId, rule)}
@@ -326,6 +328,12 @@ export function SetupRulesStep({
       {shown.map((source) => {
         const changedCount = changedFirst(source.rules, source.choices).changed.length;
         const isOpen = open.includes(source.packId);
+        const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => setPreview(presetChanges(sources, source.packId, presetId, { attaching: true }))} />;
+        // A supplement (a pack with parts) draws as its group, its kinds open from the start (C2; 56-1, 56-6).
+        const layout = supplementLayout(source);
+        if (layout) {
+          return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} />;
+        }
         return (
           <RuleSourceGroup
             key={source.packId}
@@ -334,7 +342,7 @@ export function SetupRulesStep({
             open={isOpen}
             onToggle={() => setOpen(isOpen ? open.filter((id) => id !== source.packId) : [...open, source.packId])}
             rows={source.rules.map((rule) => ({ id: rule.id, changed: choiceOf(rule, source.choices) !== rule.defaultChoice, row: row(source, rule) }))}
-            top={<RulePresets presets={source.presets ?? []} onOpen={(presetId) => setPreview(presetChanges(sources, source.packId, presetId, { attaching: true }))} />}
+            top={presets}
           />
         );
       })}

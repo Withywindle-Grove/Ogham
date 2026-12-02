@@ -236,6 +236,57 @@ if (new URLSearchParams(window.location.search).get('longRule') === '1') {
     ],
   };
 }
+// A supplement (spec C, #325; mockup december/56), only with ?supplement=1: a long name, written for River Rules, with
+// parts (a rules part, 999 toolkit articles, an adventure) and groups (three topics, a pick list, a pick-one), in the
+// library and attached to the campaign, so set-up step 3 and the Rules tab draw its group with messy data.
+if (new URLSearchParams(window.location.search).get('supplement') === '1') {
+  const river = world.tables.packs.find((p) => p.id === 'pack-river')!;
+  river.extra_meta = { ...(river.extra_meta as Record<string, unknown>), id: 'river-rules' };
+  const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+  world.tables.packs.push({
+    id: 'pack-reed-zine',
+    owner_user_id: gm,
+    campaign_id: null,
+    name: 'The Reed Zine, issues 1 to 7, gathered with the readers’ letters and the errata from every printing',
+    version: '0.1',
+    kind: 'homebrew',
+    format_version: 3,
+    source: '',
+    notes: '',
+    extra_meta: {
+      id: 'reed-zine',
+      shortName: 'Reed Zine',
+      prefers: 'river-rules',
+      $parts: [
+        { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
+        ...Array.from({ length: 999 }, (_, n) => ({ id: `tool-${n + 1}`, name: `Toolkit article ${n + 1}`, kind: 'toolkit' })),
+        { id: 'abbey', name: 'The Drowned Abbey', kind: 'adventure' },
+      ],
+      $groups: [
+        { id: 'characters', name: 'Characters' },
+        { id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
+        { id: 'magic', name: 'Magic' },
+        { id: 'casting', name: 'Spell casting', parentId: 'magic', mode: 'pickOne' },
+        { id: 'fights', name: 'Fights, equipment and treasure, with the rules for boats and the long portages between rivers' },
+      ],
+    },
+    updated_at: '2026-11-30T09:00:00Z',
+  });
+  const zineOption = (data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-zine-${String(data.id)}`, pack_id: 'pack-reed-zine', kind: 'option', pack_entry_id: String(data.id), name: String(data.name), data: { default: 'off', changeLater: 'allow', choices: onOff, part: 'reed-1', ...data } });
+  zineOption({ id: 'start-zero', name: 'Start at level 0', group: 'characters', changeLater: 'lock', source: 'Reed Zine 5, p. 30', notes: 'Characters begin as ordinary folk.' });
+  zineOption({ id: 'second-wind', name: 'Hardy at the start, with a second wind after every hard-fought battle in the reeds', group: 'characters', source: 'Reed Zine 1, p. 6' });
+  zineOption({
+    id: 'zine-casting', name: 'Spell casting', group: 'casting', default: 'setting', source: 'Reed Zine 6, p. 14', notes: 'How spells tire the caster.',
+    choices: [{ id: 'setting', name: "The setting's way" }, { id: 'tiring', name: 'Tiring', notes: 'Each spell costs a point of strength.' }, { id: 'wild', name: 'Wild', notes: 'A spell may go astray.' }],
+  });
+  zineOption({ id: 'cantrips', name: 'Cantrips', group: 'magic', source: 'Reed Zine 5, p. 8', notes: 'Small magics at will.' });
+  zineOption({ id: 'scrolls-anyone', name: 'Scrolls read by anyone', group: 'magic', source: 'Reed Zine 4, p. 11' });
+  zineOption({ id: 'sharp-reeds', name: 'Sharp reeds', group: 'fights', source: 'Reed Zine 2, p. 9' });
+  zineOption({ id: 'rising-water', name: 'Rising water', part: 'abbey', source: 'Reed Zine 3, p. 40' });
+  world.tables.library_entries.push({ id: 'entry-zine-reed-witch', pack_id: 'pack-reed-zine', kind: 'class', pack_entry_id: 'reed-witch', name: 'Reed witch', data: { id: 'reed-witch', name: 'Reed witch', part: 'reed-1', group: 'new-classes' } });
+  world.tables.campaign_packs.push({ id: 'campaign-pack-reed-zine', campaign_id: campaign, pack_id: 'pack-reed-zine', option_choices: {}, overrides: {}, priority: 3 });
+}
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {

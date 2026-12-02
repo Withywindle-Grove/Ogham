@@ -324,3 +324,56 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+
+/* A supplement's group (C2; mockup december/56, 56-1 and 56-6): its name a heading, not a fold, with what it holds and
+   "Written for" under it; the kinds and the topics at the source's edge, every row one step in, never more. */
+.supplement__head {
+  padding-block: var(--space-3) var(--space-2);
+}
+
+.supplement__head .rule-group__heading {
+  margin: 0;
+}
+
+.supplement__line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+.supplement__kind > .campaign-rules__toggle,
+.supplement__topic > .campaign-rules__toggle,
+.supplement__topic-head {
+  border-block-end: var(--row-rule);
+}
+
+/* A topic's line: the name in the body's bold, a step under a kind's (56-1 .fold.l2). */
+.campaign-rules__toggle--topic .campaign-rules__name,
+.supplement__topic-head .campaign-rules__name {
+  font-family: var(--font-body);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-16);
+}
+
+/* A topic's timing, once, under its line (C3). */
+.campaign-rules__when {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Two topics or fewer: plain headings, lined up with the fold lines' words. */
+.supplement__topic-head {
+  margin: 0;
+  padding: var(--space-2) 0 var(--space-2) calc(var(--space-4) + var(--space-2));
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* One indent at most (C2): every row one step in from the kind and its topics. */
+.supplement__rows {
+  display: flex;
+  flex-direction: column;
+  margin-inline-start: var(--space-5);
+}
