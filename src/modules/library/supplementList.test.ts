@@ -191,4 +191,14 @@ describe('the words around a supplement', () => {
     expect(settingNameFor(casting, zineRules.packId, [zineRules])).toBe('');
     expect(pickOneChoices(casting.choices, '')[0]!.name).toBe("The setting's way");
   });
+
+  // Purpose: another supplement on top of the stack, read as a setting by its kind, is never named as the setting;
+  // the setting below it is.
+  it('never names another supplement as the setting', () => {
+    const zineRules = zineSource();
+    const casting = zineRules.rules.find((r) => r.id === 'zine-casting')!;
+    const other: RuleSource = { ...zineSource(), packId: 'other-zine', name: 'The Heron Zine', kind: 'setting' };
+    const setting: RuleSource = { packId: 'fen-pack', name: 'Fen Rules, Advanced', shortName: 'Fen Rules', kind: 'setting', rules: [], choices: {} };
+    expect(settingNameFor(casting, zineRules.packId, [other, zineRules, setting])).toBe('Fen Rules, Advanced');
+  });
 });

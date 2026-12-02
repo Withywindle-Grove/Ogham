@@ -408,7 +408,8 @@ export function GroupToggle({
  * a fold (open from the start on set-up, `startOpen`). In it, the rules under no topic, then each topic: three or more
  * as folds (a topic holding a choice opens first), two or fewer as plain headings; the timing once on the topic's line;
  * every row one indent in, never more. `ruleRow` draws a rule (a pick-one among them, as `RuleRow`); `pickRow` a pick
- * list (#327), nothing without it. The GM toolkit and Adventures kinds are #326's.
+ * list (#327), nothing without it. Then the GM toolkit and Adventures kinds, each a fold with its count, open on set-up
+ * too; a kind the pack has nothing of draws no fold; their rows are `partRows`' (#326), nothing under them without it.
  */
 export function SupplementGroup({
   title,
@@ -416,6 +417,7 @@ export function SupplementGroup({
   startOpen = false,
   ruleRow,
   pickRow,
+  partRows,
   top,
 }: {
   title: string;
@@ -423,12 +425,16 @@ export function SupplementGroup({
   startOpen?: boolean;
   ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
   pickRow?: (item: Extract<SupplementItem, { kind: 'pick' }>) => ReactNode;
+  /** A GM toolkit or Adventures kind's rows (#326), given its parts. */
+  partRows?: (kind: 'toolkit' | 'adventure', parts: NonNullable<SupplementLayout['toolkit']>) => ReactNode;
   /** Under the head: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
 }) {
   const id = useId();
   const rules = layout.rules;
-  const [kindOpen, setKindOpen] = useState(startOpen);
+  const [openKinds, setOpenKinds] = useState<string[]>(startOpen ? ['rules', 'toolkit', 'adventure'] : []);
+  const kindToggle = (kind: string) => () => setOpenKinds((kinds) => (kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]));
+  const kindOpen = openKinds.includes('rules');
   const [openTopics, setOpenTopics] = useState<string[]>(() => rules?.topics.filter((t) => t.startOpen).map((t) => t.key) ?? []);
   const item = (i: SupplementItem) => (i.kind === 'rule' ? <Fragment key={`rule:${i.rule.id}`}>{ruleRow(i)}</Fragment> : <Fragment key={`pick:${i.group.id}`}>{pickRow?.(i)}</Fragment>);
   return (
@@ -443,7 +449,7 @@ export function SupplementGroup({
       {top}
       {rules && (
         <div className="supplement__kind">
-          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={() => setKindOpen((o) => !o)} />
+          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} />
           {kindOpen && (
             <>
               {rules.loose.length > 0 && <div className="supplement__rows">{rules.loose.map(item)}</div>}
@@ -480,6 +486,17 @@ export function SupplementGroup({
           )}
         </div>
       )}
+      {(['toolkit', 'adventure'] as const).map((kind) => {
+        const parts = kind === 'toolkit' ? layout.toolkit : layout.adventures;
+        if (!parts) return null;
+        const open = openKinds.includes(kind);
+        return (
+          <div key={kind} className="supplement__kind">
+            <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} />
+            {open && partRows?.(kind, parts)}
+          </div>
+        );
+      })}
     </section>
   );
 }

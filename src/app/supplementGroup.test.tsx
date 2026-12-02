@@ -128,6 +128,24 @@ describe("set-up step 3: a supplement's group (56-1, 56-6)", () => {
     expect(screen.getByRole('button', { name: /^Fen Rules, Advanced, 1 rule, none changed/ })).toBeTruthy();
   });
 
+  // Purpose: the GM toolkit and Adventures kinds are folds with their counts, open on set-up like the rules kind; a
+  // supplement with no toolkit draws no GM toolkit fold (38). Their rows are #326's.
+  it('draws the toolkit and adventure kinds, and no fold for a kind it has none of', async () => {
+    fenRules();
+    reedZine();
+    await toRulesStep('Fen Rules, Advanced', 'The Reed Zine, issues 1 to 7');
+    expect(zineGroup().getByRole('button', { name: 'GM toolkit, 2, none allowed', expanded: true })).toBeTruthy();
+    expect(zineGroup().getByRole('button', { name: 'Adventures, 1, none allowed', expanded: true })).toBeTruthy();
+    cleanup();
+    const zine = world.tables.packs.find((p) => p.id === 'pack-zine')!;
+    const meta = zine.extra_meta as { $parts: { kind: string }[] };
+    zine.extra_meta = { ...meta, $parts: meta.$parts.filter((p) => p.kind !== 'toolkit') };
+    await toRulesStep('Fen Rules, Advanced', 'The Reed Zine, issues 1 to 7');
+    expect(zineGroup().getByText('6 rules, 1 adventure, none on')).toBeTruthy();
+    expect(zineGroup().queryByRole('button', { name: /^GM toolkit/ })).toBeNull();
+    expect(zineGroup().getByRole('button', { name: 'Adventures, 1, none allowed' })).toBeTruthy();
+  });
+
   // Purpose: the timing is said once on the topic's line; a row that differs ends its source line with its own; a
   // pick-one says "Pick one." before its source and shows the setting's name as its first choice (C3, C10).
   it('says the timing once, and a pick-one by the setting', async () => {

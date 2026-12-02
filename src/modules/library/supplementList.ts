@@ -212,12 +212,14 @@ export function storedPrefers(extraMeta: unknown): string | undefined {
 
 /**
  * The setting's name a pick-one's first choice shows (C10): the setting's own rule it rivals (its `ruleKey`), else the
- * first attached setting (top of the stack first). '' when none is attached (the choice keeps its own name).
+ * first attached setting that isn't a supplement (top of the stack first). '' when none is attached (the choice keeps
+ * its own name).
  */
 export function settingNameFor(rule: OptionalRule, ownPackId: string, sources: readonly RuleSource[]): string {
   const way = settingWayOf(rule, ownPackId, sources);
   if (way) return way.packName;
-  return sources.find((s) => s.packId !== ownPackId && s.kind === 'setting')?.name ?? '';
+  // A pack read as a setting that is itself a supplement (it has parts) is never "the setting".
+  return sources.find((s) => s.packId !== ownPackId && s.kind === 'setting' && !s.supplement)?.name ?? '';
 }
 
 /** A pick-one's choices with its first one named by the setting (C10); its pack's short label goes, so a segment says the name. */
