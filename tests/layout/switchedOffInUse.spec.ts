@@ -79,7 +79,8 @@ for (const size of [
         expect(m.close, 'every target 8 px from the others').toEqual([]);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-        await member.scrollIntoViewIfNeeded();
+        // The member is the list's first: back to the pop-up's top, so the picture keeps its head (56-3's third pair).
+        await dialog.evaluate((d) => [d, ...d.querySelectorAll('*')].forEach((el) => (el.scrollTop = 0)));
         await page.waitForTimeout(250);
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-list-${size.width}-${scheme}.png` });
 
@@ -87,8 +88,9 @@ for (const size of [
         await expect(page.getByText(`Switched off ${KIN}. Wren of the Lantern Wardens, Hollis and 1 more use it.`)).toBeVisible();
         const line = pick.getByText(`${KIN} is off and used by 3 characters`);
         await expect(line).toBeVisible();
-        // The picture while the toast shows (56-3's first pair); Undo itself is the unit tests'.
-        await pick.scrollIntoViewIfNeeded();
+        // The picture while the toast shows (56-3's first pair), the row mid-screen, clear of the toast at the foot;
+        // Undo itself is the unit tests'.
+        await pick.evaluate((row) => row.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-${size.width}-${scheme}.png` });
         expect(await lineFits(line, pick), 'the list row’s line wraps inside it').toBe(true);
         const button = await pick.getByRole('button', { name: 'Kin-classes: 0 of 16 allowed. Change' }).boundingBox();
@@ -108,7 +110,7 @@ for (const size of [
         await expect(page.getByText('Switched off Fen herbs and remedies. Wren of the Lantern Wardens uses it.')).toBeVisible();
         const used = herbs.getByText('Used by 1 character');
         await expect(used).toBeVisible();
-        await herbs.scrollIntoViewIfNeeded();
+        await herbs.evaluate((row) => row.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-article-${size.width}-${scheme}.png` });
         expect(await lineFits(used, herbs), 'the line wraps inside the row').toBe(true);
         const m = await targets(group.locator('.supplement__kind').filter({ has: page.getByRole('switch', { name: /^Fen herbs and remedies ?\./ }) }));
