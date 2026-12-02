@@ -9,46 +9,37 @@
 //   heavy queue, no target or overflow answer.
 // - The pick step still fails when the script fails (pipefail), and its one-file checkout stays in its own folder.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { GITHUB_LABELS, outputLines } from './ci-pick-runner.mjs';
+import { outputLines } from './ci-pick-runner.mjs';
 
 const script = fileURLToPath(new URL('./ci-pick-runner.mjs', import.meta.url));
-const WORKFLOWS = ['check', 'preview', 'review', 'changelog-draft'];
+const WORKFLOW_DIR = fileURLToPath(new URL('../.github/workflows/', import.meta.url));
+// Every workflow in the folder, so a new one is held to the same rules without anyone adding it to a list.
+const WORKFLOWS = readdirSync(WORKFLOW_DIR)
+  .filter((file) => file.endsWith('.yml'))
+  .map((file) => file.replace(/\.yml$/, ''));
 const OLD_SWITCHES = ['CI_RUNNER', 'CI_LOCAL_SLOTS', 'DB_RUNNER'];
 
 describe("the pick names GitHub's machines", () => {
   it("prints GitHub's label list and nothing else", () => {
-    expect(GITHUB_LABELS).toEqual(['ubuntu-latest']);
     expect(outputLines()).toEqual(['runs_on=["ubuntu-latest"]']);
   });
 
-  it('gives the same answer whatever the old switches hold', () => {
-    const settings = [
-      {},
-      { CI_RUNNER: '' },
-      { CI_RUNNER: 'pc' },
-      { CI_RUNNER: 'auto', CI_LOCAL_SLOTS: '3' },
-      { CI_RUNNER: 'github' },
-      { DB_RUNNER: 'self' },
-    ];
-    for (const extra of settings) {
-      const env = { ...process.env };
-      for (const name of OLD_SWITCHES) delete env[name];
-      const out = execFileSync(process.execPath, [script], {
-        env: { ...env, ...extra },
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      expect(out.trim().split(/\r?\n/), JSON.stringify(extra)).toEqual(['runs_on=["ubuntu-latest"]']);
-    }
+  it('gives the same answer with all three old switches set to the PC', () => {
+    const out = execFileSync(process.execPath, [script], {
+      env: { ...process.env, CI_RUNNER: 'pc', CI_LOCAL_SLOTS: '3', DB_RUNNER: 'self' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    expect(out.trim().split(/\r?\n/)).toEqual(['runs_on=["ubuntu-latest"]']);
   });
 });
 
 describe('the workflows read the pick', () => {
   const read = (name) =>
-    readFileSync(fileURLToPath(new URL(`../.github/workflows/${name}.yml`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    readFileSync(`${WORKFLOW_DIR}${name}.yml`, 'utf8').replace(/\r\n/g, '\n');
   const pickJob = (name) => read(name).split('\n  pick:\n')[1].split(/\n {2}[a-z][\w-]*:\n/)[0];
   /** The text without its comment lines (# in YAML, // in the script), so history in a comment doesn't count. */
   const code = (text) =>

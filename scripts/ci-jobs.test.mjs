@@ -1,7 +1,7 @@
 // Tests for scripts/ci-jobs.mjs: what each job of the GitHub check does on a run (the picture check waits for the
 // "ready" label; adding a label doesn't redo checks that already passed for the same commit).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFER_BY_DAY, inputFromEnv, planJobs } from './ci-jobs.mjs';
@@ -547,7 +547,12 @@ describe('which machine runs the jobs', () => {
   // Purpose: every runs-on in every workflow is GitHub's ubuntu-latest, named directly only by pick and the database
   // shards and read from pick's answer everywhere else, so no job can land on the PC.
   it("runs every job on GitHub's machines, through pick's answer except pick and the database shards", () => {
-    for (const name of ['check', 'preview', 'review', 'changelog-draft']) {
+    // Every workflow in the folder, so a new one with a self-hosted runner fails here without anyone adding it to a list.
+    const names = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url)))
+      .filter((file) => file.endsWith('.yml'))
+      .map((file) => file.replace(/\.yml$/, ''));
+    expect(names).toEqual(expect.arrayContaining(['check', 'preview', 'review', 'changelog-draft']));
+    for (const name of names) {
       const runsOn = [...read(name).matchAll(/^\s+runs-on: (.+)$/gm)].map((m) => m[1]);
       expect(runsOn.length, name).toBeGreaterThan(0);
       for (const value of runsOn) expect([GITHUB, SWITCH], `${name}: ${value}`).toContain(value);
@@ -557,8 +562,7 @@ describe('which machine runs the jobs', () => {
     expect(jobOf(read('check'), 'database-shard')).toContain(`runs-on: ${GITHUB}\n`);
   });
 
-  // Purpose: check and the layout shards read pick's one answer like every other job (the heavy answer that kept them
-  // on the PC, ci-pc-pictures, went with the PC runners).
+  // Purpose: check and the layout shards read pick's one answer like every other job.
   it("runs check and the layout shards on pick's answer", () => {
     const check = read('check');
     expect(jobOf(check, 'check')).toContain(`runs-on: ${SWITCH}\n`);
