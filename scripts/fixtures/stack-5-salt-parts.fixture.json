@@ -1,0 +1,7 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "stack-salt-parts", "name": "Invented salt supplement (#340)", "version": "0.1", "kind": "setting" },
+  "parts": [{ "id": "adventure", "name": "The salt adventure", "kind": "adventure" }],
+  "statBlocks": [{ "id": "salt-crab", "name": "Salt crab", "part": "adventure" }]
+}
