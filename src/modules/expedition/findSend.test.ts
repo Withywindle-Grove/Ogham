@@ -56,8 +56,8 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
   const rows: HoardRow[] = [
     { kind: 'coin', entry: 0, text: '40 herons', amounts: [{ key: 'heron', amount: 40, words: '40 herons' }], coins: { heron: 40 }, readAs: null, notCoins: [] },
     { kind: 'coin', entry: 1, text: '200 hn.', amounts: [{ key: 'heron', amount: 200, words: '200 herons' }], coins: { heron: 200 }, readAs: { printed: 'hn.', note: 'Read as herons.' }, notCoins: [] },
-    { kind: 'thing', entry: 2, text: 'Two moon opals', itemId: 'moon-opal', worth: { heron: 30 }, qty: 1, magic: null, noticed: null },
-    { kind: 'thing', entry: 3, text: 'A silver hook', itemId: null, worth: { heron: 5 }, qty: 1, magic: null, noticed: null },
+    { kind: 'thing', entry: 2, text: 'Two moon opals', itemId: 'moon-opal', worth: { heron: 30 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
+    { kind: 'thing', entry: 3, text: 'A silver hook', itemId: null, worth: { heron: 5 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
   ];
 
   // Purpose: the rows chosen become one send: a known item by its library entry, a one-off by its words, every coin

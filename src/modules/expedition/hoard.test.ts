@@ -5,7 +5,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
-import { hoardRows, rowTreasure, treasureValueOf, type HoardRow } from './hoard.ts';
+import { sendOf } from './findSend.ts';
+import { hoardRows, rowTreasure, thingWorth, treasureValueOf, type HoardRow, type ThingRow } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { showPiece } from './placePlay.ts';
 import { startExpedition } from './play.ts';
@@ -44,8 +45,8 @@ describe("a hoard's rows from a Treasure piece (K16a)", () => {
       ['thing', 'Two moon opals'],
       ['thing', 'A silver hook (5 hn.)'],
     ]);
-    expect(hoard.rows[2]).toEqual({ kind: 'thing', entry: 2, text: 'Two moon opals', itemId: 'moon-opal', worth: { heron: 30 }, qty: 1, magic: null, noticed: null });
-    expect(hoard.rows[3]).toEqual({ kind: 'thing', entry: 3, text: 'A silver hook (5 hn.)', itemId: null, worth: { heron: 5 }, qty: 1, magic: null, noticed: null });
+    expect(hoard.rows[2]).toEqual({ kind: 'thing', entry: 2, text: 'Two moon opals', itemId: 'moon-opal', worth: { heron: 30 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null });
+    expect(hoard.rows[3]).toEqual({ kind: 'thing', entry: 3, text: 'A silver hook (5 hn.)', itemId: null, worth: { heron: 5 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null });
   });
 
   // Purpose: two coin entries in one hoard give two coin rows (pf-6: coin is a row like any other), each with its
@@ -83,7 +84,7 @@ describe("a hoard's rows from a Treasure piece (K16a)", () => {
   it('a mixed entry gives a thing row and a coin row', () => {
     const place = { treasure: [{ text: 'A reed chest and the herons in it', itemId: 'waxed-pouch', coins: { heron: 12 }, value: { crown: 1 } }] };
     expect(hoardRows(piece('A reed chest and the herons in it'), place, COINS, ITEMS).rows).toEqual([
-      { kind: 'thing', entry: 0, text: 'A reed chest and the herons in it', itemId: 'waxed-pouch', worth: { crown: 1 }, qty: 1, magic: null, noticed: null },
+      { kind: 'thing', entry: 0, text: 'A reed chest and the herons in it', itemId: 'waxed-pouch', worth: { crown: 1 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
       { kind: 'coin', entry: 0, text: 'A reed chest and the herons in it', amounts: [{ key: 'heron', amount: 12, words: '12 herons' }], coins: { heron: 12 }, readAs: null, notCoins: [] },
     ]);
   });
@@ -93,15 +94,15 @@ describe("a hoard's rows from a Treasure piece (K16a)", () => {
   it('a hoard with no coin', () => {
     const place = { treasure: [{ text: 'A tin cup', value: { bit: 2 }, hoard: 'Shelf' }, { text: 'A lantern of eel-glass', itemId: 'eel-lantern', hoard: 'Shelf' }] };
     expect(hoardRows(piece('A tin cup'), place, COINS, ITEMS).rows).toEqual([
-      { kind: 'thing', entry: 0, text: 'A tin cup', itemId: null, worth: { bit: 2 }, qty: 1, magic: null, noticed: null },
-      { kind: 'thing', entry: 1, text: 'A lantern of eel-glass', itemId: null, worth: null, qty: 1, magic: null, noticed: null, unknownItemId: 'eel-lantern' },
+      { kind: 'thing', entry: 0, text: 'A tin cup', itemId: null, worth: { bit: 2 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
+      { kind: 'thing', entry: 1, text: 'A lantern of eel-glass', itemId: null, worth: null, valuedAs: 'lot', qty: 1, magic: null, noticed: null, unknownItemId: 'eel-lantern' },
     ]);
   });
 
   // Purpose: a treasure entry with no hoard is a hoard of one: the tapped entry alone.
   it('a treasure with no hoard is a hoard of its own', () => {
     const hoard = hoardRows(piece('A tin cup'), STAIR, COINS, ITEMS);
-    expect(hoard).toEqual({ name: null, words: null, rows: [{ kind: 'thing', entry: 4, text: 'A tin cup', itemId: null, worth: { bit: 2 }, qty: 1, magic: null, noticed: null }] });
+    expect(hoard).toEqual({ name: null, words: null, rows: [{ kind: 'thing', entry: 4, text: 'A tin cup', itemId: null, worth: { bit: 2 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null }] });
   });
 
   // Purpose: a piece with no treasure behind it (another kind, words the place's treasure doesn't have, or a place with
@@ -221,5 +222,46 @@ describe("a table row's treasure, in the hoard's shape (F7, F8)", () => {
     expect(treasureValueOf({ text: 'Pins', valueOf: 'per piece' })).toBe('lot');
     expect(treasureValueOf({ text: 'Pins', valueOf: ' each ' })).toBe('lot');
     expect(treasureValueOf(null)).toBe('lot');
+  });
+});
+
+// #342 (spec A's review, R8; sitting C, 2026-12-01; docs/specs/supplement-import.md): a thing made from a treasure entry
+// keeps the entry's valueOf beside its worth, the GM's, so a lot of twelve is worth the lot's value, not twelve times it.
+describe('a thing made from a lot keeps the lot\'s worth (#342)', () => {
+  const FEN = {
+    id: 'heron-roost',
+    name: 'The Heron Roost',
+    treasure: [
+      { text: 'Twelve heron feathers', qty: 12, value: { heron: 12 }, valueOf: 'lot' },
+      { text: 'Eel-bone pins', qty: 4, value: { bit: 3 }, valueOf: 'each' },
+      { text: 'A reed flute', qty: 2, value: { heron: 5 } },
+      { text: 'A bare stone' },
+    ] as Record<string, unknown>[],
+  };
+  const things = (rows: readonly HoardRow[]) => rows.filter((r): r is ThingRow => r.kind === 'thing');
+
+  // Purpose: a thing made from a treasure entry carries the entry's valueOf (each or lot, the lot by default), at a
+  // place's hoard and in a table row's treasure alike.
+  it('carries valueOf onto the thing, the lot by default', () => {
+    const rows = things(rowTreasure(FEN, COINS, ITEMS));
+    expect(rows.map((r) => r.valuedAs)).toEqual(['lot', 'each', 'lot', 'lot']);
+    expect(things(hoardRows(piece('Twelve heron feathers'), FEN, COINS, ITEMS).rows)[0]!.valuedAs).toBe('lot');
+    expect(things(hoardRows(piece('Eel-bone pins'), FEN, COINS, ITEMS).rows)[0]!.valuedAs).toBe('each');
+  });
+
+  // Purpose: an invented lot "Twelve heron feathers", value 12, valueOf "lot", is worth 12 in all, not 144; a thing worth
+  // so much each is worth that times how many; a thing with no worth is worth nothing known (null).
+  it("reads a thing's whole worth by its valueOf", () => {
+    const [feathers, pins, flutes, stone] = things(rowTreasure(FEN, COINS, ITEMS));
+    expect(thingWorth(feathers!)).toEqual({ heron: 12 });
+    expect(thingWorth(pins!)).toEqual({ bit: 12 });
+    expect(thingWorth(flutes!)).toEqual({ heron: 5 });
+    expect(thingWorth(stone!)).toBeNull();
+  });
+
+  // Purpose: what a send hands to a player carries neither the worth nor its valueOf (hard rule 5: worth is the GM's).
+  it('sends no valueOf and no worth to a player', () => {
+    const send = sendOf(rowTreasure(FEN, COINS, ITEMS), new Map());
+    expect(JSON.stringify(send)).not.toMatch(/valueOf|worth|lot|each/);
   });
 });
