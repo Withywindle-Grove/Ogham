@@ -235,7 +235,7 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 - `person` and `mortal` stay apart on purpose: spells in different settings reach different groups.
 - **Folds** (a word a book uses, read as the listed word, with a note naming it): ghost, ghostly, spectral, phantom, spirit of the dead → undead. human, demihuman, humanoid, human-like → person. beast, mammal → animal. serpent → snake. insect, arachnid, vermin → bug. fungi, mould → fungus. slime, jelly, pudding → ooze. golem, living statue → construct. wyrm, drake → dragon. devil, fiend, daemon → demon. were-beast → lycanthrope. shape changer → shapechanger. fae, fey → fairy. fantastic creature, fantastic monster → monstrosity.
 - **Not kinds** (no word): summoned (a state); living; incorporeal, swarm, regenerating, spell-caster (traits; they stay `tags`); giant, large (size); monster, creature (any kind).
-- A block whose kind the GM decides (a class person "by kindred") carries no word for now (G-251). So do blocks no spell names (giants, hags, sea folk, divine beings and the like).
+- A block whose kind the GM decides (a class person "by kindred") carries no word for now (G-252). So do blocks no spell names (giants, hags, sea folk, divine beings and the like).
 
 *What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp`, `hpAverage`, `description`, `abilities` and `groupAbilities`, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
 

@@ -3,7 +3,7 @@ status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–
 loop: 7, spec B of three (sp-19): A `docs/specs/supplement-format.md`; B import and update; C `docs/specs/supplement-switches.md`
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-7, sp-16's F4 and F4/I3, sp-17, sp-18, sp-19; its "36 pain items mapped"). `meta.replaces` as built (07, ruled 2026-10-30); of-14 (a patch's removed entry shown "Off")
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)
-mockups: december/56-a-supplement-in-a-campaign.html, frame 56-5 (the Update preview's names; approved 2026-11-30). Update all from a folder (I2) and grouped import notes (I4) have no mockup: built to data and logic, stopping before the screen (B-3 A); their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes)
+mockups: december/56-a-supplement-in-a-campaign.html, frame 56-5 (the Update preview's names; approved 2026-11-30). Update all from several files (I2) and grouped import notes (I4): built to data and logic, stopping before the screen (B-3 A); their screens are page "Adventure shapes and Update all" (`docs/design/mockups/december/58-adventure-shapes-and-update-all.html`, page 58; its ⚑ ruled 2026-12-01, `docs/design/rulings/page-58-adventure-shapes-update-all-2026-12-01.md`; the page itself awaiting approval)
 order: after spec A merges to `main` (it reads A's entry `replaces` and parts). Side by side with spec C; both touch the library reader, so this spec's reader ticket (B1) lands first and C rebases on it
 estimate: 7 / 9 / 13 builder turns, low / likely / high, before review rounds (sitting A's "4 to 5 tickets"; 6 expected, I1's bench script counted)
 ---
@@ -32,9 +32,9 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 
 **The preview names who changes** (frame 56-5). Before the counts, "2 characters it changes": each character by name and campaign, and in a sentence what changes for them ("Her kindred Ash-kin is now called Ash-born. She keeps it." / "His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off."). Then the counts, each opening its list: Renamed, Removed, New, Changed. One accent button, "Update in 3 campaigns". No version numbers, no "pack", no trial copy (sp-17): the names and Undo answer I3.
 
-**Update all from a folder** (I2). The library owner picks a folder of pack files; the app orders them by `requires`, previews each in turn with its names and counts, and updates them in that order.
+**Update all from several files** (I2; p58-1). No new button: the library owner picks several pack files through Import files (the button reads so from page 58, 2026-12-02; a browser picks files, not a folder; "from a folder" reads "the files of a folder"); a file already in the library becomes an Update, and with more than one file the order step opens (frame 58-2); the app orders them by `requires`, previews each in turn with its names and counts, and updates them in that order.
 
-**Expected notes fold** (I4). Import notes the reader tags as expected (a known interim, a field kept as text until its release) are grouped under one folded line; the rest show first.
+**Expected notes fold** (I4). Import notes the reader tags as expected (a known interim, a field kept as text until its release) are grouped under one folded line, "23 expected notes", its head styled as its neighbours' (p58-9); the rest show first.
 
 **A bench for the Pack Creator** (sp-18, I1, I6). An account on the TEST project only, a standing "Pack bench" campaign with a character per class, and a script that signs in, imports through the app's own import (bundles included) and saves a picture per screen. Its password lives in the private notes.
 
@@ -86,6 +86,8 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 **Update all from a folder (B4; data and logic; its screen waits for the follow-up page, B-3 A).**
 - A pure function orders a set of read packs by `requires` (a cycle or a missing need is named and that pack skipped) and pairs each with its library pack (by `meta.id` and `meta.replaces`) or marks it new.
 - Each pack's update runs the same command as a single Update, in order, stopping at the first failure with what was done said.
+- The run (page 58, p58-2, p58-3): no Skip; ✕ ends the run and what is saved stays; at the end one toast with one Undo for the whole run, each file's Undo (B-2 A) in reverse.
+- The built Import button's label becomes "Import files" with this ticket (page 58, approved 2026-12-02).
 
 **Grouped import notes (B5; data and logic; its screen waits for the follow-up page, B-3 A).** The reader's notes gain a tag, expected or not; the expected set is a list kept beside the reader (a field read as text until its release, a known interim). The checker prints them grouped the same way.
 
@@ -134,7 +136,7 @@ The 56-5 screen gets unit tests beside the preview's own (names, sentences, zero
 **Sitting B (2026-11-30):**
 - B-1 · How a removed entry keeps its name. Ruled at sitting B: A, the import function keeps an entry still in use, marked removed (one additive migration on the test project first; nothing is deleted, in line with "Nothing erased") (driver, technical).
 - B-2 · Undo of an Update. Ruled at sitting B: A, the Update keeps the previous version's entries and is logged, and Undo updates back to them; ticket B04 (#317) stays ("a").
-- B-3 · Update all from a folder and the grouped import notes. Ruled at sitting B: A, their logic lands now; their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes) ("a").
+- B-3 · Update all from a folder and the grouped import notes. Ruled at sitting B: A, their logic lands now; their screens wait for the designer's follow-up page "Adventure shapes and Update all" (the next free page in `docs/design/mockups/december/`, not yet drawn; F5 to F8, Update all from a folder and the grouped import notes) ("a"). Page 58 drew them; its ⚑ ruled 2026-12-01 (p58-1: the way in is Import a file, several files), the page awaiting approval.
 
 **The parts it relies on** (checked in the code, 30 Nov, main e0b5cd75):
 
