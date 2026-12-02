@@ -74,7 +74,7 @@ export function resolveStack(entries: CampaignEntry[], packs: StackPack[]): Reso
  * Every reader that finds another pack's entry by id calls this, never its own map; read at read time, so a stored
  * pack is never rewritten and a setting renamed after a zine is imported still resolves.
  */
-export function resolveReplaced<T extends { kind: string; packEntryId: string; name: string; data: Record<string, unknown> }>(entries: readonly T[], kind: string, id: string): T | undefined {
+export function resolveReplaced<T extends { kind: string; packEntryId: string; data: Record<string, unknown> }>(entries: readonly T[], kind: string, id: string): T | undefined {
   const own = entries.find((e) => e.kind === kind && e.packEntryId === id);
   if (own) return own;
   return replacedBy(entries).get(`${kind}/${id}`);

@@ -9,7 +9,8 @@
 // - a coin's `unitName` and `pluralName` (pf-17; `rulesSets[].currency[]`): words when given, a warning when one comes
 //   without the other (the app uses them only together), and an error for a key listed twice in one list;
 // - an item category's `singular` and an item's `looks` (K22, ⚑ 4 and ⚑ 5, 2026-11-22): words when given, else a warning;
-// - an item that starts unidentified or cursed whose id shares a word with its true name (2026-11-22): a warning;
+// - an item that starts unidentified or cursed: its neutral id, and the scan of every field a player's device gets for
+//   words of its truth and leak words (2026-11-22, widened by A-D13 and A-D14, #366; scripts/pack-hidden-scan.mjs): warnings;
 // - an item's `charges.unit` and `charges.units` (G-233, dg-5, dg-18): words when given, and a unit that doesn't end in
 //   "s" (a plural, or an uncountable word, given as the unit), else a warning;
 // - a person's `holds` (G-228, dg-10, dg-15): an item it can't find, a qty that isn't whole and 1 or more, an item held by
@@ -21,6 +22,7 @@
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
 import { magicItemNotes } from './pack-additions.mjs';
+import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -109,31 +111,13 @@ function unidentifiedFindings(file) {
       }
     }
   }
-  // An entry that starts unidentified (its category is marked so in this file) or cursed reaches a player's device by
-  // its id (Francis, 2026-11-22, "A", on finding 2 of the review of #40): the id must not hint at its truth. Warned when
-  // the id shares a word of three letters or more with its true name, common words aside, and words its face shows
-  // anyway aside (its category's id, name and singular, its appearsAs): "ring-07" for a ring is fine.
-  const categories = entriesOf(file, 'rulesSets').flatMap((rules) => (Array.isArray(rules.itemCategories) ? rules.itemCategories.filter(isObject) : []));
-  const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
-  const faceWords = (item) =>
-    hintWords(
-      [item.category, item.appearsAs, ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])]
-        .filter(isText)
-        .join(' '),
-    );
-  const negative = (block) => isObject(block) && typeof block.magicBonus === 'number' && block.magicBonus < 0;
   for (const item of entriesOf(file, 'items')) {
     if (item.looks !== undefined && !isText(item.looks)) {
       found.push({ level: 'warning', text: `items: "${label(item)}": looks should be words (what players see of it, "A plain band of old bronze."); it is left out.` });
     }
-    const hidden = (isText(item.category) && unidentified.has(item.category)) || item.cursed === true || negative(item.weapon) || negative(item.armour);
-    if (!hidden || !isText(item.id) || !isText(item.name)) continue;
-    const shown = faceWords(item);
-    const shared = [...hintWords(item.id)].filter((word) => hintWords(item.name).has(word) && !shown.has(word));
-    if (shared.length > 0) {
-      found.push({ level: 'warning', text: `items: "${item.id}" starts unidentified or cursed, and its id shares "${shared.join('", "')}" with its true name; players' devices get the id, so give it one that hints at nothing ("ring-07").` });
-    }
   }
+  // A hidden or cursed item's neutral id and the scan of every field a player's device gets (A-D13, A-D14, #366).
+  found.push(...hiddenScanFindings(file));
   return found;
 }
 
@@ -233,21 +217,6 @@ export function holdsRefNotes(packs) {
     }
   }
   return notes;
-}
-
-/** Common words that hint at nothing, whatever the item. */
-const COMMON_WORDS = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'onto', 'its', 'his', 'her', 'their', 'that', 'this', 'not']);
-
-/**
- * The words of an id or a name, lower case: three letters or more, common words aside. Each word is taken both split at
- * its apostrophes (’ or ') and hyphens and with them folded away (#176), so "Warden’s" gives "warden" and "wardens",
- * and "Bog-warden’s" also "bogwardens": an id spelling either way is caught.
- */
-function hintWords(text) {
-  const lower = text.toLowerCase();
-  const split = lower.split(/[^\p{L}\p{N}]+/u);
-  const folded = lower.replace(/[’'-]+/gu, '').split(/[^\p{L}\p{N}]+/u);
-  return new Set([...split, ...folded].filter((word) => word.length >= 3 && !COMMON_WORDS.has(word)));
 }
 
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */

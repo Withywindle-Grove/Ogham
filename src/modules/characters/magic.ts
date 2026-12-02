@@ -3,7 +3,7 @@
 // the character has: the Spell book (a `book` caster's), Prepared (a caster with slots), and each other list the
 // character's spells sit on, under the list's own name (the pack's words for its glamours, runes or knacks).
 // Reading only: Cast and Prepare on the sheet stay in M7.
-import { durationWords, forClass, spellChoice, type SpellChoice, type SpellEntry } from './firstSpells.ts';
+import { durationWords, forClass, spellChoice, spellIdNow, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import type { PreparedSpell } from './playState.ts';
 import { levelNameOf, levelWord } from './levelNames.ts';
 
@@ -50,10 +50,12 @@ const givenOf = (first: unknown): string[] => (isRecord(first) && Array.isArray(
  * the class's own list a spell's `lists` may name the class instead of the list (as creation's `classSpellList` reads
  * it; F41: cantrips keyed by class showed as "Level 1").
  */
-function levelOn(list: SpellEntry, id: string, spell: SpellEntry | undefined, classId = ''): number | null {
-  for (const l of Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : []) {
-    if (typeof l.level === 'number' && Array.isArray(l.spells) && l.spells.map(String).includes(id)) return l.level;
-  }
+function levelOn(list: SpellEntry, id: string, spell: SpellEntry | undefined, spells: readonly SpellEntry[], classId = ''): number | null {
+  const levels = Array.isArray(list.data.levels) ? list.data.levels.filter((l) => isRecord(l) && typeof l.level === 'number' && Array.isArray(l.spells)) : [];
+  for (const l of levels) if ((l.spells as unknown[]).map(String).includes(id)) return l.level as number;
+  // A list naming the spell's old id lists it (spellIdNow; A-D12, #365): only a spell with old ids can be named so.
+  if (spell && Array.isArray(spell.data.replaces))
+    for (const l of levels) if ((l.spells as unknown[]).some((s) => spellIdNow(spells, String(s)) === id)) return l.level as number;
   const on = spell && isRecord(spell.data.lists) ? (spell.data.lists[list.packEntryId] ?? (classId ? spell.data.lists[classId] : undefined)) : undefined;
   return typeof on === 'number' ? on : null;
 }
@@ -110,7 +112,7 @@ export function magicOf(input: {
     let list: SpellEntry | undefined;
     let at: number | null = null;
     for (const l of ordered) {
-      at = levelOn(l, id, spell, l === classList ? classId : '');
+      at = levelOn(l, id, spell, spells, l === classList ? classId : '');
       if (at !== null) {
         list = l;
         break;
