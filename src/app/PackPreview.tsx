@@ -1,7 +1,8 @@
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { comparePacks, EntryKind, ReadPack } from '../modules/library/packFile.ts';
 import { KIND_WORDS } from '../modules/library/kindWords.ts';
-import { clashLines, type ClashPack } from '../modules/library/clashes.ts';
+import { clashLines } from '../modules/library/clashes.ts';
+import { stillNamedLines, type NamingPack } from '../modules/library/renamedStillNamed.ts';
 import './LibraryScreen.css';
 
 export { KIND_WORDS };
@@ -49,13 +50,18 @@ export function PackPreview({
   busy: boolean;
   onSave: () => void;
   onCancel: () => void;
-  /** The packs this one would sit with (the campaign's attached packs): the same item id in two of them is listed (eq-4). */
-  attached?: readonly ClashPack[];
+  /**
+   * The packs this one would sit with (the campaign's attached packs): the same item id in two of them is listed (eq-4),
+   * and an id one of them renames that another still names is a note (#343).
+   */
+  attached?: readonly NamingPack[];
 }) {
   const { pack } = preview;
   const places = placesAsText(pack);
   // When updating, the pack's own old copy isn't a clash with itself.
-  const clashes = clashLines({ name: pack.meta.name, entries: pack.entries }, attached.filter((p) => preview.mode !== 'update' || p.name !== preview.target.name));
+  const others = attached.filter((p) => preview.mode !== 'update' || p.name !== preview.target.name);
+  const clashes = clashLines({ name: pack.meta.name, entries: pack.entries }, others);
+  const goodToKnow = [...pack.warnings, ...stillNamedLines({ name: pack.meta.name, entries: pack.entries }, others)];
   const names = (list: { name: string }[]) =>
     list.length > 8 ? `${list.slice(0, 8).map((e) => e.name).join(', ')} and ${list.length - 8} more` : list.map((e) => e.name).join(', ');
   return (
@@ -111,11 +117,11 @@ export function PackPreview({
           <p className="auth__meta">The pack on top wins; the other copy stays one tap away in Rules.</p>
         </div>
       )}
-      {pack.warnings.length > 0 && (
+      {goodToKnow.length > 0 && (
         <div className="library__notes">
           <p className="label">Good to know</p>
           <ul>
-            {pack.warnings.map((warning) => (
+            {goodToKnow.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
           </ul>
