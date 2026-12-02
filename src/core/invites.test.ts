@@ -28,7 +28,7 @@ describe('invite links', () => {
 
   // Purpose: a link with a broken escape ("/join/K7QM%2") is not an invite, and reading it throws nothing, so the
   // app still starts (audit 2026-12-02, finding 5: it threw before React started and left a blank page).
-  it.fails('treats a link with a broken escape as not an invite, without throwing', () => {
+  it('treats a link with a broken escape as not an invite, without throwing', () => {
     for (const path of ['/join/K7QM%2', '/join/%E0%A4%A', '/join/%']) {
       expect(inviteCodeFromPath(path), path).toBeNull();
     }

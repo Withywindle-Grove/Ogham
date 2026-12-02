@@ -113,7 +113,7 @@ describe('In a safe place? folds only into the End that stands', () => {
 describe('gone item lines past the database’s 1,000-row read', () => {
   // Purpose: a long campaign with more than 1,000 "item left play" lines still names its newest gone items in the log;
   // the database sends at most 1,000 rows a read, so the read goes a page at a time (audit 2026-12-02, finding 6).
-  it.fails('names the newest gone item when there are 1,200 such lines', async () => {
+  it('names the newest gone item when there are 1,200 such lines', async () => {
     const t = table();
     for (let n = 1; n <= 1200; n += 1) {
       t.world.tables.events.push({

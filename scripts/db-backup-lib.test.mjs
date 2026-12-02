@@ -16,7 +16,7 @@ const lib = () => import(/* @vite-ignore */ LIB);
 const source = (name) => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 describe('db:backup dumps only the main project', () => {
-  it.fails('goes on for the main project and stops for any other link, or none', async () => {
+  it('goes on for the main project and stops for any other link, or none', async () => {
     const { MAIN_PROJECT_REF, linkedProjectProblem } = await lib();
     expect(linkedProjectProblem(MAIN_PROJECT_REF)).toBeNull();
     expect(linkedProjectProblem(`${MAIN_PROJECT_REF}\n`)).toBeNull();
@@ -24,13 +24,13 @@ describe('db:backup dumps only the main project', () => {
     for (const none of ['', '  \n', undefined, null]) expect(linkedProjectProblem(none), String(none)).toMatch(/isn't linked/);
   });
 
-  it.fails('checks for the same main project as db:push:test', async () => {
+  it('checks for the same main project as db:push:test', async () => {
     const { MAIN_PROJECT_REF } = await lib();
     expect(MAIN_PROJECT_REF).toMatch(/^[a-z]{20}$/);
     expect(source('db-push-test.mjs')).toContain(`const MAIN_PROJECT_REF = '${MAIN_PROJECT_REF}';`);
   });
 
-  it.fails('reads the CLI’s link and checks it before it asks for a dump', async () => {
+  it('reads the CLI’s link and checks it before it asks for a dump', async () => {
     const { LINKED_REF_FILE } = await lib();
     expect(LINKED_REF_FILE).toBe('supabase/.temp/project-ref');
     const backup = source('db-backup.mjs');

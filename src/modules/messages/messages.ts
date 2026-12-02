@@ -7,7 +7,6 @@
 // Undo (6 s, the toast): a reversing event marks the message undone.
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { latestChange } from '../../core/undo.ts';
 
 /** The longest message the database takes. */
 export const MESSAGE_MAX = 4000;
@@ -143,6 +142,22 @@ export interface Draft {
   attachment: { blob: Blob; name: string } | null;
 }
 
+/** A failed upload whose send couldn't be taken back: the message stands, without its picture. */
+const NOT_TAKEN_BACK = "The message went without its picture: it couldn't be uploaded. Check your connection and send the picture again.";
+
+/** This send's own line, found by the send's request id (as giveEventId does), for taking it back. */
+async function sendEventId(db: Db, campaignId: string, requestId: string): Promise<string | null> {
+  const { data, error } = await db
+    .from('events')
+    .select('id')
+    .eq('campaign_id', campaignId)
+    .eq('type', 'message.send')
+    .eq('request_id', requestId)
+    .order('seq', { ascending: true })
+    .limit(1);
+  return error || !data?.[0] ? null : (data[0] as { id: string }).id;
+}
+
 /**
  * Send (message.send): to one or more characters (the GM), or to the GM as one of the player's own characters; a
  * message to several lands in each one's thread. The picture, if any, is uploaded next to each message made; if that
@@ -159,7 +174,7 @@ export const sendMessages = defineCommand({
   // The GM writes to anyone; a player only as their own character, without a file (the database says the same).
   allowed: (user: CurrentUser, target: { campaignId: string; attaching: boolean; owners: string[] }) =>
     isGm(user, target.campaignId) || (isMember(user, target.campaignId) && !target.attaching && target.owners.length > 0 && target.owners.every((owner) => owner === user.id)),
-  run: async (db, user, input): Promise<CommandResult<Message[]>> => {
+  run: async (db, _user, input, meta): Promise<CommandResult<Message[]>> => {
     const { draft } = input;
     const attachment = draft.attachment;
     if (attachment && attachment.blob.size > ATTACHMENT_MAX_BYTES) return failed('That picture is too large. Choose one under 10 MB.');
@@ -178,10 +193,11 @@ export const sendMessages = defineCommand({
           .from(MESSAGE_FILES_BUCKET)
           .upload(attachmentPath(message.campaignId, message.id), attachment.blob, { upsert: false, contentType: attachment.blob.type || 'image/jpeg' });
         if (upload.error) {
-          // Take the send back (the same reversing event as Undo), so no message points at a picture that never came.
-          const eventId = await latestChange(db, input.campaignId, 'message.send', user.id);
-          if (eventId) await db.rpc('undo_request_said', { event_id: eventId });
-          return failed("Couldn't upload the picture. Check your connection and try again.");
+          // Take this send back (the same reversing event as Undo), so no message points at a picture that never
+          // came. Found by its own request id: never another message sent meanwhile (from another tab).
+          const eventId = meta ? await sendEventId(db, input.campaignId, meta.requestId) : null;
+          const takenBack = eventId ? !(await db.rpc('undo_request_said', { event_id: eventId })).error : false;
+          return failed(takenBack ? "Couldn't upload the picture. Check your connection and try again." : NOT_TAKEN_BACK);
         }
       }
     }

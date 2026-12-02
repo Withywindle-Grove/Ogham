@@ -59,7 +59,7 @@ function failingUploads(t: Table, meanwhile: () => Promise<unknown>, options: { 
 describe('a failed picture upload takes back this send only', () => {
   // Purpose: when the GM sends a picture and its upload fails, the take-back finds this send by its request id; a
   // message the GM sent from another tab in the meantime stays sent.
-  it.fails('takes back the send whose upload failed, not a newer message the GM sent meanwhile', async () => {
+  it('takes back the send whose upload failed, not a newer message the GM sent meanwhile', async () => {
     const t = table();
     const to = [{ id: t.wren, ownerUserId: t.sam }];
     const otherTab = () =>
@@ -76,7 +76,7 @@ describe('a failed picture upload takes back this send only', () => {
 
   // Purpose: when the take-back itself fails, the GM is told the message went without its picture, rather than the
   // plain "Couldn't upload" that suggests nothing was sent.
-  it.fails('says the message went without its picture when it could not be taken back', async () => {
+  it('says the message went without its picture when it could not be taken back', async () => {
     const t = table();
     const to = [{ id: t.wren, ownerUserId: t.sam }];
     const db = failingUploads(t, async () => undefined, { takeBackFails: true });

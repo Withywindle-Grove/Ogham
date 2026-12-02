@@ -4,8 +4,24 @@
 // How: the Supabase CLI (linked to the main project) writes a pg_dump script with short-lived connection
 // details (`supabase db dump --dry-run`); we run that script with PostgreSQL's own pg_dump (the PostgreSQL 17
 // command-line tools), so no Docker is needed and no password is typed. The script is never printed or saved.
+//
+// It stops unless the CLI is linked to the main project (db-backup-lib.mjs): it dumps whatever is linked and names the
+// files main-…, so a link to the test project would have saved the test project's data under the main project's name.
 import { execSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
+
+let linkedRef = null;
+try {
+  linkedRef = readFileSync(LINKED_REF_FILE, 'utf8');
+} catch {
+  // No link: linkedProjectProblem says so.
+}
+const problem = linkedProjectProblem(linkedRef);
+if (problem) {
+  console.error(`db:backup stopped: ${problem}`);
+  process.exit(1);
+}
 
 const windows = process.platform === 'win32';
 const PG_BIN = 'C:\\Program Files\\PostgreSQL\\17\\bin';
