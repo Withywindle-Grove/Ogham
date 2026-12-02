@@ -3,7 +3,11 @@ import { readPackJson } from './packFile.ts';
 import { readOptions } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import {
+  pickCountWords,
+  pickMembers,
   pickOneChoices,
+  pickVisit,
+  pickVisitWords,
   settingNameFor,
   storedPrefers,
   supplementLayout,
@@ -46,8 +50,8 @@ const zine = (extra: Record<string, unknown> = {}) =>
       { id: 'rising-water', name: 'Rising water', part: 'abbey', default: 'off', choices: [{ id: 'off' }, { id: 'on' }] },
     ],
     classes: [
-      { id: 'reed-witch', name: 'Reed witch', part: 'reed-1', group: 'new-classes' },
-      { id: 'heron-knight', name: 'Heron knight', part: 'reed-1', group: 'new-classes' },
+      { id: 'reed-witch', name: 'Reed witch', part: 'reed-1', group: 'new-classes', description: 'A healer of the fens.', notes: 'Sleeps in the reeds.' },
+      { id: 'heron-knight', name: 'Heron knight', part: 'reed-1', group: 'new-classes', source: 'Reed Zine 4, p. 2' },
     ],
     races: [{ id: 'moss-kin', name: 'Moss-kin', part: 'reed-1', group: 'new-kindreds' }],
     statBlocks: [{ id: 'bog-lurker', name: 'Bog lurker', part: 'marsh' }],
@@ -200,5 +204,46 @@ describe('the words around a supplement', () => {
     const other: RuleSource = { ...zineSource(), packId: 'other-zine', name: 'The Heron Zine', kind: 'setting' };
     const setting: RuleSource = { packId: 'fen-pack', name: 'Fen Rules, Advanced', shortName: 'Fen Rules', kind: 'setting', rules: [], choices: {} };
     expect(settingNameFor(casting, zineRules.packId, [other, zineRules, setting])).toBe('Fen Rules, Advanced');
+  });
+});
+
+describe('a pick list (C3; 56-2)', () => {
+  // Purpose: a pick list's members come in the pack's order, each with its name, its own page or else the part it comes
+  // in, what it is (for its ⓘ), and allowed only when the campaign stores it on (nothing stored: none, sp-3).
+  it('lists its members, allowed only when stored on', () => {
+    const source = zineSource({ '$pick:heron-knight': 'on', '$pick:reed-witch': 'off' });
+    const group = source.supplement!.groups!.find((g) => g.id === 'new-classes')!;
+    expect(pickMembers(group, source.supplement!, source.choices)).toEqual([
+      { id: 'reed-witch', name: 'Reed witch', source: 'Reed Zine 1', about: 'A healer of the fens. Sleeps in the reeds.', allowed: false },
+      { id: 'heron-knight', name: 'Heron knight', source: 'Reed Zine 4, p. 2', about: '', allowed: true },
+    ]);
+    expect(pickMembers(group, source.supplement!, {}).filter((m) => m.allowed)).toEqual([]);
+  });
+
+  // Purpose: the row's button and the pop-up's head say how many are allowed of how many (56's words table), 0 and 999
+  // included.
+  it('says how many are allowed', () => {
+    expect(pickCountWords(0, 16)).toBe('0 of 16 allowed');
+    expect(pickCountWords(3, 16)).toBe('3 of 16 allowed');
+    expect(pickCountWords(999, 999)).toBe('999 of 999 allowed');
+  });
+
+  // Purpose: a visit's one toast says what it allowed and removed in 56's words ("Allowed 3 kin-classes.", "Allowed 3
+  // kin-classes, removed 1."); one member is named; a visit that only removed says so; one that changed nothing says
+  // nothing, so no toast shows.
+  it("words a visit's one toast", () => {
+    expect(pickVisitWords('Kin-classes', ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper'], [])).toBe('Allowed 3 kin-classes.');
+    expect(pickVisitWords('Kin-classes', ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper'], ['Toad-speaker'])).toBe('Allowed 3 kin-classes, removed 1.');
+    expect(pickVisitWords('Kin-classes', ['Lantern Warden'], [])).toBe('Allowed Lantern Warden.');
+    expect(pickVisitWords('New kindreds', [], ['Moss-kin', 'Ash-kin'])).toBe('Removed 2 new kindreds.');
+    expect(pickVisitWords('New kindreds', [], ['Moss-kin'])).toBe('Removed Moss-kin.');
+    expect(pickVisitWords('Kin-classes', [], [])).toBe('');
+  });
+
+  // Purpose: a visit's change is the net one between opening and closing: a member switched on and off again is no
+  // change, so Undo never touches it.
+  it('nets a visit out', () => {
+    expect(pickVisit(['a', 'b'], ['b', 'c', 'd'])).toEqual({ added: ['c', 'd'], removed: ['a'] });
+    expect(pickVisit(['a'], ['a'])).toEqual({ added: [], removed: [] });
   });
 });

@@ -237,7 +237,7 @@ if (new URLSearchParams(window.location.search).get('longRule') === '1') {
   };
 }
 // A supplement (spec C, #325; mockup december/56), only with ?supplement=1: a long name, written for River Rules, with
-// parts (a rules part, 999 toolkit articles, an adventure) and groups (three topics, a pick list, a pick-one), in the
+// parts (a rules part, 999 toolkit articles, an adventure) and groups (three topics, three pick lists, a pick-one), in the
 // library and attached to the campaign, so set-up step 3 and the Rules tab draw its group with messy data.
 if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   const river = world.tables.packs.find((p) => p.id === 'pack-river')!;
@@ -265,6 +265,8 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       $groups: [
         { id: 'characters', name: 'Characters' },
         { id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
+        { id: 'new-kindreds', name: 'New kindreds', parentId: 'characters', mode: 'pickMany', of: 'races' },
+        { id: 'kin-classes', name: 'Kin-classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
         { id: 'magic', name: 'Magic' },
         { id: 'casting', name: 'Spell casting', parentId: 'magic', mode: 'pickOne' },
         { id: 'fights', name: 'Fights, equipment and treasure, with the rules for boats and the long portages between rivers' },
@@ -284,7 +286,14 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   zineOption({ id: 'scrolls-anyone', name: 'Scrolls read by anyone', group: 'magic', source: 'Reed Zine 4, p. 11' });
   zineOption({ id: 'sharp-reeds', name: 'Sharp reeds', group: 'fights', source: 'Reed Zine 2, p. 9' });
   zineOption({ id: 'rising-water', name: 'Rising water', part: 'abbey', source: 'Reed Zine 3, p. 40' });
-  world.tables.library_entries.push({ id: 'entry-zine-reed-witch', pack_id: 'pack-reed-zine', kind: 'class', pack_entry_id: 'reed-witch', name: 'Reed witch', data: { id: 'reed-witch', name: 'Reed witch', part: 'reed-1', group: 'new-classes' } });
+  // Three pick lists in one topic (#327; 56-1, 56-2): 5 new classes, 999 new kindreds and 16 kin-classes, one with a
+  // long name, so their buttons ("0 of 5", "0 of 999", "0 of 16 allowed") share one width and the pop-up wraps.
+  const member = (kind: 'class' | 'race', group: string, id: string, name: string, extra: Record<string, unknown> = {}) =>
+    world.tables.library_entries.push({ id: `entry-zine-${id}`, pack_id: 'pack-reed-zine', kind, pack_entry_id: id, name, data: { id, name, part: 'reed-1', group, ...extra } });
+  for (const name of ['Reed witch', 'Fen warden', 'Eel-catcher', 'Lock keeper', 'Mud friar']) member('class', 'new-classes', name.toLowerCase().replace(/ /g, '-'), name);
+  for (let n = 1; n <= 999; n += 1) member('race', 'new-kindreds', `kindred-${String(n).padStart(3, '0')}`, `Marsh kindred ${n}`);
+  const kin = ['Ash-born warden of the burnt marches and the cinder roads beyond them', 'Bog lurker-kin', 'Lantern Warden', 'Mire-dancer', 'Reed-singer', 'Stone-sleeper', 'Toad-speaker', 'Gloam runner', 'Hollow knight', 'Moth-caller', 'Fen-singer', 'Barrow-keeper', 'Ember-wright', 'Wick-thief', 'Heron-sworn', 'Silt-oracle'];
+  kin.forEach((name, n) => member('class', 'kin-classes', `kin-${String(n + 1).padStart(2, '0')}`, name, { source: `Reed Zine ${2 + Math.floor(n / 3)}`, description: `${name}: a kin-class of the reed country, half kindred and half calling.` }));
   world.tables.campaign_packs.push({ id: 'campaign-pack-reed-zine', campaign_id: campaign, pack_id: 'pack-reed-zine', option_choices: {}, overrides: {}, priority: 3 });
 }
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name

@@ -32,8 +32,8 @@ import {
 import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
-import { supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
-import { RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
+import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
+import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
@@ -211,6 +211,7 @@ export function SetupRulesStep({
   noPacks,
   encumbrance,
   onChoices,
+  onAllow,
   picks = {},
   onPick,
   onReset,
@@ -231,6 +232,8 @@ export function SetupRulesStep({
    */
   encumbrance?: EncumbranceRow;
   onChoices: (packId: string, choices: Choices) => void;
+  /** A pick list's members allowed or not (C3, sp-11), applied to the pack's choices as they stand when it runs. */
+  onAllow?: (packId: string, memberIds: readonly string[], allowed: boolean) => void;
   /** The GM's picks for the `ruleKey` groups (which pack's rule counts), and choosing from a clash callout makes one. */
   picks?: RuleGroupPicks;
   onPick?: (ruleKey: string, packId: string) => void;
@@ -332,7 +335,10 @@ export function SetupRulesStep({
         // A supplement (a pack with parts) draws as its group, its kinds open from the start (C2; 56-1, 56-6).
         const layout = supplementLayout(source);
         if (layout) {
-          return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} />;
+          // A pick list (C3; 56-2): each switch at once, one toast for the visit with Undo.
+          const pickRow = (item: { group: Parameters<typeof pickMembers>[0] }) =>
+            onAllow && source.supplement ? <PickListRow name={item.group.name} members={pickMembers(item.group, source.supplement, source.choices)} onChange={(ids, allowed) => onAllow(source.packId, ids, allowed)} /> : null;
+          return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} />;
         }
         return (
           <RuleSourceGroup

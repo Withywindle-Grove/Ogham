@@ -17,7 +17,10 @@
 //     topic groups, lr-7); the two cards below fold with it too (rc-fold, Francis 2026-11-20). A supplement's topic
 //     (`topic`) says its timing under its line (`when`).
 //   SupplementGroup: a supplement's group (C2; mockup december/56): its name, what it holds, "Written for", then the
-//     Optional rules kind with its topics, one indent at most (supplementList.ts gives the shape and the words).
+//     Optional rules kind with its topics, one indent at most (supplementList.ts gives the shape and the words); pick
+//     lists side by side share one width of button (sp-23).
+//   PickListRow and PickListSheet: a pick list's row, "0 of 16 allowed ▾", and the choices' pop-up in its pick-many
+//     variant: Allow all, Allow none, a Switch per member; each switch saves at once, closing hands back the visit (C3).
 //   RuleKeyCard: two packs with the same `ruleKey` (tf-1): every pack's choices in one list, under each pack's name;
 //     one tap is the campaign's answer (that choice, and that pack for the group), ✓ on the one that counts. Folded
 //     to a plain row, "▸ Initiative ties, Roll again (Fen Rules)", while a choice counts; open (its box under the
@@ -28,10 +31,11 @@
 //     one quiet button per preset, opening its preview.
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
-import { Fragment, useId, useState, type ReactNode } from 'react';
-import type { SupplementItem, SupplementLayout } from '../modules/library/supplementList.ts';
-import { Dialog } from './Dialog.tsx';
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch } from './parts.tsx';
+import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
 
 export interface RuleChoice {
@@ -437,6 +441,27 @@ export function SupplementGroup({
   const kindOpen = openKinds.includes('rules');
   const [openTopics, setOpenTopics] = useState<string[]>(() => rules?.topics.filter((t) => t.startOpen).map((t) => t.key) ?? []);
   const item = (i: SupplementItem) => (i.kind === 'rule' ? <Fragment key={`rule:${i.rule.id}`}>{ruleRow(i)}</Fragment> : <Fragment key={`pick:${i.group.id}`}>{pickRow?.(i)}</Fragment>);
+  // Pick lists side by side are one group: one column of buttons, the widest one's width (sp-23; 56-1, 56-6).
+  const rows = (items: readonly SupplementItem[]) => {
+    const out: ReactNode[] = [];
+    for (let at = 0; at < items.length; ) {
+      const first = items[at]!;
+      if (first.kind === 'rule' || !pickRow) {
+        out.push(item(first));
+        at += 1;
+        continue;
+      }
+      let end = at;
+      while (end < items.length && items[end]!.kind === 'pick') end += 1;
+      out.push(
+        <div key={`picks:${first.group.id}`} className="supplement__picks">
+          {items.slice(at, end).map(item)}
+        </div>,
+      );
+      at = end;
+    }
+    return out;
+  };
   return (
     <section className="rule-group supplement" aria-labelledby={id}>
       <div className="supplement__head">
@@ -452,7 +477,7 @@ export function SupplementGroup({
           <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} />
           {kindOpen && (
             <>
-              {rules.loose.length > 0 && <div className="supplement__rows">{rules.loose.map(item)}</div>}
+              {rules.loose.length > 0 && <div className="supplement__rows">{rows(rules.loose)}</div>}
               {rules.topics.map((topic) => {
                 const open = !rules.foldTopics || openTopics.includes(topic.key);
                 return (
@@ -478,7 +503,7 @@ export function SupplementGroup({
                         )}
                       </h3>
                     )}
-                    {open && <div className="supplement__rows">{topic.items.map(item)}</div>}
+                    {open && <div className="supplement__rows">{rows(topic.items)}</div>}
                   </div>
                 );
               })}
@@ -498,6 +523,149 @@ export function SupplementGroup({
         );
       })}
     </section>
+  );
+}
+
+/** A pick list's change, as its caller saves it: these members allowed or not. False when it did not save (they go back). */
+export type PickChange = (memberIds: readonly string[], allowed: boolean) => boolean | void | Promise<boolean>;
+
+/**
+ * A pick list's row (C3, sp-11; mockup december/56, frames 56-1 and 56-2, approved 2026-11-30): its name and the list's
+ * state as a button with ▾ (tf-3), "0 of 16 allowed ▾", opening the choices' pop-up in its pick-many variant
+ * (`PickListSheet`). Its members save at once through `onChange`; closing the pop-up shows one toast for the visit's
+ * net change ("Allowed 3 kin-classes.", `pickVisitWords`), its Undo putting each member back (`onUndo`, else two
+ * `onChange`s). Blocked (a retired campaign), a tap says why and opens nothing.
+ */
+export function PickListRow({
+  name,
+  members,
+  onChange,
+  onUndo,
+  blocked,
+  onBlocked,
+}: {
+  name: string;
+  members: readonly PickMember[];
+  onChange: PickChange;
+  /** The visit's Undo as one change: the members allowed since it opened go off, those switched off come back. */
+  onUndo?: (visit: { added: string[]; removed: string[] }) => void;
+  blocked?: string;
+  onBlocked?: (why: string) => void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState<string[] | null>(null);
+  const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
+  return (
+    <div className="rule-row rule-pick" role="group" aria-label={name}>
+      <div className="rule-row__text">
+        <span className="rule-row__name">{name}</span>
+      </div>
+      <div className="rule-row__control">
+        <button
+          type="button"
+          className="button-secondary rule-row__value rule-pick__button"
+          aria-haspopup="dialog"
+          aria-label={`${name}: ${count}. Change`}
+          onClick={() => (blocked ? onBlocked?.(blocked) : setOpen(members.filter((m) => m.allowed).map((m) => m.id)))}
+        >
+          <span className="rule-row__value-name">{count}</span>
+          <span className="rule-row__value-open" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+      </div>
+      {open && (
+        <PickListSheet
+          name={name}
+          members={members}
+          onChange={onChange}
+          onClose={(now) => {
+            const visit = pickVisit(open, now);
+            setOpen(null);
+            const names = (ids: readonly string[]) => ids.flatMap((id) => members.filter((m) => m.id === id).map((m) => m.name));
+            const text = pickVisitWords(name, names(visit.added), names(visit.removed));
+            if (!text) return;
+            const undo = () => {
+              if (onUndo) return onUndo(visit);
+              if (visit.added.length > 0) void onChange(visit.added, false);
+              if (visit.removed.length > 0) void onChange(visit.removed, true);
+            };
+            toast({ text, onUndo: undo });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The choices' pop-up, its pick-many variant (C3; 56-2): the list's name, "3 of 16 allowed" at its head (read out as it
+ * changes) beside "Allow all 16" and "Allow none" (plain buttons, 8 px apart), then a Switch row per member, its name,
+ * its source and its ⓘ; two columns in the Wide pop-up from 700 px, one in the sheet from the foot on a phone. Each
+ * switch saves at once (`onChange`); one that fails to save goes back. `onClose` gets the members allowed as it closes.
+ */
+export function PickListSheet({ name, members, onChange, onClose }: { name: string; members: readonly PickMember[]; onChange: PickChange; onClose: (allowed: string[]) => void }) {
+  const [on, setOn] = useState<string[]>(() => members.filter((m) => m.allowed).map((m) => m.id));
+  // The members allowed now, read by a change and by closing between renders (a quick second tap, Allow all).
+  const now = useRef(on);
+  const [about, setAbout] = useState<PickMember | null>(null);
+  const change = (ids: readonly string[], allowed: boolean) => {
+    const moved = ids.filter((id) => now.current.includes(id) !== allowed);
+    if (moved.length === 0) return;
+    const next = allowed ? [...now.current, ...moved] : now.current.filter((id) => !moved.includes(id));
+    now.current = next;
+    setOn(next);
+    // A change that did not save goes back (the caller's error toast says why).
+    const back = () => {
+      now.current = allowed ? now.current.filter((id) => !moved.includes(id)) : [...now.current, ...moved.filter((id) => !now.current.includes(id))];
+      setOn(now.current);
+    };
+    const saved = onChange(moved, allowed);
+    if (saved === false) back();
+    else if (saved instanceof Promise) void saved.then((ok) => !ok && back());
+  };
+  return (
+    // The sheet from the foot on a phone, the Wide pop-up from 700 px (56-2), wherever its row sits.
+    <SheetScope.Provider value>
+      <Dialog label={name} wide onClose={() => onClose(now.current)}>
+        <div className="pick-sheet__all">
+          <p className="pick-sheet__count" aria-live="polite">
+            {pickCountWords(on.length, members.length)}
+          </p>
+          <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), true)}>
+            Allow all {members.length}
+          </button>
+          <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), false)}>
+            Allow none
+          </button>
+        </div>
+        <div className="pick-sheet__rows">
+          {members.map((m) => (
+            <div key={m.id} className="rule-row pick-member" role="group" aria-label={m.name}>
+              <div className="rule-row__text">
+                <span className="pick-member__name">
+                  {m.name}
+                  {m.about && <InfoButton label={m.name} onOpen={() => setAbout(m)} />}
+                </span>
+                {m.source && <span className="rule-row__source">{m.source}</span>}
+              </div>
+              <div className="rule-row__control rule-row__control--switch">
+                <Switch bare label={m.name} on={on.includes(m.id)} onChange={(allowed) => change([m.id], allowed)} />
+              </div>
+            </div>
+          ))}
+        </div>
+        {about && (
+          // A pop-up opened from inside the sheet keeps its own form, the card (CLAUDE.md, Things Claude gets wrong).
+          <SheetScope.Provider value={false}>
+            <Dialog label={about.name} onClose={() => setAbout(null)}>
+              <p className="rule-sheet__about">{about.about}</p>
+              {about.source && <p className="rule-row__source">{about.source}</p>}
+            </Dialog>
+          </SheetScope.Provider>
+        )}
+      </Dialog>
+    </SheetScope.Provider>
   );
 }
 

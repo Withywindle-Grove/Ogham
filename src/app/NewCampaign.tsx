@@ -21,6 +21,7 @@ import { missingBases, missingWords, withExtends, type RuleSource } from '../mod
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
+import { withPicks } from '../modules/library/campaignAllowed.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, SetupRulesStep, shortNameOf } from './CampaignSetupSteps.tsx';
@@ -373,6 +374,7 @@ export function NewCampaign({
                 }
           }
           onChoices={(packId, next) => setChoices((all) => ({ ...all, [packId]: next }))}
+          onAllow={(packId, ids, allowed) => setChoices((all) => ({ ...all, [packId]: withPicks(all[packId] ?? {}, ids, allowed) }))}
           app={{ groups: appGroups, onChange: (ruleId, value) => setApp(...appRuleSetting(ruleId, value)) }}
           picks={groupPicks}
           onPick={(ruleKey, packId) => setGroupPicks((all) => ({ ...all, [ruleKey]: packId }))}
