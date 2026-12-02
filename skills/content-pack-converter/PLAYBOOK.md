@@ -90,7 +90,7 @@ Use SKILL.md step 9, then also:
 
 These are things that went wrong once. Add to this list whenever something new goes wrong.
 - **Line-break hyphens:** text pulled from a PDF splits words at line ends ("weap-on"). Run a de-hyphenation pass and check by searching for `[a-z]-[a-z]` inside names.
-- **Hidden fields:** cursed or secret properties go in `gmOnly` fields, including the armour value of a cursed item. Check that the player view of each magic item reveals nothing.
+- **Hidden fields:** cursed or secret properties go in `gmOnly` fields, including the armour value of a cursed item. Check that the player view of each magic item reveals nothing. An item that starts unidentified or cursed takes the neutral id of its category (`ring-07`), with its old id in `replaces`; the id is for the machine and the shown name is another field (07, items, "Two names, never one"). `pack:check` scans every field a player's device gets for words of the item's truth and warns once per hit; notes you and Francis have ruled go in `checker-accepts.json` beside the pack, which never ships.
 - **Stacks:** items carried in numbers need `unitName` and `pluralName` ("arrow", "arrows"), or the app shows "3 Arrows of arrows".
 - **Default race:** settings without races still set `rulesSets[].defaultRace`, or character creation asks a question that doesn't apply.
 - **Rules behind numbers:** death, morale and natural-roll rules go in the structured fields (`death`, `morale`, `naturals`), not in prose notes, or the app's prompts can't use them.

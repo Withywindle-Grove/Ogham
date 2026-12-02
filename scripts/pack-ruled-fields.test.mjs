@@ -342,6 +342,21 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
     ]);
     expect(holdsRefNotes([adventure])).toEqual([]);
   });
+
+  // Purpose (#398): the per-file check and the together check read a held line the same way, through the one reference
+  // walk: a line that isn't an object still counts for the line number, a line with an itemId and an itemRef is read by
+  // its itemId in both, and an itemRef's words are read with the spaces round its colon.
+  it('reads a held line the same way in the per-file check and the together check', () => {
+    const adventure = {
+      name: 'Saltwick',
+      file: file([sedge(['junk', { itemId: 'iron-key', itemRef: 'river-rules:sea-chart' }, { itemRef: ' river-rules : sea-chart ' }])]),
+    };
+    const rules = { name: 'River rules', file: { meta: { id: 'river-rules' }, items: [{ id: 'oil-flask', name: 'Oil flask' }] } };
+    expect(ruledFieldFindings(adventure.file).map((f) => f.text)).toEqual(['npcs: "mother-sedge": holds line 1 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").']);
+    expect(holdsRefNotes([adventure, rules])).toEqual([
+      'Saltwick, npcs: "mother-sedge": holds line 3 names "river-rules : sea-chart", which isn’t an item in River rules; the GM sees "One thing she carries isn’t in your packs."',
+    ]);
+  });
 });
 
 describe('the command’s exit code', () => {

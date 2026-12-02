@@ -111,6 +111,15 @@ Each is defined, with what the app does with it, in the 07 section named; read i
 | #310 | `gmOnly: ["fields.<label>"]`, one hidden field of an item (G-70) | items (version 1), `gmOnly` |
 | #311 | `formatVersion: 3`; a route's `opensAfter`; a `fly` way and a way's `requires` | Versions; Adventure packs §3 |
 | #312 | A map's `keys` | Adventure packs §9 |
+| #362 | A part's `startsOn` (a setting's toolkit that starts on) and `tags` (one closed list of 19 words, no brackets) | "Supplements: parts, groups and pick lists" |
+| #363 | Core and toolkit as two parts in one group; an old id found through `replaces` (also a group's `replaces`) | "Supplements", `startsOn` and core-and-toolkit bullets; "Entry `replaces`" |
+| #366 | A hidden or cursed item's neutral id `<category>-<nn>` and its old id in `replaces`; every field a player's device gets is scanned for words of its truth | items, "Two names, never one"; Item categories |
+| #367 | `checker-accepts.json` (beside the pack, never shipped; the converter's build leaves it out of the .zip); the repeated-sentence note | "What `pack:check` adds for a setting" |
+| #368 | A skill's chance `{ byLevel }`; `armour.vs`; `armour.for: "mount"`; a printed sheet's coin fields at `home: "pack"` | rules set `skills`; the `armour` block; `sheetFields` |
+| #369 | `pursuit.parts: [{ heading, text }]`; a stat block field `{ value, when: [{ value, when }] }` | `pursuit`; statBlocks |
+| #370 | A stat block's `kinds`, from the closed list of 22 | statBlocks |
+
+The loop 8 rebuild writes these shapes once: neutral ids with `replaces` for every hidden or cursed item, `startsOn` on a setting's own toolkit part, tags from the list, kinds from the list. Run `npm run pack:check -- --stack` over the setting and its supplements: a warning names each pack still using an old id as a reference; the text notes are read by hand. Every example in these skills is invented.
 
 #307 (`pack:diff`) adds a script, not a field: `npm run pack:diff -- old/<name>.pack.json new/<name>.pack.json` lists the entries a new build adds, removes, renames (through `replaces`) and changes; `-- --stack <old folder> <new folder>` does it pack by pack (`docs/testing.md`, the checks table).
 
