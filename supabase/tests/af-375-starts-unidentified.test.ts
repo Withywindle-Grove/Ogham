@@ -179,6 +179,9 @@ describe('#375: an item that starts unidentified by itself', () => {
         .insert([
           { pack_id: packId, kind: 'patch', pack_entry_id: 'trinkets-told', name: 'Trinkets told', data: { match: { kind: 'item', category: 'trinket' }, change: { description: 'Shows the mill as it burned.' } } },
           { pack_id: packId, kind: 'patch', pack_entry_id: 'curios-told', name: 'Curios told', data: { match: { kind: 'item', category: 'curio' }, change: { description: 'Calls every heron in earshot.' } } },
+          // A path the whistle's line does not hold (it has no source), so no line has told it: only the item's own
+          // `false` lets this patch reach players (before #375 the category alone made it the GM's).
+          { pack_id: packId, kind: 'patch', pack_entry_id: 'curios-sourced', name: 'Curios sourced', data: { match: { kind: 'item', category: 'curio' }, change: { source: 'Mirefen, p. 3' } } },
           { pack_id: packId, kind: 'patch', pack_entry_id: 'whistle-hidden', name: 'Whistle hidden', data: { match: { kind: 'item', ids: ['whistle-01'] }, change: { startsUnidentified: { set: true } } } },
         ])
         .select('id'),
@@ -190,14 +193,14 @@ describe('#375: an item that starts unidentified by itself', () => {
     };
     for (const person of [world.playerA, world.playerB]) {
       const { library, plain } = await patchesFor(person);
-      expect(library).toContain('curios-told');
-      expect(plain).toContain('curios-told');
+      expect(library).toEqual(expect.arrayContaining(['curios-told', 'curios-sourced']));
+      expect(plain).toEqual(expect.arrayContaining(['curios-told', 'curios-sourced']));
       for (const read of [library, plain]) {
         expect(read).not.toContain('trinkets-told');
         expect(read).not.toContain('whistle-hidden');
       }
     }
     const gm = await patchesFor(world.gm);
-    expect(gm.library).toEqual(expect.arrayContaining(['trinkets-told', 'curios-told', 'whistle-hidden']));
+    expect(gm.library).toEqual(expect.arrayContaining(['trinkets-told', 'curios-told', 'curios-sourced', 'whistle-hidden']));
   });
 });
