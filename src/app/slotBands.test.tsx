@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { carriedLoad, combineEncumbrance, speedOf, type LoadLine } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import { actorLoad } from '../modules/inventory/packView.ts';
+import { carrierLoad } from '../modules/inventory/packView.ts';
 import { LoadSummary } from './LoadSummary.tsx';
 import { bandSpeedsOf } from './travelView.ts';
 
@@ -90,7 +90,7 @@ describe('travel reads the same speed (bq-5)', () => {
 
   it("gives each traveller the Pack tab's speed on the GM's device", () => {
     const speeds = bandSpeedsOf(pack, rules, marchers, { userId: 'user-gm', gm: true });
-    expect(speeds?.get('actor-wren')).toBe(speedOf(actorLoad(pack, 'actor-wren', rules, 'slot')));
+    expect(speeds?.get('actor-wren')).toBe(speedOf(carrierLoad(pack, 'actor-wren', rules, 'slot', null)));
     expect(speeds?.get('actor-wren')).toBe(35);
     expect(speeds?.get('actor-moss')).toBe(50);
   });

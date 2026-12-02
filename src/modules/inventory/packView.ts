@@ -242,11 +242,12 @@ export function inWeaponBlock(line: InventoryLine, charges: ChargeRules, recharg
 }
 
 /**
- * What one character carries as the load sees it (bq-5, ga-1): their approved lines, not the ones kept apart
- * (animals, vehicles), in the campaign's mode. The Pack tab, the sheet's Movement and travel all read this.
+ * The lines that count in this carrier's load (bq-5, ga-1): their own, approved only (a one-off waiting for the GM
+ * counts for nothing), none kept apart (animals, vehicles). `carrierLoad` sums these; the full sheet's Pack load groups
+ * them (sr-9). No screen picks them itself (spec carrier-load, seam 2).
  */
-export function actorLoad(lines: readonly InventoryLine[], actorId: string, rules: EncumbranceRules, mode: EncumbranceMode): CarriedLoad {
-  return carriedLoad(lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine), rules, mode);
+export function carrierLines(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules): InventoryLine[] {
+  return lines.filter((l) => l.actorId === carrierId && l.approval === 'approved' && !isSeparate(l, rules));
 }
 
 /**
@@ -256,7 +257,7 @@ export function actorLoad(lines: readonly InventoryLine[], actorId: string, rule
  * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it.
  */
 export function carrierLoad(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules, mode: EncumbranceMode, treasureSwitch: TreasureSwitch): CarriedLoad {
-  const counting = lines.filter((l) => l.actorId === carrierId && l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine);
+  const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
   return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch });
 }
 
