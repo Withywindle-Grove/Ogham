@@ -5,11 +5,23 @@
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { placeTypeIn, placeTypeOf } from '../expedition/placeTree.ts';
 import { startHomebrew } from './campaignPacks.ts';
 import { checkEntry } from './editor.ts';
 import type { EntryKind } from './packFile.ts';
 
-/** The GM saves an entry (new or changed) into the campaign's homebrew. Returns its id. */
+/**
+ * A place given in the new words (E-D2), written in the words of the homebrew's own format version (E-D4): a homebrew
+ * starts as version 2, where an Area is `site` and a Location `area`. Null if the homebrew couldn't be read.
+ */
+async function inHomebrewWords(db: Db, packId: string, data: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const pack = await db.from('packs').select('format_version').eq('id', packId).maybeSingle();
+  if (pack.error || !pack.data) return null;
+  const type = placeTypeOf(data.type, 4);
+  return type === '' ? data : { ...data, type: placeTypeIn(type, pack.data.format_version) };
+}
+
+/** The GM saves an entry (new or changed) into the campaign's homebrew. Returns its id. A place is given in the new words. */
 export const saveHomebrewEntry = defineCommand({
   name: 'homebrew.save',
   target: (input: { campaignId: string; campaignName: string; kind: EntryKind; data: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
@@ -19,11 +31,13 @@ export const saveHomebrewEntry = defineCommand({
     if (problems.length > 0) return failed(problems.join(' '));
     const home = await startHomebrew.run(db, user, { campaignId: input.campaignId, campaignName: input.campaignName });
     if (!home.ok) return home;
-    const id = String(input.data.id);
+    const placed = input.kind === 'location' ? await inHomebrewWords(db, home.value, input.data) : input.data;
+    if (!placed) return failed("Couldn't read the campaign's homebrew. Try again.");
+    const id = String(placed.id);
     // Treasure types, hooks and sheet layouts may have no name of their own: the letter or id stands in.
-    const named = typeof input.data.name === 'string' && input.data.name.trim() !== '' ? input.data.name.trim() : null;
-    const name = named ?? String(input.data.letter ?? id);
-    const data = (named ? { ...input.data, name: named } : input.data) as Json;
+    const named = typeof placed.name === 'string' && placed.name.trim() !== '' ? placed.name.trim() : null;
+    const name = named ?? String(placed.letter ?? id);
+    const data = (named ? { ...placed, name: named } : placed) as Json;
     const existing = await db.from('library_entries').select('id').eq('pack_id', home.value).eq('kind', input.kind).eq('pack_entry_id', id).maybeSingle();
     if (existing.error) return failed("Couldn't read the campaign's homebrew. Try again.");
     const saved = existing.data

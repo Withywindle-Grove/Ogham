@@ -13,7 +13,7 @@ import { isPartOfDay, type Amount } from './clock.ts';
 import { POINT_TO_POINT_ID, type Chance, type Mode } from './modes.ts';
 import { isSettlement, type Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
-import { ancestorsOf, byMapNumber, childrenOf, isLocation, packsWithPlaces, rootsOf, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -42,9 +42,9 @@ export function bandHeading(input: { state: SessionState; place: string | null; 
   return input.state === 'running' && input.step ? `${base}, ${input.step}` : base;
 }
 
-/** The nearest region the place sits in, by the pack's own type ("region"); null where it isn't known. */
+/** The nearest region the place sits in, by its type ("region", as `loadPlaceChain` gives it); null where it isn't known. */
 export function regionOfChain(chain: readonly Pick<ChainEntry, 'name' | 'data'>[] | null): string | null {
-  const found = (chain ?? []).find((e) => typeof e.data.type === 'string' && e.data.type.trim().toLowerCase() === 'region');
+  const found = (chain ?? []).find((e) => e.data.type === 'region');
   return found?.name.trim() || null;
 }
 
@@ -383,7 +383,7 @@ export function partyInSettlement(groups: readonly { place: Pick<Place, 'settlem
 
 /**
  * The method a picked place gives the Depart sheet (p2p-5, p2p-6; page 24, DP1, approved 2026-11-18): a Location
- * (`isLocation`: the pack's `area` that isn't a hex) is travelled point to point, along its routes' ways; any other
+ * (`isLocation`: a `location` that isn't a hex) is travelled point to point, along its routes' ways; any other
  * place gives none, and the sheet keeps today's start for it (`departMethodOf`). A stand-in rule: the rulings say
  * "filled in from the place" and draw The Anchorage as Point to point, without saying how other places read.
  */
@@ -416,10 +416,10 @@ export interface LocationGroup {
   locations: PackPlace[];
 }
 
-/** The heading a Location is grouped under: its Area (the nearest `site` above it), else the nearest place above it. */
+/** The heading a Location is grouped under: its Area (the nearest Area above it), else the nearest place above it. */
 function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | null {
   const above = ancestorsOf(places, place);
-  return above.find((p) => p.type === 'site') ?? above[0] ?? null;
+  return above.find(isArea) ?? above[0] ?? null;
 }
 
 /** The Area's name under a picked Location's name on the Depart sheet (DP1: "The Anchorage", then "The Drowned Harbour"). */
@@ -463,7 +463,7 @@ function groupKeyOf(place: PackPlace, area: PackPlace | null): string {
 }
 
 /**
- * The words at a row's right in the Depart list (sf-2; page 44, DP3 B): the place's Area (the nearest `site` above
+ * The words at a row's right in the Depart list (sf-2; page 44, DP3 B): the place's Area (the nearest Area above
  * it), else the nearest place above it, else its pack's name.
  */
 export function departAreaOf(places: readonly PackPlace[], place: PackPlace): string {

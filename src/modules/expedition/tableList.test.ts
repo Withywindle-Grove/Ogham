@@ -188,7 +188,7 @@ describe("the scene's candidates at a place with its own check (the tables-row f
   it("a check owned by a parent region counts at a place inside it", () => {
     // Reached by name: sceneCandidatesOf did not exist when this test was written (tests first, bq-6).
     const gather = (tableListModule as unknown as Record<string, (input: Record<string, unknown>) => TableCandidate[]>).sceneCandidatesOf!;
-    const jetty = { packId: 'pack-reed', entryId: 'the-jetty', name: 'The jetty', data: { type: 'site' } };
+    const jetty = { packId: 'pack-reed', entryId: 'the-jetty', name: 'The jetty', data: { type: 'area' } };
     const island = { packId: 'pack-reed', entryId: 'saltwick-island', name: 'Saltwick Island', data: { type: 'region', encounterCheck: { name: 'Island encounters', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'island-things' } } } };
     const place = placeCheckOf([jetty, island], []);
     expect(place?.owner.entryId).toBe('saltwick-island');
@@ -199,7 +199,7 @@ describe("the scene's candidates at a place with its own check (the tables-row f
   // "this place" in the list, as the Location's own would, and is the suggestion.
   it("a parent region's check's table reads \"this place\" at a Location inside it", () => {
     const gather = (tableListModule as unknown as Record<string, (input: Record<string, unknown>) => TableCandidate[]>).sceneCandidatesOf!;
-    const jetty = { packId: 'pack-reed', entryId: 'the-jetty', name: 'The jetty', data: { type: 'site' } };
+    const jetty = { packId: 'pack-reed', entryId: 'the-jetty', name: 'The jetty', data: { type: 'area' } };
     const island = { packId: 'pack-reed', entryId: 'saltwick-island', name: 'Saltwick Island', data: { type: 'region', encounterCheck: { name: 'Island encounters', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'island-things' } } } };
     const found = gather({ mode: [], own: [], place: placeCheckOf([jetty, island], []), rules: null });
     expect(whichTables({ pins: [], candidates: found, known }).rows.map((r) => [r.tableId, r.likely, r.why])).toEqual([['island-things', true, 'this place']]);

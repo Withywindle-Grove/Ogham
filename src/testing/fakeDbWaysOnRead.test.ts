@@ -9,6 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { LIBRARY_PAGE, loadCampaignEntries } from '../modules/library/campaignPacks.ts';
 import { loadWaysOn } from '../modules/library/waysOn.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { PLACE_TYPE_CASES } from './placeTypeCases.ts';
 
 type World = ReturnType<typeof createFakeDb>;
 const asDb = (world: World) => world.db as unknown as Db;
@@ -640,6 +641,24 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     world.tables.places.find((p) => p.id === 'place-strand')!.players_name = '  The white strand ';
     expect(await areaOf(to.landing)).toBe('The white strand');
   });
+
+  // Purpose: the place words (lb-18, E-D8): on a visit alone the Area's players' name is sent exactly when its type,
+  // read by its pack's format version, is an Area: a version 1 to 3 pack's `site`, a version 4 pack's `area`, never a
+  // Location's word in either, held to the one table of cases the app's placeTypeOf and the database's
+  // private.place_type answer to. The read trims the word first (as before), so a case with blanks around its word
+  // is the database function's alone.
+  it.each(PLACE_TYPE_CASES.filter((c) => c.word === c.word.trim()))(
+    'an Area typed $word in a version $formatVersion pack is named on a visit alone only if it reads as an area',
+    async ({ word, formatVersion, type }) => {
+      const { world, player, to, beenAt, areaOf } = twoAreas();
+      world.tables.packs.find((p) => p.id === 'pack-gull')!.format_version = formatVersion;
+      const strand = world.tables.library_entries.find((e) => e.pack_entry_id === 'gh-strand')!;
+      strand.data = { ...(strand.data as Record<string, unknown>), type: word };
+      world.signInAs(player);
+      beenAt('place-dunes');
+      expect(await areaOf(to.landing)).toBe(type === 'area' ? STRAND_FOR_PLAYERS : null);
+    },
+  );
 
   // Purpose: hidden means hidden: no answer, the player's, the other player's or the GM's, carries a pack id, the
   // name of a place not explored, or an Area's own name, before or after the group gets to know the second Area;

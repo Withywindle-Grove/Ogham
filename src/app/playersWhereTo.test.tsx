@@ -38,10 +38,10 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const PACK = 'pack-harbour';
-const JETTY = { id: 'the-jetty', name: 'The jetty', type: 'area', playerView: { text: 'Black piles and a mooring ring.' } };
-const WRECK = { id: 'the-wreck', name: 'The wreck', type: 'area', playerView: { text: 'A cog on her side on the bar.' } };
-const SHED = { id: 'customs-shed', name: 'The customs shed', type: 'area' };
-const CAVE = { id: 'sea-cave', name: 'The sea cave', type: 'area' };
+const JETTY = { id: 'the-jetty', name: 'The jetty', type: 'location', playerView: { text: 'Black piles and a mooring ring.' } };
+const WRECK = { id: 'the-wreck', name: 'The wreck', type: 'location', playerView: { text: 'A cog on her side on the bar.' } };
+const SHED = { id: 'customs-shed', name: 'The customs shed', type: 'location' };
+const CAVE = { id: 'sea-cave', name: 'The sea cave', type: 'location' };
 
 /**
  * The GM and Sam, whose character Wren is on an expedition. The pack links the jetty to the wreck (rowing, swimming), to
@@ -55,17 +55,18 @@ async function harbour({ routes = true, areas = false } = {}) {
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
   const users = { gm: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser, sam: { id: sam, roles: { [campaign]: 'player' } } as CurrentUser };
-  world.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'Harbour', version: '0.1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-20T12:00:00Z', extra_meta: {} });
+  world.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'Harbour', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-20T12:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-harbour', campaign_id: campaign, pack_id: PACK, pack_name: 'Harbour', option_choices: {}, overrides: {}, priority: 1 });
   // areas: the harbour is an Area with a players' name, its places numbered; the landing on the shingle, another Area
-  // nobody has been to, is reached by rowing (sf-9; WT1 B). The Areas are typed "site" and their places "area", as a
-  // pack types them (p2p-1): the read names a `site` on a visit alone (20261127140000_sf_9_ways_on_area_is_site.sql).
+  // nobody has been to, is reached by rowing (sf-9; WT1 B). A version 4 pack (lb-18): the Areas typed "area" and their
+  // places "location", so the read names the Area on a visit alone by its pack's version
+  // (20261202100000_place_words_357_stored_types.sql; an older pack's `site` is fakeDbWaysOnRead.test.ts's).
   const inHarbour = (data: Record<string, unknown>, key: string) => (areas ? { ...data, key, parentId: 'harbour' } : data);
   const places: Record<string, unknown>[] = [inHarbour(JETTY, '1'), inHarbour(WRECK, '2'), inHarbour(SHED, '4'), inHarbour(CAVE, '5')];
   if (areas) {
-    places.push({ id: 'harbour', name: 'The Drowned Harbour', type: 'site', playerView: { name: 'The Drowned Harbour' } });
-    places.push({ id: 'shingle', name: 'The Shingle Beach', type: 'site', playerView: { name: 'The Shingle Beach' } });
-    places.push({ id: 'the-landing', name: 'The landing', type: 'area', key: '0', parentId: 'shingle' });
+    places.push({ id: 'harbour', name: 'The Drowned Harbour', type: 'area', playerView: { name: 'The Drowned Harbour' } });
+    places.push({ id: 'shingle', name: 'The Shingle Beach', type: 'area', playerView: { name: 'The Shingle Beach' } });
+    places.push({ id: 'the-landing', name: 'The landing', type: 'location', key: '0', parentId: 'shingle' });
   }
   for (const data of places) world.tables.library_entries.push({ id: `entry-${String(data.id)}`, pack_id: PACK, kind: 'location', pack_entry_id: String(data.id), name: String(data.name), data });
   const route = (id: string, to: string, travel: unknown, hidden = false) =>

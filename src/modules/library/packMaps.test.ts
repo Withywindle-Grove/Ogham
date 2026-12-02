@@ -6,14 +6,14 @@ import { PLAYER_FACING, playerFacingEntry, readPackJson } from './packFile.ts';
 import { mapEntries, mapsForPlace, readPackMaps, readStoredMap, readStoredMapKeys } from './packMaps.ts';
 
 const PLACES = [
-  { id: 'bh-harbour', name: 'Brackwater harbour', type: 'site' },
-  { id: 'bh-quay', name: 'The salt quay', type: 'area', parentId: 'bh-harbour' },
+  { id: 'bh-harbour', name: 'Brackwater harbour', type: 'area' },
+  { id: 'bh-quay', name: 'The salt quay', type: 'location', parentId: 'bh-harbour' },
 ];
 const MAP = {
   id: 'bh-map-harbour', file: 'maps/bh-harbour.webp', type: 'map', title: 'Brackwater harbour', alt: 'A harbour plan with nine moorings',
   visibility: 'revealable', playerVersionId: null, locationIds: ['bh-harbour', 'bh-quay'], keys: [{ n: 1, x: 25, y: 50, label: 'The salt quay', players: true }], source: 'p. 12',
 };
-const pack = (images: unknown, locations: unknown = PLACES) => ({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Brackwater', version: '0.1', kind: 'adventure' }, locations, images });
+const pack = (images: unknown, locations: unknown = PLACES) => ({ format: 'tabletop-pack', formatVersion: 4, meta: { name: 'Brackwater', version: '0.1', kind: 'adventure' }, locations, images });
 
 describe('reading a pack’s maps', () => {
   // Purpose: a well-formed map is read whole: file, title, alt, its places and its page.

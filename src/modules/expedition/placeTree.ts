@@ -12,6 +12,7 @@ export interface PackPlace {
   packKind: string;
   entryId: string;
   name: string;
+  /** The place's type in the new words (`placeTypeOf`, read by its pack's version when loaded); '' for an unknown one. */
   type: string;
   parentId: string | null;
   /** The map label; a hex's map number (07 `key`). */
@@ -24,13 +25,44 @@ export interface PackPlace {
   terrain: string | null;
 }
 
-/** The words for a type (07: region, site, area, floor, room, building); a hex is "Hex" (the mockup). */
+/**
+ * The words for a type (`PLACE_TYPES`, the new words every loader gives: `placeTypeOf`); a hex is "Hex" (the mockup).
+ * The screen's words are p2p-1's (2026-11-18): Region, Area, Location; lb-18 brought the pack's words to them.
+ */
 export function typeWord(place: Pick<PackPlace, 'type' | 'hex'>): string {
   if (place.hex) return 'Hex';
-  // p2p-1 (2026-11-18): on screen the pack's `site` is an Area and its `area` a Location; a Region stays a Region. The
-  // pack's `type` values don't change.
-  const words: Record<string, string> = { region: 'Region', site: 'Area', area: 'Location', floor: 'Floor', room: 'Room', building: 'Building' };
+  const words: Record<string, string> = { region: 'Region', area: 'Area', location: 'Location', floor: 'Floor', room: 'Room', building: 'Building' };
   return words[place.type] ?? 'Place';
+}
+
+/** A place's type in the screen's words (lb-18, E-D2): the six words a version 4 pack writes, and the app reads. */
+export const PLACE_TYPES = ['region', 'area', 'location', 'floor', 'room', 'building'] as const;
+export type PlaceType = (typeof PLACE_TYPES)[number];
+
+/** The words of format versions 1 to 3 that read differently in version 4 (lb-18): `site` was the Area, `area` the Location. */
+const OLD_WORDS: Readonly<Record<string, PlaceType>> = { site: 'area', area: 'location' };
+
+/**
+ * A place's type in the new words, read by its pack's format version (lb-18, E-D2): in versions 1 to 3 `site` is an
+ * `area` and `area` a `location`; in version 4 the type is as written; `region`, `floor`, `room` and `building` are alike
+ * in both. Anything else (`site` in version 4, `location` before it, an unknown word) is empty, as the place composer
+ * reads an unknown word. The one rule every reader of a place entry's raw `type` passes through.
+ */
+export function placeTypeOf(type: unknown, formatVersion: number): PlaceType | '' {
+  if (typeof type !== 'string') return '';
+  if (formatVersion < 4 && Object.hasOwn(OLD_WORDS, type)) return OLD_WORDS[type]!;
+  if (formatVersion < 4 && type === 'location') return '';
+  return (PLACE_TYPES as readonly string[]).includes(type) ? (type as PlaceType) : '';
+}
+
+/**
+ * The inverse of `placeTypeOf` (E-D4): a type in the new words, written in a pack of the given format version. From
+ * version 4 as it is; before it, an `area` is written `site` and a `location` `area`. The one case that writes an old
+ * version: a place saved into a campaign's homebrew stored in an older version.
+ */
+export function placeTypeIn(type: PlaceType, formatVersion: number): string {
+  if (formatVersion >= 4) return type;
+  return Object.keys(OLD_WORDS).find((old) => OLD_WORDS[old] === type) ?? type;
 }
 
 /**
@@ -45,13 +77,18 @@ export function keyedName(key: string | null | undefined, name: string): string 
   return `${key}. ${rest}`;
 }
 
-/** A Location (p2p-1): the pack's `area` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */
+/** A Location (p2p-1): a `location` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */
 export function isLocation(place: Pick<PackPlace, 'type' | 'hex'>): boolean {
-  return place.type === 'area' && !place.hex;
+  return place.type === 'location' && !place.hex;
+}
+
+/** An Area (p2p-1): an `area` (lb-18; a version 1 to 3 pack's `site`, read by `placeTypeOf`). */
+export function isArea(place: Pick<PackPlace, 'type'>): boolean {
+  return place.type === 'area';
 }
 
 /**
- * The places that are never a row to pick (p2p-2; the plan's ⚑ 6, ruled 2026-11-18): an Area (the pack's `site`) or a
+ * The places that are never a row to pick (p2p-2; the plan's ⚑ 6, ruled 2026-11-18): an Area or a
  * Region with a Location under it, however deep. There the party stands only at a Location, so Move on always works.
  * Everything else stays as it was until the dungeon and wilderness sittings: a place with no Locations of its own (a
  * wilderness Region and its hexes, a dungeon's floors and rooms, an Area that holds none) is still a place to pick.
@@ -67,7 +104,7 @@ export function holdersOfLocations(places: readonly PackPlace[]): ReadonlySet<Pa
     let at = place.parentId ? byId.get(idOf(place.packId, place.parentId)) : undefined;
     while (at && !climbed.has(at)) {
       climbed.add(at);
-      if (at.type === 'site' || at.type === 'region') holders.add(at);
+      if (isArea(at) || at.type === 'region') holders.add(at);
       at = at.parentId ? byId.get(idOf(at.packId, at.parentId)) : undefined;
     }
   }
