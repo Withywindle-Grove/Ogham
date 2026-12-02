@@ -11,7 +11,7 @@ import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, s
 import type { PackKind } from '../modules/library/packFile.ts';
 import { ConvertWithAi } from './ConvertWithAi.tsx';
 import { downloadJson } from './download.ts';
-import { importedWords, matchPicked, missingWords, readChosenPack, savePackPictures, savePicture, updatePreview, type ChosenBundle, type PackPictures, type SavedPack } from './packImport.ts';
+import { importedWords, matchPicked, missingWords, readChosenPack, withReplacedNotes, savePackPictures, savePicture, updatePreview, type ChosenBundle, type PackPictures, type SavedPack } from './packImport.ts';
 import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -111,7 +111,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setNotice(null);
     setProblem(read.ok ? null : read.message);
     setBundle(read.ok ? (read.bundle ?? null) : null);
-    return read.ok ? read.pack : null;
+    return read.ok ? withReplacedNotes(db, Array.isArray(packs) ? packs : [], read.pack) : null;
   }
 
   /** "Add it…" (IM1b): the picked files become the missing maps' pictures; with none left, the panel gives way to the toast. */
