@@ -74,7 +74,7 @@ describe('the band (S1)', () => {
   // Purpose: the region on the session line is the nearest region the place sits in, by the pack's own type.
   it('finds the region in the place chain', () => {
     const entry = (name: string, type: string) => ({ packId: 'p', entryId: name, name, data: { type } });
-    expect(regionOfChain([entry('The jetty', 'room'), entry('The Drowned Harbour', 'site'), entry('Saltwick Island', 'region')])).toBe('Saltwick Island');
+    expect(regionOfChain([entry('The jetty', 'room'), entry('The Drowned Harbour', 'area'), entry('Saltwick Island', 'region')])).toBe('Saltwick Island');
     expect(regionOfChain([entry('The jetty', 'room')])).toBeNull();
     expect(regionOfChain(null)).toBeNull();
   });
@@ -297,15 +297,15 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
     ...more,
   });
   const isle = place('isle', 'Saltwick Island', 'region', null);
-  const harbour = place('harbour', 'The Drowned Harbour', 'site', 'isle');
-  const anchorage = place('anchorage', 'The Anchorage', 'area', 'harbour');
-  const jetty = place('jetty', 'The Jetty', 'area', 'harbour', { key: '1' });
-  const steps = place('steps', 'The Jetty Steps', 'area', 'jetty');
-  const beach = place('beach', 'The Shingle Beach', 'site', 'isle');
-  const landing = place('landing', 'The Landing', 'area', 'beach');
-  const hex = place('hex-0412', 'Oath Isle', 'area', 'isle', { hex: '0412', key: '0412' });
+  const harbour = place('harbour', 'The Drowned Harbour', 'area', 'isle');
+  const anchorage = place('anchorage', 'The Anchorage', 'location', 'harbour');
+  const jetty = place('jetty', 'The Jetty', 'location', 'harbour', { key: '1' });
+  const steps = place('steps', 'The Jetty Steps', 'location', 'jetty');
+  const beach = place('beach', 'The Shingle Beach', 'area', 'isle');
+  const landing = place('landing', 'The Landing', 'location', 'beach');
+  const hex = place('hex-0412', 'Oath Isle', 'location', 'isle', { hex: '0412', key: '0412' });
   const room = place('vault', 'The Vault', 'room', 'harbour');
-  const lone = place('rock', 'The Lone Rock', 'area', null);
+  const lone = place('rock', 'The Lone Rock', 'location', null);
   const crawl = { id: 'crawl', name: 'Crawl', step: { value: 1, unit: 'turn' } };
   const trek = { id: 'trek', name: 'Trek', step: { value: 1, unit: 'day' } };
   const rounds = { id: 'rounds', step: { value: 1, unit: 'partOfDay' } };
@@ -345,10 +345,10 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
   // Purpose (Q1, F1 a): a group's Locations have the ones with no map number first, in the pack's order, then by number
   // as numbers (0 before 1, 2 before 10); a Location inside a numbered Location takes its own number's place.
   it("orders each group's Locations by map number, those with none first", () => {
-    const shed = place('shed', 'The Shed', 'area', 'harbour', { key: '10' });
-    const wreck = place('wreck', 'The Wreck', 'area', 'harbour', { key: '2' });
-    const zero = place('zero', 'The Breakwater', 'area', 'harbour', { key: '0' });
-    const inner = place('inner', 'The Inner Steps', 'area', 'jetty', { key: '3' });
+    const shed = place('shed', 'The Shed', 'location', 'harbour', { key: '10' });
+    const wreck = place('wreck', 'The Wreck', 'location', 'harbour', { key: '2' });
+    const zero = place('zero', 'The Breakwater', 'location', 'harbour', { key: '0' });
+    const inner = place('inner', 'The Inner Steps', 'location', 'jetty', { key: '3' });
     const groups = departLocationGroups([isle, harbour, shed, jetty, inner, wreck, anchorage, steps, zero]);
     expect(groups.map((g) => g.locations.map((p) => p.name))).toEqual([['The Anchorage', 'The Jetty Steps', 'The Breakwater', 'The Jetty', 'The Wreck', 'The Inner Steps', 'The Shed']]);
   });
@@ -356,15 +356,15 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
   // Purpose: a Location with no Area above it heads its group with the nearest place above it, else the pack's name;
   // packs with no Locations give no groups (the sheet then keeps today's picker); a loop in a pack ends the walk.
   it('falls back to the place above, then the pack, and gives nothing without Locations', () => {
-    const cove = place('cove', 'Smugglers’ Cove', 'area', 'isle');
+    const cove = place('cove', 'Smugglers’ Cove', 'location', 'isle');
     expect(departLocationGroups([isle, cove, lone]).map((g) => [g.name, g.locations.map((p) => p.name)])).toEqual([
       ['Saltwick Island', ['Smugglers’ Cove']],
       ['Saltwick Isle', ['The Lone Rock']],
     ]);
     expect(departLocationGroups([isle, harbour, room, hex])).toEqual([]);
     expect(departLocationGroups([])).toEqual([]);
-    const a = place('a', 'Loop A', 'area', 'b');
-    const b = place('b', 'Loop B', 'site', 'a');
+    const a = place('a', 'Loop A', 'location', 'b');
+    const b = place('b', 'Loop B', 'area', 'a');
     // The loop's places are no pack's roots, so the walk never reaches them; the rest still lists, and nothing hangs.
     expect(departLocationGroups([a, b, anchorage]).flatMap((g) => g.locations.map((p) => p.name))).toEqual(['The Anchorage']);
   });

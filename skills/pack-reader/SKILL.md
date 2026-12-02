@@ -37,7 +37,7 @@ Every entry the pack will have, before anyone writes it, so pieces can link to e
   ] }
 ```
 
-- **Ids:** lowercase letters, digits and dashes; adventures start every id with the code and a dash (`mf-`). Unique per kind. Stable, readable slugs: `mf-abbey-14` (site + map key), `mf-npc-oswy`, `mf-route-ford-abbey`, `mf-shop-chandler`, `mf-flood` (track), `mf-beat-day3`, `mf-pre-hild`, `mf-map-abbey-lower`, `mf-crop-031-a` (printed page + letter).
+- **Ids:** lowercase letters, digits and dashes; adventures start every id with the code and a dash (`mf-`). Unique per kind. Stable, readable slugs: `mf-abbey-14` (place + map key), `mf-npc-oswy`, `mf-route-ford-abbey`, `mf-shop-chandler`, `mf-flood` (track), `mf-beat-day3`, `mf-pre-hild`, `mf-map-abbey-lower`, `mf-crop-031-a` (printed page + letter).
 - **A unique NPC with stats** gets a stat block with an id based on the NPC's (`mf-npc-oswy-stats`), owned by Mechanics.
 - **Kinds and owners** follow 07 §18: locations, routes, NPCs, factions, rumour tables, tracks, timeline, pre-mades and the adventure-mechanics optional rules → `places`; stat blocks, other tables, items, treasure types, shops, hooks → `mechanics`; images and crops → `images`. Setting and homebrew jobs: every kind → `mechanics`.
 - **Plan the joins:** each location's parent, map (`mapId`), crops (`for`), shop, encounter table, and each mechanic that needs an optional rule (each track, roster, `byTrack` and the timeline reminders, 07 §14).

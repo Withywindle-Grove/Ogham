@@ -54,7 +54,7 @@ function table({ parts = 1, mode = 'adventure' }: { parts?: number; mode?: 'adve
   const campaign = world.addCampaign('The Ash Barrows', gm);
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
-  world.tables.packs.push({ id: 'pack-quay', owner_user_id: gm, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.packs.push({ id: 'pack-quay', owner_user_id: gm, campaign_id: null, name: 'Quay Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   world.tables.library_entries.push({
     id: 'entry-quay-rules',
     pack_id: 'pack-quay',
@@ -282,16 +282,16 @@ describe('the Depart sheet (S5, T6; p2p-5, page 24, DP1)', () => {
 describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)", () => {
   /** An adventure pack with Locations under two Areas (invented): The Drowned Harbour and The Shingle Beach. */
   function withLocations(campaign: string, gm: string) {
-    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: campaign, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: {}, overrides: {}, priority: 2 });
     const places = [
       { id: 'a1-isle', name: 'Saltwick Island', type: 'region', parentId: null },
-      { id: 'a2-harbour', name: 'The Drowned Harbour', type: 'site', parentId: 'a1-isle' },
-      { id: 'a3-anchorage', name: 'The Anchorage', type: 'area', parentId: 'a2-harbour' },
-      { id: 'a4-jetty', name: 'The Jetty', type: 'area', parentId: 'a2-harbour', key: '1' },
-      { id: 'a5-wreck', name: 'The Wreck', type: 'area', parentId: 'a2-harbour', key: '2' },
-      { id: 'a6-beach', name: 'The Shingle Beach', type: 'site', parentId: 'a1-isle' },
-      { id: 'a7-landing', name: 'The Landing', type: 'area', parentId: 'a6-beach' },
+      { id: 'a2-harbour', name: 'The Drowned Harbour', type: 'area', parentId: 'a1-isle' },
+      { id: 'a3-anchorage', name: 'The Anchorage', type: 'location', parentId: 'a2-harbour' },
+      { id: 'a4-jetty', name: 'The Jetty', type: 'location', parentId: 'a2-harbour', key: '1' },
+      { id: 'a5-wreck', name: 'The Wreck', type: 'location', parentId: 'a2-harbour', key: '2' },
+      { id: 'a6-beach', name: 'The Shingle Beach', type: 'area', parentId: 'a1-isle' },
+      { id: 'a7-landing', name: 'The Landing', type: 'location', parentId: 'a6-beach' },
     ];
     for (const data of places) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-isle', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
@@ -303,9 +303,9 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
   it('lists Locations under their Area, the packs with other places, then Other…', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
-    world.tables.packs.push({ id: 'pack-wilds', owner_user_id: gm, campaign_id: null, name: 'Fen Wilds', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-wilds', owner_user_id: gm, campaign_id: null, name: 'Fen Wilds', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-wilds', campaign_id: campaign, pack_id: 'pack-wilds', pack_name: 'Fen Wilds', option_choices: {}, overrides: {}, priority: 3 });
-    world.tables.library_entries.push({ id: 'entry-w-0412', pack_id: 'pack-wilds', kind: 'location', pack_entry_id: 'w-0412', name: 'Oath Isle', data: { id: 'w-0412', name: 'Oath Isle', type: 'area', parentId: null, hex: '0412', key: '0412' } });
+    world.tables.library_entries.push({ id: 'entry-w-0412', pack_id: 'pack-wilds', kind: 'location', pack_entry_id: 'w-0412', name: 'Oath Isle', data: { id: 'w-0412', name: 'Oath Isle', type: 'location', parentId: null, hex: '0412', key: '0412' } });
     const user = await openGm(gm);
     const sheet = await openDepart(user);
     await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));

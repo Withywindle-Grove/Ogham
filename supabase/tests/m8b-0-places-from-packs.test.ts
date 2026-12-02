@@ -112,8 +112,9 @@ describe('the link', () => {
     expect(again.id).toBe(first.id);
     expect(other.id).not.toBe(first.id);
     expect(other.name).toBe('Oath Isle');
-    expect(first.pack).toEqual({ packId, entryId: 'oath-hex', type: 'area', parentId: '', key: '0407' });
-    expect(other.pack).toMatchObject({ entryId: 'oath-site', type: 'site', parentId: 'oath-hex' });
+    // Stored in the new words since the place words (#357, E-D9): this version 2 pack's `area` is a Location, its `site` an Area.
+    expect(first.pack).toEqual({ packId, entryId: 'oath-hex', type: 'location', parentId: '', key: '0407' });
+    expect(other.pack).toMatchObject({ entryId: 'oath-site', type: 'area', parentId: 'oath-hex' });
     expect(first.terrainId).toBe('marsh');
     const rows = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('name', 'Oath Isle').eq('undone', false));
     expect(rows).toHaveLength(2);

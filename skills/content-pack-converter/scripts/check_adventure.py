@@ -1,10 +1,10 @@
-"""Check an adventure pack (format version 3) until M8b's importer exists.
+"""Check an adventure pack (format version 4) until M8b's importer exists.
 
 Usage:
   py check_adventure.py PACK.json [--id-plan id-plan.json] [--other-pack OTHER.pack.json ...] [--spot 5]
 
 It checks, with no extra installs:
-- the JSON schema in ../schema/adventure-pack-v3.schema.json (fields 07 doesn't
+- the JSON schema in ../schema/adventure-pack-v4.schema.json (fields 07 doesn't
   define are listed as off-spec, not as errors);
 - meta.code, and that every entry id starts with it plus a dash;
 - ids unique per kind, and every same-pack link (parentId, npcId, tableId...) resolves;
@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from copy_check import build_index, find_runs  # noqa: E402
 
-SCHEMA = os.path.join(HERE, "..", "schema", "adventure-pack-v3.schema.json")
+SCHEMA = os.path.join(HERE, "..", "schema", "adventure-pack-v4.schema.json")
 KINDS = ["locations", "routes", "npcs", "factions", "shops", "tracks", "images", "timeline", "premades",
          "items", "lightTypes", "classes", "xpTables", "rulesSets", "conditions", "statBlocks", "tables",
          "fieldTemplates", "calendars", "options", "races", "spells", "spellLists", "treasureTypes",
@@ -139,8 +139,8 @@ def check(pack, others=(), plan=None):
 
     meta = pack.get("meta", {}) if isinstance(pack.get("meta"), dict) else {}
     code = meta.get("code")
-    if pack.get("formatVersion") != 3:
-        warnings.append("formatVersion should be 3 for an adventure pack")
+    if pack.get("formatVersion") != 4:
+        warnings.append("formatVersion should be 4 for an adventure pack: its places are written in version 4's words (07, Versions)")
     if meta.get("kind") != "adventure":
         warnings.append('meta.kind should be "adventure"')
     if not code:
