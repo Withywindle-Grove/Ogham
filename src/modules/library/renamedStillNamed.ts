@@ -28,35 +28,61 @@ export interface StillNamed {
 
 const fileKey = new Map<string, string>(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
 
-/** Whether a value holds a string the test accepts, anywhere inside it. */
-function holds(value: unknown, names: (text: string) => boolean): boolean {
-  if (typeof value === 'string') return names(value.trim());
-  if (Array.isArray(value)) return value.some((v) => holds(v, names));
-  if (typeof value === 'object' && value !== null) return Object.values(value).some((v) => holds(v, names));
-  return false;
+/** Every string inside a value, trimmed, into `out`. */
+function strings(value: unknown, out: Set<string>): Set<string> {
+  if (typeof value === 'string') out.add(value.trim());
+  else if (Array.isArray(value)) for (const v of value) strings(v, out);
+  else if (typeof value === 'object' && value !== null) for (const v of Object.values(value)) strings(v, out);
+  return out;
+}
+
+/** The ids an entry's data names: each string in it, and the id of each `<pack id>:<id>`. Its own `id` and `replaces` aren't names. */
+function namedBy(entry: PackEntry): Set<string> {
+  const found = new Set<string>();
+  for (const [field, value] of Object.entries(entry.data)) if (field !== 'id' && field !== 'replaces') strings(value, found);
+  for (const text of [...found]) {
+    const ref = /^[a-z0-9-]+:([a-z0-9-]+)$/.exec(text);
+    if (ref) found.add(ref[1]!);
+  }
+  return found;
+}
+
+/**
+ * The renames of the packs at `renamers` that the packs at `namers` (never the renamer itself) still name, in the
+ * packs' order. Each entry is walked once, however many renames there are (a rebuild may rename hundreds of ids).
+ */
+function notes(packs: readonly NamingPack[], renamers: readonly number[], namers: readonly number[]): StillNamed[] {
+  const has = packs.map((pack) => new Set(pack.entries.map((e) => `${e.kind}/${e.packEntryId}`)));
+  const names = new Map<number, Set<string>[]>();
+  const namesOf = (j: number) => names.get(j) ?? names.set(j, packs[j]!.entries.map(namedBy)).get(j)!;
+  const found: StillNamed[] = [];
+  for (const i of renamers) {
+    // Old id → its new id, left out while another pack still has an entry of that kind with the old id.
+    const renamed = new Map<string, string>();
+    for (const [key, entry] of replacedBy(packs[i]!.entries)) {
+      if (has.some((ids, j) => j !== i && ids.has(key))) continue;
+      renamed.set(key.slice(key.indexOf('/') + 1), entry.packEntryId);
+    }
+    if (renamed.size === 0) continue;
+    for (const j of namers.filter((j) => j !== i)) {
+      const at = new Map<string, string[]>();
+      namesOf(j).forEach((ids, k) => {
+        const entry = packs[j]!.entries[k]!;
+        for (const oldId of ids) if (renamed.has(oldId)) at.set(oldId, [...(at.get(oldId) ?? []), `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.name}"`]);
+      });
+      for (const [oldId, newId] of renamed) {
+        const where = at.get(oldId);
+        if (where) found.push({ renamedIn: packs[i]!.name, oldId, newId, namedIn: packs[j]!.name, at: where });
+      }
+    }
+  }
+  return found;
 }
 
 /** Each rename in one pack that another of the packs still names, in the packs' order. */
 export function renamedStillNamed(packs: readonly NamingPack[]): StillNamed[] {
-  const found: StillNamed[] = [];
-  packs.forEach((pack, i) => {
-    const others = packs.filter((_, j) => j !== i);
-    for (const [key, entry] of replacedBy(pack.entries)) {
-      const kind = key.slice(0, key.indexOf('/'));
-      const oldId = key.slice(key.indexOf('/') + 1);
-      if (others.some((other) => other.entries.some((e) => e.kind === kind && e.packEntryId === oldId))) continue;
-      // An old id is lowercase letters, digits and dashes (replaces.ts), so it needs no escaping here.
-      const reference = new RegExp(`^[a-z0-9-]+:${oldId}$`);
-      const names = (text: string) => text === oldId || reference.test(text);
-      for (const other of others) {
-        const at = other.entries
-          .filter((e) => Object.entries(e.data).some(([field, value]) => field !== 'id' && field !== 'replaces' && holds(value, names)))
-          .map((e) => `${fileKey.get(e.kind) ?? e.kind}: "${e.name}"`);
-        if (at.length > 0) found.push({ renamedIn: pack.name, oldId, newId: entry.packEntryId, namedIn: other.name, at });
-      }
-    }
-  });
-  return found;
+  const all = packs.map((_, i) => i);
+  return notes(packs, all, all);
 }
 
 /** One note in words: `Mire zine renames "bog-lurker" to "fen-lurker"; Fen setting still names "bog-lurker" in tables: "Wandering marsh".` */
@@ -68,7 +94,7 @@ export function stillNamedLine(note: StillNamed): string {
 
 /** The import preview's notes for one pack (first) against the packs it would sit with: its renames, and theirs it still names. */
 export function stillNamedLines(pack: NamingPack, others: readonly NamingPack[]): string[] {
-  return renamedStillNamed([pack, ...others])
-    .filter((note) => note.renamedIn === pack.name || note.namedIn === pack.name)
-    .map(stillNamedLine);
+  const packs = [pack, ...others];
+  const rest = others.map((_, i) => i + 1);
+  return [...notes(packs, [0], rest), ...notes(packs, rest, [0])].map(stillNamedLine);
 }
