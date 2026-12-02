@@ -8,8 +8,9 @@
 // that shows a stat block's field ("7, 10 in its lair, 12 at night"), so the object never reaches a screen as
 // "[object Object]". A plain value gives itself in both.
 //
-// A rules set's `pursuit.parts: [{ heading, text }]` holds the book's several pursuit procedures, read in order beside
-// the built `note`, `evade` and `drop`. No screen shows the parts yet (⚑ A-2, ruled A: their screens come with a later page).
+// A rules set's `pursuit.parts: [{ heading, text }]` holds the book's several pursuit procedures, kept as written beside
+// the built `note`, `evade` and `drop`. No screen shows the parts yet (⚑ A-2, ruled A: their screens, and the reader
+// they call, come with a later page; review finding 8 took out a reader only tests called).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -25,8 +26,8 @@ const plain = (value: unknown): string | null => {
   return null;
 };
 
-/** The first whole number written at the start of words ("8", "60 ft", "7 (12 in lair)"); never a die's count ("2d8"). */
-const LEADING_NUMBER = /^\s*([+-]?\d+)(?![\d./d])/;
+/** The first whole number written at the start of words ("8", "60 ft", "7 (12 in lair)"); never a die's count ("2d8", "2D8"). */
+const LEADING_NUMBER = /^\s*([+-]?\d+)(?![\d./d])/i;
 
 /**
  * The number a reader that wants one takes from a stat block field: a number gives itself; words give the whole number
@@ -50,34 +51,33 @@ export function firstFigure(field: unknown): number | null {
  */
 export function situationalWords(field: unknown): string | null {
   if (!isSituational(field)) return plain(field);
-  const situations = field.when.flatMap((row) => {
+  const words = [plain(field.value), ...situationsOf(field.when)].filter((part): part is string => part !== null).join(', ');
+  return words || null;
+}
+
+/** The conditions of a figure, each "<value> <when>", in the pack's order; a row with neither is passed over. */
+const situationsOf = (when: unknown[]): string[] =>
+  when.flatMap((row) => {
     if (!isRecord(row)) return [];
     const said = [plain(row.value), plain(row.when)].filter((part): part is string => part !== null).join(' ');
     return said ? [said] : [];
   });
-  const words = [plain(field.value), ...situations].filter((part): part is string => part !== null).join(', ');
-  return words || null;
-}
-
-/** One part of a rules set's pursuit: its heading and its words. */
-export interface PursuitPart {
-  heading: string;
-  text: string;
-}
 
 /**
- * A rules set's `pursuit.parts`, in the pack's order. A part with no words is left out (the checker names it); a part
- * with no heading keeps its words under an empty heading. A pursuit without parts gives none, and its `note`, `evade`
- * and `drop` read as built.
+ * Any stat block field in words, for the editor's Stat line, so no shape reaches it as "[object Object]" (review of spec
+ * setting-format, finding 3). A figure as 07 writes it, a number or words read as `situationalWords`; a figure written
+ * another way reads as its value and its conditions (`{ when: [...] }` with no value, or `{ value: 7, when: "in its
+ * lair" }`: "7 in its lair"); a list reads as its items; any other object as written, in JSON.
  */
-export function pursuitParts(pursuit: unknown): PursuitPart[] {
-  if (!isRecord(pursuit) || !Array.isArray(pursuit.parts)) return [];
-  return pursuit.parts.flatMap((part) => {
-    if (!isRecord(part)) return [];
-    const text = typeof part.text === 'string' ? part.text.trim() : '';
-    if (!text) return [];
-    return [{ heading: typeof part.heading === 'string' ? part.heading.trim() : '', text }];
-  });
+export function fieldWords(field: unknown): string {
+  const said = situationalWords(field);
+  if (said !== null) return said;
+  if (Array.isArray(field)) return field.map(fieldWords).filter((word) => word !== '').join(', ');
+  if (!isRecord(field)) return '';
+  const listed = Array.isArray(field.when);
+  const when = Array.isArray(field.when) ? situationsOf(field.when).join(', ') : plain(field.when);
+  const words = [plain(field.value), when].filter((part): part is string => !!part).join(listed ? ', ' : ' ');
+  return words || JSON.stringify(field);
 }
 
 /**

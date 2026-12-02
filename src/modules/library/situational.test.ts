@@ -1,7 +1,8 @@
-// A figure that depends on the situation, and pursuit in parts (spec setting-format, A-D5, A-D6; ⚑ A-5 ruled 2026-12-01).
+// A figure that depends on the situation (spec setting-format, A-D6; ⚑ A-5 ruled 2026-12-01). Pursuit in parts is kept
+// as written (situationalShown.test.tsx); its reader comes with its screen (⚑ A-2, ruled A).
 // Every name is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { firstFigure, isSituational, pursuitParts, situationalWords } from './situational.ts';
+import { firstFigure, isSituational, situationalWords } from './situational.ts';
 
 /** A Bog lurker's morale: 7, 10 in its lair and 12 at night (A-5's shape). */
 const MORALE = { value: 7, when: [{ value: 10, when: 'in its lair' }, { value: 12, when: 'at night' }] };
@@ -39,6 +40,13 @@ describe('a stat block figure that depends on the situation', () => {
     expect(firstFigure('')).toBeNull();
   });
 
+  // Purpose: a die written in capitals ("2D8") is a die as "2d8" is, so its count is never taken for a figure (review of
+  // spec setting-format, finding 2).
+  it('a die in capitals is never a figure', () => {
+    expect(firstFigure('2D8')).toBeNull();
+    expect(firstFigure('3D6 ft')).toBeNull();
+  });
+
   // Purpose: a first value written as words is read the same way ("60 ft, 120 ft flying").
   it('a situational field whose values are words', () => {
     const speed = { value: '60 ft', when: [{ value: '120 ft', when: 'flying' }] };
@@ -69,29 +77,5 @@ describe('a stat block figure that depends on the situation', () => {
     expect(firstFigure({ D: 10 })).toBeNull();
     expect(isSituational({ value: 7 })).toBe(false);
     expect(isSituational(MORALE)).toBe(true);
-  });
-});
-
-describe('pursuit in parts', () => {
-  // Purpose: a rules set's pursuit parts are read in the pack's order, each a heading and its words.
-  it('reads the parts in order', () => {
-    const pursuit = {
-      note: 'The fleeing side rolls first.',
-      parts: [
-        { heading: 'In the reeds', text: 'Pursuers lose the trail on a 1 in 6.' },
-        { heading: 'On open water', text: 'The faster boat closes each round.' },
-      ],
-    };
-    expect(pursuitParts(pursuit)).toEqual([
-      { heading: 'In the reeds', text: 'Pursuers lose the trail on a 1 in 6.' },
-      { heading: 'On open water', text: 'The faster boat closes each round.' },
-    ]);
-  });
-
-  // Purpose: a rules set with only note, evade and drop has no parts, and a part with no words is left out.
-  it('no parts, and a part with no words, give nothing', () => {
-    expect(pursuitParts({ note: 'Run.', evade: 'Evade.', drop: 'Drop food.' })).toEqual([]);
-    expect(pursuitParts(undefined)).toEqual([]);
-    expect(pursuitParts({ parts: [{ heading: 'Empty' }, 'loose words', { text: 'Words without a heading.' }] })).toEqual([{ heading: '', text: 'Words without a heading.' }]);
   });
 });

@@ -50,8 +50,8 @@ describe('the row for a level (one function)', () => {
   // written; none when every row is higher; a row with no whole level is passed over.
   it('picks the highest row at or below the level', () => {
     const rows = [{ level: 8, v: 'c' }, { level: 1, v: 'a' }, { level: 4, v: 'b' }, { level: 'x', v: 'odd' }, { level: 2.5, v: 'half' }];
-    expect(rowAtLevel<{ v: string }>(rows, 5)?.v).toBe('b');
-    expect(rowAtLevel<{ v: string }>(rows, 1)?.v).toBe('a');
+    expect(rowAtLevel(rows, 5)?.v).toBe('b');
+    expect(rowAtLevel(rows, 1)?.v).toBe('a');
     expect(rowAtLevel(rows, 0)).toBeNull();
     expect(rowAtLevel('not a list', 3)).toBeNull();
   });

@@ -50,3 +50,33 @@ describe('pack:check on an entry renamed with replaces', () => {
     expect(run.status).toBe(1);
   });
 });
+
+const checkGroups = (groups) => {
+  const dir = mkdtempSync(join(tmpdir(), 'replaces-groups-'));
+  try {
+    const file = join(dir, 'fen.pack.json');
+    writeFileSync(file, JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fen rules', kind: 'setting', id: 'fen-rules' }, groups, races: [{ id: 'ash-born', name: 'Ash-born' }] }));
+    return spawnSync(process.execPath, [join(import.meta.dirname, 'check-pack.mjs'), file], { encoding: 'utf8' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+describe("pack:check on a group's replaces (07: a group may carry it the same way; review finding 4)", () => {
+  // Purpose: a group's own id, an id still in the pack, an id two groups claim and a replaces that isn't a list are
+  // errors, as on an entry; a clean rename is none.
+  it('refuses what it refuses on an entry', () => {
+    expect(checkGroups([{ id: 'reed-guilds', name: 'Reed guilds', replaces: ['reed-clans'] }]).status).toBe(0);
+    const run = checkGroups([
+      { id: 'reed-guilds', name: 'Reed guilds', replaces: ['reed-guilds', 'mire-folk'] },
+      { id: 'mire-folk', name: 'Mire folk', replaces: ['old-ways'] },
+      { id: 'fen-ways', name: 'Fen ways', replaces: ['old-ways'] },
+      { id: 'stilt-houses', name: 'Stilt houses', replaces: 'stilt-homes' },
+    ]);
+    expect(run.stdout).toContain('groups: "reed-guilds": replaces names its own id');
+    expect(run.stdout).toContain('groups: "reed-guilds": replaces names "mire-folk", which is still in this pack');
+    expect(run.stdout).toContain('groups: "old-ways" is claimed by both "mire-folk" and "fen-ways" in replaces');
+    expect(run.stdout).toContain('groups: "stilt-houses": replaces should be a list of old ids');
+    expect(run.status).toBe(1);
+  });
+});

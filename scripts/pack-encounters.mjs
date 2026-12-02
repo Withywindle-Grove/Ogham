@@ -77,8 +77,15 @@ function situationalFieldNotes(file) {
   const check = (where, fields) => {
     if (!isObject(fields)) return;
     for (const [name, field] of Object.entries(fields)) {
-      if (isSituational(field) && firstFigure(field) === null)
-        notes.push(`${where}: the field "${name}" has no number in its first value; write the everyday figure first, like { "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }.`);
+      const like = 'like { "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }';
+      if (isSituational(field)) {
+        if (firstFigure(field) === null) notes.push(`${where}: the field "${name}" has no number in its first value; write the everyday figure first, ${like}.`);
+        continue;
+      }
+      // A figure written another way (review finding 3): conditions with no everyday value, or a condition as words.
+      if (!isObject(field) || !('when' in field)) continue;
+      if (!('value' in field)) notes.push(`${where}: the field "${name}" has conditions but no everyday value; write the everyday figure first, ${like}.`);
+      else notes.push(`${where}: the field "${name}" has its "when" as words; write each condition as a list, ${like}.`);
     }
   };
   for (const block of entriesOf(file, 'statBlocks')) {

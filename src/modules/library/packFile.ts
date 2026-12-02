@@ -167,8 +167,11 @@ export interface PackMeta {
   name: string;
   version: string;
   kind: PackKind;
-  /** The version the content actually follows (2 if it uses any version-2 part; 3 when the file says 3, I5). */
-  formatVersion: 1 | 2 | 3;
+  /**
+   * The version the content actually follows (2 if it uses any version-2 part; 3 or 4 when the file says so, I5 and
+   * E-D1). Version 4 keeps everything in 3 and writes a place's `type` in the screen's words (lb-18, `placeTypeOf`).
+   */
+  formatVersion: 1 | 2 | 3 | 4;
   source: string;
   notes: string;
   /** What else the file says about itself (author, licence…): kept and shown with the pack, not used. */
@@ -462,10 +465,10 @@ export function readPackJson(fileText: string): ReadResult {
   warnings.push(...groupNotes(groups?.groups, named));
 
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
-  // Versions 1, 2 and 3 are known (I5, #311): version 3 keeps everything in 1 and 2, and its adventure parts are read
-  // by the readers already built for them.
-  const declared = file.formatVersion === 3 ? 3 : file.formatVersion === 2 ? 2 : 1;
-  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2 && file.formatVersion !== 3) {
+  // Versions 1 to 4 are known (I5, #311; E-D1): version 3 keeps everything in 1 and 2, and its adventure parts are read
+  // by the readers already built for them; version 4 keeps everything in 3, its place types in the new words (lb-18).
+  const declared = file.formatVersion === 4 ? 4 : file.formatVersion === 3 ? 3 : file.formatVersion === 2 ? 2 : 1;
+  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2 && file.formatVersion !== 3 && file.formatVersion !== 4) {
     warnings.push(
       `The file says format version ${JSON.stringify(file.formatVersion)}, which ${BRAND.appName} doesn't know; it was read as version ${usedVersion2.length > 0 ? 2 : 1}. Check the entries before saving.`,
     );
@@ -486,7 +489,7 @@ export function readPackJson(fileText: string): ReadResult {
         name,
         version: text(meta.version),
         kind,
-        formatVersion: declared === 3 ? 3 : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
+        formatVersion: declared === 4 || declared === 3 ? declared : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
         source: text(meta.source),
         notes: text(meta.notes),
         extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key) && !STORED_LISTS.includes(key))),

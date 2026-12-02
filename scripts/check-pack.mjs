@@ -39,7 +39,7 @@ import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
-import { replacesErrors } from '../src/modules/library/replaces.ts';
+import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
@@ -226,9 +226,9 @@ async function checkOne(path) {
   // An ability's `roll` that isn't a skill's shape (plf-6): the app passes it over, so its row would show no chance.
   // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
-  // two entries claim.
+  // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...tableRowErrors(meta.name, file)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);

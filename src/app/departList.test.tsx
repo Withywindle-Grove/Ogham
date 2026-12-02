@@ -44,30 +44,30 @@ const marsh = place('pack-reed', 'The Reed Marches');
 /** An adventure of two Areas: the Harbour's seven Locations out of order in the pack, the Beach's one. */
 const ISLE: PackPlace[] = [
   isle('island', 'Saltwick Island', 'region', null),
-  isle('harbour', 'The Drowned Harbour', 'site', 'island'),
-  isle('gate', 'The Sea Gate', 'area', 'harbour', { key: '10' }),
-  isle('jetty', 'The Jetty', 'area', 'harbour', { key: '1' }),
-  isle('mooring', 'The Old Mooring', 'area', 'harbour'),
-  isle('mole', 'The Outer Mole', 'area', 'harbour', { key: '11' }),
-  isle('anchorage', 'The Anchorage', 'area', 'harbour', { key: '0' }),
-  isle('wreck', 'The Wreck', 'area', 'harbour', { key: '2' }),
-  isle('breakwater', 'The Breakwater', 'area', 'harbour', { key: '3' }),
-  isle('beach', 'The Shingle Beach', 'site', 'island'),
-  isle('wrack', 'The Wrack Line', 'area', 'beach', { key: '1' }),
+  isle('harbour', 'The Drowned Harbour', 'area', 'island'),
+  isle('gate', 'The Sea Gate', 'location', 'harbour', { key: '10' }),
+  isle('jetty', 'The Jetty', 'location', 'harbour', { key: '1' }),
+  isle('mooring', 'The Old Mooring', 'location', 'harbour'),
+  isle('mole', 'The Outer Mole', 'location', 'harbour', { key: '11' }),
+  isle('anchorage', 'The Anchorage', 'location', 'harbour', { key: '0' }),
+  isle('wreck', 'The Wreck', 'location', 'harbour', { key: '2' }),
+  isle('breakwater', 'The Breakwater', 'location', 'harbour', { key: '3' }),
+  isle('beach', 'The Shingle Beach', 'area', 'island'),
+  isle('wrack', 'The Wrack Line', 'location', 'beach', { key: '1' }),
 ];
 
 /** A region pack with no Location: three Areas of buildings and hexes, one of 205 hexes. */
 const hexKey = (n: number) => `T${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
 const MARCHES: PackPlace[] = [
   marsh('marches', 'The Reed Marches', 'region', null),
-  marsh('moss', 'Moss Landing', 'site', 'marches'),
+  marsh('moss', 'Moss Landing', 'area', 'marches'),
   marsh('post', 'The Reeve’s Post', 'building', 'moss', { key: '2' }),
   marsh('ford', 'The Ford', 'building', 'moss'),
   marsh('djetty', 'The Drowned Jetty', 'building', 'moss', { key: '1' }),
-  marsh('road', 'The Bog Road', 'site', 'marches'),
-  ...[0, 1, 2, 3].map((n) => marsh(`road-${n}`, `Road hex ${n}`, 'area', 'road', { key: `R${n}`, hex: `R${n}` })),
-  marsh('thorn', 'Thornwater', 'site', 'marches'),
-  ...Array.from({ length: 205 }, (_, n) => marsh(`thorn-${n}`, `Thorn hex ${n}`, 'area', 'thorn', { key: hexKey(n), hex: hexKey(n) })),
+  marsh('road', 'The Bog Road', 'area', 'marches'),
+  ...[0, 1, 2, 3].map((n) => marsh(`road-${n}`, `Road hex ${n}`, 'location', 'road', { key: `R${n}`, hex: `R${n}` })),
+  marsh('thorn', 'Thornwater', 'area', 'marches'),
+  ...Array.from({ length: 205 }, (_, n) => marsh(`thorn-${n}`, `Thorn hex ${n}`, 'location', 'thorn', { key: hexKey(n), hex: hexKey(n) })),
 ];
 
 /** A campaign place the party stood at, made from a pack's place. */

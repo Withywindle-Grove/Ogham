@@ -198,12 +198,20 @@ describe('a part that starts on', () => {
   // Purpose: a setting's toolkit part marked startsOn is given as starting allowed, so a GM who attaches the setting has
   // its toolkit without switching it on (lb-3, lb-12); a rules part never is, as the gate never holds it.
   it('gives a setting\'s startsOn toolkit part in startingParts, never a rules part', () => {
-    expect(startingParts(readOk(fenSetting(fenParts)).parts ?? [])).toEqual(['fen-lore']);
+    expect(startingParts(readOk(fenSetting(fenParts)).parts ?? [], 'setting')).toEqual(['fen-lore']);
   });
 
   // Purpose: a supplement's toolkit part with no startsOn starts off (sp-3), so it is not given.
   it('does not give a supplement\'s toolkit part without startsOn', () => {
-    expect(startingParts(readOk(zine()).parts ?? [])).toEqual([]);
+    expect(startingParts(readOk(zine()).parts ?? [], 'supplement')).toEqual([]);
+  });
+
+  // Purpose: a toolkit part marked startsOn in a pack that is not a setting still starts off (sp-3), whatever reader
+  // asks, not only behind the checker's note (review finding 5).
+  it("does not give a startsOn toolkit part of a pack that isn't a setting", () => {
+    const parts = readOk(fenSetting(fenParts)).parts ?? [];
+    expect(startingParts(parts, 'supplement')).toEqual([]);
+    expect(startingParts(parts, 'setting')).toEqual(['fen-lore']);
   });
 });
 
@@ -212,7 +220,7 @@ describe('the notes on startsOn', () => {
   it('notes a startsOn that is not true or false and reads it as false', () => {
     const pack = readOk(fenSetting([{ id: 'fen-rules', name: 'Fen rules', kind: 'rules' }, { id: 'fen-lore', name: 'Fen lore', kind: 'toolkit', startsOn: 'yes' }]));
     expect(pack.parts?.[1]).toEqual({ id: 'fen-lore', name: 'Fen lore', kind: 'toolkit' });
-    expect(startingParts(pack.parts ?? [])).toEqual([]);
+    expect(startingParts(pack.parts ?? [], 'setting')).toEqual([]);
     expect(pack.warnings).toContain('parts: "Fen lore" has startsOn "yes"; it is true or false. It is read as false.');
   });
 

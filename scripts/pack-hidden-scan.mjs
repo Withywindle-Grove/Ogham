@@ -3,7 +3,8 @@
 // - the neutral id (A-D13): an item that starts unidentified or cursed whose id isn't its category's `<category>-<nn>`
 //   is a warning, naming the pattern;
 // - the scan (A-D14, the 22 Nov id warning widened): for each such item, every field a player's device may get before a
-//   reveal (its id, `appearsAs`, `noticed`, `looks`, each `fields` label and value it doesn't keep from players) and each
+//   reveal (its id, `appearsAs`, `noticed`, `looks`, `blurb` or `summary`, `tags`, `weaponTags`, `charges.note`,
+//   `availability.note`, each `fields` label and value it doesn't keep from players; #409) and each
 //   held line's `magicItem.noticed` naming it (found with the one walk, packReferences), and for each other magic item's
 //   truth (a place's or a table row's treasure, a held line naming no hidden item) its `noticed`, are read for (a) a word
 //   of three letters or more shared with its truth and (b) the leak words; a word its face shows anyway is passed over.
@@ -57,14 +58,21 @@ function itemTruth(item) {
 }
 
 /**
- * What a player's device may get of an item before a reveal, `[{ field, text }]`: its id, appearsAs, noticed and looks,
- * and each custom field (label and value) it doesn't keep from players. A field labelled for a fact (Bonus, Curse…) is
+ * What a player's device may get of an item before a reveal, `[{ field, text }]`: its id, appearsAs, noticed, looks,
+ * blurb or summary, tags, weaponTags, the notes on its charges and availability (#409), and each custom field (label and value) it doesn't keep from players. A field labelled for a fact (Bonus, Curse…) is
  * off the face until its fact is told (07 item categories, K22a), so it is passed over too.
  */
 function shownFields(item) {
   const gmOnly = new Set(Array.isArray(item.gmOnly) ? item.gmOnly.filter(isText) : []);
   const out = [{ field: 'id', text: item.id }];
-  for (const key of ['appearsAs', 'noticed', 'looks']) if (!gmOnly.has(key) && isText(item[key])) out.push({ field: key, text: item[key] });
+  for (const key of ['appearsAs', 'noticed', 'looks', 'blurb', 'summary']) if (!gmOnly.has(key) && isText(item[key])) out.push({ field: key, text: item[key] });
+  // The face's other words (#409): its tags, and the notes on its charges and availability. `replaces` is not here: the
+  // database keeps it off a player's copy while the item is hidden (lb-28).
+  for (const key of ['tags', 'weaponTags']) {
+    const words = !gmOnly.has(key) && Array.isArray(item[key]) ? item[key].filter(isText) : [];
+    if (words.length > 0) out.push({ field: key, text: words.join(' ') });
+  }
+  for (const key of ['charges', 'availability']) if (!gmOnly.has(key) && isObject(item[key]) && isText(item[key].note)) out.push({ field: `${key}.note`, text: item[key].note });
   if (isObject(item.fields) && !gmOnly.has('fields')) {
     const kept = new Set([...hiddenLabels(item), ...factFields(item).map((f) => f.label)]);
     for (const [name, value] of Object.entries(item.fields)) {
@@ -104,7 +112,7 @@ export function hiddenScanFindings(file) {
   const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
   const faceOf = (item, withAppearsAs = true) =>
     hintWords([item.category, withAppearsAs ? item.appearsAs : '', ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])].filter(isText).join(' '));
-  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && isText(item.name) && startsHidden(item, unidentified)).map((item) => [item.id.trim(), item]));
+  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && startsHidden(item, unidentified)).map((item) => [item.id.trim(), item]));
   const named = new Map(entriesOf(file, 'items').filter((item) => isText(item.id)).map((item) => [item.id.trim(), item]));
 
   // A held line's magic item goes with its item's scan when the item is a hidden one of this pack (the one walk finds it).
@@ -128,7 +136,10 @@ export function hiddenScanFindings(file) {
     if (category && !new RegExp(`^${category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(id)) {
       found.push({ level: 'warning', text: `items: "${id}": an item that starts unidentified or cursed takes its category's neutral id, "${category}-<nn>" ("${category}-07"), so the id players' devices get hints at nothing (lb-10).` });
     }
-    const fields = shownFields(item).map(({ field, text }) => ({
+    // An item with no name keeps its scan, its truth read from its id (review finding 6); its id is then its truth, so
+    // only the neutral-id warning above reads it.
+    const unnamed = !isText(item.name);
+    const fields = shownFields(item).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
       text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).
@@ -137,6 +148,7 @@ export function hiddenScanFindings(file) {
     }));
     for (const { at, magic } of heldBy.get(id) ?? []) fields.push({ at, field: "magicItem's noticed", text: magic.noticed, advice: SENSES });
     const truth = itemTruth(item);
+    if (unnamed) for (const word of hintWords(id)) truth.add(word);
     for (const { magic } of heldBy.get(id) ?? []) for (const word of magicTruth(magic)) truth.add(word);
     found.push(...scanHidden({ lead, truth, face: faceOf(item), fields }));
   }

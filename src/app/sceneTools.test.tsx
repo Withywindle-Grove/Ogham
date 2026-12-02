@@ -106,7 +106,7 @@ function table({ quick = false, exit = true }: { quick?: boolean; exit?: boolean
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.addMember(campaign, sam, 'player', world.addCharacter(campaign, 'Wren', { ownerId: sam }));
-  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   const camp = { procedure: [{ id: 'setup', name: 'Pitch camp', icon: 'camp', kind: 'note', note: 'Find dry ground.' }], ...(quick ? { quick: { option: 'quick-camp' } } : {}) };
   world.tables.library_entries.push({
     id: 'entry-fen-rules',
@@ -153,17 +153,17 @@ function encounterWaits(gm: string, campaign: string) {
  * `noCamp: true` ("no camp here", p2p-31).
  */
 function partyAt(gm: string, campaign: string, entryId: 'the-jetty' | 'the-wreck') {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-18T00:00:00Z', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-18T00:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 2 });
   const places: Record<string, Record<string, unknown>> = {
-    'drowned-harbour': { name: 'The Drowned Harbour', type: 'site' },
-    'the-jetty': { name: 'The Jetty', type: 'area', parentId: 'drowned-harbour', key: '1' },
-    'the-wreck': { name: 'The Wreck', type: 'area', parentId: 'drowned-harbour', key: '2', noCamp: true },
+    'drowned-harbour': { name: 'The Drowned Harbour', type: 'area' },
+    'the-jetty': { name: 'The Jetty', type: 'location', parentId: 'drowned-harbour', key: '1' },
+    'the-wreck': { name: 'The Wreck', type: 'location', parentId: 'drowned-harbour', key: '2', noCamp: true },
   };
   for (const [id, data] of Object.entries(places)) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: id, name: String(data.name), data: { id, ...data } });
   const expedition = String(world.tables.expeditions.find((x) => x.campaign_id === campaign)!.id);
   world.tables.places.push({
-    id: 'place-here', campaign_id: campaign, name: String(places[entryId]!.name), description: '', version: 1, undone: false, created_by: gm, pack_id: 'pack-reed', pack_entry_id: entryId, pack_type: 'area', pack_parent_id: 'drowned-harbour', pack_key: null,
+    id: 'place-here', campaign_id: campaign, name: String(places[entryId]!.name), description: '', version: 1, undone: false, created_by: gm, pack_id: 'pack-reed', pack_entry_id: entryId, pack_type: 'location', pack_parent_id: 'drowned-harbour', pack_key: null,
     players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, created_at: '2026-11-18T00:00:00Z', updated_at: '2026-11-18T00:00:00Z',
   });
   world.tables.group_places.push({ id: 'visit-here', campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: 'place-here', shown: true, created_at: '2026-11-18T00:00:00Z', undone: false, moved_on: false });

@@ -4,12 +4,14 @@
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function rowAtLevel<T>(rows: unknown, level: number): (T & { level: number }) | null {
+export function rowAtLevel(rows: unknown, level: number): (Record<string, unknown> & { level: number }) | null {
   if (!Array.isArray(rows)) return null;
-  let best: (T & { level: number }) | null = null;
+  let best: (Record<string, unknown> & { level: number }) | null = null;
   for (const row of rows) {
-    if (!isRecord(row) || !Number.isInteger(row.level) || (row.level as number) > level) continue;
-    if (!best || (row.level as number) > best.level) best = row as T & { level: number };
+    if (!isRecord(row)) continue;
+    const at = row.level;
+    if (typeof at !== 'number' || !Number.isInteger(at) || at > level) continue;
+    if (!best || at > best.level) best = { ...row, level: at };
   }
   return best;
 }
