@@ -8,6 +8,7 @@ import { detachPack, type CampaignEntry, type CampaignPack } from '../modules/li
 import { EDITABLE } from '../modules/library/editor.ts';
 import { copyHomebrewToLibrary, type LibraryPack } from '../modules/library/library.ts';
 import { readOptions } from '../modules/library/options.ts';
+import { madeChoice } from '../modules/library/renamedChoices.ts';
 import { packFile } from '../modules/library/exportPack.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
@@ -108,7 +109,7 @@ export function SettingRulesPack({
 
   const packEntries = entries.filter((e) => e.packId === link.packId);
   const options = readOptions(packEntries);
-  const changed = options.filter((o) => (link.optionChoices[o.id] ?? o.defaultChoice) !== o.defaultChoice).length;
+  const changed = options.filter((o) => (madeChoice(link.optionChoices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of packEntries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   const { offer } = layouts;
@@ -147,7 +148,8 @@ export function SettingRulesPack({
           <CloseButton className="setting-rules__options-close" onClose={() => setShowOptions(false)} />
           <ul className="setting-rules__option-list">
             {options.map((o) => {
-              const chosen = link.optionChoices[o.id] ?? o.defaultChoice;
+              // Read through a rename (renamedChoices.ts, ticket #315): an old id's choice counts, the new id first.
+              const chosen = madeChoice(link.optionChoices, o) ?? o.defaultChoice;
               return (
                 <li key={o.id}>
                   <span className="label">{o.name}</span> {o.choices.find((c) => c.id === chosen)?.name ?? chosen}

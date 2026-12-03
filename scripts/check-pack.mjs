@@ -44,6 +44,7 @@ import { renamedStillNamed, stillNamedLine } from '../src/modules/library/rename
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
 import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
+import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -218,7 +219,12 @@ async function checkOne(path) {
     if (missing.length > 0) console.log(`Missing pictures (${missing.length}; the pack still imports, and each can be added by hand):\n${missing.map((m) => `  - ${m}`).join('\n')}`);
   }
 
-  if (warnings.length > 0) console.log(`\nGood to know (${warnings.length}):\n${warnings.map((w) => `  - ${w}`).join('\n')}`);
+  // The reader's notes grouped (I4, #320): the real ones first, then one line with the count, then the expected ones.
+  if (warnings.length > 0) {
+    const { real, expected } = groupImportNotes(warnings);
+    const lines = [...real.map((w) => `  - ${w}`), ...(expected.length > 0 ? [`  ${expectedNotesHead(expected.length)}:`, ...expected.map((w) => `    - ${w}`)] : [])];
+    console.log(`\nGood to know (${warnings.length}):\n${lines.join('\n')}`);
+  }
   // Shapes the app can't read: a procedure on a place or the rules set (pf-14) and rule text (pf-18). Errors, so the
   // exit code is 1.
   // A patch path that can never be followed (pf-19: a forbidden or empty step) is an error too.
