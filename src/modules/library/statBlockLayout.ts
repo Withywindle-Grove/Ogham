@@ -4,6 +4,7 @@
 // points. The app invents no grouping: a pack that declares none gets one compact group in its own order. Labels are the
 // pack's own words, never renamed. Pure: the reader, and the block in the parts the stat block part draws.
 import { BOOKKEEPING_KEYS, STAT_BLOCK_BEHAVIOUR_KEYS, describeEntry, type Line } from './describe.ts';
+import { situationalWords } from './situational.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -89,7 +90,8 @@ function figuresOf(data: Record<string, unknown>): (Figure & { key: string })[] 
       if (shown) out.push({ key: HP, label: HP_WORDS, value: shown });
     } else if (key === 'fields' && isRecord(value)) {
       for (const [label, field] of Object.entries(value)) {
-        const shown = text(field);
+        // A figure that depends on the situation reads "7, 10 in its lair" (A-D6); any other value as before.
+        const shown = situationalWords(field) ?? text(field);
         if (shown) out.push({ key: label, label, value: shown });
       }
     }

@@ -12,7 +12,7 @@
 #   CI extras) skip database.
 # - A newer push to the same pull request cancels the older run; on main, a newer merge drops the older main runs
 #   (2026-11-19), and only the newest commit goes live.
-# - The picture check (layout, six shards, one heavy job at a time) runs on a pull request only once it has the
+# - The picture check (layout, six shards) runs on a pull request only once it has the
 #   "ready" label (ruled 2026-11-05). Without it, layout fails in seconds with a message, so the merge waits for the label. Adding the
 #   label starts a run that redoes only what hasn't passed for this commit (scripts/ci-jobs.mjs decides). A run
 #   started by a label waits for the running one instead of cancelling it, so it can reuse that run's passes.
@@ -51,24 +51,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'labeled') }}
 
 jobs:
-  # Picks the machines for this whole run from the CI_RUNNER switch: unset, the PC; github, GitHub; auto, the PC
-  # while it has room and GitHub when it's busy (scripts/ci-pick-runner.mjs, ci-auto-1). Every other job reads its
-  # answer. It runs on GitHub for github and auto, so it never waits for a busy PC, and on the PC when unset.
-  # The heavy jobs (check, the six layout shards) read heavy_runs_on and heavy_target instead: under auto they stay
-  # on the PC even when the run overflows, and wait their turn (ci-pc-pictures, Francis 2026-11-20: "Yes, PC only").
+  # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
+  # retired for good (2026-12-02). Every other job reads its answer.
   pick:
-    runs-on: ${{ (vars.CI_RUNNER == 'github' || vars.CI_RUNNER == 'auto') && 'ubuntu-latest' || fromJSON('["self-hosted","grimoire"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Counting the PC's queued and running jobs needs actions: read.
     permissions:
-      actions: read
       contents: read
     outputs:
       runs_on: ${{ steps.pick.outputs.runs_on }}
-      target: ${{ steps.pick.outputs.target }}
-      overflow: ${{ steps.pick.outputs.overflow }}
-      heavy_runs_on: ${{ steps.pick.outputs.heavy_runs_on }}
-      heavy_target: ${{ steps.pick.outputs.heavy_target }}
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
@@ -78,18 +69,9 @@ jobs:
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
       - id: pick
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CI_RUNNER: ${{ vars.CI_RUNNER }}
-          CI_LOCAL_SLOTS: ${{ vars.CI_LOCAL_SLOTS }}
         run: |
           set -o pipefail
           node .pick/scripts/ci-pick-runner.mjs | tee -a "$GITHUB_OUTPUT"
-      # An overflow run uses GitHub's billed minutes: say so on the run's page (docs/testing.md, the cost per overflow run).
-      - if: steps.pick.outputs.overflow == 'true'
-        run: |
-          echo "::notice title=Overflow to GitHub::Every PC lane was taken, so this run's small jobs use GitHub's machines (billed minutes); check and the picture shards wait for the PC. The pick log says how many runs were on the PC."
-          echo "**Overflow to GitHub:** every PC lane was taken, so this run's small jobs use GitHub's machines (billed minutes); check and the picture shards wait for the PC." >> "$GITHUB_STEP_SUMMARY"
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
@@ -262,14 +244,10 @@ jobs:
   check:
     needs: [pick, changes]
     if: ${{ !cancelled() }}
-    # A heavy job: on the PC unless CI_RUNNER is github, even when an auto run overflows (ci-pc-pictures, 2026-11-20:
-    # on GitHub's machines check took 12 to 18 minutes, against 3 to 6 on the PC).
-    runs-on: ${{ fromJSON(needs.pick.outputs.heavy_runs_on) }}
-    # One heavy job at a time on the PC: see docs/testing.md, The GitHub check (cq-1, cq-1a). Only a check that runs
-    # the code's tests on the PC joins the queue; a docs-only or reused check, or any check on GitHub's machines
-    # (CI_RUNNER github; Francis, 2026-11-18), runs at once in a group of its own.
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    # A group of its own, so check runs at once (cq-1b, Francis 2026-11-18).
     concurrency:
-      group: ${{ needs.pick.outputs.heavy_target != 'github' && needs.changes.outputs.kind == 'code' && needs.changes.outputs.check_plan == 'run' && 'heavy-one-at-a-time' || format('light-{0}-{1}', github.run_id, github.run_attempt) }}
+      group: ${{ format('light-{0}-{1}', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
       queue: max
     env:
@@ -323,11 +301,9 @@ jobs:
     needs: [pick, changes]
     if: needs.changes.outputs.database_plan == 'run'
     name: database shard ${{ matrix.shard }}/3
-    # On GitHub's own machines (cq-4, Francis 2026-11-13: "built, with a [amount removed] limit to start"): the PC's one database
-    # lane queued every run behind the others for hours. Each shard gets a fresh machine, so the three run side by
-    # side. The repository variable DB_RUNNER = "self" brings them back to the PC's "db" runner (unless pick sent the
-    # run to GitHub: CI_RUNNER "github", or "auto" with the PC busy).
-    runs-on: ${{ vars.DB_RUNNER == 'self' && needs.pick.outputs.target == 'self' && fromJSON('["self-hosted","grimoire","db"]') || 'ubuntu-latest' }}
+    # On GitHub's own machines (cq-4, Francis 2026-11-13: "built, with a [amount removed] limit to start"): each shard gets a fresh
+    # machine, so the three run side by side.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # All three finish even when one fails, so one run shows every failing file.
@@ -468,18 +444,14 @@ jobs:
     needs: [pick, changes]
     if: needs.changes.outputs.layout_plan == 'run'
     name: layout shard ${{ matrix.shard }}/6
-    # Never overflows to GitHub (ci-pc-pictures, Francis 2026-11-20: "Yes, PC only"): under auto the shards wait their
-    # turn on the PC even when the run overflows. On GitHub a shard took 19 to 40 minutes (runs 44730545041,
-    # 44731335414, 44732655677), on the PC 3 to 5 (44735125048, 44709515597). CI_RUNNER github still sends them there.
-    runs-on: ${{ fromJSON(needs.pick.outputs.heavy_runs_on) }}
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 75
     # 75, not 40, since the move to GitHub's machines (B11 trial, 21 Nov: shard 1 hit 40 and was cancelled).
-    # One heavy job at a time on the PC, shared with check: see docs/testing.md, The GitHub check (cq-1, cq-1a).
-    # On GitHub's machines (CI_RUNNER github) each shard has a group of its own and runs at once (Francis, 2026-11-18).
+    # Each shard has a group of its own and runs at once (cq-1b, Francis 2026-11-18).
     concurrency:
-      group: ${{ needs.pick.outputs.heavy_target != 'github' && 'heavy-one-at-a-time' || format('light-{0}-{1}-shard-{2}', github.run_id, github.run_attempt, matrix.shard) }}
+      group: ${{ format('light-{0}-{1}-shard-{2}', github.run_id, github.run_attempt, matrix.shard) }}
       cancel-in-progress: false
       queue: max
     strategy:
@@ -842,8 +814,12 @@ jobs:
             echo "current=false" >> "$GITHUB_OUTPUT"
             echo "Not deployed: main has moved on to $head; that commit's own run deploys it." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # The token goes in the step's environment, which the Vercel tool reads, never on the command line, where any
+      # process on the machine could read it while the deploy runs.
       - name: Deploy to production
         if: steps.head_before_deploy.outputs.current == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          url=$(npx --yes vercel@62.5.0 deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
+          url=$(npx --yes vercel@62.5.0 deploy --prebuilt --prod)
           echo "Live: $url" >> "$GITHUB_STEP_SUMMARY"

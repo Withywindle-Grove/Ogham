@@ -36,7 +36,7 @@ let gmId: string;
 let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
-const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'site', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
+const TOWN = { id: 'reedmouth', name: 'Reedmouth', type: 'area', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } };
 const CHAPEL = {
   id: 'chapel',
   key: '1',
@@ -47,11 +47,11 @@ const CHAPEL = {
 const HALL = { id: 'hall', key: '2', name: 'Wardens’ Hall', identity: 'On stilts above the flood line.' };
 
 function seed() {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   world.tables.library_entries.push({ id: 'entry-town', pack_id: 'pack-reed', kind: 'location', pack_entry_id: TOWN.id, name: TOWN.name, data: TOWN });
   for (const p of [CHAPEL, HALL]) {
-    world.tables.library_entries.push({ id: `entry-${p.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: p.id, name: p.name, data: { type: 'area', parentId: TOWN.id, ...p } });
+    world.tables.library_entries.push({ id: `entry-${p.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: p.id, name: p.name, data: { type: 'location', parentId: TOWN.id, ...p } });
   }
 }
 

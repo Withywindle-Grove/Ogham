@@ -8,6 +8,7 @@
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
 import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
+import { resolveReplaced } from '../library/stack.ts';
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
@@ -229,7 +230,7 @@ export function classSpellList(classId: string, listId: string, lists: readonly 
   const list = lists.find((l) => l.packEntryId === listId);
   const levels = list && Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : [];
   const out = new Map<number, string[]>();
-  for (const l of levels) if (typeof l.level === 'number' && Array.isArray(l.spells)) out.set(l.level, l.spells.map(String));
+  for (const l of levels) if (typeof l.level === 'number' && Array.isArray(l.spells)) out.set(l.level, l.spells.map((id) => spellIdNow(spells, String(id))));
   // Spells naming the list (or the class) with a level, not already listed.
   for (const spell of spells) {
     const on = isRecord(spell.data.lists) ? (spell.data.lists[listId] ?? spell.data.lists[classId]) : undefined;
@@ -238,6 +239,15 @@ export function classSpellList(classId: string, listId: string, lists: readonly 
     if (!at.includes(spell.packEntryId)) out.set(on, [...at, spell.packEntryId]);
   }
   return out;
+}
+
+/**
+ * The id a spell list's spell has now (spec setting-format A-D12, #365): the id itself while a spell has it, else the
+ * spell whose `replaces` names it (`resolveReplaced`); an id no spell has, now or before, as written.
+ */
+export function spellIdNow(spells: readonly Pick<SpellEntry, 'packEntryId' | 'data'>[], id: string): string {
+  if (spells.some((s) => s.packEntryId === id)) return id;
+  return resolveReplaced(spells.map((s) => ({ kind: 'spell', packEntryId: s.packEntryId, data: s.data })), 'spell', id)?.packEntryId ?? id;
 }
 
 /** A spell id as the step shows it; an id the setting doesn't have keeps its id as its name. */

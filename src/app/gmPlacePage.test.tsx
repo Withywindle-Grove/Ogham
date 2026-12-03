@@ -75,7 +75,7 @@ const JETTY = {
   id: 'the-jetty',
   name: 'The jetty',
   key: '1',
-  type: 'site',
+  type: 'area',
   parentId: 'drowned-harbour',
   identity: 'Where the bog road gives out.',
   playerView: {
@@ -99,11 +99,11 @@ const JETTY = {
     },
   },
 };
-const WRECK = { id: 'the-wreck', name: 'The wreck', key: '2', type: 'site', parentId: 'drowned-harbour', identity: 'A cog on her side on the bar.' };
+const WRECK = { id: 'the-wreck', name: 'The wreck', key: '2', type: 'area', parentId: 'drowned-harbour', identity: 'A cog on her side on the bar.' };
 const TIDE = { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] };
 
 function seed() {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   // The wreck first: the pack's rows come back in no set order, and Spots here must still follow the key.
   for (const data of [HARBOUR, WRECK, JETTY]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -220,8 +220,8 @@ describe('the GM’s place page', () => {
   // Purpose (Q1, F1 a): where a place's spots include Locations, those come after the other kinds (still by the key), the
   // unnumbered Location first, then by number, so Spots here can't go back to the key's order for Locations.
   it('Spots here lists its Locations in map-number order after the other kinds', async () => {
-    const MUD = { id: 'mud-flat', name: 'The mud flat', type: 'area', parentId: 'drowned-harbour', identity: 'Grey mud to the knee.' };
-    const SLUICE = { id: 'sluice', key: '10', name: 'The sluice', type: 'area', parentId: 'drowned-harbour', identity: 'A gate the sea forgot.' };
+    const MUD = { id: 'mud-flat', name: 'The mud flat', type: 'location', parentId: 'drowned-harbour', identity: 'Grey mud to the knee.' };
+    const SLUICE = { id: 'sluice', key: '10', name: 'The sluice', type: 'location', parentId: 'drowned-harbour', identity: 'A gate the sea forgot.' };
     for (const data of [SLUICE, MUD]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const { trip, row } = await at('harbour');
     page(trip, row);
@@ -892,7 +892,7 @@ describe('the trail and reading ahead (B2)', () => {
   const COVE = {
     id: 'drowned-cove',
     name: 'The Drowned Cove',
-    type: 'site',
+    type: 'area',
     parentId: 'saltwick',
     identity: 'A silted cove: black water, a dry bar.',
     playerView: { text: 'Black water and a dry bar.' },
@@ -903,7 +903,7 @@ describe('the trail and reading ahead (B2)', () => {
   const ANCHORAGE = {
     id: 'anchorage',
     name: 'The Anchorage',
-    type: 'area',
+    type: 'location',
     parentId: 'drowned-cove',
     identity: 'Slack water in the lee of the bar.',
     playerView: { text: 'Slack water in the lee of the bar; the boat swings on a mooring buoy.', aspects: [{ lead: 'Mooring buoy', text: 'Tarred cork, with a turn of new rope.' }] },
@@ -914,7 +914,7 @@ describe('the trail and reading ahead (B2)', () => {
     id: 'breakwater',
     key: '3',
     name: 'The Breakwater',
-    type: 'area',
+    type: 'location',
     parentId: 'drowned-cove',
     identity: 'A drowned wall of fitted stone.',
     playerView: { text: BREAKWATER_SAYS, aspects: [{ lead: 'Gap', text: 'Two oars wide; the tide runs hard through it.' }] },
@@ -922,8 +922,8 @@ describe('the trail and reading ahead (B2)', () => {
     source: 'p. 41',
     rules: [{ id: 'cold-water', name: 'Cold water', text: 'A character in the water is cold at once.' }],
   };
-  const JETTY_TOO = { id: 'jetty-too', key: '1', name: 'The Jetty', type: 'area', parentId: 'drowned-cove', identity: 'Black piles and a ladder.' };
-  const LANDING = { id: 'landing', key: '9', name: LONG, type: 'area', parentId: 'drowned-cove', identity: LONG_LINE };
+  const JETTY_TOO = { id: 'jetty-too', key: '1', name: 'The Jetty', type: 'location', parentId: 'drowned-cove', identity: 'Black piles and a ladder.' };
+  const LANDING = { id: 'landing', key: '9', name: LONG, type: 'location', parentId: 'drowned-cove', identity: LONG_LINE };
 
   beforeEach(() => {
     for (const data of [ISLE, COVE, ANCHORAGE, BREAKWATER, JETTY_TOO, LANDING]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -990,8 +990,8 @@ describe('the trail and reading ahead (B2)', () => {
   // Purpose (Q1, F1 a, ruled 2026-11-25): in the Locations panel a Location with no map number comes before the numbered
   // ones, and "10" after "9", so the list can't go back to the key's order (numbered first, the unnumbered last).
   it('the Locations panel lists the unnumbered Locations first, then by number', async () => {
-    const SHOAL = { id: 'shoal', name: 'The Shoal', type: 'area', parentId: 'drowned-cove', identity: 'Sand under a hand of water.' };
-    const SLUICE = { id: 'sluice', key: '10', name: 'The Sluice', type: 'area', parentId: 'drowned-cove', identity: 'A gate the sea forgot.' };
+    const SHOAL = { id: 'shoal', name: 'The Shoal', type: 'location', parentId: 'drowned-cove', identity: 'Sand under a hand of water.' };
+    const SLUICE = { id: 'sluice', key: '10', name: 'The Sluice', type: 'location', parentId: 'drowned-cove', identity: 'A gate the sea forgot.' };
     for (const data of [SLUICE, SHOAL]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
@@ -1331,7 +1331,7 @@ describe('the trail and reading ahead (B2)', () => {
 
 // A place with no encounters (G-27, dg-3, dg-17; page 48, approved 2026-11-28 with findings 1, 2, 4 and 6).
 describe('the GM’s place page at a place with no encounters (G-27)', () => {
-  const QUAY = { id: 'the-quay', name: 'The Quay', key: '1', type: 'site', parentId: 'drowned-harbour', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
+  const QUAY = { id: 'the-quay', name: 'The Quay', key: '1', type: 'area', parentId: 'drowned-harbour', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
 
   async function atQuay() {
     world.tables.library_entries.push({ id: 'entry-the-quay', pack_id: 'pack-reed', kind: 'location', pack_entry_id: QUAY.id, name: QUAY.name, data: QUAY });

@@ -126,6 +126,45 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(run('true').status).toBe(0);
   });
 
+  // A failed run's output must outlive the session that started it: the slot keeps it in a file and names that file
+  // on an `out` line right after the `end` line, which still ends with the worktree so the builders' waits match.
+  it('keeps the full output of a failed run and names its file after the end line', () => {
+    const { repo, run, log } = setUp();
+    const result = run('sh', '-c', 'echo a real test failed; echo to stderr >&2; exit 3');
+    expect(result.status).toBe(3);
+    expect(result.stdout).toContain('a real test failed');
+    const lines = log().trim().split('\n');
+    const end = lines.findIndex((line) => / end .* rc=3 secs=\d+ /.test(line));
+    expect(lines[end]).toMatch(new RegExp(` end .* rc=[0-9]+ secs=[0-9]+ ${repo}$`));
+    const out = /^\S+ out \S+ (\S+)$/.exec(lines[end + 1])[1];
+    expect(out).toMatch(new RegExp(`/ogham-check-out/repo-\\d{6}\\.log$`));
+    expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
+  });
+
+  // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait
+  // for it, or the end line never comes and the lock stays held, blocking every other worker. The run ends when the
+  // command does, with its end line written and the lock free.
+  it('ends and frees the lock when the command leaves a child holding its output', { timeout: 40_000 }, () => {
+    const { repo, run, log } = setUp();
+    const started = Date.now();
+    const result = run('sh', '-c', 'sleep 20 & echo $! >stray.pid; echo started');
+    const secs = (Date.now() - started) / 1000;
+    const stray = Number(readFileSync(join(repo, 'stray.pid'), 'utf8'));
+    let held = false;
+    if (hasFlock) held = spawnSync('flock', ['-n', join(root, 'locks', 'ogham-check.lock'), 'true']).status !== 0;
+    else held = existsSync(join(root, 'locks', 'ogham-check.lock.d'));
+    try {
+      process.kill(stray);
+    } catch {
+      // already gone
+    }
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('started');
+    expect(secs).toBeLessThan(10);
+    expect(log()).toMatch(new RegExp(` end ogham-check.lock rc=0 secs=[0-9]+ ${repo}\n`));
+    expect(held).toBe(false);
+  });
+
   // A node_modules/node_modules symlink is removed before the run, and one line in the log says so.
   it('removes a node_modules/node_modules link and logs it', () => {
     const { repo, run, log } = setUp();

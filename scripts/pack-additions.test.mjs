@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { additionCounts, additionNotes, kitDiceFinding } from './pack-additions.mjs';
 import { formatNotes } from './pack-format.mjs';
+import { ruledFieldFindings } from './pack-ruled-fields.mjs';
 
 /** An invented overlay that writes every addition the way 07 says. */
 const good = () => ({
@@ -278,7 +279,7 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(notes).toEqual(expect.arrayContaining([
       expect.stringMatching(/locations: "the-reed-inn" appears twice/),
       expect.stringMatching(/"the-reed-inn" has no name/),
-      expect.stringMatching(/type "tavern" isn't one of region, site, area, floor, room, building/),
+      expect.stringMatching(/type "tavern" isn't a version 2 place word; version 4's are region, area, location, floor, room, building/),
       expect.stringMatching(/encounterCheck.tableId "lost" isn't a table in this pack/),
       expect.stringMatching(/tables names "lost", which isn't a table in this pack/),
       expect.stringMatching(/parentId "nowhere" isn't a place in this pack/),
@@ -287,36 +288,92 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(notes.some((n) => /the-cellar/.test(n))).toBe(false);
   });
 
-  // Purpose (B18; p2p-31): a Location's "no camp here" mark is `noCamp: true`. A pack that writes it rightly gets no
-  // note; one that writes words or a number is told what the app reads; one that marks an Area or a Region is told
-  // the mark is that place's alone, since the app reads it only on the Location the party is at.
-  it('checks the "no camp here" mark on a location', () => {
-    const pack = good();
-    pack.locations.push({ id: 'the-wreck', name: 'The Wreck', type: 'area', noCamp: true });
-    pack.locations.push({ id: 'the-jetty', name: 'The Jetty', type: 'area', noCamp: false });
-    expect(additionNotes(pack).some((n) => /noCamp/.test(n))).toBe(false);
-    pack.locations.push({ id: 'the-hulk', name: 'The Hulk', type: 'area', noCamp: 'yes' });
-    pack.locations.push({ id: 'the-bar', name: 'The Bar', type: 'site', noCamp: true });
-    expect(additionNotes(pack).filter((n) => /noCamp/.test(n))).toEqual([
-      'locations: "the-hulk": noCamp should be true or false (true marks "no camp here"; 07 Adventure packs §2).',
-      'locations: "the-bar": noCamp marks this place alone, not the Locations in it: mark each Location where there is no camp.',
+  // Purpose (lb-18, E-D10): a pack's place words are read by its formatVersion. A version 4 pack writing version 3's
+  // `site` is told the version 4 word; a version 3 pack writing version 4's `location` is told to set its version or
+  // write the version 3 word; a word of neither version is told the version 4 words. The right words get no note.
+  it('reads a place type by the pack\'s format version', () => {
+    const v4 = { ...good(), formatVersion: 4, locations: [
+      { id: 'old-sluice', name: 'Old Sluice', type: 'area' },
+      { id: 'sluice-gate', name: 'Sluice gate', type: 'location', parentId: 'old-sluice' },
+      { id: 'mill-race', name: 'Mill race', type: 'site', parentId: 'old-sluice' },
+    ] };
+    expect(additionNotes(v4).filter((n) => /word/.test(n))).toEqual([
+      'locations: "mill-race": site is a version 3 word; in version 4 it is area.',
+    ]);
+    const v3 = { ...good(), formatVersion: 3, locations: [
+      { id: 'old-sluice', name: 'Old Sluice', type: 'site' },
+      { id: 'sluice-gate', name: 'Sluice gate', type: 'area', parentId: 'old-sluice' },
+      { id: 'mill-race', name: 'Mill race', type: 'location', parentId: 'old-sluice' },
+      { id: 'eel-trap', name: 'Eel trap', type: 'trap', parentId: 'old-sluice' },
+    ] };
+    expect(additionNotes(v3).filter((n) => /word/.test(n))).toEqual([
+      'locations: "mill-race": location is a version 4 word; set formatVersion to 4, or write area.',
+      'locations: "eel-trap": type "trap" isn\'t a version 3 place word; version 4\'s are region, area, location, floor, room, building (set formatVersion to 4 to write them).',
+    ]);
+    v4.locations.push({ id: 'eel-trap', name: 'Eel trap', type: 'trap' });
+    expect(additionNotes(v4)).toContain('locations: "eel-trap": type "trap" isn\'t one of region, area, location, floor, room, building.');
+  });
+
+  // Purpose (review of #387, finding 3): a file naming a version the app doesn't know (5) is read by the importer as an
+  // older version, so the checker reads its place words as version 1's, not version 4's: `site` and `area` get no note,
+  // and version 4's `location` is noted.
+  it('reads an unknown format version\'s place words as version 1\'s, as the importer does', () => {
+    const v5 = { ...good(), formatVersion: 5, locations: [
+      { id: 'old-sluice', name: 'Old Sluice', type: 'site' },
+      { id: 'sluice-gate', name: 'Sluice gate', type: 'area', parentId: 'old-sluice' },
+      { id: 'mill-race', name: 'Mill race', type: 'location', parentId: 'old-sluice' },
+    ] };
+    expect(additionNotes(v5).filter((n) => /word/.test(n))).toEqual([
+      'locations: "mill-race": location is a version 4 word; set formatVersion to 4, or write area.',
     ]);
   });
 
-  // Purpose (B10; p2p-22, p2p-31): a Location's "way out" mark is `wayOut: true`. A pack that writes it rightly gets no
-  // note; one that writes words is told what the app reads; one that marks an Area or a Region is told the mark is that
-  // place's alone, since the app reads it only on the Location the party is at.
-  it('checks the "way out" mark on a location', () => {
-    const pack = good();
-    pack.locations.push({ id: 'the-anchorage', name: 'The Anchorage', type: 'area', wayOut: true });
-    pack.locations.push({ id: 'the-jetty', name: 'The Jetty', type: 'area', wayOut: false });
-    expect(additionNotes(pack).some((n) => /wayOut/.test(n))).toBe(false);
-    pack.locations.push({ id: 'the-hulk', name: 'The Hulk', type: 'area', wayOut: 'yes' });
-    pack.locations.push({ id: 'the-bar', name: 'The Bar', type: 'region', wayOut: true });
-    expect(additionNotes(pack).filter((n) => /wayOut/.test(n))).toEqual([
-      'locations: "the-hulk": wayOut should be true or false (true marks "a way out"; 07 Adventure packs §2).',
-      'locations: "the-bar": wayOut marks this place alone, not the Locations in it: mark each Location the party can leave from.',
-    ]);
+  /** An invented Area, Old Sluice, holding one Location, in a pack of the given version's words; `mark` goes on the Area. */
+  const sluice = (formatVersion, mark) => ({ ...good(), formatVersion, locations: [
+    { id: 'old-sluice', name: 'Old Sluice', type: formatVersion === 4 ? 'area' : 'site', ...mark },
+    { id: 'sluice-gate', name: 'Sluice gate', type: formatVersion === 4 ? 'location' : 'area', parentId: 'old-sluice', ...mark },
+    { id: 'the-fens', name: 'The Fens', type: 'region', ...mark },
+  ] });
+
+  // Purpose (B18; p2p-31; E-D10): a Location's "no camp here" mark is `noCamp: true`. A pack that writes it rightly gets
+  // no note; one that writes words is told what the app reads; one that marks an Area or a Region is told the mark is
+  // that place's alone, since the app reads it only on the Location the party is at. The Area is read by the pack's
+  // version, so a version 3 pack (`site`) and a version 4 pack (`area`) are noted alike.
+  it('checks the "no camp here" mark on a location, in version 3 and version 4 words alike', () => {
+    for (const version of [3, 4]) {
+      expect(additionNotes(sluice(version, { noCamp: true })).filter((n) => /noCamp/.test(n))).toEqual([
+        'locations: "old-sluice": noCamp marks this place alone, not the Locations in it: mark each Location where there is no camp.',
+        'locations: "the-fens": noCamp marks this place alone, not the Locations in it: mark each Location where there is no camp.',
+      ]);
+      const pack = sluice(version, {});
+      pack.locations[1].noCamp = true;
+      pack.locations.push({ id: 'the-hulk', name: 'The Hulk', type: version === 4 ? 'location' : 'area', noCamp: false });
+      expect(additionNotes(pack).some((n) => /noCamp/.test(n))).toBe(false);
+      pack.locations[2].noCamp = 'yes';
+      expect(additionNotes(pack).filter((n) => /noCamp/.test(n))).toEqual([
+        'locations: "the-fens": noCamp should be true or false (true marks "no camp here"; 07 Adventure packs §2).',
+      ]);
+    }
+  });
+
+  // Purpose (B10; p2p-22, p2p-31; E-D10): a Location's "way out" mark is `wayOut: true`. A pack that writes it rightly
+  // gets no note; one that writes words is told what the app reads; one that marks an Area or a Region is told the mark
+  // is that place's alone. The Area is read by the pack's version, so the invented Area Old Sluice is noted alike in a
+  // version 3 pack (`site`) and a version 4 pack (`area`).
+  it('checks the "way out" mark on a location, in version 3 and version 4 words alike', () => {
+    for (const version of [3, 4]) {
+      expect(additionNotes(sluice(version, { wayOut: true })).filter((n) => /wayOut/.test(n))).toEqual([
+        'locations: "old-sluice": wayOut marks this place alone, not the Locations in it: mark each Location the party can leave from.',
+        'locations: "the-fens": wayOut marks this place alone, not the Locations in it: mark each Location the party can leave from.',
+      ]);
+      const pack = sluice(version, {});
+      pack.locations[1].wayOut = true;
+      expect(additionNotes(pack).some((n) => /wayOut/.test(n))).toBe(false);
+      pack.locations[1].wayOut = 'yes';
+      expect(additionNotes(pack).filter((n) => /wayOut/.test(n))).toEqual([
+        'locations: "sluice-gate": wayOut should be true or false (true marks "a way out"; 07 Adventure packs §2).',
+      ]);
+    }
   });
 
   // Purpose (pf-2, December 5b): a row's statBlockIds may be plain ids (the row's count) or { statBlockId |
@@ -553,10 +610,13 @@ describe("a treasure entry's coins and how an odd coin word is read (pf-24, pf-2
     expect(b15(withTreasure([{ text: 'Swords', count: 0 }]))).toEqual([]);
   });
 
-  // Purpose (b15f-2): a magicItem's noticed is the players' to read, so the leak check notes one that draws a
-  // conclusion (magic, cursed, +N) or names the item, and says nothing of one that tells only the senses.
+  // Purpose (b15f-2; A-D14, #366): a magicItem's noticed is the players' to read, so the scan of what players get warns
+  // on one that draws a conclusion (magic, cursed, +N) or shares a word with its truth, says nothing of one that tells
+  // only the senses, and the additions' notes say none of it (it is said once, by the scan).
   it("runs the leak check on a magic item's noticed", () => {
-    const leaky = (noticed) => additionNotes(withTreasure([{ text: 'Hooded lantern', magicItem: { name: 'Lantern of the Drowned', text: 'Lit, it burns no oil.', noticed } }])).filter((n) => /leak/.test(n));
+    const pack = (noticed) => withTreasure([{ text: 'Hooded lantern', magicItem: { name: 'Lantern of the Drowned', text: 'Lit, it burns no oil.', noticed } }]);
+    const leaky = (noticed) => ruledFieldFindings(pack(noticed)).filter((f) => f.level === 'warning' && /magicItem's noticed/.test(f.text));
+    expect(additionNotes(pack('It feels magical.')).filter((n) => /noticed/.test(n))).toEqual([]);
     expect(leaky('Cold to the touch.')).toEqual([]);
     expect(leaky('It feels magical.')).toHaveLength(1);
     expect(leaky('A cursed chill, +2 to something.')).toHaveLength(1);

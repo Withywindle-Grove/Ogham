@@ -2,6 +2,7 @@
 import { capitalised, chargeUnitOf, countOf, fullCountOf, type ChargeUnit } from '../core/chargeUnit.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
 /** "1 item" or "N items" (counts read as words, never after a middle dot; plan m5b-players-screens-standard A2). */
@@ -39,6 +40,17 @@ export function tierWords(load: CarriedLoad, { speedOnce = false }: { speedOnce?
   if (load.mode === 'armour' && speedOnce) return load.carriesTreasure ? 'Carrying treasure' : 'Not carrying treasure';
   if (load.mode === 'armour') return load.movement ? `Move ${load.movement}` : '';
   return load.tier?.label ?? '';
+}
+
+/** Why Carrying treasure reads as it does (Design, #479): the GM's call when the switch is set, else what the rules see. */
+export function treasureWhy(suggested: boolean, gmSwitch: TreasureSwitch): string {
+  if (gmSwitch !== null) return "the GM's call";
+  return suggested ? 'treasure in the pack' : 'nothing counts as treasure';
+}
+
+/** The rules' suggestion, only when the GM's switch says otherwise: ". The rules suggest Carrying treasure" (no middle dot, plan m5b-players-screens-standard C). */
+export function treasureSuggestion(suggested: boolean, gmSwitch: TreasureSwitch): string {
+  return gmSwitch !== null && gmSwitch !== suggested ? `. The rules suggest ${suggested ? 'Carrying treasure' : 'Not carrying treasure'}` : '';
 }
 
 /** A one-off item as a homebrew entry, so it shows in search from then on. */

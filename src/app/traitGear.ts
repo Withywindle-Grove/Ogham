@@ -10,10 +10,11 @@ import { traitValues, type TraitEntry, type TraitPick, type TraitStep } from '..
 import { addItem, loadInventory, removeItem, type CarrierRef } from '../modules/inventory/inventory.ts';
 import { piecesOf } from '../modules/characters/startingGear.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { bundleOf, copyOf, oneOffCopy } from './AddItem.tsx';
+import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import { sameRolledSpell, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
+import { resolveReplaced } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -83,7 +84,8 @@ export async function grantTraitGear(db: Db, user: CurrentUser, setting: Campaig
   const added: string[] = [];
   for (const piece of items) {
     // A `{ name }` line is a one-off (rc-3): no weight or price; it waits for the GM like any player's one-off.
-    const item = piece.itemId ? entriesInPlay(setting.items).find((i) => i.packEntryId === piece.itemId) : null;
+    // An id another pack has since renamed finds the new entry (its `replaces`; A-D12, #364).
+    const item = piece.itemId ? (resolveReplaced(entriesInPlay(setting.items), 'item', piece.itemId) ?? null) : null;
     // One the setting doesn't have, or an option switches off (of-3), is left out (like a kit's).
     if (piece.itemId && !item) continue;
     const qty = item ? piecesOf(piece, bundleOf(item)) : piece.qty;

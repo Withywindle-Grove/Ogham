@@ -243,3 +243,41 @@ describe('5. piece Q: capitals, her name, where it went (#228)', () => {
     expect(sentThereWords(null, nameOf, '4. The Customs Shed', 'turn 3')).toBe('Sent to the party stash at 4. The Customs Shed, turn 3.');
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a `holds` line naming an item's old id (the item's `replaces`) carries the
+// renamed item, resolved through `resolveReplaced` after the line's own lookup fails. An `itemId` stays in her own pack
+// (piece F); an `itemRef` searches her pack, then the packs' order. The held key keeps the line's id as written, so a
+// send logged before the rename still marks the thing.
+describe('a holds line naming an old id', () => {
+  const lantern = (packId: string): HoldsEntry => ({ packId, kind: 'item', packEntryId: 'lantern-07', name: 'Drowned lantern', data: { replaces: ['lantern-of-the-drowned'] }, entryId: `lib-${packId}-lantern-07` });
+
+  // Purpose: Mother Sedge's itemRef naming the setting's old "lantern-of-the-drowned" carries "lantern-07", and the
+  // GM's missing line no longer counts it.
+  it('an itemRef carries the renamed item', () => {
+    const held = personHolds(sedge([{ itemRef: 'pack-rules:lantern-of-the-drowned' }]), [...ENTRIES, lantern(RULES)], [ADV, RULES])!;
+    expect(held.things.map((t) => [t.name, t.libraryEntryId, t.key])).toEqual([['Drowned lantern', 'lib-pack-rules-lantern-07', 'held:mother-sedge:lantern-of-the-drowned']]);
+    expect(held.missing).toBe(0);
+    expect(missingWords(held.missing, 'Mother Sedge')).toBeNull();
+  });
+
+  // Purpose: an itemId naming an old id carries the renamed item of her own pack.
+  it('an itemId carries the renamed item of her own pack', () => {
+    const held = personHolds(sedge([{ itemId: 'lantern-of-the-drowned' }]), [...ENTRIES, lantern(ADV)], [ADV, RULES])!;
+    expect(held.things.map((t) => t.name)).toEqual(['Drowned lantern']);
+    expect(held.missing).toBe(0);
+  });
+
+  // Purpose: an itemId stays in her own pack (piece F): another pack's renamed item is not hers, so it is still missing.
+  it('an itemId never reaches another pack', () => {
+    const held = personHolds(sedge([{ itemId: 'lantern-of-the-drowned' }]), [...ENTRIES, lantern(RULES)], [ADV, RULES])!;
+    expect(held.things).toEqual([]);
+    expect(held.missing).toBe(1);
+  });
+
+  // Purpose: a line whose id an item still has finds that item, never the renamed one.
+  it('the item with the id itself wins', () => {
+    const old: HoldsEntry = { packId: RULES, kind: 'item', packEntryId: 'lantern-of-the-drowned', name: 'Old lantern', data: {}, entryId: 'lib-old' };
+    const held = personHolds(sedge([{ itemRef: 'lantern-of-the-drowned' }]), [...ENTRIES, lantern(RULES), old], [ADV, RULES])!;
+    expect(held.things.map((t) => t.name)).toEqual(['Old lantern']);
+  });
+});

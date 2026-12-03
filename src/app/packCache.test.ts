@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { loadCurrentUser } from '../core/currentUser.ts';
+import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { loadCampaignEntries } from '../modules/library/campaignPacks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStore.ts';
@@ -255,6 +256,34 @@ describe('offline', () => {
     expect(typeof rows?.asOf).toBe('string');
     expect(storedPackIds()).toEqual([`${gm}:pack-mire`]);
     expect(downloads).toEqual([['pack-mire']]);
+  });
+
+  // Purpose: a stored copy carries each pack's format version (place-words E-D5), so offline a GM reads places by the
+  // same rule as the server: a version 3 pack's `area` is a Location there too.
+  it('a stored copy carries each pack’s format version, so an old pack’s area reads as a Location offline', async () => {
+    addPack('pack-fen', 'Mirefen', []);
+    pack('pack-fen').format_version = 3;
+    world.tables.library_entries.push({ id: 'e-pack-fen-the-weir', pack_id: 'pack-fen', kind: 'location', pack_entry_id: 'the-weir', name: 'The Weir', data: { id: 'the-weir', name: 'The Weir', type: 'area' } });
+    await load();
+    broken.add('campaign_packs').add('campaign_rules_revs');
+    forgetCampaignSetting(campaignId);
+    const rows = await load();
+    expect(typeof rows?.asOf).toBe('string');
+    const fen = rows?.packs.find((p) => p.packId === 'pack-fen');
+    const weir = rows?.entries.find((e) => e.packEntryId === 'the-weir');
+    expect(fen?.formatVersion).toBe(3);
+    expect(placeTypeOf(weir?.data.type, fen?.formatVersion ?? 0)).toBe('location');
+  });
+
+  // Purpose: copies stored by the cache's format 2, before a copy carried its packs' format versions, are cleared on
+  // the first start after the change, so none serves offline without them (they refill on the next load online).
+  it('copies stored before the cache carried format versions are cleared once, not served offline', async () => {
+    await load();
+    store.state.owner = { userId: gm, format: 2 };
+    broken.add('campaign_packs').add('campaign_rules_revs');
+    forgetCampaignSetting(campaignId);
+    expect(await load()).toBeNull();
+    expect(storedPackIds()).toEqual([]);
   });
 
   it('the setting rules build offline from the stored settings and calendar rows, and carry the date', async () => {

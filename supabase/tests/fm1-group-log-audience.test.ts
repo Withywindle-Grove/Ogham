@@ -361,7 +361,7 @@ describe("the place a group is entering is the GM's until it has been shown (fm-
     const mill = must(
       await world.admin
         .from('places')
-        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: 'The old mill', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'site' })
+        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: 'The old mill', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'area' })
         .select('id')
         .single(),
     ) as { id: string };

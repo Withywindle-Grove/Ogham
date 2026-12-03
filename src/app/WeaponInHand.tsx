@@ -39,10 +39,11 @@ export function RollFigures({ rolls }: { rolls: readonly AttackRoll[] }) {
   if (rolls.length === 0) return null;
   return (
     <span className="roll-figures">
-      {rolls.map((r) => {
+      {rolls.map((r, at) => {
         const face = rollFace(r);
+        // Keyed by place and text: two rolls may read the same (audit of 2 Dec, finding 9).
         return (
-          <span key={r.line} className="roll-figures__roll">
+          <span key={`${at}:${r.line}`} className="roll-figures__roll">
             {face.die && <DieGlyph die={face.die} size={16} />}
             {face.figure}
           </span>
@@ -81,8 +82,9 @@ export function FaceLines({ faces, stacked = false }: { faces: readonly { key: s
   return (
     <div className="weapon-in-hand__rolls">
       <ul className={stacked ? 'weapon-in-hand__roll-list weapon-in-hand__roll-list--stacked' : 'weapon-in-hand__roll-list'}>
-        {faces.map(({ key, face }) => (
-          <li key={key} className="weapon-in-hand__roll">
+        {faces.map(({ key, face }, at) => (
+          // Keyed by place and text: two lines may read the same, or both be empty (audit of 2 Dec, finding 9).
+          <li key={`${at}:${key}`} className="weapon-in-hand__roll">
             {face.die && <DieGlyph die={face.die} size={20} />}
             <b className="weapon-in-hand__figure">{face.figure}</b>
             {face.label && <span className="weapon-in-hand__label"> {face.label}</span>}

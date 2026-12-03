@@ -7,6 +7,7 @@
 
 import { APP_MODE_PREFIX } from '../src/modules/expedition/modes.ts';
 import { ROUTE_UNITS } from '../src/modules/library/routes.ts';
+import { PLACE_TYPES, isArea, placeTypeOf } from '../src/modules/expedition/placeTree.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -20,8 +21,31 @@ const idsOf = (file, part) => new Set(entriesOf(file, part).map((e) => e.id).fil
 /** Whether the pack names other packs it needs: then an id this file doesn't have may be one of theirs (07 References §13). */
 const hasRequires = (file) => isObject(file.meta) && Array.isArray(file.meta.requires) && file.meta.requires.length > 0;
 
-/** The kinds of place a location may be (07 Adventure packs §2). */
-export const LOCATION_TYPES = ['region', 'site', 'area', 'floor', 'room', 'building'];
+/**
+ * The format version a file's place words are read by (lb-18, E-D10): the version it names, 1 to 4; anything else (none,
+ * 0, 5, a fraction) is read by the importer as an older version, whose place words are version 1's, so it reads as 1.
+ */
+const placeVersion = (file) => ([1, 2, 3, 4].includes(file.formatVersion) ? file.formatVersion : 1);
+
+/**
+ * The note for a place type the file's version doesn't read (07 Adventure packs §2; E-D10), or null. The words are the
+ * app's one list (`PLACE_TYPES`, read through `placeTypeOf`): a word of the other version names its word in this one.
+ */
+function placeTypeNote(where, type, version) {
+  if (placeTypeOf(type, version) !== '') return null;
+  if (version === 4 && placeTypeOf(type, 3) !== '') return `${where}: ${type} is a version 3 word; in version 4 it is ${placeTypeOf(type, 3)}.`;
+  const newer = placeTypeOf(type, 4);
+  const older = newer === '' ? undefined : PLACE_TYPES.find((word) => placeTypeOf(word, version) === newer);
+  if (version < 4 && older) return `${where}: ${type} is a version 4 word; set formatVersion to 4, or write ${older}.`;
+  if (version === 4) return `${where}: type ${JSON.stringify(type)} isn't one of ${list(PLACE_TYPES)}.`;
+  return `${where}: type ${JSON.stringify(type)} isn't a version ${version} place word; version 4's are ${list(PLACE_TYPES)} (set formatVersion to 4 to write them).`;
+}
+
+/** A place that holds Locations rather than being one (p2p-2): an Area or a Region, read by the file's version. */
+const holdsLocations = (type, version) => {
+  const read = placeTypeOf(type, version);
+  return isArea({ type: read }) || read === 'region';
+};
 
 /** A route's `type` (07 Adventure packs §3). */
 export const ROUTE_TYPES = ['path', 'road', 'river', 'door', 'stairs', 'secret', 'other'];
@@ -470,14 +494,11 @@ function treasureCoinNotes(where, treasure, coinKeys) {
   return notes;
 }
 
-/** Conclusions `noticed` must not draw (07 `noticed`: the senses only, never magic, cursed, enchanted, sentient or +N). */
-const NOTICED_LEAKS = /\b(magic(al)?|cursed|enchanted|sentient)\b|\+\s*\d/i;
-
 /**
  * B15 (p2p-28, p2p-29; 07 Adventure packs §2): a hoard's own words (`hoards: [{ name, text }]`, one piece in the book's
  * words for the treasure entries naming that hoard), a treasure entry's `qty` (b15f-1; a whole number of 1 or more), and
  * a magic item's truth (`magicItem: { name, text, noticed?, source? }`, a piece of its own, the GM's until its eye).
- * `noticed` (b15f-2) is the players' to read: the leak check notes one that draws a conclusion or names the item.
+ * `noticed` (b15f-2) is the players' to read: the scan of what players get reads it (pack-hidden-scan.mjs, A-D14).
  */
 function hoardNotes(where, loc) {
   const notes = [];
@@ -498,7 +519,8 @@ function hoardNotes(where, loc) {
 
 /**
  * A magic item's truth (`magicItem: { name, text, noticed?, source? }`; p2p-29, b15f-2), on a treasure entry or a held
- * line (F1's rest, #308): what is missing, a source or noticed that isn't text, and the leak check on `noticed`.
+ * line (F1's rest, #308): what is missing, and a source or noticed that isn't text. The leak check on `noticed` is the
+ * scan's (pack-hidden-scan.mjs, A-D14, #366), a warning there, so it is said once.
  * `missingSays` says what a truth missing its name or words does where it is written.
  */
 export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piece (p2p-29)') {
@@ -508,11 +530,6 @@ export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piec
   if (missing.length > 0) notes.push(`${at}: magicItem should be { name, text, noticed?, source? }: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing, ${missingSays}.`);
   if (magic.source !== undefined && !isText(magic.source)) notes.push(`${at}: magicItem's source should be text.`);
   if (magic.noticed !== undefined && !isText(magic.noticed)) notes.push(`${at}: magicItem's noticed should be text (what the senses tell, b15f-2).`);
-  else if (isText(magic.noticed)) {
-    const leak = magic.noticed.match(NOTICED_LEAKS)?.[0];
-    if (leak) notes.push(`${at}: leak: magicItem's noticed says "${leak.trim()}", a conclusion; say only what the senses tell (07 noticed).`);
-    if (isText(magic.name) && magic.noticed.toLowerCase().includes(magic.name.trim().toLowerCase())) notes.push(`${at}: leak: magicItem's noticed names the item ("${magic.name.trim()}"); players read it before the eye.`);
-  }
   return notes;
 }
 
@@ -537,6 +554,7 @@ function locationNotes(file) {
   const coinKeys = currencyKeys(file);
   const ids = new Set();
   const notes = [];
+  const version = placeVersion(file);
   for (const [i, loc] of file.locations.entries()) {
     if (!isObject(loc)) {
       notes.push(`locations: entry ${i + 1} isn't a place.`);
@@ -547,7 +565,8 @@ function locationNotes(file) {
     else if (ids.has(loc.id)) notes.push(`${where} appears twice.`);
     else ids.add(loc.id);
     if (!isText(loc.name)) notes.push(`${where} has no name.`);
-    if (loc.type !== undefined && !LOCATION_TYPES.includes(loc.type)) notes.push(`${where}: type "${loc.type}" isn't one of ${list(LOCATION_TYPES)}.`);
+    const typeNote = loc.type === undefined ? null : placeTypeNote(where, loc.type, version);
+    if (typeNote) notes.push(typeNote);
     if (loc.playerView !== undefined && loc.playerView !== null && !isObject(loc.playerView)) notes.push(`${where}: playerView should be { name?, text, people?, exits? } (or null while the place has no player view).`);
     if (isObject(loc.playerView) && loc.playerView.text !== undefined && !isText(loc.playerView.text)) notes.push(`${where}: playerView.text should be words.`);
     if (loc.gm !== undefined && !isObject(loc.gm)) notes.push(`${where}: gm should be { notes, secrets? }.`);
@@ -562,10 +581,10 @@ function locationNotes(file) {
     }
     // "No camp here" (p2p-31; the app reads it from B18): `noCamp: true` on the Location itself.
     if (loc.noCamp !== undefined && typeof loc.noCamp !== 'boolean') notes.push(`${where}: noCamp should be true or false (true marks "no camp here"; 07 Adventure packs §2).`);
-    else if (loc.noCamp === true && (loc.type === 'site' || loc.type === 'region')) notes.push(`${where}: noCamp marks this place alone, not the Locations in it: mark each Location where there is no camp.`);
+    else if (loc.noCamp === true && holdsLocations(loc.type, version)) notes.push(`${where}: noCamp marks this place alone, not the Locations in it: mark each Location where there is no camp.`);
     // "A way out" (p2p-22, p2p-31; the app reads it from B10): `wayOut: true` on the Location itself.
     if (loc.wayOut !== undefined && typeof loc.wayOut !== 'boolean') notes.push(`${where}: wayOut should be true or false (true marks "a way out"; 07 Adventure packs §2).`);
-    else if (loc.wayOut === true && (loc.type === 'site' || loc.type === 'region')) notes.push(`${where}: wayOut marks this place alone, not the Locations in it: mark each Location the party can leave from.`);
+    else if (loc.wayOut === true && holdsLocations(loc.type, version)) notes.push(`${where}: wayOut marks this place alone, not the Locations in it: mark each Location the party can leave from.`);
     notes.push(...treasureCoinNotes(where, loc.treasure, coinKeys));
     notes.push(...hoardNotes(where, loc));
   }

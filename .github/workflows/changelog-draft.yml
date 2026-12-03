@@ -14,20 +14,15 @@ on:
         type: string
 
 jobs:
-  # Picks the machines for this whole run from the CI_RUNNER switch: unset, the PC; github, GitHub; auto, the PC
-  # while it has room and GitHub when it's busy (scripts/ci-pick-runner.mjs, ci-auto-1). Every other job reads its
-  # answer. It runs on GitHub for github and auto, so it never waits for a busy PC, and on the PC when unset.
+  # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
+  # retired for good (2026-12-02). Every other job reads its answer.
   pick:
-    runs-on: ${{ (vars.CI_RUNNER == 'github' || vars.CI_RUNNER == 'auto') && 'ubuntu-latest' || fromJSON('["self-hosted","grimoire"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Counting the PC's queued and running jobs needs actions: read.
     permissions:
-      actions: read
       contents: read
     outputs:
       runs_on: ${{ steps.pick.outputs.runs_on }}
-      target: ${{ steps.pick.outputs.target }}
-      overflow: ${{ steps.pick.outputs.overflow }}
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
@@ -37,18 +32,9 @@ jobs:
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
       - id: pick
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CI_RUNNER: ${{ vars.CI_RUNNER }}
-          CI_LOCAL_SLOTS: ${{ vars.CI_LOCAL_SLOTS }}
         run: |
           set -o pipefail
           node .pick/scripts/ci-pick-runner.mjs | tee -a "$GITHUB_OUTPUT"
-      # An overflow run uses GitHub's billed minutes: say so on the run's page (docs/testing.md, the cost per overflow run).
-      - if: steps.pick.outputs.overflow == 'true'
-        run: |
-          echo "::notice title=Overflow to GitHub::Every PC lane was taken, so this run uses GitHub's machines (billed minutes). The pick log says how many runs were on the PC."
-          echo "**Overflow to GitHub:** every PC lane was taken, so this run uses GitHub's machines (billed minutes)." >> "$GITHUB_STEP_SUMMARY"
 
   draft:
     needs: pick

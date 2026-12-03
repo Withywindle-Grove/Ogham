@@ -25,10 +25,10 @@ import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 const registry = createAppRegistry();
 const chart: PackMap = { id: 'harbour-chart', file: 'maps/harbour-chart.png', title: 'The harbour chart', alt: 'A silted harbour, its bar and five spots', locationIds: ['harbour', 'jetty'], source: '' };
 const harbour = { id: 'p-harbour', name: 'The Drowned Harbour', version: 1, pack: { packId: 'pack-marsh', entryId: 'harbour', type: 'region', parentId: '', key: '' } };
-const jetty = { id: 'p-jetty', name: '1 The jetty', version: 1, pack: { packId: 'pack-marsh', entryId: 'jetty', type: 'site', parentId: 'harbour', key: '1' } };
+const jetty = { id: 'p-jetty', name: '1 The jetty', version: 1, pack: { packId: 'pack-marsh', entryId: 'jetty', type: 'area', parentId: 'harbour', key: '1' } };
 const PACKED = 'pack-marsh/harbour-chart';
 // An area under the harbour that no map names (its parent's map is the one it shows), and its trail up the place tree.
-const pier = { id: 'p-pier', name: '2 The old pier', version: 1, pack: { packId: 'pack-marsh', entryId: 'old-pier', type: 'area', parentId: 'harbour', key: '2' } };
+const pier = { id: 'p-pier', name: '2 The old pier', version: 1, pack: { packId: 'pack-marsh', entryId: 'old-pier', type: 'location', parentId: 'harbour', key: '2' } };
 const upTrail = (entryId: string) => (entryId === 'old-pier' ? ['old-pier', 'harbour'] : [entryId]);
 
 describe("a pack's map tied to its places with no tap", () => {
@@ -40,7 +40,7 @@ describe("a pack's map tied to its places with no tap", () => {
     world = createFakeDb();
     const gmId = world.addPerson('priya@lantern.example', 'Priya');
     campaign = world.addCampaign('The Reed Marches', gmId);
-    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gmId, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '' });
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gmId, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     world.tables.campaign_packs.push({ id: 'cp-marsh', campaign_id: campaign, pack_id: 'pack-marsh', option_choices: {}, priority: 1 });
     world.tables.library_entries.push({ id: 'entry-chart', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: chart.id, name: chart.title, data: { ...chart } });
     const place = (p: typeof harbour) => ({ id: p.id, campaign_id: campaign, name: p.name, description: '', pack_id: p.pack.packId, pack_entry_id: p.pack.entryId, map_asset_id: null, version: 1, undone: false });

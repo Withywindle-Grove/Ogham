@@ -68,7 +68,13 @@ describe('is this change docs-only?', () => {
 });
 
 // Files that read docs only to check that the docs check itself finds things (docs:check runs on the fast path).
-const READERS_EXEMPT = ['scripts/docs-check.mjs', 'scripts/docs-check.test.mjs', 'scripts/docs-only.mjs', 'scripts/docs-only.test.mjs'];
+const READERS_EXEMPT = [
+  'scripts/docs-check.mjs',
+  'scripts/docs-check.test.mjs',
+  'scripts/docs-only.mjs',
+  'scripts/docs-only.test.mjs',
+  'scripts/fold-09.mjs', // part of the docs check, which a docs-only commit runs
+];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

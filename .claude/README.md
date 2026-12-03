@@ -33,7 +33,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `driver` | Opus, medium | The one session Francis talks to. Orders the work, briefs and starts workers, looks at pictures, merges |
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
-| `builder` | Opus, medium | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
+| `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
 | `pack-reviewer` | Opus, high | Read-only: an independent re-check of each pack review or build against the books, the private pack and the app, in a fresh session; it reads the pack session's note last (`docs/plans/pack-review-method.md`) |
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts, changelog, the inventory's Code column |
@@ -201,6 +201,7 @@ When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, a
 - **Trial:** a local layout run before the push, to catch unannounced picture changes without a CI round (local renders differ slightly: a filter, not the final pictures).
 - **Dependabot's pull requests** get the `ready` label by hand, from the driver, when they are ready to merge.
 - **Design batches its docs:** one docs pull request per sitting of rulings.
+- **New `09` lines wait in `docs/09-new/`** (retro loop 7b, adventure-format): a pull request never adds lines at the end of `docs/09-decisions-log.md`, so a merge to `main` no longer makes every other open pull request conflict. The driver has a `docs-sync` pull request run `npm run docs:fold` at each docs-sync, or once 10 or more files wait, and merges it quickly: it is the one pull request that touches the log's end. Only that branch folds or restamps (`scripts/fold-09.mjs`).
 - **Small reviewed fixes may merge as one merge batch** (cq-2, `docs/design/rulings/process-ci-queue-2026-11-13.md`): each keeps its own local review first; a batch branch from `main` merges them in order, with one check and one merge commit; a real fault drops the culprit's merge and re-runs the batch once. A large piece travels alone. A merge batch is not a row batch.
 
 ## Fix branches: tests first
