@@ -16,6 +16,7 @@ describe('is this change docs-only?', () => {
     expect(isDocsOnly(['README.md', 'CLAUDE.md', 'REVIEW.md', 'CHANGELOG.md'])).toBe(true);
     expect(isDocsOnly(['.claude/README.md', '.claude/agents/builder.md', '.claude/skills/design-session/SKILL.md'])).toBe(true);
     expect(isDocsOnly(['skills/pack-reader/SKILL.md'])).toBe(true);
+    expect(isDocsOnly(['.claude/skills/pack-creation/SKILL.md'])).toBe(true);
   });
 
   // One code, config or CI file anywhere in the change means the full check.
@@ -34,7 +35,7 @@ describe('is this change docs-only?', () => {
     'tsconfig.json',
     '.nvmrc',
     '.claude/settings.json',
-    'skills/content-pack-converter/scripts/crop.py',
+    '.claude/skills/pack-creation/scripts/crop.py',
     'index.html',
   ])('says no when the change also holds %s', (path) => {
     expect(isDocsOnly(['docs/09-decisions-log.md', path])).toBe(false);

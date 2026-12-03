@@ -1,7 +1,7 @@
 """Tests for the scorecard scripts (book_units, map_units, score, triage_list), on invented text only.
 
 Run from the repo root:
-  py -E -m unittest discover -s skills/content-pack-converter/scripts/tests
+  py -E -m unittest discover -s .claude/skills/pack-creation/scripts/tests
 """
 import json
 import os

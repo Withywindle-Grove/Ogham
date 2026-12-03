@@ -1,19 +1,18 @@
-"""Check an adventure pack (format version 4) until M8b's importer exists.
+"""Check an adventure pack (format version 4): ids, links, images, rulings and possible leaks.
+Its fields are npm run pack:check's to check (the adventure schema is retired, #489).
 
 Usage:
   py check_adventure.py PACK.json [--id-plan id-plan.json] [--other-pack OTHER.pack.json ...] [--spot 5]
 
 It checks, with no extra installs:
-- the JSON schema in ../schema/adventure-pack-v4.schema.json (fields 07 doesn't
-  define are listed as off-spec, not as errors);
 - meta.code, and that every entry id starts with it plus a dash;
 - ids unique per kind, and every same-pack link (parentId, npcId, tableId...) resolves;
 - cross-pack references ("<meta.id>:<id>"): resolved against --other-pack files,
   else listed as needing that pack, and checked against meta.requires;
-- images: alt text, crops always gm, readAloud pointing at crops, .webp files;
+- images: alt text, crops always gm, readAloud pointing at crops;
 - a page reference (source) on every entry;
-- the 2026-10-24 rulings: treasure `value` in whole coins (old valueGp is converted,
-  coins the setting doesn't define are warned about), rumour truth as strings,
+- the 2026-10-24 rulings: treasure `value` (old valueGp is converted,
+  coins the setting doesn't define are warned about), rumour truth as strings (a plain true/false is warned about),
   roster entries with npcId or name (never both), adventure mechanics without a
   ruleKey, and every `option` link naming a real switch and choice;
 - possible leaks: player-facing text naming an NPC, a hidden route's far end,
@@ -34,7 +33,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from copy_check import build_index, find_runs  # noqa: E402
 
-SCHEMA = os.path.join(HERE, "..", "schema", "adventure-pack-v4.schema.json")
 KINDS = ["locations", "routes", "npcs", "factions", "shops", "tracks", "images", "timeline", "premades",
          "items", "lightTypes", "classes", "xpTables", "rulesSets", "conditions", "statBlocks", "tables",
          "fieldTemplates", "calendars", "options", "races", "spells", "spellLists", "treasureTypes",
@@ -46,67 +44,6 @@ LINKS = {"parentId": ["locations"], "locationId": ["locations"], "locationIds": 
          "imageId": ["images"], "mapId": ["images"], "playerVersionId": ["images"],
          "pointsTo": ["locations", "npcs", "items", "factions"]}
 REFS = {"itemRef", "classRef", "statBlockRef", "itemRefs", "tableRef"}   # tableRef: an encounter check's table in another pack (G-154)
-TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
-
-
-# ---- a small JSON-schema reader (only the keywords the schema file uses) ----
-
-def is_type(value, name):
-    if name == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
-    if name == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    return isinstance(value, TYPES[name])
-
-
-def validate(value, schema, root, path, errors, offspec):
-    if "$ref" in schema:
-        schema = root["$defs"][schema["$ref"].split("/")[-1]]
-    if "anyOf" in schema:
-        if not any(not validate_quiet(value, option, root) for option in schema["anyOf"]):
-            errors.append(f"{path}: doesn't match any allowed shape")
-        return
-    types = schema.get("type")
-    if types is not None:
-        types = types if isinstance(types, list) else [types]
-        if not any(is_type(value, t) for t in types):
-            errors.append(f"{path}: should be {' or '.join(types)}")
-            return
-    if "const" in schema and value != schema["const"]:
-        errors.append(f"{path}: should be {json.dumps(schema['const'])}")
-    if "enum" in schema and value not in schema["enum"]:
-        errors.append(f"{path}: {json.dumps(value)} isn't one of {json.dumps(schema['enum'])}")
-    if isinstance(value, str):
-        if len(value) < schema.get("minLength", 0):
-            errors.append(f"{path}: is empty")
-        if "pattern" in schema and not re.search(schema["pattern"], value):
-            errors.append(f"{path}: {json.dumps(value)} doesn't fit the expected form")
-    if isinstance(value, list):
-        if len(value) < schema.get("minItems", 0):
-            errors.append(f"{path}: needs at least {schema['minItems']}")
-        if "items" in schema:
-            for i, item in enumerate(value):
-                label = item.get("id") if isinstance(item, dict) and isinstance(item.get("id"), str) else i
-                validate(item, schema["items"], root, f"{path}[{label}]", errors, offspec)
-    if isinstance(value, dict):
-        for key in schema.get("required", []):
-            if key not in value:
-                errors.append(f"{path}: missing {key}")
-        props = schema.get("properties", {})
-        extra = schema.get("additionalProperties", True)
-        for key, item in value.items():
-            if key in props:
-                validate(item, props[key], root, f"{path}.{key}", errors, offspec)
-            elif extra is False:
-                offspec.append(f"{path}.{key}")
-            elif isinstance(extra, dict):
-                validate(item, extra, root, f"{path}.{key}", errors, offspec)
-
-
-def validate_quiet(value, schema, root):
-    errors = []
-    validate(value, schema, root, "", errors, [])
-    return errors
 
 
 # ---- pack checks ----
@@ -129,13 +66,9 @@ def as_list(value):
 
 
 def check(pack, others=(), plan=None):
-    report = {"errors": [], "warnings": [], "offSpec": [], "needsOtherPack": [], "possibleLeaks": [],
+    report = {"errors": [], "warnings": [], "needsOtherPack": [], "possibleLeaks": [],
               "counts": {}, "plan": {}, "mapKeys": {}}
     errors, warnings = report["errors"], report["warnings"]
-
-    with open(SCHEMA, encoding="utf-8") as handle:
-        schema = json.load(handle)
-    validate(pack, schema, schema, "pack", errors, report["offSpec"])
 
     meta = pack.get("meta", {}) if isinstance(pack.get("meta"), dict) else {}
     code = meta.get("code")
@@ -392,7 +325,7 @@ def compare_plan(plan, ids):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check an adventure pack (format v3).")
+    parser = argparse.ArgumentParser(description="Check an adventure pack (format v4).")
     parser.add_argument("pack")
     parser.add_argument("--id-plan")
     parser.add_argument("--other-pack", action="append", default=[])
@@ -413,7 +346,7 @@ def main():
         with open(args.out, "w", encoding="utf-8") as handle:
             json.dump(report, handle, indent=2, ensure_ascii=False)
 
-    for section in ("errors", "warnings", "offSpec", "needsOtherPack", "possibleLeaks"):
+    for section in ("errors", "warnings", "needsOtherPack", "possibleLeaks"):
         print(f"{section}: {len(report[section])}")
         for line in report[section]:
             print(f"  - {line}")
