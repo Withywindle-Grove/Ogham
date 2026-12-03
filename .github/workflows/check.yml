@@ -814,8 +814,12 @@ jobs:
             echo "current=false" >> "$GITHUB_OUTPUT"
             echo "Not deployed: main has moved on to $head; that commit's own run deploys it." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # The token goes in the step's environment, which the Vercel tool reads, never on the command line, where any
+      # process on the machine could read it while the deploy runs.
       - name: Deploy to production
         if: steps.head_before_deploy.outputs.current == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          url=$(npx --yes vercel@62.5.0 deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
+          url=$(npx --yes vercel@62.5.0 deploy --prebuilt --prod)
           echo "Live: $url" >> "$GITHUB_STEP_SUMMARY"
