@@ -64,8 +64,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - Start builders and a reviewer with `Agent`, within the limits in `.claude/README.md`, Seats. Before you start one, check what is in flight.
 - One integration branch per spec, a fresh worker per ticket and per fix round: `CLAUDE.md`, One integration branch per spec. At `implement-spec`'s start, make the branch `<spec-name>` from `main`. Tickets that share no file may be in flight, within the seats. No new plan batch (`CLAUDE.md`, Plan batches).
 - Give each worker only the tasks of its agent file.
-- A ticket with a migration goes to Home One, which can run the test project. With no free seat there, the cloud builder takes it and stops before the database step.
-- A ticket whose fix may need a migration or a database test goes to the PC seat that has the test project; a cloud worker has no Postgres (retro of loop 7, specs B and C: #453 stopped at its migration in the cloud and was built again on the PC).
+- A ticket with a migration, or whose fix may need one or a database test, goes to Home One, which can run the test project; a cloud worker has no Postgres (retro of loop 7, specs B and C: #453 stopped at its migration in the cloud and was built again on the PC). With no free seat there, the cloud builder takes it and stops before the database step.
 
 ## Brief every worker
 - A brief is a file the worker reads first. It holds, in this order: the first line `Row: <id>` (`.claude/README.md`, Measuring); the guard line, word for word; the objective; the output; the files to read; the boundaries; "if unsure, stop and ask"; the worker's scratch subfolder.
