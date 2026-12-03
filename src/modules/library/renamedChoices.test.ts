@@ -3,6 +3,7 @@
 // an old id it `replaces` (replaces.ts' rule, refusals left out), and the stored map is never changed. Invented packs:
 // the option "lamp-oil" was "lantern-oil" before.
 import { describe, expect, it } from 'vitest';
+import { RENAMED_CHOICE_CASES } from '../../testing/renamedChoiceCases.ts';
 import { choicesReadThrough, madeChoice, oldIdsOf } from './renamedChoices.ts';
 
 const option = (id: string, replaces?: unknown) => ({
@@ -40,6 +41,12 @@ describe('madeChoice', () => {
 });
 
 describe('choicesReadThrough', () => {
+  // The database and the fake database read a choice the same way: one table of cases for the three (#470, cs-36).
+  it.each(RENAMED_CHOICE_CASES)('$name', ({ replaces, others = [], choices, reads }) => {
+    const entries = [option('lamp-oil', replaces), ...others.map((o) => option(o.id, o.replaces))];
+    expect(choicesReadThrough(choices, entries)['lamp-oil']).toBe(reads);
+  });
+
   it("adds the renamed option's choice under its new id, and leaves the stored map as it was", () => {
     const stored = { 'lantern-oil': 'scarce', 'marsh-fog': 'full' };
     const read = choicesReadThrough(stored, renamed);
