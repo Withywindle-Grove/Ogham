@@ -44,4 +44,4 @@ The rebuild measures the skill: its hand-over counts the doubts it asked, the gu
 Francis, 3 Dec 2026, on the draft and its answers: "yes to the loop 8 intent".
 
 ## Links (filled in later)
-Ruling: — · Spec: — · Pull request: — · Status report: —
+Ruling: docs/design/rulings/loop8-setting-rebuild-sitting-a.md · Spec: — · Pull request: — · Status report: —

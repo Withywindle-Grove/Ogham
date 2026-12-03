@@ -1,4 +1,5 @@
 import { changeRule, type Choices, type OptionalRule } from '../modules/library/options.ts';
+import { ownChoice } from '../modules/library/renamedChoices.ts';
 import { RuleRow } from '../ui/ruleRows.tsx';
 import './OptionalRules.css';
 
@@ -18,7 +19,7 @@ export function OptionalRules({
   onChange: (choices: Choices) => void;
 }) {
   // Own keys only: an option's id is a pack author's word, so it may be a name every object inherits (#499).
-  const currentOf = (o: OptionalRule) => (Object.hasOwn(choices, o.id) ? choices[o.id]! : o.defaultChoice);
+  const currentOf = (o: OptionalRule) => ownChoice(choices, o.id) ?? o.defaultChoice;
   const changed = options.filter((o) => currentOf(o) !== o.defaultChoice).length;
   const defaults = Object.fromEntries(options.map((o) => [o.id, o.defaultChoice]));
   return (

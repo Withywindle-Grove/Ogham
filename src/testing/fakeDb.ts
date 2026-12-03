@@ -562,6 +562,9 @@ export function createFakeDb(): FakeWorld {
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {
     const picked = tables.events.find((e) => e.id === eventId);
+    // Like the database (review of #475, finding 4): an undo filed under the very request id of what it undoes is that
+    // request again, not an undo of it, and is refused.
+    if (picked?.request_id && tag?.requestId === picked.request_id) return { data: null, error: { message: 'That request was already made.' } };
     const user = me();
     const gm = picked && tables.members.some((m) => m.campaign_id === picked.campaign_id && m.user_id === user && m.base_role === 'gm');
     if (!picked || !(gm || picked.actor_user_id === user)) {
@@ -5198,9 +5201,12 @@ export function createFakeDb(): FakeWorld {
           return blob ? { data: blob, error: null } : { data: null, error: { message: 'Object not found' } };
         },
         async upload(path: string, blob: Blob) {
+          // The buckets take four types of picture (#441, #454).
+          const wrongType = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(blob.type) ? null : { message: `mime type ${blob.type} is not supported`, statusCode: '415' };
           if (bucket === 'pack-files') {
             const pack = tables.packs.find((p) => p.id === path.split('/')[0]);
             if (!pack || pack.owner_user_id !== me() || path.split('/').length !== 2) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
+            if (wrongType) return { data: null, error: wrongType };
             files.set(`pack-files/${path}`, blob);
             return { data: { path }, error: null };
           }
@@ -5209,6 +5215,7 @@ export function createFakeDb(): FakeWorld {
             const may = !!message && message.from_gm === true && message.sender_user_id === me() && isGmOf(message.campaign_id) && message.attachment_name !== null && !message.undone;
             if (!may) return { data: null, error: { message: 'new row violates row-level security policy' } };
             if (blob.size > 10 * 1024 * 1024) return { data: null, error: { message: 'The object exceeded the maximum allowed size' } };
+            if (wrongType) return { data: null, error: wrongType };
             if (files.has(`message-files/${path}`)) return { data: null, error: { message: 'The resource already exists' } };
             files.set(`message-files/${path}`, blob);
             return { data: { path }, error: null };

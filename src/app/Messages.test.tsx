@@ -6,6 +6,8 @@
 //   Undo on the toast takes the message back from the player.
 //   Disappears once read: the player sees it with Close; after Close it is gone from their thread; the GM's keeps it.
 //   A player's composer has no Attach; the GM's has Attach → A file.
+//   A picture that isn't JPEG, PNG, WebP or GIF is sent as JPEG; Send waits for it; one the device can't read is refused
+//   when it is picked (#454).
 //   Offline, Send keeps the message on this device ("Sends when back online") and sends it when the connection is back.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -30,6 +32,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
 
@@ -187,6 +191,92 @@ describe('messaging', () => {
     await user.click(screen.getByRole('button', { name: 'Attach' }));
     expect(await screen.findByRole('button', { name: 'A file' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
+  });
+
+  /** The GM's thread with Wren open, and its file picker (the picker takes a HEIC from a device whose browser names it one). */
+  async function gmPicker() {
+    const t = table();
+    open(t, 'gm');
+    const user = userEvent.setup({ applyAccept: false });
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Wren/ }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => undefined } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['redrawn'], { type })));
+    return { user, picker: document.querySelector('input[type="file"]') as HTMLInputElement };
+  }
+  /** The browser's picture reader, which opens each picture only when the test says so. */
+  function slowReader() {
+    const waiting: ((bitmap: unknown) => void)[] = [];
+    vi.stubGlobal('createImageBitmap', () => new Promise((resolve) => waiting.push(resolve)));
+    return () => waiting.shift()!({ width: 400, height: 300, close: () => undefined });
+  }
+
+  // Purpose (#454): a picture neither the device's picture reader nor an <img> can open is refused in plain words when
+  // it is picked, and never attached.
+  it("refuses a picture the device can't read", async () => {
+    const { user, picker } = await gmPicker();
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('InvalidStateError')));
+    vi.stubGlobal('Image', class { src = ''; decode = () => Promise.reject(new Error('EncodingError')); });
+    await user.upload(picker, new File(['a scan'], 'scan.tiff', { type: 'image/tiff' }));
+    expect(await screen.findByText("Couldn't read that picture. Try a JPEG or PNG.")).toBeTruthy();
+    expect(screen.queryByText(/scan\.tiff/)).toBeNull();
+  });
+
+  // Purpose (#454; review of #475, findings 3 and 5): the picture the GM picks is the one sent, as JPEG. A HEIC over
+  // 10 MB is taken, since the JPEG sent is what must fit; a Send while it is still being made ready waits for it.
+  it('sends another type of picture as JPEG, waiting for it when Send is tapped first', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File([new Uint8Array(12 * 1024 * 1024)], 'ledger.heic', { type: 'image/heic' }));
+    expect(screen.queryByText(/too large/)).toBeNull();
+    await user.type(screen.getByLabelText('Message'), 'The ledger.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(rows()).toEqual([]);
+    open();
+    await screen.findByText('Sent to Wren');
+    expect(rows().map((m) => [m.body, m.attachment_name, m.attachment_type])).toEqual([['The ledger.', 'ledger.heic', 'image/jpeg']]);
+  });
+
+  // Purpose (review of #475, finding 2): a pick refused for its size takes the place of one still being made ready, so
+  // the earlier picture never lands as the attachment.
+  it('a refused pick drops the picture still being made ready', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+    await user.upload(picker, new File([new Uint8Array(12 * 1024 * 1024)], 'chart.png', { type: 'image/png' }));
+    expect(await screen.findByText('That picture is too large. Choose one under 10 MB.')).toBeTruthy();
+    await act(async () => open());
+    expect(screen.queryByText(/ledger\.heic/)).toBeNull();
+    expect(screen.queryByText(/chart\.png/)).toBeNull();
+  });
+
+  // Purpose (review of #475 round 2, nit 3): a picture of another type too large for a tablet to open safely (over
+  // 25 MB) is refused before it is opened, in the composer's own "too large" words.
+  it('refuses a very large picture of another type before opening it', async () => {
+    const { user, picker } = await gmPicker();
+    const reader = vi.fn(() => Promise.reject(new Error('should not be opened')));
+    vi.stubGlobal('createImageBitmap', reader);
+    await user.upload(picker, new File([new Uint8Array(26 * 1024 * 1024)], 'survey.tiff', { type: 'image/tiff' }));
+    expect(await screen.findByText('That picture is too large. Choose one under 10 MB.')).toBeTruthy();
+    expect(reader).not.toHaveBeenCalled();
+    expect(screen.queryByText(/survey\.tiff/)).toBeNull();
+  });
+
+  // Purpose (review of #475 round 2, nits 1 and 2): while Send waits for the picture it shows the busy state, and words
+  // typed during the wait are sent with the rest; the field is then emptied of what was sent.
+  it('a Send that waits for the picture shows it is busy and sends what was typed meanwhile', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+    await user.type(screen.getByLabelText('Message'), 'The ledger.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('true');
+    await user.type(screen.getByLabelText('Message'), ' Burn it.');
+    open();
+    await screen.findByText('Sent to Wren');
+    expect(rows().map((m) => m.body)).toEqual(['The ledger. Burn it.']);
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('false');
   });
 
   it('offline, Send keeps the message on this device and sends it when the connection is back', async () => {
