@@ -13,7 +13,7 @@ import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type Route
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
-import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
+import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type OldIdsReads, type RuleSwitch } from './placeRules.ts';
 import { renamedLocationId, renamesIn } from './renamedPlaces.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
@@ -351,7 +351,8 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id))]);
+  const oldIdsReads: OldIdsReads = new Map();
+  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (!switches || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
