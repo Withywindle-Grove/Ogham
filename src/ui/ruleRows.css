@@ -134,6 +134,11 @@
   .rule-row__control {
     flex: 1 1 100%;
   }
+
+  /* A two-state rule's bare Switch (sp-14) stays at the row's right on a phone too (56-6): only buttons drop under. */
+  .rule-row__control.rule-row__control--switch {
+    flex: none;
+  }
 }
 
 /* The current choice as a button (tf-3): its name, "1 of N" and ▾; long names wrap inside it. On a phone the
@@ -318,4 +323,170 @@
 .rule-presets__preset {
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+/* A supplement's group (C2; mockup december/56, 56-1 and 56-6): its name a heading, not a fold, with what it holds and
+   "Written for" under it; the kinds and the topics at the source's edge, every row one step in, never more. */
+.supplement__head {
+  padding-block: var(--space-3) var(--space-2);
+}
+
+.supplement__head .rule-group__heading {
+  margin: 0;
+}
+
+.supplement__line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+.supplement__kind > .campaign-rules__toggle,
+.supplement__topic > .campaign-rules__toggle,
+.supplement__topic-head {
+  border-block-end: var(--row-rule);
+}
+
+/* A topic's line: the name in the body's bold, a step under a kind's (56-1 .fold.l2). */
+.campaign-rules__toggle--topic .campaign-rules__name,
+.supplement__topic-head .campaign-rules__name {
+  font-family: var(--font-body);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-16);
+}
+
+/* A topic's timing, once, under its line (C3). */
+.campaign-rules__when {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Two topics or fewer: plain headings, lined up with the fold lines' words. */
+.supplement__topic-head {
+  margin: 0;
+  padding: var(--space-2) 0 var(--space-2) calc(var(--space-4) + var(--space-2));
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* One indent at most (C2): every row one step in from the kind and its topics. */
+.supplement__rows {
+  display: flex;
+  flex-direction: column;
+  margin-inline-start: var(--space-5);
+}
+
+/* A GM toolkit or adventure article (C05; 56-3): the whole row the Switch (ds-1c), its name and what it holds at the
+   left, the track at the right, on a phone too; the row's padding sits outside the Switch, so two rows keep 8 px. */
+.part-row > .switch {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+.part-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* A piece off that characters use (#328; 56-3): the Warning line under its row's words, wrapping a long name. */
+.rule-row__used {
+  overflow-wrap: anywhere;
+}
+
+/* Pick lists side by side (sp-23; 56-1, 56-6): one column of buttons, every one the widest's width, at the rows' right
+   on a tablet; on a phone under their words, at the left, still one width. Each row is a subgrid of the group's. */
+.supplement__picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: var(--space-3);
+}
+
+.supplement__picks > .rule-pick {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.supplement__picks > .rule-pick > .rule-row__control {
+  grid-column: 2;
+  max-inline-size: none;
+}
+
+.supplement__picks .rule-pick__button {
+  inline-size: 100%;
+}
+
+/* The group's last row keeps its dotted rule when a row follows the group. */
+.supplement__picks:not(:last-child) > .rule-pick:last-child {
+  border-block-end: var(--line-hair) dotted var(--row-rule);
+}
+
+@media (max-width: 599px) {
+  .supplement__picks {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .supplement__picks > .rule-pick > .rule-row__text {
+    grid-column: 1 / -1;
+  }
+
+  .supplement__picks > .rule-pick > .rule-row__control {
+    grid-column: 1;
+  }
+}
+
+/* The choices' pop-up, pick many (C3; 56-2): the count, then Allow all and Allow none, 8 px apart; on a phone the
+   count on its own line and the two buttons sharing the width. */
+.pick-sheet__all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.pick-sheet__count {
+  flex: 1 1 auto;
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+/* A member per row; two columns in the Wide pop-up from 700 px, one in the sheet. */
+.pick-sheet__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-5);
+}
+
+.pick-member__name {
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.pick-member__name .info-button {
+  vertical-align: middle;
+}
+
+@media (min-width: 700px) {
+  .pick-sheet__rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* In two columns the last row of each keeps its rule only when another row sits under it. */
+  .pick-sheet__rows > .pick-member:nth-last-child(2):nth-child(odd) {
+    border-block-end: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .pick-sheet__count {
+    flex-basis: 100%;
+  }
+
+  .pick-sheet__all > .button-secondary {
+    flex: 1 1 0;
+  }
 }

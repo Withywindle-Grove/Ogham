@@ -6,11 +6,13 @@
 //   * a source group shows every rule (no Show all), the changed first; rows hold their place while it stays open and
 //     re-sort when it is folded and opened again;
 //   * a rule card folds to one line while a choice counts and starts open while none does or a new one waits (rc-fold).
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { heldOrder, RuleClashCallout, RuleKeyCard, RuleRow, RuleSourceGroup, segmentLabels, type RuleChoice } from './ruleRows.tsx';
+import type { PickMember } from '../modules/library/supplementList.ts';
+import { ToastHost } from './ToastHost.tsx';
+import { heldOrder, PickListRow, RuleClashCallout, RuleKeyCard, RuleRow, RuleSourceGroup, segmentLabels, switchChoices, type RuleChoice } from './ruleRows.tsx';
 
 afterEach(cleanup);
 
@@ -73,6 +75,88 @@ describe('a rule row', () => {
   });
 });
 
+// sp-14 (C-2 A, ruled at sitting B, 2026-11-30): a two-state rule is the bare Switch beside its ⓘ; segments stay for
+// three choices or more, and for two named ways.
+describe('a two-state rule is the Switch (sp-14)', () => {
+  const ON_OFF: RuleChoice[] = [
+    { id: 'off', name: 'Off', notes: 'Lanterns burn as long as the night lasts.' },
+    { id: 'on', name: 'On', notes: 'A lantern needs a flask of oil each night.' },
+  ];
+
+  // Purpose: only exactly two choices from one pack, one reading on and the other off (by id or name, yes/no too, in
+  // either order) are two-state; two named ways, three choices, or two packs' choices are not.
+  it('knows a two-state rule by its words, in either order', () => {
+    expect(switchChoices(ON_OFF)).toEqual({ on: 'on', off: 'off' });
+    expect(switchChoices([{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }])).toEqual({ on: 'on', off: 'off' });
+    expect(switchChoices([{ id: 'n', name: 'No' }, { id: 'y', name: 'Yes' }])).toEqual({ on: 'y', off: 'n' });
+    expect(switchChoices([{ id: 'yes', name: 'Allowed' }, { id: 'no', name: 'Not allowed' }])).toEqual({ on: 'yes', off: 'no' });
+    expect(switchChoices([{ id: 'off', name: 'Off' }, { id: 'lifted', name: 'Lifted' }])).toBeNull();
+    expect(switchChoices([{ id: 'asc', name: 'Ascending' }, { id: 'desc', name: 'Descending' }])).toBeNull();
+    expect(switchChoices([...ON_OFF, { id: 'half', name: 'Half' }])).toBeNull();
+    expect(switchChoices([{ id: 'on', name: 'On', pack: 'Fen Rules' }, { id: 'off', name: 'Off', pack: 'Reed Zine' }])).toBeNull();
+  });
+
+  // Purpose: an on/off rule shows the bare Switch read with the rule's name and its state, not two segments; the
+  // description waits behind ⓘ with each choice's notes.
+  it('draws the bare Switch named by its row, the description behind ⓘ', async () => {
+    const user = userEvent.setup();
+    render(<RuleRow name="Lanterns need oil" about="Whether a lantern burns oil." source="Fen Rules, p. 12" choices={ON_OFF} current="off" defaultChoice="off" onChoose={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Lanterns need oil' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.querySelector('[data-mark]')?.getAttribute('data-mark')).toBe('cross');
+    expect(screen.queryByRole('group', { name: 'Choose Lanterns need oil' })).toBeNull();
+    expect(screen.queryByText('Whether a lantern burns oil.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Lanterns need oil' }));
+    const about = within(screen.getByRole('dialog', { name: 'Lanterns need oil' }));
+    expect(about.getByText('Whether a lantern burns oil.')).toBeTruthy();
+    expect(about.getByText(/A lantern needs a flask of oil each night/)).toBeTruthy();
+  });
+
+  // Purpose: a tap on the Switch chooses the other state, both ways, by the choices' ids.
+  it('saves on a tap, on and off', async () => {
+    const onChoose = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<RuleRow name="Slow healing" source="Fen Rules" choices={[{ id: 'y', name: 'Yes' }, { id: 'n', name: 'No' }]} current="n" defaultChoice="n" onChoose={onChoose} />);
+    await user.click(screen.getByRole('switch', { name: 'Slow healing' }));
+    expect(onChoose).toHaveBeenLastCalledWith('y');
+    rerender(<RuleRow name="Slow healing" source="Fen Rules" choices={[{ id: 'y', name: 'Yes' }, { id: 'n', name: 'No' }]} current="y" defaultChoice="n" onChoose={onChoose} />);
+    const toggle = screen.getByRole('switch', { name: 'Slow healing' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.querySelector('[data-mark]')?.getAttribute('data-mark')).toBe('tick');
+    await user.click(toggle);
+    expect(onChoose).toHaveBeenLastCalledWith('n');
+  });
+
+  // Purpose: a switched rule away from its default still says "changed (the book: …)" as built.
+  it('says "changed (the book: Off)" when on against the book', () => {
+    render(<RuleRow name="Lanterns need oil" source="Fen Rules" choices={ON_OFF} current="on" defaultChoice="off" onChoose={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Lanterns need oil' }).textContent).toContain('Fen Rules, changed (the book: Off)');
+  });
+
+  // Purpose: a locked two-state rule's Switch stays tappable and says why, choosing nothing (never disabled).
+  it('a blocked Switch says why and changes nothing', async () => {
+    const onChoose = vi.fn();
+    const onBlocked = vi.fn();
+    const user = userEvent.setup();
+    render(<RuleRow name="Lanterns need oil" source="Fen Rules" choices={ON_OFF} current="off" defaultChoice="off" onChoose={onChoose} blocked="Locked once the campaign starts." onBlocked={onBlocked} />);
+    const toggle = screen.getByRole('switch', { name: 'Lanterns need oil' });
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    await user.click(toggle);
+    expect(onBlocked).toHaveBeenCalledWith('Locked once the campaign starts.');
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  // Purpose: three choices keep their segments, and two named ways keep theirs, with no Switch.
+  it('three choices and two named ways keep segments', () => {
+    render(<RuleRow name="Initiative ties" source="Fen Rules" choices={TIES} current="again" defaultChoice="again" onChoose={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Choose Initiative ties' })).toBeTruthy();
+    cleanup();
+    render(<RuleRow name="Armour" source="Fen Rules" choices={[{ id: 'asc', name: 'Ascending' }, { id: 'desc', name: 'Descending' }]} current="asc" defaultChoice="asc" onChoose={vi.fn()} />);
+    expect(within(screen.getByRole('group', { name: 'Choose Armour' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ascending', 'Descending']);
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
 /** Three on/off rules in one group, the GM toggling them. */
 function Group() {
   const [values, setValues] = useState<Record<string, string>>({ oil: 'off', heal: 'on', reroll: 'off' });
@@ -104,8 +188,8 @@ describe('a source group (tf-2, tf-5)', () => {
     render(<Group />);
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
     expect(order()).toEqual(['Slow healing', 'Lanterns need oil', 'Re-roll hit points']);
-    await user.click(within(screen.getByRole('group', { name: 'Choose Re-roll hit points' })).getByRole('button', { name: 'On' }));
-    await user.click(within(screen.getByRole('group', { name: 'Choose Slow healing' })).getByRole('button', { name: 'Off' }));
+    await user.click(screen.getByRole('switch', { name: 'Re-roll hit points' }));
+    await user.click(screen.getByRole('switch', { name: 'Slow healing' }));
     expect(order()).toEqual(['Slow healing', 'Lanterns need oil', 'Re-roll hit points']);
     expect(within(screen.getByRole('group', { name: 'Re-roll hit points' })).getByText('changed')).toBeTruthy();
     const head = screen.getByRole('button', { name: /^Fen Rules/ });
@@ -249,5 +333,133 @@ describe('a rule card folds (rc-fold)', () => {
     expect(card.getByText('Now: Fen Rules, Roll again until someone wins (on top).')).toBeTruthy();
     await user.click(line);
     expect(screen.queryByRole('group', { name: 'New choice for initiative ties' })).toBeNull();
+  });
+});
+
+describe('a pick list (C3; 56-2)', () => {
+  const KIN: PickMember[] = [
+    { id: 'lantern', name: 'Lantern Warden', source: 'Reed Zine 3', about: 'Keeps the lamps on the causeway.', allowed: false },
+    { id: 'mire', name: 'Mire-dancer', source: 'Reed Zine 3', about: '', allowed: false },
+    { id: 'stone', name: 'Stone-sleeper', source: 'Reed Zine 4', about: '', allowed: false },
+    { id: 'toad', name: 'Toad-speaker', source: 'Reed Zine 4', about: '', allowed: true },
+  ];
+  let told: string[] = [];
+
+  /** The row over a list kept as its caller keeps it: each change saved at once, the members following. */
+  function Kept({ onSave = () => true, blocked }: { onSave?: (ids: readonly string[], allowed: boolean) => boolean | Promise<boolean>; blocked?: string }) {
+    const [allowed, setAllowed] = useState(KIN.filter((m) => m.allowed).map((m) => m.id));
+    return (
+      <PickListRow
+        name="Kin-classes"
+        members={KIN.map((m) => ({ ...m, allowed: allowed.includes(m.id) }))}
+        blocked={blocked}
+        onBlocked={(why) => told.push(why)}
+        onChange={(ids, on) => {
+          const ok = onSave(ids, on);
+          if (ok === true) setAllowed((now) => (on ? [...now, ...ids.filter((id) => !now.includes(id))] : now.filter((id) => !ids.includes(id))));
+          return ok;
+        }}
+      />
+    );
+  }
+
+  function renderList(props: Parameters<typeof Kept>[0] = {}) {
+    told = [];
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <Kept {...props} />
+      </ToastHost>,
+    );
+    return user;
+  }
+
+  const openList = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: /^Kin-classes: / }));
+    return within(screen.getByRole('dialog', { name: 'Kin-classes' }));
+  };
+
+  // Purpose: the row says the list's state on its button ("1 of 4 allowed ▾"), and a screen reader hears it with the
+  // list's name; the pop-up's head says it again and is read out as it changes; each switch is read with its member's
+  // name and state (US 41).
+  it('says its state on the row and at the head, to a screen reader too', async () => {
+    const user = renderList();
+    const button = screen.getByRole('button', { name: 'Kin-classes: 1 of 4 allowed. Change' });
+    expect(button.textContent).toBe('1 of 4 allowed▾');
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    const sheet = await openList(user);
+    expect(sheet.getByText('1 of 4 allowed').getAttribute('aria-live')).toBe('polite');
+    expect(sheet.getAllByRole('switch').map((s) => `${s.getAttribute('aria-label')} ${s.getAttribute('aria-checked')}`)).toEqual([
+      'Lantern Warden false',
+      'Mire-dancer false',
+      'Stone-sleeper false',
+      'Toad-speaker true',
+    ]);
+    await user.click(sheet.getByRole('switch', { name: 'Mire-dancer' }));
+    expect(sheet.getByText('2 of 4 allowed')).toBeTruthy();
+  });
+
+  // Purpose: Allow all and Allow none switch every member at once, each as one save of the members it moves, and the
+  // count follows; a tap with nothing to move saves nothing (the button is never disabled).
+  it('allows all and none, each one save', async () => {
+    const calls: [readonly string[], boolean][] = [];
+    const user = renderList({
+      onSave: (ids, on) => {
+        calls.push([ids, on]);
+        return true;
+      },
+    });
+    const sheet = await openList(user);
+    await user.click(sheet.getByRole('button', { name: 'Allow all 4' }));
+    expect(sheet.getByText('4 of 4 allowed')).toBeTruthy();
+    expect(sheet.getAllByRole('switch').every((s) => s.getAttribute('aria-checked') === 'true')).toBe(true);
+    await user.click(sheet.getByRole('button', { name: 'Allow all 4' }));
+    await user.click(sheet.getByRole('button', { name: 'Allow none' }));
+    expect(sheet.getByText('0 of 4 allowed')).toBeTruthy();
+    expect(calls).toEqual([
+      [['lantern', 'mire', 'stone'], true],
+      [['lantern', 'mire', 'stone', 'toad'], false],
+    ]);
+  });
+
+  // Purpose: three switches, then closing, give one toast, "Allowed 3 kin-classes.", whose Undo switches all three back;
+  // closing a visit that changed nothing shows no toast (56-2; US 15).
+  it('three switches then close: one toast, its Undo reversing all three', async () => {
+    const user = renderList();
+    const sheet = await openList(user);
+    for (const name of ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper']) await user.click(sheet.getByRole('switch', { name }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('status').textContent).toContain('Allowed 3 kin-classes.');
+    expect(screen.getByRole('button', { name: 'Kin-classes: 4 of 4 allowed. Change' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Kin-classes: 1 of 4 allowed. Change' })).toBeTruthy();
+    const again = await openList(user);
+    await user.click(again.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/^Allowed/)).toBeNull();
+  });
+
+  // Purpose: a switch that fails to save goes back, so the screen never says what is not stored (US 36).
+  it('puts a switch back when its save fails', async () => {
+    const user = renderList({ onSave: () => Promise.resolve(false) });
+    const sheet = await openList(user);
+    await user.click(sheet.getByRole('switch', { name: 'Lantern Warden' }));
+    await waitFor(() => expect(sheet.getByRole('switch', { name: 'Lantern Warden' }).getAttribute('aria-checked')).toBe('false'));
+    expect(sheet.getByText('1 of 4 allowed')).toBeTruthy();
+  });
+
+  // Purpose: a member's ⓘ opens what it is, over the list (only a member with words to show has one); a blocked list
+  // (a retired campaign) says why on a tap and opens nothing (never disabled).
+  it("opens a member's ⓘ, and a blocked list says why", async () => {
+    const user = renderList();
+    await openList(user);
+    await user.click(screen.getByRole('button', { name: 'About Lantern Warden' }));
+    expect(within(screen.getByRole('dialog', { name: 'Lantern Warden' })).getByText('Keeps the lamps on the causeway.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'About Mire-dancer' })).toBeNull();
+    cleanup();
+    const again = renderList({ blocked: 'This campaign is retired.' });
+    await again.click(screen.getByRole('button', { name: /^Kin-classes: / }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(told).toEqual(['This campaign is retired.']);
   });
 });

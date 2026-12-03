@@ -965,7 +965,7 @@ const SCENES: Scene[] = [
     name: 'gm-optional-rules-ask',
     open: async (page) => {
       await openOptionalRules(page);
-      await page.getByRole('group', { name: 'Lanterns need oil' }).getByRole('button', { name: /Yes/ }).click();
+      await page.getByRole('switch', { name: 'Lanterns need oil' }).click();
       await expect(page.getByRole('dialog', { name: 'Change Lanterns need oil?' })).toBeVisible();
     },
   },
