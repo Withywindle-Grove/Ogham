@@ -37,7 +37,7 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Stepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { bundleOf, copyOf } from './AddItem.tsx';
+import { bundleOf, copyOf } from './itemCopy.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';

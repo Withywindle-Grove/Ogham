@@ -10,7 +10,7 @@ import { traitValues, type TraitEntry, type TraitPick, type TraitStep } from '..
 import { addItem, loadInventory, removeItem, type CarrierRef } from '../modules/inventory/inventory.ts';
 import { piecesOf } from '../modules/characters/startingGear.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { bundleOf, copyOf, oneOffCopy } from './AddItem.tsx';
+import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import { sameRolledSpell, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
