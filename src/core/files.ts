@@ -17,6 +17,18 @@ export function storageRefused(error: { message?: string; statusCode?: string | 
   return String(error.statusCode ?? '') === '403' || error.status === 403 || /row-level security/i.test(error.message ?? '');
 }
 
+/** Whether a storage write was refused for the file's type, which its bucket doesn't take (Storage answers 415). Trying
+ *  the same file again never helps, so the person reads `typeRefusedWords`, never "check your connection". */
+export function typeRefused(error: { message?: string; statusCode?: string | number } | null): boolean {
+  if (!error) return false;
+  return String(error.statusCode ?? '') === '415' || /mime type/i.test(error.message ?? '');
+}
+/** What happened and what to do, when a bucket refused a picture for its type (#454): `sent` for a message's, `saved`
+ *  for one kept (a pack's map). */
+export const typeRefusedWords = (done: 'sent' | 'saved') => `That type of picture can't be ${done}. Try a JPEG or PNG.`;
+/** A picture this device can't open, so it can't be made ready. */
+export const UNREADABLE_PICTURE = "Couldn't read that picture. Try a JPEG or PNG.";
+
 /** The database works out each file's place: <campaign id>/<asset id>. */
 export const assetPath = (campaignId: string, assetId: string) => `${campaignId}/${assetId}`;
 
