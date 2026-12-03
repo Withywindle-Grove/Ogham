@@ -12,8 +12,9 @@ export const versionOf = (path: string) => (/-([\d.]+)\.pack\.json$/.exec(path)?
 /** A pack's meta.id from its raw text, or the path when it has none (or doesn't read), so it still stands alone. */
 export function packIdOf(path: string, raw: string): string {
   try {
-    const meta: unknown = (JSON.parse(raw) as { meta?: unknown }).meta;
-    const id = typeof meta === 'object' && meta !== null ? (meta as { id?: unknown }).id : undefined;
+    const parsed: unknown = JSON.parse(raw);
+    const meta = typeof parsed === 'object' && parsed !== null && 'meta' in parsed ? parsed.meta : undefined;
+    const id = typeof meta === 'object' && meta !== null && 'id' in meta ? meta.id : undefined;
     return typeof id === 'string' && id !== '' ? id : path;
   } catch {
     return path;
@@ -35,6 +36,7 @@ export function packsById(files: Record<string, string>): RealPack[] {
     const held = chosen.get(id);
     if (!held || newer(versionOf(path), versionOf(held))) chosen.set(id, path);
   }
+  // The `!` is true: every path in `chosen` is a key of `files` (the loop above took it from there).
   return [...chosen.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, path]) => ({ id, path, raw: files[path]! }));
 }
 
@@ -48,8 +50,11 @@ type Fs = { existsSync: (p: string) => boolean; readdirSync: (p: string) => stri
 
 /** The newest-pack folder's packs, one per meta.id in its order; empty where the folder is missing (GitHub). */
 export async function readNewestPacks(): Promise<RealPack[]> {
+  // The casts are true, and needed: this file is type-checked with the browser's types, which have no `node:fs` and
+  // no `process`; these tests only run under Vitest in Node, where both are there with the shapes named here. The
+  // `as string` keeps the bundler from resolving `node:fs` for the browser build.
   const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as Fs;
-  const node = (globalThis as unknown as { process: { env: Record<string, string | undefined>; cwd: () => string } }).process;
+  const node =(globalThis as unknown as { process: { env: Record<string, string | undefined>; cwd: () => string } }).process;
   const dir = findPackFolder(node.env.PACKS_DIR, node.cwd(), fs.existsSync);
   if (!dir) return [];
   const names = fs.readdirSync(dir).filter((f) => f.endsWith('.pack.json'));

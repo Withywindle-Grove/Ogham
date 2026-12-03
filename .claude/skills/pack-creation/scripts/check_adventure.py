@@ -11,8 +11,9 @@ It checks, with no extra installs:
   else listed as needing that pack, and checked against meta.requires;
 - images: alt text, crops always gm, readAloud pointing at crops;
 - a page reference (source) on every entry;
-- the 2026-10-24 rulings: treasure `value` (old valueGp is converted,
-  coins the setting doesn't define are warned about), rumour truth as strings (a plain true/false is warned about),
+- the 2026-10-24 rulings: treasure `value` in whole coins (an old valueGp is not converted: nothing reads it;
+  coins the setting doesn't define are warned about), rumour truth as "true", "false" or "partial"
+  (a plain true/false is warned about),
   roster entries with npcId or name (never both), adventure mechanics without a
   ruleKey, and every `option` link naming a real switch and choice;
 - possible leaks: player-facing text naming an NPC, a hidden route's far end,
@@ -177,15 +178,20 @@ def check_rulings(pack, others, report):
         if isinstance(ec, dict) and ec.get("tableId") and ec.get("tableRef"):
             errors.append(f"locations[{loc.get('id')}].encounterCheck: has both tableId and tableRef (one or the other)")
 
-    # e. Treasure value in whole coins; valueGp is converted at import.
+    # e. Treasure value in whole coins; an old valueGp is not converted: nothing reads it (07, Locations).
     for loc in pack.get("locations", []):
         for i, item in enumerate(loc.get("treasure", []) or []):
             path = f"locations[{loc.get('id')}].treasure[{i}]"
             if "valueGp" in item and "value" in item:
                 errors.append(f"{path}: has both value and valueGp (use value)")
             elif "valueGp" in item and item["valueGp"] is not None:
-                warnings.append(f"{path}: valueGp is converted to value {{\"gp\": n}} at import; write value")
-            check_coins(f"{path}.value", item.get("value"))
+                warnings.append(f"{path}: valueGp is not converted (nothing reads it); write value {{\"gp\": n}}")
+            value = item.get("value")
+            if isinstance(value, dict):
+                for coin, amount in value.items():
+                    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+                        errors.append(f"{path}.value.{coin}: {amount!r} isn't a whole number of coins")
+            check_coins(f"{path}.value", value)
     for shop in pack.get("shops", []):
         for i, line in enumerate((shop.get("stock") or []) + (shop.get("services") or [])):
             check_coins(f"shops[{shop.get('id')}] line {i + 1} price", line.get("price"))
@@ -203,9 +209,13 @@ def check_rulings(pack, others, report):
             if isinstance(row, dict) and "note" in row and not isinstance(row["note"], str):
                 warnings.append(f"tables[{table.get('id')}].rows[{i}].note: isn't text")
 
-    # b. Rumour truth is a string; plain true/false is converted at import.
+    # b. Rumour truth is "true", "false" or "partial" (07, Rumours); plain true/false is converted at import.
     for table in pack.get("tables", []):
         for i, row in enumerate(table.get("rows", []) or []):
+            truth = row.get("truth") if isinstance(row, dict) else None
+            if truth is not None and not isinstance(truth, bool) and truth not in ("true", "false", "partial"):
+                errors.append(f"tables[{table.get('id')}].rows[{i}].truth: {truth!r} isn't "
+                              "\"true\", \"false\" or \"partial\"")
             if isinstance(row, dict) and isinstance(row.get("truth"), bool):
                 warnings.append(f"tables[{table.get('id')}].rows[{i}].truth: write \"{str(row['truth']).lower()}\" "
                                 "(a plain true/false is converted at import)")

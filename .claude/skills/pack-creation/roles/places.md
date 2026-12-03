@@ -15,14 +15,14 @@ Cut the book into entries as [`mechanics.md`](mechanics.md), Cutting entries, sa
 ## Building
 
 - Write only planned entries, under their planned ids; propose anything else to the Pack Creator with its kind, name, page and why ([`SKILL.md`](../SKILL.md), §6). Leave encounter checks to Mechanics: they are merged onto your places.
-- **Places:** nest each place under its parent, in version 4's place words ([Versions](../../../../docs/07-content-packs.md#versions)). Each clue is its own entry with its page. A creature a trap springs goes in `contents`, its trigger in `hazards`.
+- **Places:** nest each place under its parent, in version 4's place words ([Versions](../../../../docs/07-content-packs.md#versions)). Each clue is its own entry with its page. Sort a place's creatures and traps into `contents` and `hazards` as [locations](../../../../docs/07-content-packs.md#2-locations-ruling-2-ruling-11) says.
 - **The player layer** holds nothing the players could not yet know: read each place's player view against its GM layer, its clues, the people's names and the hidden routes before you hand back.
 - **Read-aloud text:** where the Pack Creator keeps crops ([`images.md`](images.md)), list each place's planned crops in page order; the text itself goes where 07's whose-words table puts it.
 - **Routes:** a secret way is hidden and stays out of every list of exits. Where the book's map draws no links, follow [Maps that draw no links](../../../../docs/07-content-packs.md#3-routes-and-the-hour-unit-ruling-3) and mark every link you draw as added. **Before the pack is finished,** take every added link to the GM: `pack:check` lists them per Area; the GM keeps or drops each.
-- **A person** gets a roster line by id when the book gives them more than a line anywhere else, else an inline name.
-- **The timeline** holds day-based beats only; a beat a track sets off is a one-off threshold on that track; a conditional beat ("if the party does nothing") stays a GM note with its page.
+- **A person on a roster:** by id or by an inline name, as [tracks](../../../../docs/07-content-packs.md#8-tracks-ruling-8-ruling-10) says.
+- **The timeline:** write its beats as [timeline](../../../../docs/07-content-packs.md#10-timeline-ruling-10) says; a conditional beat ("if the party does nothing") stays a GM note with its page.
 - **An adventure's hooks:** every hook the book offers, as its own kind, never as a rule hook.
-- **One switch per mechanic:** each track, roster, track-driven encounter chance and the timeline reminders get their own switch, linked from the entry it turns off; its note says what "off" leaves (a GM note with its page).
+- **Switches:** give the adventure's mechanics their switches as [turning mechanics off](../../../../docs/07-content-packs.md#14-turning-mechanics-off-toggle-rule-ruled-2026-10-24) says, each linked from the entry it turns off; its note says what "off" leaves (a GM note with its page).
 - A reading doubt: build it on your suggestion, mark it with its page, and hand it back for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 
 ## Before handing back

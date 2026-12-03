@@ -35,6 +35,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
+| Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
 | `pack-reviewer` | Opus, high | The one pack reviewer, read-only, in a fresh session: reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings (`.claude/skills/pack-creation/roles/reviewer.md`) |
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
 | `scout` | Haiku | Searches, "where is X", log reading |

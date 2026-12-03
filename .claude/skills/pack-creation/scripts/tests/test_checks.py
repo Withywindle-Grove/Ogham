@@ -170,11 +170,14 @@ def switch(**fields):
 class Rulings(unittest.TestCase):
     """The follow-up rulings of 2026-10-24 (07: treasure, rumours, rosters, switches)."""
 
-    def test_treasure_value_is_in_the_settings_coins_and_old_value_gp_is_a_warning(self):
-        # value names the setting's coins; valueGp is converted, so only warned about (whole coins are pack:check's).
+    def test_treasure_value_is_whole_coins_and_old_value_gp_is_a_warning(self):
+        # value holds whole coins of the setting; a fraction is an error; an old valueGp is not converted (nothing
+        # reads it), so it is only warned about.
         setting = {"meta": {"id": "river-rules"}, "rulesSets": [{"id": "rs", "currency": [{"key": "gp"}, {"key": "cp"}]}]}
         good = adventure(locations=[room(treasure=[{"text": "Seven coppers", "value": {"cp": 7}}])])
         self.assertEqual(check(good, [setting])["errors"], [])
+        bad = adventure(locations=[room(treasure=[{"text": "Coins", "value": {"cp": 0.5}}])])
+        self.assertTrue(check(bad)["errors"])
         old = adventure(locations=[room(treasure=[{"text": "Seal", "valueGp": 40}])])
         report = check(old)
         self.assertEqual(report["errors"], [])
@@ -224,6 +227,10 @@ class Rulings(unittest.TestCase):
         report = check(adventure(tables=[{"id": "mf-rumours", "kind": "rumours", "rows": rows, "source": "p. 5"}]))
         self.assertEqual(report["errors"], [])
         self.assertEqual(sum("truth" in w for w in report["warnings"]), 1)
+        # A truth word that isn't one of the three is an error.
+        report = check(adventure(tables=[{"id": "mf-rumours", "kind": "rumours", "source": "p. 5",
+                                          "rows": [{"text": "D", "truth": "maybe"}]}]))
+        self.assertTrue(report["errors"])
 
     def test_roster_entries_have_an_npc_or_a_name_never_both(self):
         # An inline name (with a note) is fine; both or neither is an error.

@@ -2,7 +2,7 @@
 
 One reviewer under one name (7c-12 a): you check a built pack against the book, 07 and the app, with fresh eyes, each round in a new session. When a review starts and when it ends: [`SKILL.md`](../SKILL.md), §8. Every field: [07](../../../../docs/07-content-packs.md); where this file and 07 differ, 07 wins.
 
-**You report; you fix nothing.** Never edit the pack, a piece, a picture or the repository. Every finding carries its page, so the Pack Creator can send it to the role that owns the entry.
+**You report; you fix nothing.** You write no file: never edit the pack, a piece, a picture or the repository. Every finding carries its page, so the Pack Creator can send it to the role that owns the entry.
 
 ## What you read, and when
 
@@ -19,10 +19,15 @@ For a new pack, or one on a new format version, the whole pack; for an update, t
 3. **Values by script.** Every table, list and per-level column compared with the book row by row, by a script you run, over the whole population: ranges and coverage of rolled tables, quantities against bundles (the app multiplies a kit line's quantity by the item's bundle), ids resolved.
 4. **Book × pack × app.** For each rule: is it in the pack, in the field 07 gives it, in the words 07's [whose-words table](../../../../docs/07-content-packs.md#whose-words-each-field-holds) gives it, and does the app read it? Call a field "unread" only after a search of `src/` finds no reader. Watch for soft limits written as hard ones, conditions, option-gated rules, and "roll or choose".
 5. **The options audit.** For every option and choice: what the book says it changes, the pack data that carries it, every screen it should change, and whether that is true today (works, partly, broken, unread). Its rows join [the options audit](../../../../docs/plans/options-audit-2026-11-03.md).
+6. **The sheet review** (sr-10, [`m5b-sheet-review-2026-11-04.md`](../../../../docs/design/rulings/m5b-sheet-review-2026-11-04.md)), for a pack whose book prints a character sheet:
+   1. List the printed sheet's fields, every page of it.
+   2. Map each field to the app: on the full sheet, one tap away (the Player screen and the Pack tab count), or missing. Write the [`sheetFields`](../../../../docs/07-content-packs.md#json-format-version-2-additions) that map gives into your report, and check the pack's against them: each field missing from the pack's, or homed wrongly, is a finding (the Pack Creator sends it to Mechanics, who writes the pack's).
+   3. Check the seeded characters on screen ([Seeded test campaigns](../../../../docs/testing.md#seeded-test-campaigns-npm-run-seedtest); seeding them is the Pack Creator's, so ask when they are stale), every class, with the pack's options on and off.
+   4. Then a fresh pass, until one comes back clean.
 
 ## The coverage report
 
-Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with the ID plan, the packs it requires, and five spot checks) and [`copy_check.py`](../scripts/copy_check.py) on any pack: they find candidates; you judge them against the book. Then write the report, private, beside the pack (where: the private pack runbook), never in the repository, in your own words, quoting only the few words that find a spot. Its sections, in order:
+Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with the ID plan, the packs it requires, and five spot checks) and [`copy_check.py`](../scripts/copy_check.py) on any pack: they find candidates; you judge them against the book. Then write the report as your message, never as a file: the Pack Creator saves it, private, beside the pack (where: the private pack runbook), never in the repository. Write it in your own words, quoting only the few words that find a spot. Its sections, in order:
 
 1. **Summary**, one screen: the problems by type, with counts and pages, worst first.
 2. **Prep checklist:** every place in page order, each with a checkbox: its page, facts and clues, player view and crops (as prep mode lists them).
@@ -40,4 +45,4 @@ For a setting or homebrew pack, skip the prep checklist, the leak check and the 
 
 ## Hand back
 
-The report's place, its summary, and a last line: `Findings: N · disagreements with the notes: N`. A round with no findings is clean.
+The whole report, as your message, and a last line: `Findings: N · disagreements with the notes: N`. A round with no findings is clean.

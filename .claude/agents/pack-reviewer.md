@@ -1,6 +1,6 @@
 ---
 name: pack-reviewer
-description: The one pack reviewer. Independent, read-only review of a built pack against the book, 07 and the app, with fresh eyes; writes the coverage report and fixes nothing.
+description: The one pack reviewer. Independent, read-only review of a built pack against the book, 07 and the app, with fresh eyes; hands back the coverage report as its message and fixes nothing.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
