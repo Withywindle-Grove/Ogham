@@ -150,6 +150,10 @@ class AdventureCheck(unittest.TestCase):
         result = check(good)
         self.assertEqual([], [e for e in result["errors"] if "changelog" in e])
         self.assertEqual([], [o for o in result["offSpec"] if "changelog" in o])
+        # The date has no pattern here: a date in another form is pack:check's note, not a converter error.
+        other_date = adventure()
+        other_date["meta"]["changelog"] = [{"version": "1.1", "date": "December 1", "text": "Fixed."}]
+        self.assertEqual([], [e for e in check(other_date)["errors"] if "changelog" in e])
         wrong = adventure()
         wrong["meta"]["changelog"] = "1.1: the Bog lurker printed once."
         self.assertIn("pack.meta.changelog: should be array", check(wrong)["errors"])
