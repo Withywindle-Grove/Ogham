@@ -1,0 +1,1 @@
+- 2026-12-03 — [data] A patch that targets items through a category is the GM's when it changes an untold fact of any item there that starts unidentified, a cursed one in a plain category included: `private.is_masked` alone decides (#453) — one rule for what is hidden, by id or by category.

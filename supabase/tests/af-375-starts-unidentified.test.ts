@@ -220,8 +220,7 @@ describe('#375: an item that starts unidentified by itself', () => {
   // Purpose (#453; #375 ⚑ 2, ruled at sitting C of adventure-format, 2026-12-03; hard rule 5): a cursed item in a
   // plain category, targeted by a patch through that category, follows the item's own hidden state: the patch changes
   // what the brooch's face hides, so it is the GM's alone, as a patch by the brooch's id already is.
-  // Marked it.fails until the fix in private.patch_hides_target_field lands (a migration, not yet written).
-  it.fails('as a player, not allowed: a patch through the plain category of a cursed item is the GM’s', async () => {
+  it('as a player, not allowed: a patch through the plain category of a cursed item is the GM’s', async () => {
     must(
       await world.admin
         .from('library_entries')
