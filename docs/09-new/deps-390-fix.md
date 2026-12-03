@@ -1,0 +1,1 @@
+- 2026-12-03 — [process] The dev tools are updated (Playwright 1.65, Supabase CLI 3, Vitest 5.1, jsdom 31; Dependabot #390), and the layout shards use the Playwright 1.65.1 image. The scripts keep the CLI's `--linked` and `--db-url`: CLI 3 still takes them, with a warning, until CLI 4. CLI 3 asks before every push, and Enter means No — Claude (Technical ownership)

@@ -446,7 +446,7 @@ jobs:
     name: layout shard ${{ matrix.shard }}/6
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 75
     # 75, not 40, since the move to GitHub's machines (B11 trial, 21 Nov: shard 1 hit 40 and was cancelled).
     # Each shard has a group of its own and runs at once (cq-1b, Francis 2026-11-18).
