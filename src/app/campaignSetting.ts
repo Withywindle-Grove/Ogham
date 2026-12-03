@@ -17,6 +17,7 @@ import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '.
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { withClassReach } from '../modules/library/raceReach.ts';
 import { withRaceOptions } from '../modules/library/raceOptions.ts';
+import { madeChoice, oldIdsOf } from '../modules/library/renamedChoices.ts';
 import { resolveStack, stackOrder, type ResolvedEntry } from '../modules/library/stack.ts';
 import { titledData } from '../modules/library/sourceTitles.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
@@ -101,7 +102,11 @@ export function choiceInPlay(setting: { all: readonly { kind: string; packEntryI
   if (!option) return undefined;
   // An option that extends another (of-1) has no choice of its own: the base's counts.
   if (typeof option.data.extends === 'string' && option.data.extends.trim()) return undefined;
-  const chosen: unknown = setting.packs.find((p) => p.packId === option.packId)?.optionChoices[optionId];
+  // Read through a rename (spec supplement-import, ticket #315): a choice stored under an old id the option replaces
+  // counts, the new id first; the stored map is never rewritten.
+  const stored = setting.packs.find((p) => p.packId === option.packId)?.optionChoices ?? {};
+  const own = setting.all.filter((e) => e.kind === 'option' && e.packId === option.packId);
+  const chosen: unknown = madeChoice(stored, { id: optionId, replaces: oldIdsOf(own, 'option', optionId) });
   // A choice an overlay brought (of-1) counts only while that overlay is attached; else the default, as on the Rules row.
   const known = choiceIdsOf(setting.all, option);
   if (typeof chosen === 'string' && (known.size === 0 || known.has(chosen))) return chosen;

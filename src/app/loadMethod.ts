@@ -7,6 +7,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { combineEncumbrance, modesOffered } from '../modules/inventory/encumbrance.ts';
 import { campaignPresets, resolveRules, type Choices } from '../modules/library/options.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
+import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 
 /** One pack's entries and its choices, lowest in the stack first (the later sits on top). */
 export interface PackChoices {
@@ -16,12 +17,15 @@ export interface PackChoices {
 
 /** The load methods the packs give data for, under these choices ("none" always). */
 export function modesOfferedBy(packs: readonly PackChoices[]): EncumbranceMode[] {
-  return modesOffered(combineEncumbrance(packs.flatMap((p) => p.entries.filter((e) => e.kind === 'rulesSet').map((e) => resolveRules(e.data, p.choices).encumbrance))));
+  return modesOffered(combineEncumbrance(readThrough(packs).flatMap((p) => p.entries.filter((e) => e.kind === 'rulesSet').map((e) => resolveRules(e.data, p.choices).encumbrance))));
 }
+
+/** Each pack's choices read through a renamed option (renamedChoices.ts, ticket #315): for reading only, never saved. */
+const readThrough = (packs: readonly PackChoices[]) => packs.map((p) => ({ entries: [...p.entries], choices: choicesReadThrough(p.choices, p.entries) }));
 
 /** The load method the packs set under these choices, when they give its data; else "none". */
 export function loadMethodOf(packs: readonly PackChoices[]): EncumbranceMode {
-  const mode = campaignPresets(packs.map((p) => ({ entries: [...p.entries], choices: p.choices }))).encumbranceMode;
+  const mode = campaignPresets(readThrough(packs)).encumbranceMode;
   return mode && modesOfferedBy(packs).includes(mode) ? mode : 'none';
 }
 

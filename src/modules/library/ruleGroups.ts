@@ -23,6 +23,7 @@
 //     what it leaves (a locked rule once the campaign has started).
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
+import { madeChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 
@@ -33,9 +34,9 @@ export const WHEN_WORDS: Record<OptionalRule['changeLater'], string> = {
   lock: "can't change once the campaign starts",
 };
 
-/** The choice in use: the one made, else the rule's default. */
+/** The choice in use: the one made (read through a rename, the new id first: renamedChoices.ts), else the rule's default. */
 export const choiceOf = (rule: OptionalRule, choices: Choices): string => {
-  const made = choices[rule.id];
+  const made = madeChoice(choices, rule);
   return made !== undefined && rule.choices.some((c) => c.id === made) ? made : rule.defaultChoice;
 };
 
