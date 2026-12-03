@@ -17,6 +17,8 @@ import { conditionLookNotes, conditionNoteNotes } from './pack-descriptions.mjs'
 import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherErrors, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
+import { accepter, readAccepts } from './pack-accepts.mjs';
+import { repeatedSentenceNotes } from './pack-repeated-sentence.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
 import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
 import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
@@ -37,9 +39,10 @@ import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
-import { replacesErrors } from '../src/modules/library/replaces.ts';
+import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
-import { pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -79,6 +82,8 @@ if (unreadable.length > 0) {
   process.exit(2);
 }
 const paths = given.map((g) => g.path);
+// Notes already ruled (A-D15): the side file beside each pack given, folded at print time; errors are never folded.
+const accepts = accepter(readAccepts(paths.map((path) => dirname(path))));
 
 /** Checks one file and prints what it found; returns its exit code and, when it reads, the pack's name and entries. */
 async function checkOne(path) {
@@ -101,7 +106,7 @@ async function checkOne(path) {
     FORMAT_ONLY_PARTS.length > 0
       ? new RegExp(`^"(${FORMAT_ONLY_PARTS.join("|")})" isn't a part`)
       : null;
-  const warnings = read.pack.warnings.filter((w) => !formatOnly?.test(w));
+  const warnings = accepts.fold(read.pack.warnings.filter((w) => !formatOnly?.test(w)));
   console.log(
     `${meta.name}${meta.version ? ` (version ${meta.version})` : ""}, format version ${meta.formatVersion}, ${meta.kind}`,
   );
@@ -156,9 +161,14 @@ async function checkOne(path) {
   }
   // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
   notes.push(...countNotes(file), ...sourceCodeNotes(file));
-  if (notes.length > 0)
+  // A core entry naming an entry of the pack's own toolkit part (lb-14, A-D17): the toolkit switched off, it names nothing.
+  notes.push(...coreNamesToolkitNotes(file));
+  // One long sentence pasted into several entries (A-D16, lb-26).
+  notes.push(...repeatedSentenceNotes(entries));
+  const shownNotes = accepts.fold(notes);
+  if (shownNotes.length > 0)
     console.log(
-      `\nFormat notes (${notes.length}):\n${notes.map((n) => `  - ${n}`).join("\n")}`,
+      `\nFormat notes (${shownNotes.length}):\n${shownNotes.map((n) => `  - ${n}`).join("\n")}`,
     );
 
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
@@ -194,14 +204,17 @@ async function checkOne(path) {
 
   // The stat block layout (pf-13, pf-13a): errors the app can't read (exit 1), warnings for likely typos.
   const layout = statBlockLayoutFindings(file);
+  accepts.errors(layout.errors);
+  const layoutNotes = accepts.fold(layout.warnings);
   if (layout.errors.length > 0) console.log(`\nStat block layout, to fix (${layout.errors.length}):\n${layout.errors.map((e) => `  - ${e}`).join('\n')}`);
-  if (layout.warnings.length > 0) console.log(`\nStat block layout notes (${layout.warnings.length}):\n${layout.warnings.map((w) => `  - ${w}`).join('\n')}`);
+  if (layoutNotes.length > 0) console.log(`\nStat block layout notes (${layoutNotes.length}):\n${layoutNotes.map((w) => `  - ${w}`).join('\n')}`);
 
   // A bundle's pictures (B14, p2p-27): a missing one is named; the pack still imports, so the exit code stays.
   if (picked.picture) {
     const pictures = bundlePictures(file, picked.picture);
     console.log(`\nBundle: the pack file is ${picked.name}; pictures for ${pictures.found} of ${pictures.maps === 1 ? '1 map' : `${pictures.maps} maps`}.`);
-    if (pictures.missing.length > 0) console.log(`Missing pictures (${pictures.missing.length}; the pack still imports, and each can be added by hand):\n${pictures.missing.map((m) => `  - ${m}`).join('\n')}`);
+    const missing = accepts.fold(pictures.missing);
+    if (missing.length > 0) console.log(`Missing pictures (${missing.length}; the pack still imports, and each can be added by hand):\n${missing.map((m) => `  - ${m}`).join('\n')}`);
   }
 
   if (warnings.length > 0) console.log(`\nGood to know (${warnings.length}):\n${warnings.map((w) => `  - ${w}`).join('\n')}`);
@@ -213,10 +226,11 @@ async function checkOne(path) {
   // An ability's `roll` that isn't a skill's shape (plf-6): the app passes it over, so its row would show no chance.
   // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
-  // two entries claim.
+  // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = [...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...tableRowErrors(meta.name, file)];
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
+  accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
 
   // The importer is lenient on purpose; the editor checks each entry more strictly before saving it.
@@ -271,12 +285,12 @@ const packs = results.map((r) => r.pack).filter((p) => p !== null);
 /** Errors only the packs together show (pf-19's refused sets); any makes the exit code 1. */
 const libraryErrors = [];
 // Weapon modes' draws.itemId against the items of every file given (G-211): notes, the exit code stays.
-const drawNotes = weaponModeDrawsNotes(packs);
+const drawNotes = accepts.fold(weaponModeDrawsNotes(packs));
 if (drawNotes.length > 0) console.log(`\nWeapon mode notes (${drawNotes.length}):\n${drawNotes.map((n) => `  - ${n}`).join('\n')}`);
 // A person's holds naming another file given here by its meta id, checked against its items (G-228, #192): warnings,
 // the exit code stays.
-const heldNotes = holdsRefNotes(packs);
-if (heldNotes.length > 0) console.log(`\nWhat people carry (${heldNotes.length}):\n${heldNotes.map((n) => `  - Warning: ${n}`).join('\n')}`);
+const heldNotes = accepts.fold(holdsRefNotes(packs).map((n) => `Warning: ${n}`));
+if (heldNotes.length > 0) console.log(`\nWhat people carry (${heldNotes.length}):\n${heldNotes.map((n) => `  - ${n}`).join('\n')}`);
 if (packs.length > 1) {
   // Same-named options across packs without a ruleKey (07, ruleKey; ruled 2026-11-02). A warning: the exit code stays.
   // A class's raceMaxLevels against every pack's races (pg-2): notes the files alone couldn't show (a race in another
@@ -311,7 +325,7 @@ if (packs.length > 1) {
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
   const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
   const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
-  const library = [...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...raceFields];
+  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...raceFields]);
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0
@@ -322,6 +336,7 @@ if (packs.length > 1) {
   libraryErrors.push(...patchLibraryErrors(packs));
   // A weather table that is another pack's table of rumours (the review of #835): the database reads across packs.
   libraryErrors.push(...rumourWeatherLibraryErrors(packs.map((p) => p.file)));
+  accepts.errors(libraryErrors);
   if (libraryErrors.length > 0) console.log(`Errors (${libraryErrors.length}):\n${libraryErrors.map((e) => `  - ${e}`).join('\n')}`);
   // Same-named entries of one kind with different ids (sn-1): information, so keeping both is a choice made on purpose.
   // In a campaign each shows its pack ("From <pack>", "<name> (from <pack>)"). Never a warning: the exit code stays.
@@ -343,18 +358,23 @@ if (packs.length > 1) {
   // Today's shapes that only the stack shows (sizes, conjured stat blocks, a tableRef's table) and each overlay link
   // against the stat blocks of the pack it names (fi-5). Notes: the exit code stays.
   const overlays = monsterOverlayLibrary(packs);
-  const shapes = [...todayShapeLibraryNotes(packs, USES_PER), ...overlays.notes];
+  const shapes = accepts.fold([...todayShapeLibraryNotes(packs, USES_PER), ...overlays.notes]);
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   if (overlays.summary.length > 0) console.log(`\nOverlay links:\n${bullets(overlays.summary)}`);
   if (shapes.length > 0) console.log(`Shape notes across the packs (${shapes.length}):\n${bullets(shapes)}`);
 }
 if (stacked) {
-  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies. Notes only.
+  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies; and each other
+  // pack's use of an id an entry replaces (A-D11): a reference a warning, words a note. Notes and warnings only.
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   const refs = stackReferences(packs);
+  const oldIds = oldIdUses(packs);
   console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)]]) {
-    if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
+  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
+    const lines = accepts.fold(all);
+    if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):\n${bullets(lines)}`);
   }
 }
+// The side file's own notes and the count of notes it accepted end the run (nothing without a side file).
+for (const line of accepts.ending()) console.log(line);
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));

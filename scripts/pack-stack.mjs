@@ -3,10 +3,12 @@
 // them, and adds to the run's own per-file and together checks:
 //   stackOrderNotes      (T4)  a pack's `meta.requires` missing from the stack, or named after it
 //   stackWins            (T4)  the entries a later pack wins over an earlier one (resolveStack, the app's own order)
-//   stackReferences      (T5)  a kit line, a trait-list entry's item or spell, a kindred's startingItems and a pick-many
-//                              member's group, each resolved in its own pack, then across the stack; the ones found only
-//                              across are counted, the ones found nowhere named. (Patches, `holds`, uncommon spells'
-//                              lists and option gates across packs are the together checks' own, which run on a stack too.)
+//   stackReferences      (T5)  every reference the one walk finds (packReferences, A-D10, #363: kit lines, trait lists,
+//                              startingItems, pick-many groups, patches' match.ids, holds lines, spell lists), each
+//                              resolved in its own pack, then across the stack (an old id another pack replaces counts
+//                              there); the ones found only across are counted, the ones found nowhere named. (Uncommon
+//                              spells' lists and option gates across packs are the together checks' own.)
+//   oldIdUses       (A-D11)   each other pack's use of an id an entry `replaces`: a reference (a warning) or words (a note)
 //   pinnedCopyNotes      (T7)  an entry `pinnedFrom` a pack in the stack, compared field by field with its source there
 //   sharedPartNotes      (#340) a part id two packs of the stack both have: a campaign keeps each pack's parts apart (its
 //                              own link stores what it allows), so they switch separately; the note says so, for the GM's sake
@@ -16,6 +18,9 @@
 // by pack and table id (an error: it was the real-pack test in src/app/tableRowShapes.test.tsx, which failed every commit).
 // Notes never change the exit code; table errors do. Used by scripts/check-pack.mjs; tested in scripts/pack-stack.test.mjs.
 import { readTable, rowText } from '../src/modules/expedition/tables.ts';
+import { PACK_PARTS } from '../src/modules/library/packFile.ts';
+import { packReferences } from '../src/modules/library/packReferences.ts';
+import { replacedBy } from '../src/modules/library/replaces.ts';
 import { resolveStack } from '../src/modules/library/stack.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,60 +60,41 @@ export function stackWins(packs) {
   return [...pairs].map(([pair, won]) => `${pair}: ${won.length} (${won.slice(0, 5).join(', ')}${won.length > 5 ? `, and ${won.length - 5} more` : ''})`);
 }
 
-/** Every reference of a pack the stack can resolve: [{ at, kind, id }], kind 'item', 'spell' or 'group:<classes|races>'. */
-function referencesOf(file) {
-  const refs = [];
-  const gear = (at, line, own) => {
-    if (!isObject(line)) return;
-    if (isText(line.itemId)) refs.push({ at, kind: 'item', id: line.itemId.trim() });
-    if (own && Array.isArray(line.oneOf)) for (const id of line.oneOf.filter(isText)) refs.push({ at: `${at}, oneOf`, kind: 'item', id: id.trim() });
-    if (isObject(line.ifSize)) for (const swap of Object.values(line.ifSize)) if (isObject(swap) && isText(swap.itemId)) refs.push({ at: `${at}, ifSize`, kind: 'item', id: swap.itemId.trim() });
-  };
-  for (const kit of listOf(file, 'startingKits')) {
-    const where = `startingKits: "${label(kit)}"`;
-    (Array.isArray(kit.items) ? kit.items : []).forEach((line, i) => gear(`${where}, line ${i + 1}`, line, true));
-    listOf(kit, 'rolls').forEach((roll, r) => listOf(roll, 'rows').forEach((row, w) => (Array.isArray(row.items) ? row.items : []).forEach((line, i) => gear(`${where}, roll ${r + 1}, row ${w + 1}, line ${i + 1}`, line, false))));
-  }
-  for (const list of listOf(file, 'traitLists')) {
-    for (const entry of listOf(list, 'entries')) {
-      const where = `traitLists: "${label(list)}", "${label(entry)}"`;
-      (Array.isArray(entry.items) ? entry.items : []).forEach((line, i) => gear(`${where}, item ${i + 1}`, line, false));
-      for (const ability of listOf(entry, 'abilities')) if (isText(ability.spellId)) refs.push({ at: `${where}, ability "${ability.name}"`, kind: 'spell', id: ability.spellId.trim() });
-    }
-  }
-  for (const race of listOf(file, 'races')) {
-    if (Array.isArray(race.startingItems)) for (const id of race.startingItems.filter(isText)) refs.push({ at: `races: "${label(race)}": startingItems`, kind: 'item', id: id.trim() });
-  }
-  for (const part of ['classes', 'races']) {
-    for (const entry of listOf(file, part)) if (isText(entry.group)) refs.push({ at: `${part}: "${label(entry)}": group`, kind: `group:${part}`, id: entry.group.trim() });
-  }
-  return refs;
-}
-
-/** The ids a pack offers for each reference kind; a group is offered when it is a pick many of that kind. */
+/** The ids a pack offers for each entry kind (PACK_PARTS); a group named by a class or kindred must be a pick many of it. */
 function offeredBy(file) {
-  const ids = (part) => new Set(listOf(file, part).map(idOf).filter(Boolean));
+  const offers = new Map();
+  for (const [part, kind] of Object.entries(PACK_PARTS)) offers.set(kind, new Set(listOf(file, part).map(idOf).filter(Boolean)));
   const pickMany = (of) => new Set(listOf(file, 'groups').filter((g) => g.mode === 'pickMany' && g.of === of).map(idOf).filter(Boolean));
-  return { item: ids('items'), spell: ids('spells'), 'group:classes': pickMany('classes'), 'group:races': pickMany('races'), groups: ids('groups') };
+  return { has: (kind, id) => offers.get(kind)?.has(id) ?? false, pickMany: { classes: pickMany('classes'), races: pickMany('races') }, groups: new Set(listOf(file, 'groups').map(idOf).filter(Boolean)) };
 }
 
-const KIND_WORDS = { item: 'an item', spell: 'a spell', 'group:classes': 'a pick many of classes', 'group:races': 'a pick many of races' };
+/** Whether a pack offers what a reference names: a group across packs must be a pick many of the right kind. */
+const offersRef = (offer, ref, own) => (ref.groupOf ? (own ? offer.groups.has(ref.id) : offer.pickMany[ref.groupOf].has(ref.id)) : offer.has(ref.kind, ref.id));
+
+const KIND_WORDS = { item: 'an item', spell: 'a spell', class: 'a class', race: 'a kindred', statBlock: 'a stat block', table: 'a table', option: 'an option' };
+const kindWords = (ref) => (ref.groupOf ? `a pick many of ${ref.groupOf}` : (KIND_WORDS[ref.kind] ?? `an entry of kind ${ref.kind}`));
+/** Each pack's renames: "<kind>/<old id>" to the entry that replaces it (#305's replacedBy, refusals left out). */
+const renamesOf = (packs) => packs.map((p) => replacedBy(p.entries ?? []));
 
 /**
- * T5: each pack's references, own pack first, then the rest of the stack. `across`: per pair, how many resolved only in
- * another pack ("Mire zine → Fen setting: 2"); `missing`: each found in no pack of the stack, named. A class or kindred
- * naming a group its own pack has (of any mode) is its own pack's business (the reader's group notes).
+ * T5: each pack's references (the one walk, packReferences: A-D10), own pack first, then the rest of the stack. `across`:
+ * per pair, how many resolved only in another pack ("Mire zine → Fen setting: 2"), an old id another pack's entry
+ * `replaces` counted there (the app resolves it, A-D12; oldIdUses names it); `missing`: each found in no pack of the
+ * stack, named. A class or kindred naming a group its own pack has (of any mode) is its own pack's business.
  */
 export function stackReferences(packs) {
   const offers = packs.map((p) => offeredBy(p.file));
+  const renames = renamesOf(packs);
   const across = new Map();
   const missing = [];
   packs.forEach((pack, i) => {
-    for (const ref of referencesOf(pack.file)) {
-      if (offers[i][ref.kind].has(ref.id) || (ref.kind.startsWith('group:') && offers[i].groups.has(ref.id))) continue;
-      const other = packs.findIndex((_, j) => j !== i && offers[j][ref.kind].has(ref.id));
+    for (const ref of packReferences(pack.file)) {
+      const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
+      if (ownNamed && offersRef(offers[i], ref, true)) continue;
+      let other = packs.findIndex((_, j) => j !== i && offersRef(offers[j], ref, false));
+      if (other === -1) other = packs.findIndex((_, j) => j !== i && renames[j].has(`${ref.kind}/${ref.id}`));
       if (other === -1) {
-        missing.push(`${pack.name}, ${ref.at}: names "${ref.id}", which is ${KIND_WORDS[ref.kind]} in no pack of this stack.`);
+        missing.push(`${pack.name}, ${ref.at}: names "${ref.id}", which is ${kindWords(ref)} in no pack of this stack.`);
         continue;
       }
       const key = `${pack.name} → ${packs[other].name}`;
@@ -147,6 +133,62 @@ export function sharedGroupNotes(packs) {
   return [...holders]
     .filter(([, names]) => names.length > 1)
     .map(([id, names]) => `group "${id}" is in ${names.join(' and ')}: a campaign keeps each pack's groups apart, so each gates only its own pack's members; give them different ids if you want them told apart here.`);
+}
+
+/** Every string in a pack file with its path and the entry it sits in, an entry's own id and its replaces left out. */
+function wordsOf(file) {
+  const out = [];
+  const walk = (value, path, owner) => {
+    if (typeof value === 'string') out.push({ text: value, path, owner });
+    else if (Array.isArray(value)) value.forEach((v, i) => walk(v, [...path, i], owner));
+    else if (isObject(value))
+      for (const [key, inner] of Object.entries(value)) {
+        if (path.length === 2 && (key === 'id' || key === 'replaces')) continue;
+        walk(inner, [...path, key], owner);
+      }
+  };
+  if (!isObject(file)) return out;
+  for (const [part, value] of Object.entries(file)) {
+    if (Array.isArray(value)) value.forEach((entry, i) => isObject(entry) && walk(entry, [part, i], { part, id: label(entry) }));
+    else if (isObject(value)) walk(value, [part], { part, id: '' });
+  }
+  return out;
+}
+
+/**
+ * A-D11 (lb-10, lb-24 C-I2): for each old id an entry `replaces`, every other pack's use of it. A use the one walk finds
+ * (packReferences) is a reference, a warning to move it in the same rebuild; the id as a whole word anywhere else in an
+ * entry's words is text, a note listed by pack and entry. A reference already naming the new id, an id inside a longer
+ * word, and a pack's own entry of that id (it names its own) are not hits.
+ */
+export function oldIdUses(packs) {
+  const renames = renamesOf(packs);
+  const offers = packs.map((p) => offeredBy(p.file));
+  const references = [];
+  const text = [];
+  packs.forEach((pack, i) => {
+    const others = renames.flatMap((map, j) => (j === i ? [] : [...map]));
+    if (others.length === 0) return;
+    const refs = packReferences(pack.file);
+    const refPaths = new Set(refs.map((r) => JSON.stringify(r.path)));
+    for (const ref of refs) {
+      const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
+      if (ownNamed && offersRef(offers[i], ref, true)) continue;
+      const hit = others.find(([key]) => key === `${ref.kind}/${ref.id}`);
+      if (hit) references.push(`${pack.name}, ${ref.at}: names the old id "${ref.id}", now "${hit[1].packEntryId}"; move it in the same rebuild.`);
+    }
+    const words = wordsOf(pack.file).filter((w) => !refPaths.has(JSON.stringify(w.path)));
+    for (const [key, entry] of others) {
+      const old = key.slice(key.indexOf('/') + 1);
+      const whole = new RegExp(`(?<![A-Za-z0-9-])${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9-])`);
+      for (const w of words.filter((x) => whole.test(x.text))) {
+        const field = w.path.slice(w.owner.id ? 2 : 1).join('.');
+        const where = w.owner.id ? `${w.owner.part}: "${w.owner.id}"` : w.owner.part;
+        text.push(`${pack.name}, ${where} (${field}): the words name the old id "${old}", now "${entry.packEntryId}"; read them and change them by hand if they mean the entry.`);
+      }
+    }
+  });
+  return { references, text };
 }
 
 /** A value as text with its keys in order, so two copies written in another key order compare equal. */

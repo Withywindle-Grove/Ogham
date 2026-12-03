@@ -467,3 +467,50 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(2);
   });
 });
+
+describe('a zine built before the setting renamed its items (A-D12, #364)', () => {
+  // Purpose: a zine's kit naming the setting's old item ids (a line, its oneOf and its size swap) and a kindred's
+  // startingItems naming one find the setting's new entries through their `replaces`, so the character taking that
+  // kit gets the new items; nothing in either stored pack is rewritten.
+  it("the kit's lines, choice and size swap, and the kindred's starting item, find the renamed items", async () => {
+    const pack = JSON.parse(fixture) as Record<string, Entry[]>;
+    Object.assign(pack.races!.find((r) => r.id === 'bog-folk')!, { size: 'Small', startingItems: ['old-heron-whistle'] });
+    pack.items!.push(
+      { id: 'lantern-07', name: 'Drowned lantern', category: 'gear', weightCoin: 10, replaces: ['lantern-of-the-drowned'] },
+      { id: 'knife-03', name: 'Mire knife', category: 'gear', weightCoin: 10, replaces: ['old-mire-knife'] },
+      { id: 'rope-02', name: 'Fen rope', category: 'gear', weightCoin: 10, replaces: ['old-fen-rope'] },
+      { id: 'whistle-05', name: 'Heron whistle', category: 'gear', weightCoin: 1, replaces: ['old-heron-whistle'] },
+    );
+    fenWorld(pack);
+    const gm = world.tables.packs.find((p) => p.id === 'pack-fen')!.owner_user_id;
+    const campaign = world.tables.campaign_packs.find((l) => l.id === 'link-fen')!.campaign_id;
+    world.tables.packs.push({ id: 'pack-zine', owner_user_id: gm, campaign_id: null, name: 'Reed zine', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: { shortName: 'Reed zine' } });
+    const kit = {
+      id: 'reed-cutters-pack',
+      name: "Reed-cutter's pack",
+      classIds: ['lantern-warden'],
+      items: [
+        { itemId: 'lantern-of-the-drowned', qty: 1, oneOf: ['lantern-of-the-drowned', 'old-fen-rope'] },
+        { itemId: 'reed-spear', qty: 1, ifSize: { Small: { itemId: 'old-mire-knife' } } },
+      ],
+    };
+    world.tables.library_entries.push({ id: 'entry-zine-kit', pack_id: 'pack-zine', kind: 'startingKit', pack_entry_id: kit.id, name: kit.name, data: kit });
+    world.tables.campaign_packs.push({ id: 'link-zine', campaign_id: campaign, pack_id: 'pack-zine', pack_name: 'Reed zine', option_choices: {}, overrides: {}, priority: 2 });
+    const stored = JSON.stringify(world.tables.library_entries);
+    const user = userEvent.setup();
+    await toGear(user);
+    // The kindred's starting item, named by its old id, is the setting's new whistle on the step.
+    expect(screen.getAllByText(/Heron whistle/).length).toBeGreaterThan(0);
+    await pick(user, "Reed-cutter's pack");
+    const choice = within(await screen.findByRole('dialog', { name: "Reed-cutter's pack" }));
+    expect(choice.getByRole('checkbox', { name: 'Pick Drowned lantern' }).getAttribute('aria-checked')).toBe('true');
+    expect(choice.getByRole('checkbox', { name: 'Pick Fen rope' })).toBeTruthy();
+    await user.click(choice.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(tamsLines().map((l) => l.name)).toContain('Drowned lantern'));
+    const lantern = tamsLines().find((l) => l.name === 'Drowned lantern')!;
+    expect(lantern.library_entry_id).toBe('entry-item-lantern-07');
+    // Small: the size swap's old id finds the new knife.
+    expect(tamsLines().map((l) => l.name)).toContain('Mire knife');
+    expect(JSON.stringify(world.tables.library_entries)).toBe(stored);
+  });
+});

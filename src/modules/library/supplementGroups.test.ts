@@ -256,3 +256,39 @@ describe('the notes on groups', () => {
     ]));
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a class naming a pick-many group by its old id (the group's `replaces`, kept
+// when the groups are read) joins the renamed group, resolved through `resolveReplaced` after the group's own lookup
+// fails. Invented: the setting's "fen-kin" group is now "kin-03".
+describe('a class naming a group by its old id', () => {
+  const groups = readOk(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { id: 'fen-rules', name: 'Fen Rules', kind: 'setting' },
+      groups: [{ id: 'kin-03', name: 'Kin-classes', mode: 'pickMany', of: 'classes', replaces: ['fen-kin'] }],
+      classes: [{ id: 'heron-kin', name: 'Heron-kin', group: 'fen-kin' }, { id: 'eel-kin', name: 'Eel-kin', group: 'kin-03' }],
+    }),
+  );
+  const classes = groups.entries.filter((e) => e.kind === 'class');
+
+  // Purpose: the group keeps its old ids when the pack is read, so a reader can find it by one.
+  it('keeps the group’s old ids', () => {
+    expect(groups.groups).toEqual([{ id: 'kin-03', name: 'Kin-classes', mode: 'pickMany', of: 'classes', replaces: ['fen-kin'] }]);
+  });
+
+  // Purpose: a class naming the old id joins the renamed group: it is one of its members and the pick-many gate keeps it
+  // out until the campaign allows it.
+  it('joins the renamed group', () => {
+    expect(groupMembers('kin-03', classes, groups.groups).map((e) => e.packEntryId)).toEqual(['heron-kin', 'eel-kin']);
+    const heron = classes.find((e) => e.packEntryId === 'heron-kin')!;
+    expect(optionGate(heron, {}, { parts: [], groups: groups.groups }).offGroup).toBe('kin-03');
+    expect(optionGate(heron, {}, { parts: [], groups: groups.groups, picked: ['heron-kin'] }).inPlay).toBe(true);
+  });
+
+  // Purpose: a group named by an id another group still has is that group, never the renamed one.
+  it('the group with the id itself wins', () => {
+    const both = [...groups.groups!, { id: 'fen-kin', name: 'Old kin', mode: 'pickMany' as const, of: 'races' as const }];
+    expect(groupMembers('kin-03', classes, both).map((e) => e.packEntryId)).toEqual(['eel-kin']);
+  });
+});

@@ -25,7 +25,7 @@ import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.t
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, SetupRulesStep, shortNameOf } from './CampaignSetupSteps.tsx';
-import { readChosenPack, savePackPictures, type ChosenBundle } from './packImport.ts';
+import { readChosenPack, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
 import { PackPreview } from './PackPreview.tsx';
 import { registry } from './services.ts';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
@@ -221,7 +221,7 @@ export function NewCampaign({
     if (!read.ok) return setError(read.message);
     setError(null);
     bundle.current = read.bundle;
-    setImporting(read.pack);
+    setImporting(await withReplacedNotes(db, Array.isArray(library) ? library : [], read.pack));
   }
 
   async function saveImport() {

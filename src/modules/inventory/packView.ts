@@ -4,8 +4,9 @@
 // carry a small magic or treasure marker, from the item's category. Plain functions; the screen draws them.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { chargesOf, type ChargeRules } from './charges.ts';
-import { bagFill, carriedLoad, fillWords, isTreasure, toLoadLine, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
+import { bagFill, carriedLoad, fillWords, isTreasure, toLoadLine, wornArmour, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
+import type { TreasureSwitch } from './treasureSwitch.ts';
 import { isAmmunition, oneUpVerb, type UseVerb } from '../../core/useWords.ts';
 // A name's "the" and possessive (words rule 13) live in core so the log writes them the same way.
 import { possessive, withThe } from '../../core/nameWords.ts';
@@ -241,11 +242,23 @@ export function inWeaponBlock(line: InventoryLine, charges: ChargeRules, recharg
 }
 
 /**
- * What one character carries as the load sees it (bq-5, ga-1): their approved lines, not the ones kept apart
- * (animals, vehicles), in the campaign's mode. The Pack tab, the sheet's Movement and travel all read this.
+ * The lines that count in this carrier's load (bq-5, ga-1): their own, approved only (a one-off waiting for the GM
+ * counts for nothing), none kept apart (animals, vehicles). `carrierLoad` sums these; the full sheet's Pack load groups
+ * them (sr-9). No screen picks them itself (spec carrier-load, seam 2).
  */
-export function actorLoad(lines: readonly InventoryLine[], actorId: string, rules: EncumbranceRules, mode: EncumbranceMode): CarriedLoad {
-  return carriedLoad(lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine), rules, mode);
+export function carrierLines(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules): InventoryLine[] {
+  return lines.filter((l) => l.actorId === carrierId && l.approval === 'approved' && !isSeparate(l, rules));
+}
+
+/**
+ * This carrier's load (spec carrier-load, C-D1): the one function every screen asks. From the pack's lines (the
+ * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
+ * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
+ * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it.
+ */
+export function carrierLoad(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules, mode: EncumbranceMode, treasureSwitch: TreasureSwitch): CarriedLoad {
+  const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
+  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch });
 }
 
 /**

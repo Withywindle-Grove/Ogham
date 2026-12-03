@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(CHECKOUT, 'scripts', 'fixtures');
@@ -49,6 +49,60 @@ describe('references across a stack (T5)', () => {
     const races = zine();
     races.file = { ...races.file, groups: [{ id: 'kin-classes', name: 'New kin-classes', mode: 'pickMany', of: 'races' }] };
     expect(stackReferences([races, overlay()]).missing.some((n) => n.includes('"kin-classes"'))).toBe(true);
+  });
+});
+
+// Three more invented packs (#363, spec setting-format A-D10, A-D11): a setting whose "lantern-07" `replaces`
+// "lantern-of-the-drowned" (and whose core kit names an item of its toolkit part "Fen lore"), a zine that still names
+// the old id in a kit line, a held line and a sentence, and an overlay whose patch matches it.
+const RENAME_FILES = ['rename-1-fen-setting', 'rename-2-mire-zine', 'rename-3-bog-overlay'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+// The zine's person who holds the old id is added here, not in the fixture: a person no place's playerView names is a
+// note, and every fixture file stays free of ruled-field findings (pack-ruled-fields.test.mjs).
+const renamed = () => {
+  const packs = RENAME_FILES.map((path) => packOf(JSON.parse(readFileSync(path, 'utf8'))));
+  packs[1].file = { ...packs[1].file, npcs: [{ id: 'old-wenna', name: 'Old Wenna', holds: [{ itemRef: 'rename-fen-setting:lantern-of-the-drowned', note: 'On her belt' }] }] };
+  return packs;
+};
+const MOVE = 'names the old id "lantern-of-the-drowned", now "lantern-07"; move it in the same rebuild.';
+
+describe('old ids across a stack (A-D11)', () => {
+  // Purpose: every other pack's use of an id an entry replaces is sorted: a reference the walk finds (a kit line, a held
+  // line, a patch's match.ids) is a warning naming the new id; the same id in a sentence is a text note naming the pack
+  // and the entry.
+  it('sorts each use of an old id into a reference or text', () => {
+    const { references, text } = oldIdUses(renamed());
+    expect(references).toEqual([
+      `Invented mire zine (#363), startingKits: "drowned-kit", line 1: ${MOVE}`,
+      `Invented mire zine (#363), npcs: "old-wenna": holds line 1: ${MOVE}`,
+      `Invented bog overlay (#363), patches: "heavier-lamps": match.ids: ${MOVE}`,
+    ]);
+    expect(text).toEqual([
+      'Invented mire zine (#363), items: "eel-lamp" (notes): the words name the old id "lantern-of-the-drowned", now "lantern-07"; read them and change them by hand if they mean the entry.',
+    ]);
+  });
+
+  // Purpose: a reference that already names the new id is not a hit, and an id appearing only inside a longer word
+  // ("old-lantern-of-the-drowned-style") is not a hit either.
+  it('passes over the new id and an id inside a longer word', () => {
+    const { references, text } = oldIdUses(renamed());
+    expect([...references, ...text].some((n) => n.includes('line 2') || n.includes('heron-hook'))).toBe(false);
+  });
+
+  // Purpose: a pack that names an id of its own which another pack's entry replaces is using its own entry, not the old
+  // one, so nothing is said; and a stack without any replaces says nothing.
+  it("passes over a pack's own entry and a stack without replaces", () => {
+    const packs = renamed();
+    packs[1].file = { ...packs[1].file, items: [...packs[1].file.items, { id: 'lantern-of-the-drowned', name: 'Zine lantern', category: 'gear' }] };
+    expect(oldIdUses(packs).references.filter((n) => n.includes('drowned-kit'))).toEqual([]);
+    expect(oldIdUses([setting(), zine(), overlay()])).toEqual({ references: [], text: [] });
+  });
+
+  // Purpose: the stack's own reference check finds what the widened walk adds (a patch's match.ids, a held line), and
+  // counts an old id another pack replaces as resolved there, not as found nowhere (the app resolves it, A-D12).
+  it('resolves an old id through replaces in the reference check', () => {
+    const { across, missing } = stackReferences(renamed());
+    expect(across).toEqual(['Invented mire zine (#363) → Invented fen setting (#363): 3', 'Invented bog overlay (#363) → Invented fen setting (#363): 1']);
+    expect(missing).toEqual([]);
   });
 });
 
@@ -177,5 +231,17 @@ describe('pack:check --stack', () => {
     expect(out.stdout).toContain('Pinned copies out of date (1):');
     expect(out.stdout).toContain('Invented mire zine (#306): tables "mire-finds": 1 of 2 rows show words');
     expect(out.status).toBe(1);
+  });
+
+  // Purpose: the command prints the old-id warnings and text notes under the stack, and each file's note on a core entry
+  // naming a toolkit entry; notes and warnings never change the exit code (these three packs have no error).
+  it('prints the old-id sort and the core-names-toolkit note, and keeps the exit code', () => {
+    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...RENAME_FILES], { cwd: CHECKOUT, encoding: 'utf8' });
+    expect(out.stdout).toContain(`Old ids a reference still names (2; move each in the same rebuild):\n  - Warning: Invented mire zine (#363), startingKits: "drowned-kit", line 1: ${MOVE}`);
+    expect(out.stdout).toContain(`  - Warning: Invented bog overlay (#363), patches: "heavier-lamps": match.ids: ${MOVE}`);
+    expect(out.stdout).toContain('Old ids in words (1; read each):\n  - Invented mire zine (#363), items: "eel-lamp" (notes)');
+    expect(out.stdout).toContain('startingKits: "warden-kit", line 2 names item "drowned-charm" of the toolkit part "Fen lore"');
+    expect(out.stdout).not.toContain('References found in no pack of the stack');
+    expect(out.status).toBe(0);
   });
 });

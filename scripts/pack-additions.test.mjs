@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { additionCounts, additionNotes, kitDiceFinding } from './pack-additions.mjs';
 import { formatNotes } from './pack-format.mjs';
+import { ruledFieldFindings } from './pack-ruled-fields.mjs';
 
 /** An invented overlay that writes every addition the way 07 says. */
 const good = () => ({
@@ -609,10 +610,13 @@ describe("a treasure entry's coins and how an odd coin word is read (pf-24, pf-2
     expect(b15(withTreasure([{ text: 'Swords', count: 0 }]))).toEqual([]);
   });
 
-  // Purpose (b15f-2): a magicItem's noticed is the players' to read, so the leak check notes one that draws a
-  // conclusion (magic, cursed, +N) or names the item, and says nothing of one that tells only the senses.
+  // Purpose (b15f-2; A-D14, #366): a magicItem's noticed is the players' to read, so the scan of what players get warns
+  // on one that draws a conclusion (magic, cursed, +N) or shares a word with its truth, says nothing of one that tells
+  // only the senses, and the additions' notes say none of it (it is said once, by the scan).
   it("runs the leak check on a magic item's noticed", () => {
-    const leaky = (noticed) => additionNotes(withTreasure([{ text: 'Hooded lantern', magicItem: { name: 'Lantern of the Drowned', text: 'Lit, it burns no oil.', noticed } }])).filter((n) => /leak/.test(n));
+    const pack = (noticed) => withTreasure([{ text: 'Hooded lantern', magicItem: { name: 'Lantern of the Drowned', text: 'Lit, it burns no oil.', noticed } }]);
+    const leaky = (noticed) => ruledFieldFindings(pack(noticed)).filter((f) => f.level === 'warning' && /magicItem's noticed/.test(f.text));
+    expect(additionNotes(pack('It feels magical.')).filter((n) => /noticed/.test(n))).toEqual([]);
     expect(leaky('Cold to the touch.')).toEqual([]);
     expect(leaky('It feels magical.')).toHaveLength(1);
     expect(leaky('A cursed chill, +2 to something.')).toHaveLength(1);

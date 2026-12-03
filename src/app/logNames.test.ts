@@ -109,3 +109,25 @@ describe('In a safe place? folds only into the End that stands', () => {
     expect(ends[1]).not.toContain('safe');
   });
 });
+
+describe('gone item lines past the database’s 1,000-row read', () => {
+  // Purpose: a long campaign with more than 1,000 "item left play" lines still names its newest gone items in the log;
+  // the database sends at most 1,000 rows a read, so the read goes a page at a time (audit 2026-12-02, finding 6).
+  it('names the newest gone item when there are 1,200 such lines', async () => {
+    const t = table();
+    for (let n = 1; n <= 1200; n += 1) {
+      t.world.tables.events.push({
+        ...{ id: `event-gone-${n}`, seq: n, campaign_id: t.campaign, type: 'item.remove', level: 'simple', actor_user_id: t.gm },
+        ...{ target_table: 'inventory_lines', target_id: `line-gone-${n}`, before: { name: `Reed arrow ${n}`, category: 'ammunition' }, after: null },
+        ...{ fiat: false, reason: null, reverts_event_id: null, audience: 'all', owner_user_id: null, reveal_at: 'now', request_id: null },
+        created_at: '2026-10-23T09:00:00Z',
+      });
+    }
+    t.world.signInAs(t.gm);
+    const names = await loadLogNames(t.world.db, t.campaign, t.gm);
+    expect(names.items.get('line-gone-1')).toBe('Reed arrow 1');
+    expect(names.items.get('line-gone-1000')).toBe('Reed arrow 1000');
+    expect(names.items.get('line-gone-1001')).toBe('Reed arrow 1001');
+    expect(names.items.get('line-gone-1200')).toBe('Reed arrow 1200');
+  });
+});
