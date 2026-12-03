@@ -241,6 +241,16 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
       expect(bonusHidden(worn('Bog-iron ring', ring), kinds)).toBe(true);
     });
 
+    it.fails('an item with a negative weapon or armour magic bonus and no cursed flag starts unidentified, as private.is_masked reads it (B4, review F2)', () => {
+      // Purpose: the one reading of "starts unidentified" counts a negative magic bonus as a curse, as the database does,
+      // so the pack checker can read through it; a plain or positive bonus is no curse, and its own false still loses to one.
+      const kinds = [{ itemCategories: [{ id: 'trinket', name: 'Trinkets' }] }];
+      expect(startsUnidentified({ category: 'trinket', weapon: { magicBonus: -1 } } as never, kinds)).toBe(true);
+      expect(startsUnidentified({ category: 'trinket', armour: { magicBonus: -2 } } as never, kinds)).toBe(true);
+      expect(startsUnidentified({ category: 'trinket', startsUnidentified: false, weapon: { magicBonus: -1 } } as never, kinds)).toBe(true);
+      expect(startsUnidentified({ category: 'trinket', weapon: { magicBonus: 1 }, armour: { magicBonus: 0 } } as never, kinds)).toBe(false);
+    });
+
     it('a weapon’s magic follows the item’s own startsUnidentified, as the GM’s copy of the entry holds it (#375)', () => {
       // Purpose: weaponMagic hands the item's own value to the one reading, so the GM's view marks the Ash-glass dagger's
       // bonus hidden from the player and leaves the Reed whistle-blade's unmarked.
