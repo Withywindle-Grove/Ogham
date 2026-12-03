@@ -183,7 +183,7 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
 
 /** The ids of the parts that start allowed when the pack is attached: a setting's toolkit parts marked `startsOn` (A-D1);
  * none in a pack of another kind, whose parts start off (sp-3; review finding 5). `packKind` is the pack's `meta.kind`.
- * Loop 7 spec C writes them as the campaign's starting allowed list (docs/specs/supplement-switches.md). */
+ * Read by the campaign's allowed state (campaignAllowed.ts `allowedParts`), which allows them until "off" is stored. */
 export const startingParts = (parts: readonly SupplementPart[], packKind: string): string[] =>
   packKind === 'setting' ? parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id) : [];
 

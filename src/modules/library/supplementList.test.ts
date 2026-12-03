@@ -389,8 +389,8 @@ describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
   // else: not an entry of an allowed article, of the rules part, or of a pack without parts.
   it('marks an entry of an article not allowed', () => {
     const pack = readOk(articles());
-    const zinePack = { packId: 'zine', optionChoices: { '$part:herbs': 'on' }, parts: pack.parts! };
-    const packs = [zinePack, { packId: 'fen', optionChoices: {} }];
+    const zinePack = { packId: 'zine', kind: 'homebrew' as const, optionChoices: { '$part:herbs': 'on' }, parts: pack.parts! };
+    const packs = [zinePack, { packId: 'fen', kind: 'setting' as const, optionChoices: {} }];
     expect(notInCampaignWords({ packId: 'zine', data: { part: 'marsh' } }, packs)).toBe('Not in this campaign');
     expect(notInCampaignWords({ packId: 'zine', data: { part: 'herbs' } }, packs)).toBe('');
     expect(notInCampaignWords({ packId: 'zine', data: { part: 'reed-1' } }, packs)).toBe('');

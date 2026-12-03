@@ -115,12 +115,12 @@ function commonTiming(items: readonly SupplementItem[]): Timing | '' {
  * today. `rules` are the source's rules on offer (after `withExtends` and `offeredSources`); one not among them (an
  * add-on hidden, an overlay shown on its base) has no row. Counts walk the rules and the parts, never the choices' keys.
  */
-export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> & { supplement?: SupplementSource }): SupplementLayout | null {
+export function supplementLayout(source: Pick<RuleSource, 'kind' | 'rules' | 'choices'> & { supplement?: SupplementSource }): SupplementLayout | null {
   const supplement = source.supplement;
   if (!supplement || supplement.parts.length === 0) return null;
   const { parts, groups = [], entries } = supplement;
   const choices: Choices = source.choices;
-  const partsAllowed = allowedParts(choices);
+  const partsAllowed = allowedParts({ kind: source.kind, optionChoices: choices, parts });
   const picked = allowedPicks(choices);
   const kindOf = (rule: OptionalRule) => parts.find((p) => p.id === partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === rule.id)?.data ?? {}))?.kind;
   // The rules kind's own rules: an adventure's own rules are listed under their adventure (#326).

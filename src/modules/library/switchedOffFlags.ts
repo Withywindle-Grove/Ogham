@@ -6,11 +6,10 @@
 // are page 56's: the card's and the sheet's line "Uses Ash-kin, off in this campaign"; the pop-up "Ash-kin is off in
 // this campaign", "Switched off on 2 December, in New kindreds. Wren keeps it on their sheet.", "Pell uses it too.",
 // and its one button "Turn Ash-kin back on". The GM's screens only: a player sees nothing new (pt-13 stands). Pure.
-import { gateOf, listOf, partKey, pickKey, switchedOffAt } from './campaignAllowed.ts';
+import { gateOf, listOf, partKey, pickKey, switchedOffAt, type AllowedSource } from './campaignAllowed.ts';
 import { entryUses } from './entryUses.ts';
-import type { Choices } from './optionGate.ts';
 import { partKeys, pieceKey, whoUsesWords, type UsesWorld } from './pieceUsers.ts';
-import { pickOff, type SupplementGroup } from './supplementGroups.ts';
+import { pickOff } from './supplementGroups.ts';
 import type { SupplementPart } from './supplementParts.ts';
 
 /** An entry as the flag reads it: the campaign's stacked entries of one pack (`CampaignSetting.all`). */
@@ -20,13 +19,10 @@ interface FlagEntry {
   data: Record<string, unknown>;
 }
 
-/** One attached pack as the flag reads it (`CampaignPack`): its link, its stored choices, its parts and groups. */
-export interface FlagLink {
+/** One attached pack as the flag reads it (`CampaignPack`): its link, and what the gate reads. */
+export interface FlagLink extends AllowedSource {
   id: string;
   packId: string;
-  optionChoices: Choices;
-  parts?: readonly SupplementPart[];
-  groups?: readonly SupplementGroup[];
 }
 
 /** A switched-off piece some character uses. */
@@ -56,7 +52,7 @@ const words = (value: unknown) => (typeof value === 'string' ? value.trim() : ''
 export function offPiecesInUse(links: readonly FlagLink[], entries: readonly (FlagEntry & { packId: string })[], world: UsesWorld): OffPiece[] {
   const pieces: OffPiece[] = [];
   for (const link of links) {
-    const gate = gateOf({ optionChoices: link.optionChoices, ...(link.parts ? { parts: link.parts } : {}), ...(link.groups ? { groups: link.groups } : {}) });
+    const gate = gateOf(link);
     if (!gate) continue;
     const own = entries.filter((e) => e.packId === link.packId);
     const usersOf = (keys: readonly string[]) => {

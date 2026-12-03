@@ -1,0 +1,186 @@
+// A setting's rules in the book's chapters (ticket #377; docs/specs/setting-switches.md, C1; the words are page 57's,
+// approved 2026-11-30). A pack file in, the tree both GM screens draw out. Invented content only (hard rule 2).
+import { describe, expect, it } from 'vitest';
+import { partKey } from './campaignAllowed.ts';
+import { readOptions } from './options.ts';
+import { readPackJson } from './packFile.ts';
+import type { RuleSource } from './ruleGroups.ts';
+import { choiceCounts, settingChapters, type SettingRow, type SettingTree } from './settingChapters.ts';
+
+const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+const rule = (id: string, name: string, more: Record<string, unknown> = {}) => ({ id, name, default: 'off', choices: onOff, ...more });
+const many = (n: number, kind: string, part: string) => Array.from({ length: n }, (_, i) => ({ id: `${kind}-${i + 1}`, name: `${kind} ${i + 1}`, part }));
+
+/** "Fen Rules": three chapters and, under Fights, a second-level group of its own. */
+const FEN = {
+  format: 'tabletop-pack',
+  formatVersion: 3,
+  meta: { id: 'fen-rules', name: 'Fen Rules', kind: 'setting' },
+  groups: [
+    { id: 'adventuring', name: 'Adventuring' },
+    { id: 'fights', name: 'Fights' },
+    { id: 'kin', name: 'Kindreds' },
+    { id: 'other-fights', name: 'Other fight matters', parentId: 'fights' },
+  ],
+  parts: [
+    { id: 'kindred-traits', name: 'Kindreds and their traits', kind: 'rules', group: 'kin' },
+    { id: 'carrying', name: 'Carrying', kind: 'rules', group: 'adventuring' },
+    { id: 'advice', name: 'Advice for the party', kind: 'toolkit', group: 'adventuring', startsOn: true },
+    { id: 'wounds', name: 'Wounds and healing', kind: 'rules', group: 'fights' },
+    { id: 'striking', name: 'Striking', kind: 'rules', group: 'fights' },
+  ],
+  races: many(10, 'kin', 'kindred-traits'),
+  tables: many(6, 'table', 'advice'),
+  gmReference: [{ id: 'marching', title: 'Marching', part: 'advice' }, { id: 'resting', title: 'Resting', part: 'advice' }],
+  options: [
+    rule('loads', 'Loads', { group: 'adventuring', part: 'carrying', default: 'light', choices: [{ id: 'light', name: 'Light' }, { id: 'detailed', name: 'Detailed' }] }),
+    rule('second-lantern', 'Lantern Wardens may keep a second lantern lit', { part: 'carrying' }),
+    rule('fen-fog', 'Fen fog', { group: 'adventuring' }),
+    rule('long-road', 'The long road back', { group: 'fights', part: 'wounds' }),
+    rule('two-hands', 'Two weapons at once', { group: 'fights', part: 'striking', default: 'on' }),
+    rule('charging', 'Charging in', { group: 'fights', part: 'striking' }),
+    rule('mud', 'Fighting in mud', { group: 'other-fights' }),
+    rule('reeds', 'Fighting in reeds', { group: 'other-fights' }),
+    rule('open-classes', 'Open every class to every kindred', { group: 'kin' }),
+    rule('human-knack', 'Humans gain a knack', { group: 'kin', requires: { 'open-classes': 'on' } }),
+  ],
+};
+
+/** The pack as the screens' source, with the choices the campaign stores. */
+function source(choices: Record<string, string> = {}, pack: Record<string, unknown> = FEN): RuleSource {
+  const read = readPackJson(JSON.stringify(pack));
+  if (!read.ok) throw new Error(read.message);
+  const { parts, groups, entries, meta } = read.pack;
+  return {
+    packId: 'fen', name: meta.name, shortName: meta.name, kind: 'setting', rules: readOptions(entries), choices,
+    ...(parts ? { supplement: { parts, ...(groups ? { groups } : {}), entries, writtenFor: '', formatVersion: meta.formatVersion } } : {}),
+  };
+}
+const chapters = (choices: Record<string, string> = {}, setUp = false, pack: Record<string, unknown> = FEN): SettingTree => settingChapters([source(choices, pack)], 'fen', { setUp })!;
+
+/** A row as the GM reads it: its name, its line, its state. */
+function said(row: SettingRow): string | (string | string[])[] {
+  if (row.kind === 'fold') return [`${row.name}, ${row.count}`, row.rows.map((r) => said(r) as string)];
+  const name = row.kind === 'core' || row.kind === 'toolkit' ? row.part.name : row.rule.name;
+  const state = row.kind === 'core' ? row.state : row.kind === 'pickOne' ? row.way : row.on ? 'on' : 'off';
+  return [name, row.line, state].filter(Boolean).join(' | ');
+}
+const chapter = (tree: SettingTree, name: string) => {
+  const found = tree.chapters.find((c) => c.name === name)!;
+  return [found.count, ...found.rows.map(said)];
+};
+
+describe("a setting's chapters", () => {
+  // Purpose: the chapters come in the pack's order, each line counting its choices and how many are on, and the head all of them.
+  it('lists the chapters with their counts', () => {
+    const tree = chapters();
+    expect(tree.head).toBe('The setting. 10 choices, 1 on.');
+    expect(tree.chapters.map((c) => `${c.name}, ${c.count}`)).toEqual(['Adventuring, 3 choices, none on', 'Fights, 5 choices, 1 on', 'Kindreds, 2 choices, none on']);
+  });
+
+  // Purpose: in a chapter a core rule says "Always on", its pick-one and the optional rule that changes it come under it,
+  // the toolkit says it is on from the start and what it holds, and a rule that changes nothing has no line, last.
+  it('puts each rule under the core rule it changes', () => {
+    expect(chapter(chapters(), 'Adventuring')).toEqual([
+      '3 choices, none on',
+      'Carrying | Core rule | Always on',
+      'Loads | Pick one | Light',
+      'Lantern Wardens may keep a second lantern lit | Changes Carrying | off',
+      'Advice for the party | GM toolkit, on from the start. 2 articles, 6 tables | on',
+      'Fen fog | off',
+    ]);
+    expect(chapter(chapters(), 'Kindreds')[1]).toBe('Kindreds and their traits | Core rule. 10 kindreds | Always on');
+  });
+
+  // Purpose: several optional rules under one core rule, or in a second-level group, are a fold with its own count; one alone is a row.
+  it('folds several rules under one heading', () => {
+    expect(chapter(chapters(), 'Fights')).toEqual([
+      '5 choices, 1 on',
+      'Wounds and healing | Core rule | Always on',
+      'The long road back | Changes Wounds and healing | off',
+      'Striking | Core rule | Always on',
+      ['Striking, 2 choices, 1 on', ['Two weapons at once | on', 'Charging in | off']],
+      ['Other fight matters, 2 choices, none on', ['Fighting in mud | off', 'Fighting in reeds | off']],
+    ]);
+  });
+
+  // Purpose: page 57's words for what a toolkit holds, in its order, up to 999 things.
+  it("says what a toolkit holds in page 57's words", () => {
+    const pack = { ...FEN, gmReference: [], tables: [], statBlocks: many(214, 'beast', 'advice'), items: many(999, 'thing', 'advice'), spells: many(312, 'spell', 'advice') };
+    expect(chapter(chapters({}, false, pack), 'Adventuring')[4]).toBe('Advice for the party | GM toolkit, on from the start. 312 spells, 214 creatures, 999 items | on');
+  });
+
+  // Purpose: switched off, the toolkit says so on its row and on its chapter's line, and nowhere else.
+  it('says a toolkit is off only while it is', () => {
+    const tree = chapters({ [partKey('advice')]: 'off' });
+    expect(chapter(tree, 'Adventuring')[0]).toBe('3 choices, none on; GM toolkit off');
+    expect(chapter(tree, 'Adventuring')[4]).toBe('Advice for the party | GM toolkit, switched off. 2 articles, 6 tables | off');
+    expect(tree.head).toBe('The setting. 10 choices, 1 on.');
+  });
+
+  // Purpose: set-up lists only what the GM chooses, and its head says the choices are the book's until one is changed.
+  it('leaves the core rules out of set-up', () => {
+    const tree = chapters({}, true);
+    expect(tree.chapters.flatMap((c) => c.rows).filter((r) => r.kind === 'core')).toEqual([]);
+    expect(tree.chapters.map((c) => c.count)).toEqual(chapters().chapters.map((c) => c.count));
+    expect(tree.head).toBe('10 choices, 1 on as the book suggests');
+    expect(chapters({ 'fen-fog': 'on' }, true).head).toBe('10 choices, 2 on');
+  });
+
+  // Purpose: a setting with nothing to choose says so in one line and still shows its toolkit.
+  it('says when there are no choices', () => {
+    const tree = chapters({}, false, { ...FEN, options: [] });
+    expect(tree).toMatchObject({ head: 'The setting. No choices.', noChoices: 'This setting has no optional rules. Its 4 core rules are always on, and its GM toolkit is on.', chapters: [] });
+    expect(tree.loose.map(said)).toEqual(['Advice for the party | GM toolkit, on from the start. 2 articles, 6 tables | on']);
+    expect(chapters({ [partKey('advice')]: 'off' }, false, { ...FEN, options: [] }).noChoices).toMatch(/its GM toolkit is off\.$/);
+  });
+
+  // Purpose: a rule and a core rule that sit in no chapter still have their place, so nothing the GM may switch is lost.
+  it('keeps what is in no chapter', () => {
+    const pack = { ...FEN, parts: [...FEN.parts, { id: 'oaths', name: 'Oaths', kind: 'rules' }], options: [...FEN.options, rule('bog-oaths', 'Bog oaths', { part: 'oaths' })] };
+    expect(chapters({}, false, pack).loose.map(said)).toEqual(['Oaths | Core rule | Always on', 'Bog oaths | Changes Oaths | off']);
+  });
+
+  // Purpose: a pack without parts has no chapters: it draws as today.
+  it('gives no tree for a pack without parts', () => {
+    expect(settingChapters([source({}, { ...FEN, parts: undefined })], 'fen')).toBeNull();
+  });
+});
+
+describe('a follow-up (lb-15)', () => {
+  // Purpose: a follow-up is hidden while its parent is off, the parent saying there is more; on, it shows under its parent
+  // saying what it follows. The choice the GM had made is back with the parent, and the count never jumps.
+  it('hides with its parent and comes back as it was', () => {
+    const off = chapter(chapters({ 'open-classes': 'off', 'human-knack': 'on' }), 'Kindreds');
+    expect([off[0], ...off.slice(2)]).toEqual(['2 choices, none on', 'Open every class to every kindred | 1 more choice when on | off']);
+    const on = chapter(chapters({ 'open-classes': 'on', 'human-knack': 'on' }), 'Kindreds');
+    expect([on[0], ...on.slice(2)]).toEqual(['2 choices, 2 on', 'Open every class to every kindred | on', 'Humans gain a knack | Follows Open every class to every kindred | on']);
+  });
+
+  // Purpose: a parent with two follow-ups says "2 more choices when on".
+  it('counts several', () => {
+    const pack = { ...FEN, options: [...FEN.options, rule('fen-knack', 'Fen folk gain a knack', { group: 'kin', requires: { 'open-classes': ['on'] } })] };
+    expect(chapter(chapters({}, false, pack), 'Kindreds')).toContain('Open every class to every kindred | 2 more choices when on | off');
+  });
+});
+
+describe('the counting rule', () => {
+  const off = { kind: 'rule' as const, on: false, way: '' };
+  const way = (name: string) => ({ kind: 'pickOne' as const, on: false, way: name });
+
+  // Purpose: a chapter's line at its edges: no choices, one, 999; a pick-one is a choice but never on (C-3 A), and a
+  // chapter of pick-ones alone names the chosen way.
+  it('counts choices and how many are on', () => {
+    expect(choiceCounts([]).line).toBe('no choices');
+    expect(choiceCounts([off]).line).toBe('1 choice, none on');
+    expect(choiceCounts(Array.from({ length: 999 }, () => ({ ...off, on: true }))).line).toBe('999 choices, 999 on');
+    expect(choiceCounts([way('Light')]).line).toBe('1 choice, Light');
+    expect(choiceCounts([way('Light'), { ...off, on: true }]).line).toBe('2 choices, 1 on');
+  });
+
+  // Purpose: a toolkit is never a choice, and a line says it only while it is off (C5).
+  it('says the toolkit only when it is off', () => {
+    expect(choiceCounts([off], [{ on: true }]).line).toBe('1 choice, none on');
+    expect(choiceCounts([off], [{ on: false }]).line).toBe('1 choice, none on; GM toolkit off');
+  });
+});

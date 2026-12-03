@@ -117,7 +117,7 @@ describe('the allowed state, stored', () => {
     expect([partKey('mire-beasts'), pickKey('ash-kin-warden')]).toEqual(['$part:mire-beasts', '$pick:ash-kin-warden']);
     expect(isAllowedKey('$part:mire-beasts') && isAllowedKey('$pick:x') && !isAllowedKey('chapel-tide')).toBe(true);
     const choices = { 'reed-dice': 'on', '$part:mire-beasts': 'on', '$part:drowned-chapel': 'off', '$pick:ash-kin-warden': 'on' };
-    expect(allowedParts(choices)).toEqual(['mire-beasts']);
+    expect(allowedParts({ kind: 'setting', optionChoices: choices })).toEqual(['mire-beasts']);
     expect(allowedPicks(choices)).toEqual(['ash-kin-warden']);
   });
 
@@ -134,8 +134,8 @@ describe('the allowed state, stored', () => {
 
   // Purpose: a pack with no parts and no groups gets no gate, so it reads as before; one with parts and nothing stored allows none.
   it('gives no gate to a pack without parts, and an empty one to a supplement with nothing stored', () => {
-    expect(gateOf({ optionChoices: {} })).toBeUndefined();
-    expect(gateOf({ optionChoices: {}, parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }] })).toEqual({ parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }], allowed: [] });
+    expect(gateOf({ kind: 'homebrew', optionChoices: {} })).toBeUndefined();
+    expect(gateOf({ kind: 'homebrew', optionChoices: {}, parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }] })).toEqual({ parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }], allowed: [] });
   });
 
   // Purpose: the stored parts and groups come back on the pack link as the import wrote them.
