@@ -35,6 +35,7 @@ How we keep things from breaking as the app grows. Automated checks catch most m
 | `npm run hooks:install` | Turn on the git hooks below, once per computer and once per worktree |
 | `npm run docs:gen` | Rewrite the generated references in `docs/generated/` (see Docs checks) |
 | `npm run docs:check` | The docs drift check on its own (see Docs checks) |
+| `npm run docs:fold` | Fold the new `09` lines waiting in `docs/09-new/` into the decisions log, in date order, and delete them; a docs-sync branch only (`.claude/README.md`, Saving CI minutes) |
 
 A pass ends with the build's "✓ built" line, no errors above it, and below it the slow-test report. A failure prints what broke and stops there; the parts after it don't run.
 

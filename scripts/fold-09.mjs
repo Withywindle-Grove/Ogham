@@ -14,7 +14,7 @@
 //                                        (docs-sync only; .claude/README.md, Saving CI minutes)
 // Node built-ins only: the docs-only lane on GitHub runs docs:check with no npm ci.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -110,11 +110,19 @@ export function fold(logText, files, { restamp = false } = {}) {
   return { text: [...folded, stampLine(logSum(folded))].join(eol) + eol, problems: [] };
 }
 
+/** Entries of the folder that neither the fold nor the check would read (a folder, or a file not ending in .md): their lines would never reach 09. */
+export function strayEntries(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() || !entry.name.endsWith('.md'))
+    .map((entry) => `${NEW_DIR}/${entry.name}: only .md files of 09 lines belong here (a branch name's "/" becomes "-")`);
+}
+
 /** The waiting files in a folder (README.md left out); none when the folder is missing. */
 export function waitingFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((name) => name.endsWith('.md') && name !== NEW_DIR_README)
+    .filter((name) => name.endsWith('.md') && name !== NEW_DIR_README && statSync(join(dir, name)).isFile())
     .sort()
     .map((name) => ({ name, text: readFileSync(join(dir, name), 'utf8') }));
 }
@@ -126,6 +134,7 @@ export function main(root = '.', args = [], out = console) {
   const dir = join(root, NEW_DIR);
   const files = restamp ? [] : waitingFiles(dir);
   const result = fold(readFileSync(logPath, 'utf8'), files, { restamp });
+  if (!restamp) result.problems.push(...strayEntries(dir));
   if (result.problems.length) {
     out.error(`Nothing was folded: ${result.problems.length} problem(s). Fix the file named at the start of each line:\n`);
     for (const p of result.problems) out.error(`- ${p}`);

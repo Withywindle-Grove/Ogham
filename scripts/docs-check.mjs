@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOG, NEW_DIR, newFileProblems, stampProblems } from './fold-09.mjs';
+import { LOG, NEW_DIR, newFileProblems, stampProblems, strayEntries, waitingFiles } from './fold-09.mjs';
 
 const STATUSES = ['pending', 'absorbed', 'superseded'];
 const GAP_STATUSES = ['open', 'verify', 'ruled', 'done', 'wontfix'];
@@ -163,10 +163,8 @@ function main() {
 
   // 6. The decisions log's stamp, and the new lines waiting to be folded into it.
   if (existsSync(LOG)) for (const problem of stampProblems(readFileSync(LOG, 'utf8'))) say(LOG, problem);
-  if (existsSync(NEW_DIR)) {
-    for (const name of readdirSync(NEW_DIR).filter((n) => n.endsWith('.md')))
-      for (const problem of newFileProblems(name, readFileSync(join(NEW_DIR, name), 'utf8'))) say(`${NEW_DIR}/${name}`, problem);
-  }
+  for (const file of waitingFiles(NEW_DIR)) for (const problem of newFileProblems(file.name, file.text)) say(`${NEW_DIR}/${file.name}`, problem);
+  problems.push(...strayEntries(NEW_DIR));
 
   if (problems.length) {
     console.error(`The docs check found ${problems.length} problem(s). Fix the file named at the start of each line:\n`);

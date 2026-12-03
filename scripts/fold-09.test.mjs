@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fold, logSum, main, newFileProblems, stampLine, stampProblems } from './fold-09.mjs';
+import { fold, logSum, main, newFileProblems, stampLine, stampProblems, strayEntries } from './fold-09.mjs';
 
 const HEAD = ['# Decisions log', '', '## Standing rulings', '- [core] A standing ruling — 2026-10-01', '', '## 2026-10-02', ''];
 const LOG_LINES = ['- 2026-11-02 — [process] An older line — a reason', '- 2026-11-01 — [ui] Appended out of date order — a reason'];
@@ -133,5 +133,19 @@ describe('the fold', () => {
     expect(stampProblems(readFileSync(logPath, 'utf8'))).toEqual([]);
     expect(existsSync(join(root, 'docs', '09-new', 'bad.md'))).toBe(false);
     expect(existsSync(join(root, 'docs', '09-new', 'README.md'))).toBe(true);
+  });
+
+  // A folder (a branch name's "/" kept) or a file not ending in .md would never be folded: the check names it and
+  // the fold refuses, so its lines are not silently left behind.
+  it('names a folder or a non-.md file in docs/09-new and refuses to fold', () => {
+    root = mkdtempSync(join(tmpdir(), 'fold-09-'));
+    const dir = join(root, 'docs', '09-new');
+    mkdirSync(join(dir, 'feature'), { recursive: true });
+    writeFileSync(join(dir, 'feature', 'x.md'), '- 2026-12-03 — [ui] Hidden away — why\n');
+    writeFileSync(join(dir, 'notes.txt'), '- 2026-12-03 — [ui] Wrong ending — why\n');
+    writeFileSync(join(root, 'docs', '09-decisions-log.md'), log());
+    expect(strayEntries(dir).map((p) => p.split(':')[0]).sort()).toEqual(['docs/09-new/feature', 'docs/09-new/notes.txt']);
+    expect(main(root, [], quiet)).toBe(1);
+    expect(readFileSync(join(root, 'docs', '09-decisions-log.md'), 'utf8')).toBe(log());
   });
 });
