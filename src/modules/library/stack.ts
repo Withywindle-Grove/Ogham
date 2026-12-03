@@ -40,8 +40,20 @@ export type ResolvedEntry = CampaignEntry & {
 /** `optionOff` on an entry kept, marked removed (#316): not an option's spec; no choice switches it back on. */
 export const REMOVED_OFF = 'removed';
 
-/** The words on a kept removed entry's row (#316): "Off: no longer in <pack>" (⚑ for Francis: the words). */
-export const removedOffLabel = (packName: string) => `Off: no longer in ${packName}`;
+/**
+ * The words of every removed entry's Off mark (#316, #467; page 61, 61-3), the one place they are made: an item's or a
+ * spell's row, "Off: no longer in The Reed Zine"; the sheet's Off line, with what is off first, "Off: Lantern Warden and
+ * Ash-kin, no longer in The Reed Zine". Critique 8's date ("since 3 Dec") joins here once the database keeps when an
+ * entry was removed.
+ */
+export const removedOffWords = (packName: string, what = '') => `Off: ${what ? `${what}, ` : ''}no longer in ${packName}`;
+
+/** The words on a kept removed entry's row (#316): `removedOffWords` with nothing named. */
+export const removedOffLabel = (packName: string) => removedOffWords(packName);
+
+/** A removed entry's Off mark (`removedOffLabel`), or '' for an entry in play or one off by a campaign's choice. */
+export const removedOffOf = (entry: { optionOff?: string; offLabel?: string } | null | undefined): string =>
+  entry?.optionOff === REMOVED_OFF ? (entry.offLabel ?? '') : '';
 
 export const entryKey = (entry: { kind: string; packEntryId: string }) => `${entry.kind}:${entry.packEntryId}`;
 

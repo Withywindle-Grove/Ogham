@@ -5,7 +5,7 @@
 // lines the sheet shows, and the flag for a patron the GM must approve. The screens and the tests read these the same
 // way; the app keeps no patron, class or option ids of its own.
 import { classAlignmentLimit, type AlignmentLimit } from '../library/classLimits.ts';
-import { entryByRef, ofKindByRef } from '../library/stack.ts';
+import { entryByRef, ofKindByRef, REMOVED_OFF } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -251,20 +251,25 @@ export const patronFirstForGm = (name: string, className: string): string =>
 /**
  * The patron a creation record names (`patron: { id, name }`), among the setting's patrons in play; null without one.
  * One whose option is off is hidden (null) and kept on the record, back when the option is on again (pt-9, hide and
- * keep, 2026-11-12). `patronKept` reads it whatever its option says.
+ * keep, 2026-11-12). `patronKept` reads it whatever its option says. One its pack's newest version removed (#316) is
+ * kept and still followed: she still gives her ladder (I9, page 61, 61-7), and the sheet marks her Off (#467).
  */
 export function patronOf(creation: unknown, entries: readonly PatronEntry[]): Patron | null {
   const entry = patronEntryOf(creation, entries);
-  return entry && !entry.optionOff ? readPatron(entry) : null;
+  return entry && !switchedOff(entry) ? readPatron(entry) : null;
 }
 
 /** The patron a creation record names while its option is off (hidden, kept on the record); null otherwise. */
 export function patronKept(creation: unknown, entries: readonly PatronEntry[]): Patron | null {
   const entry = patronEntryOf(creation, entries);
-  return entry && entry.optionOff ? readPatron(entry) : null;
+  return entry && switchedOff(entry) ? readPatron(entry) : null;
 }
 
-const patronEntryOf = (creation: unknown, entries: readonly PatronEntry[]): PatronEntry | undefined => {
+/** Off by a campaign's choice (pt-9), not merely removed from its pack (#316, I9). */
+const switchedOff = (entry: PatronEntry) => !!entry.optionOff && entry.optionOff !== REMOVED_OFF;
+
+/** The patron entry a creation record names, in play, off or removed alike; undefined without one. */
+export const patronEntryOf = (creation: unknown, entries: readonly PatronEntry[]): PatronEntry | undefined => {
   const saved = isRecord(creation) && isRecord(creation.patron) ? text(creation.patron.id) : '';
   return ofKindByRef(entries, 'patron', saved);
 };

@@ -31,6 +31,7 @@ import {
 import {
   NOT_ATTACHED,
   patronEntry,
+  patronEntryOf,
   patronKept,
   patronLadder,
   patronNameOf,
@@ -140,6 +141,7 @@ import { SheetScope } from "../ui/Dialog.tsx";
 import {
   ListRow,
   NameFrom,
+  OffLine,
   PinnedMark,
   RowList,
   ScoreRow,
@@ -202,6 +204,14 @@ import {
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
 import { entryByRef, resolveReplaced, idsOfRef } from "../modules/library/stack.ts";
+import {
+  identityOffNotes,
+  patronOffNote,
+  type OffNote,
+} from "../modules/characters/offMarks.ts";
+import { voiceOf } from "../modules/library/updateNames.ts";
+import { possessive } from "../core/nameWords.ts";
+import { BlockedSheet } from "../ui/BlockedSheet.tsx";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1101,6 +1111,8 @@ function SheetView({
   const [openSkill, setOpenSkill] = useState<Skill | null>(null);
   // The Saves line's ⓘ opened: the general rule's pop-up (l5b-6).
   const [savesRuleOpen, setSavesRuleOpen] = useState(false);
+  // An Off line tapped (#467; I9, frame 61-7): what still works.
+  const [offNote, setOffNote] = useState<OffNote | null>(null);
   const phone = usePhone();
   const figures = characterFigures(setting, character, fieldDefs);
   const { raceName, className, values, explaining, abilityName, hideRace } =
@@ -1699,6 +1711,17 @@ function SheetView({
       ),
     );
   }
+  // What its pack removed of the class and the kindred (#467; ⚑ 2 B, frame 61-3): one muted line under the identity
+  // line, the names in that line's order (I8 a); a tap says what still works (I9, 61-7). Only with the class shown.
+  const packNameOf = (packId: string) =>
+    setting?.packs.find((p) => p.packId === packId)?.name ?? "its pack";
+  const identityOff = className
+    ? identityOffNotes(
+        [classEntryFound, raceEntryFound],
+        packNameOf,
+        character.name,
+      )
+    : [];
   // The left column (A1): nothing else.
   const leftColumn = (
     <div key="left" className="sheet__vitals">
@@ -1714,6 +1737,11 @@ function SheetView({
               </Fragment>
             ))}
           </p>
+          {identityOff.map((note) => (
+            <OffLine key={note.line} onTap={() => setOffNote(note)}>
+              {note.line}
+            </OffLine>
+          ))}
           {companyName && <p className="auth__meta">{companyName}</p>}
         </div>
       </div>
@@ -2246,6 +2274,23 @@ function SheetView({
       character.creation,
       setting.all.filter((e) => e.kind === "patron"),
     );
+  // A patron her pack removed (#467; 61-3): her Off line under the heading, its tap saying she still gives her ladder
+  // (I9, 61-7), in the sheet's own pronoun where it has one (updateNames' `voiceOf`), else "the patron and its ladder".
+  const voice = voiceOf(character.name, character.fields, fieldDefs);
+  const patronOff = patronOffNote(
+    setting
+      ? patronEntryOf(
+          character.creation,
+          setting.all.filter((e) => e.kind === "patron"),
+        )
+      : null,
+    packNameOf,
+    character.name,
+    voice.sheetOf === possessive(character.name) ? "" : voice.sheetOf,
+  );
+  const patronOffLine = patronOff && (
+    <OffLine onTap={() => setOffNote(patronOff)}>{patronOff.line}</OffLine>
+  );
   const patronGone =
     !patron && !patronHidden && patronNameOf(character.creation)
       ? `${patronNameOf(character.creation)} (${NOT_ATTACHED})`
@@ -2290,6 +2335,7 @@ function SheetView({
             onOpen={openPatron}
           />
         </RowList>
+        {patronOffLine}
         {patronLadderBlock}
       </SheetSection>
     ) : (
@@ -2302,6 +2348,7 @@ function SheetView({
           onTap: openPatron,
         }}
       >
+        {patronOffLine}
         {patronLadderBlock}
       </SheetSection>
     )
@@ -2642,6 +2689,13 @@ function SheetView({
         />
       )}
       {open && breakdown(open)}
+      {offNote && (
+        <BlockedSheet
+          title={offNote.title}
+          why={offNote.why}
+          onClose={() => setOffNote(null)}
+        />
+      )}
       {openSkill && (
         <SkillSheet
           skill={openSkill}

@@ -91,6 +91,20 @@ export function TapValue({ children, label, onTap, pill = false }: { children: R
 }
 
 /**
+ * Off line (#467; page 61, frames 61-3, 61-7 and 61-8, approved 2026-12-03): one muted line of its own (14 px) under
+ * the sheet's identity line, or under the patron's heading, saying what its pack removed ("Off: Lantern Warden and
+ * Ash-kin, no longer in The Reed Zine"). The whole line is the tap (44 px tall, a dotted underline, the focus ring as
+ * base.css draws it); it opens a pop-up that says what still works (`BlockedSheet`'s words, 61-7).
+ */
+export function OffLine({ children, onTap }: { children: string; onTap: () => void }) {
+  return (
+    <button type="button" className="off-line" onClick={onTap}>
+      {children}
+    </button>
+  );
+}
+
+/**
  * Close (tf-8, 2026-11-03): one bare ✕ at the top right of every sheet, pop-up and full-screen view, a 44 px tap area,
  * named "Close" for screen readers. Escape and a swipe down still close where they did.
  */
@@ -1523,6 +1537,11 @@ export interface ReadySpellRow {
   name: string;
   /** Its duration and range, worked out for the caster ("6 turns, 30 ft"). */
   line?: string;
+  /**
+   * Its Off mark when its pack removed it (#467, 61-4): "Off: no longer in The Reed Zine", first on the quiet line, and
+   * heard as "off" (Cast keeps working as built, ⚑ 4 A).
+   */
+  off?: string;
   /** How many castings it was prepared with; a spell prepared once has no dots (mm-1). */
   times: number;
   /** How many castings are left: none left, it is crossed out and says "Cast". */
@@ -1563,9 +1582,10 @@ export function SpellLevel({
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
           const dots = !spent && spell.times > 1;
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const said = [spell.name, spell.off ? 'off' : '', dots ? `${spell.left} of ${spell.times} left` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const sub = [spell.off, spent ? 'Cast' : spell.line].filter(Boolean).join(', ');
           if (spent)
-            return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
+            return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub={sub} openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (
             <>
               {spell.name}
@@ -1576,11 +1596,11 @@ export function SpellLevel({
             <ListRow
               key={spell.key}
               title={title}
-              {...(spell.line ? { sub: spell.line } : {})}
+              {...(sub ? { sub } : {})}
               openLabel={said}
               onOpen={() => onOpen(spell.key)}
               action="Cast"
-              actionLabel={`Cast ${spell.name}`}
+              actionLabel={spell.off ? `Cast ${spell.name}, off` : `Cast ${spell.name}`}
               actionIcon="magic-palm"
               onAction={() => onCast(spell.key)}
             />
