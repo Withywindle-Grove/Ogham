@@ -48,7 +48,7 @@ const holdsLocations = (type, version) => {
 };
 
 /** A route's `type` (07 Adventure packs §3). */
-export const ROUTE_TYPES = ['path', 'road', 'river', 'door', 'stairs', 'secret', 'other'];
+export const ROUTE_TYPES = ['path', 'road', 'track', 'river', 'door', 'stairs', 'secret', 'other'];
 
 /** What a material does on a natural 1 (G-51). */
 export const ON_NATURAL_1 = ['bend', 'break'];
