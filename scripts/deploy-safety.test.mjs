@@ -64,7 +64,7 @@ describe('framing by another site', () => {
 
   // Purpose: the packaging script copies a header source straight into a route's pattern, which reads the same only
   // for "/(.*)", so it refuses any other source with a plain reason instead of shipping a wrong route.
-  it.fails('the packaging script refuses a header source other than "/(.*)"', () => {
+  it('the packaging script refuses a header source other than "/(.*)"', () => {
     const work = mkdtempSync(join(tmpdir(), 'vercel-output-'))
     try {
       mkdirSync(join(work, 'dist', 'assets'), { recursive: true })
