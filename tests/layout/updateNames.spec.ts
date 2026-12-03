@@ -7,8 +7,13 @@
 //   * the counts read "Renamed: 1", "Removed: N", "New: 999"; a count of 0 (Changed) isn't drawn; 999 fits;
 //   * the one accent button says "Update in 1 campaign"; every target is 44 px and 8 px apart, nothing scrolls
 //     sideways and axe finds no serious problem;
-//   * at 1180 × 820 and 375, light and dark. Saves `test-results/layout-screens/update-names-*.png` (frame 56-5).
-import { expect, type Page } from '@playwright/test';
+//   * after the Update, its toast's Undo is 44 px with 8 px clear around it, and Undo puts the older River Rules back
+//     (#317; auto-review of spec supplement-import, finding 1);
+//   * in the campaign's Setting rules, an Update that renames Glimmer to a long id Fen Rules still names draws "Good to
+//     know" with that note (#343), the long id wrapping at 375 (auto-review, nit 2);
+//   * at 1180 × 820 and 375, light and dark. Saves `test-results/layout-screens/update-names-*.png` (frame 56-5),
+//     `update-undo-toast-*.png` and `renamed-id-note-*.png`.
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
@@ -38,6 +43,33 @@ async function openUpdate(page: Page) {
   await expect(page.getByText('River Rules').first()).toBeVisible();
   await page.getByLabel('Update River Rules from a file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(newer) });
   await expect(page.getByRole('heading', { name: 'Update River Rules' })).toBeVisible();
+}
+
+// River Rules again, its Glimmer renamed (by `replaces`) to a long id that Fen Rules' Lamp lore and its Lantern Warden
+// still name with ?magic=1 (#343). One unbroken word, longer than a phone is wide.
+const LONG_ID = 'glimmer-of-the-long-cinder-roads-beyond-the-reedmouth-marshes-at-dusk';
+const renamed = JSON.stringify({
+  ...JSON.parse(newer),
+  classes: [{ id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd8' }],
+  items: [{ id: 'rope-50ft', name: 'Rope, 50 ft' }],
+  spells: [{ id: LONG_ID, name: 'Glimmer', replaces: ['glimmer'], range: '30 ft' }],
+});
+
+/** The gaps, in px, between `target` and every other visible tap target on the page (the nearest first). */
+async function gapsAround(target: Locator): Promise<number[]> {
+  return target.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const gaps: number[] = [];
+    for (const other of document.querySelectorAll('button, a[href], [role=button], input, select, textarea, label[for]')) {
+      if (other === el || other.contains(el) || el.contains(other)) continue;
+      const o = other.getBoundingClientRect();
+      if (o.width <= 2 || o.height <= 2) continue;
+      const dx = Math.max(o.left - box.right, box.left - o.right, 0);
+      const dy = Math.max(o.top - box.bottom, box.top - o.bottom, 0);
+      gaps.push(Math.max(dx, dy));
+    }
+    return gaps.sort((a, b) => a - b);
+  });
 }
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
@@ -78,6 +110,54 @@ for (const size of [
         await expect(dialog.getByText('Reed token 999', { exact: true })).toBeAttached();
         await page.screenshot({ path: `test-results/layout-screens/update-names-new-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose (#317): after an Update the toast offers Undo, a 44 px target with 8 px clear around it, on the screen
+      // with nothing sideways and no serious axe problem; Undo puts the older River Rules back, its Lantern Warden again.
+      test('the Update toast offers Undo, and Undo puts the older pack back', async ({ page }) => {
+        await openUpdate(page);
+        await page.getByRole('button', { name: 'Update in 1 campaign' }).click();
+        const toast = page.locator('.toast');
+        await expect(toast).toContainText('River Rules was updated.');
+        const undo = toast.getByRole('button', { name: 'Undo' });
+        const box = (await undo.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+        expect((await gapsAround(undo))[0]).toBeGreaterThanOrEqual(8);
+        await page.screenshot({ path: `test-results/layout-screens/update-undo-toast-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+
+        await undo.click();
+        await page.getByRole('button', { name: 'Browse River Rules' }).click();
+        // The older version: its Glimmer back (Spells: 1), not the 999 new items, and its class under its old name.
+        await expect(page.getByText('Spells: 1', { exact: true })).toBeVisible();
+        await expect(page.getByText('Items: 2', { exact: true })).toBeVisible();
+        await page.getByText('Classes: 1').click();
+        await expect(page.getByRole('button', { name: /^Lantern Warden/ })).toBeVisible();
+        await expect(page.getByText(LONG)).toHaveCount(0);
+      });
+
+      // Purpose (#343): an Update from the campaign's Setting rules that renames an id another attached pack still
+      // names says so under "Good to know"; the long id wraps inside the preview at 375, nothing scrolls sideways.
+      test('a renamed id another pack still names is a note, and a long id wraps', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&magic=1');
+        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+        await page.getByRole('button', { name: 'Rules', exact: true }).click();
+        await page.getByLabel('Update River Rules from a new file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(renamed) });
+        const preview = page.getByRole('region', { name: 'Preview' });
+        await expect(preview.getByText('Good to know')).toBeVisible();
+        const note = preview.getByRole('listitem').filter({ hasText: `River Rules renames "glimmer" to "${LONG_ID}"; Fen Rules still names "glimmer"` });
+        await expect(note).toBeVisible();
+        const fits = await note.evaluate((el) => ({ inside: el.scrollWidth <= el.clientWidth + 1, right: el.getBoundingClientRect().right, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
+        expect(fits.inside).toBe(true);
+        expect(fits.right).toBeLessThanOrEqual(size.width);
+        if (size.width === 375) expect(fits.lines).toBeGreaterThan(2);
+        await note.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/renamed-id-note-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
     });
   }
