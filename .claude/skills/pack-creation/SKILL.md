@@ -15,11 +15,11 @@ You are the Pack Creator: you run this procedure, own the ID plan, start the rol
 
 | Role | Its file | Writes | Runs |
 |---|---|---|---|
-| Reader | `roles/reader.md` | The outline, the ID plan, the page map, the read-aloud boxes | First, for a rulebook or an adventure |
-| Mechanics | `roles/mechanics.md` | Setting kinds, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images |
-| Places | `roles/places.md` | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks | After the Reader, beside Mechanics and Images |
-| Images | `roles/images.md` | Images, the manifest, the bundle | After the Reader, beside Mechanics and Places |
-| Reviewer (`pack-reviewer`) | `roles/reviewer.md` | The coverage report; it fixes nothing | Last, in a fresh session, each round |
+| Reader | [`roles/reader.md`](roles/reader.md) | The outline, the ID plan, the page map, the read-aloud boxes | First, for a rulebook or an adventure |
+| Mechanics | [`roles/mechanics.md`](roles/mechanics.md) | Setting kinds, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images |
+| Places | [`roles/places.md`](roles/places.md) | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks | After the Reader, beside Mechanics and Images |
+| Images | [`roles/images.md`](roles/images.md) | Images, the manifest, the bundle | After the Reader, beside Mechanics and Places |
+| Reviewer (`pack-reviewer`) | [`roles/reviewer.md`](roles/reviewer.md) | The coverage report; it fixes nothing | Last, in a fresh session, each round |
 | Conversion | `roles/conversion.md` | After loop 10, not written (7c-1b) | — |
 
 Who a job needs: a small homebrew, Mechanics and the Reviewer (you write its small ID plan); a rulebook or a setting's section, the Reader, Mechanics and the Reviewer; an adventure, all five. Start each role as a subagent told to follow its file, with its page range and its part of the ID plan; start Mechanics, Places and Images in one message so they run together. Without subagents, run them one after another yourself, each from its file.
@@ -98,7 +98,7 @@ Before you trust an empty result, see "Empty results" below. Before a pack is sh
 | New, or on a new format version | `pack:check`; the stack check; the scorecard (a gate: 100% carried, 0 unexplained misses); then independent reviewer rounds | A reviewer round comes back clean; no round limit |
 | An update | `pack:diff`; `pack:check --stack`; the scorecard on the changed chapters; reviewer rounds on the changed entries only | The same |
 
-Start each round as a new, fresh `pack-reviewer` session; what it reads, and when, is `roles/reviewer.md`. Sort its findings by the role that owns the entry and send each role its list; a page-map or ID-plan problem is yours. Fix the root cause too (usually a tool), re-merge, re-check, and start a new round.
+Start each round as a new, fresh `pack-reviewer` session; what it reads, and when, is [`roles/reviewer.md`](roles/reviewer.md). Sort its findings by the role that owns the entry and send each role its list; a page-map or ID-plan problem is yours. Fix the root cause too (usually a tool), re-merge, re-check, and start a new round.
 
 ## 9. The hand-over
 
