@@ -12,7 +12,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
-import { carriedLoad, toLoadLine, wornArmour, type CarriedLoad } from '../modules/inventory/encumbrance.ts';
+import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import {
   loadCarriers,
@@ -23,7 +23,7 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
-import { atHandAction, atHandLines, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
+import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
 import { AddItem } from './AddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
@@ -269,11 +269,8 @@ function PackTab({
    */
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
-    const lines = linesOf(carrier, from)
-      .filter((l) => l.approval === 'approved' && !isSeparate(l, rules))
-      .map(toLoadLine);
     const treasureOf: TreasureSwitch = from && from !== 'error' ? (from.treasure.get(carrier.actorId) ?? null) : null;
-    return carriedLoad(lines, rules, mode, { armour: wornArmour(lines, rules), carryingTreasure: treasureOf });
+    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf);
   };
   const carried = loadOf(main);
   const treasureSuggested = carried.mode === 'armour' ? (carried.treasureSuggested ?? carried.carriesTreasure) : false;

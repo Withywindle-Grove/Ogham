@@ -5,9 +5,9 @@
 import { useEffect, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
-import { carriedLoad, toLoadLine, wornArmour, type CarriedLoad, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
+import type { CarriedLoad, EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { isSeparate } from '../modules/inventory/packView.ts';
+import { carrierLines, carrierLoad } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 
 export interface Carried {
@@ -31,11 +31,9 @@ export function useCarriedLoad(db: Db, campaignId: string, actorId: string, rule
           setCarried('error');
           return;
         }
-        const counting = inventory.lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && !isSeparate(l, rules));
-        const loadLines = counting.map(toLoadLine);
         setCarried({
-          load: carriedLoad(loadLines, rules, settings.mode, { armour: wornArmour(loadLines, rules), carryingTreasure: treasureSwitch }),
-          lines: counting,
+          load: carrierLoad(inventory.lines, actorId, rules, settings.mode, treasureSwitch),
+          lines: carrierLines(inventory.lines, actorId, rules),
           mode: settings.mode,
           treasureSwitch,
         });

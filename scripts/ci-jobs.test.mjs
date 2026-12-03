@@ -1,11 +1,10 @@
 // Tests for scripts/ci-jobs.mjs: what each job of the GitHub check does on a run (the picture check waits for the
 // "ready" label; adding a label doesn't redo checks that already passed for the same commit).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFER_BY_DAY, inputFromEnv, planJobs } from './ci-jobs.mjs';
-import { choose, heavyTarget, readMode } from './ci-pick-runner.mjs';
 
 const script = fileURLToPath(new URL('./ci-jobs.mjs', import.meta.url));
 const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8')
@@ -120,7 +119,7 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     );
   });
 
-  // A deferred check or layout reports success with the note, does none of the work, and doesn't join the heavy queue.
+  // A deferred check or layout reports success with the note, does none of the work, and runs in a group of its own.
   it('prints the note on the deferred paths and does no work there', () => {
     const job = (name, next) => workflow.slice(workflow.indexOf(`\n  ${name}:\n`), workflow.indexOf(`\n  ${next}:\n`));
     const check = job('check', 'database-shard');
@@ -128,8 +127,7 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     // Every working step runs only on "run"; none is left keyed on "not reuse", which would run a deferred check.
     expect(check).not.toContain("env.PLAN != 'reuse'");
     expect([...check.matchAll(/- if: (.+)$/gm)].map((m) => m[1]).every((c) => c.startsWith("env.PLAN == 'run'"))).toBe(true);
-    expect(check).toContain("needs.changes.outputs.check_plan == 'run' && 'heavy-one-at-a-time'");
-    expect(check).toContain("needs.pick.outputs.heavy_target != 'github' && needs.changes.outputs.kind == 'code'");
+    expect(check).toContain("group: ${{ format('light-{0}-{1}', github.run_id, github.run_attempt) }}");
     expect(job('layout', 'triage')).toContain(`deferred) echo "${DEFERRED_LAYOUT_NOTE}"`);
     // The shards run only on "run", so a deferred layout starts none.
     expect(workflow).toMatch(/\n {2}layout-shard:\n {4}needs: \[pick, changes\]\n {4}if: needs\.changes\.outputs\.layout_plan == 'run'/);
@@ -393,21 +391,19 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toContain("A layout shard didn't pass");
   });
 
-  // Francis, 2026-11-13 ("A", cq-1; widened by the lead, cq-1a): one heavy job runs on the PC at a time, across every
-  // run: check and the six layout shards share one queue that waits rather than cancels (queue: max; the default
-  // queue keeps one waiting job and cancels the rest). Database runs beside, outside the queue.
-  // Francis, 2026-11-18: on GitHub's machines the queue is off; check and each shard run at once. The group follows
-  // pick's heavy_target, so CI_RUNNER github leaves the queue; an auto run sent to GitHub (overflow) keeps its heavy
-  // jobs on the PC and in the queue (ci-pc-pictures, 2026-11-20).
-  it('runs check and the layout shards one at a time on the PC, the rest waiting in line rather than cancelled', () => {
-    const queue = /\n {4}concurrency:\n {6}group: \$\{\{ needs\.pick\.outputs\.heavy_target != 'github' && 'heavy-one-at-a-time' \|\| format\('light-\{0\}-\{1\}-shard-\{2\}', github\.run_id, github\.run_attempt, matrix\.shard\) \}\}\n {6}cancel-in-progress: false\n {6}queue: max\n/;
+  // Purpose: check and each layout shard run at once, each in a concurrency group of its own (one per run, attempt and
+  // shard), never cancelled, exactly as on GitHub's machines since cq-1b (Francis, 2026-11-18). The PC's shared
+  // one-at-a-time queue (cq-1, cq-1a) went with the PC runners (2026-12-02), so no job shares a group across runs.
+  it('runs check and each layout shard at once, in a group of its own', () => {
     const job = (name, next) => workflow.slice(workflow.indexOf(`\n  ${name}:\n`), workflow.indexOf(`\n  ${next}:\n`));
-    expect(job('layout-shard', 'layout')).toMatch(queue);
-    // check joins the queue only when it runs the code's tests; a docs-only or reused check runs at once.
-    expect(job('check', 'database-shard')).toMatch(
-      /\n {4}concurrency:\n {6}group: \$\{\{ needs\.pick\.outputs\.heavy_target != 'github' && needs\.changes\.outputs\.kind == 'code' && needs\.changes\.outputs\.check_plan == 'run' && 'heavy-one-at-a-time' \|\| format\('light-\{0\}-\{1\}', github\.run_id, github\.run_attempt\) \}\}\n {6}cancel-in-progress: false\n {6}queue: max\n/,
+    expect(job('layout-shard', 'layout')).toContain(
+      "\n    concurrency:\n      group: ${{ format('light-{0}-{1}-shard-{2}', github.run_id, github.run_attempt, matrix.shard) }}\n      cancel-in-progress: false\n      queue: max\n",
     );
-    expect(job('database-shard', 'database')).not.toContain('heavy-one-at-a-time');
+    expect(job('check', 'database-shard')).toContain(
+      "\n    concurrency:\n      group: ${{ format('light-{0}-{1}', github.run_id, github.run_attempt) }}\n      cancel-in-progress: false\n      queue: max\n",
+    );
+    expect(job('database-shard', 'database')).not.toContain('concurrency:');
+    expect(workflow).not.toContain('heavy-one-at-a-time');
   });
 
   // upload-artifact refuses a name used twice in one run, so each shard's pictures have their own name; the
@@ -537,48 +533,40 @@ describe('the workflow uses the plan', () => {
   });
 });
 
-// The self-hosted runner (docs/plans/ci-self-hosted-runner.md): every job in every workflow runs on Francis's PC
-// unless the repository variable CI_RUNNER is "github", the one-switch way back to GitHub's runners, or "auto" with
-// the PC busy (ci-auto-1). Each workflow's pick job reads the switch and every other job reads pick's answer. The database
-// shards are the exception (cq-4): they run on GitHub's machines unless DB_RUNNER is "self", which sends them to the
-// PC's "db" runner, so their local Supabases (fixed ports) never run side by side there.
+// Every job in every workflow runs on GitHub's machines: the PC's self-hosted runners were retired for good on
+// 2026-12-02 (docs/09-decisions-log.md), so no switch (CI_RUNNER, DB_RUNNER) can send a job there any more. Each
+// workflow's pick job runs on ubuntu-latest and every other job reads pick's answer, except the database shards, which
+// name ubuntu-latest themselves (cq-4), as before.
 describe('which machine runs the jobs', () => {
-  const PICK_SWITCH =
-    "${{ (vars.CI_RUNNER == 'github' || vars.CI_RUNNER == 'auto') && 'ubuntu-latest' || fromJSON('[\"self-hosted\",\"grimoire\"]') }}";
+  const GITHUB = 'ubuntu-latest';
   const SWITCH = '${{ fromJSON(needs.pick.outputs.runs_on) }}';
-  const HEAVY_SWITCH = '${{ fromJSON(needs.pick.outputs.heavy_runs_on) }}';
-  const DB_SWITCH =
-    "${{ vars.DB_RUNNER == 'self' && needs.pick.outputs.target == 'self' && fromJSON('[\"self-hosted\",\"grimoire\",\"db\"]') || 'ubuntu-latest' }}";
-
-  // Purpose: the database shards default to GitHub's machines (cq-4): the PC's "db" runner is named only behind
-  // DB_RUNNER == 'self', and a run pick sends to GitHub (CI_RUNNER github, or auto with the PC busy) sends them there too.
-  it('runs the database shards on GitHub by default, and on the PC only when DB_RUNNER is "self"', () => {
-    const shards = read('check').slice(read('check').indexOf('\n  database-shard:\n'), read('check').indexOf('\n  database:\n'));
-    expect(shards).toContain(`runs-on: ${DB_SWITCH}`);
-  });
   const read = (name) =>
     readFileSync(fileURLToPath(new URL(`../.github/workflows/${name}.yml`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+  const jobOf = (text, name) => text.slice(text.indexOf(`\n  ${name}:\n`)).split(/\n {2}[a-z][\w-]*:\n/)[1];
 
-  it('sends every job through the switch, and only the database shards to the db runner', () => {
-    for (const name of ['check', 'preview', 'review', 'changelog-draft']) {
+  // Purpose: every runs-on in every workflow is GitHub's ubuntu-latest, named directly only by pick and the database
+  // shards and read from pick's answer everywhere else, so no job can land on the PC.
+  it("runs every job on GitHub's machines, through pick's answer except pick and the database shards", () => {
+    // Every workflow in the folder, so a new one with a self-hosted runner fails here without anyone adding it to a list.
+    const names = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url)))
+      .filter((file) => file.endsWith('.yml'))
+      .map((file) => file.replace(/\.yml$/, ''));
+    expect(names).toEqual(expect.arrayContaining(['check', 'preview', 'review', 'changelog-draft']));
+    for (const name of names) {
       const runsOn = [...read(name).matchAll(/^\s+runs-on: (.+)$/gm)].map((m) => m[1]);
       expect(runsOn.length, name).toBeGreaterThan(0);
-      for (const value of runsOn) expect([PICK_SWITCH, SWITCH, DB_SWITCH, HEAVY_SWITCH], `${name}: ${value}`).toContain(value);
-      expect(runsOn.filter((v) => v === DB_SWITCH).length, name).toBe(name === 'check' ? 1 : 0);
-      expect(runsOn.filter((v) => v === PICK_SWITCH).length, name).toBe(1);
+      for (const value of runsOn) expect([GITHUB, SWITCH], `${name}: ${value}`).toContain(value);
+      expect(runsOn.filter((v) => v === GITHUB).length, name).toBe(name === 'check' ? 2 : 1);
+      expect(jobOf(read(name), 'pick'), name).toContain(`runs-on: ${GITHUB}\n`);
     }
+    expect(jobOf(read('check'), 'database-shard')).toContain(`runs-on: ${GITHUB}\n`);
   });
 
-  // Purpose (ci-pc-pictures, Francis 2026-11-20: "Yes, PC only"): check and the layout shards read pick's heavy answer,
-  // which keeps them on the PC under auto even when the run overflows; nothing else reads it.
-  it('runs check and the layout shards, and only those, on the heavy switch', () => {
+  // Purpose: check and the layout shards read pick's one answer like every other job.
+  it("runs check and the layout shards on pick's answer", () => {
     const check = read('check');
-    const jobOf = (name) => check.slice(check.indexOf(`\n  ${name}:\n`)).split(/\n {2}[a-z][\w-]*:\n/)[1];
-    expect(jobOf('check')).toContain(`runs-on: ${HEAVY_SWITCH}`);
-    expect(jobOf('layout-shard')).toContain(`runs-on: ${HEAVY_SWITCH}`);
-    const runsOn = [...check.matchAll(/^\s+runs-on: (.+)$/gm)].map((m) => m[1]);
-    expect(runsOn.filter((v) => v === HEAVY_SWITCH).length).toBe(2);
-    for (const name of ['preview', 'review', 'changelog-draft']) expect(read(name), name).not.toContain('heavy_runs_on');
+    expect(jobOf(check, 'check')).toContain(`runs-on: ${SWITCH}\n`);
+    expect(jobOf(check, 'layout-shard')).toContain(`runs-on: ${SWITCH}\n`);
   });
 
   it('stops a Supabase a crashed run left behind before starting one', () => {
@@ -630,90 +618,5 @@ describe('the automatic review says when it did not run', () => {
     // A real review is still posted as before, under the same marker, so one comment is updated either way.
     expect(review).toContain('{ echo "**$HEADER**"; echo; echo "$RESULT"; } > review.md');
     expect(review).toContain('grimoire-review review.md');
-  });
-});
-
-// ci-auto-1, after cq-1b (Francis, 2026-11-18): a heavy job (check running the code's tests, each layout shard) joins
-// the PC's one-at-a-time queue only when it runs on the PC; on GitHub's machines it gets a group of its own (per run,
-// attempt and shard). Under auto that follows pick's decision for this run, not the variable alone.
-describe("the heavy queue follows pick's decision under each CI_RUNNER mode", () => {
-  const job = (name, next) => workflow.slice(workflow.indexOf(`\n  ${name}:\n`), workflow.indexOf(`\n  ${next}:\n`));
-  const groupOf = (name, next) => job(name, next).match(/\n {4}concurrency:\n {6}group: \$\{\{ (.+) \}\}\n/)[1];
-
-  /** Evaluates a concurrency group expression the way GitHub does for these operators (string compare, && and ||). */
-  function evaluate(expression, ctx) {
-    const js = expression
-      .replace(/needs\.pick\.outputs\.heavy_target/g, 'ctx.heavy')
-      .replace(/needs\.pick\.outputs\.target/g, 'ctx.target')
-      .replace(/needs\.changes\.outputs\.kind/g, 'ctx.kind')
-      .replace(/needs\.changes\.outputs\.check_plan/g, 'ctx.checkPlan')
-      .replace(/github\.run_id/g, 'ctx.runId')
-      .replace(/github\.run_attempt/g, 'ctx.attempt')
-      .replace(/matrix\.shard/g, 'ctx.shard')
-      .replace(/!=/g, '!==')
-      .replace(/([^!=])==([^=])/g, '$1===$2');
-    // Only the names replaced above and format() may remain, so a new name in the workflow fails here, not silently.
-    expect(js.replace(/'[^']*'/g, '').replace(/ctx\.\w+|format|[\s()&|!=,]/g, '')).toBe('');
-    const format = (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
-    return new Function('ctx', 'format', `return (${js});`)(ctx, format);
-  }
-
-  /** pick's answer in a mode: auto with a free lane (0 other PC runs) or busy (2 of 2 lanes taken). */
-  const heavyFor = (mode, pcRuns = 0) => {
-    const m = readMode(mode);
-    const choice = choose({ mode: m, pcRuns, lanes: 2 });
-    return { target: choice.target, overflow: choice.overflow, heavy: heavyTarget(m) };
-  };
-  const run = { kind: 'code', checkPlan: 'run', runId: '555', attempt: '1' };
-  const check = () => groupOf('check', 'database-shard');
-  const shard = () => groupOf('layout-shard', 'layout');
-
-  // With CI_RUNNER unset or pc, every heavy job joins the PC's queue, as on main.
-  it('queues check and every shard on the PC when CI_RUNNER is unset or pc', () => {
-    for (const mode of [undefined, '', 'pc']) {
-      const ctx = { ...run, ...heavyFor(mode) };
-      expect(evaluate(check(), ctx), String(mode)).toBe('heavy-one-at-a-time');
-      for (const n of [1, 2, 3, 4, 5, 6]) expect(evaluate(shard(), { ...ctx, shard: n }), String(mode)).toBe('heavy-one-at-a-time');
-    }
-  });
-
-  // With CI_RUNNER github, check and each shard have a group of their own, as on main (cq-1b).
-  it('gives check and each shard a group of its own when CI_RUNNER is github', () => {
-    const ctx = { ...run, ...heavyFor('github') };
-    expect(evaluate(check(), ctx)).toBe('light-555-1');
-    expect([1, 2, 3, 4, 5, 6].map((n) => evaluate(shard(), { ...ctx, shard: n }))).toEqual([
-      'light-555-1-shard-1',
-      'light-555-1-shard-2',
-      'light-555-1-shard-3',
-      'light-555-1-shard-4',
-      'light-555-1-shard-5',
-      'light-555-1-shard-6',
-    ]);
-  });
-
-  // ci-pc-pictures (Francis, 2026-11-20: "Yes, PC only"): under auto, check and the shards queue on the PC whether pick
-  // keeps the run there or sends it to GitHub (every lane taken); only the run's small jobs overflow.
-  it('under auto, queues check and the shards on the PC even when the run overflows', () => {
-    const onPc = { ...run, ...heavyFor('auto', 0) };
-    expect(onPc).toMatchObject({ target: 'self', heavy: 'self' });
-    expect(evaluate(check(), onPc)).toBe('heavy-one-at-a-time');
-    expect(evaluate(shard(), { ...onPc, shard: 2 })).toBe('heavy-one-at-a-time');
-    const overflow = { ...run, ...heavyFor('auto', 2), attempt: '2' };
-    expect(overflow).toMatchObject({ target: 'github', overflow: true, heavy: 'self' });
-    expect(evaluate(check(), overflow)).toBe('heavy-one-at-a-time');
-    for (const n of [1, 2, 3, 4, 5, 6]) expect(evaluate(shard(), { ...overflow, shard: n })).toBe('heavy-one-at-a-time');
-  });
-
-  // On the PC, a docs-only or reused check still runs at once in a group of its own (cq-1a).
-  it('lets a docs-only or reused check on the PC skip the queue', () => {
-    const ctx = { ...run, heavy: 'self' };
-    expect(evaluate(check(), { ...ctx, kind: 'docs' })).toBe('light-555-1');
-    expect(evaluate(check(), { ...ctx, checkPlan: 'reuse' })).toBe('light-555-1');
-  });
-
-  // If pick gave no answer, a heavy job errs towards the PC's queue (never two heavy jobs on the PC at once).
-  it('queues a heavy job when pick gave no target', () => {
-    expect(evaluate(check(), { ...run, heavy: '' })).toBe('heavy-one-at-a-time');
-    expect(evaluate(shard(), { ...run, heavy: '', shard: 1 })).toBe('heavy-one-at-a-time');
   });
 });

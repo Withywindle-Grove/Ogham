@@ -1,6 +1,7 @@
 // The creation review's words (M5b step 0c, slice 7; cr-18, ca-3). Every name and number is invented.
 import { describe, expect, it } from 'vitest';
-import { averageScoresLine, cantUseLine, coinRolled, firstProblem, gearGroups, moneyOf, scoresLine, specialLines, spellSources } from './creationReview.ts';
+import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
+import { averageScoresLine, cantUseLine, coinRolled, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, specialLines, spellSources } from './creationReview.ts';
 
 const gp = { key: 'gp', label: 'Gold', valueInBase: 10 };
 const coins = [gp, { key: 'sp', label: 'Silver', valueInBase: 1 }];
@@ -181,5 +182,28 @@ describe('the creation review’s words', () => {
       { id: 'reed-whisper', from: 'From your class' },
     ]);
     expect(spellSources(['reed-whisper'], null)).toEqual([{ id: 'reed-whisper', from: 'From your class' }]);
+  });
+});
+
+// Purpose (spec carrier-load, ca-2, frame 59-3): the Gear line names the treasure state only when the GM has set the
+// switch and a move shows; with no switch, over the limit, with no move known, or in another mode, its words are as
+// before.
+describe("the Gear line's load words (ca-2)", () => {
+  const armour = (carries: boolean, suggested: boolean, extra: Partial<Extract<CarriedLoad, { mode: 'armour' }>> = {}): CarriedLoad => ({
+    mode: 'armour', load: suggested ? 40 : 0, capacity: 999, carriesTreasure: carries, treasureSuggested: suggested, movement: carries ? '3 paces' : '5 paces', over: false, overMax: '', ...extra,
+  });
+  it("the GM's switch set: the move, then carrying or not carrying treasure (the GM's call)", () => {
+    expect(gearLoadWords(armour(true, false), true)).toBe("Move 3 paces, carrying treasure (the GM's call)");
+    expect(gearLoadWords(armour(false, true), false)).toBe("Move 5 paces, not carrying treasure (the GM's call)");
+    // Set to what the pack suggests anyway, it is still the GM's call.
+    expect(gearLoadWords(armour(true, true), true)).toBe("Move 3 paces, carrying treasure (the GM's call)");
+  });
+  it('no switch, over the limit, no move, or another mode: as before', () => {
+    expect(gearLoadWords(armour(true, true), null)).toBe('Move 3 paces');
+    expect(gearLoadWords(armour(true, false, { over: true, load: 1000 }), true)).toBe('Over the limit');
+    expect(gearLoadWords(armour(true, false, { movement: null }), true)).toBe('');
+    const coin: CarriedLoad = { mode: 'coin', load: 300, capacity: 1200, tier: { label: 'Light', max: 450, effect: 'Normal pace', movement: '125 ft' }, over: false, overMax: "Can't move" };
+    expect(gearLoadWords(coin, true)).toBe('Light');
+    expect(gearLoadWords({ mode: 'none' }, true)).toBe('');
   });
 });

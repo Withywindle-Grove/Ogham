@@ -810,3 +810,70 @@ describe('Gear on a tablet (final draft 5, creation follow-up)', () => {
   });
 });
 
+
+// Purposes (spec carrier-load, ca-1, frames 59-1 and 59-2; seam 3), in plain words:
+//   In armour mode, when the GM has set the character's Carrying treasure switch, the tally counts it as the Pack tab
+//   does: on with no treasure moves at the slower row, off with treasure at the faster one, and it says why ("the GM's
+//   call", then "The rules suggest …").
+//   With no switch set, the tally reads as it did: the pack's own move, no "the GM's call", no why at all.
+describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
+  /** Invented armour rows: the Waxed coat (light) worn moves 5 paces without treasure, 3 with; a gem is treasure. */
+  function armourWorld() {
+    const made = fenWorld();
+    Object.assign(world.tables.campaigns.find((c) => c.id === made.campaign)!, { settings: { encumbrance: { mode: 'armour' } } });
+    for (const found of world.tables.library_entries.filter((e) => e.kind === 'rulesSet')) {
+      const data = found.data as Record<string, unknown>;
+      const armour = { maxLoadCoin: 999, movement: [{ armour: 'none', withoutTreasure: '7 paces', withTreasure: '5 paces' }, { armour: 'light', withoutTreasure: '5 paces', withTreasure: '3 paces' }], armourTypes: { light: 'light', heavy: 'heavy' } };
+      found.data = { ...data, encumbrance: { ...(data.encumbrance as Record<string, unknown>), armour, treasureWeights: { gem: 1 } } };
+    }
+    return made;
+  }
+  /** At Gear, Tam's switch as the GM set it, and (optionally) 999 coins' weight of pearls already in the pack. */
+  function atGear(campaign: string, gmSwitch: boolean | null, treasure = false) {
+    Object.assign(tam(), { carrying_treasure: gmSwitch });
+    if (treasure)
+      world.tables.inventory_lines.push({
+        id: 'line-pearls', campaign_id: campaign, actor_id: tam().id, location_id: null, library_entry_id: null, name: 'Moon pearls', category: 'gem', weight_coin: 1, slots: null, stack: 1, qty: 999,
+        container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+        charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-12-02T10:00:00Z',
+      });
+  }
+  const tally = () => document.querySelector('.gear-tally__load')?.textContent ?? '';
+
+  it("switched on with no treasure: the slower move, Carrying treasure, the GM's call, and what the rules suggest", async () => {
+    const { campaign } = armourWorld();
+    const user = openApp();
+    await toGear(user);
+    atGear(campaign, true);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    expect(await screen.findByRole('button', { name: 'Move 3 paces' })).toBeTruthy();
+    expect(tally()).toContain("Carrying treasure, the GM's call");
+    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure');
+  });
+
+  it("switched off with treasure: the faster move, Not carrying treasure, the GM's call, and what the rules suggest", async () => {
+    const { campaign } = armourWorld();
+    const user = openApp();
+    await toGear(user);
+    atGear(campaign, false, true);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    expect(await screen.findByRole('button', { name: 'Move 5 paces' })).toBeTruthy();
+    expect(tally()).toContain("Not carrying treasure, the GM's call");
+    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure');
+  });
+
+  it('with no switch set, the tally is as it was: the pack decides, and no why is said', async () => {
+    const { campaign } = armourWorld();
+    const user = openApp();
+    await toGear(user);
+    atGear(campaign, null, true);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    expect(await screen.findByRole('button', { name: 'Move 3 paces' })).toBeTruthy();
+    expect(tally()).toContain('Carrying treasure');
+    expect(tally()).toContain('Treasure 999 of 999 coins’ weight');
+    expect(tally()).not.toMatch(/the GM's call|The rules suggest|treasure in the pack|nothing counts as treasure/);
+  });
+});
