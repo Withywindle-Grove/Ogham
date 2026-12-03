@@ -91,8 +91,7 @@ export function ChooseOptions({
   return (
     <div className="setting-rules">
       <h3 className="fields__title">Optional rules for {choosing.name}</h3>
-      <p className="gm__meta">Pick them now: some can't change once these rules are in the campaign.</p>
-      <OptionalRules options={choosing.options} choices={choosing.choices} attaching onChange={onChange} />
+      <OptionalRules options={choosing.options} choices={choosing.choices} packName={choosing.name} onChange={onChange} />
       <ErrorToast message={problem} />
       <div className="setting-rules__actions">
         <button type="button" className="button-secondary" aria-busy={busy} onClick={onAdd}>
