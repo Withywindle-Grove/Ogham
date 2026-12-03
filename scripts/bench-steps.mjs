@@ -67,7 +67,8 @@ async function importFile(page, ctx, shots) {
     throw new Error(`The app didn't read ${ctx.file.name}: ${await saying(page)}`);
   }
   if (shots.includes('preview')) await shoot(page, ctx, 'preview');
-  await preview.getByRole('button', { name: updating ? 'Update' : 'Save to your library', exact: true }).click();
+  // An Update's button says the campaigns it reaches (frame 56-5, #318): "Update", "Update in 1 campaign", "Update in 3 campaigns".
+  await preview.getByRole('button', { name: updating ? /^Update( in \d+ campaigns?)?$/ : 'Save to your library', ...(updating ? {} : { exact: true }) }).click();
   try {
     await preview.waitFor({ state: 'detached', timeout: 60_000 });
   } catch {

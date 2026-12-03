@@ -3809,11 +3809,14 @@ describe('the rules library', () => {
       screen.getByLabelText('Update River Rules from a file'),
       packJson('0.2', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 2 }, { id: 'pole-10ft', name: 'Pole, 10 ft' }]),
     );
-    expect(await screen.findByRole('heading', { name: 'Update River Rules?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Update River Rules' })).toBeTruthy();
+    // The counts of 56-5 (#318), each row opening its list.
     const preview = screen.getByRole('region', { name: 'Preview' });
-    expect(within(preview).getByText(/1 added/).parentElement?.textContent).toBe('1 added: Pole, 10 ft');
-    expect(within(preview).getByText(/1 changed/).parentElement?.textContent).toBe('1 changed: Rope, 50 ft');
-    expect(within(preview).getByText(/1 removed/).parentElement?.textContent).toBe('1 removed: Lantern');
+    expect(within(preview).getByRole('button', { name: 'New: 1' })).toBeTruthy();
+    expect(within(preview).getByRole('button', { name: 'Changed: 1' })).toBeTruthy();
+    await user.click(within(preview).getByRole('button', { name: 'Removed: 1' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Lantern');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(world.tables.library_entries.some((e) => e.pack_entry_id === 'pole-10ft')).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Update' }));

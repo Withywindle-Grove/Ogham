@@ -4,8 +4,9 @@
 //     stays "Setting";
 //   * a rules or overlay pack's `locations` (07 G-58) are listed as text, with nothing said about them being left out;
 //   * a pack's top-level `gmReference` (07 G-55) is counted as GM reference panels, not called an unknown part;
-//   * an id renamed by `replaces` that another attached pack still names is a line under "Good to know" (#343).
-import { cleanup, render, screen } from '@testing-library/react';
+//   * an id renamed by `replaces` that another attached pack still names is a line under "Good to know" (#343);
+//   * an Update names the characters it changes, then its counts (0 left out), and its button says the campaigns (56-5, #318).
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NamingPack } from '../modules/library/renamedStillNamed.ts';
 import type { LibraryPack } from '../modules/library/library.ts';
@@ -100,7 +101,59 @@ describe('the import preview', () => {
     const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fen setting', kind: 'setting' }, statBlocks: [lurker] }));
     if (!read.ok) throw new Error(read.message);
     const target = { name: 'Fen setting' } as LibraryPack;
-    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], read.pack.entries) }} busy={false} onSave={() => {}} onCancel={() => {}} attached={[marsh(['bog-lurker'])]} />);
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], read.pack.entries), changes: [], campaigns: 0 }} busy={false} onSave={() => {}} onCancel={() => {}} attached={[marsh(['bog-lurker'])]} />);
     expect(screen.queryByText('Good to know')).toBeNull();
+  });
+});
+
+describe('the Update preview (frame 56-5, #318)', () => {
+  const before = [
+    { kind: 'race' as const, packEntryId: 'ash-kin', name: 'Ash-kin', data: {} },
+    { kind: 'spell' as const, packEntryId: 'mud-step', name: 'Mud step', data: {} },
+  ];
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { name: 'The Reed Zine', kind: 'setting' }, races: [{ id: 'ash-born', name: 'Ash-born', replaces: ['ash-kin'] }] }));
+  if (!read.ok) throw new Error(read.message);
+  const target = { name: 'The Reed Zine' } as LibraryPack;
+  const changes = [
+    { characterId: 'a-wren', name: 'Wren', campaignName: 'The Marsh Road', changes: ['Her kindred Ash-kin is now called Ash-born. She keeps it.'] },
+    { characterId: 'a-pell', name: 'Pell', campaignName: 'Winter at Reedholm', changes: ['His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off.'] },
+  ];
+  const update = (over: { changes?: typeof changes; campaigns?: number } = {}) =>
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(before, read.pack.entries), changes: over.changes ?? changes, campaigns: over.campaigns ?? 3 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+
+  // Purpose: each changed character is named with their campaign and their sentence, under "2 characters it changes".
+  it('names who it changes, with their campaigns and sentences', () => {
+    update();
+    expect(screen.getByText('Update The Reed Zine')).toBeTruthy();
+    expect(screen.getByText('2 characters it changes')).toBeTruthy();
+    expect(screen.getByText('Wren')).toBeTruthy();
+    expect(screen.getByText('The Marsh Road')).toBeTruthy();
+    expect(screen.getByText('His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off.')).toBeTruthy();
+  });
+
+  // Purpose: a count of 0 isn't drawn (nothing new or changed here), and a count's row opens its list.
+  it('leaves out a count of 0 and opens a count’s list', () => {
+    update();
+    expect(screen.getByRole('button', { name: 'Renamed: 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Removed: 1' })).toBeTruthy();
+    expect(screen.queryByText(/^New:/)).toBeNull();
+    expect(screen.queryByText(/^Changed:/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Removed: 1' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Mud step');
+  });
+
+  // Purpose: with no character touched, no list and no "characters it changes" line are drawn.
+  it('draws no names when the Update touches no character', () => {
+    update({ changes: [] });
+    expect(screen.queryByText(/it changes$/)).toBeNull();
+  });
+
+  // Purpose: the one accent button says how many campaigns the Update reaches: 0, 1 and 3.
+  it('says the campaigns on its button', () => {
+    for (const [campaigns, words] of [[0, 'Update'], [1, 'Update in 1 campaign'], [3, 'Update in 3 campaigns']] as const) {
+      update({ campaigns });
+      expect(screen.getByRole('button', { name: words })).toBeTruthy();
+      cleanup();
+    }
   });
 });
