@@ -6,6 +6,7 @@
 // pack without `parts` reads as before. Pure; read alike by the importer and the checker (through packFile.ts).
 
 import { ID } from './entryId.ts';
+import type { RuleSource } from './ruleGroups.ts';
 
 export type PartKind = 'rules' | 'toolkit' | 'adventure';
 export const PART_KINDS: readonly PartKind[] = ['rules', 'toolkit', 'adventure'];
@@ -186,6 +187,12 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
  * Read by the campaign's allowed state (campaignAllowed.ts `allowedParts`), which allows them until "off" is stored. */
 export const startingParts = (parts: readonly SupplementPart[], packKind: string): string[] =>
   packKind === 'setting' ? parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id) : [];
+
+/**
+ * Whether a pack is the setting itself, not a supplement to one: a supplement of kind `setting` says which setting it
+ * was written for (sp-9). A setting with parts draws in its chapters (settingChapters.ts), a supplement as its group.
+ */
+export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && !source.supplement?.writtenFor;
 
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an

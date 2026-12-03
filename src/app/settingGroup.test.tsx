@@ -161,21 +161,26 @@ describe('the Rules tab: a follow-up (57-2)', () => {
     expect(setting.queryByText('1 more choice when on')).toBeNull();
   });
 
-  // Purpose: a follow-up switched on keeps its stored choice while its parent is off (hidden, read as off everywhere on
-  // the tab), and is on again when the parent returns; nothing the GM chose is lost (story 23).
+  // Purpose: a follow-up switched on is off while its parent is off (stored so, for every reader), its choice kept beside
+  // it, and is on again when the parent returns; nothing the GM chose is lost (story 23).
   it('brings a follow-up’s choice back with its parent', async () => {
     fenRules({ 'open-callings': 'on', 'human-knack': 'on' });
     const { user, setting } = await openRules('Fen Rules', 'Kindreds');
     expect(setting.getByRole('button', { name: 'Kindreds, 2 choices, 2 on' })).toBeTruthy();
     await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
-    await waitFor(() => expect(stored()['open-callings']).toBe('off'));
-    expect(stored()['human-knack']).toBe('on');
-    expect(await screen.findByText('Open every calling to every kindred: Off')).toBeTruthy();
+    await waitFor(() => expect(stored()).toMatchObject({ 'open-callings': 'off', 'human-knack': 'off', '$kept:human-knack': 'on' }));
     expect(await setting.findByRole('button', { name: 'Kindreds, 2 choices, none on' })).toBeTruthy();
-    // Setting rules, under it on the same tab, reads the hidden follow-up as off too.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Optional rules' })).toBeTruthy());
     await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
     expect(await setting.findByRole('switch', { name: 'Humans gain a knack', checked: true })).toBeTruthy();
+    expect(stored()).toEqual({ 'open-callings': 'on', 'human-knack': 'on' });
+  });
+
+  // Purpose: Reset to the books' defaults clears a choice kept for a hidden follow-up too, so the parent doesn't bring it back.
+  it('forgets a kept choice on Reset to the books’ defaults', async () => {
+    fenRules({ 'open-callings': 'off', 'human-knack': 'off', '$kept:human-knack': 'on' });
+    const { user } = await openRules('Fen Rules');
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    await waitFor(() => expect(stored()).toEqual({ 'open-callings': 'off', 'human-knack': 'off' }));
   });
 });
 
@@ -191,7 +196,7 @@ describe('the Rules tab: a follow-up that moves the load method', () => {
     const { user, setting } = await openRules('Fen Rules', 'Equipment');
     await user.click(setting.getByRole('switch', { name: 'Count what is carried' }));
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaignId)!.settings).toMatchObject({ encumbrance: { mode: 'none' } }));
-    expect(stored()['weigh-packs']).toBe('on');
+    expect(stored()['$kept:weigh-packs']).toBe('on');
   });
 });
 

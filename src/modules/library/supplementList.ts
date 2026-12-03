@@ -22,7 +22,7 @@ import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
 import { groupMembers, groupOf, groupTree, settingWayOf, type GroupNode, type SupplementGroup } from './supplementGroups.ts';
-import { partOf, type SupplementPart } from './supplementParts.ts';
+import { isSetting, partOf, type SupplementPart } from './supplementParts.ts';
 
 /** An entry as the layout reads it: the pack's options, and its classes and kindreds (pick lists' members). */
 export interface ListEntry {
@@ -48,12 +48,6 @@ export const TIMING_WORDS: Record<OptionalRule['changeLater'], string> = {
   warn: 'Can change, asks first',
   lock: 'Until the campaign starts',
 };
-
-/**
- * Whether a pack is the setting itself, not a supplement to one: a supplement of kind `setting` says which setting it
- * was written for (sp-9). A setting with parts draws in its chapters (settingChapters.ts), a supplement as its group.
- */
-export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && !source.supplement?.writtenFor;
 
 /** One row of a topic: a rule (a pick-one among them), or a pick list (pick many). */
 export type SupplementItem =

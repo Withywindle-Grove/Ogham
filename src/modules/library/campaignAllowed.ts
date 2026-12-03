@@ -23,7 +23,23 @@ export const partKey = (partId: string) => `${PART_KEY}${partId}`;
 /** The reserved key a pick-many member's allowed state is stored under. */
 export const pickKey = (memberId: string) => `${PICK_KEY}${memberId}`;
 /** Whether an option-choices key is one of the campaign's allowed state, not an option's. */
-export const isAllowedKey = (key: string) => key.startsWith(PART_KEY) || key.startsWith(PICK_KEY);
+export const isAllowedKey = (key: string) => key.startsWith(PART_KEY) || key.startsWith(PICK_KEY) || key.startsWith(KEPT_KEY);
+
+/**
+ * A setting's rule its parent hides is stored at its default, as everywhere, so every reader (the database's too) reads
+ * it as off; what the GM chose is kept beside it under "$kept:<option id>" until the parent is back (#378, story 23 of
+ * docs/specs/setting-switches.md). These two are the one writer's (`changesWith`, ruleGroups.ts).
+ */
+export const KEPT_KEY = '$kept:';
+export const keptKey = (optionId: string) => `${KEPT_KEY}${optionId}`;
+/** The choices with every kept one back under its own rule, as if nothing were hidden. */
+export const withKeptBack = (choices: Choices): Choices =>
+  Object.fromEntries([...Object.entries(choices).filter(([key]) => !key.startsWith(KEPT_KEY)), ...Object.entries(choices).flatMap(([key, value]) => (key.startsWith(KEPT_KEY) ? [[key.slice(KEPT_KEY.length), value]] : []))]);
+/** `settled` (the hidden rules at their default) with what each of them had in `chosen` kept beside it. */
+export const keepingHidden = (chosen: Choices, settled: Choices): Choices => ({
+  ...settled,
+  ...Object.fromEntries(Object.entries(chosen).flatMap(([id, choice]) => (settled[id] === choice ? [] : [[keptKey(id), choice]]))),
+});
 
 const idsUnder = (choices: Choices, prefix: string) =>
   Object.entries(choices).flatMap(([key, value]) => (key.startsWith(prefix) && value === 'on' ? [key.slice(prefix.length)] : []));

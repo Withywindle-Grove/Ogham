@@ -36,18 +36,17 @@ import {
   type ChoicesChange,
   type PresetPlan,
   type RuleMove,
-  settleRequires,
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { isSetting, pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
 import { settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
-import type { SupplementPart } from '../modules/library/supplementParts.ts';
+import { keptKey, withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
@@ -414,7 +413,7 @@ export function RulesForCampaign({
           },
         }
       : {}),
-  }))).map((source) => (source.supplement && isSetting(source) ? { ...source, keepsHidden: true } : source));
+  })));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
@@ -428,10 +427,9 @@ export function RulesForCampaign({
     const linkOf = new Map(sources.map((s) => [s.packId, s.link.id]));
     const entriesOf = (packId: string) => setting?.all.filter((e) => e.packId === packId) ?? [];
     const bottomUp = [...sources].reverse();
-    // A hidden rule reads its default, whatever choice is kept for it.
-    const methodOf = (list: readonly RuleSource[]) => loadMethodOf(settleRequires(list).map((s) => ({ entries: entriesOf(s.packId), choices: s.choices })));
-    const before = methodOf(bottomUp);
-    const after = methodOf(bottomUp.map((s) => ({ ...s, choices: changes.find((c) => c.packId === s.packId)?.next ?? s.choices })));
+    const before = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: s.choices })));
+    const nextOf = (s: RuleSource) => changes.find((c) => c.packId === s.packId)?.next ?? s.choices;
+    const after = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: nextOf(s) })));
     const current = encumbranceModeOf(settings);
     return {
       changes: changes.map((c) => ({ linkId: linkOf.get(c.packId)!, previous: c.previous, next: c.next })),
@@ -598,8 +596,11 @@ export function RulesForCampaign({
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
-      const next = { ...choices };
-      for (const o of rules) if (o.changeLater !== 'lock' && choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
+      const next: Record<string, string> = { ...choices };
+      for (const o of rules.filter((r) => r.changeLater !== 'lock')) {
+        if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
+        delete next[keptKey(o.id)];
+      }
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));
