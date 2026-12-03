@@ -321,8 +321,9 @@ export const updatePack = defineCommand({
   target: (input: { packId: string; ownerUserId: string; pack: ReadPack; kept?: readonly PackEntry[] }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    // Worked out on the version's own entries: the entries written back as kept are not among them.
-    const keep = await keepOnSave(db, input.packId, input.pack.entries);
+    // The entries written back as kept count as there: an entry the Undo drops that took over one of their ids
+    // (`replaces`) is not kept in their place.
+    const keep = await keepOnSave(db, input.packId, [...input.pack.entries, ...(input.kept ?? [])]);
     if (!keep) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
     const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");

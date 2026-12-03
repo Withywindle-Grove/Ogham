@@ -129,4 +129,41 @@ describe("an Update's Undo (#317)", () => {
     expect(bellSecret()).toEqual(kept.secret);
     expect(JSON.stringify(bellSecret())).toContain(SECRET);
   });
+
+  // Purpose (spec review, finding 3): an Update whose new entry takes over a kept entry's id (`replaces`) drops the kept
+  // row; that Update's Undo puts the kept entry back and leaves no copy of the new one behind, kept in its place.
+  it('Undo of an Update that renamed a kept entry away puts the kept entry back and keeps no stray copy', async () => {
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await screen.findByRole('heading', { name: 'Your campaigns' });
+    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
+    await user.click(screen.getByRole('button', { name: 'Rules library' }));
+    await screen.findByRole('heading', { name: 'Rules library' });
+    await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1 }]));
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await screen.findByText('Sedge Almanac was added to your library.');
+    const packId = String(world.tables.packs[0]?.id);
+    const campaignId = String(world.tables.campaigns[0]?.id);
+    world.tables.campaign_packs.push({ id: 'link-sedge', campaign_id: campaignId, pack_id: packId, pack_name: 'Sedge Almanac', option_choices: {}, overrides: {}, priority: 1 });
+    const wren = world.addCharacter(campaignId, 'Wren', { approval: 'approved' });
+    world.tables.inventory_lines.push({ id: 'line-bell', campaign_id: campaignId, actor_id: wren, name: 'Bog bell', qty: 1, source_pack_id: packId, source_entry_id: 'bog-bell' });
+    const update = async (version: string, items: Record<string, unknown>[]) => {
+      await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac(version, items));
+      await screen.findByRole('heading', { name: 'Update Sedge Almanac' });
+      await user.click(screen.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }));
+      await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe(version));
+    };
+    const rows = () => world.tables.library_entries.map((e) => `${String(e.pack_entry_id)}${e.removed === true ? ' (kept)' : ''}`).sort();
+
+    await update('2', [{ id: 'rope', name: 'Rope', slots: 1 }]);
+    expect(rows()).toEqual(['bog-bell (kept)', 'marsh-folk', 'rope']);
+    // Update 2's Bronze bell replaces the kept Bog bell's id: the kept row goes.
+    await update('3', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bronze-bell', name: 'Bronze bell', replaces: ['bog-bell'] }]);
+    expect(rows()).toEqual(['bronze-bell', 'marsh-folk', 'rope']);
+
+    const undo = screen.getAllByRole('button', { name: 'Undo' });
+    await user.click(undo[undo.length - 1]!);
+    await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
+    expect(rows()).toEqual(['bog-bell (kept)', 'marsh-folk', 'rope']);
+  });
 });
