@@ -25,6 +25,18 @@ describe('layoutPort', () => {
     expect(layoutPort({ LAYOUT_PORT: '5193', CI: 'true' }, '/home/lantern/wt-bog')).toBe(5193);
   });
 
+  // A mistyped LAYOUT_PORT (not a whole number from 1 to 65535) is ignored, so the run takes the port it would have
+  // had without it (the folder's own, or 5180 in CI) rather than NaN and a confusing Playwright error.
+  it('ignores a LAYOUT_PORT that is not a port', () => {
+    const own = layoutPort({}, '/home/lantern/wt-bog');
+    for (const typo of ['abc', '', ' ', '0', '-1', '70000', '65536', '5193abc', '1e3', '5193.5', '0x1451']) {
+      expect(layoutPort({ LAYOUT_PORT: typo }, '/home/lantern/wt-bog'), typo).toBe(own);
+      expect(layoutPort({ LAYOUT_PORT: typo, CI: 'true' }, '/home/lantern/wt-bog'), typo).toBe(CI_PORT);
+    }
+    expect(layoutPort({ LAYOUT_PORT: '65535' }, '/home/lantern/wt-bog')).toBe(65535);
+    expect(layoutPort({ LAYOUT_PORT: ' 5193 ' }, '/home/lantern/wt-bog')).toBe(5193);
+  });
+
   // CI keeps its present port, whatever the folder.
   it('keeps 5180 in CI', () => {
     expect(CI_PORT).toBe(5180);

@@ -278,9 +278,10 @@ describe('check 2: no AI service in the app (hard rule 1)', () => {
 });
 
 const SCREEN_IMPORT = (source) =>
-  `A logic file imports no screen file (cs-11): '${source}' is a .tsx module. Move what both need into a .ts file and import it from there.`;
+  `A logic file imports no screen file (cs-35): '${source}' is a .tsx module. Move what both need into a .ts file and import it from there.`;
 
-describe('a logic file imports no screen file (cs-11, cs-35)', () => {
+// The rule is cs-35's (a logic test loads no browser stand-in); cs-11 is the layers' direction (#434).
+describe('a logic file imports no screen file (cs-35)', () => {
   // A .ts file under src that imports a .tsx module fails lint, and the message says where the shared code goes.
   it('fails a planted logic file importing a screen file, with the message', async () => {
     const code = "import { lanternWhy } from './LanternSummary.tsx';\nexport const why = lanternWhy;\n";
