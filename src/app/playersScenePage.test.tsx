@@ -326,9 +326,9 @@ describe("the players' place card on the page (P4)", () => {
   /** Sam's table with a pack: an Area holding the jetty (1) and the wreck (2); the party at the jetty. */
   async function packTable() {
     const t = await table();
-    const AREA = { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'site', playerView: { text: 'Black water.' }, gm: { sections: [{ heading: 'What everyone knows', text: 'Nobody crosses at slack water.' }, { heading: 'The eel-mother', text: 'She sleeps under the third pile.' }] } };
-    const JETTY = { id: 'the-jetty', name: 'The Jetty', key: '1', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a slick deck.' } };
-    world.tables.packs.push({ id: 'pack-reed', owner_user_id: t.gm, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    const AREA = { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'area', playerView: { text: 'Black water.' }, gm: { sections: [{ heading: 'What everyone knows', text: 'Nobody crosses at slack water.' }, { heading: 'The eel-mother', text: 'She sleeps under the third pile.' }] } };
+    const JETTY = { id: 'the-jetty', name: 'The Jetty', key: '1', type: 'location', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a slick deck.' } };
+    world.tables.packs.push({ id: 'pack-reed', owner_user_id: t.gm, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: t.campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
     for (const data of [AREA, JETTY]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     world.signInAs(t.gm);
@@ -369,7 +369,7 @@ describe("the players' place card on the page (P4)", () => {
   // first shown piece on the line under it; a piece of it never shown is nowhere on the page.
   it("lists a known Location with its first shown piece, and nothing of it not shown", async () => {
     const t = await packTable();
-    const WRECK = { id: 'the-wreck', name: 'The Wreck', key: '2', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'A cog on her side on the bar.', aspects: [{ lead: 'Ribs', text: 'A tarred box under her ribs.' }] } };
+    const WRECK = { id: 'the-wreck', name: 'The Wreck', key: '2', type: 'location', parentId: 'drowned-harbour', playerView: { text: 'A cog on her side on the bar.', aspects: [{ lead: 'Ribs', text: 'A tarred box under her ribs.' }] } };
     world.tables.library_entries.push({ id: 'entry-the-wreck', pack_id: 'pack-reed', kind: 'location', pack_entry_id: WRECK.id, name: WRECK.name, data: WRECK });
     const trip = (world.tables.expeditions[0] as { id: string }).id;
     const JETTY = world.tables.library_entries.find((e) => e.pack_entry_id === 'the-jetty')!.data as { id: string; name: string };

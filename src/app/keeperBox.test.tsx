@@ -21,8 +21,8 @@ vi.mock('./services.ts', async () => {
 let world: FakeWorld;
 let campaign: string;
 
-const CHAPEL = { id: 'chapel', key: '1', name: 'The Lantern Chapel', type: 'area', parentId: 'reedmouth', playerView: { text: 'A squat stone chapel with a brass lantern over its door.' } };
-const HALL = { id: 'hall', key: '2', name: 'Wardens’ Hall', type: 'area', parentId: 'reedmouth', playerView: { text: 'On stilts above the flood line.' } };
+const CHAPEL = { id: 'chapel', key: '1', name: 'The Lantern Chapel', type: 'location', parentId: 'reedmouth', playerView: { text: 'A squat stone chapel with a brass lantern over its door.' } };
+const HALL = { id: 'hall', key: '2', name: 'Wardens’ Hall', type: 'location', parentId: 'reedmouth', playerView: { text: 'On stilts above the flood line.' } };
 
 function person(id: string, name: string, role: string, order: number, extra: Record<string, unknown> = {}) {
   const data = {
@@ -41,7 +41,7 @@ function person(id: string, name: string, role: string, order: number, extra: Re
 
 function seed() {
   const owner = world.tables.campaigns.find((c) => c.id === campaign)!.gm_user_id;
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: owner, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: owner, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   for (const p of [CHAPEL, HALL]) world.tables.library_entries.push({ id: `entry-${p.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: p.id, name: p.name, data: p });
   // Listed by the pack keeper first, though "Anse" sorts before "Sister Orla"; the database returns the verger first.

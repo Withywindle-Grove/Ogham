@@ -35,7 +35,7 @@ const SHED = {
   id: 'net-shed',
   name: 'The net shed',
   key: '3',
-  type: 'site',
+  type: 'area',
   playerView: { text: 'Nets hang to dry over a cold brazier.' },
   hoards: [{ name: 'Crate', text: 'Eight flasks of lamp oil, dry.' }],
   treasure: [
@@ -45,7 +45,7 @@ const SHED = {
 };
 
 async function atShed(): Promise<{ trip: string; row: GroupPlace }> {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   world.tables.library_entries.push({ id: 'entry-net-shed', pack_id: 'pack-reed', kind: 'location', pack_entry_id: SHED.id, name: SHED.name, data: SHED });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };

@@ -1,6 +1,6 @@
 ---
 name: pack-places
-description: Writes the places and people of a Grimoire adventure pack (format version 3) from the user's own adventure: locations with their player view and GM layer, routes, clues, quotes, NPCs, factions, rumours, tracks, timeline, pre-mades and the adventure-mechanics optional rules. Used by content-pack-converter; not run on its own unless asked.
+description: Writes the places and people of a Grimoire adventure pack (format version 4) from the user's own adventure: locations with their player view and GM layer, routes, clues, quotes, NPCs, factions, rumours, tracks, timeline, pre-mades and the adventure-mechanics optional rules. Used by content-pack-converter; not run on its own unless asked.
 ---
 
 # Pack places
@@ -11,7 +11,7 @@ Inputs from the manager: the PDF, your page range, the job folder, and `id-plan.
 
 ## Locations (both layers)
 
-One kind for every place, nested by `parentId`: region → site → floor or area → room or building. Shape as in 07 §2:
+One kind for every place, nested by `parentId`: region → area → location or floor → room or building, in version 4's words (07, Versions). Shape as in 07 §2:
 
 ```json
 { "id": "mf-abbey-14", "name": "Chapter house of the drowned", "key": "14", "type": "room",
@@ -30,6 +30,7 @@ One kind for every place, nested by `parentId`: region → site → floor or are
   "source": "p. 31" }
 ```
 
+- **`type`**: `region`, `area` (the place that holds keyed spots: an Area on screen), `location` (a keyed spot the party stands at: a Location), `floor`, `room` or `building`. Never `site`, version 3's word for an Area. Invented: the Area `{ "id": "mf-old-sluice", "name": "Old Sluice", "type": "area" }` holds the Location `{ "id": "mf-weir", "name": "The Weir", "key": "1", "type": "location", "parentId": "mf-old-sluice" }`.
 - **`playerView`** is what players notice on arrival: a few short lines in your own words, **never a secret**.
   - `name`: what players would call it ("Flooded hall"), not the GM's name if that gives something away. Leave it out when players wouldn't know; they see "Unknown place".
   - `people`: described, never named ("A hunched figure in a reed cloak"); `npcId` links the NPC for the GM.
