@@ -26,20 +26,14 @@
       "Bash(npm run pack:check *)"
     ],
     "deny": [
-      "Bash(npx supabase* db push*--linked*)",
-      "Bash(npx supabase* db push*--remote*)",
-      "Bash(npx.cmd supabase* db push*--linked*)",
-      "Bash(npx.cmd supabase* db push*--remote*)",
-      "Bash(supabase* db push*--linked*)",
-      "Bash(supabase* db push*--remote*)",
+      "Bash(npx supabase* db push*)",
+      "Bash(npx.cmd supabase* db push*)",
+      "Bash(supabase* db push*)",
       "Bash(npm.cmd run db:push)",
       "Bash(npm.cmd run db:push *)",
-      "PowerShell(npx supabase* db push*--linked*)",
-      "PowerShell(npx supabase* db push*--remote*)",
-      "PowerShell(npx.cmd supabase* db push*--linked*)",
-      "PowerShell(npx.cmd supabase* db push*--remote*)",
-      "PowerShell(supabase* db push*--linked*)",
-      "PowerShell(supabase* db push*--remote*)",
+      "PowerShell(npx supabase* db push*)",
+      "PowerShell(npx.cmd supabase* db push*)",
+      "PowerShell(supabase* db push*)",
       "PowerShell(npm run db:push)",
       "PowerShell(npm run db:push *)",
       "PowerShell(npm.cmd run db:push)",
@@ -68,6 +62,15 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/guard-db-push.mjs\""
+          }
+        ]
+      },
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
