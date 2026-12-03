@@ -17,13 +17,14 @@ The rebuild measures the skill: its hand-over counts the doubts it asked, the gu
   - every stat block's `kinds` from 07's closed list of 22 words (A-3);
   - the setting's parts, groups, follow-up choices and toolkit as 07 describes them (7b);
   - the book's exact words, except the fields 07's "whose words" table names as the app's or the pack's own (7c-8).
-- **The skill** (`.claude/skills/pack-creation/`): only where the rebuild shows it lacking, through the retro.
+- **The skill** (`.claude/skills/pack-creation/`): two steps added before the build (⚑ 2 and ⚑ 3); otherwise only where the rebuild shows it lacking, through the retro.
+- **The pins pack** between the fae woodland setting and this one, rebuilt against the new setting id (⚑ 2).
 - **The format (07), the checker, the importer:** only through a ⚑ when the rebuild finds a gap; no format change is planned.
 
 ## Constraints
 - **The skill alone** (7c-12 b): the rebuild follows the skill, not old notes or habits. A step the skill does not say is a doubt, asked.
 - **A new pack id** (7c-7 B): the rebuilt setting sits beside the old one in the same account. The old campaign and its packs stay as they are until it is retired. Entry ids inside the pack are kept and renamed through `replaces`.
-- **Packs that need each other move together** (7c-7 B). The zine (loop 9) and the adventure (loop 10) follow later and will point at the new setting's id.
+- **Packs that need each other move together** (7c-7 B): the pins pack moves with the setting. The zine (loop 9) and the adventure (loop 10) follow later and will point at the new setting's id.
 - **The survey first:** the skill writes its survey in the audit's template, and I correct it before the build starts (7c-6 A; ⚑ 1 answered: survey).
 - **Order:** loop 8 starts after the pack creation skill is merged to `main` (spec pack-creation-skill, sitting C).
 - **Building does not wait for the app.** Importing it into the live app for the new campaign waits for the GM's setting switches (#459, setting-switches) to be on `main`.
@@ -37,8 +38,8 @@ The rebuild measures the skill: its hand-over counts the doubts it asked, the gu
 
 ## Open questions
 - ⚑ 1 · Audit or survey? **Answered 2026-12-03: survey.**
-- ⚑ 2 · **The conversion packs** that require the setting (for example the one between the fae woodland setting and this one): rebuilt in this loop with the setting, or left pointing at the old setting until their own loop?
-- ⚑ 3 · **The old pack's fixes since the survey** (the island pack's six renamed ids, the missing monster types the Pack Creator found): checked against the new build, or left to the skill?
+- ⚑ 2 · Conversion while the setting is built. **Answered 2026-12-03: A.** While it reads the setting, the skill writes the setting's conversion targets (how it expresses each rules area: ability scores, saves, armour, XP, money, encumbrance, monster stat lines) into the answers file's conversion section, and the pins pack between the fae woodland setting and this one is rebuilt against the new setting id. Real conversion stays its own loop after loop 10 (7c-1b B), starting from those targets.
+- ⚑ 3 · The old pack's fixes. **Answered 2026-12-03: A.** The skill gains a step, "compare with the earlier build": when a pack replaces an older pack of the same book, the skill compares them entry by entry (entry ids are kept; neutral renames match through `replaces`) and reads the old pack's change list; each difference is a doubt with the skill's suggestion, counted in the hand-over. Added to the skill's procedure (#493) before that ticket starts.
 
 ## Links (filled in later)
 Ruling: — · Spec: — · Pull request: — · Status report: —
