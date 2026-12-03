@@ -78,6 +78,43 @@ describe('db:backup dumps only the main project', () => {
     for (const [where, text] of Object.entries(elsewhere)) expect(dumpTargetProblem(text), where).toMatch(/not the main project/);
   });
 
+  // Purpose (review of #438): the main project's pooler user counts only when the host is the pooler; a direct host of
+  // another project with that user still dumps the other project.
+  it('counts the pooler user only when the host is the pooler', async () => {
+    const { MAIN_PROJECT_REF: ref, dumpTargetProblem } = await lib();
+    const script = (host, user) => `export PGHOST="${host}"\nexport PGUSER="${user}"\npg_dump --schema-only\n`;
+    expect(dumpTargetProblem(script('aws-0-eu-west-2.pooler.supabase.com', `postgres.${ref}`))).toBeNull();
+    expect(dumpTargetProblem(script('db.abcdefghijklmnopqrst.supabase.co', `postgres.${ref}`))).toMatch(/not the main project/);
+    expect(dumpTargetProblem(script('pooler.supabase.com.lantern.example', `postgres.${ref}`))).toMatch(/not the main project/);
+  });
+
+  // Purpose (review of #438): bash takes the last export, so a second host after the main one decides the target; and a
+  // host set any other way than one plain export line (a second PGHOST= the reader skips, -h, --host or a URL) stops
+  // the backup, as the reader can't be sure which host bash would use.
+  it('reads the host bash would use, and stops when the host is set any other way', async () => {
+    const { MAIN_PROJECT_REF: ref, dumpTargetProblem } = await lib();
+    const main = `export PGHOST="db.${ref}.supabase.co"\nexport PGUSER="cli_login_postgres"\n`;
+    expect(dumpTargetProblem(`${main}pg_dump --schema-only\n`)).toBeNull();
+    const other = {
+      'the main host first, another second': `${main}export PGHOST="db.abcdefghijklmnopqrst.supabase.co"\npg_dump\n`,
+      'a second PGHOST= the reader skips': `${main}PGHOST=db.abcdefghijklmnopqrst.supabase.co pg_dump\n`,
+      'a second PGUSER= the reader skips': `${main}PGUSER=postgres pg_dump\n`,
+      'a host flag -h': `${main}pg_dump -h db.abcdefghijklmnopqrst.supabase.co\n`,
+      'a host flag --host': `${main}pg_dump --host=db.abcdefghijklmnopqrst.supabase.co\n`,
+      'a connection URL': `${main}pg_dump postgresql://postgres@db.abcdefghijklmnopqrst.supabase.co/postgres\n`,
+    };
+    for (const [where, text] of Object.entries(other)) expect(dumpTargetProblem(text), where).toMatch(/not the main project/);
+  });
+
+  // Purpose (review of #438): the dump runs without PGHOSTADDR or PGSERVICE from the caller's environment, either of
+  // which could send pg_dump to another server than the host the check read.
+  it('runs the dump without PGHOSTADDR or PGSERVICE', () => {
+    const backup = source('db-backup.mjs');
+    const env = backup.slice(backup.indexOf('spawnSync(BASH'));
+    expect(env).toMatch(/PGHOSTADDR/);
+    expect(env).toMatch(/PGSERVICE/);
+  });
+
   // Purpose (review of #414): db-backup.mjs checks each dump script before it runs it, never after.
   it('checks each dump script before it runs it', async () => {
     const backup = source('db-backup.mjs');
