@@ -297,3 +297,64 @@ describe('Encounter tables, full screen (B2)', () => {
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
 });
+
+describe('a supplement’s articles on the Scene (docs/specs/supplement-switches.md, US 24, #322)', () => {
+  /** The table() campaign with "The Reed Zine" attached: its creatures' article allowed, its songs' not; each has a table and a remind hook. */
+  function withZine() {
+    const made = table();
+    world.tables.packs.push({
+      id: 'pack-zine',
+      owner_user_id: made.gm,
+      campaign_id: null,
+      name: 'The Reed Zine',
+      version: '0.1',
+      kind: 'homebrew',
+      format_version: 3,
+      source: '',
+      notes: '',
+      extra_meta: {
+        id: 'reed-zine',
+        shortName: 'Reed Zine',
+        $parts: [
+          { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit' },
+          { id: 'songs', name: 'Songs of the fen', kind: 'toolkit' },
+        ],
+      },
+      updated_at: '2026-12-02T12:00:00Z',
+    });
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-zine-${id}`, pack_id: 'pack-zine', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    entry('table', 'marsh-encounters', 'Marsh encounters', { part: 'marsh', die: 'd4', rows: [{ min: 1, max: 4, result: 'Heron' }] });
+    entry('table', 'fen-songs', 'Fen songs', { part: 'songs', die: 'd4', rows: [{ min: 1, max: 4, result: 'A drowned verse' }] });
+    entry('hook', 'mind-the-reeds', 'Mind the reeds', { part: 'marsh', kind: 'remind', when: 'turnAdvanced', every: { value: 1, unit: 'turn' }, message: 'Mind the reeds' });
+    entry('hook', 'hum-a-song', 'Hum a song', { part: 'songs', kind: 'remind', when: 'turnAdvanced', every: { value: 1, unit: 'turn' }, message: 'Hum a song' });
+    world.tables.campaign_packs.push({ id: 'link-zine', campaign_id: made.campaign, pack_id: 'pack-zine', pack_name: 'The Reed Zine', option_choices: { '$part:marsh': 'on' }, overrides: {}, priority: 2 });
+    return made;
+  }
+
+  // Purpose: an article the campaign doesn't allow offers its table nowhere on the Scene (the GM can't pin or roll it),
+  // while an allowed article's table is offered as before.
+  it.fails('offers an allowed article’s table, and not an unallowed one’s', async () => {
+    const { gm } = withZine();
+    const user = await openScene(gm);
+    await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
+    const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
+    expect(library.getByRole('button', { name: 'Pin Marsh encounters' })).toBeTruthy();
+    expect(library.queryByRole('button', { name: 'Pin Fen songs' })).toBeNull();
+  });
+
+  // Purpose: an article the campaign doesn't allow schedules none of its remind hooks on the clock, while an allowed
+  // article's hook comes due as before.
+  it.fails('schedules an allowed article’s hook, and not an unallowed one’s', async () => {
+    const { gm } = withZine();
+    const user = await openScene(gm);
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await screen.findByText('Session 1.');
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    expect((await screen.findAllByText(/Mind the reeds/)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Hum a song/)).toEqual([]);
+  });
+});

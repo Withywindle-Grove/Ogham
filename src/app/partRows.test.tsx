@@ -9,7 +9,7 @@
 //   * allowing a toolkit article brings its creature to Add foe and its thing to Add item and the shop; Undo takes them out;
 //   * an adventure allowed lists its own rules under it, "From <adventure>", on; switched off, they hide (sp-4, sp-13);
 //   * a switch that fails to save stays as it was, with the error toast; a retired campaign says why.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -200,6 +200,29 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     await waitFor(() => expect(stored()).toEqual({ '$part:abbey': 'off', 'rising-water': 'on', 'lamp-oil': 'off' }));
     await waitFor(() => expect(zine.queryByRole('switch', { name: 'Rising water' })).toBeNull());
     expect(await screen.findByText(`Switched off ${ABBEY}.`)).toBeTruthy();
+  });
+
+  // Purpose: an article switched on and, a moment later, before that save is done, one of the adventure's own rules
+  // switched off are both kept: neither save overwrites the other, whichever kind comes first.
+  it.fails('keeps both an allow switch and a quick rule switch after it', async () => {
+    campaign({ '$part:abbey': 'on', 'rising-water': 'on', 'lamp-oil': 'on' });
+    const { zine } = await openKinds();
+    const own = within(await zine.findByRole('group', { name: `${ABBEY}: its own rules` }));
+    fireEvent.click(zine.getByRole('switch', { name: /^Marsh creatures\./ }));
+    fireEvent.click(own.getByRole('switch', { name: 'Rising water' }));
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(2));
+    await waitFor(() => expect(stored()).toEqual({ '$part:abbey': 'on', 'rising-water': 'off', 'lamp-oil': 'on', '$part:marsh': 'on' }));
+  });
+
+  // Purpose: the same, the other way round: a rule switched off, then an article switched on before that save is done.
+  it.fails('keeps both a rule switch and a quick allow switch after it', async () => {
+    campaign({ '$part:abbey': 'on', 'rising-water': 'on', 'lamp-oil': 'on' });
+    const { zine } = await openKinds();
+    const own = within(await zine.findByRole('group', { name: `${ABBEY}: its own rules` }));
+    fireEvent.click(own.getByRole('switch', { name: 'Rising water' }));
+    fireEvent.click(zine.getByRole('switch', { name: /^Marsh creatures\./ }));
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(2));
+    await waitFor(() => expect(stored()).toEqual({ '$part:abbey': 'on', 'rising-water': 'off', 'lamp-oil': 'on', '$part:marsh': 'on' }));
   });
 
   // Purpose: a switch that fails to save stays as it was and today's error toast says why; on a retired campaign a tap
