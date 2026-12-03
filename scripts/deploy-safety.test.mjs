@@ -29,7 +29,7 @@ describe('the Vercel token', () => {
       }
     }
     // The preview (preview.yml) and the live site (check.yml).
-    expect(deploys).toBeGreaterThanOrEqual(2)
+    expect(deploys, 'fewer than two Vercel deploy steps found: has a workflow been re-indented? Steps are split on a newline and six spaces').toBeGreaterThanOrEqual(2)
   })
 })
 
