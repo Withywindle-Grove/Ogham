@@ -1,0 +1,55 @@
+// A campaign's rule choice on a renamed option (spec supplement-import, "Renamed ids read through"; ticket #315 part b).
+// A campaign pack stores its choices by option id (`campaign_packs.option_choices`); when an update renames an option
+// through its `replaces`, the stored key is the old id. The choice is read through the rename at every read, never
+// by rewriting the stored map: under the option's own id first (the new id wins when both are stored), else under an
+// old id it replaces, in the order its `replaces` lists them. The old ids are replaces.ts' (`replacedBy`), so a claim
+// the checker refuses (story 19) moves no choice. Pure.
+import type { Choices } from './options.ts';
+import { replacedBy } from './replaces.ts';
+
+type Entry = { kind: string; packEntryId: string; data: Record<string, unknown> };
+
+/** Each entry's old ids, keyed "<kind>/<id>": its `replaces`, less any refused claim. `entries` are one pack's. */
+export function oldIdsByEntry(entries: readonly Entry[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [key, entry] of replacedBy(entries)) {
+    const at = `${entry.kind}/${entry.packEntryId}`;
+    out.set(at, [...(out.get(at) ?? []), key.slice(entry.kind.length + 1)]);
+  }
+  return out;
+}
+
+/** The old ids that now read as this entry (oldIdsByEntry, for one entry). */
+export function oldIdsOf(entries: readonly Entry[], kind: string, id: string): string[] {
+  return oldIdsByEntry(entries).get(`${kind}/${id}`) ?? [];
+}
+
+/** The choice made for an option, read through its rename; undefined when none was made under any of its ids. */
+export function madeChoice(choices: Choices, option: { id: string; replaces?: readonly string[] }): string | undefined {
+  return [option.id, ...(option.replaces ?? [])].map((id) => choices[id]).find((choice) => choice !== undefined);
+}
+
+/**
+ * Whether an option's `extends` (of-1) names this base option: by its own id or an old id it replaces (review of spec
+ * supplement-import, finding 2), so an overlay written before an update renamed its base still joins it. Read wherever
+ * an overlay is matched to its base (ruleGroups.ts' `withExtends`, campaignSetting.ts' choice in play).
+ */
+export function extendsOption(extendsId: unknown, option: { id: string; replaces?: readonly string[] }): boolean {
+  const id = typeof extendsId === 'string' ? extendsId.trim() : '';
+  return id !== '' && (id === option.id || (option.replaces ?? []).includes(id));
+}
+
+/**
+ * The choices as a reader keyed by option id reads them (a rules set's `byOption`): each renamed option's choice added
+ * under its new id when only an old id holds one. A new map, for reading only: never saved (the stored keys stay as
+ * they are). The same map back when nothing is renamed.
+ */
+export function choicesReadThrough(choices: Choices, entries: readonly Entry[]): Choices {
+  const added: Choices = {};
+  for (const [key, entry] of replacedBy(entries)) {
+    if (entry.kind !== 'option' || choices[entry.packEntryId] !== undefined || added[entry.packEntryId] !== undefined) continue;
+    const chosen = choices[key.slice('option/'.length)];
+    if (chosen !== undefined) added[entry.packEntryId] = chosen;
+  }
+  return Object.keys(added).length === 0 ? choices : { ...choices, ...added };
+}

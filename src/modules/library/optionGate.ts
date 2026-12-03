@@ -15,6 +15,7 @@
 
 import { partOff, type PartGate } from './supplementParts.ts';
 import { pickOff, type PickGate } from './supplementGroups.ts';
+import { idsOfRef } from './stack.ts';
 
 export type Choices = Readonly<Record<string, string>>;
 
@@ -327,6 +328,9 @@ export function fieldsFor(entries: readonly FieldOptionSource[]): Map<string, Fi
   return out;
 }
 
+/** An entry as `idsOfRef` reads it, to match a renamed class or kindred. */
+type RefEntry = { kind: string; packEntryId: string; data?: unknown };
+
 /** The character a field is judged for: their class and kindred ids (null while not picked, or freeform). */
 export interface FieldWho {
   classRef: string | null;
@@ -338,10 +342,12 @@ export interface FieldWho {
  * theirs. A class or kindred not picked yet (or a freeform character without one) hides nothing: there is nothing to
  * judge by, and the field may still be wanted.
  */
-export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | null | undefined): boolean {
+export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | null | undefined, all?: readonly RefEntry[]): boolean {
   if (!gate || !who) return true;
-  if (gate.classes.length > 0 && who.classRef && !gate.classes.includes(who.classRef)) return false;
-  if (gate.races.length > 0 && who.raceRef && !gate.races.includes(who.raceRef)) return false;
+  // With the setting's entries, a renamed class or kindred is matched by every id it goes by (`idsOfRef`, #315).
+  const named = (ids: readonly string[], kind: string, ref: string) => idsOfRef(all ?? [], kind, ref).some((id) => ids.includes(id));
+  if (gate.classes.length > 0 && who.classRef && !named(gate.classes, 'class', who.classRef)) return false;
+  if (gate.races.length > 0 && who.raceRef && !named(gate.races, 'race', who.raceRef)) return false;
   return true;
 }
 
@@ -350,11 +356,11 @@ export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | nu
  * or kindred (cs-3). Hidden everywhere (creation, the full sheet, the Player screen, the cards), their values kept and
  * shown again when they apply (a change of class back). Pass it to `fieldsInPlay`.
  */
-export function fieldsOffFor(setting: { fieldsOff?: ReadonlySet<string>; fieldsFor?: ReadonlyMap<string, FieldFor> } | null | undefined, who: FieldWho | null | undefined): ReadonlySet<string> | undefined {
+export function fieldsOffFor(setting: { fieldsOff?: ReadonlySet<string>; fieldsFor?: ReadonlyMap<string, FieldFor>; all?: readonly RefEntry[] } | null | undefined, who: FieldWho | null | undefined): ReadonlySet<string> | undefined {
   const optionOff = setting?.fieldsOff;
   const gates = setting?.fieldsFor;
   if (!gates || gates.size === 0 || !who) return optionOff;
   const off = new Set(optionOff ?? []);
-  for (const [key, gate] of gates) if (!fieldForCharacter(gate, who)) off.add(key);
+  for (const [key, gate] of gates) if (!fieldForCharacter(gate, who, setting.all)) off.add(key);
   return off;
 }

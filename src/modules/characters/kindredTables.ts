@@ -9,6 +9,8 @@
 // the trinket's line on the creation record (`trinket`), beside the kit's, so a change of kindred takes it out with the
 // rest of the gear (creation.redo).
 
+import { idsOfEntry } from '../library/stack.ts';
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -144,17 +146,18 @@ export function kindredTables(race: { packEntryId?: string; data: Record<string,
     const found = find(id);
     return found ? [found] : [];
   });
-  const raceId = race.packEntryId ?? '';
+  // Every id the kindred goes by: a table bound to a renamed kindred's old id is still its own (#315).
+  const raceIds = race.packEntryId ? idsOfEntry({ packEntryId: race.packEntryId, data: race.data }) : [];
   const order = (t: TableInPlay) => {
     const at = packs.findIndex((p) => p.packId === t.packId);
     return at < 0 ? packs.length : at;
   };
   // The tables bound to this kindred for a slot (G-203), every pack's, in the GM's order: the kindred's own.
   const bound = (slot: CreationSlot): CreationTable[] =>
-    !raceId
+    raceIds.length === 0
       ? []
       : tables
-          .filter((t) => usesSlot(t.data, slot) && forRacesOf(t.data).includes(raceId))
+          .filter((t) => usesSlot(t.data, slot) && forRacesOf(t.data).some((id) => raceIds.includes(id)))
           .sort((a, b) => order(a) - order(b))
           .flatMap((t) => {
             const table = tableOf(t);

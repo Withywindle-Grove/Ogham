@@ -1,0 +1,55 @@
+// A campaign's rule choice on a renamed option keeps its choice (ticket #315, part b; spec supplement-import, "Renamed
+// ids read through"): the choice is read through the rename at every read, under the option's own id first, else under
+// an old id it `replaces` (replaces.ts' rule, refusals left out), and the stored map is never changed. Invented packs:
+// the option "lamp-oil" was "lantern-oil" before.
+import { describe, expect, it } from 'vitest';
+import { choicesReadThrough, madeChoice, oldIdsOf } from './renamedChoices.ts';
+
+const option = (id: string, replaces?: unknown) => ({
+  kind: 'option',
+  packEntryId: id,
+  data: { id, choices: [{ id: 'full' }, { id: 'scarce' }], default: 'full', ...(replaces === undefined ? {} : { replaces }) },
+});
+const renamed = [option('lamp-oil', ['lantern-oil']), option('marsh-fog')];
+
+describe('oldIdsOf', () => {
+  it("gives the old ids that now read as an entry, from its `replaces`", () => {
+    expect(oldIdsOf(renamed, 'option', 'lamp-oil')).toEqual(['lantern-oil']);
+    expect(oldIdsOf(renamed, 'option', 'marsh-fog')).toEqual([]);
+  });
+
+  it('leaves out a claim replaces.ts refuses: an old id still in the pack, or claimed by two options', () => {
+    expect(oldIdsOf([option('lamp-oil', ['marsh-fog']), option('marsh-fog')], 'option', 'lamp-oil')).toEqual([]);
+    expect(oldIdsOf([option('lamp-oil', ['lantern-oil']), option('candle-oil', ['lantern-oil'])], 'option', 'lamp-oil')).toEqual([]);
+  });
+});
+
+describe('madeChoice', () => {
+  it("reads the choice stored under the option's old id", () => {
+    expect(madeChoice({ 'lantern-oil': 'scarce' }, { id: 'lamp-oil', replaces: ['lantern-oil'] })).toBe('scarce');
+  });
+
+  it('lets the new id win when both the new id and an old id are stored', () => {
+    expect(madeChoice({ 'lantern-oil': 'scarce', 'lamp-oil': 'full' }, { id: 'lamp-oil', replaces: ['lantern-oil'] })).toBe('full');
+  });
+
+  it('gives nothing when no choice was made under either id', () => {
+    expect(madeChoice({}, { id: 'lamp-oil', replaces: ['lantern-oil'] })).toBeUndefined();
+    expect(madeChoice({ 'lantern-oil': 'scarce' }, { id: 'lamp-oil' })).toBeUndefined();
+  });
+});
+
+describe('choicesReadThrough', () => {
+  it("adds the renamed option's choice under its new id, and leaves the stored map as it was", () => {
+    const stored = { 'lantern-oil': 'scarce', 'marsh-fog': 'full' };
+    const read = choicesReadThrough(stored, renamed);
+    expect(read).toEqual({ 'lantern-oil': 'scarce', 'marsh-fog': 'full', 'lamp-oil': 'scarce' });
+    expect(stored).toEqual({ 'lantern-oil': 'scarce', 'marsh-fog': 'full' });
+  });
+
+  it('keeps the new id when both are stored, and gives the same map back when nothing is renamed', () => {
+    expect(choicesReadThrough({ 'lantern-oil': 'scarce', 'lamp-oil': 'full' }, renamed)['lamp-oil']).toBe('full');
+    const plain = { 'marsh-fog': 'scarce' };
+    expect(choicesReadThrough(plain, renamed)).toBe(plain);
+  });
+});

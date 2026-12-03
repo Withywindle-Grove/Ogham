@@ -103,10 +103,10 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   if (!place.data) return { kind: 'cantTell', why: 'noPlace' };
   if (!place.data.pack_id || !place.data.pack_entry_id) return { kind: 'cantTell', why: 'handMade' };
   const packId = String(place.data.pack_id);
-  const hereEntry = String(place.data.pack_entry_id);
-
-  const [here, routeRows] = await Promise.all([loadPlaceChain(db, packId, hereEntry), db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route')]);
+  const [here, routeRows] = await Promise.all([loadPlaceChain(db, packId, String(place.data.pack_entry_id)), db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route')]);
   if (!here || routeRows.error) return null;
+  // The entry's id now: the chain reads a place made before a rename through its `replaces` (#315 part c).
+  const hereEntry = here[0]?.entryId ?? String(place.data.pack_entry_id);
   const whole = await withHiddenFields(
     db,
     [packId],

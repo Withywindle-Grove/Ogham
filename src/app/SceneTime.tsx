@@ -189,6 +189,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
+import { entryByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
 
@@ -1572,7 +1573,7 @@ export function SceneTime({
     if (busy.current) return;
     const party = await loadParty(db, campaign.id);
     if (party === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
-    const entry = (kind: string, id: string | null) => (id ? (setting?.all.find((e) => e.kind === kind && e.packEntryId === id)?.data ?? null) : null);
+    const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
     const refills = restRefills(party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
     const done = await act(startDowntime, { campaignId: campaign.id, refills });
     if (!done) return;
@@ -3340,7 +3341,7 @@ function EndSummary({
     };
   }, [db, expedition.whoWent, logVersion]);
 
-  const entry = (kind: string, id: string | null) => (id ? (setting?.all.find((e) => e.kind === kind && e.packEntryId === id)?.data ?? null) : null);
+  const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
 
   async function rest() {
     // The rest prompt (dec-8 piece D, mp-5) when someone who went has magic or a once-a-rest power; otherwise the

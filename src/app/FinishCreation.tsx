@@ -31,7 +31,7 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { resolveReplaced } from '../modules/library/stack.ts';
+import { entryByRef, resolveReplaced, idsOfRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -67,9 +67,9 @@ export function finishSteps({
   const unspent = weapons ? weapons.allowed - picksUsed(weaponSkillsOf(weaponSkills), weapons.proficiency) : 0;
   // A trait list put off lands on the card under the list's id (M5b step 0b); its line shows the list's name. The
   // list a per-race field points at follows the race (m5b-0c slice 6, cr-17).
-  const klass = setting?.all.find((e) => e.kind === 'class' && e.packEntryId === classRef) ?? null;
+  const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
-  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId, choices: campaignChoices(setting) } : {});
+  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting) } : {});
   // Expertise (G-208, ex-5, ex-8): back on the card whenever points are unspent, after a level too, and for a
   // character the option reached after it was made (every point its level gives).
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
@@ -127,9 +127,9 @@ export function FinishCreation({
   const [open, setOpen] = useState<string | null>(null);
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
-  const klass = setting?.all.find((e) => e.kind === 'class' && e.packEntryId === classRef) ?? null;
+  const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
-  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId, choices: campaignChoices(setting) } : {});
+  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting) } : {});
   const traitOf = (id: string) => traits.find((t) => t.id === id) ?? null;
   // Expertise (G-208, ex-5, ex-8): the component needs the setup to open the step; the card's list is `finishSteps`.
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
@@ -205,7 +205,7 @@ export function FinishCreation({
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.
   const scores = Object.fromEntries(Object.entries(values).flatMap(([k, v]) => (typeof v === 'number' ? [[k, v]] : [])));
-  const raceEntry = setting?.all.find((e) => e.kind === 'race' && e.packEntryId === raceRef) ?? null;
+  const raceEntry = entryByRef(setting?.all, 'race', raceRef) ?? null;
   const plan =
     setting && klass && languagesField
       ? languagesPlan({

@@ -73,7 +73,7 @@ describe('the library', () => {
     const made = await as(world.gm, importPack, { pack: file.pack });
     if (!made.ok) throw new Error(made.message);
     const saved = (await loadPackEntries(asDb(world.gm), made.value)) ?? [];
-    expect(comparePacks(saved, file.pack.entries)).toEqual({ added: [], changed: [], removed: [], unchanged: 2 });
+    expect(comparePacks(saved, file.pack.entries)).toEqual({ added: [], renamed: [], changed: [], removed: [], unchanged: 2 });
   });
 
   it('a pack with a broken entry saves nothing at all', async () => {

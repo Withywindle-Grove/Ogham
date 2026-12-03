@@ -433,3 +433,44 @@ describe('the GM’s read', () => {
     expect(JSON.stringify(read ?? {})).not.toMatch(/slack water|weir’s gap|The Tower/);
   });
 });
+
+describe('a place made before its entry was renamed (#315 part c)', () => {
+  /** The pack after an Update that renames a location: the new id, the old one kept in `replaces`, routes naming the new. */
+  const rename = (t: Awaited<ReturnType<typeof mere>>, old: string, now: string) => {
+    const entry = t.world.tables.library_entries.find((e) => e.kind === 'location' && e.pack_entry_id === old)!;
+    entry.pack_entry_id = now;
+    entry.data = { ...(entry.data as Record<string, unknown>), id: now, replaces: [old] };
+    for (const route of t.world.tables.library_entries.filter((e) => e.kind === 'route')) {
+      const data = route.data as Record<string, unknown>;
+      route.data = { ...data, ...(data.from === old ? { from: now } : {}), ...(data.to === old ? { to: now } : {}), ...(data.opensAfter === old ? { opensAfter: now } : {}) };
+    }
+  };
+
+  // Purpose: after an Update renames the Jetty and the Islet, the GM's Move on at the Jetty (made under its old id) still
+  // reads the ways leaving it, by the entry's new id, and knows the Islet's place made under its old id; nothing stored
+  // changes.
+  it('reads the ways on from the renamed entry and finds a far end made under its old id', async () => {
+    const t = await mere();
+    rename(t, 'jetty', 'jetty-landing');
+    rename(t, 'islet', 'islet-camp');
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    expect(read.here).toEqual({ placeId: 'place-jetty', packId: 'pack-mere', entryId: 'jetty-landing', name: 'The Jetty' });
+    expect(destinationsOf(read).map((r) => [r.number, r.name, r.shown])).toEqual([
+      ['2', 'The Islet', 'shown'],
+      ['3', 'The Sea Cave', 'unshown'],
+      ['5', 'The Tower', 'hidden'],
+    ]);
+    expect(read.farEnds.get('islet-camp')!.placeId).toBe('place-islet');
+    expect(t.world.tables.places.map((p) => p.pack_entry_id)).toEqual(['jetty', 'islet']);
+  });
+
+  // Purpose: a route that opens after a visit to a renamed place opens on a visit to the place made under its old id.
+  it('opens a route after a visit to a place made under the old id', async () => {
+    const t = await mere();
+    t.world.tables.library_entries.push({ id: 'entry-route-jetty-loft', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-loft', name: 'jetty-loft', data: { id: 'jetty-loft', from: 'jetty', to: 'loft', opensAfter: 'islet', travel: { value: 1, unit: 'turn' } } });
+    t.world.tables.library_entries.push({ id: 'entry-location-loft', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'loft', name: 'The Net Loft', data: { id: 'loft', name: 'The Net Loft', key: '6' } });
+    rename(t, 'islet', 'islet-camp');
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    expect(read.ways.map((w) => w.farEnd)).toContain('loft');
+  });
+});

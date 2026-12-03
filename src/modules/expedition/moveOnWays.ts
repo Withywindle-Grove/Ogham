@@ -14,6 +14,7 @@ import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
+import { renamedLocationId, renamesIn } from './renamedPlaces.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -52,11 +53,15 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
   const waitedFor = [...new Set(routes.map(({ route }) => route.opensAfter ?? '').filter(Boolean))];
   if (waitedFor.length === 0) return [...routes];
+  // A place made before its entry was renamed keeps the old id (#315 part c): the ids those entries had count too.
+  const waitedEntries = await db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').in('pack_entry_id', waitedFor);
+  if (waitedEntries.error) return null;
+  const renames = renamesIn(waitedEntries.data ?? []);
   const places = await allRows((from, to) =>
-    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', waitedFor).order('id').range(from, to),
+    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', [...waitedFor, ...renames.keys()]).order('id').range(from, to),
   );
   if (!places) return null;
-  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? String(p.pack_entry_id) : '']));
+  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? (renames.get(String(p.pack_entry_id)) ?? String(p.pack_entry_id)) : '']));
   const visits =
     entryOf.size === 0
       ? []
@@ -243,13 +248,22 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     seenGroups.add(g);
     if (String(v.place_id) === herePlaceId) groupsHere.add(g);
   }
-  const hereEntry = String(herePlace.data.pack_entry_id);
+  // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
+  let hereEntry = String(herePlace.data.pack_entry_id);
+  const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
 
-  const [routeRows, hereRow] = await Promise.all([
-    db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
-    db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', hereEntry).maybeSingle(),
-  ]);
+  const [routeRows, firstHere] = await Promise.all([db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'), hereLocation(hereEntry)]);
+  let hereRow = firstHere;
   if (routeRows.error || hereRow.error) return null;
+  if (!hereRow.data) {
+    const renamed = await renamedLocationId(db, packId, hereEntry);
+    if (renamed === null) return null;
+    if (renamed) {
+      hereEntry = renamed;
+      hereRow = await hereLocation(hereEntry);
+      if (hereRow.error) return null;
+    }
+  }
   const hereData = (hereRow.data?.data ?? {}) as Record<string, unknown>;
   const wayOut = wayOutHere([{ data: hereData }]);
   const hereArea = text(hereData.parentId) || null;
@@ -282,6 +296,16 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     ]);
     if (entries.error || places.error) return null;
     const placeOf = new Map((places.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
+    // A far end's place made before its entry was renamed is stored under the old id (#315 part c).
+    const renames = new Map([...renamesIn((entries.data ?? []).map((e) => ({ pack_entry_id: e.pack_entry_id, replaces: ((e.data ?? {}) as Record<string, unknown>).replaces })))].filter(([, now]) => !placeOf.has(now)));
+    if (renames.size > 0) {
+      const older = await db.from('places').select('id, pack_entry_id, created_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', [...renames.keys()]).order('created_at').order('id');
+      if (older.error) return null;
+      for (const p of older.data ?? []) {
+        const now = renames.get(String(p.pack_entry_id));
+        if (now && !placeOf.has(now)) placeOf.set(now, String(p.id));
+      }
+    }
     const placeIds = [...placeOf.values()];
     const shown = await shownToGroups(db, campaignId, [herePlaceId, ...placeIds]);
     if (!shown) return null;

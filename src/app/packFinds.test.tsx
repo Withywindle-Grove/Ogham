@@ -336,7 +336,7 @@ describe('Coin on the card (K21b)', () => {
     // The sea chest's rows as the GM's hoard sheet reads them (FD5 B): the coin row keeps the book's words and the note.
     const rows: HoardRow[] = [
       { kind: 'coin', entry: 0, text: '200 hn.', amounts: [{ key: 'heron', amount: 200, words: '200 herons' }], coins: { heron: 200 }, readAs: { printed: '200 hn.', note: 'Printed “hn.” in the book: read as 200 herons.' }, notCoins: [] },
-      { kind: 'thing', entry: 1, text: 'Brass spyglass', itemId: null, worth: null, qty: 1, magic: null, noticed: null },
+      { kind: 'thing', entry: 1, text: 'Brass spyglass', itemId: null, worth: null, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
     ];
     const what = sendOf(rows, new Map());
     world.signInAs(gm);

@@ -65,8 +65,12 @@ export interface CampaignPack {
   prefers?: string;
 }
 
-/** An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). */
-export type CampaignEntry = PackEntry & { packId: string; entryId?: string };
+/**
+ * An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). `removed`: the pack's
+ * newest version left it out while something here still used it, so it is kept, marked removed (#316): read by name,
+ * offered nowhere (the stack marks it off, `resolveStack`).
+ */
+export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true };
 
 const asStrings = (value: unknown): Record<string, string> =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -151,7 +155,7 @@ export async function loadSeenRev(db: Db, campaignId: string): Promise<number | 
 
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */
 export const LIBRARY_PAGE = 1000;
-type LibraryRow = { id: string; pack_id: string; kind: string; pack_entry_id: string; name: string; data: Json };
+type LibraryRow = { id: string; pack_id: string; kind: string; pack_entry_id: string; name: string; data: Json; removed: boolean };
 
 /**
  * Every entry of the campaign's setting rules this person may see in THIS campaign (players: the player-facing kinds
@@ -183,7 +187,9 @@ export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: 
     if (page.data.length < LIBRARY_PAGE) break;
     after = page.data[page.data.length - 1]!.id;
   }
-  // The GM gets items' hidden fields back; players never receive them.
+  // The GM gets items' hidden fields back; players never receive them. Which entries are kept, marked removed (#316),
+  // comes with each row (spec review, finding 9): a plain read of the entries hides an item that starts unidentified
+  // from a player, whose face campaign_library sends, so its mark came from there or not at all.
   const whole = await withHiddenFields(db, wanted, data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
   if (!whole) return null;
   return whole.map((row) => ({
@@ -193,6 +199,7 @@ export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: 
     packEntryId: row.pack_entry_id,
     name: row.name,
     data: row.data,
+    ...(row.removed === true ? { removed: true as const } : {}),
   }));
 }
 
@@ -351,10 +358,11 @@ export const attachPack = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<{ id: string; newChoices: NewChoice[] }>> => {
     let choices = input.optionChoices;
     if (!choices) {
-      const options = await db.from('library_entries').select('kind, pack_entry_id, name, data').eq('pack_id', input.packId).eq('kind', 'option');
+      const options = await db.from('library_entries').select('kind, pack_entry_id, name, data, removed').eq('pack_id', input.packId).eq('kind', 'option');
       if (options.error) return failed("Couldn't read the optional rules. Try again.");
+      // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
       choices = defaultChoices(
-        readOptions(options.data.map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> }))),
+        readOptions(options.data.filter((o) => o.removed !== true).map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> }))),
       );
     }
     const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('kind').eq('id', input.packId).maybeSingle()]);

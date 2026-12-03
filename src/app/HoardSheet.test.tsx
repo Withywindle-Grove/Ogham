@@ -7,12 +7,12 @@ import type { Hoard, HoardRow } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { PieceRow } from './PlaceCard.tsx';
 import { oneThing } from '../modules/expedition/hoard.ts';
-import { HoardSheetView, hoardLine, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
+import { HoardSheetView, hoardLine, hoardSettingOf, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
 
 afterEach(cleanup);
 
 const coin: HoardRow = { kind: 'coin', entry: 0, text: '240 herons', amounts: [{ key: 'heron', amount: 240, words: '240 herons' }], coins: { heron: 240 }, readAs: null, notCoins: [] };
-const thing = (entry: number, text: string, qty = 1, magic: string | null = null): HoardRow => ({ kind: 'thing', entry, text, itemId: null, worth: null, qty, magic, noticed: null });
+const thing = (entry: number, text: string, qty = 1, magic: string | null = null): HoardRow => ({ kind: 'thing', entry, text, itemId: null, worth: null, valuedAs: 'lot', qty, magic, noticed: null });
 const ROWS = [coin, thing(1, 'Moon opals', 2), thing(2, 'Swords', 4), thing(3, 'Hooded lantern', 1, 'Lantern of the Drowned')];
 const HOARD: Hoard = { name: 'Strongbox', words: '240 herons, two moon opals, four swords and a hooded lantern.', rows: ROWS };
 const names: Record<string, string> = { wren: 'Wren', ash: 'Ash' };
@@ -72,6 +72,17 @@ describe("the line under a hoard's piece (HM1, HM3, HM5)", () => {
     const shown = 'Shown to the players: Crown of Reeds.';
     expect(truthToastWords('Crown of Reeds', 'The Drowned Crown', ['Wren', null])).toBe(`${shown} Each Drowned Crown sent now carries its name.`);
     expect(truthToastWords('Crown of Reeds', 'Hooded lantern', ['Wren', 'Ash'])).toBe(`${shown} Each hooded lantern sent now carries its name.`);
+  });
+});
+
+describe("the setting a hoard reads", () => {
+  // Purpose: an item kept only because a character still holds it (marked removed, #316) is no longer the pack's, so a
+  // find in a hoard is never matched to it (review of spec supplement-import, finding 4).
+  it('leaves out a kept, removed item', () => {
+    const item = (id: string, removed?: true) => ({ packId: 'pack-reed', kind: 'item' as const, packEntryId: id, name: id, data: {}, entryId: `row-${id}`, ...(removed ? { removed } : {}) });
+    const setting = hoardSettingOf([item('hooded-lantern'), item('mud-boots', true)], []);
+    expect([...setting.items]).toEqual(['hooded-lantern']);
+    expect([...setting.libraryIds.keys()]).toEqual(['hooded-lantern']);
   });
 });
 

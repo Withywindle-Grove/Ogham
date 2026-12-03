@@ -201,7 +201,7 @@ import {
   fieldsInPlay,
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
-import { resolveReplaced } from "../modules/library/stack.ts";
+import { entryByRef, resolveReplaced, idsOfRef } from "../modules/library/stack.ts";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -370,7 +370,7 @@ function sheetFieldsOff(
     fields,
     traitListsOf(setting.all),
     layoutHints(setting.all),
-    { raceRef: character.raceRef, values },
+    { raceRef: idsOfRef(setting.all, "race", character.raceRef), values },
     campaignChoices(setting),
   );
   return listed.size === 0 ? off : new Set([...(off ?? []), ...listed]);
@@ -485,7 +485,7 @@ export function CharacterSheet({
   const [movingPoints, setMovingPoints] = useState(false);
   const expertiseHere = sheetOf
     ? expertiseSetup(
-        setting?.all.find((e) => e.kind === "class" && e.packEntryId === sheetOf.classRef)?.data,
+        entryByRef(setting?.all, "class", sheetOf.classRef)?.data,
         setting?.rulesSets ?? [],
       )
     : null;
@@ -658,9 +658,7 @@ export function CharacterSheet({
   // state here and tells the parent (the Pack re-reads its equip check).
   const classData =
     character !== null && character !== "error"
-      ? (setting?.all.find(
-          (e) => e.kind === "class" && e.packEntryId === character.classRef,
-        )?.data ?? null)
+      ? (entryByRef(setting?.all, "class", character.classRef)?.data ?? null)
       : null;
   const formSwitch =
     character !== null && character !== "error" && classData ? (
@@ -1207,13 +1205,9 @@ function SheetView({
     (ADVANCEMENT_FILLS as readonly string[]).includes(fill.trim());
   // Magic (sr-4): spells a day as pips, a tab per kind of magic; none for a character with no magic.
   const classEntryFound =
-    setting?.all.find(
-      (e) => e.kind === "class" && e.packEntryId === character.classRef,
-    ) ?? null;
+    entryByRef(setting?.all, "class", character.classRef) ?? null;
   const raceEntryFound =
-    setting?.all.find(
-      (e) => e.kind === "race" && e.packEntryId === character.raceRef,
-    ) ?? null;
+    entryByRef(setting?.all, "race", character.raceRef) ?? null;
   const magicAll = setting
     ? magicOf({
         klass: classEntryFound,
@@ -1368,9 +1362,7 @@ function SheetView({
   // Every kindred and class trait, each opening its entry (cs-7); one whose option is off is already gone (plf-11).
   const choices = setting ? campaignChoices(setting) : {};
   const packOf = (kind: string, ref: string | null) => {
-    const found = setting?.all.find(
-      (e) => e.kind === kind && e.packEntryId === ref,
-    );
+    const found = entryByRef(setting?.all, kind, ref);
     return found && entryCtx ? entryCtx.packName(found.packId) : "";
   };
   const traits = traitsOf(figures.race, figures.klass);
@@ -1633,7 +1625,7 @@ function SheetView({
   const fromOf = (kind: "class" | "race", ref: string | null) => {
     const found =
       setting && ref
-        ? setting.all.find((e) => e.kind === kind && e.packEntryId === ref)
+        ? entryByRef(setting.all, kind, ref)
         : undefined;
     return found && setting && entryCtx
       ? namesakeSource(
@@ -2050,7 +2042,7 @@ function SheetView({
     ? pickedTraitAbilities(
         traitSteps(fieldDefs, traitListsOf(setting.all), {
           layout: layoutHints(setting.all),
-          raceId: character.raceRef,
+          raceId: idsOfRef(setting.all, "race", character.raceRef),
           choices,
         }),
         isPlainRecord(character.fields) ? character.fields : {},
@@ -2240,10 +2232,10 @@ function SheetView({
   const patron = setting ? patronInSetting(setting, character.creation) : null;
   const patronNames = {
     spell: (id: string) =>
-      setting?.all.find((e) => e.kind === "spell" && e.packEntryId === id)
+      entryByRef(setting?.all, "spell", id)
         ?.name,
     klass: (id: string) =>
-      setting?.all.find((e) => e.kind === "class" && e.packEntryId === id)
+      entryByRef(setting?.all, "class", id)
         ?.name,
   };
   // A patron whose pack is no longer attached is still named, from the character's own record (the review of #636).
@@ -2701,7 +2693,7 @@ export function figureSourceOf(
     return pack?.shortName ?? pack?.name ?? "";
   };
   const classEntry = classRef
-    ? setting.all.find((e) => e.kind === "class" && e.packEntryId === classRef)
+    ? entryByRef(setting.all, "class", classRef)
     : undefined;
   const fromClass = classEntry ? packName(classEntry.packId) : "";
   const head = fill.split(".")[0] ?? "";

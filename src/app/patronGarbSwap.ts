@@ -19,6 +19,7 @@ import type { CampaignSetting } from './campaignSetting.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
 import { registry } from './services.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -89,8 +90,8 @@ export async function swapPatronGarb(
     if (!inventory) return failed();
     const mine = inventory.lines.filter((l) => l.actorId === character.id);
     const item = (itemId: string) => entriesInPlay(setting.items).find((e) => e.packEntryId === itemId);
-    const raceEntry = who.raceRef ? (setting.all.find((e) => e.kind === 'race' && e.packEntryId === who.raceRef) ?? null) : null;
-    const classEntry = setting.all.find((e) => e.kind === 'class' && e.packEntryId === who.classRef) ?? null;
+    const raceEntry = who.raceRef ? (entryByRef(setting.all, 'race', who.raceRef) ?? null) : null;
+    const classEntry = entryByRef(setting.all, 'class', who.classRef) ?? null;
     const ctx = gearContextOf(raceAsPlayed(raceEntry, classEntry)?.data, (id) => item(id)?.name, who.classRef, (id) => {
       const found = item(id);
       return found ? (piecesName(found.data) ?? undefined) : undefined;

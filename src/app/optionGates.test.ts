@@ -81,6 +81,16 @@ describe('classes and kits behind an option (creation, the rules browser)', () =
     expect(listed.filter((e) => e.kind === 'option')).toHaveLength(7);
   });
 
+  // Purpose: an entry kept only because a character still uses it (marked removed, #316) is no longer the pack's, so the
+  // campaign's Rules browser and GM reference don't offer it (review of spec supplement-import, finding 4).
+  it('the rules browser and the GM reference leave out a kept, removed entry', () => {
+    const link = campaign().packs[0]!;
+    const mudStep = { packId: 'fixture-fen-options', kind: 'spell' as const, packEntryId: 'mud-step', name: 'Mud step', data: { id: 'mud-step', name: 'Mud step' }, removed: true as const };
+    const listed = campaignEntriesInPlay([...entries, mudStep], [link]);
+    expect(listed.some((e) => e.packEntryId === 'mud-step')).toBe(false);
+    expect(listed.some((e) => e.packEntryId === 'lantern-warden')).toBe(true);
+  });
+
   // Purpose: a kit behind an option isn't offered at Gear while it's off.
   it('offers a kit only while its option is on', () => {
     expect(entriesInPlay(campaign().all).some((e) => e.packEntryId === 'warden-reed-kit')).toBe(false);

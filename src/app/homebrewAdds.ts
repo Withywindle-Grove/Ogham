@@ -14,6 +14,7 @@ import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { forgetCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import { campaignChoices } from './weaponSetup.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -29,10 +30,10 @@ export interface TypedOn {
 /** The typed Other… entries on a character, as the setting reads it now (none without a class in the setting). */
 export function typedOnCharacter(setting: CampaignSetting | null, character: TypedOn, fieldDefs: readonly FieldDefinition[]): TypedEntry[] {
   if (!setting) return [];
-  const klass = setting.all.find((e) => e.kind === 'class' && e.packEntryId === character.classRef);
+  const klass = entryByRef(setting.all, 'class', character.classRef);
   if (!klass) return [];
   const races = setting.all.filter((e) => e.kind === 'race');
-  const race = races.find((e) => e.packEntryId === character.raceRef) ?? null;
+  const race = ofKindByRef(races, 'race', character.raceRef) ?? null;
   const values = isRecord(character.fields) ? character.fields : {};
   const creation = isRecord(character.creation) ? character.creation : {};
   const scores = Object.fromEntries(Object.entries(isRecord(creation.scores) ? creation.scores : {}).filter((pair): pair is [string, number] => typeof pair[1] === 'number'));
@@ -78,7 +79,7 @@ export async function addTypedToHomebrew(db: Db, user: CurrentUser, setting: Cam
  * list isn't in the setting any more.
  */
 export function traitListCopy(setting: CampaignSetting, entry: { listId: string; name: string; note: string }): Record<string, unknown> | null {
-  const raw = (setting.traitListsInFull ?? setting.all).find((e) => e.kind === 'traitList' && e.packEntryId === entry.listId);
+  const raw = entryByRef(setting.traitListsInFull ?? setting.all, 'traitList', entry.listId);
   const list = traitListsOf(setting.all).find((l) => l.id === entry.listId);
   return raw && list ? withTraitEntry(list, raw.data, entry.name, entry.note) : null;
 }

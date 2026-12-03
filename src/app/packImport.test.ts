@@ -79,7 +79,12 @@ describe('the preview of an update', () => {
     const read = await readChosenPack(chosen([new File([fenGear], 'fen-gear.json')]).event);
     if (!read?.ok) throw new Error('the file should read');
     // The connection drops while the library is read.
-    const failing = { ...world.db, from: () => ({ select: () => ({ eq: () => ({ order: () => ({ range: async () => ({ data: null, error: { message: 'offline' } }) }) }) }) }) };
+    // Each read fails, whether it is ranged (the entries) or read whole (the campaigns using the pack, #318).
+    const dropped = { data: null, error: { message: 'offline' } };
+    const failing = {
+      ...world.db,
+      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ range: async () => dropped }), then: (done: (value: typeof dropped) => unknown) => Promise.resolve(dropped).then(done) }) }) }),
+    };
     expect(await updatePreview(failing as unknown as typeof world.db, target(), read.pack)).toEqual({ ok: false, message: "Couldn't load what's in your library now. Try again." });
   });
 });

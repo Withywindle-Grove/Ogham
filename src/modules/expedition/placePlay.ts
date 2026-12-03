@@ -217,7 +217,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   for (let from = 0; ; from += PAGE) {
     const page = await db
       .from('library_entries')
-      .select('pack_id, pack_entry_id, name, type:data->type, parent:data->parentId, key:data->key, hex:data->hex, terrain:data->terrain, settlement:data->settlement')
+      .select('pack_id, pack_entry_id, name, type:data->type, parent:data->parentId, key:data->key, hex:data->hex, terrain:data->terrain, settlement:data->settlement, replaces:data->replaces')
       .in('pack_id', packs.map((p) => p.id))
       .eq('kind', 'location')
       .order('id')
@@ -239,6 +239,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
         hex: text(r.hex) || null,
         settlement: !!r.settlement && typeof r.settlement === 'object',
         terrain: text(r.terrain) || null,
+        ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       });
     }
     if ((page.data ?? []).length < PAGE) break;

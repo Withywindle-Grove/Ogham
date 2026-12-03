@@ -3,7 +3,9 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
+import { loadUsesWorld } from '../modules/library/keptEntries.ts';
 import { comparePacks, type ReadPack } from '../modules/library/packFile.ts';
+import { updateNames } from '../modules/library/updateNames.ts';
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
@@ -65,11 +67,17 @@ export async function withReplacedNotes(db: Db, library: readonly LibraryPack[],
   return notes.length === 0 ? pack : { ...pack, warnings: [...pack.warnings, ...notes] };
 }
 
-/** What updating a library pack from this file will change, or a message if the library couldn't be read. */
+/**
+ * What updating a library pack from this file will change, and who (frame 56-5, #318): the characters in the campaigns
+ * using it whose stored ids meet a renamed or removed entry, and how many campaigns it reaches. A message if the
+ * library or those campaigns couldn't be read (offline, as every library change: nothing is previewed or saved).
+ */
 export async function updatePreview(db: Db, target: LibraryPack, pack: ReadPack): Promise<{ ok: true; preview: Preview } | { ok: false; message: string }> {
-  const before = await loadPackEntries(db, target.id);
-  if (!before) return { ok: false, message: "Couldn't load what's in your library now. Try again." };
-  return { ok: true, preview: { mode: 'update', target, pack, diff: comparePacks(before, pack.entries) } };
+  const [before, world] = await Promise.all([loadPackEntries(db, target.id), loadUsesWorld(db, target.id)]);
+  if (!before || !world) return { ok: false, message: "Couldn't load what's in your library now. Try again." };
+  const diff = comparePacks(before, pack.entries);
+  const changes = updateNames(before, diff, world, target.id, target.name);
+  return { ok: true, preview: { mode: 'update', target, pack, diff, changes, campaigns: world.campaigns.length } };
 }
 
 /** A bundle's maps once the pack is saved: those whose picture is kept with the pack, and those still without one. */

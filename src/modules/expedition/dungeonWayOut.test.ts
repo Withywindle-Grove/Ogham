@@ -217,6 +217,18 @@ describe('the GM’s read', () => {
     expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['moor-road'] });
   });
 
+  // Purpose (#315 part c): after an Update renames the porch through `replaces`, the place made under its old id still
+  // reads its route out, through the renamed entry, and says AT.
+  it('reads AT at a place made before its entry was renamed', async () => {
+    const t = await chapelWorld('porch');
+    const porch = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'porch')!;
+    porch.pack_entry_id = 'chapel-porch';
+    porch.data = { ...(porch.data as Record<string, unknown>), id: 'chapel-porch', replaces: ['porch'] };
+    const route = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'porch-road')!;
+    route.data = { ...(route.data as Record<string, unknown>), to: 'chapel-porch' };
+    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['moor-road'] });
+  });
+
   // Purpose: at the ossuary, whose shown route leads to the vestry beside it and whose only way out is a hidden
   // shaft, the read says NOT, and names nothing of the shaft.
   it('reads NOT at a pack place whose only way out is hidden', async () => {

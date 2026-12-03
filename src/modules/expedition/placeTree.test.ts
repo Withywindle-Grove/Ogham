@@ -5,7 +5,7 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -314,5 +314,24 @@ describe('a place type read by its pack version (lb-18)', () => {
   // (E-D8) is the rule this function gives, word for word and version for version.
   it.each(PLACE_TYPE_CASES)('reads $word in version $formatVersion as "$type", as the shared table says', ({ word, formatVersion, type }) => {
     expect(placeTypeOf(word, formatVersion)).toBe(type);
+  });
+});
+
+describe('a place by its id, through a rename (#315 part c)', () => {
+  const places = [fen('fen-mill', 'The Fen Mill', 'location', null, { replaces: ['old-mill'] }), fen('weir-house', 'The Weir House', 'location', null)];
+
+  // Purpose: a place made in play under an id the entry had before (its `replaces`) finds the renamed entry; its own id
+  // still finds it; an id nothing has or claims finds nothing; another pack's id isn't read through.
+  it('finds the renamed entry by an old id it lists', () => {
+    expect(placeOf(places, 'pack-fen', 'fen-mill')?.name).toBe('The Fen Mill');
+    expect(placeOf(places, 'pack-fen', 'old-mill')?.name).toBe('The Fen Mill');
+    expect(placeOf(places, 'pack-fen', 'lost-mill')).toBeUndefined();
+    expect(placeOf(places, 'pack-other', 'old-mill')).toBeUndefined();
+  });
+
+  // Purpose: an old id two entries both claim names neither (as the pack reader refuses it).
+  it('finds nothing for an old id two entries claim', () => {
+    const both = [...places, fen('mill-pond', 'The Mill Pond', 'location', null, { replaces: ['old-mill'] })];
+    expect(placeOf(both, 'pack-fen', 'old-mill')).toBeUndefined();
   });
 });
