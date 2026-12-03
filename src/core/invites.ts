@@ -13,11 +13,20 @@ export function normalizeInviteCode(text: string): string {
   return text.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-/** The code in an invite link's path ("/join/K7QM2XPA"), or null if the path isn't an invite. */
+/**
+ * The code in an invite link's path ("/join/K7QM2XPA"), or null if the path isn't an invite. A broken escape
+ * ("/join/K7QM%2") isn't an invite either: it reads as null, never throws (it ran before the app started).
+ */
 export function inviteCodeFromPath(pathname: string): string | null {
   const match = /^\/join\/([^/]+)\/?$/.exec(pathname);
-  const code = match?.[1] ? normalizeInviteCode(decodeURIComponent(match[1])) : '';
-  return code || null;
+  if (!match?.[1]) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+  return normalizeInviteCode(decoded) || null;
 }
 
 export function inviteLink(origin: string, code: string): string {
