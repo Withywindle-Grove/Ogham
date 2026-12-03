@@ -42,7 +42,7 @@ import { shopPlaceErrors } from './pack-town.mjs';
 import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
 import { premadeRefNotes } from './pack-premades.mjs';
-import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
@@ -389,7 +389,7 @@ if (stacked) {
   const oldIds = oldIdUses(packs);
   console.log(`
 === The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
+  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
     const lines = accepts.fold(all);
     if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):
 ${bullets(lines)}`);

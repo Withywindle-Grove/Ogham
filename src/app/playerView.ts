@@ -2,7 +2,7 @@
 // is showing. Present only inside the view, so the Player screen and the parts it hosts can tell the GM's look at a
 // character from its player's own screen (the band, the tab memory, what the tabs show by role, pg32-3; the player-only
 // pop-ups, pg32-6).
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 
 /** Where the go-there button ("Go to Waiting for you", "Go to Waiting for approval") opens (pg32-5, pg32-6): at a request, at a sheet change, or at its top. */
@@ -15,6 +15,11 @@ export interface PlayerView {
   character: string;
   /** The go-there button (pg32-6): leaves the view for Players, Waiting for you open at the request or Waiting for approval at the change. */
   goToWaiting?: (at: WaitingTarget) => void;
+  /**
+   * The GM's flag (#329; page 56, frame 56-4): "Uses Ash-kin, off in this campaign" at the top of the Player tab, only
+   * in the GM's view (a player's own screen has no view, so never shows it: pt-13 stands).
+   */
+  flag?: ReactNode;
 }
 
 export const PlayerViewContext = createContext<PlayerView | null>(null);

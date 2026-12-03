@@ -84,6 +84,7 @@ import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { SwitchedOffLines, useSwitchedOffFlags, type SwitchedOffFlags } from './SwitchedOffFlag.tsx';
 
 /** A tab of the GM's view as the player (page 32): what a row's View sheet, Pack, Magic or Scene opens. */
 type ViewTab = Exclude<PlayerTab, 'log'>;
@@ -120,6 +121,8 @@ export function GmCampaign({
   const [withCompanies, setWithCompanies] = useState(true);
   // The setting: its classes, so a row offers Magic only to a character with a Magic tab (tfg-2, pg32-1).
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  // Bumped when the GM's flag turns a piece back on (or that is undone): the setting and the flags read again (#329).
+  const [flagsVersion, setFlagsVersion] = useState(0);
   useEffect(() => {
     let current = true;
     void loadCampaignSettings(db, campaign.id).then((found) => current && setWithCompanies(found === null || companiesOn(found)));
@@ -127,7 +130,7 @@ export function GmCampaign({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion]);
+  }, [db, user.id, campaign.id, logVersion, flagsVersion]);
   const [inviting, setInviting] = useState(false);
   // Setting rules' "Change rules for this campaign" opens the Optional rules group (ruled 2026-10-26).
   const [rulesFocus, setRulesFocus] = useState(0);
@@ -184,6 +187,9 @@ export function GmCampaign({
   // (the Conductor's ruling, 2026-11-13: Approve never skips a check).
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const reload = () => setVersion((v) => v + 1);
+  // The GM's flag (#329; sp-15, 56-4): the switched-off pieces the characters use, read with a supplement attached.
+  const flags = useSwitchedOffFlags(db, campaign.id, setting, version + flagsVersion);
+  const flagged = () => setFlagsVersion((n) => n + 1);
   const waiting = Array.isArray(players)
     ? players.flatMap((player) =>
         player.characters.filter((c) => c.approval === 'pending').map((character) => ({ player, character })),
@@ -280,6 +286,8 @@ export function GmCampaign({
             {character.approval !== 'pending' && <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={done} />}
           </span>
         )}
+        {/* The GM's flag (#329; 56-4): "Uses Ash-kin, off in this campaign", its own row under a dotted rule. */}
+        <SwitchedOffLines db={db} user={user} campaign={campaign} characterId={character.id} flags={flags} onChanged={flagged} />
         {acting === 'give' && (
           <GiveCharacter db={db} user={user} character={character} players={everyone} onChanged={reload} onInvite={() => setInviting(true)} open onClose={() => setRowAct(null)} />
         )}
@@ -406,6 +414,8 @@ export function GmCampaign({
           fieldDefs={fieldDefs}
           wide={wide}
           who={Array.isArray(players) && gmRead ? whoseIs(viewing.id, players, gmCharacters) : null}
+          flags={flags}
+          onFlagChanged={flagged}
           onBack={() => {
             setViewing(null);
             reload();
@@ -740,6 +750,8 @@ function CharacterView({
   fieldDefs,
   wide,
   who,
+  flags,
+  onFlagChanged,
   onBack,
   onGoToWaiting,
 }: {
@@ -754,6 +766,9 @@ function CharacterView({
   wide: boolean;
   /** Whose the character is now, from the Players list (null while it can't tell). */
   who: { player: string | null } | 'gone' | null;
+  /** The GM's flag (#329): its line tops the Player tab (56-4's third pair). */
+  flags: SwitchedOffFlags | null;
+  onFlagChanged: () => void;
   onBack: () => void;
   /** "Go to Waiting for you" in a player-only pop-up (pg32-6). */
   onGoToWaiting: (at: WaitingTarget) => void;
@@ -796,7 +811,14 @@ function CharacterView({
   }, [gone]);
 
   return (
-    <PlayerViewContext.Provider value={{ player: owner.player, character: shownName, goToWaiting: onGoToWaiting }}>
+    <PlayerViewContext.Provider
+      value={{
+        player: owner.player,
+        character: shownName,
+        goToWaiting: onGoToWaiting,
+        flag: <SwitchedOffLines db={db} user={user} campaign={campaign} characterId={characterId} flags={flags} onChanged={onFlagChanged} top />,
+      }}
+    >
       <BelowTopRowProvider below={<ViewBand player={owner.player} character={shownName} />}>
         {character && character !== 'error' ? (
           <PlayerScreen

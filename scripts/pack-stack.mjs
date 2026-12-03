@@ -10,6 +10,10 @@
 //                              spells' lists and option gates across packs are the together checks' own.)
 //   oldIdUses       (A-D11)   each other pack's use of an id an entry `replaces`: a reference (a warning) or words (a note)
 //   pinnedCopyNotes      (T7)  an entry `pinnedFrom` a pack in the stack, compared field by field with its source there
+//   sharedPartNotes      (#340) a part id two packs of the stack both have: a campaign keeps each pack's parts apart (its
+//                              own link stores what it allows), so they switch separately; the note says so, for the GM's sake
+//   sharedGroupNotes     (#341) a group id two packs of the stack both have, each with its mode: each pack's group gates its
+//                              own members only, by its own mode and `of` (one gate per pack, campaignAllowed.ts gateOf)
 // tableRowErrors (T9) runs on every pack the checker reads, stack or not: a table whose rows the app can't all show, named
 // by pack and table id (an error: it was the real-pack test in src/app/tableRowShapes.test.tsx, which failed every commit).
 // Notes never change the exit code; table errors do. Used by scripts/check-pack.mjs; tested in scripts/pack-stack.test.mjs.
@@ -98,6 +102,37 @@ export function stackReferences(packs) {
     }
   });
   return { across: [...across].map(([pair, n]) => `${pair}: ${n}`), missing };
+}
+
+/** #340: each part id that two or more packs of the stack both have. Notes only: a part is keyed by its pack and its id, so they switch apart. */
+export function sharedPartNotes(packs) {
+  const holders = new Map();
+  for (const pack of packs) {
+    for (const id of new Set(listOf(pack.file, 'parts').map(idOf).filter(Boolean))) holders.set(id, [...(holders.get(id) ?? []), pack.name]);
+  }
+  return [...holders]
+    .filter(([, names]) => names.length > 1)
+    .map(([id, names]) => `part "${id}" is in ${names.join(' and ')}: a campaign keeps each pack's parts apart, so each switches on its own; give them different ids if you want them told apart here.`);
+}
+
+/** A group's mode in words, as the note names it. */
+const modeWords = (group) => (group.mode === 'pickOne' ? 'pick one' : group.mode === 'pickMany' && isText(group.of) ? `pick many of ${group.of}` : 'a plain group');
+
+/** #341: each group id that two or more packs of the stack both have, with each pack's mode. Notes only: a group is keyed by its pack and its id, so each gates its own members. */
+export function sharedGroupNotes(packs) {
+  const holders = new Map();
+  for (const pack of packs) {
+    const seen = new Set();
+    for (const group of listOf(pack.file, 'groups')) {
+      const id = idOf(group);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      holders.set(id, [...(holders.get(id) ?? []), `${pack.name} (${modeWords(group)})`]);
+    }
+  }
+  return [...holders]
+    .filter(([, names]) => names.length > 1)
+    .map(([id, names]) => `group "${id}" is in ${names.join(' and ')}: a campaign keeps each pack's groups apart, so each gates only its own pack's members; give them different ids if you want them told apart here.`);
 }
 
 /** Every string in a pack file with its path and the entry it sits in, an entry's own id and its replaces left out. */
