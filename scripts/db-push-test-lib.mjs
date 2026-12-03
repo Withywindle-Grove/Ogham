@@ -64,3 +64,57 @@ export function pushArgs(dbUrl, held, work) {
   // Always --include-all: a branch's migration can be stamped older than TEST's newest even with nothing held (session 2, 2026-11-12).
   return held.length === 0 ? ['db', 'push', '--db-url', dbUrl, '--include-all'] : ['db', 'push', '--db-url', dbUrl, '--include-all', '--workdir', work];
 }
+
+/**
+ * The look before the push (#430): the CLI's own dry run with the push's arguments, so its list is the push's. JSON
+ * output is asked for by name, because the CLI prints text on a terminal and JSON elsewhere.
+ */
+export function dryRunArgs(dbUrl, held, work) {
+  return [...pushArgs(dbUrl, held, work), '--dry-run', '--output-format', 'json'];
+}
+
+/** The push itself, with the look's arguments; `--yes` stops the CLI asking again after this script's own question. */
+export function applyArgs(dbUrl, held, work) {
+  return [...pushArgs(dbUrl, held, work), '--yes'];
+}
+
+/**
+ * The migration files the dry run would apply, from its JSON line ({"dryRun":true,"migrations":["<file>.sql",…]}).
+ * Throws when there is no such line, so a changed CLI format stops the push instead of pushing blind.
+ */
+export function pendingFromDryRun(stdout) {
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.trimStart().startsWith('{')) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (parsed?.dryRun === true && Array.isArray(parsed.migrations) && parsed.migrations.every((m) => typeof m === 'string')) {
+      return parsed.migrations;
+    }
+  }
+  throw new Error('could not read the dry run (no JSON list of migrations): applied nothing.');
+}
+
+/** True when the command line holds `--yes` (`npm run db:push:test -- --yes`). */
+export function wantsYes(argv) {
+  return argv.slice(2).includes('--yes');
+}
+
+/**
+ * What the script does with the dry run's list: 'nothing' (say so, ask nothing), 'apply' (--yes), 'ask' (a terminal),
+ * or 'refuse' (no terminal and no --yes: apply nothing, exit non-zero). An agent's shell is not a terminal, so an
+ * agent's push applies only with --yes.
+ */
+export function decidePush({ pending, terminal, yes }) {
+  if (pending.length === 0) return 'nothing';
+  if (yes) return 'apply';
+  return terminal ? 'ask' : 'refuse';
+}
+
+/** Only y or yes (any case, spaces trimmed) applies; anything else, a blank answer included, is a no. */
+export function answerApplies(answer) {
+  return /^(y|yes)$/i.test(String(answer ?? '').trim());
+}

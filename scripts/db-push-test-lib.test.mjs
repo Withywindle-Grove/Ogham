@@ -7,8 +7,14 @@
 //   5. A table whose first columns aren't exactly Local and Remote (a changed CLI) stops the script.
 //   6. A version said to be TEST's alone that this branch has is a misreading: the script stops.
 //   7. The push always passes --include-all; with something held it runs from the copy.
+// Purposes (#430, the push shows its list and asks first):
+//   8. The look before the push is the CLI's own dry run, with the push's own arguments, so its list matches the push.
+//   9. The pending list is read from the dry run's JSON; an unreadable dry run stops the script instead of pushing blind.
+//  10. Nothing to apply stops with no question; on a terminal the script asks, --yes applies, and anywhere else it
+//      applies nothing and exits non-zero.
+//  11. Only y or yes applies; N, a blank answer or anything else applies nothing.
 import { describe, expect, it } from 'vitest';
-import { checkHeldAgainstLocal, pushArgs, remoteOnlyVersions, stubFile } from './db-push-test-lib.mjs';
+import { answerApplies, applyArgs, checkHeldAgainstLocal, decidePush, dryRunArgs, pendingFromDryRun, pushArgs, remoteOnlyVersions, stubFile, wantsYes } from './db-push-test-lib.mjs';
 
 // The shape `supabase migration list` prints (CLI 2.x), with invented versions.
 const LIST = [
@@ -78,5 +84,70 @@ describe('db:push:test with migrations from other pull requests on TEST', () => 
       { local: '20261105140000', remote: '', time: '2026-11-05 14:00:00' },
     ], message: 'Migrations listed' })].join('\n');
     expect(remoteOnlyVersions(json)).toEqual(['20261105130000']);
+  });
+});
+
+// The shape `supabase db push --dry-run --output-format json` prints on stdout (CLI 2.119), with invented names.
+const dryRun = (migrations, upToDate = migrations.length === 0) =>
+  `${JSON.stringify({ upToDate, dryRun: true, migrations, seeds: [], roles: [], message: upToDate ? 'Remote database is up to date.' : 'Finished supabase db push.' })}\n`;
+
+describe('db:push:test shows its list and asks before applying (#430)', () => {
+  it('looks first with the push\'s own arguments plus a JSON dry run, held stand-ins included', () => {
+    expect(dryRunArgs('postgres://x', ['20261105120000'], 'C:/tmp/grimoire-push-test-1')).toEqual([
+      ...pushArgs('postgres://x', ['20261105120000'], 'C:/tmp/grimoire-push-test-1'), '--dry-run', '--output-format', 'json',
+    ]);
+    expect(dryRunArgs('postgres://x', [], '')).toEqual(['db', 'push', '--db-url', 'postgres://x', '--include-all', '--dry-run', '--output-format', 'json']);
+  });
+
+  it('applies with the same arguments as the look, telling the CLI not to ask a second time', () => {
+    expect(applyArgs('postgres://x', ['20261105120000'], 'C:/tmp/w')).toEqual([...pushArgs('postgres://x', ['20261105120000'], 'C:/tmp/w'), '--yes']);
+    expect(applyArgs('postgres://x', [], '')).not.toContain('--dry-run');
+  });
+
+  it('reads the migrations the dry run would apply', () => {
+    const out = ['Initialising login role...', dryRun(['20261203100000_bog_lurker_den.sql', '20261203110000_lantern_warden.sql'])].join('\n');
+    expect(pendingFromDryRun(out)).toEqual(['20261203100000_bog_lurker_den.sql', '20261203110000_lantern_warden.sql']);
+  });
+
+  it('reads an up-to-date dry run as nothing to apply', () => {
+    expect(pendingFromDryRun(dryRun([]))).toEqual([]);
+  });
+
+  it('stops when the dry run printed no readable list, instead of pushing blind', () => {
+    expect(() => pendingFromDryRun('Would push these migrations:\n • 20261203100000_bog_lurker_den.sql\n')).toThrow(/could not read the dry run/);
+    expect(() => pendingFromDryRun(JSON.stringify({ dryRun: false, migrations: [] }))).toThrow(/could not read the dry run/);
+    expect(() => pendingFromDryRun(JSON.stringify({ dryRun: true }))).toThrow(/could not read the dry run/);
+    expect(() => pendingFromDryRun(JSON.stringify({ dryRun: true, migrations: [42] }))).toThrow(/could not read the dry run/);
+  });
+
+  it('says there is nothing to apply, with no question, wherever it runs', () => {
+    for (const terminal of [true, false]) {
+      for (const yes of [true, false]) expect(decidePush({ pending: [], terminal, yes })).toBe('nothing');
+    }
+  });
+
+  it('asks on a terminal without --yes', () => {
+    expect(decidePush({ pending: ['20261203100000_bog_lurker_den.sql'], terminal: true, yes: false })).toBe('ask');
+  });
+
+  it('applies without asking with --yes, on a terminal or not', () => {
+    expect(decidePush({ pending: ['20261203100000_bog_lurker_den.sql'], terminal: true, yes: true })).toBe('apply');
+    expect(decidePush({ pending: ['20261203100000_bog_lurker_den.sql'], terminal: false, yes: true })).toBe('apply');
+  });
+
+  it('applies nothing off a terminal without --yes', () => {
+    expect(decidePush({ pending: ['20261203100000_bog_lurker_den.sql'], terminal: false, yes: false })).toBe('refuse');
+  });
+
+  it('applies only on y or yes, in any case and with spaces around', () => {
+    for (const answer of ['y', 'Y', 'yes', 'YES', ' yes ', 'Yes\n']) expect(answerApplies(answer)).toBe(true);
+    for (const answer of ['', ' ', 'n', 'N', 'no', 'yep', 'y es', 'ok', undefined]) expect(answerApplies(answer)).toBe(false);
+  });
+
+  it('takes --yes from the command line and nothing else as a yes', () => {
+    expect(wantsYes(['node', 'db-push-test.mjs', '--yes'])).toBe(true);
+    expect(wantsYes(['node', 'db-push-test.mjs'])).toBe(false);
+    expect(wantsYes(['node', 'db-push-test.mjs', '-y'])).toBe(false);
+    expect(wantsYes(['node', 'db-push-test.mjs', '--yes=false'])).toBe(false);
   });
 });

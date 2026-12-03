@@ -23,7 +23,7 @@ How we keep things from breaking as the app grows. Automated checks catch most m
 | `npm run build` | Production build, as Vercel does it |
 | `npm run test:db` | Database access-rule tests, against the **test** project locally, or a throwaway local Supabase on GitHub (not part of `check`; see below) |
 | `npm run test:layout` | Layout checks in a real browser at phone and tablet widths (not part of `check`; see below) |
-| `npm run db:push:test` | Apply `supabase/migrations/` to the **test** project |
+| `npm run db:push:test` | Apply `supabase/migrations/` to the **test** project. It first lists what it would apply (the CLI's own dry run), then asks on a terminal; `npm run db:push:test -- --yes` applies without asking, and without a terminal (an agent's shell) it applies nothing unless given `-- --yes` (#430) |
 | `npm run db:push` | Apply `supabase/migrations/` to the **main** project (only after the tests pass) |
 | `npm run db:types` | Regenerate `src/core/database.types.ts` (the code's description of the tables) after a database change |
 | `npm run db:backup` | Save the main project's structure and data into `backups/` before a migration (see Backups) |
@@ -176,7 +176,7 @@ Access-rule tests ("a player can't read another player's purse") have to run aga
 
 - **Safety catch:** the tests and `db:push:test` refuse to run if their settings point at the main project.
 - **TEST ahead of open pull requests** (db-1, 2026-11-11, `design/rulings/m5b-morning-rulings-2026-11-11.md`): `db:push:test` accepts migrations TEST already holds from other open pull requests, so a branch can push its own while another's waits unmerged; each TEST turn is still checked with Francis first (until 5 December the driver runs the sessions itself, db-s1 to db-s6, widened on 2026-11-19 to any migration after Francis's one-word "push").
-- **Order for any database change:** write the migration → `npm run db:push:test` → `npm run test:db` → when it passes, `npm run db:push` (main project) → `npm run db:types` → commit.
+- **Order for any database change:** write the migration → `npm run db:push:test` (an agent: `npm run db:push:test -- --yes`) → `npm run test:db` → when it passes, `npm run db:push` (main project) → `npm run db:types` → commit.
 - **The float check** (`supabase/tests/float-columns.test.ts`, hard rule 8, check 6): no column of a table, view, materialized view or foreign table in `public` or a schema the migrations create has type `real`, `double precision` or `numeric`, or a domain or array of one. It reads the catalogue (`pg_attribute`) through the Supabase CLI (`supabase db query`), on the same database as the other database tests: `--local` when `VITE_SUPABASE_URL` is a local Supabase (CI), otherwise `SUPABASE_TEST_DB_URL` from `.env.test`, which must be the same project's. A planted table in `private`, with a random name, is made and dropped inside the test. What it says is `floatProblems` (`supabase/tests/floatProblems.ts`): each message names the column, its type, hard rule 8 and the fix; its cases need no database (`floatProblems.test.ts`). Old columns go in `float-columns.known.ts` beside it, each with its reason; the list only shrinks (a fixed column still listed fails). It was empty when the check was switched on.
 - The main project is linked once with `npx supabase link` (on Windows PowerShell, type `npx.cmd`). The CLI's login token and link details stay on your PC, outside Git.
 
