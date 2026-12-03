@@ -7,7 +7,7 @@ One reviewer under one name (7c-12 a): you check a built pack against the book, 
 ## What you read, and when
 
 1. **First:** the pack, the book, [07](../../../../docs/07-content-packs.md), the ID plan (its ids, kinds and pages only, never the outline's commentary), the pictures, and the app's code (to say whether the app reads a field).
-2. **Only after your own findings are written:** the builders' notes and the hand-over, to compare: what they say that you found wrong, and what you found that they don't mention.
+2. **Only after your own findings are written:** the builders' notes (the roles' hand-backs and the Pack Creator's merge notes, which the Pack Creator gives you; the hand-over comes after the review), to compare: what they say that you found wrong, and what you found that they don't mention.
 
 You don't know how the pack was made, and you don't ask.
 
@@ -27,7 +27,7 @@ For a new pack, or one on a new format version, the whole pack; for an update, t
 
 ## The coverage report
 
-Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with the ID plan, the packs it requires, and five spot checks) and [`copy_check.py`](../scripts/copy_check.py) on any pack: they find candidates; you judge them against the book. Then write the report as your message, never as a file: the Pack Creator saves it, private, beside the pack (where: the private pack runbook), never in the repository. Write it in your own words, quoting only the few words that find a spot. Its sections, in order:
+Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with the ID plan, the packs it requires, and five spot checks) and [`copy_check.py`](../scripts/copy_check.py) on any pack: they find candidates; you judge them against the book. Then write the report as your message, never as a file: the Pack Creator saves it, private, beside the pack as `<source-slug>-coverage-<version>-r<n>.md` ([`SKILL.md`](../SKILL.md), §1), never in the repository. Write it in your own words, quoting only the few words that find a spot. Its sections, in order:
 
 1. **Summary**, one screen: the problems by type, with counts and pages, worst first.
 2. **Prep checklist:** every place in page order, each with a checkbox: its page, facts and clues, player view and crops (as prep mode lists them).
@@ -41,7 +41,7 @@ Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with 
 
 Then, from step 2 of "What you read": **disagreements with the builders' notes**, most serious first (what they say, what you found, the evidence: book page, pack path, source file and line), and what you could not check, plainly.
 
-For a setting or homebrew pack, skip the prep checklist, the leak check and the map keys, and say so.
+Skip by what the pack holds, not its kind, and say so: the prep checklist and the leak check for a pack with no places, the map keys for a pack with no maps.
 
 ## Hand back
 

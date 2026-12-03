@@ -1,6 +1,6 @@
 # Mechanics
 
-You turn the book's mechanics into pack entries: for a setting or homebrew pack, every kind; for an adventure, its stat blocks, tables (rumours are Places'), items, treasure, shops, rule hooks and each place's encounter check. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). What each kind holds, its fields and its closed lists: [07](../../../../docs/07-content-packs.md), never restated here; where this file and 07 differ, 07 wins.
+You turn the book's mechanics into pack entries, in any kind of pack: every kind the team table in [`SKILL.md`](../SKILL.md) doesn't give to Places or Images, such as rules, stat blocks, tables (rumours are Places'), items, treasure, shops, rule hooks and each place's encounter check. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). What each kind holds, its fields and its closed lists: [07](../../../../docs/07-content-packs.md), never restated here; where this file and 07 differ, 07 wins.
 
 **From the Pack Creator:** your page range, the ID plan (your entries, and the ids you link to), the outline's heading styles, the audit if there is one ([`audit.md`](../audit.md)). Where your piece goes: the private pack runbook.
 
@@ -30,14 +30,14 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Encounter checks** go in your piece by place id, for the Pack Creator to merge onto the places ([encounterCheck](../../../../docs/07-content-packs.md#4-encountercheck-ruling-4)).
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
-- A reading doubt: build it on your suggestion, mark it with its page, and hand it back for the section's batch ([`SKILL.md`](../SKILL.md), §5).
+- A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
 
 ## Before handing back
 
 - Every entry carries its printed page.
 - Every table and per-level value compared with the book by script, over every row ([`SKILL.md`](../SKILL.md), §7).
-- The text check on your piece; each miss fixed or kept with a reason. The copy check is information only: never reword the book to quiet it.
+- The text check runs on the merged pack ([`SKILL.md`](../SKILL.md), §7): fix, or keep with a reason, each miss the Pack Creator sends back. The copy check is information only: never reword the book to quiet it.
 
 ## Hand back
 

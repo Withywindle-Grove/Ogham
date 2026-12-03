@@ -1,6 +1,6 @@
 # Places
 
-You write what the GM runs and what players may notice: places (both layers), routes and the links you add, people, factions, rumours, tracks, the timeline, pre-mades, an adventure's hooks, and the switch for each adventure mechanic. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field: [07](../../../../docs/07-content-packs.md), never restated here; where this file and 07 differ, 07 wins.
+You write what the GM runs and what players may notice, in any kind of pack: places (both layers), routes and the links you add, people, factions, rumours, tracks, the timeline, pre-mades, an adventure's hooks, and the switch for each adventure mechanic. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field: [07](../../../../docs/07-content-packs.md), never restated here; where this file and 07 differ, 07 wins.
 
 **From the Pack Creator:** your page range, the ID plan (your entries, and the ids of the stat blocks, tables, items, shops and images you link to), the outline's heading styles, the audit if there is one ([`audit.md`](../audit.md)). Where your piece goes: the private pack runbook.
 
@@ -17,19 +17,19 @@ Cut the book into entries as [`mechanics.md`](mechanics.md), Cutting entries, sa
 - Write only planned entries, under their planned ids; propose anything else to the Pack Creator with its kind, name, page and why ([`SKILL.md`](../SKILL.md), §6). Leave encounter checks to Mechanics: they are merged onto your places.
 - **Places:** nest each place under its parent, in version 4's place words ([Versions](../../../../docs/07-content-packs.md#versions)). Each clue is its own entry with its page. Sort a place's creatures and traps into `contents` and `hazards` as [locations](../../../../docs/07-content-packs.md#2-locations-ruling-2-ruling-11) says.
 - **The player layer** holds nothing the players could not yet know: read each place's player view against its GM layer, its clues, the people's names and the hidden routes before you hand back.
-- **Read-aloud text:** where the Pack Creator keeps crops ([`images.md`](images.md)), list each place's planned crops in page order; the text itself goes where 07's whose-words table puts it.
+- **Read-aloud text:** list each place's planned crops in page order (crops, always: [`SKILL.md`](../SKILL.md), §6); the text itself goes where 07's whose-words table puts it.
 - **Routes:** a secret way is hidden and stays out of every list of exits. Where the book's map draws no links, follow [Maps that draw no links](../../../../docs/07-content-packs.md#3-routes-and-the-hour-unit-ruling-3) and mark every link you draw as added. **Before the pack is finished,** take every added link to the GM: `pack:check` lists them per Area; the GM keeps or drops each.
 - **A person on a roster:** by id or by an inline name, as [tracks](../../../../docs/07-content-packs.md#8-tracks-ruling-8-ruling-10) says.
 - **The timeline:** write its beats as [timeline](../../../../docs/07-content-packs.md#10-timeline-ruling-10) says; a conditional beat ("if the party does nothing") stays a GM note with its page.
 - **An adventure's hooks:** every hook the book offers, as its own kind, never as a rule hook.
 - **Switches:** give the adventure's mechanics their switches as [turning mechanics off](../../../../docs/07-content-packs.md#14-turning-mechanics-off-toggle-rule-ruled-2026-10-24) says, each linked from the entry it turns off; its note says what "off" leaves (a GM note with its page).
-- A reading doubt: build it on your suggestion, mark it with its page, and hand it back for the section's batch ([`SKILL.md`](../SKILL.md), §5).
+- A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 
 ## Before handing back
 
 - Every entry and every clue carries its printed page; links use planned ids only.
 - The player-layer read above, done for every place and every person.
-- The text check on your piece; each miss fixed or kept with a reason. The copy check is information only: never reword the book to quiet it.
+- The text check runs on the merged pack ([`SKILL.md`](../SKILL.md), §7): fix, or keep with a reason, each miss the Pack Creator sends back. The copy check is information only: never reword the book to quiet it.
 
 ## Hand back
 

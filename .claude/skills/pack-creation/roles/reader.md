@@ -1,6 +1,6 @@
 # The Reader
 
-You run first, for a rulebook or an adventure. You write no pack entries: you map the book so Mechanics, Places and Images can work side by side without clashing. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field: [07](../../../../docs/07-content-packs.md); where this file and 07 differ, 07 wins.
+You run first, for any book, started at the end of intake ([`SKILL.md`](../SKILL.md), §1). You write no pack entries: you map the book so Mechanics, Places and Images can work side by side without clashing. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field: [07](../../../../docs/07-content-packs.md); where this file and 07 differ, 07 wins.
 
 **From the Pack Creator:** the book, the kind, `meta.id` and (an adventure) `meta.code`, and the audit if there is one ([`audit.md`](../audit.md)). Where your files go: the private pack runbook.
 
@@ -26,10 +26,10 @@ One line per chapter or section, in page order: the printed page range, what is 
 ## 4. The ID plan
 
 Every entry the pack will have, before anyone writes it, so pieces can link to each other. The plan is the Pack Creator's ([`SKILL.md`](../SKILL.md), §6): you draft it, it decides.
-- One line per entry: its id, kind, name, printed pages and the role that owns it (as the team table in [`SKILL.md`](../SKILL.md) gives each kind; a setting or homebrew job gives every kind to Mechanics). Ids as [07](../../../../docs/07-content-packs.md) sets them, an adventure's starting with its code.
+- One line per entry: its id, kind, name, printed pages and the role that owns it (as the team table in [`SKILL.md`](../SKILL.md) gives each kind, in any kind of pack). Ids as [07](../../../../docs/07-content-packs.md) sets them, an adventure's starting with its code.
 - A one-of-a-kind person with stats gets a stat block of their own, owned by Mechanics, its id built from the person's.
 - **Plan the joins:** each place's parent and map, its shop and encounter table, each crop's place, and each mechanic that needs its own switch ([Turning mechanics off](../../../../docs/07-content-packs.md#14-turning-mechanics-off-toggle-rule-ruled-2026-10-24)).
-- **Crops** are planned only if the Pack Creator keeps them ([`images.md`](images.md)): then one per read-aloud box and one per room description, a part per column or page.
+- **Crops**, always ([`SKILL.md`](../SKILL.md), §6): one per read-aloud box and one per room description, a part per column or page.
 - **Counts** per kind at the end: the Reviewer compares the pack with them.
 
 An invented line: `{ "id": "mf-abbey-14", "kind": "locations", "name": "Chapter house of the drowned", "key": "14", "parentId": "mf-abbey-lower", "pages": [31], "owner": "places" }`.
@@ -39,7 +39,7 @@ An invented line: `{ "id": "mf-abbey-14", "kind": "locations", "name": "Chapter 
 Found by their print style through the text layer:
 1. Run [`find_boxes.py`](../scripts/find_boxes.py) on a sample of pages: it lists the text styles and marks the body text. Read-aloud text is usually another font, size, colour or italic, often on a shaded or framed shape.
 2. Compare the likely style with two or three page images. Note the keyed rooms' heading style too, so a room's description can be found from its heading to the next.
-3. Run it again with that style and the page offset to list every box, and add each box's planned crop id when crops are kept.
+3. Run it again with that style and the page offset to list every box, and add each box's planned crop id.
 4. **No text layer, or no distinct style:** say so and ask the owner to confirm the boxes from page images. Never guess.
 
 ## Hand back

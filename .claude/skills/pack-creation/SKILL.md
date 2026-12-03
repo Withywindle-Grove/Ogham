@@ -15,32 +15,37 @@ You are the Pack Creator: you run this procedure, own the ID plan, start the rol
 
 | Role | Its file | Writes | Runs |
 |---|---|---|---|
-| Reader | [`roles/reader.md`](roles/reader.md) | The outline, the ID plan, the page map, the read-aloud boxes | First, for a rulebook or an adventure |
-| Mechanics | [`roles/mechanics.md`](roles/mechanics.md) | Setting kinds, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images |
-| Places | [`roles/places.md`](roles/places.md) | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks | After the Reader, beside Mechanics and Images |
-| Images | [`roles/images.md`](roles/images.md) | Images, the manifest, the bundle | After the Reader, beside Mechanics and Places |
+| Reader | [`roles/reader.md`](roles/reader.md) | The outline, the ID plan, the page map, the read-aloud boxes | First, for any book: started at intake's last step (§1) |
+| Mechanics | [`roles/mechanics.md`](roles/mechanics.md) | Every kind the two rows below don't name: rules, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images |
+| Places | [`roles/places.md`](roles/places.md) | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks, in any kind of pack | After the Reader, beside Mechanics and Images |
+| Images | [`roles/images.md`](roles/images.md) | Maps, handouts, art and crops, the manifest, the bundle, in any kind of pack | After the Reader, beside Mechanics and Places |
 | Reviewer (`pack-reviewer`) | [`roles/reviewer.md`](roles/reviewer.md) | The coverage report, handed back as its message for you to save; it fixes nothing | Last, in a fresh session, each round |
 | Conversion | `roles/conversion.md` | After loop 10, not written (7c-1b) | — |
 
-Who a job needs: a small homebrew, Mechanics and the Reviewer (you write its small ID plan); a rulebook or a setting's section, the Reader, Mechanics and the Reviewer; an adventure, all five. Start each role as a subagent told to follow its file, with its page range and its part of the ID plan; start Mechanics, Places and Images in one message so they run together. Without subagents, run them one after another yourself, each from its file.
+Who a job needs follows what the book holds, not the pack's kind: the Reader for any book (a small homebrew from a request has none: you write its small ID plan); Mechanics for rules and the kinds above; Places when the book has places, people or routes; Images when it has maps, handouts, art or read-aloud boxes; the Reviewer always. A setting with a places section gets Places and Images as an adventure does. Start each role as a subagent told to follow its file, with its page range and its part of the ID plan; start Mechanics, Places and Images in one message so they run together. Without subagents, run them one after another yourself, each from its file.
 
 ## 1. Intake
 
-1. **Rights.** Only material the owner says they own or may use. A request to share a pack publicly is out of scope: it needs its own IP review.
-2. **The source's name.** Ask "What's this source called?", pre-filled from the PDF's title, and slug it (lowercase, dashes; an edition or publisher suffix when two sources clash). The private files carry the slug; the real name lives only in them and in `meta.name`. Where the files live: the runbook.
+1. **Read the answers file** beside the pack, before anything else and before any question, where the pack has one (an update, a rebuild, a later stage): nothing already answered is asked again. A new pack's file is made at step 3.
+2. **Rights.** Only material the owner says they own or may use. A request to share a pack publicly is out of scope: it needs its own IP review.
+3. **The source's name.** Ask "What's this source called?", pre-filled from the PDF's title, and slug it (lowercase, dashes; an edition or publisher suffix when two sources clash). The private files carry the slug; the real name lives only in them and in `meta.name`. Every file below sits beside the pack, in the private pack folder; how it gets there: the runbook.
 
    | File | Name |
    |---|---|
    | The pack | `<source-slug>-<version>.pack.json` |
    | A build candidate | `build/<source-slug>-candidate-<version>.pack.json` |
    | A conversion pack | `conv-<from-slug>-to-<to-slug>-<version>.pack.json` |
-   | The pack's answers, its audit, its gap report | Beside the pack: the copies of [`answers.md`](answers.md) and [`audit.md`](audit.md), the gap report |
+   | The answers: a copy of [`answers.md`](answers.md) | `<source-slug>-answers.md` |
+   | The audit: a copy of [`audit.md`](audit.md) | `<source-slug>-audit.md` |
+   | The gap report: the survey and the fit check (§3) | `<source-slug>-gaps.md` |
+   | A coverage report, one per review round (§8) | `<source-slug>-coverage-<version>-r<n>.md` |
 
-3. **Kind, format version and `meta`** as 07 sets them: [Pack basics](../../../docs/07-content-packs.md#1-pack-basics-ruling-1-ruling-13) (`meta.id`, `meta.code`, `meta.requires`, `meta.pageOffset`, `meta.changelog`) and [Versions](../../../docs/07-content-packs.md#versions). `meta.id` is the neutral alias, never the slug. Ask the owner for an adventure's code and the setting packs it goes with; propose a code from the title.
-4. **A rebuild or an update** (7c-7 B). A pack rebuilt after 7c takes a **new** `meta.id` and sits beside the old pack in the same account; the old pack's name is untouched. An update keeps its pack id (lb-7). Inside a rebuilt pack entry ids are kept, a rename going through `replaces` (lb-10's neutral hidden-item ids apply). Packs that need each other move together: a rebuilt supplement's `requires` names the rebuilt setting's new id, and the pins pack between two settings is rebuilt against that new id in the same loop (7c-14; pins: [References between packs](../../../docs/07-content-packs.md#13-references-between-packs-ruling-13)).
-5. **Tools.** The Python tools are in [`scripts/`](scripts/) (each prints its usage with `-h`); rendering and cropping use PyMuPDF, pictures Pillow. If either is missing, say what it is and why and **wait for a yes** before installing. Run Python with `py -E` (Windows) or `python3 -E`, never `-I`.
-6. **Other sources.** A rulings export from the app: fit-check each ruling, update the homebrew pack its header names, bump its version, list the ruling ids applied in the hand-over. A GM's plain request ("a two-headed goat as a pet"): ask only what matters (the kind of entry, its numbers and rules in the GM's words, the setting it extends, an option gating it, who sees it), write a small homebrew pack named after the request's subject, and check it like any pack.
-7. **Read the answers file** beside the pack before anything else: nothing already answered is asked again.
+4. **The kind**, from three questions: rules or places; stand alone or lean on another pack; add, change or decorate. Answer them from the book's contents pages and the owner's audit if there is one, then pick the kind as [07](../../../docs/07-content-packs.md) sets them. A book that could be more than one (a rules section and a places section can be a setting with an adventure part, or a setting and an adventure) is a shape doubt: suggest one and ask the owner at once (§5). The survey (§3) checks the answer section by section; a change it finds is a shape doubt too.
+5. **Format version and `meta`** as 07 sets them: [Pack basics](../../../docs/07-content-packs.md#1-pack-basics-ruling-1-ruling-13) (`meta.id`, `meta.code`, `meta.requires`, `meta.pageOffset`, `meta.changelog`) and [Versions](../../../docs/07-content-packs.md#versions). `meta.id` is the neutral alias, never the slug: propose one and the owner approves it, as any id (§5). Ask the owner for an adventure's code and the setting packs it goes with; propose a code from the title. `meta.pageOffset` comes from the Reader (step 9).
+6. **A rebuild or an update** (7c-7 B). A pack rebuilt after 7c takes a **new** `meta.id` and sits beside the old pack in the same account; the old pack's name is untouched. An update keeps its pack id (lb-7). Inside a rebuilt pack entry ids are kept, a rename going through `replaces` (lb-10's neutral hidden-item ids apply). Packs that need each other move together: a rebuilt supplement's `requires` names the rebuilt setting's new id, and the pins pack between two settings is rebuilt against that new id in the same loop (7c-14; pins: [References between packs](../../../docs/07-content-packs.md#13-references-between-packs-ruling-13)).
+7. **Tools.** The Python tools are in [`scripts/`](scripts/) (each prints its usage with `-h`); rendering and cropping use PyMuPDF, pictures Pillow. If either is missing, say what it is and why and **wait for a yes** before installing. Run Python with `py -E` (Windows) or `python3 -E`, never `-I`.
+8. **Other sources.** A rulings export from the app: fit-check each ruling, update the homebrew pack its header names, bump its version, list the ruling ids applied in the hand-over. A GM's plain request ("a two-headed goat as a pet"): ask only what matters (the kind of entry, its numbers and rules in the GM's words, the setting it extends, an option gating it, who sees it), write a small homebrew pack named after the request's subject, and check it like any pack.
+9. **Start the Reader**, for any book, once the kind and `meta.id` are set: a subagent told to follow [`roles/reader.md`](roles/reader.md), with what its "From the Pack Creator" line names. Read the audit (§2) while it runs; the survey (§3) waits for its hand-back, which gives `meta.pageOffset`, the outline's page ranges and the ID plan.
 
 ## 2. The audit
 
@@ -48,9 +53,26 @@ The owner's audit of the book is optional and preferred (7c-5 A, 7c-6 A); its te
 
 ## 3. The survey and the fit check
 
-The survey (before any conversion): what the source is, by three questions (rules or places; stand alone or lean on another pack; add, change or decorate); who sees what, entry by entry; a chapter map with page ranges and a count per kind; the rules that touch the app's systems; anything unusual. Give a section a tag or a stat-block kind only after reading the section, never from its heading alone.
+The survey (before any conversion, after the Reader's hand-back): the three questions' answers, checked section by section (§1, step 4); who sees what, entry by entry, from the Reader's ID plan; a chapter map with the Reader's page ranges and a count per kind; the rules that touch the app's systems; anything unusual. Give a section a tag or a stat-block kind only after reading the section, never from its heading alone.
 
-The fit check: each rule and data shape against 07 and the app. Before shaping a field, read its 07 section's **"What the app does with it"** line. It fits (build it); it needs a format extension or an app change (a format doubt: §5, and a row in [11](../../../docs/11-modelling-gaps.md) as its header says); or it is out of scope (leave it out with the reason). Never invent a shape when one in 07 fits. The result goes in the pack's private gap report. `meta.proposedExtensions` is no longer used (7c-3).
+The fit check: each rule and data shape against 07 and the app. Before shaping a field, read its 07 section's **"What the app does with it"** line. It fits (build it); it needs a format extension or an app change (a format doubt: §5); or it is out of scope (leave it out with the reason). Never invent a shape when one in 07 fits. `meta.proposedExtensions` is no longer used (7c-3).
+
+Both go in the gap report (`<source-slug>-gaps.md`, §1), whether or not there is an audit. With no audit, also copy the survey's per-section lines into the audit's template for the owner to correct (§2). The gap report's form, in neutral words where a line could reach the repository:
+
+```
+## Survey
+- Kind: <the kind>; <rules | places | both>; <stands alone | leans on <pack id>>; <adds | changes | decorates>
+- Chapter map: <pp. first–last> | <what is there> | <count per kind>
+- Who sees what: <entry or group> | <players | GM | a part of each>
+- Rules that touch the app: <the rule> | <the system it touches>
+- Unusual: <what>
+## Fit check
+- <the shape> | fits | <its 07 section>
+- <the shape> | gap | <the doubt as sent (§5)>
+- <the shape> | left out | <the reason>
+## Rows for 11
+- <one row per gap, in 11's columns and neutral words (§5)>
+```
 
 ## 4. Compare with the earlier build (7c-13)
 
@@ -61,16 +83,18 @@ For a pack that replaces an older pack of the same book. After intake, before th
 | The doubt | What the skill does | Who answers |
 |---|---|---|
 | It changes a shape, an id, or many entries | Stops that part at once and asks; the rest of the book goes on | The book's owner (Francis); a shape the format can't hold goes to Design |
-| A rule the format can't express | One message per gap to Design, with options and a lean; nothing is built for it until ruled; a register row in 11 | Design, then Francis |
-| One entry's reading | Builds it with the skill's suggestion, marks it, asks in one batch at the section's end | The book's owner |
+| A rule the format can't express | One message per gap to Design, with options and a lean; nothing is built for it until ruled; a register row for 11 in your neutral list | Design, then Francis |
+| One entry's reading | Builds it with the skill's suggestion, lists it in the role's hand-back with its page, asks in one batch at the section's end | The book's owner |
 
-- Every question carries your suggestion and the page. Each answer goes into the pack's answers file at once.
-- A gap message to Design has six parts: what the book does (in neutral words), an invented example, what the pack and the app do today, the options with a lean, the timing, and what the lean would **not** cover, counted. How its register row is written: 11's header.
+- Every question carries your suggestion and the page. Send it, and each gap message, through whoever started your session (the driver, when there is one); the owner answers in the session itself when it is theirs. Each question and its answer go into the answers file, in its line form with the doubt's kind ([`answers.md`](answers.md)), as soon as asked and as soon as answered: §9 counts from it.
+- A gap message to Design has six parts: what the book does (in neutral words), an invented example, what the pack and the app do today, the options with a lean, the timing (by when a ruling is needed: what in play first meets the rule), and what the lean would **not** cover, counted.
+- **A register row for 11** (l8-6 B, loop 8's sitting A): you commit nothing to the repository. Keep each row, written as [11](../../../docs/11-modelling-gaps.md)'s header says, in the gap report's neutral list (§3, `## Rows for 11`); the list goes to the driver with the hand-over (§9), and one docs ticket after the hand-over writes every row. The format doubt itself still goes to Design at once (7c-4 A).
 - **How to read a book.** The book's words in every field but the pack's own ([Whose words each field holds](../../../docs/07-content-packs.md#whose-words-each-field-holds)). Where the book gives nothing, the pack gives nothing. Two volumes disagree: errata first, then the subject's home volume; a summary page loses to the full entry; a line in the entry's `notes`. Errata and misprints: 07's "Around the table". A pack that draws on another book keeps to that book's spirit: its own terms, and its silences left silent.
 
 ## 6. The build
 
 - **Stages:** a setting is built in stages, one system group per stage, a version per stage, each ending with the checks (§7); an adventure is built whole, split by page range along chapter breaks.
+- **Crops, always** (Francis, 3 Dec): every read-aloud box gets its crop, with the pack's other pictures, as [07's adventure content rules](../../../docs/07-content-packs.md#adventure-packs-content-rules) list them. The Reader plans them, Images renders them, Places lists them on their places.
 - **The ID plan is yours:** only you change it. A role proposes an unplanned id in its piece; you accept, rename or merge it and tell the others. Merge the pieces into the pack; the same id from two pieces is a conflict: keep the plan owner's and note the other.
 - **Build by script.** Every extraction and every fix is a script; re-running the chain rebuilds the pack. A fix script is named by its topic and date, and a second run gives the same bytes. A data-only fix edits the pack file as bytes and proves that only the intended keys differ (`pack:diff`). A build script that no longer makes the shipped pack says so at its top. A hand edit that can't be avoided goes in `meta.changelog`, so the next rebuild folds it into a script. Paths are constants at a script's top. Never force-delete a folder tree: make a new folder.
 - **After a ruling**, re-shape in one scripted pass that the merge calls last, so later stages come out right.
@@ -85,7 +109,7 @@ What each check does is [`docs/testing.md`](../../../docs/testing.md#running-the
 
 1. `npm run pack:check -- <pack>`: nothing left out; explain anything the editor still asks about. A note you and the owner have ruled goes in `checker-accepts.json` (07, "What `pack:check` adds for a setting").
 2. The stack check: `npm run pack:check -- --stack <setting> <pack> …`, lowest first.
-3. Inside each stage, before the scorecard: every table and per-level value compared with the book **by script, over the whole population**; the text check ([`text_fidelity.py`](scripts/text_fidelity.py)), each miss fixed or kept with a reason; kits and stacks, then a level 1 character of every class levelled up once; the import on the Pack bench ([`docs/testing.md`](../../../docs/testing.md#the-pack-bench-npm-run-benchsetup-npm-run-benchrun)), its preview's counts matching the checker's. The copy check ([`copy_check.py`](scripts/copy_check.py)) is information only.
+3. Inside each stage, before the scorecard: every table and per-level value compared with the book **by script, over the whole population**; the text check ([`text_fidelity.py`](scripts/text_fidelity.py)) on the merged pack, each miss sent to the role that owns the entry, fixed or kept with a reason; kits and stacks; on the Pack bench, each class's level 1 character (the bench makes one per class) levelled up once by hand, skipped and said in the hand-over for a pack with no classes; the import on the Pack bench ([`docs/testing.md`](../../../docs/testing.md#the-pack-bench-npm-run-benchsetup-npm-run-benchrun)), its preview's counts matching the checker's. The copy check ([`copy_check.py`](scripts/copy_check.py)) is information only.
 4. **The scorecard** ([`book_units.py`](scripts/book_units.py) → [`map_units.py`](scripts/map_units.py) → [`score.py`](scripts/score.py), with [`triage_list.py`](scripts/triage_list.py)): a gate, 100% carried and 0 unexplained misses.
 5. The review (§8).
 
@@ -95,10 +119,10 @@ Before you trust an empty result, see "Empty results" below. Before a pack is sh
 
 | A pack is | Its checks, in order | It ends when |
 |---|---|---|
-| New, or on a new format version | `pack:check`; the stack check; the scorecard (a gate: 100% carried, 0 unexplained misses); then independent reviewer rounds | A reviewer round comes back clean; no round limit |
+| New, or on a new format version | §7, 1 to 4: `pack:check`; the stack check; the checks inside each stage; the scorecard (a gate: 100% carried, 0 unexplained misses); then independent reviewer rounds | A reviewer round comes back clean; no round limit |
 | An update | `pack:diff`; `pack:check --stack`; the scorecard on the changed chapters; reviewer rounds on the changed entries only | The same |
 
-Start each round as a new, fresh `pack-reviewer` session; what it reads, and when, is [`roles/reviewer.md`](roles/reviewer.md). It writes no file and hands its coverage report back as its message: save it, private, beside the pack (the runbook). Sort its findings by the role that owns the entry and send each role its list; a page-map or ID-plan problem is yours. Fix the root cause too (usually a tool), re-merge, re-check, and start a new round.
+Start each round as a new, fresh `pack-reviewer` session; what it reads, and when, is [`roles/reviewer.md`](roles/reviewer.md). Give it the roles' hand-backs and your merge notes, for after its own findings. It writes no file and hands its coverage report back as its message: save it as `<source-slug>-coverage-<version>-r<n>.md` beside the pack (§1; the runbook). Sort its findings by the role that owns the entry and send each role its list; a page-map or ID-plan problem is yours. Fix the root cause too (usually a tool), re-merge, re-check, and start a new round.
 
 ## 9. The hand-over
 
@@ -106,9 +130,9 @@ Tell the owner, in a few short lines:
 - where the pack, its pictures and the coverage report are (the runbook);
 - the counts per kind and the checker's result;
 - the open items, each with its page and what to decide (or "nothing open");
-- **the counts** (7c-12 h, 7c-13): doubts asked; entries built on a suggestion; those the owner overturned; and, for a pack that replaces an older one, the differences the compare raised (or that the old pack had no change list);
+- **the counts** (7c-12 h, 7c-13), from the answers file's lines for this job ([`answers.md`](answers.md)): doubts asked; entries built on a suggestion; those the owner overturned; and, for a pack that replaces an older one, the differences the compare raised (or that the old pack had no change list);
 - where the audit and your survey differed;
-- the version's lines added to `meta.changelog`; the register rows added, by G-id; the ruling ids applied, for a rulings export;
+- the version's lines added to `meta.changelog`; the gap report's rows for 11, to the driver for the docs ticket (§5); the ruling ids applied, for a rulings export;
 - for a bundle: [07 §9](../../../docs/07-content-packs.md#9-images-ruling-9), the folder a bundle is zipped from.
 
 The private pack index and the back-up: the runbook.

@@ -1,6 +1,6 @@
 # The audit of a book
 
-The owner's notes on a book, section by section, for the Pack Creator to build from (7c-5 A, 7c-6 A). Optional, preferred. Copy this file beside the pack (where: the private pack runbook) and fill one block per section. With no audit, the Pack Creator writes its survey in this same template and the owner corrects it before the build. How the skill reads it: [`SKILL.md`](SKILL.md), §2.
+The owner's notes on a book, section by section, for the Pack Creator to build from (7c-5 A, 7c-6 A). Optional, preferred. Copy this file beside the pack as `<source-slug>-audit.md` ([`SKILL.md`](SKILL.md) §1; how it gets there: the private pack runbook) and fill one block per section. With no audit, the Pack Creator writes its survey in this same template and the owner corrects it before the build. How the skill reads it: [`SKILL.md`](SKILL.md), §2.
 
 ## The template
 
