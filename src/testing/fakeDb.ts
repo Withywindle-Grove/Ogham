@@ -534,13 +534,19 @@ export function createFakeDb(): FakeWorld {
       packId = newId('pack');
       tables.packs.push({ id: packId, owner_user_id: user, campaign_id: null, created_at: now, ...details });
     }
+    // Like the database (spec review, finding 3): on a save over a stored pack, an entry of the file that meta.restore_kept
+    // names is written as it is and marked removed (an Update's Undo writing back a kept entry); a new import ignores it.
+    const restored = new Set(
+      (args.replace_pack_id && Array.isArray(meta.restore_kept) ? (meta.restore_kept as Row[]) : []).map((k) => `${String(k.kind)}/${String(k.pack_entry_id)}`),
+    );
     for (const e of entries) {
+      const removed = restored.has(`${String(e.kind)}/${String(e.pack_entry_id)}`);
       const found = tables.library_entries.find((x) => x.pack_id === packId && x.kind === e.kind && x.pack_entry_id === e.pack_entry_id);
       if (found) {
-        Object.assign(found, { name: e.name, data: e.data, removed: false });
+        Object.assign(found, { name: e.name, data: e.data, removed });
         splitHidden(found, true);
       } else {
-        const made: Row = { id: newId('entry'), pack_id: packId, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: false };
+        const made: Row = { id: newId('entry'), pack_id: packId, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed };
         splitHidden(made, false);
         tables.library_entries.push(made);
       }
@@ -4773,7 +4779,8 @@ export function createFakeDb(): FakeWorld {
                 (e.kind === 'table' && (e.data as Row | undefined)?.gmOnly === false && !rumoursTable((e.data ?? {}) as Record<string, unknown>))),
           )
           // The row's own data, not a copy, as a read of the table gives it here (tests change an entry in place).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data }))
+          // With whether it is kept, marked removed (#316; spec review, finding 9).
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)

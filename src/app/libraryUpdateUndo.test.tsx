@@ -79,4 +79,54 @@ describe("an Update's Undo (#317)", () => {
     // The list reads again: the row shows version 1.
     expect(await screen.findByText(/version 1,/)).toBeTruthy();
   });
+
+  // Purpose (spec review, finding 3): an entry an earlier Update kept, marked removed, that the next Update brings back
+  // renamed with new data and a new hidden part, goes back on that Update's Undo to its earlier name, data and hidden
+  // part, marked removed again.
+  it("Undo puts back a kept entry the Update brought back: its earlier name, data and hidden part, marked removed", async () => {
+    const NEW_SECRET = 'Polished, it rings for the drowned.';
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await screen.findByRole('heading', { name: 'Your campaigns' });
+    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
+    await user.click(screen.getByRole('button', { name: 'Rules library' }));
+    await screen.findByRole('heading', { name: 'Rules library' });
+
+    await user.upload(
+      screen.getByLabelText('Import a file'),
+      almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1, notes: SECRET, gmOnly: ['notes'] }]),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await screen.findByText('Sedge Almanac was added to your library.');
+    // The pack is attached to the GM's campaign, where Wren holds a Bog bell.
+    const packId = String(world.tables.packs[0]?.id);
+    const campaignId = String(world.tables.campaigns[0]?.id);
+    world.tables.campaign_packs.push({ id: 'link-sedge', campaign_id: campaignId, pack_id: packId, pack_name: 'Sedge Almanac', option_choices: {}, overrides: {}, priority: 1 });
+    const wren = world.addCharacter(campaignId, 'Wren', { approval: 'approved' });
+    world.tables.inventory_lines.push({ id: 'line-bell', campaign_id: campaignId, actor_id: wren, name: 'Bog bell', qty: 1, source_pack_id: packId, source_entry_id: 'bog-bell' });
+    const bell = () => world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-bell');
+    const bellSecret = () => world.tables.library_entry_secrets?.find((s) => s.id === bell()?.id)?.data;
+    const update = async (version: string, items: Record<string, unknown>[]) => {
+      await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac(version, items));
+      await screen.findByRole('heading', { name: 'Update Sedge Almanac' });
+      await user.click(screen.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }));
+      await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe(version));
+    };
+
+    // Update 1 leaves the Bog bell out: Wren holds one, so it is kept, marked removed.
+    await update('2', [{ id: 'rope', name: 'Rope', slots: 1 }]);
+    expect(bell()).toMatchObject({ name: 'Bog bell', removed: true });
+    const kept = { name: bell()?.name, data: JSON.parse(JSON.stringify(bell()?.data)) as unknown, secret: JSON.parse(JSON.stringify(bellSecret())) as unknown };
+
+    // Update 2 brings it back, renamed, with new data and a new hidden part.
+    await update('3', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell, polished', slots: 2, notes: NEW_SECRET, gmOnly: ['notes'] }]);
+    expect(bell()).toMatchObject({ name: 'Bog bell, polished', removed: false });
+
+    const undo = screen.getAllByRole('button', { name: 'Undo' });
+    await user.click(undo[undo.length - 1]!);
+    await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
+    expect(bell()).toMatchObject({ name: kept.name, data: kept.data, removed: true });
+    expect(bellSecret()).toEqual(kept.secret);
+    expect(JSON.stringify(bellSecret())).toContain(SECRET);
+  });
 });
