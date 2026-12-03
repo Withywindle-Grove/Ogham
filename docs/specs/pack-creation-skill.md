@@ -1,7 +1,7 @@
 ---
 status: sitting B done 2026-12-03 (test seam A); tickets #487 (#488 to #495, #179)
 loop: 7c, one spec
-rulings: docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md (7c-1 to 7c-12, 7c-1b)
+rulings: docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md (7c-1 to 7c-12, 7c-1b); docs/design/rulings/loop8-intent-flags-2026-12-03.md (7c-13, 7c-14)
 intents: docs/intents/2026-12-01-pack-creation-skill.md (accepted, ruled 2026-12-03)
 review: docs/health/project-review-2026-12-02-pack-rules.md (the 108 rules, their marks and proposed homes: the consolidation's input; its rule numbers are cited as R-n below)
 mockups: none: no screen; a skill, docs and the pack tools' own scripts
@@ -44,7 +44,7 @@ Loop 7c. Today a pack is made from a book by following eight skill files, a revi
 | A rule the format can't express | One message per gap to Design, with options and a lean; nothing is built for it until ruled; a register row in 11 | Design, then Francis |
 | One entry's reading | Builds it with the skill's suggestion, marks it, asks in one batch at the section's end | The book's owner |
 
-Every question carries the skill's suggestion and the page. The answers go into **the pack's answers file** (private, beside the pack), read before any question is asked; it has a section for conversion answers, unused until the conversion loop (7c-1b). `meta.proposedExtensions` is no longer used: a format doubt is asked first (gap 6 closes).
+Every question carries the skill's suggestion and the page. The answers go into **the pack's answers file** (private, beside the pack), read before any question is asked; it has a conversion section, which holds a setting's conversion targets from that setting's build (7c-14) and conversion answers from the conversion loop on (7c-1b). `meta.proposedExtensions` is no longer used: a format doubt is asked first (gap 6 closes).
 
 **The document audit** (7c-5 A, 7c-6 A): optional, preferred. Notes per section of the book, in a short template: the part's kind, its tags and stat-block kinds from 07's closed lists, then free lines of guidance. Read in full before the build and again beside each section. Where it and the skill's survey disagree, the audit wins and the hand-over lists the difference. With no audit, the skill writes its survey in the audit's template and the owner corrects it before the build. The skill carries a short guide on auditing well (the template, the closed lists, what helps a builder most, an invented example).
 
@@ -59,13 +59,15 @@ Every question carries the skill's suggestion and the page. The answers go into 
 
 One reviewer under one name, `pack-reviewer`: it reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings. It fixes nothing; fixes go to the role that owns the entry.
 
-**Rebuilt packs sit beside the old ones** (7c-7 B): a pack rebuilt after 7c takes a new pack id and is imported into the same account beside the old one; the old ones' names are untouched. Packs that need each other move together: a rebuilt supplement's `requires` names the rebuilt setting's new id. Inside a pack, entry ids are kept, renamed through `replaces`; lb-10's neutral hidden-item ids apply. An update of a pack keeps its pack id (lb-7).
+**Rebuilt packs sit beside the old ones** (7c-7 B): a pack rebuilt after 7c takes a new pack id and is imported into the same account beside the old one; the old ones' names are untouched. Packs that need each other move together: a rebuilt supplement's `requires` names the rebuilt setting's new id. Inside a pack, entry ids are kept, renamed through `replaces`; lb-10's neutral hidden-item ids apply. An update of a pack keeps its pack id (lb-7). The pins pack between two settings is rebuilt against a rebuilt setting's new id in the same loop as that setting (7c-14).
+
+**Compare with the earlier build** (7c-13, `docs/design/rulings/loop8-intent-flags-2026-12-03.md`): a step for a pack that replaces an older pack of the same book. The skill compares the two entry by entry (by id; a neutral rename matches through `replaces`) and reads the old pack's change list. Each difference is a doubt with the skill's suggestion, asked as the table above says.
 
 **One home per rule** (the review's homes, as ruled): the table in Implementation Decisions. A private runbook holds every step that names a folder, a drive or a source (7c-12 d).
 
-**Counted** (7c-12 h): each hand-over says how many doubts were asked, how many entries were built on a suggestion, and how many of those the owner overturned.
+**Counted** (7c-12 h): each hand-over says how many doubts were asked, how many entries were built on a suggestion, and how many of those the owner overturned; and, for a pack that replaces an older one, how many differences the compare step raised (7c-13).
 
-**Room for conversion** (7c-1b B): converting a pack written for one setting's rules into another rules set (first, a players' handbook) is its own small loop after loop 10. 7c reserves the name `roles/conversion.md` in the skill's team table, marked "after loop 10, not written", and the answers file's conversion section. Nothing else.
+**Room for conversion** (7c-1b B): converting a pack written for one setting's rules into another rules set (first, a players' handbook) is its own small loop after loop 10. 7c reserves the name `roles/conversion.md` in the skill's team table, marked "after loop 10, not written", and the answers file's conversion section. **Targets captured only** (7c-14): while it reads a setting, the skill writes into that section how the setting expresses each rules area (ability scores, saves, armour, XP, money, encumbrance, monster stat lines). Nothing is converted; the conversion loop starts from those targets.
 
 ## User Stories
 
@@ -118,14 +120,14 @@ One reviewer under one name, `pack-reviewer`: it reads the pack, the book, 07, t
 
 | File | Holds |
 |---|---|
-| `.claude/skills/pack-creation/SKILL.md` | The procedure: intake (rights, source name and slug, kind, `meta.id`), the audit, the survey and fit check, asking (the table above), the build (stages, build by script, a fix is a script), the checks in order, the review and when it ends, the hand-over (open items, the counts, the changelog, register ids). Who the team is and when each role runs. Francis's own packs (drafts, tables approved by batch). Roughly 150 lines |
+| `.claude/skills/pack-creation/SKILL.md` | The procedure: intake (rights, source name and slug, kind, `meta.id`), the audit, the survey and fit check, compare with the earlier build (7c-13), asking (the table above), the build (stages, build by script, a fix is a script; a setting's conversion targets written as it is read, 7c-14), the checks in order, the review and when it ends, the hand-over (open items, the counts, the changelog, register ids). Who the team is and when each role runs. Francis's own packs (drafts, tables approved by batch). Roughly 150 lines |
 | `.claude/skills/pack-creation/roles/reader.md` | The outline, the ID plan, the page map, the read-aloud boxes |
 | `.claude/skills/pack-creation/roles/mechanics.md` | Setting kinds, tables, stat blocks, items, treasure, shops, hooks: steps only, the fields by link to 07 |
 | `.claude/skills/pack-creation/roles/places.md` | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks (gap 8 gets its owner here) |
 | `.claude/skills/pack-creation/roles/images.md` | Images, crops if the Pack Creator keeps them (⚑ 6, routed), the manifest, the bundle |
 | `.claude/skills/pack-creation/roles/reviewer.md` | The review: the full read, values by script, book × pack × app, the options audit, the scorecard gate, the coverage report, what it reads and when |
 | `.claude/skills/pack-creation/audit.md` | The audit template and the short guide on auditing well, with an invented example |
-| `.claude/skills/pack-creation/answers.md` | The per-pack answers file's template (one line per answer: the question, the answer, who, the date; a conversion section) |
+| `.claude/skills/pack-creation/answers.md` | The per-pack answers file's template (one line per answer: the question, the answer, who, the date; a conversion section with one line per rules area for a setting's targets, 7c-14) |
 | `.claude/skills/pack-creation/scripts/` | The Python tools, moved from `skills/content-pack-converter/scripts/` with their tests |
 | A test runner for the Python tools (a small Node script, the name the builder's) | Runs the tools' tests with the standard library only; finds `py -E` on Windows and `python3 -E` elsewhere |
 
@@ -178,7 +180,7 @@ A rule the checker enforces is named in the skill by a link to `docs/testing.md`
 - #179 the checker against 07 on a hidden single field.
 - #491 07's table of whose words each field holds (docs; after #488).
 - #492 07 takes the playbook's and the method's field rules; 11's gap-row rule (docs; after #491).
-- #493 the skill's procedure, audit template and answers template (docs; after #492).
+- #493 the skill's procedure, audit template and answers template (docs; after #492). It includes the two steps ruled after filing: "compare with the earlier build" (7c-13) and a setting's conversion targets captured into the answers file, the pins pack moving with its setting (7c-14); `docs/design/rulings/loop8-intent-flags-2026-12-03.md`.
 - #494 the skill's five role files and the one reviewer (docs; after #493).
 - #495 the old pack files go, every pointer moves to the skill (docs; after #494 and #489).
 
@@ -204,7 +206,7 @@ A good test here checks what a Pack Creator or a check run would see: a command'
 
 - Any pack, rebuild or import (they stay private; loop 8 onward).
 - App code, a screen, a format change (7c-2 A); a format gap found here becomes a ⚑ for its own loop.
-- A conversion mode (7c-1b B: its own small loop after loop 10).
+- A conversion mode (7c-1b B: its own small loop after loop 10). A setting's conversion targets are captured only (7c-14); nothing is converted.
 - #432 (one item-keys list and its database test) and #409's ⚑ 1 ("Later") (7c-9 A).
 - Any checker message's wording (arch2-9).
 - The Library screen's line "made with the converter skill" (app text; it stays true as words).
