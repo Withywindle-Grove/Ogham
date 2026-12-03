@@ -7,11 +7,14 @@ import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
+import type { Choices } from '../modules/library/options.ts';
 import { PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
+import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
+import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 
 type Row = Record<string, unknown>;
@@ -1392,17 +1395,17 @@ export function createFakeDb(): FakeWorld {
   // A pack's locations as the rename reader reads entries, each with its row.
   const locationsOf = (pack: unknown) =>
     tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location').map((row) => ({ row, kind: 'location', packEntryId: String(row.pack_entry_id), data: (row.data ?? {}) as Row }));
-  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c), every one, as the SQL's switch and
-  // made-place matches take them (…_supplement_315c_renamed_places.sql), read by the shared `idsOfEntry`.
+  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c), every one, as the SQL's made-place
+  // match takes them (…_supplement_315c_renamed_places.sql), read by the shared `idsOfEntry`.
   const oldIdsOf = (entry: Row): string[] => idsOfEntry({ packEntryId: String(entry.pack_entry_id), data: entry.data }).slice(1);
   // A pack's location by a stored id, like private.location_now (…_supplement_315c_renamed_places.sql): the entry with
   // that id, else the one entry whose `replaces` lists it (two claiming it: neither), by `resolveReplaced`.
   const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined =>
     typeof entryId === 'string' ? resolveReplaced(locationsOf(pack), 'location', entryId)?.row : undefined;
-  // A GM's switch on a place, read through a rename like the players' reads: one naming the entry's id or an id its
-  // `replaces` lists, the newest first.
+  // A GM's switch on a place, read through a rename like the players' reads (…_switch_match_469.sql): one naming the
+  // entry's id or an old id it alone of the pack's places claims, the newest first.
   const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined => {
-    const old = oldIdsOf(entry);
+    const old = oldIdsByEntry(locationsOf(pack)).get(`location/${String(entry.pack_entry_id)}`) ?? [];
     return tables.place_rule_switches
       .map((s, at) => ({ s, at }))
       .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || old.includes(String(s.entry_id))) && s.rule_id === ruleId && s.which === which && !s.undone)
@@ -6345,16 +6348,21 @@ const LOGGED = [
 
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority), its pack's chosen options applied; null when none says.
+ * rules set that says it (the homebrew, then the highest priority), its pack's chosen options applied, each read through
+ * its option's rename (private.campaign_rules_sets, 20261203190000 and 20261203210000); null when none says.
  */
 function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | null {
   const saying = tables.campaign_packs
     .filter((cp) => cp.campaign_id === campaignId)
     .flatMap((cp) => {
       const pack = tables.packs.find((p) => p.id === cp.pack_id);
-      const choices = (cp.option_choices ?? {}) as Row;
-      return tables.library_entries
-        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet')
+      const entries = tables.library_entries.filter((e) => e.pack_id === cp.pack_id);
+      const choices = choicesReadThrough(
+        (cp.option_choices ?? {}) as Choices,
+        entries.map((e) => ({ kind: String(e.kind), packEntryId: String(e.pack_entry_id), data: (e.data ?? {}) as Row })),
+      );
+      return entries
+        .filter((e) => e.kind === 'rulesSet')
         .map((e) => {
           const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) };
           let death = data.death && typeof data.death === 'object' ? (data.death as Row) : {};

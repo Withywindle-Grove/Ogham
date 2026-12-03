@@ -21,7 +21,7 @@ import {
 import { EDITABLE } from '../modules/library/editor.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import { importPack, loadLibrary, loadPackEntries, updatePack, type LibraryPack } from '../modules/library/library.ts';
+import { importPack, loadBeforeUpdate, loadLibrary, loadPackEntries, updatePack, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions } from '../modules/library/options.ts';
 import type { EntryKind, PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -39,7 +39,7 @@ import { ChooseOptions, SettingRulesAdd, type Choosing } from './SettingRulesAdd
 import { SettingRulesPack, type LayoutOffer, type Layouts, type PackNeeds } from './SettingRulesPack.tsx';
 import './SettingRules.css';
 import { useLogVersion } from './campaignLog.tsx';
-import { ErrorToast, NoticeToast } from '../ui/ToastHost.tsx';
+import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { possessive } from '../core/nameWords.ts';
 
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
@@ -82,6 +82,7 @@ export function SettingRules({
   const blocked = useBlockedSheet();
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const toast = useToast();
   const [preview, setPreview] = useState<Preview | null>(null);
   // Counts the GM's finished changes: a pack's open optional rules or remove confirm, and the library list, close.
   const [settled, setSettled] = useState(0);
@@ -130,7 +131,7 @@ export function SettingRules({
     };
   }, [db, user.id, campaign.id, version, logVersion]);
 
-  const done = (message: string) => {
+  const done = (message: string | null) => {
     setNotice(message);
     setProblem(null);
     setPreview(null);
@@ -244,14 +245,32 @@ export function SettingRules({
       if (!made.ok) return setProblem(made.message);
       return add(made.value, preview.pack.meta.name, true, preview.pack.entries);
     }
-    const updated = await runCommand(registry, db, user, updatePack, {
-      packId: preview.target.id,
-      ownerUserId: preview.target.ownerUserId,
-      pack: preview.pack,
-    });
+    // The version an Update replaces, read first: its Undo saves it back, as the Rules library's does (#317, #468).
+    // Not read, nothing is updated.
+    const target = preview.target;
+    const before = await loadBeforeUpdate(db, target.id);
+    if (before === null || before === 'missing') {
+      setBusy(false);
+      return setProblem("Couldn't update the setting rules. Nothing was changed; try again.");
+    }
+    const updated = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: preview.pack });
     setBusy(false);
     if (!updated.ok) return setProblem(updated.message);
-    done(`${preview.pack.meta.name} was updated.`);
+    done(null);
+    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void undoUpdate(target, before) });
+  }
+
+  /**
+   * An Update's Undo from here (#468; ruling 7 of supplement-import's sitting C): the Rules library's (#317), the same
+   * Update with the version read just before it and its entries kept, marked removed. The page reads again.
+   */
+  async function undoUpdate(target: LibraryPack, before: { pack: ReadPack; kept: PackEntry[] }) {
+    setBusy(true);
+    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept });
+    setBusy(false);
+    if (!undone.ok) return setProblem(undone.message);
+    setSettled((n) => n + 1);
+    setVersion((v) => v + 1);
   }
 
   if (choosing) {

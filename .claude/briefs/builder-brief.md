@@ -31,7 +31,7 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 - The smallest change that fully delivers the row (`docs/12-coding-standards.md`); say in `pr-text.md` what you skipped and any risk. With a ticket, use `tdd`.
 - Stay inside the row's files. Another builder works on another row at the same time: if you need a file outside your row, stop and say which.
 - **A shared guard or checker that fails your change is a stop:** report it. Change a guard only when the ticket says so (retro player feedback).
-- **No decisions are yours:** collect ⚑. A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`): write it and stop.
+- **No decisions are yours:** collect ⚑. Before raising one, search the spec, `docs/09-new/` and `docs/09-decisions-log.md` for its subject; when a line answers it, follow that line and cite it in `pr-text.md` instead (retro of loop 7, specs B and C: #377 ⚑1 was ruled by its spec's story 23). A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`): write it and stop.
 - **Decisions live in `docs/09-decisions-log.md` and `docs/09-new/`:** search both. A `09` line your row must add goes in `docs/09-new/<branch-name>.md`, never at the end of 09 (`npm run docs:check` fails on it).
 - **A migration:** stop and report before writing one; the driver says how it goes (`.claude/agents/builder.md`, Database).
 - Self-review (`CLAUDE.md`, Components): every state, 375 px, long names, 0 and 999, light and dark.

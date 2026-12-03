@@ -69,7 +69,7 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 
 `meta.id` (every pack kind, from M8b): a stable slug that never changes with the pack's name. References to a pack use it; a pack without one falls back to the slug of its `shortName`.
 
-`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. `pack:check` reads it, and so does Update all from several files (#319, spec supplement-import; its screen waits for page 58): there a file answers to its `meta.id` and its old ids, both to pair it with its library pack and to meet another file's `requires`. The single Update, the library's `requires` check and overlay links don't read it yet (`11` G-249).
+`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. `pack:check` reads it, and so does Update all from several files (#319, spec supplement-import; its screen waits for page 58): there a file answers to its `meta.id` and its old ids, both to pair it with its library pack and to meet another file's `requires`; a file with no `meta.id` is skipped, its old ids unread. The single Update, the library's `requires` check and overlay links don't read it yet (`11` G-249).
 
 | Where | A replaced id… |
 |---|---|

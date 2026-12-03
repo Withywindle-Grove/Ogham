@@ -43,7 +43,7 @@ The rulings still in force, in one place (superseded ones left out; the full his
 - [packs] The in-app editor covers every kind and saves into the campaign's homebrew; editing another pack's entry makes a homebrew version that wins; imported homebrew is edited only from the Rules library — 2026-10-21, 2026-10-22, 2026-10-25
 - [packs] Formulas: our own small evaluator; never rolls; fractions round down and say so; unreadable formulas stay text — 2026-10-22
 - [packs] Rule hooks (fill, warn, factor, remind) are data, never code, in the settled spec in 07 (fields, events, test language, fixed functions); the runner comes in M4b; warnings never block, GM fiat wins — 2026-10-21, 2026-10-22
-- [packs] Pack notes are up to three short sentences in your own words (setting and homebrew packs; adventure packs aim to be complete, 2026-10-24); new kinds are JSON only, Markdown stays version 1 — 2026-10-18
+- [packs] A pack carries the book's exact words in every pack kind, except the fields that are the app's or the pack's own (07, "whose words each field holds"); new kinds are JSON only, Markdown stays version 1 — 2026-10-18; words 2026-11-03 `[ip]` and 2026-12-03 (7c-8)
 
 **Play (later milestones)**
 - [core] The app never rolls in R1; dice stay physical and results are typed in — 2026-10-18
