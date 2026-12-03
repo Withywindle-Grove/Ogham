@@ -1,6 +1,6 @@
 // The options audit (docs/plans/options-audit-2026-11-03.md) against the private packs: every row becomes a test of the
 // shared option reader (optionGate.ts, of-3, of-9, of-10), with each pack stacked on its bases as a campaign stacks
-// them. Local only: the packs are never committed (hard rule 2), so where packs/ is missing (GitHub) this is skipped,
+// them. Local only: the packs are never committed (hard rule 2), so where the newest-pack folder is missing (GitHub) this is skipped,
 // as creationOptions.realPacks.test.ts is. This file holds no game content: the option ids come from the audit.
 //   For each row's option and each of its choices: every entry gated by that option exists only under the choice it
 //   names; every entry's (and rules set's) byOption for that choice gives its fields, a null one removed; every sheet
@@ -19,11 +19,8 @@ import { readPackJson, type PackKind } from '../modules/library/packFile.ts';
 import { offeredSources, presetChanges, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { isEncumbranceMode } from '../core/campaignSettings.ts';
 import { loadMethodOf, modesOfferedBy } from './loadMethod.ts';
-import { newestPerPack } from '../testing/realPacks.ts';
+import { readNewestPacks } from '../testing/realPacks.ts';
 import { choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
-
-const files = import.meta.glob<string>('../../packs/*/*.pack.json', { query: '?raw', import: 'default', eager: true });
-const candidates = import.meta.glob<string>('../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -42,7 +39,7 @@ const basesOf = (meta: unknown): string[] => {
   return named.flatMap((b) => (typeof b === 'string' ? [b] : isRecord(b) && typeof b.packId === 'string' ? [b.packId] : []));
 };
 
-const packs: RealPack[] = newestPerPack(candidates, files).flatMap(({ id, raw }, i) => {
+const packs: RealPack[] = (await readNewestPacks()).flatMap(({ id, raw }, i) => {
   const read = readPackJson(raw);
   if (!read.ok) return [];
   const meta: unknown = (JSON.parse(raw) as { meta?: unknown }).meta;
