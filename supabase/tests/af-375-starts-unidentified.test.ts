@@ -16,7 +16,8 @@
 //     what its face hides) is the GM's alone; one through the unidentified category of the whistle reaches players.
 //   As a player, not allowed: a patch that changes an item's `startsUnidentified` is the GM's alone.
 //   As a player, not allowed (#453): a patch through the plain category of the cursed "Peat-black brooch" is the GM's
-//     alone; it follows the item's own hidden state.
+//     alone; it follows the item's own hidden state. So is one through the plain category of the "Fen-rot awl", which a
+//     negative magic bonus hides.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -78,6 +79,15 @@ const ITEMS = [
     cursed: true,
     gmOnly: ['cursed'],
   },
+  // #453: as the brooch, but masked by its negative magic bonus, with no `cursed` of its own.
+  {
+    id: 'awl-01',
+    name: 'Fen-rot awl',
+    category: 'awl',
+    appearsAs: 'Dull awl',
+    description: 'It turns in the hand.',
+    weapon: { damage: '1d4', magicBonus: -1 },
+  },
 ];
 const LENS_TRUTH = /Ash-glass|ash-ghosts/;
 const RING_TRUTH = /Bog-iron|Tightens/;
@@ -106,6 +116,7 @@ beforeAll(async () => {
             { id: 'curio', name: 'Curios', singular: 'Curio', unidentified: true },
             { id: 'band', name: 'Bands', singular: 'Band', unidentified: true },
             { id: 'pin', name: 'Pins', singular: 'Pin' },
+            { id: 'awl', name: 'Awls', singular: 'Awl' },
           ],
         },
       ],
@@ -219,12 +230,16 @@ describe('#375: an item that starts unidentified by itself', () => {
 
   // Purpose (#453; #375 ⚑ 2, ruled at sitting C of adventure-format, 2026-12-03; hard rule 5): a cursed item in a
   // plain category, targeted by a patch through that category, follows the item's own hidden state: the patch changes
-  // what the brooch's face hides, so it is the GM's alone, as a patch by the brooch's id already is.
+  // what the brooch's face hides, so it is the GM's alone, as a patch by the brooch's id already is. The same for the
+  // awl, which a negative magic bonus hides.
   it('as a player, not allowed: a patch through the plain category of a cursed item is the GM’s', async () => {
     must(
       await world.admin
         .from('library_entries')
-        .insert([{ pack_id: packId, kind: 'patch', pack_entry_id: 'pins-told', name: 'Pins told', data: { match: { kind: 'item', category: 'pin' }, change: { description: 'Its wearer drowns in a dry field.' } } }])
+        .insert([
+          { pack_id: packId, kind: 'patch', pack_entry_id: 'pins-told', name: 'Pins told', data: { match: { kind: 'item', category: 'pin' }, change: { description: 'Its wearer drowns in a dry field.' } } },
+          { pack_id: packId, kind: 'patch', pack_entry_id: 'awls-told', name: 'Awls told', data: { match: { kind: 'item', category: 'awl' }, change: { description: 'It hungers for its owner.' } } },
+        ])
         .select('id'),
     );
     const patchesFor = async (person: Person) => {
@@ -234,9 +249,11 @@ describe('#375: an item that starts unidentified by itself', () => {
     };
     for (const person of [world.playerA, world.playerB]) {
       const { library, plain } = await patchesFor(person);
-      expect(library).not.toContain('pins-told');
-      expect(plain).not.toContain('pins-told');
+      for (const read of [library, plain]) {
+        expect(read).not.toContain('pins-told');
+        expect(read).not.toContain('awls-told');
+      }
     }
-    expect((await patchesFor(world.gm)).library).toContain('pins-told');
+    expect((await patchesFor(world.gm)).library).toEqual(expect.arrayContaining(['pins-told', 'awls-told']));
   });
 });
