@@ -4,10 +4,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OptionalRules } from '../app/OptionalRules.tsx';
-import type { OptionalRule } from '../modules/library/options.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { DestinationList } from './parts.tsx';
+import { RuleRow } from './ruleRows.tsx';
 import { SortableList } from './SortableList.tsx';
 
 afterEach(() => cleanup());
@@ -57,31 +56,20 @@ describe('no disabled buttons anywhere', () => {
     expect(tapped).toHaveBeenCalledOnce();
   });
 
-  it('a locked optional rule: its choices stay tappable, and a tap says why in a sheet instead of changing it', async () => {
-    const lantern: OptionalRule = {
-      id: 'lantern-oil',
-      name: 'Lantern oil',
-      choices: [
-        { id: 'counted', name: 'Counted', notes: '' },
-        { id: 'free', name: 'Free', notes: '' },
-      ],
-      defaultChoice: 'counted',
-      changeLater: 'lock',
-      notes: '',
-      category: '',
-      source: '',
-      ruleKey: '',
-      extends: '',
-    };
-    const onChange = vi.fn();
+  it('a locked optional rule: its choices stay tappable, and a tap asks the screen to say why instead of changing it', async () => {
+    const onChoose = vi.fn();
+    const onBlocked = vi.fn();
     const user = userEvent.setup();
-    render(<OptionalRules options={[lantern]} choices={{ 'lantern-oil': 'counted' }} attaching={false} onChange={onChange} />);
+    const choices = [
+      { id: 'counted', name: 'Counted' },
+      { id: 'free', name: 'Free' },
+    ];
+    render(<RuleRow name="Lantern oil" source="Fen Rules" choices={choices} current="counted" defaultChoice="counted" onChoose={onChoose} blocked="Lantern oil can't change once the campaign has started." onBlocked={onBlocked} />);
     const free = screen.getByRole('button', { name: 'Free' });
     expect(free.hasAttribute('disabled')).toBe(false);
     await user.click(free);
-    const sheet = await screen.findByRole('dialog', { name: 'Lantern oil is locked' });
-    expect(sheet.textContent).toContain("Can't change once the campaign starts. It stays Counted.");
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onBlocked).toHaveBeenCalledWith("Lantern oil can't change once the campaign has started.");
+    expect(onChoose).not.toHaveBeenCalled();
   });
 
   it('a list that can\'t be reordered now still takes the keyboard, and a move asks the screen to say why', () => {
