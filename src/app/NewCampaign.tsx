@@ -24,9 +24,10 @@ import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
 import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { metaIdOf, SetupPacksStep, SetupRulesStep, shortNameOf } from './CampaignSetupSteps.tsx';
+import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
 import { readChosenPack, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
 import { PackPreview } from './PackPreview.tsx';
+import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
@@ -38,7 +39,7 @@ type Typed = { roundSeconds: string; turnMinutes: string; dayHours: string };
 
 // Starting a campaign: name → setting rules → optional rules (with the Encumbrance row). Time lengths come from
 // the setting rules (ruled 2026-10-24; M4b gate item 2). Steps 2 and 3 sit on the creation step shell (lr-5, lr-6,
-// 2026-11-02; CampaignSetupSteps.tsx); the name step is a plain form.
+// 2026-11-02; CampaignSetupSteps.tsx, SetupRulesStep.tsx); the name step is a plain form.
 // Only the name is needed; every later step starts at its defaults (or what the chosen setting rules preset),
 // and "Create campaign now" skips the rest. Nothing is saved until the campaign is created at the end.
 export function NewCampaign({
