@@ -1,7 +1,7 @@
 // What an Update changes, grouped by kind (spec update-at-scale, D1; ticket #380): one line per kind, in a fixed order,
 // with its counts and lists. Invented entries only (hard rule 2).
-import { describe, expect, it } from 'vitest';
-import { changesByKind } from './changesByKind.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { changesByKind, nameOrder } from './changesByKind.ts';
 import { KIND_WORDS } from './kindWords.ts';
 import { comparePacks, type PackEntry } from './packFile.ts';
 
@@ -87,5 +87,27 @@ describe('changesByKind', () => {
   it('takes each kind’s words from KIND_WORDS', () => {
     const kinds = changesByKind({ ...none, added: [{ kind: 'npc', packEntryId: 'wren', name: 'Wren' }] });
     expect(kinds[0]?.words).toBe(KIND_WORDS.npc);
+  });
+});
+
+describe('nameOrder', () => {
+  // Purpose: a kind's list reads A to Z with numbers as numbers, so "Room 2" comes before "Room 10".
+  it('sorts names A to Z, numbers as numbers', () => {
+    expect(['Room 10', 'reed basket', 'Room 2', 'Bog lurker'].sort(nameOrder)).toEqual(['Bog lurker', 'reed basket', 'Room 2', 'Room 10']);
+  });
+
+  // Purpose: sorting a kind of 9,999 names never calls localeCompare, which with options builds a new collator for
+  // every pair in Safari and kept the pop-up busy past the layout check's 2 s (#476's WebKit run).
+  it('sorts 9,999 names without one localeCompare call', () => {
+    const localeCompare = vi.spyOn(String.prototype, 'localeCompare');
+    try {
+      const names = Array.from({ length: 9999 }, (_, n) => `Reed token ${9999 - n}`);
+      const sorted = [...names].sort(nameOrder);
+      expect(sorted.slice(0, 3)).toEqual(['Reed token 1', 'Reed token 2', 'Reed token 3']);
+      expect(sorted[9998]).toBe('Reed token 9999');
+      expect(localeCompare).not.toHaveBeenCalled();
+    } finally {
+      localeCompare.mockRestore();
+    }
   });
 });

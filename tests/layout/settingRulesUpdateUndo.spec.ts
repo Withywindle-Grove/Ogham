@@ -20,18 +20,26 @@ const newer = JSON.stringify({
 
 /**
  * The gaps, in px, between `target` and every other visible tap target on the page (the nearest first). The toast
- * floats over a long page: a target it covers (its middle under the toast) can't be tapped, so it isn't counted.
+ * floats over a long page: only the part of a target it leaves uncovered can be tapped, so that part is measured (a
+ * target half under the toast is measured from the toast's edge), and a target it covers whole isn't counted. Where
+ * the page stops depends on how tall the preview was (#476: the grouped preview leaves it at its bottom, with
+ * "Import a file" half under the toast).
  */
 async function gapsAround(target: Locator): Promise<number[]> {
   return target.evaluate((el) => {
     const box = el.getBoundingClientRect();
+    const toast = el.closest('.toast')!.getBoundingClientRect();
     const gaps: number[] = [];
     for (const other of document.querySelectorAll('button, a[href], [role=button], input, select, textarea, label[for]')) {
       if (other === el || other.contains(el) || el.contains(other)) continue;
-      const o = other.getBoundingClientRect();
-      if (o.width <= 2 || o.height <= 2) continue;
-      const top = document.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2);
-      if (top?.closest('.toast')) continue;
+      const r = other.getBoundingClientRect();
+      const o = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      // The toast spans the target's width: the rows it covers can't be tapped.
+      if (!other.closest('.toast') && toast.left <= o.left && toast.right >= o.right) {
+        if (o.top >= toast.top && o.top < toast.bottom) o.top = Math.min(o.bottom, toast.bottom);
+        if (o.bottom > toast.top && o.bottom <= toast.bottom) o.bottom = Math.max(o.top, toast.top);
+      }
+      if (o.right - o.left <= 2 || o.bottom - o.top <= 2) continue;
       const dx = Math.max(o.left - box.right, box.left - o.right, 0);
       const dy = Math.max(o.top - box.bottom, box.top - o.bottom, 0);
       gaps.push(Math.max(dx, dy));
@@ -73,7 +81,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(toast).toHaveCount(0);
       // The older version is back: the same newer file, picked again, brings the eel trap in as new once more.
       await page.getByLabel('Update River Rules from a new file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(newer) });
-      await expect(page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'New: 1' })).toBeVisible();
+      // The grouped preview (spec update-at-scale, D4) gives it as the Items line's count.
+      await expect(page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: /^Items, (\d+ removed, )?1 new$/ })).toBeVisible();
     });
   });
 }

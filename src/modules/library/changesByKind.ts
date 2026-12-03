@@ -25,6 +25,12 @@ export interface KindChanges {
 
 const ORDER = Object.keys(KIND_WORDS) as EntryKind[];
 
+/**
+ * A kind's names A to Z, numbers as numbers ("Room 2" before "Room 10"). One collator, built once: `localeCompare` with
+ * options builds a new one for every pair in Safari, and a kind of 9,999 then took seconds to sort (#476).
+ */
+export const nameOrder = new Intl.Collator(undefined, { numeric: true }).compare;
+
 /** The comparison grouped by kind, in KIND_WORDS' order; a kind with nothing changed is left out. No list is cut. */
 export function changesByKind(diff: Diff): KindChanges[] {
   const of = <T>(list: T[], kindOf: (item: T) => EntryKind, kind: EntryKind) => list.filter((item) => kindOf(item) === kind);

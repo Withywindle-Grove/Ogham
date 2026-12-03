@@ -1,9 +1,9 @@
 // The Update's part of the preview (frame 56-5 of december/56, approved 2026-11-30, #318; frames 58-4 to 58-6 of
 // december/58, approved 2026-12-02, #384): the characters it changes, What changed by kind, the places in the GM's
 // campaigns with Compare, and why it changed. Its own file, beside `PackPreview` (cs-10).
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { KeptPlaceLine, UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
-import { changesByKind, type KindChanges } from '../modules/library/changesByKind.ts';
+import { changesByKind, nameOrder, type KindChanges } from '../modules/library/changesByKind.ts';
 import type { ChangelogEntry } from '../modules/library/keptParts.ts';
 import {
   changelogDateWords,
@@ -33,17 +33,22 @@ const NOTES_SHOWN = 3;
 function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<string, readonly string[]> }) {
   const [find, setFind] = useState('');
   const findId = useId();
-  // Numbers in names sort as numbers: "Room 2" before "Room 10".
-  const az = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
   const wanted = (name: string) => name.toLocaleLowerCase().includes(find.trim().toLocaleLowerCase());
   const { counts } = group;
   const total = counts.renamed + counts.removed + counts.new + counts.reworded;
-  const lists = [
-    { label: 'Renamed', names: [] as string[], count: counts.renamed },
-    { label: 'Removed', names: group.removed.map((e) => e.name), count: counts.removed },
-    { label: 'New', names: group.new.map((e) => e.name), count: counts.new },
-    { label: 'Reworded', names: group.reworded.map((e) => e.name), count: counts.reworded },
-  ].filter((list) => list.count > 0);
+  // Sorted once per kind (numbers as numbers, nameOrder); a letter typed in the find field only filters.
+  const { lists, renamed } = useMemo(() => {
+    const az = (names: string[]) => names.sort(nameOrder);
+    return {
+      renamed: [...group.renamed].sort((a, b) => nameOrder(a.to.name, b.to.name)),
+      lists: [
+        { label: 'Renamed', names: [] as string[], count: group.counts.renamed },
+        { label: 'Removed', names: az(group.removed.map((e) => e.name)), count: group.counts.removed },
+        { label: 'New', names: az(group.new.map((e) => e.name)), count: group.counts.new },
+        { label: 'Reworded', names: az(group.reworded.map((e) => e.name)), count: group.counts.reworded },
+      ].filter((list) => list.count > 0),
+    };
+  }, [group]);
   // One list alone needs no head of its own: the pop-up's title says it.
   const heads = lists.length > 1;
   return (
@@ -62,9 +67,8 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
           {heads && <p className="label">{list.label}</p>}
           <ul className="library__count-list library__kind-list">
             {list.label === 'Renamed'
-              ? [...group.renamed]
+              ? renamed
                   .filter((r) => wanted(r.to.name) || wanted(r.from.name))
-                  .sort((a, b) => az(a.to.name, b.to.name))
                   .map((r) => {
                     const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
                     return (
@@ -76,7 +80,6 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
                   })
               : list.names
                   .filter(wanted)
-                  .sort(az)
                   .map((name, i) => <li key={`${i}-${name}`}>{name}</li>)}
           </ul>
         </section>
