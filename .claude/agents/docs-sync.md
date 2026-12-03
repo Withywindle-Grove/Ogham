@@ -12,5 +12,5 @@ You keep Tome's docs current. Follow `docs/CLAUDE.md`.
 - A spec line written for a builder's departure quotes the code it describes, with its repo-relative `file:line`.
 - Each fact has one home: link instead of repeating. Short lines; tables over prose.
 - Aliases and invented examples only; no real game names, rules text or book numbers.
-- When the brief says to fold: run `npm run docs:fold`, which moves every line waiting in `docs/09-new/` to the end of `docs/09-decisions-log.md` in date order. Only a docs-sync branch folds, or restamps (`-- --restamp`) after a reviewed fix to an old log line (`.claude/README.md`, Saving CI minutes).
+- When the brief says to fold: run `npm run docs:fold`, which moves every line waiting in `docs/09-new/` to the end of `docs/09-decisions-log.md` in date order, and commit the deletions of the folded files with the log (a file left behind is refused next time as folded twice). Only a docs-sync branch folds, or restamps (`-- --restamp`) after a reviewed change to the dated log: a fix to an old log line, or archiving old entries to `docs/09a-decisions-archive.md` (`.claude/README.md`, Saving CI minutes).
 - Run `npm run docs:check` and fix what it names. Return a short list of the files changed.

@@ -7,7 +7,9 @@
 // The stamp is a checksum of 09's dated log (from its first "## <date>" heading to the stamp). npm run docs:check
 // (scripts/docs-check.mjs) fails when it no longer matches, so a line written straight into the log, anywhere, is
 // caught by the commit hook and on GitHub, from the files alone (no git history, no branch name: the GitHub check job
-// has neither). The Standing rulings above the log stay free to edit.
+// has neither). The Standing rulings above the log stay free to edit. The fold and the check also refuse a waiting line
+// already in the dated log word for word (folded before: its file's deletion was not committed, or a merge kept it),
+// and one quoting the stamp's text.
 //
 //   node scripts/fold-09.mjs            fold docs/09-new/*.md into 09 (refused if the stamp is stale)
 //   node scripts/fold-09.mjs --restamp  write a fresh stamp without folding, after a reviewed fix to an old log line
@@ -23,22 +25,41 @@ export const NEW_DIR = 'docs/09-new';
 /** The folder's own note, never folded. */
 export const NEW_DIR_README = 'README.md';
 
+const STAMP_TEXT = '<!-- docs:fold stamp';
 const STAMP = /^<!-- docs:fold stamp ([0-9a-f]{12})\b.*-->\s*$/;
-const STAMP_FIND = /<!-- docs:fold stamp\b/;
+/** A stamp line starts with the stamp's text; a line quoting it further along is not one. */
+const STAMP_FIND = /^<!-- docs:fold stamp\b/;
 const LOG_START = /^## \d{4}-\d{2}-\d{2}\b/;
 const NEW_LINE = /^- (\d{4}-\d{2}-\d{2}) — \[[a-z-]+\] \S.* — \S/;
 const FILE_NAME = /^[a-z0-9][a-z0-9._-]*\.md$/;
+/** Litter a computer or an editor leaves in a folder (a dotfile such as .DS_Store or .x.md.swp, Thumbs.db, desktop.ini, an x.md~ backup). */
+const LITTER = /^\.|~$|^(thumbs\.db|desktop\.ini)$/i;
 const FIX = `put new lines in ${NEW_DIR}/<branch-name>.md, never in the log itself (npm run docs:fold adds them)`;
 
 /** The stamp line for a checksum. */
 export const stampLine = (sum) => `<!-- docs:fold stamp ${sum}. New lines go in ${NEW_DIR}/<branch-name>.md, never here: npm run docs:fold adds them. -->`;
 
-/** Splits 09 into lines with the end-of-line it uses (CRLF on a Windows checkout, LF on GitHub). */
-function split(text) {
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-  return { eol, lines };
+/** 09's lines, each with its own ending ('' for a last line with none), trailing blank lines dropped. */
+function segments(text) {
+  const segs = (text.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((part) => {
+    const eol = part.endsWith('\r\n') ? '\r\n' : part.endsWith('\n') ? '\n' : '';
+    return { line: part.slice(0, part.length - eol.length), eol };
+  });
+  while (segs.length && segs[segs.length - 1].line.trim() === '') segs.pop();
+  return segs;
+}
+
+/** 09's lines without their endings, trailing blank lines dropped. */
+const split = (text) => segments(text).map((seg) => seg.line);
+
+/** A waiting file's non-blank lines with their line numbers: byte-order mark, CR and trailing spaces dropped. */
+function waitingLines(text) {
+  return text
+    .replace(/^﻿/, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line, i) => ({ line: line.replace(/\s+$/, ''), number: i + 1 }))
+    .filter((entry) => entry.line.trim() !== '');
 }
 
 /** The checksum of the dated log: its lines from the first "## <date>" heading, line endings and trailing blanks ignored. */
@@ -49,9 +70,16 @@ export function logSum(lines) {
   return createHash('sha256').update(log.join('\n')).digest('hex').slice(0, 12);
 }
 
+/** The dated log's lines (from its first "## <date>" heading; stamp left out), trimmed as the checksum trims them. */
+export function loggedLines(text) {
+  const lines = split(text);
+  const start = lines.findIndex((line) => LOG_START.test(line));
+  return new Set((start < 0 ? [] : lines.slice(start)).filter((line) => !STAMP_FIND.test(line)).map((line) => line.replace(/\s+$/, '')));
+}
+
 /** Problems with 09's stamp (an empty list when the log is as the last fold left it). */
 export function stampProblems(text) {
-  const { lines } = split(text);
+  const lines = split(text);
   const at = lines.map((line, i) => (STAMP_FIND.test(line) ? i : -1)).filter((i) => i >= 0);
   if (at.length === 0) return [`it has no stamp line at its end (run npm run docs:fold -- --restamp on a docs-sync branch)`];
   if (at.length > 1) return [`it has ${at.length} stamp lines; keep only the last one, at the end (a merge may have kept both sides)`];
@@ -62,59 +90,64 @@ export function stampProblems(text) {
   return [];
 }
 
-/** Problems with one waiting file of new lines (an empty list when it can be folded). */
-export function newFileProblems(name, text) {
+/**
+ * Problems with one waiting file of new lines (an empty list when it can be folded). logged: the dated log's lines
+ * (loggedLines), so a line folded before is refused rather than logged twice.
+ */
+export function newFileProblems(name, text, logged = new Set()) {
   if (name === NEW_DIR_README) return [];
   const problems = [];
   if (!FILE_NAME.test(name)) problems.push('its name must be the branch name in lower case with "-" for "/", ending in .md');
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  let count = 0;
-  lines.forEach((line, i) => {
-    if (line.trim() === '') return;
-    count++;
+  const lines = waitingLines(text);
+  for (const { line, number } of lines) {
     const m = NEW_LINE.exec(line);
-    if (!m) problems.push(`line ${i + 1} isn't a 09 line ("- YYYY-MM-DD — [topic] Decision — Why")`);
+    if (line.includes(STAMP_TEXT)) problems.push(`line ${number} quotes the stamp's text ("${STAMP_TEXT}"): reword it, or the log could end with two stamps`);
+    else if (!m) problems.push(`line ${number} isn't a 09 line ("- YYYY-MM-DD — [topic] Decision — Why")`);
     else if (Number.isNaN(Date.parse(`${m[1]}T00:00:00Z`)) || new Date(`${m[1]}T00:00:00Z`).toISOString().slice(0, 10) !== m[1])
-      problems.push(`line ${i + 1}: ${m[1]} isn't a real date`);
-  });
-  if (count === 0) problems.push('it has no lines (delete it)');
+      problems.push(`line ${number}: ${m[1]} isn't a real date`);
+    else if (logged.has(line)) problems.push(`line ${number} is already in the dated log of ${LOG}, word for word: it was folded before, so delete it here`);
+  }
+  if (lines.length === 0) problems.push('it has no lines (delete it)');
   return problems;
 }
 
 /**
  * Folds waiting files into 09's text. files: [{ name, text }]. Returns { text, problems }: with problems, text is null.
  * Only the new lines are sorted (by date, then file name, then their order in the file); the log above keeps its order
- * and its bytes. With restamp, a stale stamp is replaced instead of refused.
+ * and its bytes, each line its own ending (new lines take the ending most of the log uses). With restamp, a stale
+ * stamp is replaced instead of refused.
  */
 export function fold(logText, files, { restamp = false } = {}) {
   const problems = [];
   // A restamp replaces a missing, malformed or stale stamp, but never blesses lines below it or a doubled stamp.
   const stamp = stampProblems(logText).filter((p) => !restamp || /stamp lines|lines after/.test(p));
   problems.push(...stamp.map((p) => `${LOG}: ${p}`));
-  for (const file of files) for (const p of newFileProblems(file.name, file.text)) problems.push(`${NEW_DIR}/${file.name}: ${p}`);
+  const logged = loggedLines(logText);
+  for (const file of files) for (const p of newFileProblems(file.name, file.text, logged)) problems.push(`${NEW_DIR}/${file.name}: ${p}`);
   if (problems.length) return { text: null, problems };
-  const { eol, lines } = split(logText);
-  const body = STAMP_FIND.test(lines[lines.length - 1] ?? '') ? lines.slice(0, -1) : lines;
+  const segs = segments(logText);
+  const body = STAMP_FIND.test(segs[segs.length - 1]?.line ?? '') ? segs.slice(0, -1) : segs;
+  const crlf = segs.filter((seg) => seg.eol === '\r\n').length;
+  const eol = crlf > segs.filter((seg) => seg.eol === '\n').length ? '\r\n' : '\n';
   const waiting = files
     .filter((file) => file.name !== NEW_DIR_README)
-    .flatMap((file) =>
-      file.text
-        .replace(/\r\n/g, '\n')
-        .split('\n')
-        .map((line, order) => ({ line: line.replace(/\s+$/, ''), date: NEW_LINE.exec(line)?.[1], file: file.name, order }))
-        .filter((entry) => entry.line !== ''),
-    )
-    .sort((a, b) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file) || a.order - b.order)
+    .flatMap((file) => waitingLines(file.text).map(({ line, number }) => ({ line, date: NEW_LINE.exec(line)[1], file: file.name, number })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file) || a.number - b.number)
     .map((entry) => entry.line);
-  const folded = [...body, ...waiting];
-  return { text: [...folded, stampLine(logSum(folded))].join(eol) + eol, problems: [] };
+  const folded = [...body.map((seg) => seg.line), ...waiting];
+  const kept = body.map((seg) => seg.line + (seg.eol || eol)).join('');
+  return { text: kept + [...waiting, stampLine(logSum(folded))].map((line) => line + eol).join(''), problems: [] };
 }
 
-/** Entries of the folder that neither the fold nor the check would read (a folder, or a file not ending in .md): their lines would never reach 09. */
+/**
+ * Entries of the folder that neither the fold nor the check would read (a folder, or a file not ending in .md): their
+ * lines would never reach 09. Litter (LITTER) holds no lines and is left out, so it cannot fail every commit on the
+ * machine that made it. Read from the folder, not from git, so a new file not yet added is checked too.
+ */
 export function strayEntries(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() || !entry.name.endsWith('.md'))
+    .filter((entry) => !LITTER.test(entry.name) && (entry.isDirectory() || !entry.name.endsWith('.md')))
     .map((entry) => `${NEW_DIR}/${entry.name}: only .md files of 09 lines belong here (a branch name's "/" becomes "-")`);
 }
 
@@ -142,7 +175,11 @@ export function main(root = '.', args = [], out = console) {
   }
   writeFileSync(logPath, result.text);
   for (const file of files) rmSync(join(dir, file.name));
-  out.log(restamp ? `Restamped ${LOG}.` : `Folded ${files.length} file(s) into ${LOG}; deleted them from ${NEW_DIR}/.`);
+  out.log(
+    restamp
+      ? `Restamped ${LOG}.`
+      : `Folded ${files.length} file(s) into ${LOG}; deleted them from ${NEW_DIR}/. Commit their deletions with the log, or the check refuses their lines as folded twice.`,
+  );
   return 0;
 }
 

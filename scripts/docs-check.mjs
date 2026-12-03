@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOG, NEW_DIR, newFileProblems, stampProblems, strayEntries, waitingFiles } from './fold-09.mjs';
+import { LOG, loggedLines, NEW_DIR, newFileProblems, stampProblems, strayEntries, waitingFiles } from './fold-09.mjs';
 
 const STATUSES = ['pending', 'absorbed', 'superseded'];
 const GAP_STATUSES = ['open', 'verify', 'ruled', 'done', 'wontfix'];
@@ -162,8 +162,10 @@ function main() {
   if (existsSync(gaps)) for (const problem of gapRowProblems(readFileSync(gaps, 'utf8'))) say(gaps, problem);
 
   // 6. The decisions log's stamp, and the new lines waiting to be folded into it.
-  if (existsSync(LOG)) for (const problem of stampProblems(readFileSync(LOG, 'utf8'))) say(LOG, problem);
-  for (const file of waitingFiles(NEW_DIR)) for (const problem of newFileProblems(file.name, file.text)) say(`${NEW_DIR}/${file.name}`, problem);
+  const log = existsSync(LOG) ? readFileSync(LOG, 'utf8') : null;
+  if (log !== null) for (const problem of stampProblems(log)) say(LOG, problem);
+  const logged = log === null ? new Set() : loggedLines(log);
+  for (const file of waitingFiles(NEW_DIR)) for (const problem of newFileProblems(file.name, file.text, logged)) say(`${NEW_DIR}/${file.name}`, problem);
   problems.push(...strayEntries(NEW_DIR));
 
   if (problems.length) {
