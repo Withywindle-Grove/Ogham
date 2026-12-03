@@ -121,7 +121,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `library.delete` | simple | GM: you can delete your own setting rules, even ones a campaign uses (each campaign logs it) | Player A: you can't delete someone else's setting rules |
 | `library.editEntry` | none | GM: you can edit an entry of your own pack (Edit pack) | Player A: you can't edit an entry of someone else's pack |
 | `library.import` | none | Outsider: anyone signed in can import setting rules into their own library | — |
-| `library.update` | none | GM: you can update your own setting rules | Player A: you can't update someone else's setting rules |
+| `library.update` | simple | GM: you can update your own setting rules | Player A: you can't update someone else's setting rules |
 | `light.douse` | verbose | Player A: a player can put out their own character's light<br>GM: the GM can put out any character's light | Player B: a player can't put out someone else's light |
 | `light.keepLit` | verbose | Player A: a player can switch Keep lit on for their own light | Player A: a player can't switch Keep lit for someone else's light |
 | `light.light` | verbose | Player A: a player can light their own character's light<br>GM: the GM can light any character's light | Player B: a player can't light someone else's character's light<br>Outsider: an outsider can't light a light |

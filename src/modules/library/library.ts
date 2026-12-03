@@ -1,6 +1,8 @@
 // Your library of setting rules (packs), private to your account. Importing or updating saves the pack and
 // all its entries in one database step (import_pack), so nothing is ever half-saved. Library changes are
-// account-level, not campaign events, so they aren't logged; attaching a pack to a campaign is (step 3).
+// account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
+// logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
+// read before it (`loadStoredPack`).
 import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -120,6 +122,37 @@ export async function loadPackEntries(db: Db, packId: string): Promise<PackEntry
 }
 
 /**
+ * A stored pack as a file would read: its details as stored and its entries (`loadPackEntries`: hidden fields put back
+ * for its owner, the entries kept, marked removed, left out). An entry edit saves over it, and an Update's Undo saves it
+ * back (#317). 'missing' when this person can't read the pack; null if it couldn't be read.
+ */
+export async function loadStoredPack(db: Db, packId: string): Promise<ReadPack | 'missing' | null> {
+  const pack = await db.from('packs').select('name, version, kind, format_version, source, notes, extra_meta').eq('id', packId).maybeSingle();
+  if (pack.error) return null;
+  if (!pack.data) return 'missing';
+  const entries = await loadPackEntries(db, packId);
+  if (!entries) return null;
+  const meta = pack.data;
+  return {
+    meta: {
+      name: meta.name,
+      version: meta.version,
+      kind: meta.kind as PackKind,
+      // As stored (1 to 4; place-words #357 widened the check to 4): a version 4 pack kept as 2 would read its Areas as Locations.
+      formatVersion: meta.format_version === 1 || meta.format_version === 3 || meta.format_version === 4 ? meta.format_version : 2,
+      source: meta.source,
+      notes: meta.notes,
+      // Its parts and groups are already in it (storedLists.ts): saved back as they are.
+      extra: (meta.extra_meta ?? {}) as Record<string, unknown>,
+    },
+    entries,
+    counts: {},
+    warnings: [],
+    problems: [],
+  };
+}
+
+/**
  * What import_pack takes: the pack's details and its entries; on a save over a stored pack, `keep`: the entries the file
  * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`).
  */
@@ -208,33 +241,16 @@ export const editPackEntry = defineCommand({
     const data: Record<string, unknown> = { ...input.data, id: input.packEntryId };
     const problems = checkEntry(input.kind, data);
     if (problems.length > 0) return failed(problems.join(' '));
-    const pack = await db.from('packs').select('name, version, kind, format_version, source, notes, extra_meta').eq('id', input.packId).maybeSingle();
-    if (pack.error) return failed("Couldn't read the pack. Nothing was changed; try again.");
-    if (!pack.data) return notAllowed();
-    const entries = await loadPackEntries(db, input.packId);
-    if (!entries) return failed("Couldn't read the pack. Nothing was changed; try again.");
+    const stored = await loadStoredPack(db, input.packId);
+    if (stored === 'missing') return notAllowed();
+    if (!stored) return failed("Couldn't read the pack. Nothing was changed; try again.");
+    const entries = stored.entries;
     const at = entries.findIndex((e) => e.kind === input.kind && e.packEntryId === input.packEntryId);
     if (at === -1) return failed("That entry isn't in the pack any more.");
     // Treasure types, hooks and sheet layouts may have no name of their own: the letter or id stands in (as homebrew).
     const named = typeof data.name === 'string' && data.name.trim() !== '' ? data.name.trim() : null;
     entries[at] = { kind: input.kind, packEntryId: input.packEntryId, name: named ?? String(data.letter ?? input.packEntryId), data: named ? { ...data, name: named } : data };
-    const meta = pack.data;
-    const updated: ReadPack = {
-      meta: {
-        name: meta.name,
-        version: meta.version,
-        kind: meta.kind as PackKind,
-        // As stored (1 to 4; place-words #357 widened the check to 4): a version 4 pack kept as 2 would read its Areas as Locations.
-        formatVersion: meta.format_version === 1 || meta.format_version === 3 || meta.format_version === 4 ? meta.format_version : 2,
-        source: meta.source,
-        notes: meta.notes,
-        extra: (meta.extra_meta ?? {}) as Record<string, unknown>,
-      },
-      entries,
-      counts: {},
-      warnings: [],
-      problems: [],
-    };
+    const updated: ReadPack = { ...stored, entries };
     const keep = await keepOnSave(db, input.packId, entries);
     if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
     const { error } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
@@ -266,10 +282,12 @@ export const deletePack = defineCommand({
 /**
  * Replaces a pack's contents with a newer file's (entries matched by kind and id). Your own packs only. An entry the
  * file leaves out that a character, a campaign's rule choice or a place still uses is kept, marked removed (#316).
+ * Logged (#317, ⚑ B-2 A): each campaign using the pack gets its "library.update" line. Its Undo is this same command
+ * with the version read before it (`loadStoredPack`): the entries it kept come back as they were, the rest are written
+ * again, and an entry the Undo leaves out that something now uses is kept in turn.
  */
 export const updatePack = defineCommand({
   name: 'library.update',
-  log: 'none',
   target: (input: { packId: string; ownerUserId: string; pack: ReadPack }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<string>> => {

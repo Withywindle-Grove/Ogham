@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } 
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
-import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, updatePack, type LibraryPack } from '../modules/library/library.ts';
+import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, loadStoredPack, updatePack, type LibraryPack } from '../modules/library/library.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { EntryEditor } from './EntryEditor.tsx';
 import { aboutFile } from '../modules/library/aboutFile.ts';
@@ -17,7 +17,7 @@ import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
 import './LibraryScreen.css';
-import { ErrorToast, NoticeToast } from '../ui/ToastHost.tsx';
+import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
@@ -72,6 +72,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const [find, setFind] = useState('');
   const importId = useId();
   const findId = useId();
+  const toast = useToast();
 
   /** Why a tap on a pack can't go ahead now (never a disabled button), or null when it can. */
   const blocked = (): string | null =>
@@ -191,9 +192,27 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setVersion((v) => v + 1);
   }
 
+  /**
+   * An Update's Undo (#317, ⚑ B-2 A; frame 56-5: today's toast with Undo): the same Update, with the version read just
+   * before it. The entries it kept come back as they were; the list reads again.
+   */
+  async function undoUpdate(target: SavedPack, before: ReadPack) {
+    setBusy(true);
+    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before });
+    setBusy(false);
+    if (!undone.ok) return setProblem(undone.message);
+    setVersion((v) => v + 1);
+  }
+
   async function save() {
     if (!preview) return;
     setBusy(true);
+    // The version an Update replaces, read first: its Undo saves it back (#317). Not read, nothing is updated.
+    const before = preview.mode === 'update' ? await loadStoredPack(db, preview.target.id) : null;
+    if (preview.mode === 'update' && (before === null || before === 'missing')) {
+      setBusy(false);
+      return setProblem("Couldn't update the setting rules. Nothing was changed; try again.");
+    }
     const result =
       preview.mode === 'import'
         ? await runCommand(registry, db, user, importPack, { pack: preview.pack })
@@ -222,7 +241,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       }
     }
     setBusy(false);
-    setNotice(said);
+    if (said && preview.mode === 'update' && before && before !== 'missing') {
+      const target = preview.target;
+      setNotice(null);
+      toast({ text: said, onUndo: () => void undoUpdate(target, before) });
+    } else setNotice(said);
     setPreview(null);
     setBundle(null);
     setVersion((v) => v + 1);
