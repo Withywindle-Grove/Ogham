@@ -469,7 +469,10 @@ export function createFakeDb(): FakeWorld {
         : // A patron's cult and stat block are the GM's (20261111130000_dec_1a_patrons.sql).
           entry.kind === 'patron'
           ? PATRON_GM_FIELDS.filter((key) => key in data)
-          : [];
+          : // An item's startsUnidentified is always the GM's (#375, …_af_375_starts_unidentified.sql; ⚑ B-3 = A).
+            entry.kind === 'item' && 'startsUnidentified' in data
+            ? ['startsUnidentified']
+            : [];
     if (Array.isArray(data.gmOnly) || sections.length > 0) {
       const names = [...(Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).map(String) : []), ...sections];
       const hidden: Row = Array.isArray(data.gmOnly) ? { gmOnly: data.gmOnly } : {};

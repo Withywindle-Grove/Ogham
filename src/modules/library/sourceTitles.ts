@@ -6,6 +6,17 @@
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * The words to show for a `source` (07 §12, A-F6; #374): words as written, or a list of pages as one line in the pack's
+ * order ("p. 12, p. 40"); anything in a list that isn't words is passed over (the checker notes it). Nothing else gives "".
+ * Every place that shows a stat block's or an entry's source reads it through here.
+ */
+export function sourceWords(source: unknown): string {
+  if (typeof source === 'string') return source.trim();
+  if (!Array.isArray(source)) return '';
+  return source.flatMap((page) => (typeof page === 'string' && page.trim() ? [page.trim()] : [])).join(', ');
+}
+
 /** Code → the book's own title. */
 export type SourceTitles = Readonly<Record<string, string>>;
 
@@ -72,6 +83,7 @@ export function titledData<T>(data: T, titles: SourceTitles, depth = 0): T {
   for (const [key, value] of Object.entries(data)) {
     let titled: unknown = value;
     if (key === 'source' && typeof value === 'string') titled = titledSource(value, titles);
+    else if (key === 'source' && Array.isArray(value)) titled = value.map((page) => (typeof page === 'string' ? titledSource(page, titles) : page));
     else if (key === 'source' && isRecord(value)) titled = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === 'string' ? titledSource(v, titles) : v]));
     else if (typeof value === 'object' && value !== null) titled = titledData(value, titles, depth + 1);
     if (key === 'source' && JSON.stringify(titled) === JSON.stringify(value)) titled = value;

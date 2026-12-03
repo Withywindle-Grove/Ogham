@@ -5,6 +5,7 @@
 import { isEncumbranceMode, type EncumbranceMode, type TimeLengths } from '../../core/campaignSettings.ts';
 import { byOptionKeyOn, entryOptionSpec, mergeOver, optionSpecOn, requiresOf } from './optionGate.ts';
 import type { PackEntry } from './packFile.ts';
+import { sourceWords } from './sourceTitles.ts';
 
 export interface OptionalRule {
   id: string;
@@ -108,7 +109,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
           changeLater: later === 'warn' ? 'warn' : later === 'never' || later === 'lock' ? 'lock' : 'allow',
           notes: String(data.notes ?? ''),
           category: typeof data.category === 'string' ? data.category : '',
-          source: typeof data.source === 'string' ? data.source.trim() : '',
+          source: sourceWords(data.source),
           ruleKey: typeof data.ruleKey === 'string' ? data.ruleKey.trim() : '',
           extends: typeof data.extends === 'string' ? data.extends.trim() : '',
           ...(data.manual === true ? { manual: true } : {}),

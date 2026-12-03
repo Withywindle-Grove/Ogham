@@ -8,6 +8,7 @@ import { BookDetailPopUp, BookDetailRow, type BookDetail } from '../app/BookDeta
 import { CreatureRows, creatureDetail, type StatBlockRef } from '../app/EncounterWaiting.tsx';
 import { StatBlock } from '../app/StatBlock.tsx';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { sourceLine } from '../modules/library/describe.ts';
 
 const FEN: StatBlockLayout = {
   descriptor: ['Size', 'Wits', 'Alignment'],
@@ -171,6 +172,23 @@ export function StatBlockSpecimens({ Specimen }: { Specimen: (props: { name: str
       </Specimen>
       <Specimen name="6. A pack with no layout in a detail row: the stat line is the first six figures">
         <CreatureRows blocks={[ref(lurker, null, '2d4')]} />
+      </Specimen>
+    </>
+  );
+}
+
+/** A creature the book prints on two pages (spec adventure-format, #374 T-1): one block, its `source` a list, read through the app's own source line. */
+const twice = { ...lurker, source: ['p. 12', 'p. 40'] };
+const FEN_PACK = 'Fen Rules'; // words: names
+
+export function SourceListSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
+  return (
+    <>
+      <Specimen name="A source list of two pages reads as one line, in the pack's order (T-1)">
+        <StatBlock shown={layOutStatBlock(twice, FEN)} source={sourceLine(twice.source, FEN_PACK, () => undefined)} />
+      </Specimen>
+      <Specimen name="The same in a detail row's pop-up">
+        <BookDetailPopUp detail={creatureDetail({ ...ref(twice, FEN, '2'), full: { shown: layOutStatBlock(twice, FEN), source: sourceLine(twice.source, FEN_PACK, () => undefined) } })} onClose={() => undefined} preview />
       </Specimen>
     </>
   );

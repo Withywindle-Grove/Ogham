@@ -81,6 +81,7 @@ packs/<source-slug>/
    - the off-spec list;
    - the open list (or "nothing open");
    - for adventures: upload the contents of `images/` to a Google Drive folder and pick that folder at import (07 §9).
+   - for a bundle (07 §9, "The folder a bundle is zipped from"): one folder, the pack file at its top, each map's picture under it at the path its `file` names; zip the folder whole. The pictures to put in are the ones the maps' `file` paths name, so read them from the pack, not from a list kept by hand; `npm run pack:check -- <the .zip>` names any that is missing.
 
 ## Field mapping reminders (setting and homebrew; also the v1/v2 kinds in adventures)
 
@@ -92,6 +93,7 @@ The specialists follow these; check them when you merge.
 - Empty is left out rather than written as `null` or `""`.
 - Setting and homebrew packs: rules in the book's exact wording where it carries the rule (ruled 2026-11-03: private packs may keep the books' wording); the copy check is information only. Which fields are book text and which are the pack's own, and how to extract and check them: PLAYBOOK §11. Adventures follow 07's "Adventure packs: content rules" (own words, as long as needed; exact quotes only where the wording is the clue).
 - Anything ambiguous goes in `meta.notes` rather than a guess.
+- Treasure (a place's `treasure` and `hoards`, a table row's `treasure`) keeps the book's printed order, with no `order` field; every treasure line that names an item carries its `itemId`, matched by its words in the build. The app reads the `itemId` alone; `pack:check` warns on a line whose words name an item but has none (07 Adventure packs §2, "The printed order and the item").
 - Before shaping a field, read its 07 section's **"What the app does with it"** line: it says whether the app reads the field today, keeps it unread, or leaves it out at import.
 
 The full list is in `skills/pack-mechanics/SKILL.md`.
@@ -112,6 +114,7 @@ Each is defined, with what the app does with it, in the 07 section named; read i
 | #311 | `formatVersion: 3`; a route's `opensAfter`; a `fly` way and a way's `requires` | Versions; Adventure packs §3 |
 | #312 | A map's `keys` | Adventure packs §9 |
 | #356 to #361 | `formatVersion: 4`; a place's `type` in the screen's words (`area`, `location`) | Versions; Adventure packs §2 |
+| #373 | A person's `canJoin`; a route's `added` (the GM check of added links before a pack is finalized: `pack-places`, Routes); a rumour row's and a hook's `givenAt` | Adventure packs §3, §5, §7, §7a |
 | #362 | A part's `startsOn` (a setting's toolkit that starts on) and `tags` (one closed list of 19 words, no brackets) | "Supplements: parts, groups and pick lists" |
 | #363 | Core and toolkit as two parts in one group; an old id found through `replaces` (also a group's `replaces`) | "Supplements", `startsOn` and core-and-toolkit bullets; "Entry `replaces`" |
 | #366 | A hidden or cursed item's neutral id `<category>-<nn>` and its old id in `replaces`; the fields of words a player's device may get that most often carry the truth are scanned for words of it (07, Item categories, names the fields not scanned) | items, "Two names, never one"; Item categories |
