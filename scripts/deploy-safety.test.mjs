@@ -61,6 +61,33 @@ describe('framing by another site', () => {
       rmSync(work, { recursive: true, force: true })
     }
   })
+
+  // Purpose: the packaging script copies a header source straight into a route's pattern, which reads the same only
+  // for "/(.*)", so it refuses any other source with a plain reason instead of shipping a wrong route.
+  it.fails('the packaging script refuses a header source other than "/(.*)"', () => {
+    const work = mkdtempSync(join(tmpdir(), 'vercel-output-'))
+    try {
+      mkdirSync(join(work, 'dist', 'assets'), { recursive: true })
+      mkdirSync(join(work, 'scripts'))
+      writeFileSync(join(work, 'scripts', 'vercel-output.mjs'), readFileSync('scripts/vercel-output.mjs', 'utf8'))
+      writeFileSync(
+        join(work, 'vercel.json'),
+        JSON.stringify({ headers: [{ source: '/lantern/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] }] }),
+      )
+      writeFileSync(join(work, 'dist', 'index.html'), '<!doctype html>')
+      writeFileSync(join(work, 'dist', 'assets', 'app.js'), 'const u = "https://inventedproject.supabase.co"; const k = "sb_publishable_invented123";')
+      let failure = ''
+      try {
+        execFileSync(process.execPath, [join(work, 'scripts', 'vercel-output.mjs'), 'https://inventedproject.supabase.co'], { cwd: work, stdio: 'pipe' })
+      } catch (error) {
+        failure = String(error.stderr)
+      }
+      expect(failure).toContain('/lantern/:path*')
+      expect(failure).toContain('/(.*)')
+    } finally {
+      rmSync(work, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('the component gallery', () => {
