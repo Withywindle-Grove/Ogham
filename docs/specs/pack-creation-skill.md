@@ -5,6 +5,7 @@ rulings: docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md (7c-1 to 7
 intents: docs/intents/2026-12-01-pack-creation-skill.md (accepted, ruled 2026-12-03)
 review: docs/health/project-review-2026-12-02-pack-rules.md (the 108 rules, their marks and proposed homes: the consolidation's input; its rule numbers are cited as R-n below)
 mockups: none: no screen; a skill, docs and the pack tools' own scripts
+rulings-491: docs/design/rulings/491-flags-2026-12-03.md (7c-15 to 7c-19: ticket #491's flags, for #492)
 order: the build waits for the loop 7 retro (Francis waived the order rule for intent, sitting A, spec and tickets only, 3 Dec: "start 7c per advisor"). Loop 8 (the setting's rebuild) is built from this skill and is its proof
 estimate: 6 / 8 / 11 builder turns, low / likely / high, before review rounds; plus the Pack Creator's private step
 ---
@@ -49,6 +50,8 @@ Every question carries the skill's suggestion and the page. The answers go into 
 **The document audit** (7c-5 A, 7c-6 A): optional, preferred. Notes per section of the book, in a short template: the part's kind, its tags and stat-block kinds from 07's closed lists, then free lines of guidance. Read in full before the build and again beside each section. Where it and the skill's survey disagree, the audit wins and the hand-over lists the difference. With no audit, the skill writes its survey in the audit's template and the owner corrects it before the build. The skill carries a short guide on auditing well (the template, the closed lists, what helps a builder most, an invented example).
 
 **Whose words** (7c-8 C): every pack kind carries the book's exact words, except the fields that are the app's or the pack's own, listed in one 07 table. The 8-word copy check stays information only.
+
+**Ruled after #491** (7c-15 to 7c-19, `docs/design/rulings/491-flags-2026-12-03.md`): a field no ruling gave an owner holds the book's words where the book prints them, else a short line in the pack's own words; `title` and a trait list's `help` are the pack's own (7c-15). Published errata are applied; a misprint with no errata stays as printed, with a note, and the owner rules each one (7c-16). Rule panels carry the book's whole rules text and are player-readable unless the book marks them GM-only (7c-18). A real person's name appears only in `meta.author`, `meta.credits` and `provenance` (7c-19). The in-app converter text gains one sentence (7c-17), pending Francis's approval of its words.
 
 **The review and its end** (7c-10 B, 7c-11 A, 7c-12 a):
 
@@ -135,7 +138,7 @@ One reviewer under one name, `pack-reviewer`: it reads the pack, the book, 07, t
 
 | File | The change |
 |---|---|
-| `docs/07-content-packs.md` | New table "Whose words each field holds" (7c-8 C; R6–R10; answers routed ⚑ 13); the IP rules and "Adventure packs: content rules" rewritten to it; the hidden-item section lb-8 asked for, in one place (R14, stale 14); `kindWord` on a place (gap 7); the field rules from the playbook's lessons and the method's conventions (R51, R55, R57–R66, R69, R70, R73–R75), where 07 lacks them; the intro's converter line, §18 and §19 cut to one line and a link to the skill; the appendix's "converter skill" line to the new name |
+| `docs/07-content-packs.md` | New table "Whose words each field holds" (7c-8 C; R6–R10; answers routed ⚑ 13); the IP rules and "Adventure packs: content rules" rewritten to it; the hidden-item section lb-8 asked for, in one place (R14, stale 14); `kindWord` on a place (gap 7); the field rules from the playbook's lessons and the method's conventions (R51, R55, R57–R66, R69, R70, R73–R75), where 07 lacks them; the intro's converter line, §18 and §19 cut to one line and a link to the skill; the appendix's "converter skill" line to the new name; and, at #492, the rulings on #491's flags (7c-15, 7c-16, 7c-18, 7c-19; 7c-17's sentence once Francis approves it): see "#492 also applies" under the tickets |
 | `docs/11-modelling-gaps.md` | Its header: how a gap row is written, who rules it, and the stricter neutral-words rule (no page numbers, rolls or rules text) (7c-12 f; R3, R25); the pointer to the playbook replaced |
 | `docs/09-decisions-log.md`, Standing rulings | The pack-notes line corrected to 7c-8 (done in this spec's commit) |
 | `.claude/README.md` | The Pack Creator's row (model and effort as it runs today; 7c-12 e; R16, R17); `pack-reviewer`'s row: one reviewer, its reading rule, linking the skill's reviewer file; `pack-tools` pointing at the skill |
@@ -183,6 +186,14 @@ A rule the checker enforces is named in the skill by a link to `docs/testing.md`
 - #495 the old pack files go, every pointer moves to the skill (docs; after #494 and #489).
 
 #488, #489, #490 and #179 share no file and can run side by side; #491 to #495 run in that order.
+
+**#492 also applies** (ruled after filing, 3 Dec; `docs/design/rulings/491-flags-2026-12-03.md`), all in `docs/07-content-packs.md`:
+- **7c-15, the table "Whose words each field holds".** One new row for the fields with the middle way: an item's `appearsAs`, `noticed` and `looks`, a stat block's `description`, a `contents` or `hazards` entry's `appearance`, `group`: "the book's words where the book prints them; else a short line in the pack's own words". The row for a faction's `relations` changes from "The pack's own, as ruled (G-33)" to the same words (what the app does with the word is unchanged). One new row, "The pack's own": `title` (a title the pack gives; a reference panel's `title` and an entry's `heading` follow the book's headings, 7c-10 B) and a trait list's `help`. Each field's own line elsewhere in 07 says the same or links to the table.
+- **7c-16, "Around the table".** One bullet: published errata are applied (ex-5); a misprint with no errata stays as printed, with a note in the entry's or table's `notes`, and the owner rules each one (as pk-11). R114 is not written; this bullet replaces it.
+- **7c-19, "Around the table".** The bullet on who wrote a line gains the clause: a real person's name appears only in `meta.author`, `meta.credits` and `provenance`. This is R119's first half as F14 A ruled it.
+- **7c-18, "Around the table".** The bullet "The whole rules prose is carried" cites 7c-18 and its 09 line of 2026-12-03, and gets back the clause #491 left out: a rule panel is player-readable unless the book marks it GM-only (the pack marks it `"gmOnly": false`). It says in the same place that the format's default is unchanged and that the app does not yet open such a panel to players (11, G-247): nothing here opens data.
+- **7c-17, the appendix "Convert with an AI": pending Francis's approval.** One sentence after "…and every number as printed." Proposed, not approved: "Where the content comes from a book, keep the book's own wording for everything else it prints too (descriptions, names, lists), and write a short plain line only where the book prints nothing; content of your own stays in your own words." #492 writes it only when the driver confirms Francis's yes on the exact words; without it, #492 leaves the appendix's sentence as it is and says so in its `pr-text.md`.
+- **#491's departure is accepted**: its nine reworded field lines stand; #492 does not turn them back.
 
 ## Testing Decisions
 
