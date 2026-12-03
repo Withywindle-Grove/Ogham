@@ -9,6 +9,7 @@
 //     keeps it on their sheet.", "Pell uses it too.", one button "Turn Ash-kin back on", which turns it on at once with
 //     the toast "Allowed Ash-kin." and Undo; the lines go, and Undo brings them back;
 //   * the same line tops the GM's view of Wren's sheet, and opens the same pop-up;
+//   * when the read throws, the toast says nothing changed and the button works again (cs-22);
 //   * on a retired campaign the button stays and says why, changing nothing;
 //   * Ola, Wren's player, sees no such line on her screen (pt-13 stands).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -172,6 +173,26 @@ describe("the GM's flag on the Players page (56-4)", () => {
     await user.click(screen.getByRole('button', { name: 'View Wren’s sheet' }));
     await user.click(await screen.findByRole('button', { name: LINE }));
     expect(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' })).toBeTruthy();
+  });
+
+  // Purpose: when reading the campaign's rules throws (the connection drops mid-read), the toast says nothing changed
+  // and the button works again: a second tap turns Ash-kin back on (cs-22).
+  it('says so when the read throws, and the button works again', async () => {
+    await campaignWithAshKinOff();
+    const user = await openPlayers();
+    await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
+    forgetCampaignSetting();
+    const from = world.db.from.bind(world.db);
+    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (table === 'campaigns') throw new Error('The connection dropped');
+      return from(table as never);
+    }) as unknown as typeof world.db.from);
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    expect(await screen.findByText("Couldn't read this campaign's rules, so nothing changed. Try again.")).toBeTruthy();
+    spy.mockRestore();
+    expect(stored()['$pick:ash-kin']).toBe('off');
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
   });
 
   // Purpose: on a retired campaign the button stays tappable and says why; nothing changes.

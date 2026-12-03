@@ -31,11 +31,6 @@ export const allowedParts = (choices: Choices): string[] => idsUnder(choices, PA
 /** The pick-many member ids a pack link allows, in the order stored. */
 export const allowedPicks = (choices: Choices): string[] => idsUnder(choices, PICK_KEY);
 
-/** A link's choices without the allowed state: the options' own choices alone. */
-export function optionChoicesOnly(choices: Choices): Choices {
-  return Object.keys(choices).some(isAllowedKey) ? Object.fromEntries(Object.entries(choices).filter(([key]) => !isAllowedKey(key))) : choices;
-}
-
 /** One attached pack as the gate reads it: its stored choices, and the parts and groups its file has (absent: none). */
 export interface AllowedSource {
   optionChoices: Choices;
@@ -70,6 +65,21 @@ export function withPartAllowed(
 ): Choices {
   const own = allowed && part.kind === 'adventure' ? startingChoices([part], entries, [part.id]) : {};
   return { ...choices, ...own, [partKey(part.id)]: allowed ? 'on' : 'off' };
+}
+
+/**
+ * `choices` with the keys a change moved (those that differ between `from` and `to`) set as `to` has them, a key `to`
+ * lacks taken out; every other key stays as it is. A change replayed on a link's choices read fresh (a change saved
+ * since the screen read them is kept), or, from after to before, its Undo, which puts back only what it moved.
+ */
+export function withMoved(choices: Choices, from: Choices, to: Choices): Choices {
+  const out = { ...choices };
+  for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    if (from[key] === to[key]) continue;
+    if (to[key] === undefined) delete out[key];
+    else out[key] = to[key]!;
+  }
+  return out;
 }
 
 /** The link's choices with these pick-many members allowed or not (sp-11; Allow all and Allow none are one change). */

@@ -334,7 +334,7 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
 
   // Purpose: an article the campaign doesn't allow offers its table nowhere on the Scene (the GM can't pin or roll it),
   // while an allowed article's table is offered as before.
-  it.fails('offers an allowed article’s table, and not an unallowed one’s', async () => {
+  it('offers an allowed article’s table, and not an unallowed one’s', async () => {
     const { gm } = withZine();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
@@ -345,7 +345,7 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
 
   // Purpose: an article the campaign doesn't allow schedules none of its remind hooks on the clock, while an allowed
   // article's hook comes due as before.
-  it.fails('schedules an allowed article’s hook, and not an unallowed one’s', async () => {
+  it('schedules an allowed article’s hook, and not an unallowed one’s', async () => {
     const { gm } = withZine();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Start session' }));

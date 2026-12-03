@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import type { Choices } from '../modules/library/optionGate.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
@@ -94,23 +94,29 @@ export function SwitchedOffLines({
   // rules.setOptions; the choices before and after, or null when it didn't save (the error toast says why).
   async function saveLink(linkId: string, update: ChoicesUpdate): Promise<Saved | null> {
     setBusy(true);
-    const found = await loadCampaignSetting(db, user.id, campaign.id);
-    const link = found?.packs.find((p) => p.id === linkId);
-    if (!link) {
-      setBusy(false);
+    try {
+      const found = await loadCampaignSetting(db, user.id, campaign.id);
+      const link = found?.packs.find((p) => p.id === linkId);
+      if (!link) {
+        toast({ text: READ_FAILED_WORDS, error: true });
+        return null;
+      }
+      const after = update(link.optionChoices);
+      const saved = await runCommand(registry, db, user, setPackOptions, { campaignId: campaign.id, campaignPackId: linkId, optionChoices: after });
+      if (!saved.ok) {
+        toast({ text: saved.message, error: true });
+        return null;
+      }
+      forgetCampaignSetting(campaign.id);
+      onChanged();
+      return { before: link.optionChoices, after };
+    } catch {
+      // A read or a save that threw: nothing saved, the button works again, and the toast says so (cs-22).
       toast({ text: READ_FAILED_WORDS, error: true });
       return null;
+    } finally {
+      setBusy(false);
     }
-    const after = update(link.optionChoices);
-    const saved = await runCommand(registry, db, user, setPackOptions, { campaignId: campaign.id, campaignPackId: linkId, optionChoices: after });
-    setBusy(false);
-    if (!saved.ok) {
-      toast({ text: saved.message, error: true });
-      return null;
-    }
-    forgetCampaignSetting(campaign.id);
-    onChanged();
-    return { before: link.optionChoices, after };
   }
 
   // "Turn Ash-kin back on": allowed again at once (an adventure's own rules with it, sp-4), then "Allowed Ash-kin."
@@ -124,16 +130,7 @@ export function SwitchedOffLines({
     );
     if (!saved) return;
     setOpen(null);
-    const moved = Object.keys(saved.after).filter((key) => saved.after[key] !== saved.before[key]);
-    const back = (choices: Choices): Choices => {
-      const out = { ...choices };
-      for (const key of moved) {
-        if (saved.before[key] === undefined) delete out[key];
-        else out[key] = saved.before[key]!;
-      }
-      return out;
-    };
-    toast({ text: partToastWords(piece.name, true), onUndo: () => void saveLink(piece.linkId, back) });
+    toast({ text: partToastWords(piece.name, true), onUndo: () => void saveLink(piece.linkId, (choices) => withMoved(choices, saved.after, saved.before)) });
   }
 
   const words = shown ? flagWords(shown, characterId, flags.links.find((l) => l.id === shown.linkId) ?? {}, flags.entries.filter((e) => e.packId === shown.packId), flags.events) : null;

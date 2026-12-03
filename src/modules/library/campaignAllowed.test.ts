@@ -15,11 +15,11 @@ import {
   gateOf,
   isAllowedKey,
   listOf,
-  optionChoicesOnly,
   partKey,
   pickKey,
   switchedOffAt,
   withPartAllowed,
+  withMoved,
   withPicks,
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
@@ -119,7 +119,17 @@ describe('the allowed state, stored', () => {
     const choices = { 'reed-dice': 'on', '$part:mire-beasts': 'on', '$part:drowned-chapel': 'off', '$pick:ash-kin-warden': 'on' };
     expect(allowedParts(choices)).toEqual(['mire-beasts']);
     expect(allowedPicks(choices)).toEqual(['ash-kin-warden']);
-    expect(optionChoicesOnly(choices)).toEqual({ 'reed-dice': 'on' });
+  });
+
+  // Purpose: a change replayed on choices saved since moves only its own keys, and its Undo puts back only those,
+  // so a change made in between (another switch, a rule) is kept either way.
+  it('moves only the keys a change moved, there and back', () => {
+    const before = { 'reed-dice': 'on', '$part:mire-beasts': 'off' };
+    const after = { 'reed-dice': 'on', '$part:mire-beasts': 'on', 'chapel-tide': 'on' };
+    const since = { 'reed-dice': 'off', '$part:mire-beasts': 'off', '$pick:ash-kin-warden': 'on' };
+    const done = withMoved(since, before, after);
+    expect(done).toEqual({ 'reed-dice': 'off', '$part:mire-beasts': 'on', 'chapel-tide': 'on', '$pick:ash-kin-warden': 'on' });
+    expect(withMoved(done, after, before)).toEqual(since);
   });
 
   // Purpose: a pack with no parts and no groups gets no gate, so it reads as before; one with parts and nothing stored allows none.

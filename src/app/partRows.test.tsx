@@ -204,7 +204,7 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
 
   // Purpose: an article switched on and, a moment later, before that save is done, one of the adventure's own rules
   // switched off are both kept: neither save overwrites the other, whichever kind comes first.
-  it.fails('keeps both an allow switch and a quick rule switch after it', async () => {
+  it('keeps both an allow switch and a quick rule switch after it', async () => {
     campaign({ '$part:abbey': 'on', 'rising-water': 'on', 'lamp-oil': 'on' });
     const { zine } = await openKinds();
     const own = within(await zine.findByRole('group', { name: `${ABBEY}: its own rules` }));
@@ -215,7 +215,7 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
   });
 
   // Purpose: the same, the other way round: a rule switched off, then an article switched on before that save is done.
-  it.fails('keeps both a rule switch and a quick allow switch after it', async () => {
+  it('keeps both a rule switch and a quick allow switch after it', async () => {
     campaign({ '$part:abbey': 'on', 'rising-water': 'on', 'lamp-oil': 'on' });
     const { zine } = await openKinds();
     const own = within(await zine.findByRole('group', { name: `${ABBEY}: its own rules` }));

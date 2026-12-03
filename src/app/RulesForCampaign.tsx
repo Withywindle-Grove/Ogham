@@ -44,7 +44,7 @@ import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { loadMethodOf } from './loadMethod.ts';
@@ -72,11 +72,19 @@ const CHARACTER_FIELDS = 'fields';
 /** A phone keeps one group open at a time (lr-7); the phone breakpoint of docs/06 Layouts. */
 /** A change to a pack link's choices, applied to them as they stand when it runs (C3, C05). */
 type ChoicesUpdate = (choices: Choices) => Choices;
-/** The link's choices before and after a saved change of its allowed state. */
-interface AllowSaved {
+/** A change to one pack link's choices. */
+interface LinkUpdate {
+  linkId: string;
+  update: ChoicesUpdate;
+}
+/** A pack link's choices before and after a saved change. */
+interface LinkSaved {
+  linkId: string;
   before: Choices;
   after: Choices;
 }
+/** A saved change's Undo: each link's moved keys back as they were (a change saved since is kept). */
+const undoOf = (saved: readonly LinkSaved[]): LinkUpdate[] => saved.map((s) => ({ linkId: s.linkId, update: (choices: Choices) => withMoved(choices, s.after, s.before) }));
 
 /** A change to the allowed state when the campaign's rules couldn't be read first: nothing is saved. */
 export const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
@@ -123,8 +131,8 @@ export function RulesForCampaign({
   // The clock, for the first day's start time (B13): whether it has moved decides if the start time can still move it.
   const [startClock, setStartClock] = useState<{ clock: Clock; moved: boolean } | 'unread' | null>(null);
   const here = useRef<HTMLDivElement>(null);
-  // A pick list's saves, one after another (C3): each reads the link's choices as the last one left them.
-  const allowing = useRef<Promise<unknown>>(Promise.resolve());
+  // The packs' choices saves, one after another (C3): each reads the links' choices as the last one left them.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const toast = useToast();
   // Changes save at once; "Saved" follows the last one (ruled 2026-10-26).
   const savedToast = useSavedToast();
@@ -233,55 +241,66 @@ export function RulesForCampaign({
     } else toast({ text: saved.message });
   }
 
-  // Packs' optional-rule choices, and the load method when it moves (A3), in one logged change (rules.setOptions).
-  async function setOptions(changes: readonly { linkId: string; choices: Choices }[], mode: EncumbranceMode | undefined): Promise<boolean> {
-    const [first, ...others] = changes;
-    if (!first) return false;
-    setBusy(true);
-    const saved = await runCommand(registry, db, user, setPackOptions, {
-      campaignId: campaign.id,
-      campaignPackId: first.linkId,
-      optionChoices: first.choices,
-      others: others.map((c) => ({ campaignPackId: c.linkId, optionChoices: c.choices })),
-      ...(mode ? { encumbranceMode: mode } : {}),
+  // Packs' optional-rule choices and allowed state, and the load method when it moves (A3), in one logged change
+  // (rules.setOptions). Every such save on this screen, a rule's or an allow switch's, waits for the one before and
+  // applies its change to the links' choices read fresh (C3, C05; review of #400): a quick second tap of either kind
+  // never undoes the first. Each link's choices before and after, or null when it did not save (a toast says why).
+  function setOptions(updates: readonly LinkUpdate[], mode: EncumbranceMode | undefined): Promise<LinkSaved[] | null> {
+    const run = saving.current.then(() => saveOptions(updates, mode));
+    // A read or a save that threw: nothing saved, and the switch says so rather than doing nothing (cs-22).
+    const settled = run.catch(() => {
+      toast({ text: READ_FAILED_WORDS, error: true });
+      return null;
     });
-    setBusy(false);
-    if (!saved.ok) {
-      toast({ text: saved.message, error: true });
-      return false;
-    }
-    forgetCampaignSetting(campaign.id);
-    if (mode && settings) setSettings({ ...settings, encumbrance: { ...(typeof settings.encumbrance === 'object' && settings.encumbrance && !Array.isArray(settings.encumbrance) ? settings.encumbrance : {}), mode } });
-    setSetting(await loadCampaignSetting(db, user.id, campaign.id));
-    return true;
-  }
-
-  // Undo over confirm (lr-7): the change happens at once; Undo saves what each had before again (a new logged change).
-  async function changeOptions(plan: OptionsPlan, text: string) {
-    const done = await setOptions(plan.changes.map((c) => ({ linkId: c.linkId, choices: c.next })), plan.mode?.next);
-    if (!done) return;
-    toast({ text, onUndo: () => void setOptions(plan.changes.map((c) => ({ linkId: c.linkId, choices: c.previous })), plan.mode?.previous) });
-  }
-
-  // The campaign's allowed state changed (C3, C05): saved at once, one rules.setOptions each, in the order tapped, each on
-  // the link's choices as they stand after the one before (a quick second tap never undoes the first). The choices
-  // before and after, or null when it did not save (the error toast says why).
-  function allowWith(linkId: string, update: ChoicesUpdate): Promise<AllowSaved | null> {
-    const run = allowing.current.then(async () => {
-      const found = await loadCampaignSetting(db, user.id, campaign.id);
-      const link = found?.packs.find((p) => p.id === linkId);
-      // The link couldn't be read (gone, or no copy here): nothing saved, and the switch says so rather than doing nothing.
-      if (!link) {
-        toast({ text: READ_FAILED_WORDS, error: true });
-        return null;
-      }
-      const after = update(link.optionChoices);
-      return (await setOptions([{ linkId, choices: after }], undefined)) ? { before: link.optionChoices, after } : null;
-    });
-    const settled = run.catch(() => null);
-    allowing.current = settled;
+    saving.current = settled;
     return settled;
   }
+
+  async function saveOptions(updates: readonly LinkUpdate[], mode: EncumbranceMode | undefined): Promise<LinkSaved[] | null> {
+    if (updates.length === 0) return null;
+    setBusy(true);
+    try {
+      const found = await loadCampaignSetting(db, user.id, campaign.id);
+      const saved: LinkSaved[] = [];
+      for (const { linkId, update } of updates) {
+        const link = found?.packs.find((p) => p.id === linkId);
+        // A link couldn't be read (gone, or no copy here): nothing saved.
+        if (!link) {
+          toast({ text: READ_FAILED_WORDS, error: true });
+          return null;
+        }
+        saved.push({ linkId, before: link.optionChoices, after: update(link.optionChoices) });
+      }
+      const [first, ...others] = saved;
+      const done = await runCommand(registry, db, user, setPackOptions, {
+        campaignId: campaign.id,
+        campaignPackId: first!.linkId,
+        optionChoices: first!.after,
+        others: others.map((c) => ({ campaignPackId: c.linkId, optionChoices: c.after })),
+        ...(mode ? { encumbranceMode: mode } : {}),
+      });
+      if (!done.ok) {
+        toast({ text: done.message, error: true });
+        return null;
+      }
+      forgetCampaignSetting(campaign.id);
+      if (mode) setSettings((now) => (now ? { ...now, encumbrance: { ...(typeof now.encumbrance === 'object' && now.encumbrance && !Array.isArray(now.encumbrance) ? now.encumbrance : {}), mode } } : now));
+      setSetting(await loadCampaignSetting(db, user.id, campaign.id));
+      return saved;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Undo over confirm (lr-7): the change happens at once; Undo puts back what it moved (a new logged change).
+  async function changeOptions(plan: OptionsPlan, text: string) {
+    const done = await setOptions(plan.changes.map((c) => ({ linkId: c.linkId, update: (choices: Choices) => withMoved(choices, c.previous, c.next) })), plan.mode?.next);
+    if (!done) return;
+    toast({ text, onUndo: () => void setOptions(undoOf(done), plan.mode?.previous) });
+  }
+
+  // The campaign's allowed state changed (C3, C05): saved at once, one rules.setOptions each, in the order tapped.
+  const allowWith = (linkId: string, update: ChoicesUpdate): Promise<LinkSaved | null> => setOptions([{ linkId, update }], undefined).then((saved) => saved?.[0] ?? null);
 
   // A pick list's members allowed or not (C3, sp-11). No toast here: closing the pop-up shows one for the visit.
   const allow = (linkId: string, memberIds: readonly string[], allowed: boolean): Promise<boolean> =>
@@ -299,18 +318,9 @@ export function RulesForCampaign({
     const entries = setting?.all.filter((e) => e.packId === link.packId) ?? [];
     void allowWith(link.id, (choices) => withPartAllowed(choices, part, allowed, entries)).then((saved) => {
       if (!saved) return;
-      const moved = Object.keys(saved.after).filter((key) => saved.after[key] !== saved.before[key]);
-      const back = (choices: Choices): Choices => {
-        const out = { ...choices };
-        for (const key of moved) {
-          if (saved.before[key] === undefined) delete out[key];
-          else out[key] = saved.before[key]!;
-        }
-        return out;
-      };
       // Switched off, the toast names who holds something from it (#328; 56-3): "Wren and Pell use it."
       const users = allowed ? [] : usersOf(partKeys(entries, part.id), link.packId);
-      toast({ text: partToastWords(part.name, allowed, users), onUndo: () => void allowWith(link.id, back) });
+      toast({ text: partToastWords(part.name, allowed, users), onUndo: () => void setOptions(undoOf([saved]), undefined) });
     });
   }
 
