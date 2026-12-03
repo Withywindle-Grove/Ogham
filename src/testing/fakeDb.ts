@@ -7,7 +7,9 @@ import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
+import type { Choices } from '../modules/library/options.ts';
 import { PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
+import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
@@ -6346,16 +6348,21 @@ const LOGGED = [
 
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority), its pack's chosen options applied; null when none says.
+ * rules set that says it (the homebrew, then the highest priority), its pack's chosen options applied, each read through
+ * its option's rename (private.campaign_rules_sets, 20261203190000 and 20261203210000); null when none says.
  */
 function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | null {
   const saying = tables.campaign_packs
     .filter((cp) => cp.campaign_id === campaignId)
     .flatMap((cp) => {
       const pack = tables.packs.find((p) => p.id === cp.pack_id);
-      const choices = (cp.option_choices ?? {}) as Row;
-      return tables.library_entries
-        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet')
+      const entries = tables.library_entries.filter((e) => e.pack_id === cp.pack_id);
+      const choices = choicesReadThrough(
+        (cp.option_choices ?? {}) as Choices,
+        entries.map((e) => ({ kind: String(e.kind), packEntryId: String(e.pack_entry_id), data: (e.data ?? {}) as Row })),
+      );
+      return entries
+        .filter((e) => e.kind === 'rulesSet')
         .map((e) => {
           const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) };
           let death = data.death && typeof data.death === 'object' ? (data.death as Row) : {};
