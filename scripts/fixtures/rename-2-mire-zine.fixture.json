@@ -1,0 +1,12 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "rename-mire-zine", "name": "Invented mire zine (#363)", "shortName": "Mire zine", "version": "0.1", "kind": "setting", "requires": [{ "packId": "rename-fen-setting" }] },
+  "items": [
+    { "id": "eel-lamp", "name": "Eel lamp", "category": "gear", "weightCoin": 3, "notes": "Burns green, as the lantern-of-the-drowned did." },
+    { "id": "heron-hook", "name": "Heron hook", "category": "gear", "weightCoin": 2, "notes": "Bent like an old-lantern-of-the-drowned-style handle." }
+  ],
+  "startingKits": [
+    { "id": "drowned-kit", "name": "Drowned kit", "items": [{ "itemId": "lantern-of-the-drowned", "qty": 1 }, { "itemId": "lantern-07", "qty": 1 }, { "itemId": "eel-lamp", "qty": 1 }] }
+  ]
+}
