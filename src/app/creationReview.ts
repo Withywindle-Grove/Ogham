@@ -3,6 +3,10 @@
 // lands on the first failing step"). Pure: the review screen (CreationReview.tsx) and CreateCharacter supply the data.
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
+import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
+import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { treasureWhy } from './packHelpers.ts';
+import { tierWords } from './packHelpers.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -271,6 +275,19 @@ export function gearGroups(
   if (rest.length > 0) rows.push({ label: 'Also in the pack', items: rest.join(', '), ids: named });
   const count = lines.reduce((n, l) => n + l.qty, 0);
   return { rows, given, givenCount: itemCount(givenQty), summary: count === 0 ? 'Nothing yet' : [itemCount(count), load].filter(Boolean).join(', ') };
+}
+
+/**
+ * The load on the review's Gear line (cw-11): the tier, or the move in armour mode. When the GM has set the character's
+ * Carrying treasure switch (ca-2, frame 59-3), the move is followed by the summary's own words, lower case after a
+ * comma: "Move 3 paces, carrying treasure (the GM's call)". With no switch, no move (none known, or over the limit) or
+ * another mode, the words are as before.
+ */
+export function gearLoadWords(load: CarriedLoad, gmSwitch: TreasureSwitch): string {
+  const tier = tierWords(load);
+  if (load.mode !== 'armour' || gmSwitch === null || load.over || !load.movement) return tier;
+  const why = treasureWhy(load.treasureSuggested ?? load.carriesTreasure, gmSwitch);
+  return `${tier}, ${load.carriesTreasure ? 'carrying treasure' : 'not carrying treasure'} (${why})`;
 }
 
 /**

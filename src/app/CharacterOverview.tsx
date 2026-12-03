@@ -9,9 +9,9 @@ import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { leftWords, lightState, mayLight, secondsLeft } from '../modules/expedition/lightPlay.ts';
-import { carriedLoad, toLoadLine, wornArmour, type CarriedLoad } from '../modules/inventory/encumbrance.ts';
+import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
-import { atHandLines, isSeparate } from '../modules/inventory/packView.ts';
+import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
 import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 
@@ -98,9 +98,8 @@ export function CharacterOverview({
   }, [db, character.id, refresh]);
   const load: CarriedLoad = useMemo(() => {
     if (!rules) return { mode: 'none' };
-    const counting = lines.filter((l) => l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine);
-    return carriedLoad(counting, rules, encumbranceModeOf(settings), { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch });
-  }, [lines, rules, settings, treasureSwitch]);
+    return carrierLoad(lines, character.id, rules, encumbranceModeOf(settings), treasureSwitch);
+  }, [lines, character.id, rules, settings, treasureSwitch]);
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;
