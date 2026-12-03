@@ -15,6 +15,9 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 
 type Row = Record<string, unknown>;
 
+/** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
+const MAX_ROWS = 1000;
+
 // Like the database (fm-1): the travel commands whose lines are their group's.
 const TRAVEL_GROUP_LINES = ['travel.dayStart', 'travel.move', 'travel.setBudget', 'travel.forceMarch', 'travel.spendDay'];
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
@@ -6287,7 +6290,8 @@ class Query implements PromiseLike<Result> {
       return shaped.length === 1 ? { data: shaped[0], error: null } : { data: null, error: { message: 'Expected one row' } };
     }
     if (this.mode === 'maybe') return { data: shaped[0] ?? null, error: null };
-    return { data: this.limitTo === null ? shaped.slice(this.offset) : shaped.slice(this.offset, this.offset + this.limitTo), error: null };
+    // Like the database (supabase/config.toml, max_rows): one read sends at most 1,000 rows, so a long read is paged.
+    return { data: shaped.slice(this.offset, this.offset + Math.min(this.limitTo ?? MAX_ROWS, MAX_ROWS)), error: null };
   }
 }
 
