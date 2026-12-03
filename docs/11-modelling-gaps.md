@@ -1,6 +1,16 @@
 # 11 — Modelling gaps register
 
-Lists the rules and data shapes from real sources that the app or the pack format can't yet express. Pack converters add rows (see the converter skill's `PLAYBOOK.md` §2). The design agent reviews the register and gives each row a release, which then appears in `08` or its parking lot. Each row describes the mechanism in neutral words: no game, book or rule names. Neutral pack IDs only.
+Lists the rules and data shapes from real sources that the app or the pack format can't yet express.
+
+**How a gap row is written** (7c-12 f, 2026-12-03, `design/rulings/loop7c-pack-creation-skill-2026-12-03.md`; the steps that find a gap are the pack creation skill's, [`.claude/skills/pack-creation/`](../.claude/skills/pack-creation/)):
+
+| Step | What it says |
+|---|---|
+| One row per mechanism | Every rule or data shape the format or the app can't express gets a row, and nothing is built on it until it is ruled. Before adding one, check whether a row already covers it; if so, add the pack's neutral ID to that row's Seen in |
+| Kind | 🟡 when the format needs a new field or shape and the app needn't change; 🔴 when the app or the data model must change |
+| Neutral words | The mechanism, never the book: no game, book or rule names, no page numbers, no rolls, no rules text. Write "movement set by worn armour weight rather than carried weight", not the book's rule. Neutral pack IDs only (`00-start-here.md`) |
+| Who adds it | The Pack Creator, with one message per gap to Design, its options and a lean |
+| Who rules it | Design, then Francis: the row gets a release (shown in `08` or its parking lot) or a decision, with its 09 line |
 
 Releases reviewed with Francis on 2026-10-28. Rows G-25 to G-38 added 2026-10-31 from the byzantine-dungeon survey (not yet reviewed); G-39 to G-42 from its stage-1 build, G-33 and G-39 to G-41 ruled 2026-11-01; G-43 to G-46 from the M5 gate (B1, B2, B4, B6), ruled 2026-11-01; G-48 to G-67 (ruled 2026-11-01, `design/rulings/m5b-zine-gaps-2026-11-01.md`) from the zine-compendium survey and stages 1–4 (2026-11-01, not yet reviewed); G-47 from the M5b-0 weapon skills ruling (parked). G-68 to G-70 added 2026-11-01 from byzantine-dungeon stage 2 (the volume-4 appendices). G-71 to G-79 added 2026-11-02 from the downtime survey (`design/notes/downtime-pack-shapes-2026-11-02.md`; not yet reviewed). G-80 added 2026-11-03 from the deathcaster-class conversion. G-81 to G-92 added 2026-11-03 from the fae-woodland creation survey; G-93 and G-94 from the classic-advanced survey; G-96 from the independent re-check.
 
