@@ -48,7 +48,7 @@ Loop 7b of the build loop, spec D. A setting's rebuild will reword about a thous
 12. As a GM, I want the preview to say how many places will be refreshed and to name each edited place, so that I know what the Update does to my campaigns before I press it.
 13. As a GM, I want a place whose book words did not change left alone and unmentioned, so that the preview lists only real changes.
 14. As a GM, I want the Update's Undo to put back the refreshed places' words, so that one tap reverses the whole Update.
-15. As a player, I want nothing I have already been shown to change under me without the GM knowing, so that the table's record holds (⚑ D-1 decides how).
+15. As a player, I want nothing I have already been shown to change under me without the GM knowing, so that the table's record holds (D-1 A, ruled at sitting B: a piece already shown keeps its words).
 16. As a player, I want a refreshed place to keep its pieces hidden until the GM shows them, so that an Update never reveals anything.
 17. As a GM, I want a place made by hand never touched by an Update, so that only the pack's own places follow the pack.
 18. As a GM, I want a place whose entry the new version removes left with its words, so that a removal never empties a place (loop 7 spec B's kept entry).
@@ -71,9 +71,9 @@ Loop 7b of the build loop, spec D. A setting's rebuild will reword about a thous
 - A place made from a pack (`place.fromPack`; linked by the pack and the entry's id) is **not edited** when its words still equal what the previous version's entry composes (`composePackPlace` of the entry the Update keeps, B-1 A): its name, its players' name, its notes and its pieces. A pure function, `placeRefresh`, takes the place as stored, the old entry and the new entry, and gives one of: unchanged (the book's words did not change), refresh (with the new words), or kept-edited (the GM's words differ from the old composition). Comparing to the old composition, not to a stored "edited" flag, means an edit undone counts as not edited and no migration marks places.
 - A place whose entry the new version removes is left as it is; one renamed through `replaces` is matched through the old-id map, as loop 7 spec B resolves every id.
 - The refresh writes in the same request as the Update, through the Update's database function, so a failed Update writes nothing (story 23); it is part of the Update's one logged change, and the Update's Undo puts the old words back. Nothing is erased: the old words are kept in the change's event (hard rule 4). One migration (the Update's function, and the place words it may write), on the TEST project first; it rewrites stored place words, so its push to the main project waits for Francis's explicit OK, with what it rewrites said in plain words (CLAUDE.md, Database changes).
-- Hidden means hidden: a refreshed piece keeps its shown state; a piece not yet shown stays unshown; a GM-only fact goes to the piece's GM-only columns, as `composePackPlace` already splits them. What happens to a piece already shown to players: ⚑ D-1.
+- Hidden means hidden: a refreshed piece keeps its shown state; a piece not yet shown stays unshown; a GM-only fact goes to the piece's GM-only columns, as `composePackPlace` already splits them. A piece already shown to players keeps its words (D-1 A, ruled at sitting B).
 - The database refreshes places only in campaigns whose GM is the one updating; any other campaign using the pack is named in the result and left as it is (story 25).
-- Where "Book's words changed" is kept after the Update (only in the preview, or also on the place afterwards): ⚑ D-2. If on the place, it needs a stored mark (an additive column in the same migration).
+- "Book's words changed" shows in the preview only, with no stored mark (D-2 A, ruled at sitting B).
 
 **The changelog (D3; logic first).**
 - A pure function, `changelogBetween`, takes the pack's `meta.changelog` (read by 7b-B) and the library's and the file's versions and gives the lines in between, newest first. **One shared rule, one function:** the version order it uses is the one `meta.requires`' `minVersion` is compared by; if none exists as a function, D3 adds it and the requires check reuses it.
@@ -89,7 +89,7 @@ Loop 7b of the build loop, spec D. A setting's rebuild will reword about a thous
 
 **Scope checks for the builder** (stop and ask):
 - Any screen before the follow-up page is approved.
-- Changing a piece already shown to players before ⚑ D-1 is ruled.
+- Changing a piece already shown to players (D-1 A: it keeps its words).
 - A refresh written outside the Update's request, or into a campaign whose GM is not the one updating.
 - Pushing D2's migration to the main project.
 - A stored "edited" flag on places (D2 compares instead).
@@ -121,11 +121,11 @@ A good test checks what the GM would see and what the campaign holds after an Up
 
 ## Further Notes
 
-**Tickets (a guess, 4):** D1 `changesByKind` (logic); D2 `placeRefresh` and the refresh in the Update's request, its migration (logic and the database; after ⚑ D-1); D3 `changelogBetween` (logic); D4 the screens, once the follow-up page is approved.
+**Tickets (a guess, 4):** D1 `changesByKind` (logic); D2 `placeRefresh` and the refresh in the Update's request, its migration (logic and the database; D-1 ruled A); D3 `changelogBetween` (logic); D4 the screens, once the follow-up page is approved.
 
 **For sitting B (⚑):**
-- ⚑ D-1 · A piece already shown to players when its book words change. **A** keep its words (what players were shown stays the record); refresh only pieces not yet shown, the place counting as edited for the rest; **B** refresh it too, and the place's row in the preview says "Players have seen the old words"; **C** refresh it and say nothing. (No lean: A is safest for the table's record, B keeps the book whole.)
-- ⚑ D-2 · Where "Book's words changed" lives after the Update. **A** in the preview only (the list of edited places, each with Compare ›); **B** also on the place's GM page until the GM opens Compare, which needs a stored mark (one additive column). The follow-up page draws whichever is ruled.
+- D-1 · **Ruled A at sitting B (2026-12-01; confirmed 2026-12-03), see below.** A piece already shown to players when its book words change. **A** keep its words (what players were shown stays the record); refresh only pieces not yet shown, the place counting as edited for the rest; **B** refresh it too, and the place's row in the preview says "Players have seen the old words"; **C** refresh it and say nothing. (No lean: A is safest for the table's record, B keeps the book whole.)
+- D-2 · **Ruled A at sitting B (2026-12-01), see below.** Where "Book's words changed" lives after the Update. **A** in the preview only (the list of edited places, each with Compare ›); **B** also on the place's GM page until the GM opens Compare, which needs a stored mark (one additive column). The follow-up page draws whichever is ruled.
 
 **Mockups first:** no ticket here draws a screen until the follow-up page "Adventure shapes and Update all" is approved; the designer draws it with loop 7's pieces (F5 to F8, Update all from a folder, the grouped import notes).
 
