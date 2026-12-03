@@ -250,6 +250,35 @@ describe('messaging', () => {
     expect(screen.queryByText(/chart\.png/)).toBeNull();
   });
 
+  // Purpose (review of #475 round 2, nit 3): a picture of another type too large for a tablet to open safely (over
+  // 25 MB) is refused before it is opened, in the composer's own "too large" words.
+  it('refuses a very large picture of another type before opening it', async () => {
+    const { user, picker } = await gmPicker();
+    const reader = vi.fn(() => Promise.reject(new Error('should not be opened')));
+    vi.stubGlobal('createImageBitmap', reader);
+    await user.upload(picker, new File([new Uint8Array(26 * 1024 * 1024)], 'survey.tiff', { type: 'image/tiff' }));
+    expect(await screen.findByText('That picture is too large. Choose one under 10 MB.')).toBeTruthy();
+    expect(reader).not.toHaveBeenCalled();
+    expect(screen.queryByText(/survey\.tiff/)).toBeNull();
+  });
+
+  // Purpose (review of #475 round 2, nits 1 and 2): while Send waits for the picture it shows the busy state, and words
+  // typed during the wait are sent with the rest; the field is then emptied of what was sent.
+  it('a Send that waits for the picture shows it is busy and sends what was typed meanwhile', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+    await user.type(screen.getByLabelText('Message'), 'The ledger.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('true');
+    await user.type(screen.getByLabelText('Message'), ' Burn it.');
+    open();
+    await screen.findByText('Sent to Wren');
+    expect(rows().map((m) => m.body)).toEqual(['The ledger. Burn it.']);
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('false');
+  });
+
   it('offline, Send keeps the message on this device and sends it when the connection is back', async () => {
     const t = table();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });

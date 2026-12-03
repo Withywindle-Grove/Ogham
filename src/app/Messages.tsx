@@ -45,7 +45,7 @@ import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
+import { MAX_INPUT_BYTES, messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
 import { registry } from './services.ts';
 import './Messages.css';
 
@@ -490,6 +490,12 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   const field = useId();
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const [body, setBody] = useState(initial);
+  /** The words as they stand, read by a Send that waited for a picture (its own render's are older; review of #475). */
+  const written = useRef(body);
+  const write = (words: string) => {
+    written.current = words;
+    setBody(words);
+  };
   const [disappears, setDisappears] = useState(false);
   const [attachment, setAttachment] = useState<{ blob: Blob; name: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
@@ -510,8 +516,10 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
     preparing.current = null;
     if (!file) return;
     if (!file.type.startsWith('image/')) return show({ text: "That isn't a picture. Choose a photo or image file.", error: true });
-    // The 10 MB is the sent file's: a picture redrawn as JPEG is checked as it will go, by sendMessages.
-    if (SHOWN_AS_IS.includes(file.type) && file.size > ATTACHMENT_MAX_BYTES) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
+    // The 10 MB is the sent file's: a picture redrawn as JPEG is checked as it will go, by sendMessages. One to be
+    // redrawn is refused, in the same words, before it is opened when it is too large to open safely (review of #475).
+    const largest = SHOWN_AS_IS.includes(file.type) ? ATTACHMENT_MAX_BYTES : MAX_INPUT_BYTES;
+    if (file.size > largest) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
     const job = messagePicture(file).then(
       (blob) => ({ blob, name: file.name }),
       (problem: unknown) => {
@@ -539,12 +547,15 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
       if (!ready) return;
     }
     const sending = attached.current;
-    if (!body.trim() && !sending) return show({ text: 'Write something to send.', error: true });
+    const words = written.current;
+    if (!words.trim() && !sending) return show({ text: 'Write something to send.', error: true });
     setBusy(true);
-    const went = await messaging.send(to, { body, disappears, attachment: sending });
+    const went = await messaging.send(to, { body: words, disappears, attachment: sending });
     setBusy(false);
     if (went === false) return;
-    setBody('');
+    // Only what was sent leaves the field: words typed while it went stay.
+    const now = written.current;
+    write(now.startsWith(words) ? now.slice(words.length) : now);
     attach(null);
     setDisappears(false);
     onSent();
@@ -555,7 +566,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
       <div className="messages__write">
         <label className="field messages__field" htmlFor={field}>
           <span className="label">Message</span>
-          <textarea id={field} className="field__input field__textarea" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message…" value={body} onChange={(e) => setBody(e.target.value)} />
+          <textarea id={field} className="field__input field__textarea" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message…" value={body} onChange={(e) => write(e.target.value)} />
         </label>
         {/* Attach and Send together, their foot on the field's foot, wrapping under it on a phone (tf-9). */}
         <div className="messages__send">
@@ -564,7 +575,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
               Attach
             </button>
           )}
-          <button type="button" className="button-primary" onClick={() => void send()}>
+          <button type="button" className="button-primary" aria-busy={busy} onClick={() => void send()}>
             Send
           </button>
         </div>
