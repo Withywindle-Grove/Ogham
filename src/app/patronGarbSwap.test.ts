@@ -15,7 +15,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { addItem, type CarrierRef } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { copyOf } from './AddItem.tsx';
+import { copyOf } from './itemCopy.ts';
 import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { swapPatronGarb } from './patronGarbSwap.ts';
 import { registry } from './services.ts';
