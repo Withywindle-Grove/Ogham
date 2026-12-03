@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 61, supplement-import’s follow-ups (#463, #466, #467; awaiting approval)</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --popup-width-min:440px; --popup-width-max:720px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:760px; --device-phone-short:600px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); --foot-h:calc(var(--tap) + var(--space-2) * 2); }
+  .cut { width:var(--device-cut-w); height:var(--device-tablet-h); }
+  .bar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .ph .bar { grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); padding:0 var(--space-2); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; }
+  .body { padding:var(--space-4) var(--space-5); }
+  .ph .body { padding:var(--space-3) var(--space-4); }
+  .col { max-width:var(--device-cut-w); margin:0 auto; }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .h2 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); line-height:1.2; margin:0 0 var(--space-1); }
+  .guide { margin:0 0 var(--space-4); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* the source group's head, the kind folds (GroupToggle) and the topic groups; one indent at most (C2) */
+  .src { border-top:3px double var(--rule); margin-top:var(--space-3); padding-top:var(--space-2); }
+  .shead { padding:var(--space-1) 0 var(--space-2); }
+  .shead .name { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); font-variant:small-caps; overflow-wrap:anywhere; }
+  .fold { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:baseline; padding:var(--space-2) 0; box-sizing:border-box; min-height:calc(var(--tap) + var(--space-1)); border-bottom:var(--line-hair) dotted var(--rule); }
+  .fold b { font-family:var(--font-heading); font-size:var(--text-20); font-variant:small-caps; font-weight:var(--weight-heading); }
+  .fold .c { font-size:var(--text-14); color:var(--muted); }
+  .fold .when { display:block; font-size:var(--text-14); color:var(--muted); }
+  .fold.l2 { min-height:var(--tap); }
+  .fold.l2 b { font-size:var(--text-16); font-variant:normal; font-family:var(--font-body); font-weight:var(--weight-bold); }
+  .ind { margin-left:var(--space-5); }
+  .chev { color:var(--muted); }
+  /* a rule row (RuleRow) */
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .row.stack { grid-template-columns:minmax(0,1fr); }
+  .row.stack .right { justify-content:flex-start; }
+  .row .n { font-weight:var(--weight-bold); overflow-wrap:anywhere; display:flex; align-items:center; gap:var(--space-1); }
+  .row .m { font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .row .right { display:flex; align-items:center; gap:var(--space-2); }
+  /* a group of pick-list buttons shares one width, the widest one's (Francis, approval 30 Nov) */
+  .picks { display:grid; grid-template-columns:minmax(0,1fr) max-content; column-gap:var(--space-3); }
+  .picks > .row { grid-column:1 / -1; grid-template-columns:subgrid; }
+  .picks > .row .right .btn { width:100%; }
+  .picks.stack { grid-template-columns:max-content minmax(0,1fr); }
+  .picks.stack > .row > :first-child { grid-column:1 / -1; }
+  .picks.stack > .row > .right { grid-column:1; }
+  .seg { display:inline-flex; }
+  .seg span { min-height:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:var(--line-control) solid var(--control); background:var(--sheet); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .seg span + span { margin-left:calc(var(--line-control) * -1); }
+  .seg span:first-child { border-radius:var(--radius) 0 0 var(--radius); } .seg span:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+  .seg span.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); position:relative; z-index:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn small { font-weight:normal; font-size:var(--text-14); color:var(--muted); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.full { width:100%; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; margin:calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) calc(var(--space-3) * -1); }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  /* the Switch (ds-1c; bare variant tg-1): the track 52 by 28, the knob with a cross off and a tick on; on, the Selected wash, its edge and the glow */
+  .sw { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap); flex:none; }
+  .tr { position:relative; display:block; box-sizing:border-box; width:calc(var(--space-7) + var(--space-1)); height:calc(var(--space-5) + var(--space-1)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--sheet); }
+  .th { position:absolute; top:50%; left:var(--line-control); transform:translateY(-50%); box-sizing:border-box; width:calc(var(--space-5) - var(--line-selected)); height:calc(var(--space-5) - var(--line-selected)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); box-shadow:var(--shadow-button); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); line-height:1; color:var(--ink); }
+  [aria-checked="true"] > .tr, [aria-checked="true"] .right > .tr { border:var(--line-selected) solid var(--selected-edge); background:var(--selected); box-shadow:0 0 var(--space-2) var(--line-hair) color-mix(in srgb, var(--light-glow) 60%, transparent); }
+  [aria-checked="true"] > .tr > .th, [aria-checked="true"] .right > .tr > .th { left:calc(100% - var(--space-5) + var(--line-selected) - var(--line-hair)); border-color:var(--selected-edge); background:var(--sheet); }
+  .warnl { display:flex; gap:var(--space-2); align-items:center; color:var(--warning); font-weight:var(--weight-bold); margin-top:var(--space-1); }
+  .warnl svg { flex:none; }
+  .warnrow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:var(--tap); border-top:var(--line-hair) dotted var(--rule); margin-top:var(--space-2); }
+  .warnrow .warnl { margin:0; }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:center; box-sizing:border-box; height:var(--foot-h); padding:0 var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .ph .foot { padding:0 var(--space-4); display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); }
+  .scrolled { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-1); }
+  .goes { position:absolute; left:0; right:0; bottom:var(--foot-h); text-align:center; font-size:var(--text-14); color:var(--muted); background:linear-gradient(transparent, var(--page) 60%); padding:var(--space-6) 0 var(--space-1); z-index:2; }
+  .veil { position:absolute; inset:0; background:var(--scrim); z-index:4; }
+  .pop { position:absolute; left:50%; transform:translateX(-50%); top:var(--space-6); background:var(--popup); border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-4); box-sizing:border-box; box-shadow:var(--shadow-popup); z-index:5; }
+  .pop.w440 { width:var(--popup-width-min); } .pop.w720 { width:var(--popup-width-max); }
+  .sheetup { position:absolute; left:0; right:0; bottom:0; background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; border-top:var(--line-hair) solid var(--control); padding:var(--space-3) var(--space-4) var(--space-4); max-height:88%; overflow:hidden; box-shadow:var(--shadow-popup); z-index:5; }
+  .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:start; gap:var(--space-2); }
+  .hd .h2 { overflow-wrap:anywhere; margin-top:var(--space-2); }
+  .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .allrow { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin:var(--space-2) 0; }
+  .allrow .cnt { flex:1 1 auto; font-weight:var(--weight-bold); }
+  .ph .allrow .cnt { flex-basis:100%; }
+  .ph .allrow .btn { flex:1 1 0; }
+  .two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 var(--space-5); }
+  /* the toast in its dress (tr-1): the sheet's corner, ink back, page words, the pop-up shadow, the draining bar (tr-6) */
+  .toast { position:absolute; bottom:calc(var(--foot-h) + var(--space-3)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); min-width:calc(var(--tap) * 5); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; overflow:hidden; z-index:6; }
+  .tab .toast { left:50%; transform:translateX(-50%); bottom:var(--space-4); }
+  .ph .toast { left:var(--space-4); right:var(--space-4); }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  .toast .drain { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); width:55%; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--page) 65%, var(--ink)); }
+  .band { position:absolute; left:0; right:0; bottom:var(--foot-h); height:calc(var(--space-3) + var(--radius-sheet)); background:var(--page); z-index:5; }
+  /* the GM's character card */
+  .pc { padding:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--sheet); margin-bottom:var(--space-2); }
+  .pc .top { display:grid; grid-template-columns:calc(var(--space-7) + var(--space-2)) minmax(0,1fr) var(--space-5); gap:var(--space-3); align-items:center; }
+  .av { width:calc(var(--space-7) + var(--space-2)); height:calc(var(--space-7) + var(--space-2)); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .pc .n { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .lst { margin:0 0 var(--space-3); padding:0; list-style:none; }
+  .lst li { padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); overflow-wrap:anywhere; }
+  .lst li b { display:block; }
+  .kv { display:flex; justify-content:space-between; gap:var(--space-2); min-height:var(--tap); align-items:center; border-bottom:var(--line-hair) dotted var(--rule); }
+  .grey { filter:grayscale(1); }
+  .tag { font-size:var(--text-14); color:var(--muted); }
+  .sub { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); }
+  /* page 57's own: a core rule's "Always on" words where a switch would sit (not a control), and the chapter's lead line */
+  .always { font-size:var(--text-14); color:var(--muted); white-space:nowrap; min-height:var(--tap); display:inline-flex; align-items:center; }
+  .lead { font-size:var(--text-14); color:var(--muted); margin:var(--space-1) 0 0; }
+  .empty { padding:var(--space-4) 0; }
+  .manual { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:inline-flex; align-items:center; white-space:nowrap; }
+  /* page 61's own. The sheet's identity line (.sheet__identity: the heading face at 20 px) and the muted "(from …)" (NameFrom); the Pack row and its muted line (ItemRow's .pack__sub); the ready spell row (ReadySpellRow); the section label (SheetSection). */
+  .tab { height:auto; min-height:calc(var(--tap) * 6); }
+  .ph { height:auto; min-height:calc(var(--tap) * 6); }
+  .label { font-family:var(--font-heading); font-variant:small-caps; font-weight:var(--weight-heading); font-size:var(--text-20); margin:var(--space-4) 0 var(--space-1); }
+  .gtk { margin:0 0 var(--space-3); padding-left:var(--space-5); }
+  .gtk li { padding:var(--space-1) 0; overflow-wrap:anywhere; }
+  .id { font-family:var(--font-heading); font-size:var(--text-20); margin:0; overflow-wrap:anywhere; }
+  .nf { font-family:var(--font-body); font-weight:normal; font-size:var(--text-16); color:var(--muted); }
+  .tv { text-decoration:underline dotted; text-underline-offset:var(--space-1); }
+  .offl { font-size:var(--text-14); color:var(--muted); margin:var(--space-1) 0 0; overflow-wrap:anywhere; }
+  .h1 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); margin:0; overflow-wrap:anywhere; line-height:1.2; }
+  .sheet2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); }
+  .sec { border-top:3px double var(--rule); margin-top:var(--space-4); padding-top:var(--space-2); }
+  .sech { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-2); min-height:var(--tap); }
+  .sech .label { margin:0; }
+  .sech .link { min-height:var(--tap); display:inline-flex; align-items:center; overflow-wrap:anywhere; }
+  .lad { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .sp { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .sp b { display:block; overflow-wrap:anywhere; }
+  .sp .m { display:block; font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .lvl { font-weight:var(--weight-bold); margin:var(--space-3) 0 0; display:flex; justify-content:space-between; }
+  .lvl span { font-weight:normal; font-size:var(--text-14); color:var(--muted); }
+  .prow2 { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .prow2 b { display:block; font-weight:normal; overflow-wrap:anywhere; } .prow2 .m { display:block; font-size:var(--text-14); color:var(--muted); }
+  .opt3 { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-2) var(--space-3); margin:var(--space-2) 0; background:var(--sheet); }
+  .opt3 b { display:block; }
+  code { overflow-wrap:anywhere; }
+  .link { color:var(--accent); text-decoration:underline; }
+  .acts { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; margin:var(--space-3) 0; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, ids and numbers only. "Fen Rules, Advanced" stands for the setting (classic-advanced), "The Reed Zine"
+// for the supplement. Every kindred, class, patron, spell, creature and character is made up.
+const SET = 'Fen Rules, Advanced';
+const ZINE = 'The Reed Zine';
+const OFF = `Off: no longer in ${ZINE}`;
+const OLD = 'bog-lurker-of-the-drowned-causeways-that-ferrymen-name-in-the-daylight'; // 70 letters
+const NEW = 'fen-lurker-of-the-drowned-causeways-that-ferrymen-name-in-the-daylight'; // 70 letters
+const WREN = 'Wren Ashgrove-Underhill of the Cinder Roads';
+const LONGSPELL = 'Call the slow lantern-light across the drowned causeway at dusk';
+const bar = (left, title) => `<div class="bar"><span>${left}</span><span class="t">${title}</span><span></span></div>`;
+const x = '<span class="x" role="button" aria-label="Close">✕</span>';
+const ph = (m, inner, cls = '') => `<div class="dev ph ${cls} ${m}">${inner}</div>`;
+const tab = (m, inner) => `<div class="dev tab ${m}">${inner}</div>`;
+const pair = (fn, labelL = 'Light', labelD = 'Dark', shot = '') => `<div class="pair"><div><p>${labelL}</p><div${shot ? ` data-shot="${shot}-light"` : ''}>${fn('light')}</div></div><div><p>${labelD}</p><div${shot ? ` data-shot="${shot}-dark"` : ''}>${fn('dark')}</div></div></div>`;
+const stack = (fn, label, shot) => `<div><p class="cap" style="margin:var(--space-3) 0 var(--space-1)">${label}, light</p><div data-shot="${shot}-light" style="width:max-content">${fn('light')}</div><p class="cap" style="margin:var(--space-3) 0 var(--space-1)">${label}, dark</p><div data-shot="${shot}-dark" style="width:max-content">${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+
+// ---- 61-1 (#463): the renamed-id note under "Good to know" in Setting rules' Update preview ----
+const today = `${ZINE} renames "${OLD}" to "${NEW}"; ${SET} still names "${OLD}" in classes: "Lantern Warden" and spellLists: "Lamp lore".`;
+// ⚑ 1, the three wordings (A drawn; the lean)
+const wA = (where) => `Bog lurker has a new id in ${ZINE}: ${NEW}. ${where} in ${SET} still use its old id, ${OLD}.`;
+const wB = (where) => `${ZINE} changes the id ${OLD} to ${NEW}. ${SET} still uses the old id in ${where.charAt(0).toLowerCase() + where.slice(1)}.`;
+const wC = (where) => `Bog lurker has a new id in ${ZINE}. ${where} in ${SET} still use the old one.`;
+const TWO = 'The class Lantern Warden and the spell list Lamp lore';
+const SIX = 'The class Lantern Warden, the spell list Lamp lore, the table Wandering marsh and 3 more';
+const counts = `<div class="kv" role="button"><span>Renamed: 3</span><span class="chev">›</span></div>
+  <div class="kv" role="button"><span>Removed: 1</span><span class="chev">›</span></div>
+  <div class="kv" role="button"><span>New: 214</span><span class="chev">›</span></div>
+  <div class="kv" role="button"><span>Changed: 999</span><span class="chev">›</span></div>`;
+const who = `<p class="sub">2 characters it changes</p>
+  <ul class="lst">
+    <li><b>${WREN}</b>Her kindred Ash-kin is now called Ash-born. She keeps it.<br><span class="tag">The Marsh Road</span></li>
+    <li><b>Pell</b>His spell Mud step is no longer in ${ZINE}. It stays on his sheet, marked Off.<br><span class="tag">Winter at Reedholm</span></li>
+  </ul>`;
+const acts = (phone) => `<div class="acts"${phone ? ' style="display:grid;grid-template-columns:1fr"' : ''}><span class="btn pri">Update in 3 campaigns</span><span class="btn">Cancel</span></div>`;
+const gtk = (lines) => `<p class="label">Good to know</p><ul class="gtk">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>`;
+const f1today = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Setting rules')}<div class="body">
+  <p class="scrolled">Scrolled to the foot of the Update preview.</p>
+  ${counts}${gtk([today])}${acts(true)}</div>`);
+const f1phone = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Setting rules')}<div class="body">
+  <p class="scrolled">Scrolled to the foot of the Update preview.</p>
+  ${counts}${gtk([wA(TWO)])}${acts(true)}</div>`);
+const f1tab = (m) => tab(m, `${bar('<span class="back">‹ Campaign</span>', 'Setting rules')}<div class="body"><div class="col">
+  <p class="h2">Update ${ZINE}</p>
+  ${who}${counts}${gtk([wA(TWO), wA(SIX).replace('Bog lurker', 'Marsh wight').replace(NEW, 'marsh-wight').replace(OLD, 'wight')])}${acts(false)}</div></div>`);
+const f1opts = (m) => `<div class="dev ${m}" style="width:var(--device-phone-w);padding:var(--space-3) var(--space-4);box-sizing:border-box">
+  <div class="opt3"><b>A (drawn; the lean)</b>${wA(TWO)}</div>
+  <div class="opt3"><b>B</b>${wB(TWO)}</div>
+  <div class="opt3"><b>C</b>${wC(TWO)}</div></div>`;
+
+// ---- 61-2 (#466): the blocked tap on a kept, removed item ----
+const packRows = `<p class="label" style="margin-top:0">Backpack</p>
+  <div class="prow2" role="button"><span><b>Reed lantern</b><span class="m">${OFF}, 1 lb</span></span><span class="chev">›</span></div>
+  <div class="prow2" role="button"><span><b>Rations</b><span class="m">6 days, 6 lb</span></span><span class="chev">›</span></div>`;
+const why = `The Reed lantern is no longer in ${ZINE}, so it is off. It can’t be worn, held or used.`;
+const blockedPop = (phone) => `<div class="hd"><p class="h2">Can’t wield the Reed lantern</p>${x}</div><p style="margin:0">${why}</p>`;
+const f2tab = (m) => `<div class="dev cut ${m}" style="height:calc(var(--device-phone-short) - var(--space-8))">${bar('<span class="back">‹ Scene</span>', 'Pack')}<div class="body"><div class="col">${packRows}</div></div><div class="veil"></div><div class="pop w440" style="top:calc(var(--space-8) * 2)">${blockedPop(false)}</div></div>`;
+const f2ph = (m) => `<div class="dev ph fix ${m}" style="height:var(--device-phone-short)">${bar('<span class="back">‹</span>', 'Pack')}<div class="body">${packRows}</div><div class="veil"></div><div class="sheetup">${blockedPop(true)}</div></div>`;
+
+// ---- 61-3 (#467): the full sheet: the identity line, the Patron section, the Magic section ----
+// ⚑ 2 B (the lean): one muted line of its own under the line it marks, naming what is off; ⚑ 2 A: NameFrom's place and look.
+const idB = `<p class="id"><span class="tv">Lamplighter</span>, <span class="tv">Lantern Warden</span> 3, <span class="tv">Ash-kin</span></p><p class="offl">Off: Lantern Warden and Ash-kin, no longer in ${ZINE}</p>`;
+const idA = `<p class="id"><span class="tv">Lamplighter</span>, <span class="tv">Lantern Warden</span> 3 <span class="nf">(${OFF})</span>, <span class="tv">Ash-kin</span> <span class="nf">(${OFF})</span></p>`;
+const spell = (n, line, left, off) => `<div class="sp"><span><b>${n}</b><span class="m">${[off ? OFF : '', line].filter(Boolean).join(', ')}</span></span><span class="btn" role="button">Cast <small>${left}</small></span></div>`;
+const patron = `<div class="sec"><div class="sech"><span class="label">Patron</span><span class="link" role="button">The Mother of Reeds</span></div>
+  <p class="offl" style="margin-top:0">${OFF}</p>
+  <p class="lad">Her ladder, as built, from here down: the marks reached and the alternative spells.</p></div>`;
+const magic = `<div class="sec"><span class="label">Magic</span>
+  <p class="lvl">First level <span>2 of 3 left</span></p>
+  ${spell('Kindle', '1 turn, 30 ft', '1 left', false)}
+  ${spell('Mud step', '3 turns, touch', '1 left', true)}
+  ${spell(LONGSPELL, '1 hour, 120 ft', '0 left', true)}</div>`;
+const head = (id) => `<p class="h1">${WREN}</p>${id}<p class="small" style="margin:var(--space-1) 0 0">The Lamp Company</p>`;
+const f3tab = (m) => tab(m, `${bar('<span class="back">‹ Characters</span>', 'Sheet')}<div class="body"><div class="sheet2">
+  <div>${head(idB)}<p class="lad" style="margin-top:var(--space-4)">The vitals as built, from here down: hit points, the tiles, Abilities.</p></div>
+  <div>${patron}${magic}</div></div></div>`);
+const f3ph = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Sheet')}<div class="body">${head(idB)}
+  <p class="lad" style="margin-top:var(--space-3)">The vitals, Abilities and Traits as built.</p>${patron}${magic}</div>`);
+const f3a = (m) => ph(m, `<div class="body">${head(idA)}</div>`);
+
+// ---- 61-4 (#467): the lists that show them: the Player screen's Magic tab, the GM's Characters ----
+const f4ph = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Magic')}<div class="body">
+  <div class="sp" role="button" style="grid-template-columns:minmax(0,1fr) auto"><span><b>Prepare</b><span class="m">For the next rest</span></span><span class="chev">›</span></div>
+  <p class="label">Spells</p>
+  <p class="lvl">First level <span>2 of 3 left</span></p>
+  ${spell('Kindle', '1 turn, 30 ft', '1 left', false)}
+  ${spell('Mud step', '3 turns, touch', '1 left', true)}
+  ${spell(LONGSPELL, '1 hour, 120 ft', '0 left', true)}</div>`);
+const pc = (i, n, line, off) => `<div class="pc"><div class="top" role="button"><span class="av">${i}</span><span><span class="n">${n}</span><br><span class="small">${line}</span>${off ? `<br><span class="small">${off}</span>` : ''}</span><span class="chev">›</span></div></div>`;
+const chars = `<p class="h2">Characters</p>
+  ${pc('W', WREN, 'Ash-kin Lantern Warden 3, Sam', `Off: Ash-kin and Lantern Warden, no longer in ${ZINE}`)}
+  ${pc('P', 'Pell', 'Heron-folk Reed-witch 1, Ada', `Off: Reed-witch, no longer in ${ZINE}`)}
+  ${pc('B', 'Brannoch', 'Human Fighter 999, Jo', '')}`;
+const f4tab = (m) => tab(m, `${bar('<span class="back">‹ Campaign</span>', 'Characters')}<div class="body"><div class="col">${chars}</div></div>`);
+const f4gm = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Characters')}<div class="body">${chars}</div>`);
+
+// ---- 61-5: greyscale ----
+const f5 = (m) => ph(m, `<div class="body">${head(idB)}
+  ${spell('Mud step', '3 turns, touch', '1 left', true)}
+  <div class="prow2"><span><b>Reed lantern</b><span class="m">${OFF}, 1 lb</span></span><span class="chev">›</span></div>
+  ${gtk([wA(TWO)])}</div>`);
+
+document.getElementById('out').innerHTML = `
+<h1>Page 61: supplement-import’s follow-ups (#463, #466, #467)</h1>
+<p class="note"><b>Not yet approved.</b> Drawn 2026-12-03 from a brief, for Francis. Three follow-ups that sitting C of supplement-import ruled “drawing first” (<code>docs/specs/supplement-import.md</code>, the “Ruled at sitting C” paragraph: P6, 5 and 6). Built on pages 56 and 60. <b>Approval scope (Francis, 3 Dec):</b> Francis approves the tablet landscape (1180 px) frames, and the PC where it differs (it does not here: the PC is the tablet’s layout, wider); the phone (375 px) frames are Claude’s, after <code>impeccable audit</code>. A part marked “as built” is drawn from the code, not from a picture of the running app. Every name, id and number is invented. Four <span class="flag">⚑</span> wait for Francis after the frames; the critique’s findings are numbered after them.</p>
+
+${frame('61-1', `<b>#463, the renamed-id note in plain words.</b> Where: Setting rules’ Update preview, under “Good to know” (P7: only there). Today the note names the pack file’s keys (“classes:”, “spellLists:”) and quotes every id. Drawn, wording <b>A</b> <span class="flag">⚑ 1</span>: what a GM knows first, the thing’s <b>name</b> (Bog lurker), then what still points at it, each by its kind in words (“the class Lantern Warden”), then the two ids, unquoted, for whoever mends the setting. A 70-letter id wraps at its hyphens. The tablet’s second note has six places: three named, “and 3 more”, as built. First pair: today, at 375 px.`, pair(f1today, 'Light, today, 375', 'Dark, today, 375', '61-1-today-375') + gap + pair(f1phone, 'Light, drawn A, 375', 'Dark, drawn A, 375', '61-1-note-375') + gap + stack(f1tab, 'Tablet landscape, 1180, drawn A', '61-1-note-tablet') + gap + pair(f1opts, 'Light, the three wordings', 'Dark, the three wordings', '61-1-wordings'))}
+
+${frame('61-2', `<b>#466, the blocked tap on a kept, removed item.</b> Today: “Reed lantern is off under no longer in The Reed Zine: it can’t be worn, held or used.” Drawn <span class="flag">⚑ 3</span> A: two sentences that reuse the row’s own words (“no longer in The Reed Zine”) and the title’s article (“the Reed lantern”). The title and the pop-up are as built (BlockedSheet; Wield’s title shown; Use’s note takes the same words). An item off by a campaign’s choice (“Off: Bronze”) keeps today’s sentence: only the removed case changes. Tablet (the pop-up centred, 440 px wide; its screen cut to 760 px) and phone (from the foot).`, pair(f2tab, 'Light, tablet landscape', 'Dark, tablet landscape', '61-2-popup-tablet') + gap + pair(f2ph, 'Light, 375', 'Dark, 375', '61-2-popup-375'))}
+
+${frame('61-3', `<b>#467, the Off mark on the full sheet.</b> The mark is the item’s: the muted 14 px line, “${OFF}”, no new style. <b>A spell</b> and <b>the patron</b> each have a row or a heading of their own, so the mark leads the line under the name, exactly as on an item (an item’s line: the mark first, then the rest). <b>The class and the kindred</b> share the identity line, so <span class="flag">⚑ 2</span> B (drawn, the lean): one muted line under it naming what is off, “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”; A, last pair: the mark in brackets after each name, in NameFrom’s place and look. Messy data: both from the removed pack, a long name, a 63-letter spell, 0 castings left. Cast stays as built <span class="flag">⚑ 4</span>.`, stack(f3tab, 'Tablet landscape, 1180, B', '61-3-sheet-tablet') + gap + pair(f3ph, 'Light, 375, B', 'Dark, 375, B', '61-3-sheet-375') + gap + pair(f3a, 'Light, 375, A', 'Dark, 375, A', '61-3-sheet-a-375'))}
+
+${frame('61-4', `<b>#467, the lists that show them.</b> First pair: the Player screen’s Magic tab, at 375 px: the ready spell row’s line takes the mark first, as 61-3. The tablet shows the same rows in its right column (not drawn again). Then <b>the GM’s Characters</b> (56-4’s card): the card’s line keeps “Ash-kin Lantern Warden 3, Sam” and a muted line under it says what is off, ⚑ 2’s B words. No Warning sign: nothing needs the GM (56-4’s Warning is for an option switched off, which the GM can turn back on). Creation, Add item, the shop and the library never list a kept entry (B2), so no other list shows one.`, pair(f4ph, 'Light, Magic tab, 375', 'Dark, Magic tab, 375', '61-4-magic-375') + gap + stack(f4tab, 'Tablet landscape, 1180, the GM’s Characters', '61-4-characters-tablet') + gap + pair(f4gm, 'Light, the GM’s Characters, 375', 'Dark, the GM’s Characters, 375', '61-4-characters-375'))}
+
+${frame('61-5', 'Greyscale strip. Colour is alone nowhere on this page: every mark is words (“Off: …”), in the muted colour that every secondary line already uses. Measured (06 tokens), light / dark: muted 14 px on the page <b>6.82 / 8.28</b>, on the sheet 7.17 / 8.04, on the pop-up 7.13 / 6.79; ink on the page 17.11 / 15.87; the pop-up’s words on the pop-up 17.94 / 13.15; the accent button’s words 10.97 / 7.15.', `<div class="grey">${pair(f5, 'Light, grey', 'Dark, grey', '61-5-greyscale')}</div>`)}
+
+<h1>⚑ For Francis: four rulings, one at a time</h1>
+<table class="sc">
+<tr><th>⚑</th><th>Frame</th><th>Question</th><th>A</th><th>B</th><th>C</th></tr>
+<tr><td>1</td><td>61-1</td><td>The renamed-id note’s words</td><td><b>A (the lean)</b>: “Bog lurker has a new id in The Reed Zine: fen-lurker. The class Lantern Warden and the spell list Lamp lore in Fen Rules, Advanced still use its old id, bog-lurker.” The name a GM knows first; the ids last, for whoever mends the setting.</td><td>B: “The Reed Zine changes the id bog-lurker to fen-lurker. Fen Rules, Advanced still uses the old id in the class Lantern Warden and the spell list Lamp lore.” Today’s order, the file keys gone. No build beyond the words.</td><td>C: “Bog lurker has a new id in The Reed Zine. The class Lantern Warden and the spell list Lamp lore in Fen Rules, Advanced still use the old one.” Shortest; the ids only in <code>pack:check --stack</code>.</td></tr>
+<tr><td>2</td><td>61-3, 61-4</td><td>Where a class’s or kindred’s mark sits, on a line that names several things</td><td>A: in brackets after each name, NameFrom’s place and look: “Lantern Warden 3 (Off: no longer in The Reed Zine)”. Repeats when both are off.</td><td><b>B (the lean)</b>: one muted line under the line, naming them: “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”. The same on the GM’s card.</td><td></td></tr>
+<tr><td>3</td><td>61-2</td><td>The blocked tap’s words</td><td><b>A (the lean)</b>: “The Reed lantern is no longer in The Reed Zine, so it is off. It can’t be worn, held or used.” The row’s own words, two short sentences.</td><td>B (the ticket’s): “The Reed lantern was left out of The Reed Zine, so it is off: it can’t be worn, held or used.” “Left out” is new words beside the row’s “no longer in”.</td><td>C: “The Reed Zine no longer has the Reed lantern. It stays in your pack, but can’t be worn, held or used.” Says what is kept; a third phrasing.</td></tr>
+<tr><td>4</td><td>61-3, 61-4</td><td>Can an off spell be cast? (Not in #467; a question the mark raises.)</td><td><b>A (the lean)</b>: as built, no change in #467; a follow-up decides. The item’s rule (off: can’t be used) suggests a blocked Cast that explains, in ⚑ 3’s words with “cast”.</td><td>B: in #467: Cast stays and a tap explains: “Can’t cast Mud step”, “Mud step is no longer in The Reed Zine, so it is off. It can’t be cast.” More build and tests.</td><td></td></tr>
+</table>
+
+<h1>The words</h1>
+<table class="sc">
+<tr><th>Where</th><th>Words</th></tr>
+<tr><td>61-1</td><td>⚑ 1’s three; “Good to know” (built); the kinds in words, singular, from the app’s own list (“the class”, “the spell list”, “the table”, “the kit”; “kindred” where a pack calls races so, as 06 rule 3 says); “and 3 more” (built)</td></tr>
+<tr><td>61-2</td><td>“Can’t wield the Reed lantern” (built); ⚑ 3’s three</td></tr>
+<tr><td>61-3, 61-4</td><td>“Off: no longer in The Reed Zine” (built, the item’s); ⚑ 2 B: “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”; from two packs, a line each</td></tr>
+</table>
+
+<h1>Critique (impeccable critique, followed by hand by the drawer; no detector ran, and it is not an independent read)</h1>
+<p class="note">Mode: Read (a sheet, a list, a note). Score <b>31 of 40</b>: status 4, language 3, control 3, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 3, help 3. Walked as: a GM updating a zine on a tablet before a session; a player opening her sheet and finding her class gone from the zine; a player tapping an off lantern mid-fight on a phone. What works: one mark, one style, everywhere (consistency); the notes lose every file word. <b>Francis picks findings by number.</b></p>
+<table class="sc">
+<tr><th>#</th><th>Frame</th><th>Finding</th><th>Fix proposed</th></tr>
+<tr><td>1</td><td>61-1</td><td>A note says what still points at the old id but not what happens because of it (does the class lose its spell list?). A GM cannot tell a harmless note from a broken setting.</td><td>Keep (the app reads most renames through, so the effect varies and a wrong sentence is worse). Or end with “It may not find it.” after checking which kinds really fail.</td></tr>
+<tr><td>2</td><td>61-1</td><td>“id” is a developer word (06 rule 3), kept in A and B and C.</td><td>Keep: there is no table word for it and the note is for the one person who can mend it. C keeps it to one mention.</td></tr>
+<tr><td>3</td><td>61-1</td><td>Two 70-letter ids in one sentence make a five-line bullet at 375 px; the eye loses the names.</td><td>A puts the names first, so the ids can be skipped. Or set the ids on a second, muted line of the bullet. Not drawn.</td></tr>
+<tr><td>4</td><td>61-2</td><td>The pop-up has no way forward (06’s pattern: title, why, way forward).</td><td>Keep: none exists for a player (rule 16: no “ask your GM”). Dropping or giving the lantern away still works from its sheet.</td></tr>
+<tr><td>5</td><td>61-3</td><td>The muted mark sits under a 20 px identity line in heading type: it may read as a caption, not a state.</td><td>⚑ 2 decides. A sits inside the line, B under it; both are the item’s weight. The Warning sign would be louder and is kept for what needs the GM.</td></tr>
+<tr><td>6</td><td>61-3, 61-4</td><td>An off spell keeps an active Cast button with a count; a player may cast what the table has dropped.</td><td>⚑ 4.</td></tr>
+<tr><td>7</td><td>61-4</td><td>The GM’s card grows a third line for each character off, on a list that may hold eight cards.</td><td>Keep (rare: an Update that removes something in use). Or show it only in the sheet.</td></tr>
+<tr><td>8</td><td>61-3</td><td>“no longer in The Reed Zine” names the zine but not when; a player away for three sessions may wonder.</td><td>Keep: the log has the Update. Short wins (rule 6).</td></tr>
+<tr><td>9</td><td>61-1</td><td>The kinds’ singular words come from the app’s list, where a race is “race”; the setting may call it a kindred.</td><td>The builder takes the setting’s own word where the pack gives one (06 rule 3), the app’s list otherwise.</td></tr>
+</table>
+
+<h1>Self-review (designer.md checklist)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: every kept, removed thing says so where it is named (61-3, 61-4). Language: no file keys (61-1), no “under no longer in” (61-2). Consistency: one mark, the item’s, in its muted line. Recognition: the GM reads the thing’s name before its ids. Errors: a blocked tap explains, nothing is disabled.</td></tr>
+<tr><td>Every state</td><td>Drawn: one off and two off on one line; off and in play side by side; a list with none off (Brannoch); 0 castings left; three places named and “and 3 more”. Not drawn, as built: loading, offline (the preview’s offline line, 58-10), a failed save, an empty spell list (“Nothing ready”).</td></tr>
+<tr><td>Contrast</td><td>61-5: every word at least 6.79:1 in both modes.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Count rows, spell rows (56 px), Cast, the patron’s name (44 px high), the pop-up’s ✕, the GM’s cards, the buttons. The marks are words, not targets.</td></tr>
+<tr><td>375 px</td><td>Every follow-up has a 375 px frame.</td></tr>
+<tr><td>Messy data</td><td>Two 70-letter ids, a 43-letter name, a 63-letter spell, level 999, 0 left, six places named.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>None disabled; nothing confirms; one accent (“Update in 3 campaigns”) in 61-1, none elsewhere, as built.</td></tr>
+<tr><td>Not checked</td><td>The page was opened in headless Chrome with the system’s fallback fonts; the PNGs come from that. The “as built” parts come from the code, not the running app: the full sheet’s Magic section and Patron heading are near, not exact. Which lists show a patron beyond the sheet was read from code, not tried. A screen reader; text size Large.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
