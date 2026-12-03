@@ -74,7 +74,7 @@ import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, 
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { resolveReplaced, type ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem, bundleOf, copyOf, forSale, oneOffCopy } from './AddItem.tsx';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
@@ -245,7 +245,7 @@ export function StartingGear({
   const kitEntries = entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit');
   // A class with no kit of its own is offered every kit, each needing the GM's special approval (after-test A4).
   const { kits, special: specialKits } = kitsOffered(kitEntries, classRef);
-  const className = setting.all.find((e) => e.kind === 'class' && e.packEntryId === classRef)?.name ?? 'your class';
+  const className = entryByRef(setting.all, 'class', classRef)?.name ?? 'your class';
   /** The special approvals the kits taken need (after-test A4): one per kit taken that isn't the class's own. */
   const kitApprovals = (taken: readonly Purchase[]): SpecialApproval[] =>
     specialKits
@@ -254,8 +254,8 @@ export function StartingGear({
           return kit ? [{ step: 'gear' as const, entryId: kit.packEntryId, name: kit.name, requirement: `${className} has no kit of its own` }] : [];
         })
       : [];
-  const raceEntry = raceRef ? (setting.all.find((e) => e.kind === 'race' && e.packEntryId === raceRef) ?? null) : null;
-  const classEntry = setting.all.find((e) => e.kind === 'class' && e.packEntryId === classRef) ?? null;
+  const raceEntry = raceRef ? (entryByRef(setting.all, 'race', raceRef) ?? null) : null;
+  const classEntry = entryByRef(setting.all, 'class', classRef) ?? null;
   // What a kit line depends on (cs-6, G-88): the size and armour substitutes of the kindred as the class plays it,
   // and the class (eq-9: a kit roll with `forClasses` shows only to those classes).
   const ctx = gearContextOf(

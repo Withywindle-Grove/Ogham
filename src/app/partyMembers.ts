@@ -2,12 +2,13 @@
 // class (the pack's id and name) and the skills their class names. Pure.
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** One character as a party member: their class from the setting rules, and the skills (code → name) it names. */
 export function partyMemberOf(setting: Pick<CampaignSetting, 'all'> | null, who: { id: string; name: string; classRef?: string | null }): PartyMember {
-  const entry = who.classRef ? setting?.all.find((e) => e.kind === 'class' && e.packEntryId === who.classRef) : undefined;
+  const entry = who.classRef ? entryByRef(setting?.all, 'class', who.classRef) : undefined;
   const data = isRecord(entry?.data) ? entry.data : {};
   const skills = isRecord(data.skills) ? data.skills : {};
   const names = isRecord(skills.names) ? skills.names : {};

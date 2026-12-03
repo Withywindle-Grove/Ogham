@@ -7,6 +7,7 @@ import { garbItemIds, garbWordsById, patronKept, patronOf, topSpellLevel, type C
 import { slotsOf } from '../modules/characters/playState.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { settingFills } from './fromSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -62,7 +63,7 @@ export function patronGarbFor(
 /** The spell list each attached class casts from (its `spellcasting.listId`), for the lead's ruling B: swaps reach the classes on the list `extends` names. */
 export function classListOf(setting: Pick<CampaignSetting, 'all'>): ClassListOf {
   return (classId) => {
-    const casting = setting.all.find((e) => e.kind === 'class' && e.packEntryId === classId)?.data.spellcasting;
+    const casting = entryByRef(setting.all, 'class', classId)?.data.spellcasting;
     return isRecord(casting) && typeof casting.listId === 'string' && casting.listId.trim() ? casting.listId.trim() : undefined;
   };
 }

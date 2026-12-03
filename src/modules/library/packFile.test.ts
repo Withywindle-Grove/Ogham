@@ -384,7 +384,7 @@ describe('comparing a newer file with what is in the library', () => {
   it('the same entry with its details in a different order is unchanged (the database reorders them)', () => {
     const saved = [entry('item', 'rope-50ft', { slots: 1, name: 'Rope, 50 ft', value: { gp: 1, sp: 5 }, tags: ['a', 'b'] })];
     const fromFile = [entry('item', 'rope-50ft', { name: 'Rope, 50 ft', tags: ['a', 'b'], value: { sp: 5, gp: 1 }, slots: 1 })];
-    expect(comparePacks(saved, fromFile)).toEqual({ added: [], changed: [], removed: [], unchanged: 1 });
+    expect(comparePacks(saved, fromFile)).toEqual({ added: [], renamed: [], changed: [], removed: [], unchanged: 1 });
     // A list in a different order is a real change.
     const reordered = [entry('item', 'rope-50ft', { name: 'Rope, 50 ft', tags: ['b', 'a'], value: { sp: 5, gp: 1 }, slots: 1 })];
     expect(comparePacks(saved, reordered).changed).toHaveLength(1);
@@ -403,9 +403,35 @@ describe('comparing a newer file with what is in the library', () => {
     ];
     expect(comparePacks(before, after)).toEqual({
       added: [{ kind: 'class', packEntryId: 'reedblade', name: 'Reedblade' }],
+      renamed: [],
       changed: [{ kind: 'item', packEntryId: 'rope-50ft', name: 'Rope, 50 ft' }],
       removed: [{ kind: 'condition', packEntryId: 'stunned', name: 'Stunned' }],
       unchanged: 1,
     });
+  });
+
+  // Purpose: an entry whose `replaces` names an id the newer file dropped is that entry renamed (#315), so the
+  // Update lists it once as renamed, never as one removed and one added.
+  it('lists an entry whose replaces names a removed id as renamed, not as removed and added', () => {
+    const before = [entry('race', 'ash-kin', { name: 'Ash-kin' }), entry('item', 'lantern', { name: 'Lantern' })];
+    const after = [entry('race', 'ash-born', { name: 'Ash-born', replaces: ['ash-kin'] }), entry('item', 'lantern', { name: 'Lantern' })];
+    expect(comparePacks(before, after)).toEqual({
+      added: [],
+      renamed: [{ from: { kind: 'race', packEntryId: 'ash-kin', name: 'Ash-kin' }, to: { kind: 'race', packEntryId: 'ash-born', name: 'Ash-born' } }],
+      changed: [],
+      removed: [],
+      unchanged: 1,
+    });
+  });
+
+  // Purpose: an old id belongs to its kind, and a rename two entries both claim is refused (story 19), so neither of
+  // those reads as a rename.
+  it('renames nothing across kinds, nor for an old id two entries claim', () => {
+    const before = [entry('race', 'ash-kin', { name: 'Ash-kin' })];
+    const otherKind = [entry('class', 'ash-born', { name: 'Ash-born', replaces: ['ash-kin'] })];
+    expect(comparePacks(before, otherKind)).toMatchObject({ renamed: [], added: [{ packEntryId: 'ash-born' }], removed: [{ packEntryId: 'ash-kin' }] });
+    const twice = [entry('race', 'ash-born', { replaces: ['ash-kin'] }), entry('race', 'ash-blood', { replaces: ['ash-kin'] })];
+    expect(comparePacks(before, twice)).toMatchObject({ renamed: [], removed: [{ packEntryId: 'ash-kin' }] });
+    expect(comparePacks(before, twice).added).toHaveLength(2);
   });
 });

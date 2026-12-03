@@ -15,6 +15,7 @@ import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
+import { replacedBy } from './replaces.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -523,22 +524,34 @@ type Listed = { kind: EntryKind; packEntryId: string; name: string };
 const key = (entry: { kind: string; packEntryId: string }) => `${entry.kind}/${entry.packEntryId}`;
 const listed = (entry: PackEntry): Listed => ({ kind: entry.kind, packEntryId: entry.packEntryId, name: entry.name });
 
-/** What updating a pack from a newer file would add, change and remove (matched by kind and id). */
+/**
+ * What updating a pack from a newer file would add, rename, change and remove (matched by kind and id). An entry whose
+ * `replaces` names a removed id of its kind is that entry renamed (spec supplement-import, #315; `replacedBy`, so an
+ * old id two entries claim renames nothing): listed under `renamed`, neither added nor removed.
+ */
 export function comparePacks(
   before: PackEntry[],
   after: PackEntry[],
-): { added: Listed[]; changed: Listed[]; removed: Listed[]; unchanged: number } {
+): { added: Listed[]; renamed: { from: Listed; to: Listed }[]; changed: Listed[]; removed: Listed[]; unchanged: number } {
   const old = new Map(before.map((entry) => [key(entry), entry]));
   const fresh = new Map(after.map((entry) => [key(entry), entry]));
+  const renames = replacedBy(after);
+  const renamed = before.flatMap((entry) => {
+    const to = fresh.has(key(entry)) ? undefined : renames.get(key(entry));
+    return to && !old.has(key(to)) ? [{ from: listed(entry), to: listed(to) }] : [];
+  });
+  const renamedTo = new Set(renamed.map((r) => key(r.to)));
+  const renamedFrom = new Set(renamed.map((r) => key(r.from)));
   const added: Listed[] = [];
   const changed: Listed[] = [];
   let unchanged = 0;
   for (const entry of after) {
     const was = old.get(key(entry));
-    if (!was) added.push(listed(entry));
-    else if (canonical(was.data) !== canonical(entry.data) || was.name !== entry.name) changed.push(listed(entry));
+    if (!was) {
+      if (!renamedTo.has(key(entry))) added.push(listed(entry));
+    } else if (canonical(was.data) !== canonical(entry.data) || was.name !== entry.name) changed.push(listed(entry));
     else unchanged += 1;
   }
-  const removed = before.filter((entry) => !fresh.has(key(entry))).map(listed);
-  return { added, changed, removed, unchanged };
+  const removed = before.filter((entry) => !fresh.has(key(entry)) && !renamedFrom.has(key(entry))).map(listed);
+  return { added, renamed, changed, removed, unchanged };
 }

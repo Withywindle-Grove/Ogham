@@ -84,6 +84,7 @@ import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** A tab of the GM's view as the player (page 32): what a row's View sheet, Pack, Magic or Scene opens. */
 type ViewTab = Exclude<PlayerTab, 'log'>;
@@ -1173,7 +1174,7 @@ function ApprovalRow({
   // A weapon outside the class carries the setting's penalty once allowed (R3-5): the card says the cost (as-8).
   // Worked out only when a weapon skill is among the exceptions, from the class's proficiency alone (so a class the
   // step offers no weapon still shows the cost; #618 review). The React Compiler memoizes it (a manual useMemo is refused).
-  const weaponKlass = exceptions.some((e) => e.step === 'weaponSkills') && setting && character.classRef ? setting.all.find((e) => e.kind === 'class' && e.packEntryId === character.classRef) : undefined;
+  const weaponKlass = exceptions.some((e) => e.step === 'weaponSkills') && setting && character.classRef ? entryByRef(setting.all, 'class', character.classRef) : undefined;
   const weaponProficiency = setting && weaponKlass ? proficiencyFor(setting.rulesSets, weaponKlass.data, campaignChoices(setting)) : null;
   const weaponCost = weaponProficiency ? penaltyWords(weaponProficiency) : '';
   // A weapon skill exception that is a specialisation says so after the weapon's name (Design, 2026-11-10, #618's ⚑ 2).
@@ -1206,7 +1207,7 @@ function ApprovalRow({
     // setting have loaded, the patron check can't tell which patrons are closed, so Approve says so and waits.
     if (!fieldsLoaded || !setting) return setError(STILL_LOADING);
     // A character that somehow arrived without the patron its class needs is not approved (the lead's ruling, 2026-11-11).
-    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return setError(patronFirstForGm(character.name, setting?.all.find((e) => e.kind === 'class' && e.packEntryId === character.classRef)?.name ?? ''));
+    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return setError(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? ''));
     setBusy(true);
     setError(null);
     const result = await runCommand(registry, db, user, reviewCharacter, {

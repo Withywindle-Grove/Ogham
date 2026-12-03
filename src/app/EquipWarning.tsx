@@ -16,6 +16,7 @@ import { lineInPlay, loadCampaignSetting, type CampaignSetting } from './campaig
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 export interface EquipCheck {
   /** Why the class can't use it (A10): nothing else is offered. */
@@ -66,13 +67,13 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   const [setting, sheet, play] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCharacterSheet(db, actorId), loadCharacterPlay(db, actorId)]);
   if (!setting || !sheet) return null;
   const entry = (kind: string, id: string | null) => {
-    const found = id ? setting.all.find((e) => e.kind === kind && e.packEntryId === id) : undefined;
+    const found = id ? entryByRef(setting.all, kind, id) : undefined;
     return found ? ({ ...(found.data as Record<string, Value>), id: found.packEntryId, name: found.name } as Value) : null;
   };
   const klass = entry('class', sheet.classRef);
   // The kindred as the class plays it (cs-4: a kindred-class replaces its weapon limits; cs-6 reads them beside the class's).
   const race = entry('race', sheet.raceRef);
-  const played = race ? raceDataAsPlayed(race as Record<string, unknown>, sheet.raceRef, klass as Record<string, unknown> | null) : null;
+  const played = race ? raceDataAsPlayed(race as Record<string, unknown>, idsOfRef(setting.all, 'race', sheet.raceRef), klass as Record<string, unknown> | null) : null;
   const character: Value = {
     name: sheet.name,
     level: sheet.level,

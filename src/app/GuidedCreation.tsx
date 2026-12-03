@@ -6,7 +6,7 @@
 // keeps every value; Next checks and says what's wrong, never disabled. The app never rolls: scores are rolled at
 // the table and typed in. What's chosen then fills "Who are they?" (Characters.tsx).
 import { packAndPage } from '../modules/library/sourceTitles.ts';
-import { stackOrder } from '../modules/library/stack.ts';
+import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { abilityDescription, abilityKeys, abilityNote, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodsToPick, offeredToKindred, raceAsPlayed, raceStep, readScore, withRace, type CreationMethod } from '../modules/characters/creation.ts';
@@ -126,7 +126,7 @@ export function guidedStepCount(setting: CampaignSetting, choice: GuidedChoice |
 
 /** The class's alignment limit crossed with its patrons (fix-patron-class-alignment), with the campaign's alignment names (Who they are's rows). */
 export const patronFitOf = (setting: CampaignSetting, classId: string, alignmentNames: readonly string[] = []) =>
-  patronFitTo(setting.all.find((e) => e.kind === 'class' && e.packEntryId === classId)?.data, alignmentNames);
+  patronFitTo(entryByRef(setting.all, 'class', classId)?.data, alignmentNames);
 
 /**
  * The patrons a class is offered (pt-10): those in play whose followers name it, with their pack when two share a name,
@@ -928,7 +928,7 @@ export function GuidedCreation({
     };
     const open = offered.find((o) => o.patron.id === patronOpen) ?? null;
     const names = {
-      spell: (spellId: string) => setting.all.find((e) => e.kind === 'spell' && e.packEntryId === spellId)?.name,
+      spell: (spellId: string) => entryByRef(setting.all, 'spell', spellId)?.name,
       klass: (classId: string) => everyClass.find((c) => c.packEntryId === classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
