@@ -337,7 +337,8 @@ describe('assets and files', () => {
     // The database works out where the file lives: <campaign id>/<asset id>.
     const path: string = row.storage_path;
     expect(path).toBe(`${world.campaignId}/${row.id}`);
-    must(await world.admin.storage.from(BUCKET).upload(path, new Blob(['invented file']), { contentType: 'image/png' }));
+    // The type rides on the Blob: the storage client sends a Blob's own type and ignores contentType (bucket takes images).
+    must(await world.admin.storage.from(BUCKET).upload(path, new Blob(['invented file'], { type: 'image/png' })));
     return { id: row.id, path };
   }
 
@@ -388,10 +389,11 @@ describe('assets and files', () => {
       .single();
     expect(portrait.error).toBeNull();
     const path = `${world.campaignId}/${portrait.data.id}`;
-    const upload = await world.playerA.db.storage.from(BUCKET).upload(path, new Blob(['invented portrait']), { contentType: 'image/png' });
+    // The type rides on the Blob: the storage client sends a Blob's own type and ignores contentType (bucket takes images).
+    const upload = await world.playerA.db.storage.from(BUCKET).upload(path, new Blob(['invented portrait'], { type: 'image/png' }));
     expect(upload.error).toBeNull();
     // Player B can't overwrite or upload into Player A's portrait slot.
-    const intrude = await world.playerB.db.storage.from(BUCKET).upload(path, new Blob(['scribble']), { upsert: true, contentType: 'image/png' });
+    const intrude = await world.playerB.db.storage.from(BUCKET).upload(path, new Blob(['scribble'], { type: 'image/png' }), { upsert: true });
     expect(intrude.error).not.toBeNull();
 
     for (const kind of ['handout', 'map', 'sigil']) {
