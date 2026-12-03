@@ -3,9 +3,11 @@
 // only lays them out. Step 2 is CampaignSetupSteps.tsx.
 //   SetupRulesStep (step 3): a `ruleKey` clash as one callout at the top (choosing from it picks that pack for the
 //     group: one choice per group, 07); one folded group per source, an add-on shown only once its parent has the
-//     choice it needs (A1; choosing the parent off sets it back too), a pack's presets first in its group (A8); the Encumbrance
-//     row; Reset to the books' defaults (quiet, with Undo); Create campaign the one accent.
+//     choice it needs (A1; choosing the parent off sets it back too), a pack's presets first in its group (A8); a setting
+//     with parts in the book's chapters, the first open, its core rules left out (57-3); the Encumbrance row; Reset to
+//     the books' defaults (quiet, with Undo); Create campaign the one accent.
 import { useState, type ReactNode } from 'react';
+import { possessive } from '../core/nameWords.ts';
 import { changeRule, type Choices } from '../modules/library/options.ts';
 import {
   changedFirst,
@@ -23,16 +25,27 @@ import {
   type RuleGroupPicks,
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
+import { settingChapters } from '../modules/library/settingChapters.ts';
 import { CreationStep } from '../ui/creation.tsx';
 import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
-import type { SupplementPart } from '../modules/library/supplementParts.ts';
+import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
+import { SettingGroup } from '../ui/settingGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
+import { usePhone } from './useWide.ts';
 
 const RULES_HELP =
   "Each pack's switches start at the book's default, so you can leave them all. Change one only when your table plays it " +
   "differently. A rule that can't change once the campaign starts is worth a look now.";
+
+/** Step 3's line under its title: with settings in chapters, page 57's, which says where their core rules are (57-3). */
+function rulesGuide(settings: readonly string[], phone: boolean): string {
+  if (settings.length === 0) return "Each pack's switches, with its own default on. Change what you like; the rest stays as the book says.";
+  // Page 57 names the one setting; with two, its short line.
+  if (phone || settings.length > 1) return 'Pick the rules your table plays. Core rules are always on.';
+  return `Pick the rules your table plays. ${possessive(settings[0]!)} core rules are always on; read them later on the Rules tab.`;
+}
 
 /** The Encumbrance row (ruled 2026-10-24): the modes the setting rules give data for; app-wide, so its own row. */
 export interface EncumbranceRow {
@@ -94,6 +107,7 @@ export function SetupRulesStep({
   app?: { groups: RuleGroup[]; onChange: (ruleId: string, value: string) => void };
 }) {
   const toast = useToast();
+  const phone = usePhone();
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs isn't shown (and is at its default).
   const shown = offeredSources(sources);
   const withRules = shown.filter((s) => s.rules.length > 0);
@@ -111,7 +125,7 @@ export function SetupRulesStep({
     if (result.ok) apply(changesWith(sources, { [full.packId]: result.choices }), 'next');
   };
   // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
-  const row = (source: RuleSource, rule: RuleSource['rules'][number], own: { source?: string; choices?: RuleChoice[]; defaultChoice?: string } = {}) => (
+  const row = (source: RuleSource, rule: RuleSource['rules'][number], own: { source?: string; choices?: RuleChoice[]; defaultChoice?: string; chapter?: 'tablet' | 'phone' } = {}) => (
     <RuleRow
       key={rule.id}
       name={rule.name}
@@ -122,16 +136,22 @@ export function SetupRulesStep({
       defaultChoice={own.defaultChoice ?? rule.defaultChoice}
       decided={decidedAbove(clashes, source.packId, rule)}
       manual={rule.manual}
+      chapter={own.chapter}
       onChoose={(choiceId) => choose(source, rule.id, choiceId)}
     />
   );
   const total = changedTotal(sources);
+  // The settings in the book's chapters, read before their hidden follow-ups are left out: they count.
+  const trees = new Map(shown.filter(isSetting).flatMap((source) => {
+    const tree = settingChapters(sources, source.packId, { setUp: true });
+    return tree ? [[source.packId, tree] as const] : [];
+  }));
 
   return (
     <CreationStep
       title="Optional rules"
       counter={counter}
-      why="Each pack's switches, with its own default on. Change what you like; the rest stays as the book says."
+      why={rulesGuide(shown.filter((s) => trees.has(s.packId)).map((s) => s.name), phone)}
       help={RULES_HELP}
       onBack={onBack}
       footExtra={
@@ -175,6 +195,19 @@ export function SetupRulesStep({
         const changedCount = changedFirst(source.rules, source.choices).changed.length;
         const isOpen = open.includes(source.packId);
         const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => setPreview(presetChanges(sources, source.packId, presetId, { attaching: true }))} />;
+        const tree = trees.get(source.packId);
+        if (tree)
+          return (
+            <SettingGroup
+              key={source.packId}
+              title={source.name}
+              tree={tree}
+              startOpen
+              top={presets}
+              ruleRow={(item) => row(source, item.rule, { source: item.line, chapter: phone ? 'phone' : 'tablet' })}
+              onAllowPart={(part, allowed) => onAllowPart?.(source.packId, part, allowed)}
+            />
+          );
         // A supplement (a pack with parts) draws as its group, its kinds open from the start (C2; 56-1, 56-6).
         const layout = supplementLayout(source);
         if (layout) {

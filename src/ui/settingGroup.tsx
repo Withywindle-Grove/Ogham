@@ -1,5 +1,5 @@
-// A setting's group on the Optional rules list (docs/specs/setting-switches.md, C2, ticket #378; mockup december/57,
-// frames 57-1, 57-2, 57-4 and 57-5, approved 2026-11-30): the book's chapters, drawn from `settingChapters`' tree. Every
+// A setting's group on the Optional rules list (docs/specs/setting-switches.md, C2 and C3, tickets #378 and #379; mockup
+// december/57, frames 57-1 to 57-5, approved 2026-11-30), on the Rules tab and set-up step 3: the book's chapters, drawn from `settingChapters`' tree. Every
 // word, line and count is the tree's; nothing is worked out here.
 //   SettingGroup: the setting's name as a heading with its head line, the pack's presets, then a fold per chapter. In a
 //     chapter every row sits one indent in, a fold of several optional rules too (one indent at most, C4). A setting with
@@ -72,6 +72,7 @@ function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllo
 export function SettingGroup({
   title,
   tree,
+  startOpen = false,
   ruleRow,
   onAllowPart,
   partUsers,
@@ -79,24 +80,26 @@ export function SettingGroup({
 }: {
   title: string;
   tree: SettingTree;
+  /** The first chapter open from the start: set-up (57-3). */
+  startOpen?: boolean;
   /** An optional rule or a pick-one, as `RuleRow` draws it in a chapter. */
   ruleRow: (row: ChoiceRow) => ReactNode;
   /** A toolkit part allowed or not: the caller saves it. */
   onAllowPart: (part: SupplementPart, allowed: boolean) => void;
-  /** The characters holding something from a toolkit part, by name. */
-  partUsers: (part: SupplementPart) => readonly string[];
+  /** The characters holding something from a toolkit part, by name; none on set-up. */
+  partUsers?: (part: SupplementPart) => readonly string[];
   /** Under the head: the pack's presets (`RulePresets`). */
   top?: ReactNode;
 }) {
   const id = useId();
-  const [open, setOpen] = useState<readonly string[]>([]);
+  const [open, setOpen] = useState<readonly string[]>(() => (startOpen ? tree.chapters.slice(0, 1).map((chapter) => chapter.key) : []));
   const toggle = (key: string) => () => setOpen((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
   const drawn = (chapter: string) => (row: SettingRow): ReactNode => {
     switch (row.kind) {
       case 'core':
         return <CoreRuleRow key={`part:${row.part.id}`} row={row} />;
       case 'toolkit':
-        return <ToolkitRow key={`part:${row.part.id}`} row={row} used={partUsers(row.part).length} onAllow={(allowed) => onAllowPart(row.part, allowed)} />;
+        return <ToolkitRow key={`part:${row.part.id}`} row={row} used={partUsers?.(row.part).length ?? 0} onAllow={(allowed) => onAllowPart(row.part, allowed)} />;
       case 'rule':
       case 'pickOne':
         return ruleRow(row);

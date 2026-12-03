@@ -1,5 +1,5 @@
-// A setting's chapters on the GM's Rules tab (docs/specs/setting-switches.md, C2, ticket #378; mockup december/57, frames
-// 57-1, 57-2, 57-4 and 57-5, approved 2026-11-30), in a real browser with messy data (`?setting=1`, layoutSetting.ts):
+// A setting's chapters on the GM's Rules tab and set-up step 3 (docs/specs/setting-switches.md, C2 and C3, tickets #378
+// and #379; mockup december/57, frames 57-1 to 57-5, approved 2026-11-30), in a real browser with messy data (`?setting=1`, layoutSetting.ts):
 // an 85-letter rule, a long core rule, 999 items in a toolkit.
 // Purposes:
 //   Each frame, at 1180 × 820 and 375 px, light and dark: nothing scrolls sideways or is cut; every target (the folds, the
@@ -20,6 +20,20 @@ async function openSetting(page: Page, title: string, chapters: readonly string[
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   const group = page.getByRole('region', { name: title });
   for (const chapter of chapters) await group.getByRole('button', { name: new RegExp(`^${chapter}, `) }).click();
+  await page.evaluate(() => document.fonts.ready);
+  return group;
+}
+
+/** New campaign's step 3, with these settings picked. */
+async function openSetUp(page: Page, ...settings: string[]) {
+  await page.goto('/layout.html?as=gm&setting=setup');
+  await page.getByRole('button', { name: '+ Start a new campaign (as GM)' }).click();
+  await page.getByLabel('Campaign name').fill('The Lantern Road');
+  await page.getByRole('button', { name: 'Next: setting rules' }).click();
+  for (const name of settings) await page.getByRole('checkbox', { name: `Pick ${name}` }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const group = page.getByRole('region', { name: settings[0] });
+  await expect(group).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return group;
 }
@@ -94,6 +108,33 @@ for (const size of [
         await expect(page.getByText('Open every calling to every kindred: On')).toBeHidden({ timeout: 15000 });
         await check(page, group, size.width);
         await picture(page, group, '57-2-on', scheme);
+      });
+
+      test('57-3: set-up step 3, its first chapter open', async ({ page }) => {
+        const group = await openSetUp(page, 'Fen Rules, Advanced');
+        await expect(page.getByText(size.name === 'phone' ? 'Pick the rules your table plays. Core rules are always on.' : /Fen Rules, Advanced’s core rules are always on; read them later on the Rules tab\.$/)).toBeVisible();
+        await expect(group.getByText('24 choices, 3 on as the book suggests')).toBeVisible();
+        await expect(group.locator('.campaign-rules__toggle[aria-expanded="true"]')).toHaveCount(1);
+        await expect(group.getByText('Always on')).toHaveCount(0);
+        await expect(group.getByRole('button', { name: 'Making characters: Standard, 1 of 3. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
+        await check(page, group, size.width);
+        await picture(page, page.locator('.creation-step'), '57-3', scheme);
+        // Once the GM changes a choice the head is the plain count.
+        await group.getByRole('switch', { name: 'Weapon training' }).click();
+        await expect(group.getByText('24 choices, 4 on', { exact: true })).toBeVisible();
+        await picture(page, page.locator('.creation-step'), '57-3-changed', scheme);
+      });
+
+      test('57-3: the long rule open, and a second setting with 999 items', async ({ page }) => {
+        const group = await openSetUp(page, 'Fen Rules, Advanced', 'Fen Rules, Basic');
+        await group.getByRole('button', { name: /^Adventuring, / }).click();
+        await group.getByRole('button', { name: /^Other fight matters, / }).click();
+        await expect(group.getByText(LONG)).toBeVisible();
+        await check(page, group, size.width);
+        const basic = page.getByRole('region', { name: 'Fen Rules, Basic' });
+        await expect(basic.getByText('GM toolkit, on from the start. 214 creatures, 999 items')).toBeVisible();
+        await check(page, basic, size.width);
+        await picture(page, page.locator('.creation-step'), '57-3-two-settings', scheme);
       });
 
       test('57-4: a setting with no choices, its toolkit on', async ({ page }) => {

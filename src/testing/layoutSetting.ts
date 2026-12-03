@@ -1,5 +1,6 @@
 // A setting in the book's chapters (docs/specs/setting-switches.md, #378; mockup december/57), for the layout page only,
-// with ?setting=1 (or ?setting=off: its Magic toolkit and the second setting's switched off). Two settings attached to the
+// with ?setting=1 (or ?setting=off: its Magic toolkit and the second setting's switched off; or ?setting=setup: its
+// first chapter's choices are 57-3's, for New campaign's step 3, #379). Two settings attached to the
 // campaign, invented, with messy data:
 //   "Fen Rules, Advanced": 57-1's Adventuring chapter (an 85-letter rule, a fold of eight), 57-2's Kindreds chapter with a
 //     follow-up, a rule the app cannot play, and 57-4's Magic chapter of twenty, one core rule with a long name; and what
@@ -15,11 +16,13 @@ const MAGIC_CORE = [
   'Bound spirits', 'Counter-songs', 'Songs in armour', 'Losing your voice', 'Songs over water',
 ];
 
-export function addSetting(world: FakeWorld, { gm, campaign, carrier, off }: { gm: string; campaign: string; carrier: string; off: boolean }) {
+export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: { gm: string; campaign: string; carrier: string; state: string }) {
   const attach = (id: string, name: string, meta: Record<string, unknown>, choices: Record<string, string>, priority: number) => {
     world.tables.packs.push({ id, owner_user_id: gm, campaign_id: null, name, version: '0.1', kind: 'setting', format_version: 3, source: '', notes: '', extra_meta: { id, ...meta }, updated_at: '2026-12-03T09:00:00Z' });
     world.tables.campaign_packs.push({ id: `link-${id}`, campaign_id: campaign, pack_id: id, option_choices: choices, overrides: {}, priority });
   };
+  const off = state === 'off';
+  const setUp = state === 'setup';
   let rows = 0;
   // The rows' ids keep the file's order: the app reads entries by id.
   const entry = (pack: string, kind: string, id: string, data: Record<string, unknown>) =>
@@ -56,9 +59,10 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, off }: { g
       { id: 'hoards', name: 'Hoards', kind: 'toolkit', group: 'treasure' },
     ],
   }, { '$part:hoards': 'on', ...(off ? { '$part:spells': 'off' } : {}) }, 4);
+  if (setUp) rule('making', 'Making characters', { group: 'characters', default: 'standard', choices: [{ id: 'quick', name: 'Quick' }, { id: 'standard', name: 'Standard' }, { id: 'in-order', name: 'Rolled in order', short: 'In order' }] });
   rule('armour-up', 'Armour counts up', { group: 'characters', default: 'on' });
-  rule('past-life', 'Skills from a past life', { part: 'characters-1' });
-  rule('weapon-training', 'Weapon training', { part: 'characters-1' });
+  rule('past-life', 'Skills from a past life', setUp ? { group: 'characters' } : { part: 'characters-1' });
+  rule('weapon-training', 'Weapon training', setUp ? { group: 'characters' } : { part: 'characters-1' });
   rule('two-callings', 'Two callings at once', { group: 'characters', manual: true });
   rule('open-callings', 'Open every calling to every kindred', { group: 'kindreds' });
   rule('human-knack', 'Humans gain a knack', { group: 'kindreds', requires: { 'open-callings': 'on' } });

@@ -6,7 +6,8 @@
 //   * the chapters, their counts and a core rule's "Always on", with nothing to switch;
 //   * a follow-up hidden, shown, and its stored choice kept while its parent is off;
 //   * the toolkit switched off: who uses it in the toast, its row and its chapter's line, and Undo;
-//   * a rule the app cannot play; a setting with no choices; a supplement and a pack without parts drawn as before.
+//   * a rule the app cannot play; a setting with no choices; a supplement and a pack without parts drawn as before;
+//   * set-up step 3 (#379, frame 57-3): the guide line, the first chapter open, no core rules; its choices on the Rules tab.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,10 +50,10 @@ function attach(id: string, name: string, kind: 'setting' | 'homebrew', meta: Re
 }
 
 /** "Fen Rules": two chapters, a toolkit on from the start, a follow-up, a rule the app cannot play. */
-function fenRules(choices: Record<string, string> = {}) {
+function fenRules(choices: Record<string, string> = {}, name = 'Fen Rules') {
   attach(
     'fen',
-    'Fen Rules',
+    name,
     'setting',
     {
       $groups: [{ id: 'adventuring', name: 'Adventuring' }, { id: 'kin', name: 'Kindreds' }],
@@ -253,5 +254,111 @@ describe('the Rules tab: the packs beside a setting in chapters', () => {
     expect(setting.getByRole('button', { name: 'Optional rules, 1, none on' })).toBeTruthy();
     expect(setting.getByRole('button', { name: 'GM toolkit, 1, none allowed' })).toBeTruthy();
     expect(rules.getByRole('button', { name: 'Optional rules: Moss Rules, 1 rule, none changed' })).toBeTruthy();
+  });
+});
+
+const GUIDE = 'Pick the rules your table plays. Fen Rules, Advanced’s core rules are always on; read them later on the Rules tab.';
+const SHORT_GUIDE = 'Pick the rules your table plays. Core rules are always on.';
+
+/** New campaign's step 3 with these packs picked. */
+async function toSetUp(...names: string[]) {
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
+  await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+  await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
+  for (const name of names) await user.click(await screen.findByRole('checkbox', { name: `Pick ${name}` }));
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('heading', { name: 'Optional rules' });
+  return { user, setting: within(screen.getByRole('region', { name: names[0] })) };
+}
+
+/** A window of a phone's width, for one test (the pretend browser has none). */
+function onAPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+}
+
+describe("set-up step 3: a setting's chapters (57-3)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Purpose: set-up says how many choices are on as the book suggests, opens the first chapter and folds the rest, and
+  // lists only what the GM chooses: no core rule, the guide line saying where to read them.
+  it('opens the first chapter only, with no core rule and the guide line', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    const { user, setting } = await toSetUp('Fen Rules, Advanced');
+    expect(screen.getByText(GUIDE)).toBeTruthy();
+    expect(setting.getByText('5 choices, none on as the book suggests')).toBeTruthy();
+    const first = within(setting.getByRole('group', { name: 'Adventuring' }));
+    expect(first.getByRole('button', { name: 'Adventuring, 3 choices, none on', expanded: true })).toBeTruthy();
+    expect(first.getByRole('group', { name: 'Carrying' })).toBeTruthy();
+    expect(first.getByText('GM toolkit, on from the start. 1 item')).toBeTruthy();
+    expect(within(first.getByRole('group', { name: 'Two callings at once' })).getByRole('button', { name: 'Run by hand ›' })).toBeTruthy();
+    await user.click(setting.getByRole('button', { name: 'Kindreds, 2 choices, none on', expanded: false }));
+    expect(setting.queryByText('Always on')).toBeNull();
+    expect(setting.queryByRole('group', { name: 'Time, weight and moving' })).toBeNull();
+  });
+
+  // Purpose: on a phone the guide line is page 57's short one and a pick-one is the ▾ button.
+  it('says the short guide line on a phone', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    onAPhone();
+    const { setting } = await toSetUp('Fen Rules, Advanced');
+    expect(screen.getByText(SHORT_GUIDE)).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Carrying: Light, 1 of 2. Change' })).toBeTruthy();
+  });
+
+  // Purpose: with two settings in chapters the guide line names neither; with none it is the step's own, as before.
+  it('names no setting when two are picked, and keeps the step’s own line when none is in chapters', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    attach('basic', 'Fen Rules, Basic', 'setting', { $parts: [{ id: 'core', name: 'Fighting', kind: 'rules' }] }, []);
+    attach('moss', 'Moss Rules', 'setting', {}, [option('moss-bed', 'Sleep on moss')]);
+    const { user } = await toSetUp('Fen Rules, Advanced', 'Fen Rules, Basic', 'Moss Rules');
+    expect(screen.getByText(SHORT_GUIDE)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    for (const name of ['Fen Rules, Advanced', 'Fen Rules, Basic']) await user.click(await screen.findByRole('checkbox', { name: `Pick ${name}` }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText(/^Each pack's switches, with its own default on/)).toBeTruthy();
+  });
+
+  // Purpose: what the GM chooses here reads the same on the Rules tab once the campaign is made: a rule, a way, a toolkit
+  // switched off, and a follow-up kept while its parent is off.
+  it('reads the same on the Rules tab after the campaign is made', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    const { user, setting } = await toSetUp('Fen Rules, Advanced');
+    await user.click(setting.getByRole('switch', { name: 'The long road back' }));
+    await user.click(setting.getByRole('button', { name: 'Detailed' }));
+    await user.click(setting.getByRole('switch', { name: 'Advice for the party', checked: true }));
+    await user.click(setting.getByRole('button', { name: /^Kindreds, / }));
+    await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    await user.click(setting.getByRole('switch', { name: 'Humans gain a knack' }));
+    expect(setting.getByText('5 choices, 3 on')).toBeTruthy();
+    await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    expect(setting.getByText('1 more choice when on')).toBeTruthy();
+    expect(setting.getByText('5 choices, 1 on')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    const tab = within(await screen.findByRole('region', { name: 'Fen Rules, Advanced' }));
+    expect(tab.getByText('The setting. 5 choices, 1 on.')).toBeTruthy();
+    await user.click(tab.getByRole('button', { name: 'Adventuring, 3 choices, 1 on; GM toolkit off' }));
+    expect(tab.getByRole('switch', { name: 'The long road back', checked: true })).toBeTruthy();
+    expect(tab.getByRole('button', { name: /Detailed/, pressed: true })).toBeTruthy();
+    expect(tab.getByRole('switch', { name: 'Advice for the party', checked: false })).toBeTruthy();
+    await user.click(tab.getByRole('button', { name: 'Kindreds, 2 choices, none on' }));
+    await user.click(tab.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    expect(await tab.findByRole('switch', { name: 'Humans gain a knack', checked: true })).toBeTruthy();
+  });
+
+  // Purpose: Reset to the books' defaults here too forgets a choice kept for a hidden follow-up, even when nothing else is changed.
+  it('forgets a kept choice on Reset to the books’ defaults', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    const { user, setting } = await toSetUp('Fen Rules, Advanced');
+    const parent = () => setting.getByRole('switch', { name: 'Open every calling to every kindred' });
+    await user.click(setting.getByRole('button', { name: /^Kindreds, / }));
+    await user.click(parent());
+    await user.click(setting.getByRole('switch', { name: 'Humans gain a knack' }));
+    await user.click(parent());
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    await user.click(parent());
+    expect(setting.getByRole('switch', { name: 'Humans gain a knack', checked: false })).toBeTruthy();
   });
 });
