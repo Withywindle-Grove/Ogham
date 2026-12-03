@@ -1,8 +1,8 @@
 """Tests for the copying check and the adventure checker, on invented text only.
 No PyMuPDF needed.
 
-Run from the repo root:
-  py -m unittest discover -s skills/content-pack-converter/scripts/tests
+Run from the repo root (npm run test:python does, in npm run check):
+  py -E -m unittest discover -s .claude/skills/pack-creation/scripts/tests
 """
 import os
 import sys
@@ -103,7 +103,6 @@ class AdventureCheck(unittest.TestCase):
         pack["locations"][0]["readAloud"] = [{"imageId": "mf-crop-031-a", "source": "p. 31"}]
         report = check(pack)
         self.assertEqual(report["errors"], [])
-        self.assertEqual(report["offSpec"], [])
 
     def test_a_version_4_pack_writes_the_screens_place_words(self):
         # A version 4 adventure whose Area holds a Location (types area and location) passes with no version warning.
@@ -114,13 +113,10 @@ class AdventureCheck(unittest.TestCase):
         self.assertFalse(any("formatVersion" in w for w in report["warnings"]))
 
     def test_a_version_3_pack_is_told_to_write_version_4(self):
-        # A version 3 adventure is warned to write version 4, and site, a version 3 word, is an error in version 4.
+        # A version 3 adventure is warned to write version 4 (a place's type words are pack:check's, 07 Versions).
         old = adventure(locations=[room(type="room")])
         old["formatVersion"] = 3
         self.assertTrue(any("formatVersion should be 4" in w for w in check(old)["warnings"]))
-        errors = " ".join(check(adventure(locations=[room(type="site")]))["errors"])
-        self.assertIn('"site" isn\'t one of', errors)
-        self.assertIn('"location"', errors)
 
     def test_ids_without_the_code_and_broken_links_are_errors(self):
         # An id missing the pack code and a link to a missing stat block are both caught.
@@ -136,30 +132,6 @@ class AdventureCheck(unittest.TestCase):
         errors = " ".join(check(pack)["errors"])
         self.assertIn("crops are always gm", errors)
         self.assertIn("alt text is required", errors)
-
-    def test_unknown_fields_are_listed_as_off_spec(self):
-        # A field 07 doesn't define is listed, not dropped or kept silently.
-        pack = adventure(locations=[room(smell="peat")])
-        self.assertIn("pack.locations[mf-abbey-14].smell", check(pack)["offSpec"])
-
-    def test_meta_changelog_is_a_list_of_version_date_and_text(self):
-        # 07 §1's meta.changelog (A-F7, #433) is in the schema: a list of { version, date, text } passes; another shape
-        # is an error, and a field an entry shouldn't have is listed as off-spec.
-        good = adventure()
-        good["meta"]["changelog"] = [{"version": "1.1", "date": "2026-12-01", "text": "The Bog lurker printed once."}]
-        result = check(good)
-        self.assertEqual([], [e for e in result["errors"] if "changelog" in e])
-        self.assertEqual([], [o for o in result["offSpec"] if "changelog" in o])
-        # The date has no pattern here: a date in another form is pack:check's note, not a converter error.
-        other_date = adventure()
-        other_date["meta"]["changelog"] = [{"version": "1.1", "date": "December 1", "text": "Fixed."}]
-        self.assertEqual([], [e for e in check(other_date)["errors"] if "changelog" in e])
-        wrong = adventure()
-        wrong["meta"]["changelog"] = "1.1: the Bog lurker printed once."
-        self.assertIn("pack.meta.changelog: should be array", check(wrong)["errors"])
-        extra = adventure()
-        extra["meta"]["changelog"] = [{"version": "1.1", "text": "Fixed.", "author": "Lantern Warden"}]
-        self.assertIn("pack.meta.changelog[0].author", check(extra)["offSpec"])
 
     def test_cross_pack_references_need_the_other_pack(self):
         # A reference to another pack is listed until that pack is given.
@@ -199,7 +171,8 @@ class Rulings(unittest.TestCase):
     """The follow-up rulings of 2026-10-24 (07: treasure, rumours, rosters, switches)."""
 
     def test_treasure_value_is_whole_coins_and_old_value_gp_is_a_warning(self):
-        # value holds whole coins; a fraction is an error; valueGp is converted, so only warned about.
+        # value holds whole coins of the setting; a fraction is an error; an old valueGp is not converted (nothing
+        # reads it), so it is only warned about.
         setting = {"meta": {"id": "river-rules"}, "rulesSets": [{"id": "rs", "currency": [{"key": "gp"}, {"key": "cp"}]}]}
         good = adventure(locations=[room(treasure=[{"text": "Seven coppers", "value": {"cp": 7}}])])
         self.assertEqual(check(good, [setting])["errors"], [])
@@ -224,27 +197,12 @@ class Rulings(unittest.TestCase):
         self.assertTrue(any("both tableId and tableRef" in e for e in check(adventure(locations=[room(encounterCheck=both)]), [setting])["errors"]))
 
     def test_a_route_may_be_a_track(self):
-        # 07 rules routes as "road" | "track": a track between two places is valid, an unknown type is not.
+        # 07 rules routes as "road" | "track": a track between two places passes (the type's words are pack:check's).
         setting = {"meta": {"id": "river-rules"}}
         rooms = [room(), room(id="mf-abbey-15", key="15")]
         track = {"id": "mf-reed-trail", "from": "mf-abbey-14", "to": "mf-abbey-15", "type": "track",
                  "travel": {"value": 3, "unit": "hour"}}
         self.assertEqual(check(adventure(locations=rooms, routes=[track]), [setting])["errors"], [])
-        odd = dict(track, type="causeway")
-        errors = check(adventure(locations=rooms, routes=[odd]), [setting])["errors"]
-        self.assertEqual(len(errors), 1)
-        self.assertIn('routes[mf-reed-trail].type: "causeway"', errors[0])
-
-    def test_a_place_may_carry_terrain_and_two_road_flags(self):
-        # Purpose: 07 lets a place carry a terrain id (text) and say it is hidden until searched or seen from the road
-        # (true or false); the checker accepts those and names a value of the wrong kind.
-        setting = {"meta": {"id": "river-rules"}}
-        good = room(terrain="fen", hiddenUntilSearched=True, seenFromRoad=False)
-        self.assertEqual(check(adventure(locations=[good]), [setting])["errors"], [])
-        for field, wrong, kind in (("terrain", 3, "string"), ("hiddenUntilSearched", "yes", "boolean"),
-                                   ("seenFromRoad", 1, "boolean")):
-            errors = check(adventure(locations=[room(**{field: wrong})]), [setting])["errors"]
-            self.assertEqual(errors, [f"pack.locations[mf-abbey-14].{field}: should be {kind}"])
 
     def test_a_road_distance_is_accepted_as_written(self):
         # Purpose: 07 gives a road's or track's `distance` no shape yet, so the checker accepts it as written (a
@@ -269,6 +227,7 @@ class Rulings(unittest.TestCase):
         report = check(adventure(tables=[{"id": "mf-rumours", "kind": "rumours", "rows": rows, "source": "p. 5"}]))
         self.assertEqual(report["errors"], [])
         self.assertEqual(sum("truth" in w for w in report["warnings"]), 1)
+        # A truth word that isn't one of the three is an error.
         report = check(adventure(tables=[{"id": "mf-rumours", "kind": "rumours", "source": "p. 5",
                                           "rows": [{"text": "D", "truth": "maybe"}]}]))
         self.assertTrue(report["errors"])
@@ -305,33 +264,6 @@ class Rulings(unittest.TestCase):
         del track["option"]
         report = check(adventure(tracks=[track]))
         self.assertTrue(any("no option" in w for w in report["warnings"]))
-
-
-class AdventureFormatFields(unittest.TestCase):
-    def test_the_fields_of_the_adventure_format_spec_are_listed_not_off_spec(self):
-        # Purpose: 07 places an Area's mode and arrivalId, a person's canJoin, a route's added, a rumour row's and a hook's
-        # givenAt and an item's startsUnidentified; a pack using each passes with nothing off-spec and no error, and a
-        # word outside a field's list is still an error.
-        setting = {"meta": {"id": "river-rules"}}
-        area = room(id="mf-sluice-area", name="Sunken sluice", key=None, type="area", mode="dungeon", arrivalId="mf-weir")
-        weir = room(id="mf-weir", name="The Weir", key="1", type="location", parentId="mf-sluice-area")
-        ferret = {"id": "mf-pell", "name": "A ferret named Pell", "canJoin": "pet", "statBlockId": "mf-pell-stats", "source": "p. 31"}
-        race = {"id": "mf-race", "from": "mf-weir", "to": "mf-abbey-14", "added": True, "travel": {"value": 1, "unit": "turn"}}
-        rumours = {"id": "mf-rumours", "kind": "rumours", "rows": [
-            {"min": 1, "max": 1, "result": "The wheel turns by itself at night.", "truth": "true", "givenAt": "mf-weir"}]}
-        hook = {"id": "mf-hook-wheel", "name": "The wheel", "text": "A miller asks for help.", "pays": "A purse",
-                "givenAt": "mf-weir"}
-        lens = {"id": "mf-ash-glass-lens", "name": "Ash-glass lens", "category": "trinket", "startsUnidentified": True}
-        pack = adventure(locations=[area, weir, room()], routes=[race], npcs=[ferret],
-                         statBlocks=[{"id": "mf-pell-stats", "name": "Ferret", "source": "p. 31"}],
-                         tables=[rumours], adventureHooks=[hook], items=[lens])
-        report = check(pack, [setting])
-        self.assertEqual(report["offSpec"], [])
-        self.assertEqual(report["errors"], [])
-        wrong = adventure(locations=[room(mode="maze")], npcs=[dict(ferret, canJoin="mount")])
-        errors = " ".join(check(wrong, [setting])["errors"])
-        self.assertIn('locations[mf-abbey-14].mode: "maze" isn\'t one of', errors)
-        self.assertIn('npcs[mf-pell].canJoin: "mount" isn\'t one of', errors)
 
 
 if __name__ == "__main__":

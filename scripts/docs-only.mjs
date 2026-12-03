@@ -6,7 +6,6 @@
 //   - a file under docs/, except docs/generated/ and the docs the app's code or tests read (CODE_READ_DOCS)
 //   - a Markdown file at the top of the repo (README.md, CLAUDE.md, REVIEW.md, CHANGELOG.md, ...)
 //   - a Markdown file under .claude/ (the agents, the README, the skills); not .claude/settings.json (the hooks)
-//   - a Markdown file under skills/
 // Anything else, or an empty list, means the full check (when unsure, check everything).
 //
 // Usage:
@@ -35,7 +34,6 @@ export function isDocsPath(path) {
   if (path.startsWith('docs/')) return true;
   if (/^[^/]+\.md$/.test(path)) return true;
   if (/^\.claude\/.+\.md$/.test(path)) return true;
-  if (/^skills\/.+\.md$/.test(path)) return true;
   return false;
 }
 

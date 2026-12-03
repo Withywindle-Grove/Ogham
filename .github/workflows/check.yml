@@ -75,7 +75,7 @@ jobs:
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
-  # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/ and skills/); else code.
+  # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
   # screens: something that can change what a screen looks like changed (app code, styles, the layout tests,
   # the page, public files, dependencies or the build and browser settings).
   # database: something the database tests can reach changed (anything except screen-only files: src/ui/,

@@ -32,6 +32,14 @@ describe('Convert with an AI instructions', () => {
     expect(text).toContain('## JSON format version 2 (additions)');
   });
 
+  // The sentence Francis approved word for word (7c-17, 2026-12-03) reaches the screen, right after the rules line.
+  it('carry the approved line on the book\'s own words, after the rules line', () => {
+    const text = convertInstructions(packSpec)!;
+    expect(text).toContain(
+      "and every number as printed. Where the content comes from a book, keep the book's own wording for everything else it prints too (descriptions, names, lists), and write a short plain line only where the book prints nothing; content of your own stays in your own words.",
+    );
+  });
+
   it("give nothing for a spec that lacks the sections, rather than half the instructions", () => {
     expect(convertInstructions('# Something else')).toBeNull();
   });
