@@ -166,9 +166,10 @@ describe('creation: same-named classes show their source (sn-1)', () => {
 });
 
 describe('the Rules browser: same-named entries show their source (sn-1)', () => {
+  const link = { campaignId: 'camp', version: '1', optionChoices: {}, campaignHomebrew: false };
   const stack = [
-    { id: 'link-a', packId: 'example-a', name: 'Fen rules, full edition', shortName: 'Fen rules', priority: 2, kind: 'setting' as const, overrides: {} },
-    { id: 'link-b', packId: 'example-b', name: 'Mire zine, second printing', shortName: 'Mire zine', priority: 1, kind: 'setting' as const, overrides: {} },
+    { ...link, id: 'link-a', packId: 'example-a', name: 'Fen rules, full edition', shortName: 'Fen rules', priority: 2, kind: 'setting' as const, overrides: {} },
+    { ...link, id: 'link-b', packId: 'example-b', name: 'Mire zine, second printing', shortName: 'Mire zine', priority: 1, kind: 'setting' as const, overrides: {} },
   ];
   const e = (kind: 'class' | 'race', packEntryId: string, name: string, packId: string) => ({ kind, packEntryId, name, packId, data: { name } });
   const rows = () => [...document.querySelectorAll('.rules-browser__entry')].map((r) => [...r.querySelectorAll('span')].map((s) => s.textContent).join(' / '));
