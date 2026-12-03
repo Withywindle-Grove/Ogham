@@ -58,8 +58,8 @@ for (const size of [
         const preview = page.getByRole('region', { name: 'Preview' });
         await expect(preview.getByText('1 character it changes')).toBeVisible();
         await expect(preview.getByText('Wren of the Lantern Wardens', { exact: true })).toBeVisible();
-        await expect(preview.getByText(`Wren of the Lantern Wardens's class Lantern Warden is now called ${LONG}. Wren of the Lantern Wardens keeps it.`)).toBeVisible();
-        await expect(preview.getByText("Wren of the Lantern Wardens's spell Glimmer is no longer in River Rules. It stays on Wren of the Lantern Wardens's sheet, marked Off.")).toBeVisible();
+        await expect(preview.getByText(`Wren of the Lantern Wardens’ class Lantern Warden is now called ${LONG}. Wren of the Lantern Wardens keeps it.`)).toBeVisible();
+        await expect(preview.getByText("Wren of the Lantern Wardens’ spell Glimmer is no longer in River Rules. It stays on Wren of the Lantern Wardens’ sheet, marked Off.")).toBeVisible();
         await expect(preview.getByText('The Drowned Marches of the Lantern Coast')).toBeVisible();
         await expect(preview.getByRole('button', { name: /^Removed: \d+$/ })).toBeVisible();
         for (const count of ['Renamed: 1', 'New: 999']) await expect(preview.getByRole('button', { name: count })).toBeVisible();

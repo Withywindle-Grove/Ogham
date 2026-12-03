@@ -119,6 +119,23 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
     expect(plan.run).toEqual([]);
     expect(plan.skipped.map((s) => s.reason)).toEqual(['Two files are the same pack: fen-1.json and fen-2.json.', 'Two files are the same pack: fen-1.json and fen-2.json.']);
   });
+
+  // Purpose: two files of one pack under its old and new ids (one's `meta.replaces` names the other's `meta.id`) are
+  // the same pack too, so both are skipped rather than run in a guessed order (review of spec supplement-import, nit 10).
+  it('skips two files of one pack when one replaces the other', () => {
+    const renamed = pack('The Fen Rules', 'setting', { id: 'fen-rules-2', replaces: ['fen-rules'] });
+    const plan = planUpdateAll([file('fen-old.json', setting), file('fen-new.json', renamed)], []);
+    expect(plan.run).toEqual([]);
+    expect(plan.skipped.map((s) => s.reason)).toEqual(['Two files are the same pack: fen-old.json and fen-new.json.', 'Two files are the same pack: fen-old.json and fen-new.json.']);
+  });
+
+  // Purpose: a need met only by a file of this run that is itself skipped says so, never that the pack is in neither the
+  // library nor the files (review of spec supplement-import, nit 10).
+  it('says a need met by a skipped file is skipped', () => {
+    const plan = planUpdateAll([file('zine.json', zine), file('fen-1.json', setting), file('fen-2.json', setting)], []);
+    expect(plan.run).toEqual([]);
+    expect(plan.skipped).toContainEqual({ file: 'zine.json', name: 'The Reed Zine', reason: 'It needs The Fen Rules, which is skipped.' });
+  });
 });
 
 describe('planUpdateAll: paired with the library, or new (story 17)', () => {

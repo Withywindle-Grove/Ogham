@@ -23,7 +23,7 @@
 //     what it leaves (a locked rule once the campaign has started).
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
-import { madeChoice } from './renamedChoices.ts';
+import { extendsOption, madeChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 
@@ -120,11 +120,11 @@ export function ruleGroupsOf(sources: readonly RuleSource[], picks: RuleGroupPic
 
 /**
  * The base an extending rule joins (of-1): the first source, top of the stack first, other than its own, with a rule
- * of that id that extends nothing itself. Null when no attached pack has it (then the overlay's rule isn't offered:
+ * of that id (or one it replaces) that extends nothing itself. Null when no attached pack has it (then the overlay's rule isn't offered:
  * nothing reads its choice, as its `byOption` keys name the base option).
  */
 function baseOf<S extends RuleSource>(sources: readonly S[], own: S, rule: OptionalRule): S | null {
-  return sources.find((s) => s !== own && s.rules.some((r) => r.id === rule.extends && !r.extends)) ?? null;
+  return sources.find((s) => s !== own && s.rules.some((r) => !r.extends && extendsOption(rule.extends, r))) ?? null;
 }
 
 /**
@@ -140,7 +140,7 @@ export function withExtends<S extends RuleSource>(sources: readonly S[]): S[] {
     const rules = source.rules
       .filter((rule) => !rule.extends)
       .map((rule) => {
-        const joining = extensions.filter((e) => e.base === source && e.rule.extends === rule.id);
+        const joining = extensions.filter((e) => e.base === source && extendsOption(e.rule.extends, rule));
         if (joining.length === 0) return rule;
         const choices: OptionalRule['choices'] = rule.choices.map((c) => ({ ...c, pack: source.shortName }));
         for (const { source: from, rule: overlay } of joining) {

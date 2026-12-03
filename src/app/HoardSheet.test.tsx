@@ -7,7 +7,7 @@ import type { Hoard, HoardRow } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { PieceRow } from './PlaceCard.tsx';
 import { oneThing } from '../modules/expedition/hoard.ts';
-import { HoardSheetView, hoardLine, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
+import { HoardSheetView, hoardLine, hoardSettingOf, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
 
 afterEach(cleanup);
 
@@ -72,6 +72,17 @@ describe("the line under a hoard's piece (HM1, HM3, HM5)", () => {
     const shown = 'Shown to the players: Crown of Reeds.';
     expect(truthToastWords('Crown of Reeds', 'The Drowned Crown', ['Wren', null])).toBe(`${shown} Each Drowned Crown sent now carries its name.`);
     expect(truthToastWords('Crown of Reeds', 'Hooded lantern', ['Wren', 'Ash'])).toBe(`${shown} Each hooded lantern sent now carries its name.`);
+  });
+});
+
+describe("the setting a hoard reads", () => {
+  // Purpose: an item kept only because a character still holds it (marked removed, #316) is no longer the pack's, so a
+  // find in a hoard is never matched to it (review of spec supplement-import, finding 4).
+  it('leaves out a kept, removed item', () => {
+    const item = (id: string, removed?: true) => ({ packId: 'pack-reed', kind: 'item' as const, packEntryId: id, name: id, data: {}, entryId: `row-${id}`, ...(removed ? { removed } : {}) });
+    const setting = hoardSettingOf([item('hooded-lantern'), item('mud-boots', true)], []);
+    expect([...setting.items]).toEqual(['hooded-lantern']);
+    expect([...setting.libraryIds.keys()]).toEqual(['hooded-lantern']);
   });
 });
 

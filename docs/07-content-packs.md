@@ -69,7 +69,7 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 
 `meta.id` (every pack kind, from M8b): a stable slug that never changes with the pack's name. References to a pack use it; a pack without one falls back to the slug of its `shortName`.
 
-`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. Only `pack:check` reads it: the app's support is not built (`11` G-249).
+`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. `pack:check` reads it, and so does Update all from several files (#319, spec supplement-import; its screen waits for page 58): there a file answers to its `meta.id` and its old ids, both to pair it with its library pack and to meet another file's `requires`. The single Update, the library's `requires` check and overlay links don't read it yet (`11` G-249).
 
 | Where | A replaced id… |
 |---|---|
@@ -79,7 +79,7 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 | Overlay `links[].packId` (Encounters and fights) | The same: an old id finds the replacing pack. |
 | `npm run pack:check` | Checks `replaces`: a list of ids, never the pack's own `meta.id`, and never the id of another pack in your library (one that isn't the pack being replaced). It reads one file, so it can't see the library, and says so. |
 
-*What the app does with it* (`meta`): the importer keeps `name`, `version`, `kind`, `source` and `notes` itself, and every other meta key with the pack as written, listed under "About this file" (`shortName` as "Short name"). `shortName` names the pack in a rules pop-up's source line; `meta.id` (else the slug of `shortName`, else of the name) is how another pack's `requires` finds it. `meta.replaces` is read by `pack:check` alone: the app doesn't read it yet, so an update is the pack you pick, and a `requires` or overlay link naming an old id finds nothing (the table above is the ruling, not yet built).
+*What the app does with it* (`meta`): the importer keeps `name`, `version`, `kind`, `source` and `notes` itself, and every other meta key with the pack as written, listed under "About this file" (`shortName` as "Short name"). `shortName` names the pack in a rules pop-up's source line; `meta.id` (else the slug of `shortName`, else of the name) is how another pack's `requires` finds it. `meta.replaces` is read by `pack:check` and by Update all's order and pairing (#319) only: a single update is the pack you pick, and a `requires` or overlay link naming an old id finds nothing outside Update all (the table above is the ruling, built for Update all alone).
 
 `meta.prefers` (optional, every pack kind; sp-9, loop 7): `"<pack id>"`, the setting a supplement was written for. Beside `meta.requires`, which stays a hard need: `prefers` never blocks and never resolves anything. *What the app does with it:* reads it into the pack's meta and keeps it with the pack; the words ("Written for <setting>", and on another setting "Written for <setting>; some rules may not fit") come with spec C's screens. `pack:check` notes a `prefers` naming the pack's own `meta.id`.
 

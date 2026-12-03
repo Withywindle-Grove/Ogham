@@ -17,7 +17,7 @@ import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '.
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { withClassReach } from '../modules/library/raceReach.ts';
 import { withRaceOptions } from '../modules/library/raceOptions.ts';
-import { madeChoice, oldIdsOf } from '../modules/library/renamedChoices.ts';
+import { extendsOption, madeChoice, oldIdsOf } from '../modules/library/renamedChoices.ts';
 import { resolveStack, stackOrder, type ResolvedEntry } from '../modules/library/stack.ts';
 import { titledData } from '../modules/library/sourceTitles.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
@@ -106,17 +106,18 @@ export function choiceInPlay(setting: { all: readonly { kind: string; packEntryI
   // counts, the new id first; the stored map is never rewritten.
   const stored = setting.packs.find((p) => p.packId === option.packId)?.optionChoices ?? {};
   const own = setting.all.filter((e) => e.kind === 'option' && e.packId === option.packId);
-  const chosen: unknown = madeChoice(stored, { id: optionId, replaces: oldIdsOf(own, 'option', optionId) });
+  const replaces = oldIdsOf(own, 'option', optionId);
+  const chosen: unknown = madeChoice(stored, { id: optionId, replaces });
   // A choice an overlay brought (of-1) counts only while that overlay is attached; else the default, as on the Rules row.
-  const known = choiceIdsOf(setting.all, option);
+  const known = choiceIdsOf(setting.all, option, replaces);
   if (typeof chosen === 'string' && (known.size === 0 || known.has(chosen))) return chosen;
   return typeof option.data.default === 'string' ? option.data.default : undefined;
 }
 
-/** An option's choice ids, with those of every attached option that extends it (of-1). */
-function choiceIdsOf(all: readonly { kind: string; data: Record<string, unknown> }[], option: { packEntryId: string; data: Record<string, unknown> }): Set<string> {
+/** An option's choice ids, with those of every attached option that extends it (of-1), by its id or an old one (`replaces`). */
+function choiceIdsOf(all: readonly { kind: string; data: Record<string, unknown> }[], option: { packEntryId: string; data: Record<string, unknown> }, replaces: readonly string[]): Set<string> {
   const ids = (data: Record<string, unknown>) => (Array.isArray(data.choices) ? data.choices : []).flatMap((c: unknown) => (c && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string' ? [(c as { id: string }).id] : []));
-  const extending = all.filter((e) => e.kind === 'option' && typeof e.data.extends === 'string' && e.data.extends.trim() === option.packEntryId);
+  const extending = all.filter((e) => e.kind === 'option' && extendsOption(e.data.extends, { id: option.packEntryId, replaces }));
   return new Set([...ids(option.data), ...extending.flatMap((e) => ids(e.data))]);
 }
 
@@ -145,12 +146,14 @@ export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKe
 
 /**
  * The campaign's entries that exist under its options, for screens that read the entries themselves (the rules
- * browser in a campaign, the GM reference; the options audit's X7). Their fields are left as the pack has them:
+ * browser in a campaign, the GM reference; the options audit's X7), less any kept, removed entry. Their fields are left as the pack has them:
  * those screens show the book (X3).
  */
 export function campaignEntriesInPlay<T extends CampaignEntry>(entries: readonly T[], packs: readonly CampaignPack[]): T[] {
-  const choices = choicesInPlay({ all: entries, packs });
-  return entries.filter((e) => e.kind === 'option' || optionSpecOn(entryOptionSpec(e.data), choices));
+  // An entry kept, marked removed (#316), is no longer the pack's: offered nowhere (review of supplement-import, finding 4).
+  const current = entries.filter((e) => !e.removed);
+  const choices = choicesInPlay({ all: current, packs });
+  return current.filter((e) => e.kind === 'option' || optionSpecOn(entryOptionSpec(e.data), choices));
 }
 
 /**

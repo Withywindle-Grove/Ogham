@@ -20,6 +20,7 @@ import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
+import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
@@ -205,8 +206,16 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   return chain;
 }
 
-/** The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c). */
-export const oldIdsOf = (data: Record<string, unknown>): string[] => (Array.isArray(data.replaces) ? data.replaces.filter((id): id is string => typeof id === 'string') : []);
+/**
+ * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
+ * read by the one rename reader (renamedChoices.ts' `oldIdsByEntry`), trimmed, an old id two places of the chain both
+ * claim going to neither (review of spec supplement-import, nit 8). The chain is all a screen holds of the pack, so a
+ * claim refused by a place outside it isn't seen here.
+ */
+export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
+  const places = chain.filter((e) => e.packId === owner.packId).map((e) => ({ kind: 'location', packEntryId: e.entryId, data: e.data }));
+  return oldIdsByEntry(places).get(`location/${owner.entryId}`) ?? [];
+}
 
 /**
  * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
@@ -272,7 +281,7 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
   const owner = chain.find((e) => isObject(e.data.encounterCheck));
   if (!owner) return null;
   const raw = owner.data.encounterCheck as Record<string, unknown>;
-  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce', oldIdsOf(owner.data)) === false;
+  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce', oldIdsOf(chain, owner)) === false;
   // A `none` that isn't `true` is no check at all (dg-1; pack:check warns on it).
   if ('none' in raw && raw.none !== true) return null;
   if (raw.none === true) {
@@ -345,7 +354,7 @@ export const GM_ONLY_RULE_WHY = 'The book keeps this for the GM: players never s
 /** Every rule of the chain, nearest place first, each in its pack's order, with its eye. */
 export function placeRulesOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[]): PlaceRuleRow[] {
   return chain.flatMap((owner) =>
-    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye', oldIdsOf(owner.data)) !== false })),
+    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye', oldIdsOf(chain, owner)) !== false })),
   );
 }
 

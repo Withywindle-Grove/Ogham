@@ -204,6 +204,17 @@ describe("an option that extends another pack's (of-1)", () => {
     expect(group.offers).toHaveLength(1);
   });
 
+  // Purpose: an overlay written against the base option's old id still joins it once an update renames the base
+  // option (its `replaces` names the old id), so the choice the overlay brought stays the campaign's (review of spec
+  // supplement-import, finding 2).
+  it('joins an overlay whose extends names an id the base option had before a rename', () => {
+    const renamed = source('fen', [{ ...load, id: 'lamp-oil', replaces: ['carrying'] }], { carrying: 'items' });
+    const [top, base] = withExtends([reed, renamed]);
+    expect(top!.rules.map((r) => r.id)).toEqual(['reed-moss']);
+    expect(base!.rules[0]!.choices.map((c) => c.id)).toEqual(['none', 'weight', 'items']);
+    expect(ruleGroupsOf(withExtends([reed, renamed])).find((g) => g.ruleKey === 'encumbrance')!.winner.choiceId).toBe('items');
+  });
+
   // Purpose: sources with no extending option come back unchanged.
   it('leaves sources without an extending option as they are', () => {
     expect(withExtends([fen])).toEqual([fen]);
