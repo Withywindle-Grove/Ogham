@@ -6,6 +6,7 @@
 import type { CampaignEntry } from './campaignPacks.ts';
 import type { PackKind } from './packFile.ts';
 import type { PatchLine } from './patches.ts';
+import { replacedBy } from './replaces.ts';
 
 export interface StackPack {
   /** The campaign's link to the pack. */
@@ -65,6 +66,18 @@ export function resolveStack(entries: CampaignEntry[], packs: StackPack[]): Reso
     resolved.push({ ...winner, alsoIn: ranked.filter((e) => e !== winner).map((e) => e.packId), preferred: Boolean(chosen) });
   }
   return resolved;
+}
+
+/**
+ * Which entry a kind and id is now (spec setting-format A-D12, ticket #364; ⚑ A-1 ruled A): the entry with that id
+ * itself, else the one whose `replaces` names it (loop 7's `replacedBy`: an old id two entries claim goes to neither).
+ * Every reader that finds another pack's entry by id calls this, never its own map; read at read time, so a stored
+ * pack is never rewritten and a setting renamed after a zine is imported still resolves.
+ */
+export function resolveReplaced<T extends { kind: string; packEntryId: string; data: Record<string, unknown> }>(entries: readonly T[], kind: string, id: string): T | undefined {
+  const own = entries.find((e) => e.kind === kind && e.packEntryId === id);
+  if (own) return own;
+  return replacedBy(entries).get(`${kind}/${id}`);
 }
 
 export type PriorityChange = { id: string; priority: number };

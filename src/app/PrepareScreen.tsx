@@ -81,7 +81,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   // The class's list with the patron's swaps (December 1a; pt-5): a swapped-in spell is chosen as the class's own, at
   // the swap's level; one no attached pack has in play is skipped (the class's spell stays).
   const swapped = withSwaps(
-    spellListOf(figures.klass, setting.all.filter((e) => e.kind === 'spellList')),
+    spellListOf(figures.klass, setting.all.filter((e) => e.kind === 'spellList'), setting.all.filter((e) => e.kind === 'spell')),
     patronInSetting(setting, character.creation),
     character.classRef ?? '',
     (id) => entriesInPlay(setting.all).some((e) => e.kind === 'spell' && e.packEntryId === id),

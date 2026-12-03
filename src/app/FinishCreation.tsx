@@ -31,6 +31,7 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { resolveReplaced } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -244,7 +245,7 @@ export function FinishCreation({
             chosen={openPick}
             {...traitLines(openTrait.list)}
             help={traitHelp(openTrait.list)}
-            itemName={(itemId) => setting.items.find((i) => i.packEntryId === itemId)?.name}
+            itemName={(itemId) => resolveReplaced(setting.items, 'item', itemId)?.name}
             rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
             rolled={rolledSpellOf(creation, openTrait.id, openPick.flatMap((p) => ('entryId' in p ? [p.entryId] : [])).find((id) => openTrait.list.entries.find((e) => e.id === id)?.spellRoll) ?? null)}
             onSave={(picks, rolled) => saveTrait(openTrait, picks, rolled)}

@@ -9,7 +9,8 @@
 // - a coin's `unitName` and `pluralName` (pf-17; `rulesSets[].currency[]`): words when given, a warning when one comes
 //   without the other (the app uses them only together), and an error for a key listed twice in one list;
 // - an item category's `singular` and an item's `looks` (K22, ⚑ 4 and ⚑ 5, 2026-11-22): words when given, else a warning;
-// - an item that starts unidentified or cursed whose id shares a word with its true name (2026-11-22): a warning;
+// - an item that starts unidentified or cursed: its neutral id, and the scan of every field a player's device gets for
+//   words of its truth and leak words (2026-11-22, widened by A-D13 and A-D14, #366; scripts/pack-hidden-scan.mjs): warnings;
 // - an item's `charges.unit` and `charges.units` (G-233, dg-5, dg-18): words when given, and a unit that doesn't end in
 //   "s" (a plural, or an uncountable word, given as the unit), else a warning;
 // - a person's `holds` (G-228, dg-10, dg-15): an item it can't find, a qty that isn't whole and 1 or more, an item held by
@@ -20,7 +21,9 @@
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
+import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -109,31 +112,13 @@ function unidentifiedFindings(file) {
       }
     }
   }
-  // An entry that starts unidentified (its category is marked so in this file) or cursed reaches a player's device by
-  // its id (Francis, 2026-11-22, "A", on finding 2 of the review of #40): the id must not hint at its truth. Warned when
-  // the id shares a word of three letters or more with its true name, common words aside, and words its face shows
-  // anyway aside (its category's id, name and singular, its appearsAs): "ring-07" for a ring is fine.
-  const categories = entriesOf(file, 'rulesSets').flatMap((rules) => (Array.isArray(rules.itemCategories) ? rules.itemCategories.filter(isObject) : []));
-  const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
-  const faceWords = (item) =>
-    hintWords(
-      [item.category, item.appearsAs, ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])]
-        .filter(isText)
-        .join(' '),
-    );
-  const negative = (block) => isObject(block) && typeof block.magicBonus === 'number' && block.magicBonus < 0;
   for (const item of entriesOf(file, 'items')) {
     if (item.looks !== undefined && !isText(item.looks)) {
       found.push({ level: 'warning', text: `items: "${label(item)}": looks should be words (what players see of it, "A plain band of old bronze."); it is left out.` });
     }
-    const hidden = (isText(item.category) && unidentified.has(item.category)) || item.cursed === true || negative(item.weapon) || negative(item.armour);
-    if (!hidden || !isText(item.id) || !isText(item.name)) continue;
-    const shown = faceWords(item);
-    const shared = [...hintWords(item.id)].filter((word) => hintWords(item.name).has(word) && !shown.has(word));
-    if (shared.length > 0) {
-      found.push({ level: 'warning', text: `items: "${item.id}" starts unidentified or cursed, and its id shares "${shared.join('", "')}" with its true name; players' devices get the id, so give it one that hints at nothing ("ring-07").` });
-    }
   }
+  // A hidden or cursed item's neutral id and the scan of every field a player's device gets (A-D13, A-D14, #366).
+  found.push(...hiddenScanFindings(file));
   return found;
 }
 
@@ -170,14 +155,19 @@ function chargeUnitFindings(file) {
 // line naming no item, a qty that isn't whole and 1 or more, holds that isn't a list, an item held by two people (a held
 // thing has one home). A note: a person with holds whom no place's `playerView.people` names (the app shows her nowhere).
 const MISSING_SEEN = 'the GM sees "One thing she carries isn’t in your packs."';
-/** A line's item as `{ pack, id, ref }` (pack null: this pack's itemId), or null when it names none. */
-function heldItemOf(line) {
-  if (!isObject(line)) return null;
-  if (isText(line.itemId)) return { pack: null, id: line.itemId.trim(), ref: line.itemId.trim() };
-  if (!isText(line.itemRef)) return null;
-  const ref = line.itemRef.trim();
-  const at = ref.indexOf(':');
-  return at < 0 ? { pack: null, id: ref, ref } : { pack: ref.slice(0, at).trim(), id: ref.slice(at + 1).trim(), ref };
+/**
+ * Each held line's item, read with the one walk (packReferences, A-D10): `Map<"<person index>:<line index>", { pack, id, ref }>`
+ * (pack null: this pack's itemId). A line naming no item has no entry. The indexes are the lists' own, so a line that isn't
+ * an object still counts.
+ */
+function heldItems(file) {
+  const held = new Map();
+  for (const r of packReferences(file)) {
+    const [part, person, field, line] = r.path;
+    if (part !== 'npcs' || field !== 'holds') continue;
+    held.set(`${person}:${line}`, { pack: r.pack ?? null, id: r.id, ref: String(r.path.reduce((at, key) => at?.[key], file)).trim() });
+  }
+  return held;
 }
 const itemIdsOf = (file) => new Set(entriesOf(file, 'items').flatMap((item) => (isText(item.id) ? [item.id.trim()] : [])));
 
@@ -187,15 +177,16 @@ function holdsFindings(file) {
   const items = itemIdsOf(file);
   const named = new Set(entriesOf(file, 'locations').flatMap((place) => (isObject(place.playerView) && Array.isArray(place.playerView.people) ? place.playerView.people.filter(isObject).map((p) => p.npcId) : [])).filter(isText).map((id) => id.trim()));
   const holder = new Map();
-  for (const person of entriesOf(file, 'npcs')) {
-    if (person.holds === undefined) continue;
+  const held = heldItems(file);
+  for (const [n, person] of (Array.isArray(file.npcs) ? file.npcs : []).entries()) {
+    if (!isObject(person) || person.holds === undefined) continue;
     const at = `npcs: "${label(person)}"`;
     if (!Array.isArray(person.holds)) {
       found.push({ level: 'warning', text: `${at}: holds should be a list of lines ({ "itemId": … }); the app reads none.` });
       continue;
     }
     person.holds.forEach((line, i) => {
-      const item = heldItemOf(line);
+      const item = held.get(`${n}:${i}`);
       if (!item) return found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").` });
       const ours = item.pack === null || item.pack === own;
       if (ours && !items.has(item.id)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names "${item.ref}", which isn’t an item in this pack; ${MISSING_SEEN}` });
@@ -223,31 +214,13 @@ export function holdsRefNotes(packs) {
   const notes = [];
   for (const p of packs) {
     const own = isText(p.file?.meta?.id) ? p.file.meta.id.trim() : null;
-    for (const person of entriesOf(p.file, 'npcs')) {
-      if (!Array.isArray(person.holds)) continue;
-      person.holds.forEach((line, i) => {
-        const item = heldItemOf(line);
-        const other = item && item.pack !== null && item.pack !== own ? byId.get(item.pack) : undefined;
-        if (other && !itemIdsOf(other.file).has(item.id)) notes.push(`${p.name}, npcs: "${label(person)}": holds line ${i + 1} names "${item.ref}", which isn’t an item in ${other.name}; ${MISSING_SEEN}`);
-      });
+    for (const [key, item] of heldItems(p.file)) {
+      const [n, i] = key.split(':').map(Number);
+      const other = item.pack !== null && item.pack !== own ? byId.get(item.pack) : undefined;
+      if (other && !itemIdsOf(other.file).has(item.id)) notes.push(`${p.name}, npcs: "${label(p.file.npcs[n])}": holds line ${i + 1} names "${item.ref}", which isn’t an item in ${other.name}; ${MISSING_SEEN}`);
     }
   }
   return notes;
-}
-
-/** Common words that hint at nothing, whatever the item. */
-const COMMON_WORDS = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'onto', 'its', 'his', 'her', 'their', 'that', 'this', 'not']);
-
-/**
- * The words of an id or a name, lower case: three letters or more, common words aside. Each word is taken both split at
- * its apostrophes (’ or ') and hyphens and with them folded away (#176), so "Warden’s" gives "warden" and "wardens",
- * and "Bog-warden’s" also "bogwardens": an id spelling either way is caught.
- */
-function hintWords(text) {
-  const lower = text.toLowerCase();
-  const split = lower.split(/[^\p{L}\p{N}]+/u);
-  const folded = lower.replace(/[’'-]+/gu, '').split(/[^\p{L}\p{N}]+/u);
-  return new Set([...split, ...folded].filter((word) => word.length >= 3 && !COMMON_WORDS.has(word)));
 }
 
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */

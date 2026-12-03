@@ -102,6 +102,7 @@ import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
+import { resolveReplaced } from '../modules/library/stack.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -1610,7 +1611,7 @@ function CreateCharacterSteps({
           {...traitLines(trait.list)}
           help={traitHelp(trait.list)}
           counter={shellAt}
-          itemName={(itemId) => setting.items.find((i) => i.packEntryId === itemId)?.name}
+          itemName={(itemId) => resolveReplaced(setting.items, 'item', itemId)?.name}
           onBack={() => back()}
           onSave={async (picks, rolled) => {
             if (!(await savePicks(picks, rolled))) return false;
