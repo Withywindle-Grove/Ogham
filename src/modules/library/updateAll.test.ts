@@ -182,6 +182,15 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     ]);
   });
 
+  // Purpose: a skipped no-id file's old ids no longer make a good file count as the same pack: beside a file with
+  // `id: 'fen-rules'`, a file with no id and `replaces: ['fen-rules']` is skipped alone, and the good one runs (#464).
+  it("lets a good file run beside a no-id file whose old ids name it", () => {
+    const plain = pack('The Fen Rules (draft)', 'setting', { replaces: ['fen-rules'] });
+    const plan = planUpdateAll([file('plain.json', plain), file('setting.json', setting)], []);
+    expect(plan.run.map((p) => p.file)).toEqual(['setting.json']);
+    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules (draft)', reason: "It has no pack id, so it can't say which pack it is." }]);
+  });
+
   // Purpose: a file that two library packs both answer to is named and skipped, never paired by a guess.
   it('skips a file two library packs answer to', () => {
     const renamed = pack('The Fen Rules', 'setting', { id: 'fen-rules-2', replaces: ['fen-rules'] });
