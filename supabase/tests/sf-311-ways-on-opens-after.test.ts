@@ -49,7 +49,8 @@ const reedPack = () => {
         { id: 'rc-cave', name: 'The eel cave', type: 'area', key: '4', playerView: { text: 'A low arch, dripping.' } },
       ],
       routes: [
-        { id: 'rc-route-jetty-islet', from: 'rc-jetty', to: 'rc-islet', hidden: false, oneWay: false, travel: row },
+        // A link the Pack Creator added (#373): the GM's mark, never sent with the ways on.
+        { id: 'rc-route-jetty-islet', from: 'rc-jetty', to: 'rc-islet', hidden: false, oneWay: false, added: true, travel: row },
         { id: 'rc-route-jetty-cave', from: 'rc-jetty', to: 'rc-cave', hidden: false, oneWay: false, travel: row },
         { id: 'rc-route-jetty-loft', from: 'rc-jetty', to: 'rc-loft', hidden: false, oneWay: false, opensAfter: 'rc-cave', travel: row },
       ],
@@ -130,6 +131,15 @@ describe('a route that opens after a visit, on the players’ read (#311; F5, G-
     expect(JSON.stringify(await ways(world.playerA))).not.toContain(route.loft);
     expect(JSON.stringify(await ways(world.gm))).not.toContain(route.loft);
     expect(await gmOffers()).toEqual(['rc-route-jetty-cave', 'rc-route-jetty-islet']);
+  });
+
+  it('a link the Pack Creator added is sent as any way on, with no mark (#373)', async () => {
+    // Purpose: a route marked `added: true` reads as added in the GM's routes reader, but the players' ways on send it
+    // as any other way: the way to the islet is sent, and nothing a player reads of the ways on holds `added`.
+    const islet = ((await loadCampaignEntries(asDb(world.gm), campaign)) ?? []).find((e) => e.packId === reed && e.kind === 'route' && e.packEntryId === 'rc-route-jetty-islet');
+    expect(islet && readRoute(islet.packEntryId, islet.data)?.added).toBe(true);
+    expect(await sentFor(world.playerA, mine)).toContain(route.islet);
+    expect(JSON.stringify(await ways(world.playerA))).not.toContain('added');
   });
 
   it('a visit to the cave that was undone does not open it', async () => {

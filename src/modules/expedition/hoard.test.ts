@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
+import { readPackFile } from '../library/packMarkdown.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
 import { hoardRows, rowTreasure, treasureValueOf, type HoardRow } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
@@ -221,5 +222,47 @@ describe("a table row's treasure, in the hoard's shape (F7, F8)", () => {
     expect(treasureValueOf({ text: 'Pins', valueOf: 'per piece' })).toBe('lot');
     expect(treasureValueOf({ text: 'Pins', valueOf: ' each ' })).toBe('lot');
     expect(treasureValueOf(null)).toBe('lot');
+  });
+});
+
+describe("a hoard keeps the pack's printed order (A-F5, #376)", () => {
+  /** An adventure whose hoard and table row list three things in the book's order: no sort by words, id or qty gives it. */
+  const MILL = {
+    format: 'tabletop-pack',
+    formatVersion: 3,
+    meta: { id: 'sunken-mill', name: 'The Sunken Mill', kind: 'adventure', code: 'sm' },
+    locations: [
+      {
+        id: 'sm-wheel-room',
+        name: 'The wheel room',
+        key: '3',
+        treasure: [
+          { text: 'Two moon opals', itemId: 'moon-opal', qty: 2, hoard: 'Under the wheel' },
+          { text: 'An amber bead', hoard: 'Under the wheel' },
+          { text: 'Wax candles', qty: 3, hoard: 'Under the wheel' },
+        ],
+      },
+    ],
+    tables: [{ id: 'sm-wheel-finds', name: 'Wheel finds', die: 'd6', rows: [{ min: 1, max: 6, result: 'Something glints', treasure: [{ text: 'Wax candles', qty: 3 }, { text: 'Two moon opals', itemId: 'moon-opal', qty: 2 }, { text: 'An amber bead' }] }] }],
+  };
+
+  // Purpose: a hoard of three things, read from a pack file by the app's own reader, keeps the pack's order through to
+  // the hoard's rows, at a place and on a table's row (no `order` field: the list is in the printed order, 07 §2).
+  it('keeps the order from the pack file to the rows', () => {
+    const read = readPackFile('sunken-mill.pack.json', JSON.stringify(MILL));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const place = read.pack.entries.find((e) => e.kind === 'location')!.data as Record<string, unknown>;
+    expect(kinds(hoardRows(piece('An amber bead'), place, COINS, ITEMS).rows)).toEqual([
+      ['thing', 'Two moon opals'],
+      ['thing', 'An amber bead'],
+      ['thing', 'Wax candles'],
+    ]);
+    const table = read.pack.entries.find((e) => e.kind === 'table')!.data as { rows: unknown[] };
+    expect(kinds(rowTreasure(table.rows[0], COINS, ITEMS))).toEqual([
+      ['thing', 'Wax candles'],
+      ['thing', 'Two moon opals'],
+      ['thing', 'An amber bead'],
+    ]);
   });
 });

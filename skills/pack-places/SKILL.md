@@ -48,6 +48,8 @@ One kind for every place, nested by `parentId`: region → area → location or 
 
 `{ "id": "mf-route-ford-abbey", "from": "mf-ford", "to": "mf-abbey", "travel": { "value": 3, "unit": "hour" }, "type": "path", "hidden": false, "oneWay": false }`. `type` is `path`, `road`, `river`, `door`, `stairs`, `secret` or `other`. Secret ways get `hidden: true` and stay out of every `exits` list.
 
+A link you draw where the book draws none gets `"added": true` (07 §3, lb-21). **Before the pack is finalized, take every added link to the GM:** `npm run pack:check` lists them per Area under "Added links, per Area", each named from and to; the GM keeps or drops each, and only then is the pack finished.
+
 ## NPCs and factions (07 §5)
 
 - NPC: `name`, `role`, `locationId`, `factionId`, `playerView.description` (what players see when introduced, no name), `gm` { `wants`, `secrets`, `notes` }, `statBlockId` (the planned `-stats` id when they have stats), `source`.

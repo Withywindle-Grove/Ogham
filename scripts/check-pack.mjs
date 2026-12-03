@@ -40,8 +40,12 @@ import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
-import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
-import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
+import { premadeRefNotes } from './pack-premades.mjs';
+import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { treasureItemNotes } from './pack-treasure-items.mjs';
+import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
+import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
@@ -159,16 +163,28 @@ async function checkOne(path) {
       "meta.replaces: this checker reads one file, so it can't see your library; make sure none of these ids belongs to another pack you have (other than the one this replaces).",
     );
   }
-  // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
-  notes.push(...countNotes(file), ...sourceCodeNotes(file));
-  // A core entry naming an entry of the pack's own toolkit part (lb-14, A-D17): the toolkit switched off, it names nothing.
-  notes.push(...coreNamesToolkitNotes(file));
-  // One long sentence pasted into several entries (A-D16, lb-26).
-  notes.push(...repeatedSentenceNotes(entries));
+  // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
+  // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
+  notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
+  notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
       `\nFormat notes (${shownNotes.length}):\n${shownNotes.map((n) => `  - ${n}`).join("\n")}`,
+    );
+
+  // Each Area's entrances (lb-19, #372): routes into it from another Area; a list, not a fault.
+  const entrances = areaEntrances(file);
+  if (entrances.length > 0)
+    console.log(
+      `\nEntrances, per Area (${entrances.length}; routes into it from another Area):\n${entrances.map((m) => `  - ${m}`).join("\n")}`,
+    );
+
+  // The links the Pack Creator added, per Area (lb-21, #373): to take to the GM before the pack is finalized.
+  const added = areaAddedLinks(file);
+  if (added.length > 0)
+    console.log(
+      `\nAdded links, per Area (links the book doesn't draw; take them to the GM before the pack is finalized):\n${added.map((m) => `  - ${m}`).join("\n")}`,
     );
 
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
@@ -368,11 +384,15 @@ if (stacked) {
   // pack's use of an id an entry replaces (A-D11): a reference a warning, words a note. Notes and warnings only.
   const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
   const refs = stackReferences(packs);
+  // A treasure line naming another pack's item by its words, with no itemId (A-I1, #376): what checking alone didn't say.
+  const treasureItems = treasureItemNotes(packs, { across: true });
   const oldIds = oldIdUses(packs);
-  console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
+  console.log(`
+=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
+  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
     const lines = accepts.fold(all);
-    if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):\n${bullets(lines)}`);
+    if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):
+${bullets(lines)}`);
   }
 }
 // The side file's own notes and the count of notes it accepted end the run (nothing without a side file).

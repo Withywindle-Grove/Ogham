@@ -80,7 +80,7 @@ import { AtHandSpecimens } from './AtHandSpecimens.tsx';
 import { SameNameSpecimens } from './SameNameSpecimens.tsx';
 import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
-import { StatBlockSpecimens } from './StatBlockSpecimens.tsx';
+import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
@@ -966,6 +966,11 @@ export function Gallery() {
           2026-11-26): new pictures, committed by hand from CI's gallery-baselines. */}
       <Section id="find-card" title="The find card: what arrived, until Got it">
         <FindCardSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
+      <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
+        <SourceListSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

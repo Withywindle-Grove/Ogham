@@ -25,6 +25,11 @@ export interface RumourRow {
   words: string;
   /** The GM's alone. */
   truth: Truth | null;
+  /**
+   * The id of the one place the rumour is heard at (`givenAt`; spec adventure-format, B2, #373), trimmed; absent when
+   * the row names none (heard anywhere). The GM's alone: a give carries the row's words only. Nothing reads it yet.
+   */
+  givenAt?: string;
 }
 
 /** A rumours table of an adventure. */
@@ -65,7 +70,8 @@ export function readRumourTable(packId: string, id: string, name: string, data: 
     const said = typeof row.result === 'string' ? row.result : typeof row.value === 'string' ? row.value : '';
     const words = plainLinks(said).trim();
     if (!words) return [];
-    return [{ min, max, range: min === max ? String(min) : `${min}–${max}`, words, truth: truthOf(row.truth) }];
+    const givenAt = typeof row.givenAt === 'string' ? row.givenAt.trim() : '';
+    return [{ min, max, range: min === max ? String(min) : `${min}–${max}`, words, truth: truthOf(row.truth), ...(givenAt ? { givenAt } : {}) }];
   });
   if (rows.length === 0) return null;
   const die = typeof data.die === 'string' && data.die.trim() ? data.die.trim() : typeof data.roll === 'string' && data.roll.trim() ? data.roll.trim() : null;

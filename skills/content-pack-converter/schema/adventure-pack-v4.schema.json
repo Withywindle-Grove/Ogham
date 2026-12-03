@@ -91,7 +91,16 @@
    }
   },
   "items": {
-   "$ref": "#/$defs/olderKind"
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/item"
+   }
+  },
+  "adventureHooks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/adventureHook"
+   }
   },
   "lightTypes": {
    "$ref": "#/$defs/olderKind"
@@ -295,6 +304,36 @@
     }
    }
   },
+  "item": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "startsUnidentified": {
+     "type": "boolean",
+     "description": "The item's own word on whether it starts unidentified, over its category's (07, Items; spec adventure-format B4). Always the GM's."
+    }
+   }
+  },
+  "adventureHook": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "givenAt": {
+     "$ref": "#/$defs/id",
+     "description": "The one place the hook is given at (07, adventureHooks; spec adventure-format B2). GM-only."
+    }
+   }
+  },
   "meta": {
    "type": "object",
    "required": [
@@ -417,6 +456,18 @@
     },
     "parentId": {
      "$ref": "#/$defs/idOrNull"
+    },
+    "mode": {
+     "enum": [
+      "pointToPoint",
+      "dungeon",
+      "settlement"
+     ],
+     "description": "An Area's mode, how it is played (07, Locations, An Area; spec adventure-format B1): only on a place of type area."
+    },
+    "arrivalId": {
+     "$ref": "#/$defs/id",
+     "description": "An Area's arrival place: the id of a Location inside it where the party arrives (07, Locations, An Area; B1)."
     },
     "playerView": {
      "type": [
@@ -795,6 +846,10 @@
     "oneWay": {
      "type": "boolean"
     },
+    "added": {
+     "const": true,
+     "description": "A link the Pack Creator drew where the book draws none (07, Routes; spec adventure-format B2). Only true is the mark; a book's own link leaves it out."
+    },
     "notes": {
      "$ref": "#/$defs/text"
     },
@@ -868,6 +923,14 @@
     },
     "statBlockRef": {
      "$ref": "#/$defs/ref"
+    },
+    "canJoin": {
+     "enum": [
+      "hireling",
+      "retainer",
+      "pet"
+     ],
+     "description": "The one way the person may join the party (07, NPCs; spec adventure-format B2). A pet needs its statBlockId. GM-only."
     },
     "notes": {
      "$ref": "#/$defs/text"
@@ -1353,6 +1416,10 @@
          true,
          false
         ]
+       },
+       "givenAt": {
+        "$ref": "#/$defs/id",
+        "description": "A rumour row's one place where it is heard (07, Rumours; spec adventure-format B2). GM-only."
        },
        "note": {
         "type": "string"

@@ -43,6 +43,12 @@ export interface Route {
    * (always open): a route without it reads exactly as before #311.
    */
   opensAfter?: string;
+  /**
+   * The Pack Creator drew this link where the book draws none (lb-21; spec adventure-format, B2, #373): present, and
+   * true, only when the pack writes `added: true`. The GM's alone: the players' ways on (`campaign_ways_on`) send no
+   * route field beyond its ways. Nothing in the app reads it yet ("Added, not in the book" waits for its page).
+   */
+  added?: true;
 }
 
 /** The time units a route's `travel` may use: the clock's units, as reminders use them (07 Adventure packs §3). */
@@ -86,7 +92,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const to = words(data.to);
   if (!id || !from || !to) return null;
   const opensAfter = words(data.opensAfter);
-  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), ...(opensAfter ? { opensAfter } : {}) };
+  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), ...(opensAfter ? { opensAfter } : {}), ...(data.added === true ? { added: true as const } : {}) };
 }
 
 /**

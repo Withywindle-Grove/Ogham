@@ -238,6 +238,119 @@ if (new URLSearchParams(window.location.search).get('longRule') === '1') {
     ],
   };
 }
+// A supplement (spec C, #325; mockup december/56), only with ?supplement=1: a long name, written for River Rules, with
+// parts (a rules part, 999 toolkit articles, an adventure) and groups (three topics, three pick lists, a pick-one), in the
+// library and attached to the campaign, so set-up step 3 and the Rules tab draw its group with messy data.
+if (new URLSearchParams(window.location.search).get('supplement') === '1') {
+  const river = world.tables.packs.find((p) => p.id === 'pack-river')!;
+  river.extra_meta = { ...(river.extra_meta as Record<string, unknown>), id: 'river-rules' };
+  const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+  world.tables.packs.push({
+    id: 'pack-reed-zine',
+    owner_user_id: gm,
+    campaign_id: null,
+    name: 'The Reed Zine, issues 1 to 7, gathered with the readers’ letters and the errata from every printing',
+    version: '0.1',
+    kind: 'homebrew',
+    format_version: 3,
+    source: '',
+    notes: '',
+    extra_meta: {
+      id: 'reed-zine',
+      shortName: 'Reed Zine',
+      prefers: 'river-rules',
+      $parts: [
+        { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
+        // 999 toolkit articles (#326; 56-3): the first two named and holding things, the rest folded under "997 more".
+        { id: 'tool-1', name: 'Marsh creatures', kind: 'toolkit', source: 'Reed Zine 2' },
+        { id: 'tool-2', name: 'Fen herbs and remedies', kind: 'toolkit', source: 'Reed Zine 3' },
+        ...Array.from({ length: 997 }, (_, n) => ({ id: `tool-${n + 3}`, name: `Toolkit article ${n + 3}`, kind: 'toolkit' })),
+        { id: 'abbey', name: 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate', kind: 'adventure', source: 'Reed Zine 3' },
+      ],
+      $groups: [
+        { id: 'characters', name: 'Characters' },
+        { id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
+        { id: 'new-kindreds', name: 'New kindreds', parentId: 'characters', mode: 'pickMany', of: 'races' },
+        { id: 'kin-classes', name: 'Kin-classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
+        { id: 'magic', name: 'Magic' },
+        { id: 'casting', name: 'Spell casting', parentId: 'magic', mode: 'pickOne' },
+        { id: 'fights', name: 'Fights, equipment and treasure, with the rules for boats and the long portages between rivers' },
+      ],
+    },
+    updated_at: '2026-11-30T09:00:00Z',
+  });
+  const zineOption = (data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-zine-${String(data.id)}`, pack_id: 'pack-reed-zine', kind: 'option', pack_entry_id: String(data.id), name: String(data.name), data: { default: 'off', changeLater: 'allow', choices: onOff, part: 'reed-1', ...data } });
+  zineOption({ id: 'start-zero', name: 'Start at level 0', group: 'characters', changeLater: 'lock', source: 'Reed Zine 5, p. 30', notes: 'Characters begin as ordinary folk.' });
+  zineOption({ id: 'second-wind', name: 'Hardy at the start, with a second wind after every hard-fought battle in the reeds', group: 'characters', source: 'Reed Zine 1, p. 6' });
+  zineOption({
+    id: 'zine-casting', name: 'Spell casting', group: 'casting', default: 'setting', source: 'Reed Zine 6, p. 14', notes: 'How spells tire the caster.',
+    choices: [{ id: 'setting', name: "The setting's way" }, { id: 'tiring', name: 'Tiring', notes: 'Each spell costs a point of strength.' }, { id: 'wild', name: 'Wild', notes: 'A spell may go astray.' }],
+  });
+  zineOption({ id: 'cantrips', name: 'Cantrips', group: 'magic', source: 'Reed Zine 5, p. 8', notes: 'Small magics at will.' });
+  zineOption({ id: 'scrolls-anyone', name: 'Scrolls read by anyone', group: 'magic', source: 'Reed Zine 4, p. 11' });
+  zineOption({ id: 'sharp-reeds', name: 'Sharp reeds', group: 'fights', source: 'Reed Zine 2, p. 9' });
+  zineOption({ id: 'rising-water', name: 'Rising water', part: 'abbey', source: 'Reed Zine 3, p. 40' });
+  zineOption({ id: 'lamp-oil', name: 'Lamp oil runs short', part: 'abbey', source: 'Reed Zine 3, p. 41' });
+  // What the toolkit articles and the adventure hold (#326: "Reed Zine 2. 8 creatures, 1 table").
+  const zineEntry = (kind: string, id: string, part: string, extra: Record<string, unknown> = {}) =>
+    world.tables.library_entries.push({ id: `entry-zine-${id}`, pack_id: 'pack-reed-zine', kind, pack_entry_id: id, name: id, data: { id, name: id, part, ...extra } });
+  for (let n = 1; n <= 8; n += 1) zineEntry('statBlock', `marsh-beast-${n}`, 'tool-1');
+  zineEntry('table', 'marsh-encounters', 'tool-1', { rows: [] });
+  for (let n = 1; n <= 12; n += 1) zineEntry('item', `fen-herb-${n}`, 'tool-2');
+  zineEntry('table', 'fen-remedies', 'tool-2', { rows: [] });
+  zineEntry('location', 'abbey-grounds', 'abbey', { type: 'site' });
+  for (let n = 1; n <= 17; n += 1) zineEntry('location', `abbey-room-${n}`, 'abbey', { type: 'area', parentId: 'abbey-grounds' });
+  // Three pick lists in one topic (#327; 56-1, 56-2): 5 new classes, 999 new kindreds and 16 kin-classes, one with a
+  // long name, so their buttons ("0 of 5", "0 of 999", "0 of 16 allowed") share one width and the pop-up wraps.
+  const member = (kind: 'class' | 'race', group: string, id: string, name: string, extra: Record<string, unknown> = {}) =>
+    world.tables.library_entries.push({ id: `entry-zine-${id}`, pack_id: 'pack-reed-zine', kind, pack_entry_id: id, name, data: { id, name, part: 'reed-1', group, ...extra } });
+  for (const name of ['Reed witch', 'Fen warden', 'Eel-catcher', 'Lock keeper', 'Mud friar']) member('class', 'new-classes', name.toLowerCase().replace(/ /g, '-'), name);
+  for (let n = 1; n <= 999; n += 1) member('race', 'new-kindreds', `kindred-${String(n).padStart(3, '0')}`, `Marsh kindred ${n}`);
+  const kin = ['Ash-born warden of the burnt marches and the cinder roads beyond them', 'Bog lurker-kin', 'Lantern Warden', 'Mire-dancer', 'Reed-singer', 'Stone-sleeper', 'Toad-speaker', 'Gloam runner', 'Hollow knight', 'Moth-caller', 'Fen-singer', 'Barrow-keeper', 'Ember-wright', 'Wick-thief', 'Heron-sworn', 'Silt-oracle'];
+  kin.forEach((name, n) => member('class', 'kin-classes', `kin-${String(n + 1).padStart(2, '0')}`, name, { source: `Reed Zine ${2 + Math.floor(n / 3)}`, description: `${name}: a kin-class of the reed country, half kindred and half calling.` }));
+  // A piece in use (#328; 56-3), only with &inuse=1 too: the long-named kin-class allowed and taken by the campaign's
+  // first four characters (the GM sees three: Rush is a player's draft), and Fen herbs and remedies allowed with Wren
+  // holding a herb from it, so switching either off names who uses it ("Wren of the Lantern Wardens, Hollis and 1 more
+  // use it.") and its rows say so.
+  const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
+  // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
+  // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
+  const flag = new URLSearchParams(window.location.search).get('flag') === '1';
+  if (inUse || flag) {
+    for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
+    world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
+  }
+  world.tables.campaign_packs.push({
+    id: 'campaign-pack-reed-zine',
+    campaign_id: campaign,
+    pack_id: 'pack-reed-zine',
+    option_choices: inUse ? { '$pick:kin-01': 'on', '$part:tool-2': 'on' } : flag ? { '$pick:kin-01': 'off', '$part:tool-2': 'on' } : {},
+    overrides: {},
+    priority: 3,
+  });
+  if (flag)
+    world.tables.events.push({
+      id: 'event-kin-off',
+      seq: 90,
+      campaign_id: campaign,
+      type: 'rules.setOptions',
+      level: 'simple',
+      actor_user_id: gm,
+      target_table: 'campaign_packs',
+      target_id: 'campaign-pack-reed-zine',
+      before: { option_choices: { '$pick:kin-01': 'on', '$part:tool-2': 'on' } },
+      after: { option_choices: { '$pick:kin-01': 'off', '$part:tool-2': 'on' } },
+      fiat: false,
+      reason: null,
+      reverts_event_id: null,
+      audience: 'all',
+      owner_user_id: null,
+      reveal_at: 'now',
+      request_id: 'request-kin-off',
+      created_at: '2026-12-02T12:00:00Z',
+    });
+}
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {

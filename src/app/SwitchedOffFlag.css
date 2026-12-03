@@ -1,0 +1,52 @@
+/* The GM's flag on a character (SwitchedOffFlag.tsx; #329; page 56, frame 56-4). Tokens only. */
+
+/* Its rows take the whole width of what holds them: on the GM's character row, a line of its own under the doors. */
+.switched-off {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+/* One row per piece: the Warning line and ›, the whole row a 44 px target, under a dotted rule (over it at the top of
+   the sheet, 56-4's third pair). A long name wraps inside the row. */
+.switched-off__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gap);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-1) 0;
+  margin: 0;
+  border: 0;
+  border-block-start: var(--row-rule);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.switched-off__row .warning-line {
+  overflow-wrap: anywhere;
+}
+
+.switched-off__chevron {
+  color: var(--muted);
+}
+
+.switched-off--top .switched-off__row {
+  border-block-start: 0;
+  border-block-end: var(--row-rule);
+}
+
+/* The pop-up's lines: the card's own gap between them, no margins of their own (56-4). */
+.switched-off__words {
+  margin: 0;
+}
+
+/* The pop-up's one plain button: at its own width on a tablet, the sheet's whole width on a phone (56-4). */
+@media (max-width: 699px) {
+  .dialog__actions > .switched-off__turn-on {
+    inline-size: 100%;
+  }
+}

@@ -307,5 +307,32 @@ class Rulings(unittest.TestCase):
         self.assertTrue(any("no option" in w for w in report["warnings"]))
 
 
+class AdventureFormatFields(unittest.TestCase):
+    def test_the_fields_of_the_adventure_format_spec_are_listed_not_off_spec(self):
+        # Purpose: 07 places an Area's mode and arrivalId, a person's canJoin, a route's added, a rumour row's and a hook's
+        # givenAt and an item's startsUnidentified; a pack using each passes with nothing off-spec and no error, and a
+        # word outside a field's list is still an error.
+        setting = {"meta": {"id": "river-rules"}}
+        area = room(id="mf-sluice-area", name="Sunken sluice", key=None, type="area", mode="dungeon", arrivalId="mf-weir")
+        weir = room(id="mf-weir", name="The Weir", key="1", type="location", parentId="mf-sluice-area")
+        ferret = {"id": "mf-pell", "name": "A ferret named Pell", "canJoin": "pet", "statBlockId": "mf-pell-stats", "source": "p. 31"}
+        race = {"id": "mf-race", "from": "mf-weir", "to": "mf-abbey-14", "added": True, "travel": {"value": 1, "unit": "turn"}}
+        rumours = {"id": "mf-rumours", "kind": "rumours", "rows": [
+            {"min": 1, "max": 1, "result": "The wheel turns by itself at night.", "truth": "true", "givenAt": "mf-weir"}]}
+        hook = {"id": "mf-hook-wheel", "name": "The wheel", "text": "A miller asks for help.", "pays": "A purse",
+                "givenAt": "mf-weir"}
+        lens = {"id": "mf-ash-glass-lens", "name": "Ash-glass lens", "category": "trinket", "startsUnidentified": True}
+        pack = adventure(locations=[area, weir, room()], routes=[race], npcs=[ferret],
+                         statBlocks=[{"id": "mf-pell-stats", "name": "Ferret", "source": "p. 31"}],
+                         tables=[rumours], adventureHooks=[hook], items=[lens])
+        report = check(pack, [setting])
+        self.assertEqual(report["offSpec"], [])
+        self.assertEqual(report["errors"], [])
+        wrong = adventure(locations=[room(mode="maze")], npcs=[dict(ferret, canJoin="mount")])
+        errors = " ".join(check(wrong, [setting])["errors"])
+        self.assertIn('locations[mf-abbey-14].mode: "maze" isn\'t one of', errors)
+        self.assertIn('npcs[mf-pell].canJoin: "mount" isn\'t one of', errors)
+
+
 if __name__ == "__main__":
     unittest.main()

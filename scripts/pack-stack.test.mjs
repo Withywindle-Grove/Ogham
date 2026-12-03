@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { oldIdUses, pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(CHECKOUT, 'scripts', 'fixtures');
@@ -155,6 +155,69 @@ describe("a pack's tables (T9)", () => {
     expect(tableRowErrors('Fen', { rulesSets: [{ id: 'rules', tables: [{ id: 'deep', rows: [{ min: 1, max: 2 }] }, { id: 'none', rows: [] }] }] })).toEqual([
       'Fen: tables "deep": 0 of 1 rows show words; the app leaves the rest out (07, tables: a row\'s shapes).',
     ]);
+  });
+});
+
+describe('a part id two packs share (#340)', () => {
+  const reed = () => packOf(read('4-reed-parts.pack.json'));
+  const salt = () => packOf(read('5-salt-parts.pack.json'));
+
+  // Purpose: two packs that each have a part "adventure" get one note naming the id and both packs; a part id only one pack has is not noted.
+  it('names the shared part id and both packs, and not a part only one has', () => {
+    expect(sharedPartNotes([reed(), salt()])).toEqual([
+      'part "adventure" is in Invented reed supplement (#340) and Invented salt supplement (#340): a campaign keeps each pack\'s parts apart, so each switches on its own; give them different ids if you want them told apart here.',
+    ]);
+  });
+
+  // Purpose: a stack with no shared part id, or no parts at all, says nothing.
+  it('says nothing when no part id is shared', () => {
+    expect(sharedPartNotes([reed()])).toEqual([]);
+    expect(sharedPartNotes([setting(), zine()])).toEqual([]);
+  });
+
+  // Purpose: the command prints the note under its own heading, and it never changes the exit code.
+  it('prints the note from pack:check --stack, as a note only', () => {
+    const files = ['stack-4-reed-parts', 'stack-5-salt-parts'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    expect(out.stdout).toContain('A part id two packs share (1):');
+    expect(out.stdout).toContain('part "adventure" is in Invented reed supplement (#340) and Invented salt supplement (#340)');
+    expect(out.status).toBe(0);
+  });
+});
+
+describe('a group id two packs share (#341)', () => {
+  const reed = () => packOf(read('4-reed-parts.pack.json'));
+  const salt = () => packOf(read('5-salt-parts.pack.json'));
+
+  // Purpose: two packs that each have a group "boons", of different modes, get one note naming the id and each pack with its group's mode.
+  it('names the shared group id and each pack with its mode', () => {
+    expect(sharedGroupNotes([reed(), salt()])).toEqual([
+      'group "boons" is in Invented reed supplement (#340) (pick many of classes) and Invented salt supplement (#340) (pick many of races): a campaign keeps each pack\'s groups apart, so each gates only its own pack\'s members; give them different ids if you want them told apart here.',
+    ]);
+  });
+
+  // Purpose: a pick one and a plain group are named by their own mode too.
+  it('names a pick one and a plain group by their mode', () => {
+    const one = { name: 'One', file: { groups: [{ id: 'boons', mode: 'pickOne' }] } };
+    const plain = { name: 'Plain', file: { groups: [{ id: 'boons' }] } };
+    expect(sharedGroupNotes([one, plain])).toEqual([
+      'group "boons" is in One (pick one) and Plain (a plain group): a campaign keeps each pack\'s groups apart, so each gates only its own pack\'s members; give them different ids if you want them told apart here.',
+    ]);
+  });
+
+  // Purpose: a stack with no shared group id, or no groups at all, says nothing; one pack's group is not shared with itself.
+  it('says nothing when no group id is shared', () => {
+    expect(sharedGroupNotes([reed()])).toEqual([]);
+    expect(sharedGroupNotes([setting(), overlay()])).toEqual([]);
+  });
+
+  // Purpose: the command prints the note under its own heading, and it never changes the exit code.
+  it('prints the note from pack:check --stack, as a note only', () => {
+    const files = ['stack-4-reed-parts', 'stack-5-salt-parts'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    expect(out.stdout).toContain('A group id two packs share (1):');
+    expect(out.stdout).toContain('group "boons" is in Invented reed supplement (#340) (pick many of classes) and Invented salt supplement (#340) (pick many of races)');
+    expect(out.status).toBe(0);
   });
 });
 
