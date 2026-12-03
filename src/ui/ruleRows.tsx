@@ -8,6 +8,7 @@
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
+//     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx).
 //   RuleChoiceSheet: a rule's choices in a sheet, the book's default marked in words, each choice's notes; on a rule
 //     another pack extends (of-1), the choices under each pack's name, as the RuleKeyCard.
 //   RuleSourceGroup: one source folded, "Fen Rules, Advanced · 23 rules · 2 changed"; opened, every rule, the changed
@@ -153,6 +154,7 @@ export function RuleRow({
   blocked,
   onBlocked,
   manual = false,
+  chapter,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -170,6 +172,11 @@ export function RuleRow({
   onBlocked?: (why: string) => void;
   /** The app doesn't apply this option yet (`manual: true`, ex-7): the row says so, and the line opens its rules. */
   manual?: boolean;
+  /**
+   * In a setting's chapter (mockup december/57, approved 2026-11-30): `source` is the row's whole line ('' draws none, C7), with no
+   * "changed" words; its ⓘ always says what it does and the book's default; on a phone a pick-one is the ▾ button.
+   */
+  chapter?: 'tablet' | 'phone';
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
@@ -182,15 +189,15 @@ export function RuleRow({
   const fromOther = currentChoice?.pack && fromSeveralPacks(choices) && currentChoice.pack !== choices[0]?.pack ? currentChoice.pack : '';
   const currentName = currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
-  const changed = !decided && current !== defaultChoice;
+  const changed = !decided && !chapter && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
   const pair = decided ? null : switchChoices(choices);
-  const labels = decided || pair ? null : segmentLabels(choices);
+  const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
   else if (pair) control = <Switch bare label={name} on={current === pair.on} onChange={(on) => choose(on ? pair.on : pair.off)} />;
   else if (labels) {
-    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} />;
+    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
   } else if (choices.length > 1) {
     const at = `1 of ${choices.length}`;
     control = (
@@ -209,8 +216,8 @@ export function RuleRow({
     );
   }
   // On a segmented or switch row the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
-  const compact = Boolean(labels || pair);
-  const aboutBehindInfo = compact && Boolean(about || choices.some((c) => c.notes));
+  const compact = Boolean(labels || pair || chapter);
+  const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
   return (
     <div className="rule-row" role="group" aria-label={name}>
       <div className="rule-row__text">
@@ -219,15 +226,17 @@ export function RuleRow({
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {about && !compact && <span className="rule-row__about">{about}</span>}
-        <span className="rule-row__source">
-          {source}
-          {changed && (
-            <>
-              {', '}
-              <b className="rule-row__changed">changed</b> (the book: {bookName})
-            </>
-          )}
-        </span>
+        {(source || changed) && (
+          <span className="rule-row__source">
+            {source}
+            {changed && (
+              <>
+                {', '}
+                <b className="rule-row__changed">changed</b> (the book: {bookName})
+              </>
+            )}
+          </span>
+        )}
         {manual && (
           // Only "Run by hand ›" is a link (fl-1: underlined text goes somewhere); the rest is plain quiet text.
           <span className="rule-row__manual-line">

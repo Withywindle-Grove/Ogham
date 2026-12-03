@@ -7,11 +7,12 @@ import { loadFieldDefinitions, type FieldDefinition, type LayoutField } from '..
 import { detachPack, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
 import { copyHomebrewToLibrary, type LibraryPack } from '../modules/library/library.ts';
-import { readOptions } from '../modules/library/options.ts';
+import { readOptions, type OptionalRule } from '../modules/library/options.ts';
 import { packFile } from '../modules/library/exportPack.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { choicesInPlay } from './campaignSetting.ts';
 import { describeField } from './FieldsEditor.tsx';
 import { downloadJson } from './download.ts';
 import { countsLine, KIND_WORDS } from './PackPreview.tsx';
@@ -108,7 +109,10 @@ export function SettingRulesPack({
 
   const packEntries = entries.filter((e) => e.packId === link.packId);
   const options = readOptions(packEntries);
-  const changed = options.filter((o) => (link.optionChoices[o.id] ?? o.defaultChoice) !== o.defaultChoice).length;
+  // A hidden add-on is at its default, whatever choice is kept for it (a setting's follow-up, #378).
+  const inPlay = choicesInPlay({ all: entries.filter((e) => e.kind === 'option'), packs: attached });
+  const chosenOf = (o: OptionalRule) => (o.requires ? inPlay[o.id] : link.optionChoices[o.id]) ?? o.defaultChoice;
+  const changed = options.filter((o) => chosenOf(o) !== o.defaultChoice).length;
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of packEntries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   const { offer } = layouts;
@@ -147,7 +151,7 @@ export function SettingRulesPack({
           <CloseButton className="setting-rules__options-close" onClose={() => setShowOptions(false)} />
           <ul className="setting-rules__option-list">
             {options.map((o) => {
-              const chosen = link.optionChoices[o.id] ?? o.defaultChoice;
+              const chosen = chosenOf(o);
               return (
                 <li key={o.id}>
                   <span className="label">{o.name}</span> {o.choices.find((c) => c.id === chosen)?.name ?? chosen}

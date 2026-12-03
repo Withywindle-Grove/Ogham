@@ -1,0 +1,35 @@
+/* A setting's group in the book's chapters (mockup december/57, 57-1, 57-2 and 57-4): its folds, rows and indent are the
+   supplement's group's (ruleRows.css). */
+
+/* A dotted rule under every row, as page 57 draws them. */
+.setting-group .rule-row,
+.setting-group .rule-row:last-child {
+  border-block-end: var(--row-rule);
+}
+
+/* The ⓘ stays beside its name, however the name wraps, never alone on a line of its own. */
+.setting-group .rule-row__name {
+  display: flex;
+  align-items: center;
+}
+
+.setting-group .rule-row__name > .info-button {
+  flex: none;
+}
+
+/* What stands at a part's right, "Always on" or its Switch, stays there on a phone too (57-2, 57-4). */
+.setting-group__row {
+  flex-wrap: nowrap;
+}
+
+.setting-group__always {
+  color: var(--muted);
+  font-size: var(--text-14);
+  white-space: nowrap;
+}
+
+/* A setting with no choices: its one line (57-4). */
+.setting-group__none {
+  margin: 0;
+  padding-block: var(--space-4);
+}

@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+// A setting's rules on the GM's Rules tab, in the book's chapters (docs/specs/setting-switches.md, C2, ticket #378;
+// mockup december/57, frames 57-1, 57-2, 57-4 and 57-5, approved 2026-11-30), through the whole app on the fake database.
+// The words are page 57's. Invented packs and names only: "Fen Rules", "The Reed Zine", "Moss Rules".
+// What it checks:
+//   * the chapters, their counts and a core rule's "Always on", with nothing to switch;
+//   * a follow-up hidden, shown, and its stored choice kept while its parent is off;
+//   * the toolkit switched off: who uses it in the toast, its row and its chapter's line, and Undo;
+//   * a rule the app cannot play; a setting with no choices; a supplement and a pack without parts drawn as before.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+let gm: string;
+let campaignId: string;
+
+beforeEach(() => {
+  world = createFakeDb();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+  gm = world.addPerson('priya@lantern.example', 'Priya');
+  world.signInAs(gm);
+  campaignId = world.addCampaign('The Ash Barrows', gm);
+});
+
+afterEach(() => cleanup());
+
+type Entry = { kind: string; data: Record<string, unknown> };
+const option = (id: string, name: string, more: Record<string, unknown> = {}): Entry => ({
+  kind: 'option',
+  data: { id, name, default: 'off', changeLater: 'allow', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }], ...more },
+});
+
+/** A pack in the GM's library, attached to the campaign with these choices. */
+function attach(id: string, name: string, kind: 'setting' | 'homebrew', meta: Record<string, unknown>, entries: Entry[], choices: Record<string, string> = {}) {
+  world.tables.packs.push({ id, owner_user_id: gm, campaign_id: null, name, version: '0.1', kind, format_version: 3, source: '', notes: '', extra_meta: { id, ...meta }, updated_at: '2026-12-03T12:00:00Z' });
+  for (const { kind: entryKind, data } of entries) world.tables.library_entries.push({ id: `${id}-${String(data.id)}`, pack_id: id, kind: entryKind, pack_entry_id: String(data.id), name: String(data.name), data });
+  world.tables.campaign_packs.push({ id: `link-${id}`, campaign_id: campaignId, pack_id: id, pack_name: name, option_choices: choices, priority: world.tables.campaign_packs.length + 1 });
+}
+
+/** "Fen Rules": two chapters, a toolkit on from the start, a follow-up, a rule the app cannot play. */
+function fenRules(choices: Record<string, string> = {}) {
+  attach(
+    'fen',
+    'Fen Rules',
+    'setting',
+    {
+      $groups: [{ id: 'adventuring', name: 'Adventuring' }, { id: 'kin', name: 'Kindreds' }],
+      $parts: [
+        { id: 'moving', name: 'Time, weight and moving', kind: 'rules', group: 'adventuring', blurb: 'How far a party walks.', source: 'p. 12' },
+        { id: 'advice', name: 'Advice for the party', kind: 'toolkit', group: 'adventuring', startsOn: true },
+        { id: 'traits', name: 'Kindreds and their traits', kind: 'rules', group: 'kin' },
+      ],
+    },
+    [
+      option('carrying', 'Carrying', { part: 'moving', default: 'light', choices: [{ id: 'light', name: 'Light' }, { id: 'detailed', name: 'Detailed' }] }),
+      option('long-road', 'The long road back', { part: 'moving', source: 'p. 14', notes: 'Wounds take a week to close.' }),
+      option('two-callings', 'Two callings at once', { group: 'adventuring', manual: true }),
+      option('open-callings', 'Open every calling to every kindred', { group: 'kin' }),
+      option('human-knack', 'Humans gain a knack', { group: 'kin', requires: { 'open-callings': 'on' } }),
+      { kind: 'race', data: { id: 'fen-folk', name: 'Fen-folk', part: 'traits' } },
+      { kind: 'item', data: { id: 'mire-moss', name: 'Mire moss', part: 'advice' } },
+    ],
+    choices,
+  );
+}
+
+const stored = (pack = 'fen') => world.tables.campaign_packs.find((l) => l.id === `link-${pack}`)!.option_choices as Record<string, string>;
+
+/** The Rules tab, the named setting's chapters opened. */
+async function openRules(title: string, ...chapters: string[]) {
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
+  const setting = within(await rules.findByRole('region', { name: title }));
+  for (const name of chapters) await user.click(setting.getByRole('button', { name: new RegExp(`^${name}, `) }));
+  return { user, rules, setting };
+}
+
+describe("the Rules tab: a setting's chapters (57-1)", () => {
+  // Purpose: the setting's name is a heading with its count, its chapters start folded each with their own, and an open
+  // chapter reads as the book: the core rule, what changes it, the toolkit. A row with nothing to say has no second line.
+  it('lists the chapters, each with its count and its rows in the book’s order', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules');
+    expect(setting.getByRole('heading', { name: 'Fen Rules' })).toBeTruthy();
+    expect(setting.getByText('The setting. 5 choices, none on.')).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Kindreds, 2 choices, none on', expanded: false })).toBeTruthy();
+    await user.click(setting.getByRole('button', { name: 'Adventuring, 3 choices, none on', expanded: false }));
+    const chapter = within(setting.getByRole('group', { name: 'Adventuring' }));
+    expect(chapter.getAllByRole('group').map((row) => row.getAttribute('aria-label')).filter((name) => !name!.startsWith('Choose '))).toEqual([
+      'Time, weight and moving', 'Carrying', 'The long road back', 'Advice for the party', 'Two callings at once',
+    ]);
+    expect(chapter.getByText('Changes Time, weight and moving')).toBeTruthy();
+    expect(chapter.getByText('GM toolkit, on from the start. 1 item')).toBeTruthy();
+    const carrying = within(chapter.getByRole('group', { name: 'Carrying' }));
+    expect(carrying.getByText('Pick one')).toBeTruthy();
+    expect(carrying.getByRole('button', { name: /Light/, pressed: true })).toBeTruthy();
+    expect(within(chapter.getByRole('group', { name: 'Two callings at once' })).queryByText(/Fen Rules|can change/)).toBeNull();
+  });
+
+  // Purpose: a core rule is read as "<its name>: Always on" and has nothing to tap but its ⓘ, which says what it is.
+  it('says a core rule is always on, with no control', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const core = within(setting.getByRole('group', { name: 'Time, weight and moving' }));
+    expect(core.getByText('Always on').textContent).toBe('Time, weight and moving: Always on');
+    expect(core.getByText('Core rule')).toBeTruthy();
+    expect(core.queryByRole('switch')).toBeNull();
+    expect(core.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['About Time, weight and moving']);
+    await user.click(core.getByRole('button'));
+    expect(within(screen.getByRole('dialog', { name: 'Time, weight and moving' })).getByText('How far a party walks.')).toBeTruthy();
+  });
+
+  // Purpose: an optional rule's ⓘ says what it does and which choice is the book's, since its row no longer does.
+  it('keeps what a rule does and the book’s default behind its ⓘ', async () => {
+    fenRules({ 'long-road': 'on' });
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    expect(setting.queryByText(/changed/)).toBeNull();
+    await user.click(setting.getByRole('button', { name: 'About The long road back' }));
+    const about = within(screen.getByRole('dialog', { name: 'The long road back' }));
+    expect(about.getByText('Wounds take a week to close.')).toBeTruthy();
+    expect(about.getByText(/the book's default/).parentElement!.textContent).toBe("Off, the book's default");
+  });
+
+  // Purpose: a rule the app cannot play keeps its Switch and its "Run by hand ›" link (C9).
+  it('keeps the Switch and “Run by hand ›” on a rule the app cannot play', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = within(setting.getByRole('group', { name: 'Two callings at once' }));
+    expect(row.getByRole('button', { name: 'Run by hand ›' })).toBeTruthy();
+    await user.click(row.getByRole('switch', { name: 'Two callings at once', checked: false }));
+    await waitFor(() => expect(stored()['two-callings']).toBe('on'));
+  });
+});
+
+describe('the Rules tab: a follow-up (57-2)', () => {
+  // Purpose: while its parent is off a follow-up is not shown and the parent says "1 more choice when on"; switched on,
+  // the follow-up comes under it saying what it follows, and the chapter's count of choices does not jump.
+  it('shows a follow-up only once its parent is on', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Kindreds');
+    expect(setting.getByText('1 more choice when on')).toBeTruthy();
+    expect(setting.queryByRole('group', { name: 'Humans gain a knack' })).toBeNull();
+    await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    const followUp = within(await setting.findByRole('group', { name: 'Humans gain a knack' }));
+    expect(followUp.getByText('Follows Open every calling to every kindred')).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Kindreds, 2 choices, 1 on' })).toBeTruthy();
+    expect(setting.queryByText('1 more choice when on')).toBeNull();
+  });
+
+  // Purpose: a follow-up switched on keeps its stored choice while its parent is off (hidden, read as off everywhere on
+  // the tab), and is on again when the parent returns; nothing the GM chose is lost (story 23).
+  it('brings a follow-up’s choice back with its parent', async () => {
+    fenRules({ 'open-callings': 'on', 'human-knack': 'on' });
+    const { user, setting } = await openRules('Fen Rules', 'Kindreds');
+    expect(setting.getByRole('button', { name: 'Kindreds, 2 choices, 2 on' })).toBeTruthy();
+    await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    await waitFor(() => expect(stored()['open-callings']).toBe('off'));
+    expect(stored()['human-knack']).toBe('on');
+    expect(await screen.findByText('Open every calling to every kindred: Off')).toBeTruthy();
+    expect(await setting.findByRole('button', { name: 'Kindreds, 2 choices, none on' })).toBeTruthy();
+    // Setting rules, under it on the same tab, reads the hidden follow-up as off too.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Optional rules' })).toBeTruthy());
+    await user.click(setting.getByRole('switch', { name: 'Open every calling to every kindred' }));
+    expect(await setting.findByRole('switch', { name: 'Humans gain a knack', checked: true })).toBeTruthy();
+  });
+});
+
+describe('the Rules tab: a follow-up that moves the load method', () => {
+  // Purpose: with the follow-up hidden, the campaign's load method goes back with it, though its choice is kept.
+  it('moves the load method when the parent hides it', async () => {
+    attach('fen', 'Fen Rules', 'setting', { $groups: [{ id: 'gear', name: 'Equipment' }], $parts: [{ id: 'packs', name: 'Packs', kind: 'rules', group: 'gear' }] }, [
+      option('count-packs', 'Count what is carried', { part: 'packs' }),
+      option('weigh-packs', 'By weight', { part: 'packs', requires: { 'count-packs': 'on' } }),
+      { kind: 'rulesSet', data: { id: 'fen-set', name: 'Fen', part: 'packs', encumbrance: { mode: 'none', coin: { maxLoadCoin: 700 } }, byOption: { 'weigh-packs=on': { encumbrance: { mode: 'coin' } } } } },
+    ], { 'count-packs': 'on', 'weigh-packs': 'on' });
+    world.tables.campaigns.find((c) => c.id === campaignId)!.settings = { encumbrance: { mode: 'coin' } };
+    const { user, setting } = await openRules('Fen Rules', 'Equipment');
+    await user.click(setting.getByRole('switch', { name: 'Count what is carried' }));
+    await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaignId)!.settings).toMatchObject({ encumbrance: { mode: 'none' } }));
+    expect(stored()['weigh-packs']).toBe('on');
+  });
+});
+
+describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
+  // Purpose: switching the toolkit off while Wren carries one of its things names Wren in the toast; its row says it is
+  // off and in use, its chapter's line says "GM toolkit off"; Undo turns it back on.
+  it('names who uses the toolkit switched off; Undo turns it back on', async () => {
+    fenRules();
+    const wren = world.addCharacter(campaignId, 'Wren');
+    world.tables.inventory_lines.push({ id: 'line-moss', campaign_id: campaignId, actor_id: wren, name: 'Mire moss', qty: 1, source_pack_id: 'fen', source_entry_id: 'mire-moss' });
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = () => within(setting.getByRole('group', { name: 'Advice for the party' }));
+    await user.click(row().getByRole('switch', { name: 'Advice for the party', checked: true }));
+    expect(await screen.findByText('Switched off Advice for the party. Wren uses it.')).toBeTruthy();
+    expect(stored()['$part:advice']).toBe('off');
+    expect(await row().findByText('GM toolkit, switched off. 1 item')).toBeTruthy();
+    expect(row().getByText('Used by 1 character')).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Adventuring, 3 choices, none on; GM toolkit off' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await row().findByText('GM toolkit, on from the start. 1 item')).toBeTruthy();
+    expect(row().queryByText(/Used by/)).toBeNull();
+  });
+
+  // Purpose: the toolkit's ⓘ says what off does before the GM switches it.
+  it('says what off does behind its ⓘ', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    await user.click(setting.getByRole('button', { name: 'About Advice for the party' }));
+    expect(within(screen.getByRole('dialog', { name: 'Advice for the party' })).getByText('Off, these are offered nowhere; the core rule stays.')).toBeTruthy();
+  });
+
+  // Purpose: a setting with no optional rules says so in one line and still shows its toolkit (57-4).
+  it('says a setting has no choices, its toolkit under it', async () => {
+    attach('basic', 'Fen Rules, Basic', 'setting', {
+      $parts: [{ id: 'core', name: 'Fighting', kind: 'rules' }, { id: 'things', name: 'Monsters, treasure and tables', kind: 'toolkit', startsOn: true }],
+    }, [{ kind: 'item', data: { id: 'reed-punt', name: 'Reed punt', part: 'things' } }]);
+    const { setting } = await openRules('Fen Rules, Basic');
+    expect(setting.getByText('The setting. No choices.')).toBeTruthy();
+    expect(setting.getByText('This setting has no optional rules. Its core rule is always on, and its GM toolkit is on.')).toBeTruthy();
+    expect(setting.getByRole('switch', { name: 'Monsters, treasure and tables', checked: true })).toBeTruthy();
+  });
+});
+
+describe('the Rules tab: the packs beside a setting in chapters', () => {
+  // Purpose: a supplement keeps page 56's kind folds, whatever its pack's kind, and a setting without parts its one fold.
+  it('draws a supplement and a pack without parts as before', async () => {
+    fenRules();
+    attach('zine', 'The Reed Zine', 'setting', { prefers: 'fen', $parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }, { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit' }] }, [
+      option('sharp-reeds', 'Sharp reeds', { part: 'reed-1' }),
+    ]);
+    attach('moss', 'Moss Rules', 'setting', {}, [option('moss-bed', 'Sleep on moss')]);
+    const { rules, setting } = await openRules('The Reed Zine');
+    expect(setting.getByText('Written for Fen Rules')).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Optional rules, 1, none on' })).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'GM toolkit, 1, none allowed' })).toBeTruthy();
+    expect(rules.getByRole('button', { name: 'Optional rules: Moss Rules, 1 rule, none changed' })).toBeTruthy();
+  });
+});

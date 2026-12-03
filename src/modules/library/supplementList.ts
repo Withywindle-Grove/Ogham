@@ -49,6 +49,12 @@ export const TIMING_WORDS: Record<OptionalRule['changeLater'], string> = {
   lock: 'Until the campaign starts',
 };
 
+/**
+ * Whether a pack is the setting itself, not a supplement to one: a supplement of kind `setting` says which setting it
+ * was written for (sp-9). A setting with parts draws in its chapters (settingChapters.ts), a supplement as its group.
+ */
+export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && !source.supplement?.writtenFor;
+
 /** One row of a topic: a rule (a pick-one among them), or a pick list (pick many). */
 export type SupplementItem =
   | {
@@ -247,8 +253,7 @@ export function storedPrefers(extraMeta: unknown): string | undefined {
 export function settingNameFor(rule: OptionalRule, ownPackId: string, sources: readonly RuleSource[]): string {
   const way = settingWayOf(rule, ownPackId, sources);
   if (way) return way.packName;
-  // A pack read as a setting that is itself a supplement (it has parts) is never "the setting".
-  return sources.find((s) => s.packId !== ownPackId && s.kind === 'setting' && !s.supplement)?.name ?? '';
+  return sources.find((s) => s.packId !== ownPackId && isSetting(s))?.name ?? '';
 }
 
 /** A pick-one's choices with its first one named by the setting (C10); its pack's short label goes, so a segment says the name. */

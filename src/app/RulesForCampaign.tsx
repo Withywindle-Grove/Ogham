@@ -36,17 +36,20 @@ import {
   type ChoicesChange,
   type PresetPlan,
   type RuleMove,
+  settleRequires,
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { isSetting, pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
+import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
@@ -411,7 +414,7 @@ export function RulesForCampaign({
           },
         }
       : {}),
-  })));
+  }))).map((source) => (source.supplement && isSetting(source) ? { ...source, keepsHidden: true } : source));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
@@ -425,9 +428,10 @@ export function RulesForCampaign({
     const linkOf = new Map(sources.map((s) => [s.packId, s.link.id]));
     const entriesOf = (packId: string) => setting?.all.filter((e) => e.packId === packId) ?? [];
     const bottomUp = [...sources].reverse();
-    const before = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: s.choices })));
-    const nextOf = (s: RuleSource) => changes.find((c) => c.packId === s.packId)?.next ?? s.choices;
-    const after = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: nextOf(s) })));
+    // A hidden rule reads its default, whatever choice is kept for it.
+    const methodOf = (list: readonly RuleSource[]) => loadMethodOf(settleRequires(list).map((s) => ({ entries: entriesOf(s.packId), choices: s.choices })));
+    const before = methodOf(bottomUp);
+    const after = methodOf(bottomUp.map((s) => ({ ...s, choices: changes.find((c) => c.packId === s.packId)?.next ?? s.choices })));
     const current = encumbranceModeOf(settings);
     return {
       changes: changes.map((c) => ({ linkId: linkOf.get(c.packId)!, previous: c.previous, next: c.next })),
@@ -464,7 +468,7 @@ export function RulesForCampaign({
   }
 
   // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
-  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices']; defaultChoice?: string } = {}) => (
+  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices']; defaultChoice?: string; chapter?: 'tablet' | 'phone' } = {}) => (
     <RuleRow
       key={option.id}
       name={option.name}
@@ -475,6 +479,7 @@ export function RulesForCampaign({
       defaultChoice={own.defaultChoice ?? option.defaultChoice}
       decided={decidedAbove(clashes, source.packId, option)}
       manual={option.manual}
+      chapter={own.chapter}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
@@ -508,6 +513,27 @@ export function RulesForCampaign({
   shown.forEach((source, index) => {
     const changedCount = changedFirst(source.rules, source.choices).changed.length;
     const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
+    // The setting itself draws in the book's chapters (57-1), read before its hidden follow-ups are left out: they count.
+    const tree = isSetting(source) ? settingChapters(sources, source.packId) : null;
+    if (tree) {
+      groups.push({
+        id: sourceGroup(source.link.id),
+        name: source.name,
+        rules: [],
+        lead: index === 0 ? clashCallouts : undefined,
+        supplement: (
+          <SettingGroup
+            title={source.name}
+            tree={tree}
+            top={presets}
+            ruleRow={(row) => rowOf(source, row.rule, { source: row.line, chapter: single ? 'phone' : 'tablet' })}
+            onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
+            partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
+          />
+        ),
+      });
+      return;
+    }
     // A supplement (a pack with parts) draws as its group, its kinds folded until the GM opens them (C2; 56-3).
     const layout = supplementLayout(source);
     if (layout) {

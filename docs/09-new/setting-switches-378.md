@@ -1,0 +1,2 @@
+- 2026-12-03 — [packs] On the Rules tab a setting's rule hidden by its parent keeps its stored choice, read at its default while hidden (#378; story 23 of `specs/setting-switches.md`); a supplement's still goes back to its default — nothing the GM chose is lost — 05, 06
+- 2026-12-03 — [packs] A pack of kind `setting` is a supplement when it names the setting it was written for (`meta.prefers`), else the setting itself (#378, technical: `isSetting`) — its own word for what it is, with no new field — 05, 06

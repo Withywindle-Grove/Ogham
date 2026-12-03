@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { requiresOf, requiresOn, withRequires } from './optionGate.ts';
 import { readOptions, readPresets } from './options.ts';
 import type { PackEntry } from './packFile.ts';
-import { changesWith, movesOf, offeredSources, presetChanges, settleRequires, withExtends, type RuleSource } from './ruleGroups.ts';
+import { changesWith, movesOf, offeredSources, presetChanges, ruleGroupsOf, settleRequires, withExtends, type RuleSource } from './ruleGroups.ts';
 
 const onOff = [
   { id: 'off', name: 'Off' },
@@ -81,6 +81,22 @@ describe('requires (A1)', () => {
     expect(movesOf(sources, changes).map((m) => `${m.name}: ${m.from} → ${m.to}`)).toEqual(['Reed chorus: On → Off', 'Echo verse: On → Off', 'Lantern songs: On → Off']);
     // A change that hides nothing moves only its own pack.
     expect(changesWith(sources, { fen: { songs: 'on', carry: 'coin' } }).map((c) => c.packId)).toEqual(['fen']);
+  });
+
+  // Purpose: a source that keeps its hidden rules' choices (a setting on the Rules tab) has them as stored after its
+  // parent goes off; another pack's add-on to them still goes back to its default, as they read off while hidden.
+  it('keeps the choices of the rules a setting hides, and resets another pack’s', () => {
+    const setting: RuleSource = { ...reed({ chorus: 'on' }), keepsHidden: true };
+    const zine: RuleSource = { ...reed({ refrain: 'on' }), packId: 'zine', rules: readOptions([option({ id: 'refrain', name: 'Refrain', default: 'off', choices: onOff, requires: { chorus: 'on' } })]) };
+    const changes = changesWith([zine, setting, fen({ songs: 'on' })], { fen: { songs: 'off' } });
+    expect(changes.map((c) => [c.packId, c.next])).toEqual([['zine', { refrain: 'off' }], ['fen', { songs: 'off' }]]);
+  });
+
+  // Purpose: a hidden rule whose choice is kept counts at its default in its topic's group, as it plays.
+  it('counts a hidden rule at its default in its group', () => {
+    const tune = (choices: Record<string, string>): RuleSource => ({ ...reed(choices), rules: readOptions([option({ id: 'tune', name: 'Tune', default: 'off', choices: onOff, requires: { songs: 'on' }, ruleKey: 'tune' })]) });
+    expect(ruleGroupsOf([tune({ tune: 'on' }), fen()])[0]!.winner.choiceId).toBe('off');
+    expect(ruleGroupsOf([tune({ tune: 'on' }), fen({ songs: 'on' })])[0]!.winner.choiceId).toBe('on');
   });
 
   // Purpose: a parent choice an overlay brought (extends, of-1) counts: the add-on shows while the base option has it.

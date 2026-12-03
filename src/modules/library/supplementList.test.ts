@@ -206,6 +206,17 @@ describe('the words around a supplement', () => {
     const setting: RuleSource = { packId: 'fen-pack', name: 'Fen Rules, Advanced', shortName: 'Fen Rules', kind: 'setting', rules: [], choices: {} };
     expect(settingNameFor(casting, zineRules.packId, [other, zineRules, setting])).toBe('Fen Rules, Advanced');
   });
+
+  // Purpose: a setting that has parts of its own (its chapters) is still named as the setting.
+  it('names a setting with parts as the setting', () => {
+    const zineRules = zineSource();
+    const casting = zineRules.rules.find((r) => r.id === 'zine-casting')!;
+    const setting: RuleSource = {
+      packId: 'fen-pack', name: 'Fen Rules, Advanced', shortName: 'Fen Rules', kind: 'setting', rules: [], choices: {},
+      supplement: { parts: [{ id: 'magic', name: 'Casting', kind: 'rules' }], entries: [], writtenFor: '' },
+    };
+    expect(settingNameFor(casting, zineRules.packId, [zineRules, setting])).toBe('Fen Rules, Advanced');
+  });
 });
 
 describe('a pick list (C3; 56-2)', () => {
