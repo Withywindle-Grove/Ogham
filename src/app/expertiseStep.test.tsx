@@ -129,6 +129,14 @@ describe('a skill with its own die (#344; `skills.dice`, 07 classes)', () => {
     expect(baseAndBest(setupOf(diver))).toEqual({ base: '2%', best: '5%' });
   });
 
+  // Purpose: a rules set's skill on its own die, listed first, doesn't put that die in the class's line either; a class
+  // that names no die still takes the rules set's.
+  it('keeps the class’s line in the class’s die with a rules set’s skill listed first', () => {
+    const rules = [{ skills: [{ id: 'SL', name: 'Slip', die: 'd6' }] }];
+    expect(baseAndBest(expertiseSetup(diver, rules)!)).toEqual({ base: '2%', best: '5%' });
+    expect(baseAndBest(expertiseSetup({ ...diver, skills: { ...diver.skills, die: undefined } }, rules)!)).toEqual({ base: '2-in-6', best: '5-in-6' });
+  });
+
   // Purpose: the opened skill's line is about that one skill, so it reads that skill's figures.
   it('writes the opened skill’s line in that skill’s die', async () => {
     const user = userEvent.setup();
