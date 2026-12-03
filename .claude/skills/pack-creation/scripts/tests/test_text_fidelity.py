@@ -1,7 +1,7 @@
 """Tests for the book-text fidelity tools, on invented text only.
 
 Run from the repo root:
-  py -m unittest discover -s skills/content-pack-converter/scripts/tests
+  py -E -m unittest discover -s .claude/skills/pack-creation/scripts/tests
 """
 import os
 import sys
