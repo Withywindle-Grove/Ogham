@@ -107,6 +107,13 @@ describe('a skill with its own die (#344; `skills.dice`, 07 classes)', () => {
     expect(dice(expertiseSetup(warden, [{ skills: [{ id: 'FL', name: 'Fenlore', die: 'd10' }, { id: 'TW', name: 'Trim wicks' }] }])!)).toEqual({ 'Trim wicks': 'd6', Fenlore: 'd10', 'Hold the line': 'd6' });
   });
 
+  // Purpose: a skill on a d8 reads "1-in-8" on its card, beside the class's d6 skills' "1-in-6" (#526).
+  it('writes the d8 skill’s figure "1-in-8"', () => {
+    step({ setup: setupOf(warden), chosen: {} });
+    expect(within(card('Fenlore')).getByText('1-in-8')).toBeTruthy();
+    expect(within(card('Trim wicks')).getByText('1-in-6')).toBeTruthy();
+  });
+
   // Purpose: a card writes the skill's figure as the Player screen writes the same skill, each on its own die.
   it('writes each card’s figure as the Player screen does', () => {
     for (const klass of [diver, warden]) {

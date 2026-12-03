@@ -75,7 +75,8 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
   return {
     rule,
     die: dieOf(skills.die),
-    lineDie: skills.die ?? defOf(codes[0]!)?.die,
+    // The class's die; with none, the first skill's (codes is not empty: checked above).
+    lineDie: skills.die ?? defOf(codes[0] ?? '')?.die,
     skills: codes.map((code) => {
       const def = defOf(code);
       return {

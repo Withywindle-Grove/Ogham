@@ -1722,8 +1722,8 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // most (movement and load, dec-13 C10); ?p1=modes: a bow with its quiver, a long-named axe with its grip and a wand
 // with charges pinned to At hand (the stacked buttons, dec-13 C6); ?p1=weapon: a long-named weapon in hand, melee and
 // missile, with a Grip (C14); ?p1=bare: nothing at hand, 0 hit points, a long title; ?p1=packless: no pack, 999 of 999
-// (the screen's states, C11); ?p1=skills: a roll for skills and three more skills (rows C13, C14 of plan
-// test-feedback-2026-11-19); ?p1=finish: the languages left for "To finish" and a change waiting for the GM, two notices
+// (the screen's states, C11); ?p1=skills: a roll for skills and five more skills (rows C13, C14 of plan
+// test-feedback-2026-11-19; #526's "1-in-8" and "2-in-10"); ?p1=finish: the languages left for "To finish" and a change waiting for the GM, two notices
 // in the notices box (row C1); ?p1=pins: an ability and a trait pinned, a row and a block in the right column's list
 // (row P3 of plan test-feedback-2026-11-19; page 28); ?p1=unlit|several|burnt|burntnone|longlight: the light's states
 // (plan light-tap, page 35); ?p1=armour: the load in armour mode, carrying treasure (pss-12).

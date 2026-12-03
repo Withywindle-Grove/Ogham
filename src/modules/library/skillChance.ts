@@ -18,7 +18,7 @@ export interface SkillScale {
 
 const dieText = (die: unknown) => (typeof die === 'string' ? die.trim() : '');
 /** A plain die ("d6", "d20") as its sides; null for anything else. */
-const plainSides = (die: unknown): number | null => {
+export const plainSides = (die: unknown): number | null => {
   const m = /^d(\d+)$/i.exec(dieText(die));
   return m ? Number(m[1]) : null;
 };

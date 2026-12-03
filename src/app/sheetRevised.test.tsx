@@ -519,7 +519,7 @@ describe("rows open their text", () => {
     const hark = within(
       screen.getByRole("region", { name: "Skills" }),
     ).getByRole("button", { name: /^Hark/ });
-    expect(hark.querySelector(".list-row__value")?.textContent).toBe("3");
+    expect(hark.querySelector(".list-row__value")?.textContent).toBe("3-in-7");
     expect(hark.querySelector(".die-glyph")).toBeNull();
     expect(hark.querySelector(".list-row__chevron")).not.toBeNull();
   });
