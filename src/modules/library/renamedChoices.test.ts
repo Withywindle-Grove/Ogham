@@ -60,3 +60,33 @@ describe('choicesReadThrough', () => {
     expect(choicesReadThrough(plain, renamed)).toBe(plain);
   });
 });
+
+// An option id is a pack author's word, so it may also be a name every object inherits ("constructor"). Only a choice
+// the campaign stored counts (ticket #499).
+describe('an option id that every object inherits', () => {
+  it('reads an option with the id "constructor" and no stored choice as no choice', () => {
+    expect(madeChoice({}, { id: 'constructor' })).toBeUndefined();
+    expect(madeChoice({}, { id: 'lamp-oil', replaces: ['constructor'] })).toBeUndefined();
+    expect(choicesReadThrough({}, [option('lamp-oil', ['constructor'])])).toEqual({});
+  });
+
+  it('gives an option that replaces "constructor" the choice stored under it, and only that one', () => {
+    const stored = JSON.parse('{"constructor":"scarce"}') as Record<string, string>;
+    expect(madeChoice(stored, { id: 'lamp-oil', replaces: ['constructor'] })).toBe('scarce');
+    const read = choicesReadThrough(stored, [option('lamp-oil', ['constructor']), option('marsh-fog', ['bog-fog'])]);
+    expect(Object.entries(read)).toEqual([['constructor', 'scarce'], ['lamp-oil', 'scarce']]);
+  });
+
+  it('gives an option renamed to "constructor" the choice stored under its old id', () => {
+    const read = choicesReadThrough({ 'lantern-oil': 'scarce' }, [option('constructor', ['lantern-oil'])]);
+    expect(Object.entries(read)).toEqual([['lantern-oil', 'scarce'], ['constructor', 'scarce']]);
+  });
+
+  it('changes nothing in the map read back for a stored key "__proto__"', () => {
+    // Parsed, as the stored map is: written out in code, the key would set the object's prototype instead.
+    const stored = JSON.parse('{"__proto__":"full","lantern-oil":"scarce"}') as Record<string, string>;
+    const read = choicesReadThrough(stored, renamed);
+    expect(Object.entries(read)).toEqual([['__proto__', 'full'], ['lantern-oil', 'scarce'], ['lamp-oil', 'scarce']]);
+    expect(Object.getPrototypeOf(read)).toBe(Object.prototype);
+  });
+});

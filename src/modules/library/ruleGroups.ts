@@ -23,7 +23,7 @@
 //     what it leaves (a locked rule once the campaign has started).
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
-import { extendsOption, madeChoice } from './renamedChoices.ts';
+import { extendsOption, madeChoice, ownChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
@@ -376,7 +376,7 @@ export function presetChanges(sources: readonly RuleSource[], packId: string, pr
   const next: Record<string, string> = { ...source.choices };
   const kept: PresetPlan['kept'] = [];
   for (const rule of source.rules) {
-    const wanted = rule.presets?.[presetId];
+    const wanted = ownChoice(rule.presets ?? {}, presetId);
     if (wanted === undefined || wanted === choiceOf(rule, source.choices)) continue;
     if (!attaching && rule.changeLater === 'lock') {
       kept.push({ name: rule.name, why: WHEN_WORDS.lock });
