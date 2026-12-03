@@ -128,7 +128,7 @@ Some rules are enforced by hooks, because written instructions alone aren't foll
 
 ## The component gallery
 
-`gallery.html` (`src/gallery/Gallery.tsx`) shows every shared part (`src/ui/parts.tsx`, `src/ui/buttons.css`, `src/ui/Dialog.tsx`) in its states, on the real tokens, with invented data. It's built with the app but never linked: open `/gallery.html` on the preview or the live site; `?theme=dark`, `?size=larger` and `?motion=reduced` set the page.
+`gallery.html` (`src/gallery/Gallery.tsx`) shows every shared part (`src/ui/parts.tsx`, `src/ui/buttons.css`, `src/ui/Dialog.tsx`) in its states, on the real tokens, with invented data. It's never linked, and only a build with `BUILD_GALLERY=1` makes it (`src/buildPages.ts`): the preview does, the live site's build doesn't. Open `/gallery.html` on the preview or under `npm run dev` (the layout checks use the dev server too); `?theme=dark`, `?size=larger` and `?motion=reduced` set the page.
 
 - **`npm test`** (`src/ui/designSystem.test.ts`): every token pair's contrast in both themes; no raw spacing, type or colour value in any stylesheet (`src/ui/rawValues.ts`); the words guide on the app's own text (`src/ui/words.ts`; mark a line of invented names with `words: names`).
 - **`npm run test:layout`** (`tests/layout/gallery.spec.ts`): the gallery at 375 and 1024 px in both themes (fits, 44px targets, 14px text, axe), at the largest text, and under reduced motion. Pictures of each section land in `test-results/gallery/`.

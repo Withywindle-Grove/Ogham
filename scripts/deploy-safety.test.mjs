@@ -17,7 +17,7 @@ const NO_FRAMING = { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Fra
 describe('the Vercel token', () => {
   // Purpose: the token is never on a command line (any process on a shared machine can read one while the deploy
   // runs); each Vercel deploy step gets it as VERCEL_TOKEN in its own environment, which the Vercel tool reads.
-  it.fails('reaches every Vercel deploy as VERCEL_TOKEN in the step’s own environment, never as --token', () => {
+  it('reaches every Vercel deploy as VERCEL_TOKEN in the step’s own environment, never as --token', () => {
     let deploys = 0
     for (const [file, text] of workflows) {
       expect(text, file).not.toContain('--token')
@@ -35,7 +35,7 @@ describe('the Vercel token', () => {
 
 describe('framing by another site', () => {
   // Purpose: vercel.json tells every path to refuse being shown inside another site's frame, with both headers.
-  it.fails('vercel.json sends both no-framing headers on every path', () => {
+  it('vercel.json sends both no-framing headers on every path', () => {
     const config = JSON.parse(readFileSync('vercel.json', 'utf8'))
     const everyPath = (config.headers ?? []).filter((entry) => entry.source === '/(.*)')
     expect(everyPath).toHaveLength(1)
@@ -44,7 +44,7 @@ describe('framing by another site', () => {
 
   // Purpose: a --prebuilt deploy reads the packaged config, not vercel.json, so the packaging script carries the same
   // two headers onto every path, ahead of the files and the app's fallback.
-  it.fails('the packaged deploy sends them on every path, before the files and the app’s fallback', () => {
+  it('the packaged deploy sends them on every path, before the files and the app’s fallback', () => {
     const work = mkdtempSync(join(tmpdir(), 'vercel-output-'))
     try {
       mkdirSync(join(work, 'dist', 'assets'), { recursive: true })
@@ -66,7 +66,7 @@ describe('framing by another site', () => {
 describe('the component gallery', () => {
   // Purpose: a build makes the gallery page only when BUILD_GALLERY=1 asks for it, so a build that doesn't ask (the
   // live site's) leaves it out.
-  it.fails('is built only when BUILD_GALLERY=1 asks for it', async () => {
+  it('is built only when BUILD_GALLERY=1 asks for it', async () => {
     const { buildPages } = await import('../src/buildPages.ts')
     expect(buildPages({})).toEqual({ main: 'index.html' })
     expect(buildPages({ BUILD_GALLERY: '0' })).toEqual({ main: 'index.html' })
@@ -74,7 +74,7 @@ describe('the component gallery', () => {
   })
 
   // Purpose: vite.config.ts builds the pages that choice names, not a fixed list with the gallery in it.
-  it.fails('vite.config.ts builds the pages that choice names', () => {
+  it('vite.config.ts builds the pages that choice names', () => {
     const text = readFileSync('vite.config.ts', 'utf8')
     expect(text).toContain('input: buildPages(process.env)')
     expect(text).not.toContain("gallery: 'gallery.html'")
@@ -82,7 +82,7 @@ describe('the component gallery', () => {
 
   // Purpose: the preview (on the test database) still asks for the gallery, and no other workflow does, so the live
   // site's build never has it.
-  it.fails('the preview build asks for it and no other workflow does', () => {
+  it('the preview build asks for it and no other workflow does', () => {
     for (const [file, text] of workflows) {
       if (file === 'preview.yml') expect(text).toMatch(/^ {10}BUILD_GALLERY: '1'\r?\n {8}run: npm run build$/m)
       else expect(text, file).not.toContain('BUILD_GALLERY')
