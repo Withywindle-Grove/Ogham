@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LibraryPack } from '../modules/library/library.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
-import { importedWords, matchPicked, missingWords, readChosenPack, savePackPictures, updatePreview } from './packImport.ts';
+import { importedWords, matchPicked, missingWords, readChosenPack, savePackPictures, updatePreview, withReplacedNotes } from './packImport.ts';
 
 /** A file input's change, as the browser gives it (value is what the input shows as picked). */
 function chosen(files: File[]) {
@@ -195,5 +195,32 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     expect(matchPicked([beach], [{ name: 'IMG_0042.jpeg' }])).toEqual([{ map: beach, file: { name: 'IMG_0042.jpeg' } }]);
     expect(matchPicked([beach, cove], [{ name: 'map-cove.PNG' }, { name: 'holiday.png' }])).toEqual([{ map: cove, file: { name: 'map-cove.PNG' } }]);
     expect(matchPicked([beach, cove], [{ name: 'holiday.png' }])).toEqual([]);
+  });
+});
+
+describe("the preview's note on an old id (A-D12, #364)", () => {
+  // Purpose: importing a zine that names the setting it requires, with that setting in the library, the preview
+  // notes the zine's kit line naming the setting's old item id, once; alone it says nothing new; the entries are
+  // what the file held.
+  const zine = JSON.stringify({
+    format: 'tabletop-pack',
+    meta: { name: 'Reed zine', id: 'reed-zine', kind: 'adventure', requires: ['fen-setting'] },
+    startingKits: [{ id: 'reed-cutters-pack', name: "Reed-cutter's pack", items: [{ itemId: 'lantern-of-the-drowned', qty: 1 }] }],
+  });
+  const setting = (gm: string): LibraryPack => ({ id: 'pack-fen', ownerUserId: gm, name: 'Fen Setting', version: '1', kind: 'setting', formatVersion: 2, source: '', importedAt: '2026-10-18T12:00:00Z', counts: { item: 1 }, extraMeta: { id: 'fen-setting' }, description: '', requires: [], words: {}, usedBy: [] });
+
+  it('notes each reference resolved by an old id, and nothing without the setting', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Setting', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: { id: 'fen-setting' } });
+    world.tables.library_entries.push({ id: 'entry-lantern', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'lantern-07', name: 'Drowned lantern', data: { id: 'lantern-07', name: 'Drowned lantern', replaces: ['lantern-of-the-drowned'] } });
+    world.signInAs(gm);
+    const read = await readChosenPack(chosen([new File([zine], 'reed-zine.json')]).event);
+    if (!read?.ok) throw new Error('the file should read');
+    const entries = JSON.stringify(read.pack.entries);
+    const noted = await withReplacedNotes(world.db, [setting(gm)], read.pack);
+    expect(noted.warnings.filter((w) => w.includes('now calls'))).toEqual([`startingKits: "reed-cutters-pack", line 1 names "lantern-of-the-drowned", which Fen Setting now calls "lantern-07".`]);
+    expect(JSON.stringify(noted.entries)).toBe(entries);
+    expect((await withReplacedNotes(world.db, [], read.pack)).warnings.filter((w) => w.includes('now calls'))).toEqual([]);
   });
 });

@@ -6,6 +6,8 @@ import { isZip, readBundle, type PackBundle } from '../modules/library/packBundl
 import { comparePacks, type ReadPack } from '../modules/library/packFile.ts';
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
+import { packRefId } from '../modules/library/packMeta.ts';
+import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
 import { PhotoError, shrinkMap } from './image.ts';
 import type { Preview } from './PackPreview.tsx';
@@ -44,6 +46,23 @@ export async function readChosenPack(event: ChangeEvent<HTMLInputElement>): Prom
   if (!bundle.ok) return bundle;
   const read = readPackFile(bundle.bundle.fileName, bundle.bundle.text);
   return read.ok ? { ok: true, pack: read.pack, bundle: { name: file.name, picture: bundle.bundle.picture } } : { ok: false, message: read.message };
+}
+
+/**
+ * The pack with the preview's notes on old ids (spec setting-format A-D12, ticket #364): each reference it makes to an
+ * id a pack it names in `requires` or `prefers`, in the library, has since renamed. Only the notes change; the entries
+ * stay as the file holds them. A named pack that can't be read adds no note: the import goes on as before.
+ */
+export async function withReplacedNotes(db: Db, library: readonly LibraryPack[], pack: ReadPack): Promise<ReadPack> {
+  const ids = new Set(namedIds(pack.meta));
+  const named = library.flatMap((p) => {
+    const refId = packRefId(p.extraMeta, p.name);
+    return refId !== null && ids.has(refId) ? [{ id: p.id, name: p.name, refId }] : [];
+  });
+  if (named.length === 0) return pack;
+  const loaded = await Promise.all(named.map(async (p) => ({ ...p, entries: (await loadPackEntries(db, p.id)) ?? [] })));
+  const notes = replacedNotes(pack, loaded);
+  return notes.length === 0 ? pack : { ...pack, warnings: [...pack.warnings, ...notes] };
 }
 
 /** What updating a library pack from this file will change, or a message if the library couldn't be read. */

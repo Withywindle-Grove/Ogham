@@ -384,7 +384,7 @@
   },
   "src/app/patronGarbSwap.ts": {
     "tome/no-screen-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/pickBase.ts": {
@@ -468,11 +468,6 @@
     }
   },
   "src/app/townTrade.ts": {
-    "tome/no-screen-import": {
-      "count": 1
-    }
-  },
-  "src/app/traitGear.ts": {
     "tome/no-screen-import": {
       "count": 1
     }

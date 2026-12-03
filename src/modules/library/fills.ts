@@ -7,6 +7,7 @@
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
 import { bestSkill, classSkillScale, compareChance, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
+import { rowAtLevel } from './byLevel.ts';
 
 export type Filled = Record<string, Value>;
 
@@ -285,7 +286,29 @@ export function bestFill(
   return { value: counted.value, counted: counted.counted, classSkills, classCounted: counted.counted !== 'base' && !tied ? counted.counted : null };
 }
 
-type SkillsFor = { klass: Record<string, unknown> | null; race: Record<string, unknown> | null; classRef?: string | null; raceRef?: string | null };
+type SkillsFor = {
+  klass: Record<string, unknown> | null;
+  race: Record<string, unknown> | null;
+  classRef?: string | null;
+  raceRef?: string | null;
+  /** The character's level, for a chance that rises by level (A-D3); left out, such a chance gives nothing. */
+  level?: number;
+};
+
+/**
+ * A rules set skill's number as the pack gives it (its `default`, a `fill.races` or `fill.classes` entry): a number on
+ * the skill's own scale, or `{ "byLevel": [{ "level", "value" }] }` (A-D3, lb-23 C-F2), whose row for the character's
+ * level counts, its value read as a chance ("2 in 6") and written on the skill's scale. Null when nothing can be read:
+ * below the first row, no level known, or a value whose chance can't be told (passed over, never guessed).
+ */
+function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown }, level: number | undefined): number | null {
+  if (!isRecord(value) || !('byLevel' in value)) return whole(value);
+  const row = level === undefined ? null : rowAtLevel(value.byLevel, level);
+  if (!row) return null;
+  if (typeof row.value === 'number') return whole(row.value);
+  const chance = successChance(row.value, scale);
+  return chance ? onScale(chance, scale) : null;
+}
 
 /**
  * Each rules set skill's figure for a character (ruleFills, below): the better of the skill's `default`, the class's
@@ -299,9 +322,11 @@ function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, f
     if (!id) return [];
     const lowerIsBetter = skill.rollMode === 'equal-or-over';
     const fill = isRecord(skill.fill) ? skill.fill : {};
-    const byRace = isRecord(fill.races) && character.raceRef ? whole(fill.races[character.raceRef]) : null;
-    const byClass = isRecord(fill.classes) && character.classRef ? whole(fill.classes[character.classRef]) : null;
-    const candidates = [whole(skill.default), whole(filled[`skills.${id}`]), whole(raceTargets[id]), byRace, byClass].filter((n): n is number => n !== null);
+    const scale = { die: skill.die, rollMode: skill.rollMode };
+    const own = (value: unknown) => skillNumber(value, scale, character.level);
+    const byRace = isRecord(fill.races) && character.raceRef ? own(fill.races[character.raceRef]) : null;
+    const byClass = isRecord(fill.classes) && character.classRef ? own(fill.classes[character.classRef]) : null;
+    const candidates = [own(skill.default), whole(filled[`skills.${id}`]), whole(raceTargets[id]), byRace, byClass].filter((n): n is number => n !== null);
     const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
     // A class's own skill standing in (ga-4): the better of the two counts.
     const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
@@ -336,7 +361,7 @@ export function skillBests(rules: readonly Record<string, unknown>[], character:
  */
 export function ruleFills(
   rules: readonly Record<string, unknown>[],
-  character: { klass: Record<string, unknown> | null; race: Record<string, unknown> | null; classRef?: string | null; raceRef?: string | null },
+  character: SkillsFor,
   filled: Filled,
 ): Filled {
   const out: Filled = {};

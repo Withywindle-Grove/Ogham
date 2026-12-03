@@ -31,7 +31,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { RuleClashCallout } from '../ui/ruleRows.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EntryEditor } from './EntryEditor.tsx';
-import { readChosenPack, updatePreview } from './packImport.ts';
+import { readChosenPack, withReplacedNotes, updatePreview } from './packImport.ts';
 import { KIND_WORDS, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type OnPrefer } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -224,7 +224,7 @@ export function SettingRules({
     if (!read) return null;
     setNotice(null);
     setProblem(read.ok ? null : read.message);
-    return read.ok ? read.pack : null;
+    return read.ok ? withReplacedNotes(db, library, read.pack) : null;
   }
 
   async function startUpdate(target: LibraryPack, event: ChangeEvent<HTMLInputElement>) {

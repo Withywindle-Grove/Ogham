@@ -8,6 +8,7 @@
 import { ID } from './entryId.ts';
 import type { OptionalRule } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
+import { resolveReplaced } from './stack.ts';
 import type { SupplementPart } from './supplementParts.ts';
 
 export type GroupMode = 'pickOne' | 'pickMany';
@@ -24,6 +25,8 @@ export interface SupplementGroup {
   mode?: GroupMode;
   /** A pick-many group's members' kind; only on pick many. */
   of?: PickOf;
+  /** The ids it had before (entry `replaces`, F4; spec setting-format A-D12, #365): a class or kindred naming one joins it. */
+  replaces?: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -46,6 +49,9 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     if (groups.some((g) => g.id === id)) return notes.push(`groups: "${id}" appears twice; the second was left out.`);
     const group: SupplementGroup = { id, name: text(raw.name) || id };
     if (text(raw.parentId)) parents.set(id, text(raw.parentId));
+    // Its old ids, as an entry's `replaces` (F4): the well-formed ones kept; resolveReplaced refuses the rest.
+    const replaces = Array.isArray(raw.replaces) ? raw.replaces.map(text).filter((old) => ID.test(old) && old !== id) : [];
+    if (replaces.length > 0) group.replaces = replaces;
     if (raw.mode !== undefined) {
       const mode = MODES.find((m) => m === raw.mode);
       if (!mode) notes.push(`groups: "${group.name}" has mode ${JSON.stringify(raw.mode)}; the modes are pickOne and pickMany. It is read as a plain group.`);
@@ -67,12 +73,32 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     else if (parents.has(parent.id)) notes.push(`groups: "${group.name}" sits under "${parent.name}", which sits under another group: two levels at most. It is read as a heading.`);
     else group.parentId = parentId;
   }
-  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of.
-  return { groups: groups.map(({ id, name, parentId, mode, of }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}) })), notes };
+  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of, replaces.
+  return {
+    groups: groups.map(({ id, name, parentId, mode, of, replaces }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}), ...(replaces ? { replaces } : {}) })),
+    notes,
+  };
 }
 
 /** The group an entry names ('' for none). */
 export const groupOf = (data: Record<string, unknown>): string => text(data.group);
+
+/**
+ * The group an id names now: the group with that id, else the one whose `replaces` names it (`resolveReplaced`; spec
+ * setting-format A-D12, #365). Undefined when no group has it, now or before.
+ */
+function groupNamed(groups: readonly SupplementGroup[], groupId: string): SupplementGroup | undefined {
+  const own = groups.find((g) => g.id === groupId);
+  if (own || !groupId) return own;
+  const asEntries = groups.map((group) => ({ group, kind: 'group', packEntryId: group.id, data: group.replaces ? { replaces: group.replaces } : {} }));
+  return resolveReplaced(asEntries, 'group', groupId)?.group;
+}
+
+/** The id of the group an entry names, as it is now (an old id read as its group's id; no groups given, as written). */
+const groupIdOf = (data: Record<string, unknown>, groups: readonly SupplementGroup[] | undefined): string => {
+  const named = groupOf(data);
+  return (groups && groupNamed(groups, named)?.id) || named;
+};
 
 interface EntryLike {
   kind: string;
@@ -98,7 +124,7 @@ export interface GroupNode {
 export function groupMembers<T extends EntryLike>(groupId: string, entries: readonly T[], groups?: readonly SupplementGroup[]): T[] {
   const group = groups?.find((g) => g.id === groupId);
   const kinds = group?.of ? [MEMBER_KIND[group.of]] : Object.values(MEMBER_KIND);
-  return entries.filter((e) => kinds.includes(e.kind) && groupOf(e.data) === groupId);
+  return entries.filter((e) => kinds.includes(e.kind) && groupIdOf(e.data, groups) === groupId);
 }
 
 /**
@@ -143,7 +169,7 @@ export interface PickGate {
 export function pickOff(entry: { kind: string; packEntryId?: string; data: Record<string, unknown> }, gate: PickGate | undefined): string {
   const groupId = groupOf(entry.data);
   if (!groupId || !gate?.groups) return '';
-  const group = gate.groups.find((g) => g.id === groupId);
+  const group = groupNamed(gate.groups, groupId);
   if (!group?.of || group.mode !== 'pickMany' || MEMBER_KIND[group.of] !== entry.kind) return '';
   const id = entry.packEntryId ?? text(entry.data.id);
   return gate.picked?.includes(id) ? '' : group.id;
