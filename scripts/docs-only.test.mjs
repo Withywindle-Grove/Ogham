@@ -15,7 +15,7 @@ describe('is this change docs-only?', () => {
     expect(isDocsOnly(['docs/design/mockups/some-screen.png', 'docs/status/2026-11-05-x.md'])).toBe(true);
     expect(isDocsOnly(['README.md', 'CLAUDE.md', 'REVIEW.md', 'CHANGELOG.md'])).toBe(true);
     expect(isDocsOnly(['.claude/README.md', '.claude/agents/builder.md', '.claude/skills/design-session/SKILL.md'])).toBe(true);
-    expect(isDocsOnly(['skills/pack-reader/SKILL.md'])).toBe(true);
+    expect(isDocsOnly(['.claude/skills/pack-creation/roles/reviewer.md'])).toBe(true);
     expect(isDocsOnly(['.claude/skills/pack-creation/SKILL.md'])).toBe(true);
   });
 

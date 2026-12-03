@@ -168,5 +168,5 @@ src/
   app/         routes, mode switching, campaign shell
 supabase/      migrations, row-level security policies
 docs/          specs (source of truth)
-skills/        content-pack-converter
+.claude/skills/pack-creation/   the pack creation skill and its Python tools
 ```

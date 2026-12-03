@@ -35,8 +35,8 @@ Claude may change the roles, models and batching below under Technical ownership
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
-| `pack-reviewer` | Opus, high | Read-only: an independent re-check of each pack review or build against the books, the private pack and the app, in a fresh session; it reads the pack session's note last (`docs/plans/pack-review-method.md`) |
-| `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts, changelog, the inventory's Code column |
+| `pack-reviewer` | Opus, high | The one pack reviewer, read-only, in a fresh session: reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings (`.claude/skills/pack-creation/roles/reviewer.md`) |
+| `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
 | `scout` | Haiku | Searches, "where is X", log reading |
 
 Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI, moving pictures, look-ups, small fixes. Building and hard fixes keep the stronger model.

@@ -36,7 +36,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `.claude/README.md` | the build loop, roles, models, seats, budget; read at the start of a session |
 | `.claude/skills/README.md` | the project's skills and who starts each |
 | `.claude/agents/` | one file per agent |
-| `skills/` | the pack converter and pack skills (private packs stay in `packs/`, never committed) |
+| `.claude/skills/pack-creation/` | the pack creation skill: how a pack is made from a book (private packs stay in `packs/`, never committed) |
 | `CHANGELOG.md` | what changed, in words a player can read |
 
 ## Who you're working with
