@@ -1483,7 +1483,7 @@ The database enforces all of this. M8b adds a visibility test per new kind, run 
 
 ### 18. The converter (ruling 14)
 
-How a pack is made from a book (the team, the order, the checks, the review and its end, the private files' names) is the pack creation skill's: [`.claude/skills/pack-creation/`](../.claude/skills/pack-creation/).
+How a pack is made from a book (the team, the order, the checks, the review and its end, the private files' names) is the pack creation skill's: [`.claude/skills/pack-creation/SKILL.md`](../.claude/skills/pack-creation/SKILL.md).
 
 ### 19. The coverage report (ruling 15)
 
