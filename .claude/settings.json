@@ -76,6 +76,15 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/guard-tests.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/guard-briefs.mjs\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
