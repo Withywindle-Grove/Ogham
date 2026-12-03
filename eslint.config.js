@@ -104,7 +104,7 @@ const tome = {
         };
       },
     },
-    // cs-11, cs-35: a logic file (`.ts`) imports no screen file (`.tsx`), so a logic test never loads React or CSS
+    // cs-35: a logic file (`.ts`) imports no screen file (`.tsx`), so a logic test never loads React or CSS
     // (retro of loop 7b, carrier-load). Counts imports, re-exports and `import()` whose path ends in `.tsx`; every
     // relative import in src names its ending.
     'no-screen-import': {
@@ -115,7 +115,7 @@ const tome = {
           if (!/\.tsx$/.test(source.value.split('?')[0])) return;
           context.report({
             node: source,
-            message: `A logic file imports no screen file (cs-11): '${source.value}' is a .tsx module. Move what both need into a .ts file and import it from there.`,
+            message: `A logic file imports no screen file (cs-35): '${source.value}' is a .tsx module. Move what both need into a .ts file and import it from there.`,
           });
         };
         return {
@@ -263,7 +263,7 @@ export default defineConfig([
     rules: { 'tome/no-disabled': 'error' },
   },
   {
-    // cs-11, cs-35: a logic file under src (its tests included) imports no screen file. The old cases are known in
+    // cs-35: a logic file under src (its tests included) imports no screen file. The old cases are known in
     // eslint-suppressions.json; a new one fails.
     files: ['src/**/*.ts'],
     plugins: { tome },
