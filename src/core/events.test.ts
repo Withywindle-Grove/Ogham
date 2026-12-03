@@ -43,6 +43,17 @@ function event(type: string, extra: Partial<LogEvent> = {}): LogEvent {
 const say = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, names);
 
 describe('log lines in plain words', () => {
+  // Purpose (#382): with the places an Update refreshed in the same request, the line still reads as the Update's own.
+  it("an Update's line names the pack and its versions, not a place it refreshed", () => {
+    const one = { requestId: 'req-update' };
+    expect(
+      say(
+        event('places.update', { ...one, level: 'verbose', targetTable: 'places', targetId: 'place-mill', before: { name: 'The Sunken Mill' }, after: { name: 'The Drowned Mill' } }),
+        event('library.update', { ...one, targetTable: 'campaign_packs', targetId: 'link-river', after: { pack_name: 'River Rules', from_version: '1', to_version: '2', added: [], changed: ['The Drowned Mill'], removed: [] } }),
+      ),
+    ).toBe('Setting rules updated: River Rules 1 → 2 (1 changed, 0 removed).');
+  });
+
   it('HP changes say the new value and the old one, and "You" for the person reading', () => {
     expect(say(event('character.setHp', { actorUserId: 'user-sam', before: { hp_current: 11 }, after: { hp_current: 9 } }))).toBe(
       "You set Wren’s HP to 9 (was 11).",

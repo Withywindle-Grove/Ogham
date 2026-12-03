@@ -1,5 +1,5 @@
 // Which places made from a pack an Update refreshes, and which keep the GM's words (spec update-at-scale, D2, ticket
-// #381; ⚑ D-1 ruled A and ⚑ D-2 ruled A at sitting B). Pure: the database write is ticket #382.
+// #381; ⚑ D-1 ruled A and ⚑ D-2 ruled A at sitting B). Pure: refreshPlaces.ts reads the places and writes them (#382).
 //
 // A place made from a pack is not edited while its name, players' name, notes and pieces still equal what the old
 // entry composes (`composePackPlace`): a comparison, never a stored "edited" flag, so an edit put back counts as not
@@ -55,10 +55,11 @@ const asPackPiece = (p: StoredPackPiece): PackPiece => ({
   ...(p.lead ? { lead: p.lead } : {}),
 });
 
-const pieceWords = (p: PackPiece): string => JSON.stringify([p.kind, p.body, p.lead ?? '', p.gm_value, p.gm_trigger, p.gm_stat_line]);
+// Names, bodies and lead-ins are trimmed: the database trims them as it stores them.
+const pieceWords = (p: PackPiece): string => JSON.stringify([p.kind, p.body.trim(), (p.lead ?? '').trim(), p.gm_value, p.gm_trigger, p.gm_stat_line]);
 const notesWords = (notes: PlaceNotes): string => JSON.stringify(NOTE_HEADINGS.map((h) => notes[h] ?? ''));
 const placeWords = (name: string, playersName: string, notes: PlaceNotes, pieces: readonly PackPiece[]): string =>
-  JSON.stringify([name, playersName, notesWords(notes), pieces.map(pieceWords)]);
+  JSON.stringify([name.trim(), playersName.trim(), notesWords(notes), pieces.map(pieceWords)]);
 const composedWords = (entry: PackPlaceEntry, parts: PackPlaceParts): string => placeWords(entry.name, parts.details.players_name, parts.notes, parts.pieces);
 
 /** Each piece's pairing key: its kind and how many of that kind came before it ("exit#1" is the second exit). */
@@ -126,22 +127,46 @@ export interface PlacesRefreshed {
 const LOCATION = 'location';
 
 /**
+ * A value as the database gives it back: an object's keys shortest first, then by letter (jsonb's own order). A
+ * treasure's value is worded in its keys' order ("7 cp, 40 gp"), so a file's order would read as new words.
+ */
+function asStored(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asStored);
+  if (!value || typeof value !== 'object') return value;
+  const given = value as Record<string, unknown>;
+  const keys = Object.keys(given).sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+  return Object.fromEntries(keys.map((key) => [key, asStored(given[key])]));
+}
+
+/** An entry's data as a place is made from it (loadPackPlaceEntry): as stored, without the parts `gmOnly` hides. */
+function madeFromData(data: Record<string, unknown>): Record<string, unknown> {
+  const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
+  return asStored(Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)))) as Record<string, unknown>;
+}
+
+/** Each location by every id it goes by: its own, and an old one its `replaces` lists (the rename rule, replaces.ts). */
+function locationsOf(entries: readonly PackEntry[]): (id: string) => PackEntry | undefined {
+  const own = new Map(entries.filter((e) => e.kind === LOCATION).map((e) => [e.packEntryId, e]));
+  const renames = replacedBy(entries);
+  return (id) => own.get(id) ?? renames.get(`${LOCATION}/${id}`);
+}
+
+/**
  * The places made from one pack, against its entries before and after an Update. A place made by hand is never a
  * candidate; one whose entry the new version removes, or whose old entry the library no longer holds, is left as it
- * is; one renamed through `replaces` is matched by the old-id map, as the Update resolves every id.
+ * is; one renamed through `replaces` (by this Update or an earlier one: the place keeps its old id) is matched by the
+ * old-id map, as the Update resolves every id.
  */
 export function placesRefreshed(places: readonly StoredPackPlace[], before: readonly PackEntry[], after: readonly PackEntry[]): PlacesRefreshed {
-  const locations = (entries: readonly PackEntry[]) => new Map(entries.filter((e) => e.kind === LOCATION).map((e) => [e.packEntryId, e]));
-  const old = locations(before);
-  const fresh = locations(after);
-  const renames = replacedBy(after);
+  const old = locationsOf(before);
+  const fresh = locationsOf(after);
   const summary: PlacesRefreshed = { refreshed: 0, kept: [], refreshes: [] };
   for (const place of places) {
     if (!place.pack) continue;
-    const was = old.get(place.pack.entryId);
-    const now = fresh.get(place.pack.entryId) ?? renames.get(`${LOCATION}/${place.pack.entryId}`);
+    const was = old(place.pack.entryId);
+    const now = fresh(place.pack.entryId);
     if (!was || !now) continue;
-    const entry = (e: PackEntry): PackPlaceEntry => ({ packId: place.pack!.packId, packEntryId: e.packEntryId, name: e.name, data: e.data });
+    const entry = (e: PackEntry): PackPlaceEntry => ({ packId: place.pack!.packId, packEntryId: e.packEntryId, name: e.name, data: madeFromData(e.data) });
     const result = placeRefresh(place, entry(was), entry(now));
     if (result.outcome === 'kept-edited') summary.kept.push({ placeId: place.id, name: place.name, shownKept: 0 });
     if (result.outcome !== 'refresh') continue;

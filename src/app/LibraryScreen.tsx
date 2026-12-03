@@ -195,11 +195,12 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   /**
    * An Update's Undo (#317, ⚑ B-2 A; frame 56-5: today's toast with Undo): the same Update, with the version read just
    * before it, with the entries kept, marked removed, before it (spec review, finding 3: one the Update brought back
-   * goes back to its earlier name, data and hidden fields, marked removed). The list reads again.
+   * goes back to its earlier name, data and hidden fields, marked removed). The places the Update refreshed get their
+   * old words back (`undoes`, #382). The list reads again.
    */
-  async function undoUpdate(target: SavedPack, before: { pack: ReadPack; kept: PackEntry[] }) {
+  async function undoUpdate(target: SavedPack, before: { pack: ReadPack; kept: PackEntry[] }, undoes: string) {
     setBusy(true);
-    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept });
+    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept, undoes });
     setBusy(false);
     if (!undone.ok) return setProblem(undone.message);
     setVersion((v) => v + 1);
@@ -231,7 +232,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     let said: string | null = updated ? `${name} was updated.` : `${name} was added to your library.`;
     if (bundle) {
       // The bundle's pictures are kept with the pack: all found, the toast says so; any missing, the panel names it.
-      const saved: SavedPack = preview.mode === 'update' ? preview.target : { id: result.value, ownerUserId: user.id };
+      const saved: SavedPack = preview.mode === 'update' ? preview.target : { id: String(result.value), ownerUserId: user.id };
       const pictures = await savePackPictures(db, user, saved, preview.pack, bundle);
       if (pictures.missing.length > 0) {
         setImported({ saved, name, updated, file: bundle.name, pack: preview.pack, ...pictures });
@@ -242,10 +243,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       }
     }
     setBusy(false);
-    if (said && preview.mode === 'update' && before && before !== 'missing') {
+    if (said && preview.mode === 'update' && before && before !== 'missing' && typeof result.value !== 'string') {
       const target = preview.target;
+      const { updateId } = result.value;
       setNotice(null);
-      toast({ text: said, onUndo: () => void undoUpdate(target, before) });
+      toast({ text: said, onUndo: () => void undoUpdate(target, before, updateId) });
     } else setNotice(said);
     setPreview(null);
     setBundle(null);

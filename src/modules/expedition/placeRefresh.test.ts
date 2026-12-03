@@ -6,7 +6,8 @@
 //   * a piece not yet shown takes the new words and stays unshown; a GM-only fact lands in the GM-only part, as
 //     composePackPlace splits it; a piece already shown keeps its words, and the place counts as kept (D-1 A);
 //   * across an Update: a removed entry's place is left as it is, a renamed one is found through the old-id map, a place
-//     made by hand is never a candidate; the count of places refreshed and the kept ones by name.
+//     made by hand is never a candidate; the count of places refreshed and the kept ones by name;
+//   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words.
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
@@ -168,6 +169,22 @@ describe('placesRefreshed: the places an Update reaches, for the preview', () =>
     const summary = placesRefreshed([madeFrom(OLD)], [asPackEntry(OLD)], [renamed]);
     expect(summary.refreshed).toBe(1);
     expect(summary.refreshes[0]!.refresh.pieces[0]!.piece.body).toBe('Black water laps at a broken millwheel; reeds choke the race.');
+  });
+
+  it('a place whose entry an earlier Update renamed keeps its old id, and still refreshes', () => {
+    const renamed = (entry: PackPlaceEntry) => asPackEntry(entry, 'drowned-mill', { ...entry.data, id: 'drowned-mill', replaces: ['sunken-mill'] });
+    expect(placesRefreshed([madeFrom(OLD)], [renamed(OLD)], [renamed(NEW)]).refreshed).toBe(1);
+  });
+
+  it("a treasure's value in the file's key order is not new words: the database gives the keys back in its own", () => {
+    const boxed = (value: Record<string, number>) => mill('Black water laps at a rotted millwheel.', { treasure: [{ text: 'A tin box', value }] });
+    const stored = boxed({ cp: 7, silver: 40 });
+    expect(placesRefreshed([madeFrom(stored)], [asPackEntry(stored)], [asPackEntry(boxed({ silver: 40, cp: 7 }))])).toEqual({ refreshed: 0, kept: [], refreshes: [] });
+  });
+
+  it('a part the entry hides is not in the place, so hiding it again is not new words', () => {
+    const hiding = (source: string) => asPackEntry(OLD, 'sunken-mill', { ...OLD.data, source, gmOnly: ['source'] });
+    expect(placesRefreshed([madeFrom(OLD)], [asPackEntry(OLD)], [hiding('Page 9')])).toEqual({ refreshed: 0, kept: [], refreshes: [] });
   });
 
   it('a place whose old entry the library no longer holds is left as it is', () => {

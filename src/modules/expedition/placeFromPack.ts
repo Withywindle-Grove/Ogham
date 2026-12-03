@@ -3,8 +3,9 @@
 // …_m8b_0_places_from_packs.sql). The GM picks a location of an attached pack; the campaign gets a place made from it
 // (its name, terrain, the players' name, its region) with the GM's notes and its pieces, all unshown: nothing reaches
 // players until the eye (the pieces model, ⚑ 4). The place is linked by (the GM's pack, the entry's id in the pack),
-// so coming back finds the same place, two places from a pack may share a name, and a pack update changes nothing
-// the campaign already has. One request, one log line, one Undo (place.fromPack; the database writes it all at once).
+// so coming back finds the same place, two places from a pack may share a name, and a pack's Update
+// refreshes its words until the GM edits them (placeRefresh.ts). One request, one log line, one Undo (place.fromPack;
+// the database writes it all at once).
 // Hidden means hidden: a piece's body is what players see once shown, so a GM-side fact (a secret, a value, a
 // trigger, a stat line, a page) goes into the piece's gm_* columns or the notes, never into a body.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
