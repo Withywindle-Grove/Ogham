@@ -19,6 +19,117 @@ export interface SupplementPart {
   blurb?: string;
   notes?: string;
   source?: string;
+  /** Words from PART_TAGS, kept as written (lb-17); no reader reads a tag yet. */
+  tags?: string[];
+  /** A toolkit part that starts allowed when the pack is attached (lb-3, lb-12). Kept only when `true`. */
+  startsOn?: true;
+}
+
+/**
+ * The closed list of a part's tags (lb-1, lb-27): which app area or kind of content a section feeds. The only home of
+ * the list; the reader and the checker both reach it through `tagNotes` (One shared rule, one function).
+ */
+export const PART_TAGS: readonly string[] = [
+  'Downtime', 'Settlement', 'Expedition Mode', 'Sequence of Play', 'Charter', 'Generator', 'Encounter Tables', 'Advice',
+  'Knowledge', 'Rumours', 'Terminology', 'Multi-Modal', 'Character Creation', 'Advancement', 'Treasure', 'Bestiary',
+  'Hirelings', 'Secret Roll', 'Holdings',
+];
+
+/** The words the list rejects, with the advice the rulings give (lb-27). */
+const REJECTED_TAGS: Readonly<Record<string, string>> = {
+  Rumors: 'write "Rumours"',
+  'Encounter Table': 'write "Encounter Tables"',
+  Places: 'write "Knowledge"',
+  People: 'write "Knowledge"',
+  Expedition: 'pick "Multi-Modal" or "Expedition Mode" by what the section is',
+};
+
+/**
+ * What is off in a part's tags (A-D2), one note per tag: a word not on the list, with the listed word or the advice the
+ * rulings give; a bracketed word (⚑ A-4, ruled at sitting B: written without brackets, read the same).
+ */
+export function tagNotes(tags: readonly string[]): string[] {
+  const notes: string[] = [];
+  for (const tag of tags) {
+    const word = tag.trim();
+    const bare = /^\[.*\]$/.test(word) ? word.slice(1, -1).trim() : word;
+    if (PART_TAGS.includes(bare)) {
+      if (bare !== word) notes.push(`the tag "${tag}" is written without brackets: "${bare}". It is read the same.`);
+      continue;
+    }
+    const left = bare.split('=')[0]?.trim() ?? '';
+    const advice = bare.includes('=')
+      ? `write the word alone${PART_TAGS.includes(left) ? `: "${left}"` : ''}`
+      : REJECTED_TAGS[bare];
+    notes.push(advice ? `the tag "${tag}" isn't on the list; ${advice}.` : `the tag "${tag}" isn't on the list of 19 in 07 ("Supplements: parts, groups and pick lists").`);
+  }
+  return notes;
+}
+
+/**
+ * The closed list of a stat block's kinds (A-D7; ⚑ A-3, ruled 2026-12-01; C-F7, G-135): which kinds of creature a spell
+ * may later reach. The only home of the list, beside the tags'; the reader and the checker both reach it through
+ * `kindNotes` (One shared rule, one function). Nothing in the app reads a block's kinds yet: the magic loop will.
+ */
+export const STAT_BLOCK_KINDS: readonly string[] = [
+  'undead', 'person', 'mortal', 'fairy', 'demi-fey', 'animal', 'reptile', 'snake', 'fish', 'bird', 'bug', 'plant',
+  'fungus', 'ooze', 'construct', 'enchanted', 'dragon', 'monstrosity', 'demon', 'elemental', 'lycanthrope', 'shapechanger',
+];
+
+/** A word a book uses, read as the listed word, with a note naming it (07 "### statBlocks", Folds). */
+const KIND_FOLDS: Readonly<Record<string, string>> = {
+  ghost: 'undead', ghostly: 'undead', spectral: 'undead', phantom: 'undead', 'spirit of the dead': 'undead',
+  human: 'person', demihuman: 'person', humanoid: 'person', 'human-like': 'person',
+  beast: 'animal', mammal: 'animal',
+  serpent: 'snake',
+  insect: 'bug', arachnid: 'bug', vermin: 'bug',
+  fungi: 'fungus', mould: 'fungus',
+  slime: 'ooze', jelly: 'ooze', pudding: 'ooze',
+  golem: 'construct', 'living statue': 'construct',
+  wyrm: 'dragon', drake: 'dragon',
+  devil: 'demon', fiend: 'demon', daemon: 'demon',
+  'were-beast': 'lycanthrope',
+  'shape changer': 'shapechanger',
+  fae: 'fairy', fey: 'fairy',
+  'fantastic creature': 'monstrosity', 'fantastic monster': 'monstrosity',
+};
+
+/** Words 07 names as not kinds, with why (07 "### statBlocks", Not kinds). */
+const NOT_KINDS: Readonly<Record<string, string>> = {
+  summoned: 'being summoned is a state the app knows, not a kind',
+  living: 'it names no kind',
+  incorporeal: 'it is a trait; put it in tags',
+  swarm: 'it is a trait; put it in tags',
+  regenerating: 'it is a trait; put it in tags',
+  'spell-caster': 'it is a trait; put it in tags',
+  giant: 'it is a size, not a kind',
+  large: 'it is a size, not a kind',
+  monster: 'it fits any kind',
+  creature: 'it fits any kind',
+};
+
+/** The listed word a block's kind is read as ('' when it is neither on the list nor a fold). */
+export const kindOf = (word: string): string => {
+  const bare = word.trim().toLowerCase();
+  return STAT_BLOCK_KINDS.includes(bare) ? bare : (KIND_FOLDS[bare] ?? '');
+};
+
+/**
+ * What is off in a stat block's kinds (A-D7, A-D17), one note per word: a fold (read as the listed word), a word 07
+ * names as not a kind, or a word off the list (kept as written; no spell will reach it). A listed word draws none.
+ */
+export function kindNotes(kinds: readonly string[]): string[] {
+  const notes: string[] = [];
+  for (const word of kinds) {
+    const read = kindOf(word);
+    if (read === word) continue;
+    if (read) notes.push(`the kind "${word}" is read as "${read}"; write "${read}".`);
+    else {
+      const why = NOT_KINDS[word.trim().toLowerCase()];
+      notes.push(why ? `"${word}" isn't a kind: ${why}.` : `the kind "${word}" isn't on the list of ${STAT_BLOCK_KINDS.length} in 07 ("statBlocks").`);
+    }
+  }
+  return notes;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,6 +150,14 @@ export function readParts(value: unknown): { parts: SupplementPart[]; notes: str
     if (kind !== raw.kind) notes.push(`parts: "${name}" has kind ${JSON.stringify(raw.kind ?? null)}; the kinds are rules, toolkit and adventure. It is read as rules.`);
     const part: SupplementPart = { id, name, kind };
     for (const field of ['group', 'blurb', 'notes', 'source'] as const) if (text(raw[field])) part[field] = text(raw[field]);
+    if (Array.isArray(raw.tags)) {
+      const words = raw.tags.filter((t): t is string => typeof t === 'string');
+      for (const t of raw.tags.filter((t) => typeof t !== 'string')) notes.push(`parts: "${name}" has a tag that isn't a word (${JSON.stringify(t)}); left out.`);
+      part.tags = words;
+      notes.push(...tagNotes(words).map((n) => `parts: "${name}": ${n}`));
+    } else if (raw.tags !== undefined) notes.push(`parts: "${name}" has tags that aren't a list of words; left out.`);
+    if (raw.startsOn === true) part.startsOn = true;
+    else if (raw.startsOn !== undefined && raw.startsOn !== false) notes.push(`parts: "${name}" has startsOn ${JSON.stringify(raw.startsOn)}; it is true or false. It is read as false.`);
     parts.push(part);
   });
   return { parts, notes };
@@ -62,20 +181,32 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
   return gate.allowed.includes(id) ? '' : id;
 }
 
+/** The ids of the parts that start allowed when the pack is attached: a setting's toolkit parts marked `startsOn` (A-D1);
+ * none in a pack of another kind, whose parts start off (sp-3; review finding 5). `packKind` is the pack's `meta.kind`.
+ * Loop 7 spec C writes them as the campaign's starting allowed list (docs/specs/supplement-switches.md). */
+export const startingParts = (parts: readonly SupplementPart[], packKind: string): string[] =>
+  packKind === 'setting' ? parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id) : [];
+
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an
  * unknown one, when the pack has parts; an option a toolkit part holds (a toolkit holds no rules), or one an adventure
  * part holds that extends another option (an adventure's own rules stand alone, sp-13), or that has no `on` choice
- * (it keeps its default, #304 "B"); `meta.prefers` naming the pack itself. Entries are listed by the file part they came from.
+ * (it keeps its default, #304 "B"); `meta.prefers` naming the pack itself; `startsOn` on a part that is not a toolkit,
+ * or in a pack that is not a setting (A-D17). Entries are listed by the file part they came from.
  */
 export function partNotes(
   parts: readonly SupplementPart[] | undefined,
   entries: readonly { key: string; name: string; kind: string; data: Record<string, unknown> }[],
-  meta: { id: string; prefers: string },
+  meta: { id: string; prefers: string; kind: string },
 ): string[] {
   const notes: string[] = [];
   if (meta.prefers && meta.id && meta.prefers === meta.id) notes.push(`meta.prefers names this pack itself ("${meta.id}"); name the setting it was written for.`);
   if (!parts) return notes;
+  // startsOn (lb-12, A-D1): only a setting's toolkit parts start on; a supplement's start off (sp-3).
+  for (const part of parts.filter((p) => p.startsOn)) {
+    if (part.kind !== 'toolkit') notes.push(`parts: "${part.name}" is a ${part.kind} part, so startsOn means nothing there; only a toolkit part starts on.`);
+    if (meta.kind !== 'setting') notes.push(`parts: "${part.name}" has startsOn, but this pack is not a setting; a supplement's parts start off.`);
+  }
   const named = new Set(entries.map((e) => partOf(e.data)).filter(Boolean));
   for (const part of parts.filter((p) => !named.has(p.id))) notes.push(`parts: "${part.name}" is named by no entry, so it holds nothing.`);
   for (const entry of entries) {

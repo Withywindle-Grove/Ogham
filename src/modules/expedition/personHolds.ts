@@ -3,6 +3,7 @@
 // which is GM-only (kind `npc`), so it never reaches a player. What she still holds is read from the GM's log at every
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
+import { resolveReplaced } from '../library/stack.ts';
 import { heldKey } from './findSend.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
@@ -64,6 +65,12 @@ const bare = (ref: string): string => {
   return (at < 0 ? ref : ref.slice(at + 1)).trim();
 };
 
+/** The item an old id names now (`resolveReplaced`), in this pool only; an item whose data isn't an object replaces nothing. */
+function renamed<T extends HoldsEntry>(pool: readonly T[], id: string): T | undefined {
+  const found = resolveReplaced(pool.map((entry) => ({ entry, kind: entry.kind, packEntryId: entry.packEntryId, data: isObject(entry.data) ? entry.data : {} })), 'item', id);
+  return found?.entry;
+}
+
 /** The packs in the order they are searched: `first` (the place's or her own pack), then the campaign's order. */
 function ranked<T extends { packId: string }>(entries: readonly T[], order: readonly string[], first: string | null): T[] {
   const packs = first ? [first, ...order.filter((p) => p !== first)] : [...order];
@@ -97,7 +104,10 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   for (const line of lines) {
     const itemId = isObject(line) ? text(line.itemId) : '';
     const id = itemId || (isObject(line) ? bare(text(line.itemRef)) : '');
-    const found = id ? (itemId ? own : items).find((e) => e.packEntryId === id) : undefined;
+    const pool = itemId ? own : items;
+    // Its own id first; else the item whose `replaces` names it (spec setting-format A-D12, #365). The key keeps the
+    // line's id, so a send logged before the rename still marks it.
+    const found = id ? (pool.find((e) => e.packEntryId === id) ?? renamed(pool, id)) : undefined;
     const key = found ? heldKey(person.packEntryId, id) : null;
     if (!found || !key) {
       missing += 1;

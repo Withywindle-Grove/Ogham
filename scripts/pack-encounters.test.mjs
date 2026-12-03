@@ -27,7 +27,7 @@ describe('the encounter and fight checks', () => {
     expect(encounterNotes(withRules({ pursuit: { evade: 3, chase: 'x' } }))).toEqual([
       'rulesSets: "r": pursuit has no note; the Escape step would show Got away and Caught with no rule.',
       'rulesSets: "r": pursuit.evade should be words.',
-      'rulesSets: "r": pursuit.chase isn\'t read; pursuit takes note, evade, drop, source (all text).',
+      'rulesSets: "r": pursuit.chase isn\'t read; pursuit takes note, evade, drop, source (all text) and parts ([{ heading, text }]).',
     ]);
   });
 
