@@ -9,6 +9,7 @@
 //   A GM whose campaign doesn't use the pack is refused; once their campaign uses it they read it, and still can't
 //   write it.
 //   A path outside <pack id>/<map id>, or under someone else's pack, is refused.
+//   The bucket takes only the four picture types the app sends (issue #441); an SVG, which can carry script, is refused.
 //   The map ties to its places with no tap (Francis, 2026-11-24): the GM opening an area with no map of its own gives
 //   the campaign its parent place's map, hidden, both steps logged; a player reads nothing of it (row, file, the
 //   players' map) until the GM opens its eye, and a second open adds no copy.
@@ -150,6 +151,15 @@ describe("a pack's pictures, kept with the pack", () => {
     expect(await writes(world.gm, mine)).toBe(false);
     expect(await writes(world.gm, packPicturePath(theirs, MAP))).toBe(false);
     expect(await writes(world.gm, packPicturePath(mine, MAP))).toBe(true);
+  }, 120_000);
+
+  // Purpose: the bucket refuses an SVG for its type, though its uploader owns the pack and the path is right, and takes
+  // each type the app sends at that same path. The type is on the Blob itself: the upload sends that one.
+  it('takes the four picture types the app sends, and refuses an SVG', async () => {
+    const path = packPicturePath(await freshPack(world.gm), MAP);
+    const upload = async (type: string) => (await bucket(world.gm).upload(path, new Blob(['a harbour chart'], { type }), { upsert: true, contentType: type })).error;
+    expect((await upload('image/svg+xml'))?.message ?? '').toMatch(/mime/i);
+    for (const type of ['image/jpeg', 'image/png', 'image/webp', 'image/gif']) expect(await upload(type), type).toBeNull();
   }, 120_000);
 });
 
