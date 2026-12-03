@@ -1,13 +1,13 @@
 ---
 status: pending
-milestone: Loop 8, sitting A (intent `docs/intents/2026-12-03-setting-rebuild.md`): the setting rebuilt with the pack creation skill. Draft for sitting A; nothing here is ruled
+milestone: Loop 8, sitting A (intent `docs/intents/2026-12-03-setting-rebuild.md`): the setting rebuilt with the pack creation skill. Ruled at sitting A, 2026-12-03
 absorbed-into: nothing yet. After the sitting: a `docs/09-new/` line per ruling; the spec `docs/specs/setting-rebuild.md` (from `/to-spec`)
 supersedes: none
 ---
 
-# Loop 8: the setting rebuilt with the pack creation skill (sitting A, draft)
+# Loop 8: the setting rebuilt with the pack creation skill (sitting A)
 
-**Draft for sitting A; nothing here is ruled.**
+**Ruled at sitting A, 2026-12-03.** The questions below are kept as drafted; the answers are in the Ruled table.
 
 Prepared by the designer as a studio worker from the driver's brief, 3 Dec ("draft loop 8's rulings and tickets while the skill is in review"). Read on `main` at the branch point of `design-8-sitting-a`, and the pack creation skill as built on the integration branch `pack-creation-skill` (its tip on 3 Dec: #495), not yet on `main`. The packs, the private runbook and the notes repository were not read.
 
@@ -57,7 +57,18 @@ One at a time. Each has the designer's lean (★) and one line why.
 | ⚑ l8-5 | **How are the measures kept for the retro?** | The hand-over's four counts only | The counts per stage, in the private answers file, totalled at the hand-over | B, plus each overturned guess as one neutral line with its kind (shape, reading, compare, format) and what in the skill would have stopped it | ★ C: counts say how much, not what to fix; neutral lines carry no book words, so the retro can quote them |
 | ⚑ l8-6 | **How do the 11 rows reach the repository?** The intent: every rule the app can't play gets a row and a place on the roadmap; the Pack Creator works in private | Design writes each row as the gap comes in | One docs ticket after the hand-over writes every row from the Pack Creator's neutral list, status open, and Design gives each its release and roadmap place (11's header); a format doubt still goes to Design at once (7c-4 A) | The Pack Creator commits the rows itself on a docs branch | ★ B: one pass, one name scan, one review; the build is not held for paperwork. A rule the app can't play is not a format doubt, so 7c-4 A is unchanged |
 
-## Assumptions (not said by Francis; each could become a question)
+## Ruled (Francis, 2026-12-03)
+
+| Id | Ruling | Francis's words |
+|---|---|---|
+| l8-1 | C: split. The retro runs at the hand-over; the loop closes when Francis has seen a new campaign on the new pack after #459 | "C: split (Recommended)" |
+| l8-2 | A: the skill as written. He checks the survey, each section's batch of reading doubts, shape doubts as they come, and the hand-over; nothing else | "A: the skill as written (Recommended)" |
+| l8-3 | A: the new ids are `classic-advanced-2` and `conv-fae-woodland-to-classic-2` | "A: -2 (Recommended)" |
+| l8-4 | A: the pins pack gets the full method (checker, stack check, scorecard, reviewer rounds until clean) | "A: full method (Recommended)" |
+| l8-5 | C: counts per stage in the answers file, totalled at the hand-over, plus one neutral line per overturned guess with its kind and what in the skill would have stopped it | "C: counts + lines (Recommended)" |
+| l8-6 | B: one docs ticket after the hand-over writes every 11 row from the Pack Creator's neutral list; a format doubt still goes to Design at once | "B: one docs ticket (Recommended)" |
+
+## Assumptions (not said by Francis; not ruled; carried to the spec)
 
 1. Only classic-advanced and its pins pack move in loop 8. The fae woodland setting and its region pack keep their ids; the zine and the adventure keep pointing at classic-advanced until loops 9 and 10.
 2. Until loops 9 and 10, a new campaign on the new setting has no zine or adventure that can name it; neither campaign has gone past character creation, so nothing waits on it.
