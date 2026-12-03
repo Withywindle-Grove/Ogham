@@ -9,6 +9,7 @@
 //     keeps it on their sheet.", "Pell uses it too.", one button "Turn Ash-kin back on", which turns it on at once with
 //     the toast "Allowed Ash-kin." and Undo; the lines go, and Undo brings them back;
 //   * the same line tops the GM's view of Wren's sheet, and opens the same pop-up;
+//   * it tops the full sheet View sheet opens for a character sent back or waiting (#450; frame 60-8), one row a piece;
 //   * when the read throws, the toast says nothing changed and the button works again (cs-22);
 //   * on a retired campaign the button stays and says why, changing nothing;
 //   * Ola, Wren's player, sees no such line on her screen (pt-13 stands).
@@ -20,6 +21,7 @@ import { loadCommandLog } from '../core/events.ts';
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import { dayMonth } from '../modules/library/switchedOffFlags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
@@ -204,6 +206,82 @@ describe("the GM's flag on the Players page (56-4)", () => {
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
     expect(await screen.findByText(/This campaign is retired: nothing in it can change/)).toBeTruthy();
     expect(stored()['$pick:ash-kin']).toBe('off');
+  });
+});
+
+describe('the full sheet of a character with no Player tab yet (#450; frame 60-8)', () => {
+  /**
+   * The GM's View sheet on Ola's Pim, of this kindred, sent back, with Ash-kin off. 'pending': Ola sends Pim again once
+   * the Players page has read, so the same tap opens a waiting character (one read as waiting has no row, M3a).
+   */
+  async function openPim(approval: 'rejected' | 'pending', race = 'ash-kin', classes: Record<string, unknown>[] = []) {
+    const pim = world.addCharacter(campaignId, 'Pim', { ownerId: ola, approval: 'rejected' });
+    Object.assign(world.tables.actors.find((a) => a.id === pim)!, { race_ref: race, classes, created_at: '2026-12-01T13:00:00Z' });
+    const user = await openPlayers();
+    // The row's line first: the flags have been read before the sheet opens.
+    await within(rowOf('Wren')).findByRole('button', { name: LINE });
+    world.tables.actors.find((a) => a.id === pim)!.approval = approval;
+    await user.click(within(rowOf('Pim')).getByRole('button', { name: 'View Pim’s sheet' }));
+    expect(await screen.findByText('Full sheet')).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Pim' });
+    return user;
+  }
+
+  // Purpose: the line shows on a sent-back character's full sheet, and on a waiting one's, above the name.
+  it.each(['rejected', 'pending'] as const)('shows the line on the full sheet (%s)', async (approval) => {
+    await campaignWithAshKinOff();
+    await openPim(approval);
+    const line = screen.getByRole('button', { name: LINE });
+    expect(line.compareDocumentPosition(screen.getByRole('heading', { name: 'Pim' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose: two switched-off pieces on one character are two rows, one line each (sitting C, item 25).
+  it('shows one row for each piece', async () => {
+    await campaignWithAshKinOff();
+    const meta = world.tables.packs.find((p) => p.id === 'pack-zine')!.extra_meta as { $groups: Record<string, unknown>[] };
+    meta.$groups.push({ id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' });
+    world.tables.library_entries.push({ id: 'pack-zine-reed-witch', pack_id: 'pack-zine', kind: 'class', pack_entry_id: 'reed-witch', name: 'Reed-witch', data: { id: 'reed-witch', name: 'Reed-witch', part: 'reed-1', group: 'new-classes' } });
+    forgetCampaignSetting();
+    await openPim('pending', 'ash-kin', [{ classRef: 'reed-witch', level: 1, xp: 0 }]);
+    const lines = screen.getAllByRole('button', { name: /off in this campaign$/ }).map((b) => b.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines.join()).toContain('Uses Ash-kin, off in this campaign');
+    expect(lines.join()).toContain('Uses Reed-witch, off in this campaign');
+  });
+
+  // Purpose: the line opens the same pop-up, whose button turns the piece back on; the line goes and the sheet stays.
+  it('turns the piece back on from its pop-up', async () => {
+    await campaignWithAshKinOff();
+    const user = await openPim('rejected');
+    await user.click(screen.getByRole('button', { name: LINE }));
+    const pop = within(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' }));
+    await user.click(pop.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: LINE })).toBeNull());
+    expect(screen.getByText('Full sheet')).toBeTruthy();
+  });
+
+  // Purpose: a character using no switched-off piece has no line on the full sheet, though others in the campaign do.
+  it('shows no line when nothing the character uses is off', async () => {
+    await campaignWithAshKinOff();
+    await openPim('rejected', 'heron-folk');
+    expect(screen.queryByText(/off in this campaign/)).toBeNull();
+  });
+
+  // Purpose: Ola's own full sheet of Wren, who is Ash-kin, has no such line (pt-13 stands).
+  it('never shows on the player’s own full sheet', async () => {
+    await campaignWithAshKinOff();
+    world.tables.members.find((m) => m.user_id === ola && m.campaign_id === campaignId)!.active_actor_id = world.tables.actors.find((c) => c.name === 'Wren')!.id;
+    world.signInAs(ola);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openFullSheetFromMenu(user);
+    expect(await screen.findByText('Full sheet')).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Wren' });
+    // Long enough for the GM's reads to have shown it, had they run here.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByText(/off in this campaign/)).toBeNull();
   });
 });
 
