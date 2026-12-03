@@ -21,7 +21,7 @@ import { missingBases, missingWords, withExtends, type RuleSource } from '../mod
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
-import { keptKey, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withKeptBack, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
@@ -201,7 +201,10 @@ export function NewCampaign({
     const same =
       encumbrance === null &&
       Object.keys(groupPicks).length === 0 &&
-      picked.every((id) => Object.entries(reset[id] ?? {}).every(([rule, choice]) => (choices[id]?.[rule] ?? choice) === choice && choices[id]?.[keptKey(rule)] === undefined));
+      picked.every((id) => {
+        const now = withKeptBack(choices[id] ?? {});
+        return Object.entries(reset[id] ?? {}).every(([rule, choice]) => (now[rule] ?? choice) === choice);
+      });
     if (same) return toast({ text: "Every rule is already at the books' defaults." });
     setChoices((all) => ({ ...all, ...reset }));
     setEncumbrance(null);

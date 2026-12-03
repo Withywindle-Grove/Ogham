@@ -6,6 +6,8 @@
 //   ⓘ, the Switches, the segments or the ▾ button, "Run by hand ›") is 44 px and 8 px from the others; a core rule has
 //   nothing to tap but its ⓘ; rows sit one indent in, never more; axe finds no serious problem.
 //   A pick-one is segments on a tablet and the ▾ button on a phone. A follow-up shows only once its parent is on.
+//   A row with one line under its name is no taller than page 57 draws it (73 px), and a name's ⓘ follows its last word,
+//   however the name wraps.
 //   Each test saves a named picture of its frame into layout-screens, for the built screen beside the approved one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -92,6 +94,19 @@ for (const size of [
         const carrying = group.getByRole('group', { name: 'Carrying', exact: true });
         await expect(carrying.getByRole('button', { name: 'Carrying: Light, 1 of 2. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
         await expect(carrying.getByRole('button', { name: 'Detailed' })).toHaveCount(size.name === 'phone' ? 0 : 1);
+        expect((await group.getByRole('group', { name: 'The long road back', exact: true }).boundingBox())!.height).toBeLessThanOrEqual(73);
+        // The ⓘ's 44 px box starts where the name's last word ends, on that word's line.
+        const strayed = await group.locator('.rule-row__name:has(.info-button)').evaluateAll((names) =>
+          names.flatMap((name) => {
+            const words = document.createRange();
+            words.selectNode(name.firstChild!);
+            const last = [...words.getClientRects()].at(-1)!;
+            const info = name.querySelector('.info-button')!.getBoundingClientRect();
+            const beside = Math.abs(info.left - last.right) <= 1 && Math.abs(info.top + info.height / 2 - (last.top + last.height / 2)) <= 6;
+            return beside ? [] : [name.textContent];
+          }),
+        );
+        expect(strayed, 'every ⓘ beside its name’s last word').toEqual([]);
         await check(page, group, size.width);
         await picture(page, group.getByRole('group', { name: 'Adventuring', exact: true }), '57-1', scheme);
       });
@@ -116,7 +131,7 @@ for (const size of [
         await expect(group.getByText('24 choices, 3 on as the book suggests')).toBeVisible();
         await expect(group.locator('.campaign-rules__toggle[aria-expanded="true"]')).toHaveCount(1);
         await expect(group.getByText('Always on')).toHaveCount(0);
-        await expect(group.getByRole('button', { name: 'Making characters: Standard, 1 of 3. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
+        await expect(group.getByRole('button', { name: 'Making characters: Standard, 2 of 3. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
         await check(page, group, size.width);
         await picture(page, page.locator('.creation-step'), '57-3', scheme);
         // Once the GM changes a choice the head is the plain count.

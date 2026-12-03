@@ -20,6 +20,7 @@ import {
   switchedOffAt,
   withPartAllowed,
   withMoved,
+  withoutKept,
   withPicks,
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
@@ -130,6 +131,11 @@ describe('the allowed state, stored', () => {
     const done = withMoved(since, before, after);
     expect(done).toEqual({ 'reed-dice': 'off', '$part:mire-beasts': 'on', 'chapel-tide': 'on', '$pick:ash-kin-warden': 'on' });
     expect(withMoved(done, after, before)).toEqual(since);
+  });
+
+  // Purpose: setting some rules forgets what was kept for those only; every other key stays.
+  it('forgets what was kept for the rules named', () => {
+    expect(withoutKept({ chorus: 'off', '$kept:chorus': 'on', '$kept:echo': 'on', '$part:chorus': 'on' }, ['chorus'])).toEqual({ chorus: 'off', '$kept:echo': 'on', '$part:chorus': 'on' });
   });
 
   // Purpose: a pack with no parts and no groups gets no gate, so it reads as before; one with parts and nothing stored allows none.

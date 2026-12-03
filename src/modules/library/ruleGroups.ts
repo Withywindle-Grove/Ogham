@@ -21,7 +21,7 @@
 //     back). The parent is read from the add-on's own pack first, else the first pack (top of the stack) with it.
 //   * presetChanges: a pack's preset (`optionPresets`, each option's `presets`; A8): what using it would change, and
 //     what it leaves (a locked rule once the campaign has started).
-import { keepingHidden, keptKey, withKeptBack } from './campaignAllowed.ts';
+import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
 import type { PackKind } from './packFile.ts';
@@ -376,11 +376,11 @@ export function presetChanges(sources: readonly RuleSource[], packId: string, pr
   const source = sources.find((s) => s.packId === packId);
   const preset = source?.presets?.find((p) => p.id === presetId);
   if (!source || !preset) return null;
-  const next: Record<string, string> = { ...source.choices };
+  const replaced = source.rules.filter((r) => r.presets?.[presetId] !== undefined && (attaching || r.changeLater !== 'lock'));
+  const next = withoutKept(source.choices, replaced.map((r) => r.id));
   const kept: PresetPlan['kept'] = [];
   for (const rule of source.rules) {
     const wanted = rule.presets?.[presetId];
-    if (wanted !== undefined && (attaching || rule.changeLater !== 'lock')) delete next[keptKey(rule.id)];
     if (wanted === undefined || wanted === choiceOf(rule, source.choices)) continue;
     if (!attaching && rule.changeLater === 'lock') {
       kept.push({ name: rule.name, why: WHEN_WORDS.lock });

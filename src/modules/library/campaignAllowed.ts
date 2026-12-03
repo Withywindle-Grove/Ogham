@@ -28,7 +28,7 @@ export const isAllowedKey = (key: string) => key.startsWith(PART_KEY) || key.sta
 /**
  * A setting's rule its parent hides is stored at its default, as everywhere, so every reader (the database's too) reads
  * it as off; what the GM chose is kept beside it under "$kept:<option id>" until the parent is back (#378, story 23 of
- * docs/specs/setting-switches.md). These two are the one writer's (`changesWith`, ruleGroups.ts).
+ * docs/specs/setting-switches.md). `changesWith` (ruleGroups.ts) is the one writer.
  */
 export const KEPT_KEY = '$kept:';
 export const keptKey = (optionId: string) => `${KEPT_KEY}${optionId}`;
@@ -40,6 +40,10 @@ export const keepingHidden = (chosen: Choices, settled: Choices): Choices => ({
   ...settled,
   ...Object.fromEntries(Object.entries(chosen).flatMap(([id, choice]) => (settled[id] === choice ? [] : [[keptKey(id), choice]]))),
 });
+
+/** The choices with nothing kept for these rules: a preset or Reset that sets them replaces what was kept. */
+export const withoutKept = (choices: Choices, ruleIds: readonly string[]): Record<string, string> =>
+  Object.fromEntries(Object.entries(choices).filter(([key]) => !ruleIds.some((id) => keptKey(id) === key)));
 
 const idsUnder = (choices: Choices, prefix: string) =>
   Object.entries(choices).flatMap(([key, value]) => (key.startsWith(prefix) && value === 'on' ? [key.slice(prefix.length)] : []));

@@ -45,7 +45,7 @@ import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '.
 import { settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { keptKey, withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
@@ -596,11 +596,9 @@ export function RulesForCampaign({
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
-      const next: Record<string, string> = { ...choices };
-      for (const o of rules.filter((r) => r.changeLater !== 'lock')) {
-        if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
-        delete next[keptKey(o.id)];
-      }
+      const open = rules.filter((r) => r.changeLater !== 'lock');
+      const next = withoutKept(choices, open.map((o) => o.id));
+      for (const o of open) if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));

@@ -4,11 +4,12 @@
 //   RuleRow: name · what it does (the pack's words) · source and page · when it can change, in words · "changed (the
 //     book: …)" at once when it isn't the default (tf-2); a two-state rule (on/off, yes/no: `switchChoices`) as the
 //     bare Switch (sp-14, tg-1) and up to 3 short choices as a segmented control, the description behind ⓘ (tf-3);
-//     otherwise the current choice as a button with "1 of N" and ▾ opening a sheet;
+//     otherwise the current choice as a button with its place among them ("2 of 3") and ▾ opening a sheet;
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
-//     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx).
+//     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx); run by
+//     hand, "The app cannot play it yet. Run by hand ›" (57-3).
 //   RuleChoiceSheet: a rule's choices in a sheet, the book's default marked in words, each choice's notes; on a rule
 //     another pack extends (of-1), the choices under each pack's name, as the RuleKeyCard.
 //   RuleSourceGroup: one source folded, "Fen Rules, Advanced · 23 rules · 2 changed"; opened, every rule, the changed
@@ -140,6 +141,8 @@ export const MANUAL_WORDS = "Run by hand, the app doesn't apply this yet";
 /** On the row (fl-1, 2026-11-05): "Run by hand ›" the link to its rules, then the words beside it as plain quiet text. */
 export const MANUAL_LINK = 'Run by hand ›';
 export const MANUAL_NOTE = "the app doesn't apply this yet";
+/** In a setting's chapter the words come first and the link last (57-3). */
+export const MANUAL_CHAPTER_NOTE = 'The app cannot play it yet.';
 
 /** One optional rule (lr-6; tf-2, tf-3). */
 export function RuleRow({
@@ -199,7 +202,7 @@ export function RuleRow({
   else if (labels) {
     control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
   } else if (choices.length > 1) {
-    const at = `1 of ${choices.length}`;
+    const at = `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}`;
     control = (
       <button
         type="button"
@@ -240,10 +243,11 @@ export function RuleRow({
         {manual && (
           // Only "Run by hand ›" is a link (fl-1: underlined text goes somewhere); the rest is plain quiet text.
           <span className="rule-row__manual-line">
+            {chapter && <span className="rule-row__manual-note">{`${MANUAL_CHAPTER_NOTE} `}</span>}
             <button type="button" className="button-quiet rule-row__manual" aria-haspopup="dialog" onClick={() => setInfo(true)}>
               Run by hand ›
             </button>
-            <span className="rule-row__manual-note">{`, ${MANUAL_NOTE}`}</span>
+            {!chapter && <span className="rule-row__manual-note">{`, ${MANUAL_NOTE}`}</span>}
           </span>
         )}
       </div>
