@@ -5493,6 +5493,7 @@ export type Database = {
           name: string
           pack_entry_id: string
           pack_id: string
+          removed: boolean
         }[]
       }
       campaign_ways_on: {

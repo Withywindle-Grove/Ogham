@@ -2,7 +2,7 @@
 // all its entries in one database step (import_pack), so nothing is ever half-saved. Library changes are
 // account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
 // logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
-// read before it (`loadStoredPack`).
+// read before it (`loadBeforeUpdate`).
 import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -124,7 +124,7 @@ export async function loadPackEntries(db: Db, packId: string): Promise<PackEntry
 /**
  * A stored pack as a file would read: its details as stored and its entries (`loadPackEntries`: hidden fields put back
  * for its owner, the entries kept, marked removed, left out). An entry edit saves over it, and an Update's Undo saves it
- * back (#317). 'missing' when this person can't read the pack; null if it couldn't be read.
+ * back with the kept entries (#317, `loadBeforeUpdate`). 'missing' when this person can't read the pack; null if it couldn't be read.
  */
 export async function loadStoredPack(db: Db, packId: string): Promise<ReadPack | 'missing' | null> {
   const pack = await db.from('packs').select('name, version, kind, format_version, source, notes, extra_meta').eq('id', packId).maybeSingle();
@@ -153,12 +153,41 @@ export async function loadStoredPack(db: Db, packId: string): Promise<ReadPack |
 }
 
 /**
- * What import_pack takes: the pack's details and its entries; on a save over a stored pack, `keep`: the entries the file
- * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`).
+ * A pack's entries kept, marked removed (#316), whole: hidden fields put back for its owner. What an Update's Undo
+ * writes back as they were (spec review, finding 3). Null if they couldn't be read.
  */
-const toArgs = (pack: ReadPack, keep?: { kind: string; pack_entry_id: string }[]): { meta: Json; entries: Json } => ({
+export async function loadKeptEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
+  const rows = await allRows((from, to) =>
+    db.from('library_entries').select('id, kind, pack_entry_id, name, data').eq('pack_id', packId).eq('removed', true).order('id').range(from, to),
+  );
+  if (!rows) return null;
+  const whole = await withHiddenFields(db, [packId], rows.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
+  if (!whole) return null;
+  return whole.map((row) => ({ kind: row.kind as EntryKind, packEntryId: row.pack_entry_id, name: row.name, data: row.data }));
+}
+
+/**
+ * What an Update's Undo saves back (#317; spec review, finding 3), read just before the Update: the stored pack
+ * (`loadStoredPack`) and its entries kept, marked removed (`loadKeptEntries`). An Update may bring a kept entry back,
+ * writing over its name, data and hidden fields, or drop it; the Undo writes each back as it was, marked removed again.
+ * 'missing' when this person can't read the pack; null if it couldn't be read.
+ */
+export async function loadBeforeUpdate(db: Db, packId: string): Promise<{ pack: ReadPack; kept: PackEntry[] } | 'missing' | null> {
+  const [pack, kept] = await Promise.all([loadStoredPack(db, packId), loadKeptEntries(db, packId)]);
+  if (pack === 'missing') return 'missing';
+  if (!pack || !kept) return null;
+  return { pack, kept };
+}
+
+/**
+ * What import_pack takes: the pack's details and its entries; on a save over a stored pack, `keep`: the entries the file
+ * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`); and on an
+ * Update's Undo, `kept`: entries written back as they were and marked removed (`meta.restore_kept`; finding 3).
+ */
+const toArgs = (pack: ReadPack, keep?: { kind: string; pack_entry_id: string }[], kept: readonly PackEntry[] = []): { meta: Json; entries: Json } => ({
   meta: {
     ...(keep ? { keep } : {}),
+    ...(kept.length > 0 ? { restore_kept: kept.map((entry) => ({ kind: entry.kind, pack_entry_id: entry.packEntryId })) } : {}),
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
@@ -170,7 +199,7 @@ const toArgs = (pack: ReadPack, keep?: { kind: string; pack_entry_id: string }[]
     // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
     extra: withStoredLists(pack.meta.extra, pack) as Json,
   },
-  entries: pack.entries.map((entry) => ({
+  entries: [...pack.entries, ...kept].map((entry) => ({
     kind: entry.kind,
     pack_entry_id: entry.packEntryId,
     name: entry.name,
@@ -283,17 +312,20 @@ export const deletePack = defineCommand({
  * Replaces a pack's contents with a newer file's (entries matched by kind and id). Your own packs only. An entry the
  * file leaves out that a character, a campaign's rule choice or a place still uses is kept, marked removed (#316).
  * Logged (#317, ⚑ B-2 A): each campaign using the pack gets its "library.update" line. Its Undo is this same command
- * with the version read before it (`loadStoredPack`): the entries it kept come back as they were, the rest are written
- * again, and an entry the Undo leaves out that something now uses is kept in turn.
+ * with the version read before it (`loadBeforeUpdate`): the entries it changed or dropped come back as they were, the
+ * entries kept, marked removed, before it (`kept`) are written back whole and marked removed again (spec review,
+ * finding 3), and an entry the Undo leaves out that something now uses is kept in turn.
  */
 export const updatePack = defineCommand({
   name: 'library.update',
-  target: (input: { packId: string; ownerUserId: string; pack: ReadPack }) => ({ ownerUserId: input.ownerUserId }),
+  target: (input: { packId: string; ownerUserId: string; pack: ReadPack; kept?: readonly PackEntry[] }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    const keep = await keepOnSave(db, input.packId, input.pack.entries);
+    // The entries written back as kept count as there: an entry the Undo drops that took over one of their ids
+    // (`replaces`) is not kept in their place.
+    const keep = await keepOnSave(db, input.packId, [...input.pack.entries, ...(input.kept ?? [])]);
     if (!keep) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep), replace_pack_id: input.packId });
+    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
     return ok(data);
   },
