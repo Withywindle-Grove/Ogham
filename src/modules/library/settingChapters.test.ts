@@ -92,6 +92,15 @@ describe("a setting's chapters", () => {
     expect(chapter(chapters(), 'Kindreds')[1]).toBe('Kindreds and their traits | Core rule. 10 kindreds | Always on');
   });
 
+  // Purpose: under a core rule its choices keep the pack's order (C-2 A), a fold standing where its first rule does.
+  it("keeps the pack's order under a core rule", () => {
+    const ways = { group: 'fights', part: 'wounds', default: 'slow', choices: [{ id: 'slow', name: 'Slow' }, { id: 'quick', name: 'Quick' }] };
+    const last = { ...FEN, options: [...FEN.options, rule('resting', 'Resting', ways)] };
+    expect(chapter(chapters({}, false, last), 'Fights').slice(2, 4)).toEqual(['The long road back | Changes Wounds and healing | off', 'Resting | Pick one | Slow']);
+    const folded = { ...FEN, options: [...last.options, rule('scars', 'Scars', { group: 'fights', part: 'wounds' })] };
+    expect(chapter(chapters({}, false, folded), 'Fights').slice(2, 4)).toEqual([['Wounds and healing, 2 choices, none on', ['The long road back | off', 'Scars | off']], 'Resting | Pick one | Slow']);
+  });
+
   // Purpose: several optional rules under one core rule, or in a second-level group, are a fold with its own count; one alone is a row.
   it('folds several rules under one heading', () => {
     expect(chapter(chapters(), 'Fights')).toEqual([

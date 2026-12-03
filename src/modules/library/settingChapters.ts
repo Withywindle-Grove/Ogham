@@ -1,8 +1,8 @@
 // A setting's rules in the book's chapters (docs/specs/setting-switches.md, C1, ticket #377; mockup december/57, approved
 // 2026-11-30, for the words; lb-2, lb-11 to lb-16, lb-25). Pure: the one tree the Rules tab and set-up step 3 both draw,
 // read from the pack's parts, groups and options and the campaign's choices. The order in a chapter (C-2 A): its parts in
-// the `parts` order, each core rule followed by its pick-ones, then its optional rules, then the second-level groups that
-// name it; last, what names no core rule. Two optional rules or more under one core rule are a fold.
+// the `parts` order, each core rule followed by the choices that change it, then the second-level groups that name it;
+// last, what names no core rule. Two optional rules or more under one core rule are a fold.
 //   A core rule is a `rules` part; an option changes the core rule its `part` names; a chapter is a top group. A follow-up
 // is an option whose `requires` names an option of its chapter: hidden while it isn't offered, its stored choice never
 // touched. `choiceCounts` is the one counting rule: every head, chapter and fold line here is made from it.
@@ -199,10 +199,11 @@ function chapterRows(reader: SettingReader, here: readonly SupplementPart[], nod
   const rows = here.flatMap((part): SettingRow[] => {
     if (part.kind === 'toolkit') return [toolkitRow(part)];
     const changing = direct.filter((r) => coreOf(r) === part);
+    const switches = changing.filter(isSwitch);
     return [
       ...(setUp ? [] : [coreRow(part)]),
-      ...choices.shown(changing.filter((r) => !isSwitch(r))),
-      ...choices.folded(part.id, part.name, changing.filter(isSwitch), part),
+      // In the pack's order, the optional rules together where the first of them stands.
+      ...changing.flatMap((r) => (!isSwitch(r) ? choices.shown([r]) : r === switches[0] ? choices.folded(part.id, part.name, switches, part) : [])),
       ...setsUnder(part),
     ];
   });
