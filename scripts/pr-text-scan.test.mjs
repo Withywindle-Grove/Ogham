@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { findLocalPaths, scanText } from './pr-text-scan.mjs';
+import { findLocalPaths, findPaperworkErrors, scanText } from './pr-text-scan.mjs';
 
 const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), 'pr-text-scan.mjs');
 
@@ -26,6 +26,55 @@ describe('the pull request text scan', () => {
       { line: 2, kind: 'private name' },
       { line: 3, kind: 'local path' },
     ]);
+  });
+
+  // A text that says a piece has no picture fails, so the builder takes the picture or asks (retro of loop 7, specs
+  // B and C: #393's Update toast had none); a quoted ticket line, "no pictures to set" and "no picture limit" pass.
+  it('finds a line that says a piece has no picture, outside a quoted line', () => {
+    const text = [
+      'No picture of the built toast was taken.',
+      '- 56-7: nothing new here; no picture of its own.',
+      '> The ticket: no picture of the old frame.',
+      '- No screen change, so there are no pictures to set beside a mockup.',
+      'The database has no picture limit yet.',
+      'Picture: no picture.',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([
+      { line: 1, kind: 'no picture' },
+      { line: 2, kind: 'no picture' },
+      { line: 6, kind: 'no picture' },
+    ]);
+  });
+
+  // The CI reads one announcing line, so a second one fails the scan (retro of loop 7, specs B and C: #393 and #400
+  // each had two from a fix worker, two red runs).
+  it('finds a second "Gallery pictures expected to change:" line, in any case', () => {
+    const text = ['Gallery pictures expected to change: none', 'x', 'gallery pictures expected to change: a.png'].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 3, kind: 'second gallery line' }]);
+  });
+
+  // A clean status text, with one announcing line and pictures named in ordinary words, has no paperwork error.
+  it('passes a clean text', () => {
+    const text = ['## 6. Manual checks', '1. Open the Update preview; the picture is in layout-screens/.', '', 'Gallery pictures expected to change: phone-light-atoms.png'].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([]);
+    expect(scanText(text, [])).toEqual([]);
+  });
+
+  // The command line prints the advice after the line number, and exits 1.
+  it('prints the advice for a paperwork error and exits 1', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prscan-paper-'));
+    try {
+      const file = join(dir, 'text.md');
+      writeFileSync(file, 'ok\nNo picture of the toast.\n');
+      const result = spawnSync(process.execPath, [SCRIPT, file], {
+        env: withoutGitVariables(process.env, { GRIMOIRE_NAMES: 'Gloomwater Codex', CLAUDE_CODE_REMOTE: '' }),
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(':2: no picture: take the picture into layout-screens/ or ask the driver');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('exits 1 on a dirty file without printing the name, and 0 on a clean one', () => {

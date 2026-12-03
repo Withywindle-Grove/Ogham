@@ -25,6 +25,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/11-modelling-gaps.md` | rules and data shapes the app or the pack format cannot yet express |
 | `docs/12-coding-standards.md` | the judgement rules a reviewer checks code against; the automated checks |
 | `docs/testing.md` ▲ | testing rules, how to run the checks, hooks, CI, the manual checklist per milestone |
+| `docs/pack-checker.md` | the pack checker's checks, one line each |
 | `docs/design/r1/` | the R1 design of record (see its `README.md`); where it and the written docs differ, the docs win |
 | `docs/design/rulings/` | one file per sitting of rulings; `process-loop-2026-11-27.md` is the build loop |
 | `docs/design/mockups/` | approved mockups (`index.md`) |
