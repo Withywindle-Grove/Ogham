@@ -90,7 +90,7 @@ describe('a rule row run by hand (ex-7)', () => {
     expect(rules.getByText(/Against the wind, a boat goes half as far/)).toBeTruthy();
     await user.click(rules.getByRole('button', { name: /Close/ }));
 
-    await user.click(screen.getByRole('button', { name: 'On' }));
+    await user.click(screen.getByRole('switch', { checked: false }));
     expect(onChoose).toHaveBeenCalledWith('on');
 
     rerender(<RuleRow name="Lantern oil" source="Fen Rules" choices={OIL.choices} current="on" defaultChoice="on" onChoose={onChoose} />);
@@ -114,7 +114,7 @@ describe('campaign set-up (ex-7)', () => {
     const winds = within(screen.getByRole('group', { name: 'Reed winds' }));
     expect(winds.getByRole('button', { name: MANUAL_LINK })).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Lantern oil' })).queryByRole('button', { name: MANUAL_LINK })).toBeNull();
-    await user.click(winds.getByRole('button', { name: 'On' }));
+    await user.click(winds.getByRole('switch', { checked: false }));
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toMatchObject({ 'reed-winds': 'on' }));
@@ -140,7 +140,7 @@ describe('Rules for this campaign (ex-7)', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Reed winds' })).getByText(WINDS.notes)).toBeTruthy();
     await user.click(within(screen.getByRole('dialog', { name: 'Reed winds' })).getByRole('button', { name: /Close/ }));
 
-    await user.click(within(rules.getByRole('group', { name: 'Reed winds' })).getByRole('button', { name: 'On' }));
+    await user.click(within(rules.getByRole('group', { name: 'Reed winds' })).getByRole('switch', { checked: false }));
     await waitFor(() => expect(world.tables.campaign_packs.find((l) => l.id === 'link-fen')?.option_choices).toEqual({ 'reed-winds': 'on' }));
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(1);
   });

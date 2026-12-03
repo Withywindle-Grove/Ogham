@@ -5,6 +5,7 @@
 //   countNotes        (F9, G-233, dg-5)     an item whose `charges` names no `unit`: the app says "charges"
 //   sourceCodeNotes   (F13, G-212)          a source written "<code> p. 8" whose code `meta.sourceTitles` doesn't name:
 //                                            the app prints the code as written
+//   sourceListNotes   (A-F6, #374)          a `source` list of pages holding something that isn't words
 // F10 (an ability's `roll` in a form the reader doesn't take) is an error already, pack-ability-rolls.mjs (ticket #251).
 // Each reads as the app reads (optionGate.ts, chargeUnit.ts, sourceTitles.ts). Notes, never errors: the exit code stays.
 // Used by scripts/check-pack.mjs; tested in scripts/pack-built-shapes.test.mjs (invented packs).
@@ -46,6 +47,10 @@ function sourcesOf(value, at, out = [], depth = 0) {
         out.push({ at, source: inner });
       } else if (key === 'source' && isObject(inner)) {
         for (const s of Object.values(inner)) if (typeof s === 'string') out.push({ at, source: s });
+      } else if (key === 'source' && Array.isArray(inner)) {
+        // A list of pages (07 §12, A-F6): each page is a source; what isn't words is sourceListNotes' to say.
+        for (const s of inner) if (typeof s === 'string') out.push({ at, source: s });
+        if (inner.some((s) => typeof s !== 'string' || !s.trim())) out.push({ at, source: inner, list: true });
       } else if (typeof inner === 'object' && inner !== null) {
         sourcesOf(inner, depth === 0 ? key : at, out, depth + 1);
       }
@@ -64,7 +69,7 @@ export function sourceCodeNotes(file) {
   // A key whose title isn't words is pack-additions.mjs's note already; it isn't said twice.
   const keys = new Set(isObject(file.meta) && isObject(file.meta.sourceTitles) ? Object.keys(file.meta.sourceTitles).map((k) => k.trim()) : []);
   const byCode = new Map();
-  for (const { at, source } of sourcesOf(file, '')) {
+  for (const { at, source } of sourcesOf(file, '').filter((s) => !s.list)) {
     for (const part of source.split(/;\s*/)) {
       const code = CODE_AND_PAGE.exec(part.trim())?.[1];
       if (!code || keys.has(code) || /^pp?\.?$/i.test(code) || titledSource(part, titles) !== part) continue;
@@ -76,4 +81,18 @@ export function sourceCodeNotes(file) {
     ([code, { count, first }]) =>
       `meta.sourceTitles doesn't name the source code "${code}" (${count === 1 ? '1 source' : `${count} sources`}, the first ${first}), so the app prints it as written; add "${code}": "<the book's own title>" (07, meta.sourceTitles).`,
   );
+}
+
+/**
+ * A `source` written as a list of pages (07 §12, A-F6; #374) that holds something other than words: the app shows the
+ * words alone (sourceWords), so a number or a blank in the list is passed over. One note per list.
+ */
+export function sourceListNotes(file) {
+  if (!isObject(file)) return [];
+  return sourcesOf(file, '')
+    .filter((s) => s.list)
+    .map(({ at, source }) => {
+      const odd = source.filter((page) => !isText(page));
+      return `${at.trim() || 'source'}: source lists ${odd.map((page) => JSON.stringify(page)).join(', ')}, which ${odd.length === 1 ? "isn't" : "aren't"} words; write each page like "p. 12".`;
+    });
 }

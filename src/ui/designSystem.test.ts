@@ -41,6 +41,9 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
           if (contrast(c[fg]!, c[bg]!) < 4.5) short.push(`${fg} on ${bg}: ${contrast(c[fg]!, c[bg]!).toFixed(2)}`);
         for (const edge of ['control', 'outline']) if (contrast(c[edge]!, c[bg]!) < 3) short.push(`${edge} on ${bg}: ${contrast(c[edge]!, c[bg]!).toFixed(2)}`);
       }
+      // A control's edge also sits on a pop-up and on the Selected wash (sp-22, 2026-11-30): a secondary button in a
+      // pop-up's foot, and "Back to the party" on the reading-ahead line.
+      for (const bg of ['popup', 'selected']) if (contrast(c.control!, c[bg]!) < 3) short.push(`control on ${bg}: ${contrast(c.control!, c[bg]!).toFixed(2)}`);
       if (contrast(c['on-accent']!, c.accent!) < 4.5) short.push('on-accent on accent');
       // A stat block's labels (December 5c, cr-c2) are text in the pop-up too.
       if (contrast(c['book-label']!, c.popup!) < 4.5) short.push(`book-label on popup: ${contrast(c['book-label']!, c.popup!).toFixed(2)}`);

@@ -138,3 +138,21 @@ describe("a rumour's truth never reaches a player (hard rule 5), at the import",
     );
   });
 });
+
+describe('where a rumour is heard (givenAt; spec adventure-format, B2, #373)', () => {
+  // Purpose: a rumour row's `givenAt` is read, trimmed, as the one place it is heard at; a row without one, or with one
+  // that isn't words, reads as before (heard anywhere), with no `givenAt` key.
+  it('reads a row’s givenAt, and leaves it out when the row names no place', () => {
+    const table = readRumourTable('weirs', 'ew-quay', 'Quay rumours', {
+      uses: ['world.rumours'],
+      rows: [
+        { min: 1, max: 1, result: 'The mill wheel turns by itself at night.', givenAt: ' sm-wheel ' },
+        { min: 2, max: 2, result: 'The sluice keeper drinks.' },
+        { min: 3, max: 3, result: 'Eels in the well.', givenAt: 7 },
+      ],
+    })!;
+    expect(table.rows[0]?.givenAt).toBe('sm-wheel');
+    expect(table.rows[1]).not.toHaveProperty('givenAt');
+    expect(table.rows[2]).not.toHaveProperty('givenAt');
+  });
+});

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
 import { PACK_PARTS, PLAYER_FACING, playerFacingEntry, readPackJson } from './packFile.ts';
+import { canJoinOf, JOIN_AS } from './packPeople.ts';
 
 const WARDEN = {
   id: 'bh-npc-lantern-warden',
@@ -106,5 +107,27 @@ describe('importing a pack’s people', () => {
     if (!read.ok) throw new Error(read.message);
     const { file } = packFile({ name: 'Brackwater people', version: '0.1', kind: 'adventure' }, [...read.pack.entries].reverse());
     expect(file.npcs).toEqual(three);
+  });
+});
+
+describe('a person who can join the party (canJoin; spec adventure-format, B2, #373)', () => {
+  // Purpose: the person reader reads `canJoin` as one of hireling, retainer or pet, and any other word, or none, as no
+  // way to join.
+  it('reads canJoin as one of three words', () => {
+    for (const word of JOIN_AS) expect(canJoinOf({ ...WARDEN, canJoin: word })).toBe(word);
+    for (const odd of ['squire', 'Pet', true, 3]) expect(canJoinOf({ ...WARDEN, canJoin: odd })).toBeNull();
+    expect(canJoinOf(WARDEN)).toBeNull();
+    expect(canJoinOf(null)).toBeNull();
+  });
+
+  // Purpose: the importer keeps `canJoin` on the person's GM-only entry, as written, and an export writes it back.
+  it('is kept on the person’s entry, and written back on export', () => {
+    const read = readPackJson(JSON.stringify(pack([{ ...WARDEN, canJoin: 'retainer' }])));
+    if (!read.ok) throw new Error(read.message);
+    const person = read.pack.entries.find((e) => e.kind === 'npc')!;
+    expect(person.data).toMatchObject({ canJoin: 'retainer' });
+    expect(PLAYER_FACING).not.toContain('npc');
+    const { file } = packFile({ name: 'Brackwater people', version: '0.1', kind: 'adventure' }, read.pack.entries);
+    expect((file.npcs as Record<string, unknown>[])[0]).toMatchObject({ canJoin: 'retainer' });
   });
 });

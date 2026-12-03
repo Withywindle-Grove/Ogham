@@ -21,6 +21,11 @@ export interface AdventureHook {
   pays: string;
   /** The npc who gives it, in this pack; null when it is posted at a place rather than given by a person (pf-7a). */
   giverNpcId: string | null;
+  /**
+   * The id of the one place the hook is given at (`givenAt`; spec adventure-format, B2, #373), trimmed; absent when the
+   * pack names none (given anywhere). The GM's alone: a send carries the GM's words only. Nothing reads it yet.
+   */
+  givenAt?: string;
 }
 
 export interface AdventureHooksRead {
@@ -62,7 +67,12 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
       giverNpcId = words(raw.giverNpcId) || null;
       if (!giverNpcId) notes.push(`${where}: giverNpcId should be an npc's id; it reads as no giver.`);
     }
-    hooks.push({ id, name: name || id, text, pays, giverNpcId });
+    let givenAt = '';
+    if (raw.givenAt !== undefined && raw.givenAt !== null) {
+      givenAt = words(raw.givenAt);
+      if (!givenAt) notes.push(`${where}: givenAt should be a place's id; it reads as given anywhere.`);
+    }
+    hooks.push({ id, name: name || id, text, pays, giverNpcId, ...(givenAt ? { givenAt } : {}) });
   });
   return { hooks, notes };
 }
@@ -111,7 +121,7 @@ export function hookEntries(file: unknown): { entries: PackEntry[]; notes: strin
     kind: 'adventureHook',
     packEntryId: hook.id,
     name: hook.name,
-    data: { text: hook.text, pays: hook.pays, ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}), giver: giverOf(record, hook.giverNpcId), order },
+    data: { text: hook.text, pays: hook.pays, ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}), ...(hook.givenAt ? { givenAt: hook.givenAt } : {}), giver: giverOf(record, hook.giverNpcId), order },
   }));
   return { entries, notes };
 }
