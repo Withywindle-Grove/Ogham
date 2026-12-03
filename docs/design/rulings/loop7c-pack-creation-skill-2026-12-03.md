@@ -106,3 +106,14 @@ One at a time. Each has the designer's lean (★) and one line why. Ruled above.
 - Whether a rebuilt pack under a new id beside the old one (7c-7 B) reads clearly in the library when both carry the same name. The old ones' names stay untouched by ruling; the version and date tell them apart.
 
 Docs to update: done in this commit: this file; `docs/09-new/design-7c-sitting-a.md` (one line per ruling); the intent's status and Links; 10's stale line on rewording the private test pack's notes (moot under the 3 Nov ruling and 7c-8 C); sp-20 and lb-7 noted in their files. 09's Standing ruling on pack notes is corrected with the spec's commit. The rest (07, 11, `.claude/README.md`, the skill, the scripts) is the spec's: `docs/specs/pack-creation-skill.md`.
+
+## Sitting B (Francis, 3 Dec 2026, through the driver)
+
+Added after sitting A; nothing above is changed. His words are exact.
+
+| What | Ruled | His words | What holds |
+|---|---|---|---|
+| ⚑ The test seam (A = the existing checks only, no new seam, the designer's lean; B = a new skill-folder check) | A | Francis, 3 Dec 16:44 UTC: "a" | The spec's tests use `npm run check` and `npm run docs:check`; no new seam is built |
+| The ticket breakdown | approved | Francis, 3 Dec 16:40 UTC: "1. yes 2. yes 3. no" | Parent #487; tickets #488 (the Pack Creator's private step; blocks #491), #489, #490, #179, then #491 → #492 → #493 → #494 → #495 (#495 also after #489) |
+
+Docs to update: done in this commit: this file; `docs/specs/pack-creation-skill.md` (status, the seam, the filed tickets, "Ruled at sitting B"); `docs/09-new/design-7c-sitting-a.md` (one line).

@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B. Written by the designer from the rulings of sitting A (2026-12-03), started from the driver's brief. The test seam is the designer's proposal (Testing Decisions), not yet seen by Francis
+status: sitting B done 2026-12-03 (test seam A); tickets #487 (#488 to #495, #179)
 loop: 7c, one spec
 rulings: docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md (7c-1 to 7c-12, 7c-1b)
 intents: docs/intents/2026-12-01-pack-creation-skill.md (accepted, ruled 2026-12-03)
@@ -171,14 +171,25 @@ A rule the checker enforces is named in the skill by a link to `docs/testing.md`
 
 **Proof** (7c-2 A, 7c-12 b): loop 8 rebuilds the setting from this skill alone, under new pack ids (7c-7). Its hand-over gives the three counts (7c-12 h). What the skill lacked is a retro fix in loop 8's retro, written into the skill's one home.
 
-**Tickets (a guess, 6, for `/to-tickets`):** T1 07's consolidation (docs); T2 the skill folder, the audit and answers templates (docs); T3 the deletions and every pointer (docs, after T1 and T2); T4 the Python tools moved, the schema retired, their tests in the check (scripts); T5 one folder for the tests (test code); T6 #179 (the checker). T1 to T3 touch `docs/` and `.claude/` only and can share one worker each; T4 to T6 share no file with them.
+**Tickets (filed 2026-12-03, approved by Francis at sitting B; parent #487):**
+- #488 the private runbook and the Pack Creator's notes inventoried (the private step; blocks #491).
+- #489 the Python tools move into the skill and run in the check (scripts).
+- #490 tests that read real packs read one folder (test code).
+- #179 the checker against 07 on a hidden single field.
+- #491 07's table of whose words each field holds (docs; after #488).
+- #492 07 takes the playbook's and the method's field rules; 11's gap-row rule (docs; after #491).
+- #493 the skill's procedure, audit template and answers template (docs; after #492).
+- #494 the skill's five role files and the one reviewer (docs; after #493).
+- #495 the old pack files go, every pointer moves to the skill (docs; after #494 and #489).
+
+#488, #489, #490 and #179 share no file and can run side by side; #491 to #495 run in that order.
 
 ## Testing Decisions
 
 A good test here checks what a Pack Creator or a check run would see: a command's result, a link that resolves, a test file that runs. Each test's purpose is written first as a plain sentence. Every example is invented.
 
-**The proposed seam: the existing checks** (`npm run check` and `npm run docs:check`); no new seam.
-- `npm run docs:check` passes after every docs ticket: every link into the skill folder resolves, no ruling header breaks. If it does not yet read links under `.claude/skills/`, T2 extends it to (technical).
+**The seam: the existing checks** (`npm run check` and `npm run docs:check`); no new seam (ruled at sitting B, A).
+- `npm run docs:check` passes after every docs ticket: every link into the skill folder resolves, no ruling header breaks. If it does not yet read links under `.claude/skills/`, #493 extends it to (technical).
 - The Python tools' 104 tests run in `npm run check` and in CI's check job, with the standard library only (they pass so on 3 Dec); a test that needs a package is a new dependency and stops for Francis (hard rule 9).
 - `scripts/docs-only.test.mjs` keeps its cases with the new paths: a `.md` in the skill folder is docs-only, a `.py` is code.
 - #179: a pack test with an invented item whose `gmOnly` names one field (prior art: the `scripts/pack-*.test.mjs` files).
@@ -200,7 +211,7 @@ A good test here checks what a Pack Creator or a check run would see: a command'
 
 ## Further Notes
 
-**⚑ for sitting B:** the test seam above (the existing checks, no new seam) is the designer's proposal; Francis has not seen it.
+**Ruled at sitting B:** the test seam is A, the existing checks only, no new seam (B was a new skill-folder check). Francis, 3 Dec 2026, 16:44 UTC: "a". The ticket breakdown was approved at 16:40 UTC (`docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md`, Sitting B).
 
 **Caveats:**
 - The Pack Creator's PC notes and the private notes were not read; their inventory may add rules to the homes above (the private step).
