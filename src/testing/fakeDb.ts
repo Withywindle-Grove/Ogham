@@ -15,6 +15,9 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 
 type Row = Record<string, unknown>;
 
+/** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
+const MAX_ROWS = 1000;
+
 // What the travel migration (…_m5b_1_travel.sql) adds to public.undoable_makings. The app's own list (core/undo.ts)
 // should hold them too; until it does, the stand-in follows the database.
 const TRAVEL_MAKINGS = ['travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set'];
@@ -6290,7 +6293,8 @@ class Query implements PromiseLike<Result> {
       return shaped.length === 1 ? { data: shaped[0], error: null } : { data: null, error: { message: 'Expected one row' } };
     }
     if (this.mode === 'maybe') return { data: shaped[0] ?? null, error: null };
-    return { data: this.limitTo === null ? shaped.slice(this.offset) : shaped.slice(this.offset, this.offset + this.limitTo), error: null };
+    // Like the database (supabase/config.toml, max_rows): one read sends at most 1,000 rows, so a long read is paged.
+    return { data: shaped.slice(this.offset, this.offset + Math.min(this.limitTo ?? MAX_ROWS, MAX_ROWS)), error: null };
   }
 }
 
