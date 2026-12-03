@@ -7,9 +7,12 @@
 //   1. Mud step, which Pell uses, stays readable by name, marked removed; Bog hum, which no one uses, is gone.
 //   2. Mud step is offered nowhere: it is out of the campaign's entries in play and out of the library's own list and
 //      counts; Pell's sheet reads it by name, marked Off, on his player's device; his lantern's row says "Off".
-//   3. As a player, the kept patron's hidden fields stay hidden; the GM still reads them from the hidden part.
-//   4. A failed Update saves nothing: every entry is there, none marked removed.
-//   5. A later file that brings Mud step back makes it an entry like any other, no longer marked.
+//   3. As a player, the kept patron's and the kept lantern's hidden fields stay hidden; the GM still reads them from
+//      the hidden part.
+//   4. The option Fen damage, which the campaign chose, is kept too; a campaign attaching the pack afterwards gets no
+//      choice for it.
+//   5. A failed Update saves nothing: every entry is there, none marked removed.
+//   6. A later file that brings Mud step back makes it an entry like any other, no longer marked.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { lineInPlay, settingFrom } from '../../src/app/campaignSetting.ts';
@@ -32,6 +35,7 @@ async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand
 
 const NAME = 'The Reed Zine';
 const CULT = 'The Order of the Shuttered Lamp';
+const LANTERN_SECRET = 'Its flame shows the drowned.';
 
 function zine(version: '1' | '2' | '3'): ReadPack {
   const read = readPackJson(
@@ -39,13 +43,14 @@ function zine(version: '1' | '2' | '3'): ReadPack {
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { name: NAME, version, kind: 'setting' },
+      options: version === '1' ? [{ id: 'fen-damage', name: 'Fen damage', default: 'bronze', choices: [{ id: 'bronze', name: 'Bronze' }, { id: 'iron', name: 'Iron' }] }] : [],
       spells: [
         ...(version === '2' ? [] : [{ id: 'mud-step', name: 'Mud step', lists: { 'reed-list': 1 } }]),
         { id: 'reed-call', name: 'Reed call', lists: { 'reed-list': 1 } },
         ...(version === '1' ? [{ id: 'bog-hum', name: 'Bog hum', lists: { 'reed-list': 1 } }] : []),
       ],
       patrons: version === '2' ? [] : [{ id: 'lantern-warden', name: 'The Lantern Warden', followers: { classes: ['reed-warden'] }, cult: CULT }],
-      items: version === '2' ? [{ id: 'eel-trap', name: 'Eel trap', category: 'gear' }] : [{ id: 'reed-lantern', name: 'Reed lantern', category: 'gear' }],
+      items: version === '2' ? [{ id: 'eel-trap', name: 'Eel trap', category: 'gear' }] : [{ id: 'reed-lantern', name: 'Reed lantern', category: 'gear', notes: LANTERN_SECRET, gmOnly: ['notes'] }],
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -114,6 +119,7 @@ describe('a removed entry still in use (#316)', () => {
     const now = await rows();
     expect(now.map((r) => [r.pack_entry_id, r.name, r.removed])).toEqual([
       ['eel-trap', 'Eel trap', false],
+      ['fen-damage', 'Fen damage', true],
       ['lantern-warden', 'The Lantern Warden', true],
       ['mud-step', 'Mud step', true],
       ['reed-call', 'Reed call', false],
@@ -151,11 +157,29 @@ describe('a removed entry still in use (#316)', () => {
     expect(secrets[0]?.data).toMatchObject({ cult: CULT });
   });
 
+  it("keeps the kept lantern's gmOnly field from the player; the GM still reads it", async () => {
+    const player = must(await world.playerA.db.from('library_entries').select('id, data').eq('pack_id', packId).eq('pack_entry_id', 'reed-lantern'));
+    expect(player).toHaveLength(1);
+    expect(JSON.stringify(player)).not.toContain(LANTERN_SECRET);
+    const secrets = must(await world.gm.db.from('library_entry_secrets').select('data').eq('id', player[0]!.id as string));
+    expect(secrets[0]?.data).toMatchObject({ notes: LANTERN_SECRET, gmOnly: ['notes'] });
+  });
+
+  it("keeps the option the campaign chose, and a campaign attaching the pack now gets no choice for it", async () => {
+    const attached = await as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId });
+    expect(attached.ok).toBe(true);
+    const links = must(await world.admin.from('campaign_packs').select('campaign_id, option_choices').eq('pack_id', packId));
+    expect(links.find((l) => l.campaign_id === world.campaignId)?.option_choices).toEqual({ 'fen-damage': 'bronze' });
+    expect(links.find((l) => l.campaign_id === world.otherCampaignId)?.option_choices).toEqual({});
+    must(await world.admin.from('campaign_packs').delete().eq('pack_id', packId).eq('campaign_id', world.otherCampaignId).select('id'));
+  });
+
   it('saved nothing from the failed Update', () => {
     // The entries' kind check (23514), met after the removals were written: so those were undone with it.
     expect((failedError as { code?: string } | null)?.code).toBe('23514');
     expect(afterFailed.map((r) => [r.pack_entry_id, r.removed])).toEqual([
       ['bog-hum', false],
+      ['fen-damage', false],
       ['lantern-warden', false],
       ['mud-step', false],
       ['reed-call', false],
@@ -168,6 +192,7 @@ describe('a removed entry still in use (#316)', () => {
     expect(updated.ok).toBe(true);
     const now = await rows();
     expect(now.map((r) => [r.pack_entry_id, r.removed])).toEqual([
+      ['fen-damage', true],
       ['lantern-warden', false],
       ['mud-step', false],
       ['reed-call', false],

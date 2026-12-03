@@ -343,10 +343,11 @@ export const attachPack = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<{ id: string; newChoices: NewChoice[] }>> => {
     let choices = input.optionChoices;
     if (!choices) {
-      const options = await db.from('library_entries').select('kind, pack_entry_id, name, data').eq('pack_id', input.packId).eq('kind', 'option');
+      const options = await db.from('library_entries').select('kind, pack_entry_id, name, data, removed').eq('pack_id', input.packId).eq('kind', 'option');
       if (options.error) return failed("Couldn't read the optional rules. Try again.");
+      // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
       choices = defaultChoices(
-        readOptions(options.data.map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> }))),
+        readOptions(options.data.filter((o) => o.removed !== true).map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> }))),
       );
     }
     const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('kind').eq('id', input.packId).maybeSingle()]);
