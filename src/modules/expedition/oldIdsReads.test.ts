@@ -1,11 +1,12 @@
-// A pack's old ids are read once per load, however many far places the load reads (ticket #496): Move on and the
-// dungeon's way out, through the stand-in database. Invented places only.
+// A pack's old ids are read once per load, however many far places the load reads (ticket #496) and however many renamed
+// places it meets (#513): Move on and the dungeon's way out, through the stand-in database. Invented places only.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { loadWayOut } from './dungeonWayOut.ts';
 import { loadMoveOn } from './moveOnWays.ts';
-import { loadPlaceChain, type OldIdsReads } from './placeRules.ts';
+import { loadPlaceChain } from './placeRules.ts';
+import type { PackLocationReads } from './renamedPlaces.ts';
 
 const OLD_IDS = 'pack_entry_id, replaces:data->replaces';
 
@@ -52,7 +53,7 @@ async function landing(renamed = false) {
   return { world, db, campaign, expedition, reads };
 }
 
-describe('a pack’s old ids, read once per load (#496)', () => {
+describe('a pack’s old ids, read once per load, for far and renamed places (#496, #513)', () => {
   // Purpose: Move on with three far places in one pack reads that pack's old ids once, and each far place still gets its
   // own; opened again, it reads them afresh, so an Update made since counts.
   it('reads them once for Move on’s three far places, and afresh the next time', async () => {
@@ -91,7 +92,7 @@ describe('a pack’s old ids, read once per load (#496)', () => {
     const t = await landing();
     t.world.tables.packs.push({ ...t.world.tables.packs.find((p) => p.id === 'pack-reed')!, id: 'pack-fen', name: 'Sedge Fen' });
     t.world.tables.library_entries.push({ id: 'entry-fen-landing', pack_id: 'pack-fen', kind: 'location', pack_entry_id: 'landing', name: 'landing', data: { id: 'landing', name: 'landing', type: 'location', replaces: ['fen-steps'] } });
-    const oldIdsReads: OldIdsReads = new Map();
+    const oldIdsReads: PackLocationReads = new Map();
     const chains = await Promise.all(['pack-reed', 'pack-fen'].map((pack) => loadPlaceChain(t.db, pack, 'landing', oldIdsReads)));
     expect(chains.map((c) => c?.[0]?.oldIds)).toEqual([['old-landing'], ['fen-steps']]);
   });
@@ -149,7 +150,7 @@ describe('a pack’s old ids, read once per load (#496)', () => {
     const t = await landing(true);
     t.world.tables.packs.push({ ...t.world.tables.packs.find((p) => p.id === 'pack-reed')!, id: 'pack-fen', name: 'Sedge Fen' });
     t.world.tables.library_entries.push({ id: 'entry-fen-steps', pack_id: 'pack-fen', kind: 'location', pack_entry_id: 'fen-steps', name: 'fen-steps', data: { id: 'fen-steps', name: 'fen-steps', type: 'location', replaces: ['old-boathouse'] } });
-    const oldIdsReads: OldIdsReads = new Map();
+    const oldIdsReads: PackLocationReads = new Map();
     const chains = await Promise.all(['pack-reed', 'pack-fen'].map((pack) => loadPlaceChain(t.db, pack, 'old-boathouse', oldIdsReads)));
     expect(chains.map((c) => c?.[0]?.entryId)).toEqual(['boathouse', 'fen-steps']);
     expect(t.reads.count).toBe(2);
