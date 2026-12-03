@@ -22,17 +22,15 @@ const packOf = (file) => ({
 const setting = () => packOf(read('1-fen-setting.pack.json'));
 const zine = () => packOf(read('2-mire-zine.pack.json'));
 const overlay = () => packOf(read('3-bog-overlay.pack.json'));
+const NOT_GATED =
+  'Invented bog overlay (#306), classes: "peat-cutter": group: names "kin-classes", a pick many of classes in Invented mire zine (#306): a campaign gates a group\'s members in its own pack only, so this class is not gated and stays offered whatever is picked there.';
 
 describe('references across a stack (T5)', () => {
-  // Purpose: a kit line, a kindred's starting items and a pick-many member that resolve only in another pack of the stack
-  // pass (counted, not named), and a reference found in no pack of the stack is named with where it sits.
+  // Purpose: a kit line and a kindred's starting items that resolve only in another pack of the stack pass (counted, not
+  // named), and a reference found in no pack of the stack is named with where it sits.
   it('passes what resolves only across the stack and names what resolves nowhere', () => {
     const { across, missing } = stackReferences([setting(), zine(), overlay()]);
-    expect(across).toEqual([
-      'Invented mire zine (#306) → Invented fen setting (#306): 1',
-      'Invented bog overlay (#306) → Invented fen setting (#306): 1',
-      'Invented bog overlay (#306) → Invented mire zine (#306): 1',
-    ]);
+    expect(across).toEqual(['Invented mire zine (#306) → Invented fen setting (#306): 1', 'Invented bog overlay (#306) → Invented fen setting (#306): 1']);
     expect(missing).toEqual([
       'Invented mire zine (#306), startingKits: "stalker-kit", line 3: names "lost-lantern", which is an item in no pack of this stack.',
       'Invented bog overlay (#306), races: "mire-kin": startingItems: names "lost-lantern", which is an item in no pack of this stack.',
@@ -49,6 +47,32 @@ describe('references across a stack (T5)', () => {
     const races = zine();
     races.file = { ...races.file, groups: [{ id: 'kin-classes', name: 'New kin-classes', mode: 'pickMany', of: 'races' }] };
     expect(stackReferences([races, overlay()]).missing.some((n) => n.includes('"kin-classes"'))).toBe(true);
+  });
+
+  // Purpose: a class naming another pack's pick-many group is not gated by it (#451, sitting C of supplement-switches,
+  // item 20): the checker warns so, naming the class, the group and the pack that has it, instead of counting it as
+  // resolved; a class naming its own pack's group, or a group found nowhere, gets no such warning.
+  it("warns that a class naming another pack's pick-many group is not gated", () => {
+    const { across, notGated } = stackReferences([zine(), overlay()]);
+    expect(notGated).toEqual([NOT_GATED]);
+    expect(across.some((n) => n.startsWith('Invented bog overlay (#306) → Invented mire zine (#306)'))).toBe(false);
+    const own = overlay();
+    own.file = { ...own.file, groups: [{ id: 'kin-classes', name: 'Bog kin-classes', mode: 'pickMany', of: 'classes' }] };
+    expect(stackReferences([zine(), own]).notGated).toEqual([]);
+    expect(stackReferences([setting(), overlay()]).notGated).toEqual([]);
+    const kin = { name: 'Invented reed kin', file: { races: [{ id: 'reed-kin', name: 'Reed kin', group: 'boons' }] } };
+    expect(stackReferences([packOf(read('5-salt-parts.pack.json')), kin]).notGated).toEqual([
+      'Invented reed kin, races: "reed-kin": group: names "boons", a pick many of races in Invented salt supplement (#340): a campaign gates a group\'s members in its own pack only, so this kindred is not gated and stays offered whatever is picked there.',
+    ]);
+  });
+
+  // Purpose: the command prints the not-gated warning under its own heading, as a warning, and no longer lists the class
+  // among the references resolved in another pack.
+  it('prints the not-gated warning from pack:check --stack', () => {
+    const files = ['stack-2-mire-zine', 'stack-3-bog-overlay'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    expect(out.stdout).toContain(`Pick-many members another pack's group doesn't gate (1):\n  - Warning: ${NOT_GATED}`);
+    expect(out.stdout).not.toContain('Invented bog overlay (#306) → Invented mire zine (#306)');
   });
 });
 

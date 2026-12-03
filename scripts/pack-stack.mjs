@@ -6,7 +6,8 @@
 //   stackReferences      (T5)  every reference the one walk finds (packReferences, A-D10, #363: kit lines, trait lists,
 //                              startingItems, pick-many groups, patches' match.ids, holds lines, spell lists), each
 //                              resolved in its own pack, then across the stack (an old id another pack replaces counts
-//                              there); the ones found only across are counted, the ones found nowhere named. (Uncommon
+//                              there); the ones found only across are counted, the ones found nowhere named, and a
+//                              pick-many member whose group is another pack's is a not-gated warning (#451). (Uncommon
 //                              spells' lists and option gates across packs are the together checks' own.)
 //   oldIdUses       (A-D11)   each other pack's use of an id an entry `replaces`: a reference (a warning) or words (a note)
 //   pinnedCopyNotes      (T7)  an entry `pinnedFrom` a pack in the stack, compared field by field with its source there
@@ -80,13 +81,16 @@ const renamesOf = (packs) => packs.map((p) => replacedBy(p.entries ?? []));
  * T5: each pack's references (the one walk, packReferences: A-D10), own pack first, then the rest of the stack. `across`:
  * per pair, how many resolved only in another pack ("Mire zine → Fen setting: 2"), an old id another pack's entry
  * `replaces` counted there (the app resolves it, A-D12; oldIdUses names it); `missing`: each found in no pack of the
- * stack, named. A class or kindred naming a group its own pack has (of any mode) is its own pack's business.
+ * stack, named. A class or kindred naming a group its own pack has (of any mode) is its own pack's business. `notGated`
+ * (#451, sitting C of supplement-switches, item 20): a class or kindred naming another pack's pick-many group, a warning
+ * in place of the count; it stays ungated, since a campaign gates a group's members in its own pack only (gateOf).
  */
 export function stackReferences(packs) {
   const offers = packs.map((p) => offeredBy(p.file));
   const renames = renamesOf(packs);
   const across = new Map();
   const missing = [];
+  const notGated = [];
   packs.forEach((pack, i) => {
     for (const ref of packReferences(pack.file)) {
       const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
@@ -97,11 +101,17 @@ export function stackReferences(packs) {
         missing.push(`${pack.name}, ${ref.at}: names "${ref.id}", which is ${kindWords(ref)} in no pack of this stack.`);
         continue;
       }
+      if (ref.groupOf && offersRef(offers[other], ref, false)) {
+        notGated.push(
+          `${pack.name}, ${ref.at}: names "${ref.id}", ${kindWords(ref)} in ${packs[other].name}: a campaign gates a group's members in its own pack only, so this ${ref.groupOf === 'races' ? 'kindred' : 'class'} is not gated and stays offered whatever is picked there.`,
+        );
+        continue;
+      }
       const key = `${pack.name} → ${packs[other].name}`;
       across.set(key, (across.get(key) ?? 0) + 1);
     }
   });
-  return { across: [...across].map(([pair, n]) => `${pair}: ${n}`), missing };
+  return { across: [...across].map(([pair, n]) => `${pair}: ${n}`), missing, notGated };
 }
 
 /** #340: each part id that two or more packs of the stack both have. Notes only: a part is keyed by its pack and its id, so they switch apart. */
