@@ -141,6 +141,30 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
   });
 
+  // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait
+  // for it, or the end line never comes and the lock stays held, blocking every other worker. The run ends when the
+  // command does, with its end line written and the lock free.
+  it('ends and frees the lock when the command leaves a child holding its output', { timeout: 40_000 }, () => {
+    const { repo, run, log } = setUp();
+    const started = Date.now();
+    const result = run('sh', '-c', 'sleep 20 & echo $! >stray.pid; echo started');
+    const secs = (Date.now() - started) / 1000;
+    const stray = Number(readFileSync(join(repo, 'stray.pid'), 'utf8'));
+    let held = false;
+    if (hasFlock) held = spawnSync('flock', ['-n', join(root, 'locks', 'ogham-check.lock'), 'true']).status !== 0;
+    else held = existsSync(join(root, 'locks', 'ogham-check.lock.d'));
+    try {
+      process.kill(stray);
+    } catch {
+      // already gone
+    }
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('started');
+    expect(secs).toBeLessThan(10);
+    expect(log()).toMatch(new RegExp(` end ogham-check.lock rc=0 secs=[0-9]+ ${repo}\n`));
+    expect(held).toBe(false);
+  });
+
   // A node_modules/node_modules symlink is removed before the run, and one line in the log says so.
   it('removes a node_modules/node_modules link and logs it', () => {
     const { repo, run, log } = setUp();

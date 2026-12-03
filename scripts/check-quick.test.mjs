@@ -84,10 +84,17 @@ describe('the quick check runs the tests that import a changed file first', () =
       { path: 'src/modules/library/other.test.ts', text: "import { x } from './other';\n" },
       { path: 'scripts/thing.test.mjs', text: "import { y } from './thing.mjs';\n" },
     ];
-    expect(directTests(['src/modules/library/packFile.ts', 'scripts/thing.test.mjs', 'docs/a-note.md'], tests)).toEqual([
+    expect(directTests(['src/modules/library/packFile.ts', 'scripts/thing.test.mjs', 'docs/a-note.md'], tests, () => true)).toEqual([
       'scripts/thing.test.mjs',
       'src/modules/library/formatThree.test.ts',
     ]);
+  });
+
+  // A test file added on the branch and then removed with `git rm` is still in the branch's diff: naming it to
+  // `vitest run` would fail the quick check on a file that is not there, so only test files on disk are picked.
+  it('leaves out a changed test file that is no longer on disk', () => {
+    const onDisk = (path) => path !== 'scripts/gone.test.mjs';
+    expect(directTests(['scripts/gone.test.mjs', 'scripts/kept.test.mjs'], [], onDisk)).toEqual(['scripts/kept.test.mjs']);
   });
 });
 

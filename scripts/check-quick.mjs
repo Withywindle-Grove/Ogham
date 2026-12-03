@@ -12,7 +12,8 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { configDefaults as vitestDefaults } from 'vitest/config';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TESTED = /\.(ts|tsx|js|jsx|mjs)$/;
@@ -64,10 +65,11 @@ export function coveringDbTests(changed, tests) {
 
 /**
  * The unit test files to run first, with no budget: each changed test file, and each test file in `tests`
- * ({ path, text }) that imports a changed file directly. Returns their paths, sorted.
+ * ({ path, text }) that imports a changed file directly. A changed test file no longer on disk (`git rm`) is left out
+ * by `exists`. Returns their paths, sorted.
  */
-export function directTests(changed, tests) {
-  const own = changed.filter((path) => UNIT_TEST.test(path));
+export function directTests(changed, tests, exists = existsSync) {
+  const own = changed.filter((path) => UNIT_TEST.test(path) && exists(path));
   return [...new Set([...own, ...coveringDbTests(changed, tests)])].sort();
 }
 
@@ -170,9 +172,12 @@ async function main() {
     const scratch = mkdtempSync(join(tmpdir(), 'check-quick-'));
     const progress = join(scratch, 'progress.txt');
     process.env.OGHAM_QUICK_PROGRESS = progress;
-    const reporter = fileURLToPath(new URL('./check-quick-reporter.mjs', import.meta.url));
+    // The config's reporters (the short one in an agent session, and the slow-test one), with ours added. A reporter
+    // named on the command line replaces them all, so each is named again; relative, as the config names its own, so a
+    // folder with a space in its path does not split the argument under Windows' shell.
+    const reporters = [...vitestDefaults.reporters, './scripts/slow-tests.mjs', './scripts/check-quick-reporter.mjs'];
     const skip = direct.flatMap((path) => ['--exclude', `**/${path}`]);
-    const args = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', '--reporter=default', `--reporter=${reporter}`, ...skip, ...related];
+    const args = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...reporters.map((r) => `--reporter=${r}`), ...skip, ...related];
     tests = await timedStep(`the other tests related to ${related.length} changed files`, 'npx', args, budget);
     if (tests === 'stopped') missed = notRun(existsSync(progress) ? readFileSync(progress, 'utf8') : '');
     rmSync(scratch, { recursive: true, force: true });
