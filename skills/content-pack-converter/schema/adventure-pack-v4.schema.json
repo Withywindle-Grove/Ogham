@@ -362,6 +362,24 @@
       "array",
       "object"
      ]
+    },
+    "changelog": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "version": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     }
     }
    }
   },
