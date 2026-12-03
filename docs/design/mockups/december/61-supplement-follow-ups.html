@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 61, supplement-import’s follow-ups (#463, #466, #467; awaiting approval)</title>
+<title>December: page 61, supplement-import’s follow-ups (#463, #466, #467; redrawn with the picks, awaiting approval)</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -18,8 +18,8 @@
     --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
     --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:760px; --device-phone-short:600px;
   }
-  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
-  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --outline:#191714; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --outline:#E4DCCB; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
   body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
   h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
   .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
@@ -161,6 +161,17 @@
   code { overflow-wrap:anywhere; }
   .link { color:var(--accent); text-decoration:underline; }
   .acts { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; margin:var(--space-3) 0; }
+  /* the redraw (3 Dec): the ids on a muted second line, one id a line; "and 3 more" a link inside the sentence, its hit
+     area padded to 44 px tall; the Off line under the identity and the patron's, tappable (the .tv dotted underline);
+     the focus ring as base.css draws it (3 px of --outline, 2 px off). */
+  .ids { display:block; font-size:var(--text-14); color:var(--muted); margin-top:var(--space-1); }
+  .ids span { display:block; overflow-wrap:anywhere; }
+  .more { position:relative; color:var(--accent); text-decoration:underline; }
+  .more::after { content:""; position:absolute; left:0; right:0; top:calc((var(--tap) - var(--text-16) * 1.5) / -2); bottom:calc((var(--tap) - var(--text-16) * 1.5) / -2); }
+  .offl.tap { min-height:var(--tap); display:flex; align-items:center; margin:0; text-decoration:underline dotted; text-underline-offset:var(--space-1); }
+  .focus { outline:calc(var(--line-selected) + var(--line-hair)) solid var(--outline); outline-offset:var(--line-selected); border-radius:var(--radius); }
+  .plist { margin:var(--space-2) 0 0; padding:0; list-style:none; }
+  .plist li { min-height:var(--tap); display:flex; align-items:center; border-bottom:var(--line-hair) dotted var(--rule); overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -170,7 +181,9 @@
 // for the supplement. Every kindred, class, patron, spell, creature and character is made up.
 const SET = 'Fen Rules, Advanced';
 const ZINE = 'The Reed Zine';
-const OFF = `Off: no longer in ${ZINE}`;
+const N = '&nbsp;'; // a number keeps its unit (A1)
+const WHEN = `3${N}Dec`; // the Update's date (critique 8)
+const OFF = `Off: no longer in ${ZINE} since ${WHEN}`;
 const OLD = 'bog-lurker-of-the-drowned-causeways-that-ferrymen-name-in-the-daylight'; // 70 letters
 const NEW = 'fen-lurker-of-the-drowned-causeways-that-ferrymen-name-in-the-daylight'; // 70 letters
 const WREN = 'Wren Ashgrove-Underhill of the Cinder Roads';
@@ -186,12 +199,11 @@ const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div da
 
 // ---- 61-1 (#463): the renamed-id note under "Good to know" in Setting rules' Update preview ----
 const today = `${ZINE} renames "${OLD}" to "${NEW}"; ${SET} still names "${OLD}" in classes: "Lantern Warden" and spellLists: "Lamp lore".`;
-// ⚑ 1, the three wordings (A drawn; the lean)
-const wA = (where) => `Bog lurker has a new id in ${ZINE}: ${NEW}. ${where} in ${SET} still use its old id, ${OLD}.`;
-const wB = (where) => `${ZINE} changes the id ${OLD} to ${NEW}. ${SET} still uses the old id in ${where.charAt(0).toLowerCase() + where.slice(1)}.`;
-const wC = (where) => `Bog lurker has a new id in ${ZINE}. ${where} in ${SET} still use the old one.`;
-const TWO = 'The class Lantern Warden and the spell list Lamp lore';
-const SIX = 'The class Lantern Warden, the spell list Lamp lore, the table Wandering marsh and 3 more';
+// ⚑ 1 A, ruled: the name first; the pack first (I5 a); the ids on a muted second line, one id a line (critique 3, A4).
+const note = (name, where, oldId, newId, focus = false) => `${name} has a new id in ${ZINE}. In ${SET}: ${where} still use its old id.<span class="ids"><span>Old id: ${oldId}</span><span>New id: ${newId}</span></span>`;
+const TWO = 'the class Lantern Warden and the spell list Lamp lore';
+const more = (focus) => `<span class="more${focus ? ' focus' : ''}" role="button">and 3${N}more</span>`;
+const SIX = (focus) => `the class Lantern Warden, the spell list Lamp lore, the table Wandering marsh ${more(focus)}`;
 const counts = `<div class="kv" role="button"><span>Renamed: 3</span><span class="chev">›</span></div>
   <div class="kv" role="button"><span>Removed: 1</span><span class="chev">›</span></div>
   <div class="kv" role="button"><span>New: 214</span><span class="chev">›</span></div>
@@ -203,129 +215,178 @@ const who = `<p class="sub">2 characters it changes</p>
   </ul>`;
 const acts = (phone) => `<div class="acts"${phone ? ' style="display:grid;grid-template-columns:1fr"' : ''}><span class="btn pri">Update in 3 campaigns</span><span class="btn">Cancel</span></div>`;
 const gtk = (lines) => `<p class="label">Good to know</p><ul class="gtk">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>`;
+const wight = (focus = false) => note('Marsh wight', SIX(focus), 'wight', 'marsh-wight');
 const f1today = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Setting rules')}<div class="body">
   <p class="scrolled">Scrolled to the foot of the Update preview.</p>
   ${counts}${gtk([today])}${acts(true)}</div>`);
 const f1phone = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Setting rules')}<div class="body">
   <p class="scrolled">Scrolled to the foot of the Update preview.</p>
-  ${counts}${gtk([wA(TWO)])}${acts(true)}</div>`);
-const f1tab = (m) => tab(m, `${bar('<span class="back">‹ Campaign</span>', 'Setting rules')}<div class="body"><div class="col">
-  <p class="h2">Update ${ZINE}</p>
-  ${who}${counts}${gtk([wA(TWO), wA(SIX).replace('Bog lurker', 'Marsh wight').replace(NEW, 'marsh-wight').replace(OLD, 'wight')])}${acts(false)}</div></div>`);
-const f1opts = (m) => `<div class="dev ${m}" style="width:var(--device-phone-w);padding:var(--space-3) var(--space-4);box-sizing:border-box">
-  <div class="opt3"><b>A (drawn; the lean)</b>${wA(TWO)}</div>
-  <div class="opt3"><b>B</b>${wB(TWO)}</div>
-  <div class="opt3"><b>C</b>${wC(TWO)}</div></div>`;
+  ${counts}${gtk([note('Bog lurker', TWO, OLD, NEW)])}${acts(true)}</div>`);
+const f1body = `<p class="h2">Update ${ZINE}</p>
+  ${who}${counts}${gtk([note('Bog lurker', TWO, OLD, NEW), wight()])}${acts(false)}`;
+const f1tab = (m) => tab(m, `${bar('<span class="back">‹ Campaign</span>', 'Setting rules')}<div class="body"><div class="col">${f1body}</div></div>`);
+
+// ---- 61-6 (I6 a): "and 3 more" opens the full list ----
+const six = ['the class Lantern Warden', 'the spell list Lamp lore', 'the table Wandering marsh', 'the kindred Heron-folk', 'the kit Fen pilgrim', 'the table Night on the causeway'];
+const morePop = `<div class="hd"><p class="h2">Marsh wight’s old id</p>${x}</div><p style="margin:0">In ${SET}: these 6 still use it.</p>
+  <ul class="plist">${six.map((s) => `<li>${s.charAt(0).toUpperCase() + s.slice(1)}</li>`).join('')}</ul>
+  <span class="ids"><span>Old id: wight</span><span>New id: marsh-wight</span></span>`;
+const f6tab = (m) => `<div class="dev cut ${m}" style="height:var(--device-tablet-h)">${bar('<span class="back">‹ Campaign</span>', 'Setting rules')}<div class="body"><div class="col">${counts}${gtk([wight()])}</div></div><div class="veil"></div><div class="pop w440" style="top:var(--space-8)">${morePop}</div></div>`;
+const f6ph = (m) => `<div class="dev ph fix ${m}" style="height:var(--device-phone-h)">${bar('<span class="back">‹</span>', 'Setting rules')}<div class="body">${counts}${gtk([wight()])}</div><div class="veil"></div><div class="sheetup">${morePop}</div></div>`;
 
 // ---- 61-2 (#466): the blocked tap on a kept, removed item ----
 const packRows = `<p class="label" style="margin-top:0">Backpack</p>
-  <div class="prow2" role="button"><span><b>Reed lantern</b><span class="m">${OFF}, 1 lb</span></span><span class="chev">›</span></div>
-  <div class="prow2" role="button"><span><b>Rations</b><span class="m">6 days, 6 lb</span></span><span class="chev">›</span></div>`;
-const why = `The Reed lantern is no longer in ${ZINE}, so it is off. It can’t be worn, held or used.`;
-const blockedPop = (phone) => `<div class="hd"><p class="h2">Can’t wield the Reed lantern</p>${x}</div><p style="margin:0">${why}</p>`;
-const f2tab = (m) => `<div class="dev cut ${m}" style="height:calc(var(--device-phone-short) - var(--space-8))">${bar('<span class="back">‹ Scene</span>', 'Pack')}<div class="body"><div class="col">${packRows}</div></div><div class="veil"></div><div class="pop w440" style="top:calc(var(--space-8) * 2)">${blockedPop(false)}</div></div>`;
-const f2ph = (m) => `<div class="dev ph fix ${m}" style="height:var(--device-phone-short)">${bar('<span class="back">‹</span>', 'Pack')}<div class="body">${packRows}</div><div class="veil"></div><div class="sheetup">${blockedPop(true)}</div></div>`;
+  <div class="prow2" role="button"><span><b>Reed lantern</b><span class="m">${OFF}, 1${N}lb</span></span><span class="chev">›</span></div>
+  <div class="prow2" role="button"><span><b>Rations</b><span class="m">6${N}days, 6${N}lb</span></span><span class="chev">›</span></div>`;
+const why = `The Reed lantern is no longer in ${ZINE}, so it is off. It can’t be worn, held or used. You can still drop it or give it away.`;
+const blockedPop = `<div class="hd"><p class="h2">Can’t wield the Reed lantern</p>${x}</div><p style="margin:0">${why}</p>`;
+const f2tab = (m) => `<div class="dev cut ${m}" style="height:calc(var(--device-phone-short) - var(--space-8))">${bar('<span class="back">‹ Scene</span>', 'Pack')}<div class="body"><div class="col">${packRows}</div></div><div class="veil"></div><div class="pop w440" style="top:calc(var(--space-8) * 2)">${blockedPop}</div></div>`;
+const f2ph = (m) => `<div class="dev ph fix ${m}" style="height:var(--device-phone-short)">${bar('<span class="back">‹</span>', 'Pack')}<div class="body">${packRows}</div><div class="veil"></div><div class="sheetup">${blockedPop}</div></div>`;
 
-// ---- 61-3 (#467): the full sheet: the identity line, the Patron section, the Magic section ----
-// ⚑ 2 B (the lean): one muted line of its own under the line it marks, naming what is off; ⚑ 2 A: NameFrom's place and look.
-const idB = `<p class="id"><span class="tv">Lamplighter</span>, <span class="tv">Lantern Warden</span> 3, <span class="tv">Ash-kin</span></p><p class="offl">Off: Lantern Warden and Ash-kin, no longer in ${ZINE}</p>`;
-const idA = `<p class="id"><span class="tv">Lamplighter</span>, <span class="tv">Lantern Warden</span> 3 <span class="nf">(${OFF})</span>, <span class="tv">Ash-kin</span> <span class="nf">(${OFF})</span></p>`;
+// ---- 61-3 (#467): the full sheet ----
+// ⚑ 2 B, ruled: one muted line of its own under the identity line, naming what is off, in that line's order (I8 a);
+// tappable (I9): it opens 61-7.
+const idOff = (focus = false) => `<p class="offl tap${focus ? ' focus' : ''}" role="button">Off: Lantern Warden and Ash-kin, no longer in ${ZINE} since ${WHEN}</p>`;
+const idB = (focus = false) => `<p class="id"><span class="tv">Lamplighter</span>, <span class="tv">Lantern Warden</span> 3, <span class="tv">Ash-kin</span></p>${idOff(focus)}`;
 const spell = (n, line, left, off) => `<div class="sp"><span><b>${n}</b><span class="m">${[off ? OFF : '', line].filter(Boolean).join(', ')}</span></span><span class="btn" role="button">Cast <small>${left}</small></span></div>`;
 const patron = `<div class="sec"><div class="sech"><span class="label">Patron</span><span class="link" role="button">The Mother of Reeds</span></div>
-  <p class="offl" style="margin-top:0">${OFF}</p>
+  <p class="offl tap" role="button">${OFF}</p>
   <p class="lad">Her ladder, as built, from here down: the marks reached and the alternative spells.</p></div>`;
 const magic = `<div class="sec"><span class="label">Magic</span>
   <p class="lvl">First level <span>2 of 3 left</span></p>
-  ${spell('Kindle', '1 turn, 30 ft', '1 left', false)}
-  ${spell('Mud step', '3 turns, touch', '1 left', true)}
-  ${spell(LONGSPELL, '1 hour, 120 ft', '0 left', true)}</div>`;
+  ${spell('Kindle', `1${N}turn, 30${N}ft`, '1 left', false)}
+  ${spell('Mud step', `3${N}turns, touch`, '1 left', true)}
+  ${spell(LONGSPELL, `1${N}hour, 120${N}ft`, '0 left', true)}</div>`;
 const head = (id) => `<p class="h1">${WREN}</p>${id}<p class="small" style="margin:var(--space-1) 0 0">The Lamp Company</p>`;
-const f3tab = (m) => tab(m, `${bar('<span class="back">‹ Characters</span>', 'Sheet')}<div class="body"><div class="sheet2">
-  <div>${head(idB)}<p class="lad" style="margin-top:var(--space-4)">The vitals as built, from here down: hit points, the tiles, Abilities.</p></div>
-  <div>${patron}${magic}</div></div></div>`);
-const f3ph = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Sheet')}<div class="body">${head(idB)}
-  <p class="lad" style="margin-top:var(--space-3)">The vitals, Abilities and Traits as built.</p>${patron}${magic}</div>`);
-const f3a = (m) => ph(m, `<div class="body">${head(idA)}</div>`);
+const f3tabBody = `<div class="body"><div class="sheet2">
+  <div>${head(idB())}<p class="lad" style="margin-top:var(--space-4)">The vitals as built, from here down: hit points, the tiles, Abilities.</p></div>
+  <div>${patron}${magic}</div></div></div>`;
+const f3tab = (m) => tab(m, `${bar('<span class="back">‹ Characters</span>', 'Sheet')}${f3tabBody}`);
+const f3phBody = `<div class="body">${head(idB())}
+  <p class="lad" style="margin-top:var(--space-3)">The vitals, Abilities and Traits as built.</p>${patron}${magic}</div>`;
+const f3ph = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Sheet')}${f3phBody}`);
 
-// ---- 61-4 (#467): the lists that show them: the Player screen's Magic tab, the GM's Characters ----
+// ---- 61-7 (I9): a tap on an Off line says what still works ----
+const offPop = `<div class="hd"><p class="h2">Lantern Warden and Ash-kin are off</p>${x}</div><p style="margin:0">Lantern Warden and Ash-kin are no longer in ${ZINE}. ${WREN} keeps them and still levels up.</p>`;
+const patronPop = `<div class="hd"><p class="h2">The Mother of Reeds is off</p>${x}</div><p style="margin:0">The Mother of Reeds is no longer in ${ZINE}. ${WREN} keeps her patron and her ladder.</p>`;
+const f7tab = (m) => tab(m, `${bar('<span class="back">‹ Characters</span>', 'Sheet')}${f3tabBody}<div class="veil"></div><div class="pop w440" style="top:calc(var(--space-8) * 2)">${offPop}</div>`);
+const f7ph = (pop) => (m) => `<div class="dev ph fix ${m}" style="height:var(--device-phone-short);overflow:hidden">${bar('<span class="back">‹</span>', 'Sheet')}${f3phBody}<div class="veil"></div><div class="sheetup">${pop}</div></div>`;
+
+// ---- 61-4 (#467): the Magic tab; the GM's Characters, without an Off line (critique 7) ----
 const f4ph = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Magic')}<div class="body">
   <div class="sp" role="button" style="grid-template-columns:minmax(0,1fr) auto"><span><b>Prepare</b><span class="m">For the next rest</span></span><span class="chev">›</span></div>
   <p class="label">Spells</p>
   <p class="lvl">First level <span>2 of 3 left</span></p>
-  ${spell('Kindle', '1 turn, 30 ft', '1 left', false)}
-  ${spell('Mud step', '3 turns, touch', '1 left', true)}
-  ${spell(LONGSPELL, '1 hour, 120 ft', '0 left', true)}</div>`);
-const pc = (i, n, line, off) => `<div class="pc"><div class="top" role="button"><span class="av">${i}</span><span><span class="n">${n}</span><br><span class="small">${line}</span>${off ? `<br><span class="small">${off}</span>` : ''}</span><span class="chev">›</span></div></div>`;
+  ${spell('Kindle', `1${N}turn, 30${N}ft`, '1 left', false)}
+  ${spell('Mud step', `3${N}turns, touch`, '1 left', true)}
+  ${spell(LONGSPELL, `1${N}hour, 120${N}ft`, '0 left', true)}</div>`);
+const pc = (i, n, line) => `<div class="pc"><div class="top" role="button"><span class="av">${i}</span><span><span class="n">${n}</span><br><span class="small">${line}</span></span><span class="chev">›</span></div></div>`;
 const chars = `<p class="h2">Characters</p>
-  ${pc('W', WREN, 'Ash-kin Lantern Warden 3, Sam', `Off: Ash-kin and Lantern Warden, no longer in ${ZINE}`)}
-  ${pc('P', 'Pell', 'Heron-folk Reed-witch 1, Ada', `Off: Reed-witch, no longer in ${ZINE}`)}
-  ${pc('B', 'Brannoch', 'Human Fighter 999, Jo', '')}`;
+  ${pc('W', WREN, 'Ash-kin Lantern Warden 3, Sam')}
+  ${pc('P', 'Pell', 'Heron-folk Reed-witch 1, Ada')}
+  ${pc('B', 'Brannoch', 'Human Fighter 999, Jo')}`;
 const f4tab = (m) => tab(m, `${bar('<span class="back">‹ Campaign</span>', 'Characters')}<div class="body"><div class="col">${chars}</div></div>`);
 const f4gm = (m) => ph(m, `${bar('<span class="back">‹</span>', 'Characters')}<div class="body">${chars}</div>`);
 
+// ---- 61-8 (H3): the focus ring on the two new tappable parts ----
+const f8 = (m) => ph(m, `<div class="body">${head(idB(true))}${gap}${gtk([wight(true)])}</div>`);
+
 // ---- 61-5: greyscale ----
-const f5 = (m) => ph(m, `<div class="body">${head(idB)}
-  ${spell('Mud step', '3 turns, touch', '1 left', true)}
-  <div class="prow2"><span><b>Reed lantern</b><span class="m">${OFF}, 1 lb</span></span><span class="chev">›</span></div>
-  ${gtk([wA(TWO)])}</div>`);
+const f5 = (m) => ph(m, `<div class="body">${head(idB())}
+  ${spell('Mud step', `3${N}turns, touch`, '1 left', true)}
+  <div class="prow2"><span><b>Reed lantern</b><span class="m">${OFF}, 1${N}lb</span></span><span class="chev">›</span></div>
+  ${gtk([wight()])}</div>`);
 
 document.getElementById('out').innerHTML = `
 <h1>Page 61: supplement-import’s follow-ups (#463, #466, #467)</h1>
-<p class="note"><b>Not yet approved.</b> Drawn 2026-12-03 from a brief, for Francis. Three follow-ups that sitting C of supplement-import ruled “drawing first” (<code>docs/specs/supplement-import.md</code>, the “Ruled at sitting C” paragraph: P6, 5 and 6). Built on pages 56 and 60. <b>Approval scope (Francis, 3 Dec):</b> Francis approves the tablet landscape (1180 px) frames, and the PC where it differs (it does not here: the PC is the tablet’s layout, wider); the phone (375 px) frames are Claude’s, after <code>impeccable audit</code>. A part marked “as built” is drawn from the code, not from a picture of the running app. Every name, id and number is invented. Four <span class="flag">⚑</span> wait for Francis after the frames; the critique’s findings are numbered after them.</p>
+<p class="note"><b>Redrawn with the picks; awaiting approval of the tablet frames.</b> Drawn 2026-12-03 from a brief; redrawn the same day with Francis’s picks from the sitting (the table after the frames). Three follow-ups that sitting C of supplement-import ruled “drawing first” (<code>docs/specs/supplement-import.md</code>, the “Ruled at sitting C” paragraph: P6, 5 and 6). Built on pages 56 and 60. <b>Approval scope (Francis, 3 Dec):</b> Francis approves the tablet landscape (1180 px) frames, and the PC where it differs (it does not here); the phone (375 px) frames are Claude’s, after <code>impeccable audit</code>. A part marked “as built” is drawn from the code, not from a picture of the running app. Every name, id and number is invented.</p>
+<p class="note"><b>Notes for the builder.</b> Every Off mark for a removed entry says when: “Off: no longer in The Reed Zine since 3 Dec”, the Update’s date; items included. An entry off by a campaign’s choice (“Off: Bronze”) is unchanged. Several names on one Off line keep the order of the line above it. A number keeps its unit on one line (a no-break space: “3 turns”, “1 lb”, “3 Dec”). An off spell’s Cast is as built (⚑ 4 A); its spoken name says it is off: “Cast Mud step, off, 1 left”. Whether an off spell can be cast is a follow-up, not #467.</p>
 
-${frame('61-1', `<b>#463, the renamed-id note in plain words.</b> Where: Setting rules’ Update preview, under “Good to know” (P7: only there). Today the note names the pack file’s keys (“classes:”, “spellLists:”) and quotes every id. Drawn, wording <b>A</b> <span class="flag">⚑ 1</span>: what a GM knows first, the thing’s <b>name</b> (Bog lurker), then what still points at it, each by its kind in words (“the class Lantern Warden”), then the two ids, unquoted, for whoever mends the setting. A 70-letter id wraps at its hyphens. The tablet’s second note has six places: three named, “and 3 more”, as built. First pair: today, at 375 px.`, pair(f1today, 'Light, today, 375', 'Dark, today, 375', '61-1-today-375') + gap + pair(f1phone, 'Light, drawn A, 375', 'Dark, drawn A, 375', '61-1-note-375') + gap + stack(f1tab, 'Tablet landscape, 1180, drawn A', '61-1-note-tablet') + gap + pair(f1opts, 'Light, the three wordings', 'Dark, the three wordings', '61-1-wordings'))}
+${frame('61-1', `<b>#463: the renamed-id note, ⚑ 1 A.</b> The name first, the pack first, the ids on a muted second line, one id a line. “and 3 more” opens 61-6. First pair: today, at 375 px.`, pair(f1today, 'Light, today, 375', 'Dark, today, 375', '61-1-today-375') + gap + pair(f1phone, 'Light, 375', 'Dark, 375', '61-1-note-375') + gap + stack(f1tab, 'Tablet landscape, 1180', '61-1-note-tablet'))}
 
-${frame('61-2', `<b>#466, the blocked tap on a kept, removed item.</b> Today: “Reed lantern is off under no longer in The Reed Zine: it can’t be worn, held or used.” Drawn <span class="flag">⚑ 3</span> A: two sentences that reuse the row’s own words (“no longer in The Reed Zine”) and the title’s article (“the Reed lantern”). The title and the pop-up are as built (BlockedSheet; Wield’s title shown; Use’s note takes the same words). An item off by a campaign’s choice (“Off: Bronze”) keeps today’s sentence: only the removed case changes. Tablet (the pop-up centred, 440 px wide; its screen cut to 760 px) and phone (from the foot).`, pair(f2tab, 'Light, tablet landscape', 'Dark, tablet landscape', '61-2-popup-tablet') + gap + pair(f2ph, 'Light, 375', 'Dark, 375', '61-2-popup-375'))}
+${frame('61-2', `<b>#466: the blocked tap on a kept, removed item, ⚑ 3 A.</b> Its last sentence is the way forward. Tablet (the pop-up centred, 440 px; its screen cut to 760 px) and phone (from the foot).`, pair(f2tab, 'Light, tablet landscape', 'Dark, tablet landscape', '61-2-popup-tablet') + gap + pair(f2ph, 'Light, 375', 'Dark, 375', '61-2-popup-375'))}
 
-${frame('61-3', `<b>#467, the Off mark on the full sheet.</b> The mark is the item’s: the muted 14 px line, “${OFF}”, no new style. <b>A spell</b> and <b>the patron</b> each have a row or a heading of their own, so the mark leads the line under the name, exactly as on an item (an item’s line: the mark first, then the rest). <b>The class and the kindred</b> share the identity line, so <span class="flag">⚑ 2</span> B (drawn, the lean): one muted line under it naming what is off, “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”; A, last pair: the mark in brackets after each name, in NameFrom’s place and look. Messy data: both from the removed pack, a long name, a 63-letter spell, 0 castings left. Cast stays as built <span class="flag">⚑ 4</span>.`, stack(f3tab, 'Tablet landscape, 1180, B', '61-3-sheet-tablet') + gap + pair(f3ph, 'Light, 375, B', 'Dark, 375, B', '61-3-sheet-375') + gap + pair(f3a, 'Light, 375, A', 'Dark, 375, A', '61-3-sheet-a-375'))}
+${frame('61-3', `<b>#467: the Off mark on the full sheet, ⚑ 2 B.</b> The identity’s Off line and the patron’s are tappable (61-7). Messy data: two off on one line, a long name, a 63-letter spell, 0 left.`, stack(f3tab, 'Tablet landscape, 1180', '61-3-sheet-tablet') + gap + pair(f3ph, 'Light, 375', 'Dark, 375', '61-3-sheet-375'))}
 
-${frame('61-4', `<b>#467, the lists that show them.</b> First pair: the Player screen’s Magic tab, at 375 px: the ready spell row’s line takes the mark first, as 61-3. The tablet shows the same rows in its right column (not drawn again). Then <b>the GM’s Characters</b> (56-4’s card): the card’s line keeps “Ash-kin Lantern Warden 3, Sam” and a muted line under it says what is off, ⚑ 2’s B words. No Warning sign: nothing needs the GM (56-4’s Warning is for an option switched off, which the GM can turn back on). Creation, Add item, the shop and the library never list a kept entry (B2), so no other list shows one.`, pair(f4ph, 'Light, Magic tab, 375', 'Dark, Magic tab, 375', '61-4-magic-375') + gap + stack(f4tab, 'Tablet landscape, 1180, the GM’s Characters', '61-4-characters-tablet') + gap + pair(f4gm, 'Light, the GM’s Characters, 375', 'Dark, the GM’s Characters, 375', '61-4-characters-375'))}
+${frame('61-4', `<b>#467: the lists.</b> The Magic tab shows the mark as 61-3. The GM’s Characters shows none: the mark is only on the sheet and the Magic list.`, pair(f4ph, 'Light, Magic tab, 375', 'Dark, Magic tab, 375', '61-4-magic-375') + gap + stack(f4tab, 'Tablet landscape, 1180, the GM’s Characters', '61-4-characters-tablet') + gap + pair(f4gm, 'Light, the GM’s Characters, 375', 'Dark, the GM’s Characters, 375', '61-4-characters-375'))}
 
-${frame('61-5', 'Greyscale strip. Colour is alone nowhere on this page: every mark is words (“Off: …”), in the muted colour that every secondary line already uses. Measured (06 tokens), light / dark: muted 14 px on the page <b>6.82 / 8.28</b>, on the sheet 7.17 / 8.04, on the pop-up 7.13 / 6.79; ink on the page 17.11 / 15.87; the pop-up’s words on the pop-up 17.94 / 13.15; the accent button’s words 10.97 / 7.15.', `<div class="grey">${pair(f5, 'Light, grey', 'Dark, grey', '61-5-greyscale')}</div>`)}
+${frame('61-5', 'Greyscale strip. Colour is alone nowhere: every mark is words. Measured (06 tokens), light / dark: muted 14 px on the page <b>6.82 / 8.28</b>, on the sheet 7.17 / 8.04, on the pop-up 7.13 / 6.79; ink on the page 17.11 / 15.87; the pop-up’s words 17.94 / 13.15; the accent button’s words 10.97 / 7.15; the “and 3 more” link on the page 9.97 / 6.42, on the pop-up 10.43 / 5.26. Edges (current <code>--control</code>, dark #807564): on the page 3.59 / 4.20, on the sheet 3.75 / 3.83 (Cast), on the pop-up 3.75 / 3.45. The focus ring on the page 17.11 / 13.93.', `<div class="grey">${pair(f5, 'Light, grey', 'Dark, grey', '61-5-greyscale')}</div>`)}
 
-<h1>⚑ For Francis: four rulings, one at a time</h1>
+${frame('61-6', `<b>I6 a: “and 3 more” lists them all.</b> Each with its kind’s word; “kindred” is the pack’s own word for a race.`, pair(f6tab, 'Light, tablet landscape', 'Dark, tablet landscape', '61-6-more-tablet') + gap + pair(f6ph, 'Light, 375', 'Dark, 375', '61-6-more-375'))}
+
+${frame('61-7', `<b>I9: a tap on an Off line says what still works.</b> The identity’s line (tablet and phone), then the patron’s (phone).`, stack(f7tab, 'Tablet landscape, 1180, the identity’s Off line', '61-7-off-tablet') + gap + pair(f7ph(offPop), 'Light, 375, the identity’s', 'Dark, 375, the identity’s', '61-7-off-375') + gap + pair(f7ph(patronPop), 'Light, 375, the patron’s', 'Dark, 375, the patron’s', '61-7-patron-375'))}
+
+${frame('61-8', `<b>H3: the focus ring</b> on the two new tappable parts, as <code>base.css</code> draws it.`, pair(f8, 'Light, 375', 'Dark, 375', '61-8-focus'))}
+
+<h1>Ruled at the sitting (Francis, 2026-12-03)</h1>
 <table class="sc">
-<tr><th>⚑</th><th>Frame</th><th>Question</th><th>A</th><th>B</th><th>C</th></tr>
-<tr><td>1</td><td>61-1</td><td>The renamed-id note’s words</td><td><b>A (the lean)</b>: “Bog lurker has a new id in The Reed Zine: fen-lurker. The class Lantern Warden and the spell list Lamp lore in Fen Rules, Advanced still use its old id, bog-lurker.” The name a GM knows first; the ids last, for whoever mends the setting.</td><td>B: “The Reed Zine changes the id bog-lurker to fen-lurker. Fen Rules, Advanced still uses the old id in the class Lantern Warden and the spell list Lamp lore.” Today’s order, the file keys gone. No build beyond the words.</td><td>C: “Bog lurker has a new id in The Reed Zine. The class Lantern Warden and the spell list Lamp lore in Fen Rules, Advanced still use the old one.” Shortest; the ids only in <code>pack:check --stack</code>.</td></tr>
-<tr><td>2</td><td>61-3, 61-4</td><td>Where a class’s or kindred’s mark sits, on a line that names several things</td><td>A: in brackets after each name, NameFrom’s place and look: “Lantern Warden 3 (Off: no longer in The Reed Zine)”. Repeats when both are off.</td><td><b>B (the lean)</b>: one muted line under the line, naming them: “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”. The same on the GM’s card.</td><td></td></tr>
-<tr><td>3</td><td>61-2</td><td>The blocked tap’s words</td><td><b>A (the lean)</b>: “The Reed lantern is no longer in The Reed Zine, so it is off. It can’t be worn, held or used.” The row’s own words, two short sentences.</td><td>B (the ticket’s): “The Reed lantern was left out of The Reed Zine, so it is off: it can’t be worn, held or used.” “Left out” is new words beside the row’s “no longer in”.</td><td>C: “The Reed Zine no longer has the Reed lantern. It stays in your pack, but can’t be worn, held or used.” Says what is kept; a third phrasing.</td></tr>
-<tr><td>4</td><td>61-3, 61-4</td><td>Can an off spell be cast? (Not in #467; a question the mark raises.)</td><td><b>A (the lean)</b>: as built, no change in #467; a follow-up decides. The item’s rule (off: can’t be used) suggests a blocked Cast that explains, in ⚑ 3’s words with “cast”.</td><td>B: in #467: Cast stays and a tap explains: “Can’t cast Mud step”, “Mud step is no longer in The Reed Zine, so it is off. It can’t be cast.” More build and tests.</td><td></td></tr>
+<tr><th>Pick</th><th>Frame</th><th>Ruled</th><th>Drawn as</th></tr>
+<tr><td>⚑ 1 A</td><td>61-1</td><td>The renamed-id note: the thing’s name first, then what still uses its old id, then the ids</td><td>“Bog lurker has a new id in The Reed Zine. In Fen Rules, Advanced: the class Lantern Warden and the spell list Lamp lore still use its old id.” With critique 3, 9; critique 1 not drawn (see Critique)</td></tr>
+<tr><td>I5 a</td><td>61-1</td><td>The pack’s name first</td><td>“In Fen Rules, Advanced: …”</td></tr>
+<tr><td>I6 a</td><td>61-1, 61-6</td><td>“and 3 more” opens a pop-up with the full list (a change to built behaviour, into #463)</td><td>61-6</td></tr>
+<tr><td>⚑ 2 B</td><td>61-3, 61-4</td><td>One muted line under the identity line names what is off</td><td>With critique 7 (no line on the GM’s card) and 8 (since the Update’s date, every removed entry’s mark, items included). Interpretation to confirm</td></tr>
+<tr><td>⚑ 3 A</td><td>61-2</td><td>The blocked tap’s words, the row’s own</td><td>With critique 4: “You can still drop it or give it away.” No link. Interpretation to confirm</td></tr>
+<tr><td>⚑ 4 A</td><td>61-3, 61-4</td><td>Cast on an off spell as built</td><td>A follow-up decides whether it can be cast</td></tr>
+<tr><td>I8 a</td><td>notes</td><td>Names on one Off line keep the order of the line above</td><td>The builder’s note</td></tr>
+<tr><td>I9</td><td>61-7</td><td>An off class still levels up; an off patron still gives her ladder</td><td>The Off line says so on a tap</td></tr>
+<tr><td>I1 c, I7 b, H1 b</td><td>61-3, 61-1</td><td>Kept as drawn</td><td>No change</td></tr>
 </table>
 
 <h1>The words</h1>
 <table class="sc">
 <tr><th>Where</th><th>Words</th></tr>
-<tr><td>61-1</td><td>⚑ 1’s three; “Good to know” (built); the kinds in words, singular, from the app’s own list (“the class”, “the spell list”, “the table”, “the kit”; “kindred” where a pack calls races so, as 06 rule 3 says); “and 3 more” (built)</td></tr>
-<tr><td>61-2</td><td>“Can’t wield the Reed lantern” (built); ⚑ 3’s three</td></tr>
-<tr><td>61-3, 61-4</td><td>“Off: no longer in The Reed Zine” (built, the item’s); ⚑ 2 B: “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine”; from two packs, a line each</td></tr>
+<tr><td>61-1</td><td>“Good to know” (built); “<i>Name</i> has a new id in <i>zine</i>. In <i>setting</i>: <i>places</i> still use its old id.”; “Old id: …”, “New id: …”; the kinds in words, singular, the pack’s own where it gives one (“the kindred”), else the app’s list (“the class”, “the spell list”, “the table”, “the kit”); “and 3 more” (built, now a link)</td></tr>
+<tr><td>61-6</td><td>“<i>Name</i>’s old id”; “In <i>setting</i>: these 6 still use it.”</td></tr>
+<tr><td>61-2</td><td>“Can’t wield the Reed lantern” (built); “The Reed lantern is no longer in The Reed Zine, so it is off. It can’t be worn, held or used. You can still drop it or give it away.”</td></tr>
+<tr><td>61-3, 61-4</td><td>“Off: no longer in The Reed Zine since 3 Dec”; “Off: Lantern Warden and Ash-kin, no longer in The Reed Zine since 3 Dec”</td></tr>
+<tr><td>61-7</td><td>“<i>Names</i> are off” / “<i>Name</i> is off”; “… no longer in The Reed Zine. <i>Character</i> keeps them and still levels up.”; “… keeps her patron and her ladder.”</td></tr>
 </table>
 
-<h1>Critique (impeccable critique, followed by hand by the drawer; no detector ran, and it is not an independent read)</h1>
-<p class="note">Mode: Read (a sheet, a list, a note). Score <b>31 of 40</b>: status 4, language 3, control 3, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 3, help 3. Walked as: a GM updating a zine on a tablet before a session; a player opening her sheet and finding her class gone from the zine; a player tapping an off lantern mid-fight on a phone. What works: one mark, one style, everywhere (consistency); the notes lose every file word. <b>Francis picks findings by number.</b></p>
+<h1>Critique: both reads, and what was applied</h1>
+<p class="note">The drawer’s own critique (1 to 9) and the independent review (I, A, H). Applied by Francis’s picks, or by Claude where the brief said so (phone A1, A2, A4, A5, H3, H5).</p>
 <table class="sc">
-<tr><th>#</th><th>Frame</th><th>Finding</th><th>Fix proposed</th></tr>
-<tr><td>1</td><td>61-1</td><td>A note says what still points at the old id but not what happens because of it (does the class lose its spell list?). A GM cannot tell a harmless note from a broken setting.</td><td>Keep (the app reads most renames through, so the effect varies and a wrong sentence is worse). Or end with “It may not find it.” after checking which kinds really fail.</td></tr>
-<tr><td>2</td><td>61-1</td><td>“id” is a developer word (06 rule 3), kept in A and B and C.</td><td>Keep: there is no table word for it and the note is for the one person who can mend it. C keeps it to one mention.</td></tr>
-<tr><td>3</td><td>61-1</td><td>Two 70-letter ids in one sentence make a five-line bullet at 375 px; the eye loses the names.</td><td>A puts the names first, so the ids can be skipped. Or set the ids on a second, muted line of the bullet. Not drawn.</td></tr>
-<tr><td>4</td><td>61-2</td><td>The pop-up has no way forward (06’s pattern: title, why, way forward).</td><td>Keep: none exists for a player (rule 16: no “ask your GM”). Dropping or giving the lantern away still works from its sheet.</td></tr>
-<tr><td>5</td><td>61-3</td><td>The muted mark sits under a 20 px identity line in heading type: it may read as a caption, not a state.</td><td>⚑ 2 decides. A sits inside the line, B under it; both are the item’s weight. The Warning sign would be louder and is kept for what needs the GM.</td></tr>
-<tr><td>6</td><td>61-3, 61-4</td><td>An off spell keeps an active Cast button with a count; a player may cast what the table has dropped.</td><td>⚑ 4.</td></tr>
-<tr><td>7</td><td>61-4</td><td>The GM’s card grows a third line for each character off, on a list that may hold eight cards.</td><td>Keep (rare: an Update that removes something in use). Or show it only in the sheet.</td></tr>
-<tr><td>8</td><td>61-3</td><td>“no longer in The Reed Zine” names the zine but not when; a player away for three sessions may wonder.</td><td>Keep: the log has the Update. Short wins (rule 6).</td></tr>
-<tr><td>9</td><td>61-1</td><td>The kinds’ singular words come from the app’s list, where a race is “race”; the setting may call it a kindred.</td><td>The builder takes the setting’s own word where the pack gives one (06 rule 3), the app’s list otherwise.</td></tr>
+<tr><th>#</th><th>Finding, in short</th><th>Applied</th></tr>
+<tr><td>1</td><td>61-1 does not say what the old id breaks</td><td>Not drawn. The app reads an old id through the rename wherever it looks one up (<code>resolveReplaced</code>), and the note lists any value equal to the old id, whatever its field; so the effect differs by kind. ⚑ for the driver</td></tr>
+<tr><td>2</td><td>“id” is a developer word</td><td>Kept (⚑ 1 A)</td></tr>
+<tr><td>3</td><td>Two long ids in one sentence</td><td>Yes: a muted second line, one id a line</td></tr>
+<tr><td>4</td><td>61-2 has no way forward</td><td>Yes: “You can still drop it or give it away.”</td></tr>
+<tr><td>5</td><td>The mark may read as a caption</td><td>⚑ 2 B ruled; now tappable</td></tr>
+<tr><td>6</td><td>An off spell keeps Cast</td><td>⚑ 4 A: a follow-up</td></tr>
+<tr><td>7</td><td>The GM’s card grows a line</td><td>Yes: no Off line on the card</td></tr>
+<tr><td>8</td><td>The mark does not say when</td><td>Yes: “since 3 Dec”, every removed entry’s mark</td></tr>
+<tr><td>9</td><td>The kind’s word</td><td>Yes: the pack’s where it gives one (61-6, “the kindred”)</td></tr>
+<tr><td>I1</td><td>Mark and facts on one comma line</td><td>Kept as drawn (c)</td></tr>
+<tr><td>I2, H4</td><td>“id” and the note’s length</td><td>By critique 3</td></tr>
+<tr><td>I3</td><td>No way forward</td><td>By critique 4</td></tr>
+<tr><td>I4</td><td>Cast on an off spell</td><td>⚑ 4 A</td></tr>
+<tr><td>I5</td><td>The comma in the pack’s name</td><td>a: the pack first</td></tr>
+<tr><td>I6</td><td>“and 3 more” hides the rest</td><td>a: 61-6</td></tr>
+<tr><td>I7</td><td>The preview’s data against 61-3</td><td>Kept as drawn (b)</td></tr>
+<tr><td>I8</td><td>Two orders for one pair</td><td>a: the builder’s note</td></tr>
+<tr><td>I9</td><td>What “off” does to a class</td><td>61-7</td></tr>
+<tr><td>A1</td><td>A number breaks from its unit</td><td>Yes: no-break spaces</td></tr>
+<tr><td>A2</td><td>Old dark <code>--control</code></td><td>Yes: #807564; 61-5 re-measured</td></tr>
+<tr><td>A3</td><td>The GM’s card on a phone</td><td>Gone with critique 7</td></tr>
+<tr><td>A4</td><td>Ids hard to tell apart</td><td>Yes: one id a line</td></tr>
+<tr><td>A5</td><td>Cast’s spoken name</td><td>Yes: in the notes</td></tr>
+<tr><td>A6</td><td>⚑ 2 A’s brackets</td><td>Gone: ⚑ 2 B ruled</td></tr>
+<tr><td>H1</td><td>The same reason four times on the sheet</td><td>Kept as drawn (b)</td></tr>
+<tr><td>H2</td><td>Small-caps heads</td><td>Kept: Folio’s style</td></tr>
+<tr><td>H3</td><td>No focus state</td><td>Yes: 61-8</td></tr>
+<tr><td>H5</td><td>Long captions</td><td>Yes: one line each</td></tr>
 </table>
 
 <h1>Self-review (designer.md checklist)</h1>
 <table class="sc">
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Nielsen’s 10</td><td>Status: every kept, removed thing says so where it is named (61-3, 61-4). Language: no file keys (61-1), no “under no longer in” (61-2). Consistency: one mark, the item’s, in its muted line. Recognition: the GM reads the thing’s name before its ids. Errors: a blocked tap explains, nothing is disabled.</td></tr>
-<tr><td>Every state</td><td>Drawn: one off and two off on one line; off and in play side by side; a list with none off (Brannoch); 0 castings left; three places named and “and 3 more”. Not drawn, as built: loading, offline (the preview’s offline line, 58-10), a failed save, an empty spell list (“Nothing ready”).</td></tr>
-<tr><td>Contrast</td><td>61-5: every word at least 6.79:1 in both modes.</td></tr>
-<tr><td>44 px, 8 px between</td><td>Count rows, spell rows (56 px), Cast, the patron’s name (44 px high), the pop-up’s ✕, the GM’s cards, the buttons. The marks are words, not targets.</td></tr>
-<tr><td>375 px</td><td>Every follow-up has a 375 px frame.</td></tr>
-<tr><td>Messy data</td><td>Two 70-letter ids, a 43-letter name, a 63-letter spell, level 999, 0 left, six places named.</td></tr>
-<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>None disabled; nothing confirms; one accent (“Update in 3 campaigns”) in 61-1, none elsewhere, as built.</td></tr>
-<tr><td>Not checked</td><td>The page was opened in headless Chrome with the system’s fallback fonts; the PNGs come from that. The “as built” parts come from the code, not the running app: the full sheet’s Magic section and Patron heading are near, not exact. Which lists show a patron beyond the sheet was read from code, not tried. A screen reader; text size Large.</td></tr>
+<tr><td>Nielsen’s 10</td><td>Status: every kept, removed thing says so, and since when. Help: an Off line says what still works (61-7). Recovery: the blocked item says what still can be done. Recognition: the name before the ids; the full list one tap away.</td></tr>
+<tr><td>Every state</td><td>Drawn: one and two off on one line; a patron off; none off (Brannoch); 0 left; two places and six. Not drawn, as built: loading, offline (58-10), a failed save, an empty spell list.</td></tr>
+<tr><td>Contrast</td><td>61-5: every word at least 5.26:1; every edge at least 3.45:1, both modes.</td></tr>
+<tr><td>44 px, 8 px between</td><td>The Off lines 44 px tall; “and 3 more” is a link inside a sentence, its hit area padded to 44 px tall but only as wide as its words; the list rows in 61-6 are words, not targets, 44 px tall.</td></tr>
+<tr><td>375 px</td><td>Every frame has a 375 px pair.</td></tr>
+<tr><td>Messy data</td><td>Two 70-letter ids, a 43-letter name (also inside 61-7’s sentence), a 63-letter spell, level 999, 0 left, six places.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>None disabled; nothing confirms; one accent button (“Update in 3 campaigns”) in 61-1, none elsewhere.</td></tr>
+<tr><td>Not checked</td><td>Headless Chrome with fallback fonts. The “as built” parts come from the code, not the running app. A screen reader; text size Large. Whether the app can give each place’s kind in the pack’s own word was not checked in code.</td></tr>
 </table>
 `;
 </script>
