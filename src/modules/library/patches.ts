@@ -12,6 +12,7 @@
 //   changes names it ("AC −1 · Bronze, Mire zine"). Pure; nothing here touches the database.
 import { byOptionKeyOn, specParts, type Choices } from './optionGate.ts';
 import { hiddenByKind, planSet, readPath } from './patchPath.ts';
+import { resolveReplaced } from './stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -60,6 +61,12 @@ function readChange(value: unknown): PatchChange | null {
   return { kind: 'set', value };
 }
 
+/** The id an entry has now: the id itself while an entry has it, else the entry whose `replaces` names it (resolveReplaced). */
+function idNow(entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[], kind: string, id: string): string {
+  if (entries.some((e) => e.kind === kind && e.packEntryId === id)) return id;
+  return resolveReplaced(entries, kind, id)?.packEntryId ?? id;
+}
+
 /**
  * A campaign's patches from its entries of kind `patch`, with each pack's name for the breakdown and its rank in the
  * stack (`packs`, top first). Malformed patches (no byOption, no match kind, neither change nor `option: null`) are
@@ -85,7 +92,8 @@ export function readPatches(
         })
       : [];
     if (!removes && changes.length === 0) continue;
-    const ids = Array.isArray(match!.ids) ? match!.ids.map(text).filter(Boolean) : null;
+    // An id no entry has, which an entry's `replaces` names, is that entry's (A-D12, #365): resolved once, here.
+    const ids = Array.isArray(match!.ids) ? match!.ids.map(text).filter(Boolean).map((id) => idNow(entries, kind, id)) : null;
     const rank = packs.findIndex((p) => p.packId === entry.packId);
     const pack = packs[rank];
     out.push({

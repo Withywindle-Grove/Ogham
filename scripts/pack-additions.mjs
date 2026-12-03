@@ -494,14 +494,11 @@ function treasureCoinNotes(where, treasure, coinKeys) {
   return notes;
 }
 
-/** Conclusions `noticed` must not draw (07 `noticed`: the senses only, never magic, cursed, enchanted, sentient or +N). */
-const NOTICED_LEAKS = /\b(magic(al)?|cursed|enchanted|sentient)\b|\+\s*\d/i;
-
 /**
  * B15 (p2p-28, p2p-29; 07 Adventure packs §2): a hoard's own words (`hoards: [{ name, text }]`, one piece in the book's
  * words for the treasure entries naming that hoard), a treasure entry's `qty` (b15f-1; a whole number of 1 or more), and
  * a magic item's truth (`magicItem: { name, text, noticed?, source? }`, a piece of its own, the GM's until its eye).
- * `noticed` (b15f-2) is the players' to read: the leak check notes one that draws a conclusion or names the item.
+ * `noticed` (b15f-2) is the players' to read: the scan of what players get reads it (pack-hidden-scan.mjs, A-D14).
  */
 function hoardNotes(where, loc) {
   const notes = [];
@@ -522,7 +519,8 @@ function hoardNotes(where, loc) {
 
 /**
  * A magic item's truth (`magicItem: { name, text, noticed?, source? }`; p2p-29, b15f-2), on a treasure entry or a held
- * line (F1's rest, #308): what is missing, a source or noticed that isn't text, and the leak check on `noticed`.
+ * line (F1's rest, #308): what is missing, and a source or noticed that isn't text. The leak check on `noticed` is the
+ * scan's (pack-hidden-scan.mjs, A-D14, #366), a warning there, so it is said once.
  * `missingSays` says what a truth missing its name or words does where it is written.
  */
 export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piece (p2p-29)') {
@@ -532,11 +530,6 @@ export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piec
   if (missing.length > 0) notes.push(`${at}: magicItem should be { name, text, noticed?, source? }: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing, ${missingSays}.`);
   if (magic.source !== undefined && !isText(magic.source)) notes.push(`${at}: magicItem's source should be text.`);
   if (magic.noticed !== undefined && !isText(magic.noticed)) notes.push(`${at}: magicItem's noticed should be text (what the senses tell, b15f-2).`);
-  else if (isText(magic.noticed)) {
-    const leak = magic.noticed.match(NOTICED_LEAKS)?.[0];
-    if (leak) notes.push(`${at}: leak: magicItem's noticed says "${leak.trim()}", a conclusion; say only what the senses tell (07 noticed).`);
-    if (isText(magic.name) && magic.noticed.toLowerCase().includes(magic.name.trim().toLowerCase())) notes.push(`${at}: leak: magicItem's noticed names the item ("${magic.name.trim()}"); players read it before the eye.`);
-  }
   return notes;
 }
 

@@ -173,3 +173,16 @@ describe('besidePlayColumn', () => {
     expect(withSlots.perDay).toEqual([{ level: 1, count: 2, title: 'Level 1' }]);
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a spell in the book that its list names by an old id (the spell's
+// `replaces`) sits at the list's level, resolved through `resolveReplaced` after the list's own lookup fails.
+describe('a list naming a book spell by its old id', () => {
+  // Purpose: the renamed spell is on the class's list at its level, not "on no list".
+  it('finds the level on the list', () => {
+    const spells = [...SPELLS, spell('song-04', 'Hush', { replaces: ['old-hush'] })];
+    const lists = [list('witch-list', 'Reed witch spells', [{ level: 2, spells: ['old-hush'] }])];
+    const magic = magicOf({ ...base, spells, lists, klass: witch, slots: [3, 2], book: ['song-04'] })!;
+    const rows = magic.tabs.flatMap((t) => t.rows.map((r) => [t.title, r.name, r.facts]));
+    expect(rows).toEqual([['Spell book', 'Hush', 'Level 2']]);
+  });
+});

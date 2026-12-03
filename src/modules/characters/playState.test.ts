@@ -107,3 +107,18 @@ describe('the foot leaves out only what the Traits rows show (dec-13 C12; the au
     ]);
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a spell list naming a spell's old id (the spell's `replaces`) lists the
+// renamed spell, resolved through `resolveReplaced` after the list's own lookup fails. Invented: "old-hush" is now "song-04".
+describe('a spell list naming an old id', () => {
+  // Purpose: Prepare's class list gives the renamed spell's id, so the spell is found and chosen by it.
+  it('lists the renamed spell', () => {
+    const lists = [{ packEntryId: 'warden-list', data: { levels: [{ level: 1, spells: ['glimmer', 'old-hush'] }] } }];
+    const spells = [
+      { kind: 'spell', packEntryId: 'glimmer', name: 'Glimmer', data: {} },
+      { kind: 'spell', packEntryId: 'song-04', name: 'Hush', data: { replaces: ['old-hush'] } },
+    ];
+    expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists, spells).get(1)).toEqual(['glimmer', 'song-04']);
+    expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists).get(1)).toEqual(['glimmer', 'old-hush']);
+  });
+});

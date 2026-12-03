@@ -9,6 +9,7 @@ import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
+import { spellIdNow } from './firstSpells.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -135,12 +136,16 @@ export function slotsOf(filled: Filled): number[] {
   return Array.isArray(slots) ? slots.map((n) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0)) : [];
 }
 
-/** The class's spell list, by spell level: { 1: ["glimmer", …] }. */
-export function spellListOf(klass: Record<string, unknown> | null, lists: readonly { packEntryId: string; data: Record<string, unknown> }[]): Map<number, string[]> {
+/** The class's spell list, by spell level: { 1: ["glimmer", …] }; an old id read as the spell's id now (`spells`; A-D12, #365). */
+export function spellListOf(
+  klass: Record<string, unknown> | null,
+  lists: readonly { packEntryId: string; data: Record<string, unknown> }[],
+  spells: readonly { packEntryId: string; data: Record<string, unknown> }[] = [],
+): Map<number, string[]> {
   const spellcasting = klass && isRecord(klass.spellcasting) ? klass.spellcasting : null;
   const list = spellcasting ? lists.find((l) => l.packEntryId === spellcasting.listId) : undefined;
   const levels = list && Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : [];
-  return new Map(levels.flatMap((l) => (typeof l.level === 'number' && Array.isArray(l.spells) ? [[l.level, l.spells.map(String)] as const] : [])));
+  return new Map(levels.flatMap((l) => (typeof l.level === 'number' && Array.isArray(l.spells) ? [[l.level, l.spells.map((id) => spellIdNow(spells, String(id)))] as const] : [])));
 }
 
 /** Why a set of prepared spells doesn't fit the slots, or null when it does. */
