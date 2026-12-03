@@ -20,7 +20,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/06-screens-and-design.md` ▲ | layouts, tokens, components, words and voice, tap budgets |
 | `docs/07-content-packs.md` ▲ | pack format and IP rules |
 | `docs/08-roadmap.md` | milestones, timeline, the scope-check format |
-| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag |
+| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag, here and in `docs/09-new/` |
 | `docs/10-open-questions.md` | things still to decide (⚑) |
 | `docs/11-modelling-gaps.md` | rules and data shapes the app or the pack format cannot yet express |
 | `docs/12-coding-standards.md` | the judgement rules a reviewer checks code against; the automated checks |
@@ -58,7 +58,7 @@ The why and the date of each rule are in `docs/09-decisions-log.md` (search `[pr
 - **Markers.** ⚑ = a pending decision for Francis (collect, don't decide). ◈ = deliberately left open (don't "fix" it).
 - **Testing.** Every feature ships with tests; every bug fix adds a test that would have caught it; each test's purpose is written first as a plain sentence. Run `npm run check` before every commit; never commit if it fails. Before each milestone, run the manual checklist in `docs/testing.md`. A pull request's own manual checks go in its text; only the designer edits the gate list's numbered lines.
 - **Honesty.** Say what you couldn't test, what's fragile, and what's a workaround. No overselling.
-- **Docs current.** A decision goes into `docs/09-decisions-log.md` in the same commit, and comes out of `10-open-questions.md`. The spec line: the design agent writes it, in the same commit for its own rulings; for a builder's departure, after the merge (lc-3).
+- **Docs current.** A decision goes into `docs/09-new/<branch>.md` in the same commit (never 09's end; docs-sync folds it in), and comes out of `10-open-questions.md`. The spec line: the design agent writes it, in the same commit for its own rulings; for a builder's departure, after the merge (lc-3).
 - **Branches and pull requests.** Each step on a branch named after it (e.g. `m2-e3-undo`), pushed. A spec's tickets merge into its integration branch; its one pull request goes to `main`. Other work has its own pull request. `main` is protected. Merge only when check, database and layout are green and Francis says yes; his standing yes covers a green, locally reviewed pull request, but not a migration he hasn't pushed, a screen he hasn't seen, or a draft. Previews use the **test** Supabase project.
 - **Checks.** Pull requests run check, database and layout by day. A merge to `main` runs check and database, and going live waits for those only; the night run (07:00 UTC) checks everything on `main`, pictures included, and a red one is fixed first thing next day (`docs/testing.md`, The GitHub check).
 - **One integration branch per spec** (ib-1, `docs/design/rulings/process-integration-branch-2026-11-27.md`). The driver makes the branch `<spec-name>` from `main`. A fresh builder per ticket works on its own branch from the integration branch's tip, opens no pull request, pushes, and writes its status to `pr-text.md`. The driver merges each finished ticket branch into the integration branch. One draft pull request per spec, `Spec: <name> (Rows: #a, #b, …)`, opens after the first merge. One review at the end, one fresh fix worker, then the `ready` label, one layout run and sitting C. A ticket still blocked leaves it and follows from `main`. The driver adds `ready` after the local review and the fixes (`.claude/README.md`, Saving CI minutes).
@@ -93,7 +93,7 @@ Reworded 2026-11-27 (lp-11); the numbers 1 to 9 are unchanged, and code and test
 The build loop and its skills: `docs/design/rulings/process-loop-2026-11-27.md`; the skills are in `.claude/skills/` (`README.md` there).
 
 - **Issue tracker.** A spec is a file in `docs/specs/`; a ticket is a GitHub issue. See `docs/agents/issue-tracker.md`.
-- **Domain docs.** The domain is in `docs/04-data-model.md`; decisions are lines in `docs/09-decisions-log.md`, not ADR files. See `docs/agents/domain.md`.
+- **Domain docs.** The domain is in `docs/04-data-model.md`; decisions are lines in `docs/09-decisions-log.md` and `docs/09-new/`, not ADR files. See `docs/agents/domain.md`.
 
 ## Stack
 
@@ -131,7 +131,6 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - `python -I` hides user site-packages (PyMuPDF): use `python -E`.
 - Dependabot pull requests need no secrets: CI runs a local Supabase; a PR behind main needs `@dependabot rebase`.
 - Never `--no-verify`, not even on a local or temporary commit (or an amend): a "temporary" commit can be pushed by accident. If the hook fails, fix the cause or ask.
-- In a merge conflict in `docs/11-modelling-gaps.md`, keep one row per G-id (the newer, ruled one), never both sides; check with `grep -oE "^\| G-[0-9]+ " docs/11-modelling-gaps.md | sort | uniq -d`.
 - A pull request that conflicts with `main` starts no CI run on push: before a final push check `gh pr view <n> --json mergeable` and merge `main` in first if it says CONFLICTING. (Merely behind `main` is not a reason to merge it in.)
 - A pull request brought up to `main` after a long wait keeps stale paperwork: the departures in its own text and the spec lines it touches must be brought up to what has been ruled and applied since, in the same push as the merge (flagged twice on #628).
 - A test that runs git must strip every `GIT_*` variable from its env (`withoutGitVariables`, `scripts/git-test-env.mjs`): inside a commit hook they aim its throwaway repository at the real one.

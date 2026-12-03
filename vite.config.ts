@@ -3,6 +3,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { BRAND } from './src/brand.ts';
+import { buildPages } from './src/buildPages.ts';
 
 // Page colour from src/ui/tokens.css (light theme).
 const PAGE_LIGHT = '#FAFAF7';
@@ -50,8 +51,8 @@ export default defineConfig({
     }),
   ],
   build: {
-    // The app, plus the hidden component gallery (docs/06 "Gallery and screenshot tests").
-    rollupOptions: { input: { main: 'index.html', gallery: 'gallery.html' } },
+    // The app, plus the hidden component gallery only when the build asks for it (src/buildPages.ts).
+    rollupOptions: { input: buildPages(process.env) },
   },
   test: {
     // App tests, plus the tests of the repo's own scripts. Database tests run separately with `npm run test:db`.
