@@ -6,6 +6,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
 import { checkEntry } from './editor.ts';
+import { keepOnSave } from './keptEntries.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
@@ -47,7 +48,8 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
   if (packs.error) return null;
   const ids = packs.data.map((pack) => pack.id);
   const [entries, guides, uses] = await Promise.all([
-    allRows((from, to) => db.from('library_entries').select('id, pack_id, kind').in('pack_id', ids).order('id').range(from, to)),
+    // A kept entry (#316: removed from the pack, kept while something uses it) isn't counted: it is in no list.
+    allRows((from, to) => db.from('library_entries').select('id, pack_id, kind, removed').in('pack_id', ids).order('id').range(from, to)),
     // Only the creation guide of each rules set, not the whole set: its step titles are the pack's words for kinds.
     allRows((from, to) => db.from('library_entries').select('id, pack_id, guide:data->creationGuide').in('pack_id', ids).eq('kind', 'rulesSet').order('id').range(from, to)),
     db.from('campaign_packs').select('pack_id, campaigns(name)').in('pack_id', ids),
@@ -57,7 +59,7 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
     .map((pack) => {
       const counts: Partial<Record<EntryKind, number>> = {};
       for (const entry of entries) {
-        if (entry.pack_id === pack.id) counts[entry.kind as EntryKind] = (counts[entry.kind as EntryKind] ?? 0) + 1;
+        if (entry.pack_id === pack.id && entry.removed !== true) counts[entry.kind as EntryKind] = (counts[entry.kind as EntryKind] ?? 0) + 1;
       }
       const extraMeta = (pack.extra_meta ?? {}) as Record<string, unknown>;
       const guide = guides.find((row) => row.pack_id === pack.id)?.guide;
@@ -101,20 +103,29 @@ export async function withHiddenFields<T extends { id: string; data: Record<stri
   return rows.map((row) => (hidden.has(row.id) ? { ...row, data: { ...row.data, ...hidden.get(row.id) } } : row));
 }
 
-/** A pack's entries (what the database lets this person see). */
+/**
+ * A pack's entries (what the database lets this person see). An entry kept, marked removed (#316), is left out: it is
+ * no longer one of the pack's entries (the library's list, the preview's compare, an export, an entry edit and a copy
+ * never see it); the campaigns using the pack still read it by name.
+ */
 export async function loadPackEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
-  const data = await allRows((from, to) =>
-    db.from('library_entries').select('id, kind, pack_entry_id, name, data').eq('pack_id', packId).order('id').range(from, to),
+  const rows = await allRows((from, to) =>
+    db.from('library_entries').select('id, kind, pack_entry_id, name, data, removed').eq('pack_id', packId).order('id').range(from, to),
   );
-  if (!data) return null;
+  if (!rows) return null;
+  const data = rows.filter((row) => row.removed !== true);
   const whole = await withHiddenFields(db, [packId], data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
   if (!whole) return null;
   return whole.map((row) => ({ kind: row.kind as EntryKind, packEntryId: row.pack_entry_id, name: row.name, data: row.data }));
 }
 
-/** What import_pack takes: the pack's details and its entries. */
-const toArgs = (pack: ReadPack): { meta: Json; entries: Json } => ({
+/**
+ * What import_pack takes: the pack's details and its entries; on a save over a stored pack, `keep`: the entries the file
+ * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`).
+ */
+const toArgs = (pack: ReadPack, keep?: { kind: string; pack_entry_id: string }[]): { meta: Json; entries: Json } => ({
   meta: {
+    ...(keep ? { keep } : {}),
     name: pack.meta.name,
     version: pack.meta.version,
     kind: pack.meta.kind,
@@ -224,7 +235,9 @@ export const editPackEntry = defineCommand({
       warnings: [],
       problems: [],
     };
-    const { error } = await db.rpc('import_pack', { ...toArgs(updated), replace_pack_id: input.packId });
+    const keep = await keepOnSave(db, input.packId, entries);
+    if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
+    const { error } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't save the change. Nothing was changed; try again.");
     return ok(input.packEntryId);
   },
@@ -250,14 +263,19 @@ export const deletePack = defineCommand({
   run: async (db, _user, input) => fromWrite(await db.from('packs').delete().eq('id', input.packId).select('id')),
 });
 
-/** Replaces a pack's contents with a newer file's (entries matched by kind and id). Your own packs only. */
+/**
+ * Replaces a pack's contents with a newer file's (entries matched by kind and id). Your own packs only. An entry the
+ * file leaves out that a character, a campaign's rule choice or a place still uses is kept, marked removed (#316).
+ */
 export const updatePack = defineCommand({
   name: 'library.update',
   log: 'none',
   target: (input: { packId: string; ownerUserId: string; pack: ReadPack }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack), replace_pack_id: input.packId });
+    const keep = await keepOnSave(db, input.packId, input.pack.entries);
+    if (!keep) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
+    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
     return ok(data);
   },

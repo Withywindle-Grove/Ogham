@@ -522,9 +522,14 @@ export function createFakeDb(): FakeWorld {
       Object.assign(pack, details);
       packId = String(pack.id);
       const keep = new Set(entries.map((e) => `${String(e.kind)}/${String(e.pack_entry_id)}`));
+      // Like the database (#316): an entry the file leaves out that the app names in meta.keep stays, marked removed.
+      const spared = new Set((Array.isArray(meta.keep) ? (meta.keep as Row[]) : []).map((k) => `${String(k.kind)}/${String(k.pack_entry_id)}`));
       tables.library_entries = tables.library_entries.filter(
-        (e) => e.pack_id !== packId || keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`),
+        (e) => e.pack_id !== packId || keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`) || spared.has(`${String(e.kind)}/${String(e.pack_entry_id)}`),
       );
+      for (const e of tables.library_entries) {
+        if (e.pack_id === packId && !keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`)) e.removed = true;
+      }
     } else {
       packId = newId('pack');
       tables.packs.push({ id: packId, owner_user_id: user, campaign_id: null, created_at: now, ...details });
@@ -532,10 +537,10 @@ export function createFakeDb(): FakeWorld {
     for (const e of entries) {
       const found = tables.library_entries.find((x) => x.pack_id === packId && x.kind === e.kind && x.pack_entry_id === e.pack_entry_id);
       if (found) {
-        Object.assign(found, { name: e.name, data: e.data });
+        Object.assign(found, { name: e.name, data: e.data, removed: false });
         splitHidden(found, true);
       } else {
-        const made: Row = { id: newId('entry'), pack_id: packId, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data };
+        const made: Row = { id: newId('entry'), pack_id: packId, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: false };
         splitHidden(made, false);
         tables.library_entries.push(made);
       }

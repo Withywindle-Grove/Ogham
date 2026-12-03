@@ -7,6 +7,7 @@ import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts'
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { allRows } from './allRows.ts';
 import { withHiddenFields } from './library.ts';
 import { encumbranceModeOf, ruleGroupPicksOf, withRuleGroupPick, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import { defaultChoices, readOptions, type Choices } from './options.ts';
@@ -55,8 +56,12 @@ export interface CampaignPack {
   statBlockLayout?: StatBlockLayout | null;
 }
 
-/** An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). */
-export type CampaignEntry = PackEntry & { packId: string; entryId?: string };
+/**
+ * An entry in the campaign's setting rules; `entryId` is its row (an item line points back to it). `removed`: the pack's
+ * newest version left it out while something here still used it, so it is kept, marked removed (#316): read by name,
+ * offered nowhere (the stack marks it off, `resolveStack`).
+ */
+export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true };
 
 const asStrings = (value: unknown): Record<string, string> =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -164,9 +169,14 @@ export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: 
     if (page.data.length < LIBRARY_PAGE) break;
     after = page.data[page.data.length - 1]!.id;
   }
-  // The GM gets items' hidden fields back; players never receive them.
-  const whole = await withHiddenFields(db, wanted, data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
-  if (!whole) return null;
+  // The GM gets items' hidden fields back; players never receive them. And which of these entries are kept, marked
+  // removed (#316): their ids only, read under the entries' own read rule.
+  const [whole, kept] = await Promise.all([
+    withHiddenFields(db, wanted, data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> }))),
+    data.length === 0 ? Promise.resolve([]) : allRows((from, to) => db.from('library_entries').select('id').in('pack_id', wanted).eq('removed', true).order('id').range(from, to)),
+  ]);
+  if (!whole || !kept) return null;
+  const removed = new Set(kept.map((row) => row.id));
   return whole.map((row) => ({
     entryId: row.id,
     packId: row.pack_id,
@@ -174,6 +184,7 @@ export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: 
     packEntryId: row.pack_entry_id,
     name: row.name,
     data: row.data,
+    ...(removed.has(row.id) ? { removed: true as const } : {}),
   }));
 }
 

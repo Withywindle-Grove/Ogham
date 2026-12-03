@@ -26,7 +26,8 @@ export type ResolvedEntry = CampaignEntry & {
   preferred: boolean;
   /**
    * Set when the campaign's options switch it off (its `option` spec, of-3; optionGate.ts): kept in the setting so a
-   * character who already has it still shows it, and left out of every list (`entriesInPlay`).
+   * character who already has it still shows it, and left out of every list (`entriesInPlay`). Also set, to
+   * `REMOVED_OFF`, on an entry its pack's newest version removed while something here still used it (#316).
    */
   optionOff?: string;
   /** The words for `optionOff` on a row ("Off · Bronze": the choice that switches it off; bq3-17 (6)). */
@@ -34,6 +35,12 @@ export type ResolvedEntry = CampaignEntry & {
   /** Every figure an attached pack's patch changed, for the breakdown ("AC −1 · Bronze, Mire zine"; of-13). */
   patched?: PatchLine[];
 };
+
+/** `optionOff` on an entry kept, marked removed (#316): not an option's spec; no choice switches it back on. */
+export const REMOVED_OFF = 'removed';
+
+/** The words on a kept removed entry's row (#316): "Off: no longer in <pack>" (⚑ for Francis: the words). */
+export const removedOffLabel = (packName: string) => `Off: no longer in ${packName}`;
 
 export const entryKey = (entry: { kind: string; packEntryId: string }) => `${entry.kind}:${entry.packEntryId}`;
 
@@ -60,12 +67,16 @@ export function resolveStack(entries: CampaignEntry[], packs: StackPack[]): Reso
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   for (const [key, group] of groups) {
-    const ranked = [...group].sort((a, b) => rankOf(a.packId) - rankOf(b.packId));
-    const chosen = order.find((pack) => key in pack.overrides && group.some((e) => e.packId === pack.packId));
+    // An entry kept, marked removed (#316), gives way to a copy still in another pack, whatever the order.
+    const ranked = [...group].sort((a, b) => Number(!!a.removed) - Number(!!b.removed) || rankOf(a.packId) - rankOf(b.packId));
+    const chosen = order.find((pack) => key in pack.overrides && group.some((e) => e.packId === pack.packId && !e.removed));
     const winner = (chosen && ranked.find((e) => e.packId === chosen.packId)) ?? ranked[0]!;
     resolved.push({ ...winner, alsoIn: ranked.filter((e) => e !== winner).map((e) => e.packId), preferred: Boolean(chosen) });
   }
-  return resolved;
+  // A kept removed entry is off (#316): still read by name, offered nowhere (`entriesInPlay`), its row "Off: no longer in
+  // <pack>" as a patch's removed entry is (of-14).
+  const packName = new Map(packs.map((pack) => [pack.packId, pack.name]));
+  return resolved.map((entry) => (entry.removed ? { ...entry, optionOff: REMOVED_OFF, offLabel: removedOffLabel(packName.get(entry.packId) ?? 'its pack') } : entry));
 }
 
 /**
