@@ -9,7 +9,8 @@
 //   * the log: a party send's line is everyone's, a character's its player's;
 //   * a link's code never reaches a player (rp-11): a send keeps each link mark as its words only, a quoted label
 //     included, and a character send stays unread by the other players, its row and its log line both;
-//   * refusals in words (20261113220000): a name empty once its marks are words; two sends at once.
+//   * refusals in words (20261113220000): a name empty once its marks are words; two sends at once;
+//   * a hook's `givenAt` (#373) is kept for the GM and is in no send nor log line a player reads.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -46,7 +47,8 @@ beforeAll(async () => {
       npcs: [{ id: 'ew-marda', name: 'Marda', role: 'eel-wife', locationId: 'ew-sluice' }],
       adventureHooks: [
         { id: 'ew-lost-lantern', name: 'The lost lantern', text: LANTERN_WORDS, pays: 'A boat of your own', giverNpcId: 'ew-marda' },
-        { id: 'ew-bog-bounty', name: 'Bounty on the Bog lurker', text: BOUNTY_WORDS, pays: 'Ten silver a head' },
+        // Posted at one place (givenAt, #373): the GM's alone, never part of a send.
+        { id: 'ew-bog-bounty', name: 'Bounty on the Bog lurker', text: BOUNTY_WORDS, pays: 'Ten silver a head', givenAt: 'ew-sluice' },
       ],
     }),
   );
@@ -202,5 +204,23 @@ describe('sending a hook (hook.send)', () => {
     const refusal = results.find((r) => r.error)!.error!.message;
     expect(refusal).toBe("It wasn't sent again: the party already has it. Nothing changed.");
     expect(must(await world.admin.from('hook_sends').select('id').eq('hook_key', 'ew-bog-bounty').is('actor_id', null).eq('undone', false))).toHaveLength(1);
+  });
+});
+
+describe("where a hook is given is the GM's alone (givenAt; spec adventure-format, B2, #373)", () => {
+  // Purpose: a hook's `givenAt` is kept on the GM's entry, but a sent hook carries its words alone to a player: no
+  // player's sends nor log lines hold `givenAt` or the place it names, though the bounty was sent to each of them.
+  it('is kept for the GM, and no send nor log line a player reads carries it', async () => {
+    const entry = must(await world.gm.db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'adventureHook').eq('pack_entry_id', 'ew-bog-bounty').single());
+    expect(entry.data).toMatchObject({ givenAt: 'ew-sluice' });
+    for (const person of [world.playerA, world.playerB]) {
+      const rows = await sendsAs(person);
+      expect(rows.some((r) => r.hook_key === 'ew-bog-bounty')).toBe(true);
+      const lines = JSON.stringify(must(await person.db.from('events').select('id, before, after').eq('campaign_id', world.campaignId).eq('target_table', 'hook_sends')));
+      for (const payload of [JSON.stringify(rows), lines]) {
+        expect(payload).not.toContain('givenAt');
+        expect(payload).not.toContain('ew-sluice');
+      }
+    }
   });
 });

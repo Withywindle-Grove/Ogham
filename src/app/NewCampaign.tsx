@@ -19,6 +19,10 @@ import { campaignPresets, defaultChoices, readOptions, readPresets, resolveRules
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
+import { packRefId } from '../modules/library/packMeta.ts';
+import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
+import { withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, SetupRulesStep, shortNameOf } from './CampaignSetupSteps.tsx';
 import { readChosenPack, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
@@ -110,9 +114,16 @@ export function NewCampaign({
   // The same reading as a later change of the rule (A3, loadMethod.ts).
   const presetMode = loadMethodOf(packChoices);
   // An option extending another picked pack's (of-1) shows on its base's row; its choice is the base's.
+  // A supplement (a pack with parts) draws as its group (C2), "Written for" naming the pack it prefers (sp-9).
+  const named = (list: readonly LibraryPack[]) => list.map((l) => ({ refId: packRefId(l.extraMeta, l.name), name: l.name }));
+  const pickedNamed = named(packs.filter((l) => picked.includes(l.id)));
   const sources: RuleSource[] = withExtends(chosen.map((p) => {
     const pack = packs.find((l) => l.id === p.id);
+    const parts = pack ? storedParts(pack.extraMeta) : undefined;
+    const groups = pack ? storedGroups(pack.extraMeta) : undefined;
+    const supplement = pack && parts ? { parts, ...(groups ? { groups } : {}), entries: p.entries, writtenFor: writtenForWords(storedPrefers(pack.extraMeta), pickedNamed, named(packs)), formatVersion: pack.formatVersion } : undefined;
     return {
+      ...(supplement ? { supplement } : {}),
       packId: p.id,
       name: p.name,
       shortName: pack ? shortNameOf(pack) : p.name,
@@ -363,6 +374,8 @@ export function NewCampaign({
                 }
           }
           onChoices={(packId, next) => setChoices((all) => ({ ...all, [packId]: next }))}
+          onAllow={(packId, ids, allowed) => setChoices((all) => ({ ...all, [packId]: withPicks(all[packId] ?? {}, ids, allowed) }))}
+          onAllowPart={(packId, part, allowed) => setChoices((all) => ({ ...all, [packId]: withPartAllowed(all[packId] ?? {}, part, allowed, entries[packId] ?? []) }))}
           app={{ groups: appGroups, onChange: (ruleId, value) => setApp(...appRuleSetting(ruleId, value)) }}
           picks={groupPicks}
           onPick={(ruleKey, packId) => setGroupPicks((all) => ({ ...all, [ruleKey]: packId }))}

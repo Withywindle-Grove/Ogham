@@ -197,3 +197,15 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     ]);
   });
 });
+
+describe('a link the Pack Creator added (lb-21; spec adventure-format, B2, #373)', () => {
+  // Purpose: a route marked `added: true` reads as added; a route without the mark, or with any other value ("yes",
+  // false), reads exactly as before, with no `added` key, so the book's own links are unchanged.
+  it('reads added: true, and nothing else, into the route', () => {
+    const at = { from: 'sm-wheel', to: 'sm-sluice', travel: { value: 1, unit: 'turn' } };
+    expect(readRoute('sm-race', { ...at, added: true })?.added).toBe(true);
+    for (const added of [undefined, false, 'yes', 1, 'true']) {
+      expect(readRoute('sm-race', { ...at, ...(added === undefined ? {} : { added }) })).not.toHaveProperty('added');
+    }
+  });
+});

@@ -1,0 +1,9 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "stack-reed-parts", "name": "Invented reed supplement (#340)", "version": "0.1", "kind": "setting" },
+  "groups": [{ "id": "boons", "name": "Reed boons", "mode": "pickMany", "of": "classes" }],
+  "parts": [{ "id": "adventure", "name": "The reed adventure", "kind": "adventure" }, { "id": "reed-rules", "name": "Reed rules", "kind": "rules" }],
+  "statBlocks": [{ "id": "reed-wisp", "name": "Reed wisp", "part": "adventure" }],
+  "items": [{ "id": "reed-lamp", "name": "Reed lamp", "category": "gear", "weightCoin": 1, "part": "reed-rules" }]
+}

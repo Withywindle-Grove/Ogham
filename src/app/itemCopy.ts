@@ -1,6 +1,6 @@
 // An item's copy as a character's line holds it, taken from a library entry or made from a name. Logic only: the
 // Add item screen (AddItem.tsx), the starting gear and a patron's garb read it, so it lives in a .ts file
-// (cs-11, tome/no-screen-import).
+// (cs-35, tome/no-screen-import).
 import type { ItemCopy } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 

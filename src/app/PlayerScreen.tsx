@@ -455,6 +455,8 @@ export function PlayerScreen({
         }
       >
         <RetiredBanner db={db} user={user} campaign={campaign} />
+        {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair). */}
+        {current === 'player' && view?.flag}
         {current === 'player' ? (
           // The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
           // hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly

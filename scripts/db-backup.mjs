@@ -56,7 +56,8 @@ for (const [label, flags] of [
     input: runnable,
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
-    env: { ...process.env, PATH: windows ? `${PG_BIN};${process.env.PATH}` : process.env.PATH },
+    // Without PGHOSTADDR or PGSERVICE from the caller: either could send pg_dump past the host checked above (#438).
+    env: { ...process.env, PGHOSTADDR: undefined, PGSERVICE: undefined, PATH: windows ? `${PG_BIN};${process.env.PATH}` : process.env.PATH },
   });
   const file = `backups/main-${stamp}-${label}.sql`;
   if (dump.status !== 0 || !dump.stdout) {

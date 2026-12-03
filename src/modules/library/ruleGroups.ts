@@ -26,6 +26,7 @@ import { requiresOn } from './optionGate.ts';
 import { extendsOption, madeChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
+import type { SupplementSource } from './supplementList.ts';
 
 /** When a rule can change, in words (lr-6). */
 export const WHEN_WORDS: Record<OptionalRule['changeLater'], string> = {
@@ -65,6 +66,8 @@ export interface RuleSource {
   choices: Choices;
   /** The pack's presets (its rules sets' `optionPresets`, A8); absent or empty when it names none. */
   presets?: readonly OptionPreset[];
+  /** A supplement's parts and groups (sp-8, sp-10; supplementList.ts): the list draws it as the supplement's group. Absent: as before. */
+  supplement?: SupplementSource;
 }
 
 export interface RuleOffer {

@@ -11,6 +11,7 @@ import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
+import { gateOf, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
@@ -18,7 +19,9 @@ import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../m
 import { withClassReach } from '../modules/library/raceReach.ts';
 import { withRaceOptions } from '../modules/library/raceOptions.ts';
 import { extendsOption, madeChoice, oldIdsOf } from '../modules/library/renamedChoices.ts';
-import { resolveStack, stackOrder, type ResolvedEntry } from '../modules/library/stack.ts';
+import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from '../modules/library/stack.ts';
+import { partOff } from '../modules/library/supplementParts.ts';
+import { pickOff } from '../modules/library/supplementGroups.ts';
 import { titledData } from '../modules/library/sourceTitles.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
@@ -102,9 +105,12 @@ export function choiceInPlay(setting: { all: readonly { kind: string; packEntryI
   if (!option) return undefined;
   // An option that extends another (of-1) has no choice of its own: the base's counts.
   if (typeof option.data.extends === 'string' && option.data.extends.trim()) return undefined;
+  const pack = setting.packs.find((p) => p.packId === option.packId);
+  // An adventure's own rule while its adventure isn't allowed (sp-4, US 27): at its default, its stored choice kept.
+  if (pack && partOff(option.data, gateOf(pack))) return typeof option.data.default === 'string' ? option.data.default : undefined;
   // Read through a rename (spec supplement-import, ticket #315): a choice stored under an old id the option replaces
   // counts, the new id first; the stored map is never rewritten.
-  const stored = setting.packs.find((p) => p.packId === option.packId)?.optionChoices ?? {};
+  const stored = pack?.optionChoices ?? {};
   const own = setting.all.filter((e) => e.kind === 'option' && e.packId === option.packId);
   const replaces = oldIdsOf(own, 'option', optionId);
   const chosen: unknown = madeChoice(stored, { id: optionId, replaces });
@@ -161,7 +167,20 @@ export function campaignEntriesInPlay<T extends CampaignEntry>(entries: readonly
  * of loadCampaignSetting, so tests (and the options audit against the real packs) read a stack the same way.
  */
 export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], settings: Record<string, unknown> | null): CampaignSetting {
-  const stacked = resolveStack(entries, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
+  // The campaign's allowed parts and pick-many members (campaignAllowed.ts; sp-8, sp-11, sp-3): one gate per pack, since
+  // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
+  // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept
+  // out never wins the stack over another pack's copy in play: an entry not allowed doesn't exist in the campaign (sp-8).
+  const gates = new Map(packs.map((p) => [p.packId, gateOf(p)]));
+  const keptOut = (entry: CampaignEntry): string => {
+    const gate = gates.get(entry.packId);
+    const part = partOff(entry.data, gate);
+    if (part) return partKey(part);
+    return pickOff(entry, gate) ? pickKey(entry.packEntryId) : '';
+  };
+  const allowedKeys = new Set(entries.filter((e) => !keptOut(e)).map(entryKey));
+  const stackable = entries.filter((e) => e.kind === 'option' || e.kind === 'patch' || !keptOut(e) || !allowedKeys.has(entryKey(e)));
+  const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
   const choices = choicesInPlay({ all: stacked, packs });
   // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
   // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
@@ -171,17 +190,21 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // entries (the winning copy included), each figure changed named for the breakdown; a patch that removes the
   // entry marks it off like an option does, with the choice's words ("Off · Bronze").
   const order = stackOrder(packs);
-  const patches = patchesInPlay(readPatches(stacked, order), choices);
+  // A patch in a part the campaign doesn't allow applies nowhere (sp-8), whatever its choice.
+  const patches = patchesInPlay(readPatches(stacked.filter((e) => e.kind !== 'patch' || !keptOut(e)), order), choices);
   const label = (spec: string) => choiceWords(stacked, spec);
   const inPlayOf = <T extends ResolvedEntry>(entry: T): T => {
     const { inPlay, offBy, data } = optionGate(entry, choices);
+    // Kept out by its part or its pick-many group: marked off, with no "Off: …" words (a carried line reads them; the
+    // screens that say "Not in this campaign" are spec C's C05 and C07).
+    const notAllowed = keptOut(entry);
     const patched = entry.kind === 'option' || entry.kind === 'patch' ? null : applyPatches({ kind: entry.kind, packEntryId: entry.packEntryId, data }, patches, label);
-    const off = inPlay ? (patched?.removedBy ?? '') : offBy;
-    if (!off && data === entry.data && (!patched || patched.lines.length === 0)) return entry;
+    const off = notAllowed ? '' : inPlay ? (patched?.removedBy ?? '') : offBy;
+    if (!off && !notAllowed && data === entry.data && (!patched || patched.lines.length === 0)) return entry;
     return {
       ...entry,
       data: patched?.data ?? data,
-      ...(off ? { optionOff: off, offLabel: `Off: ${label(off)}` } : {}),
+      ...(notAllowed ? { optionOff: notAllowed } : off ? { optionOff: off, offLabel: `Off: ${label(off)}` } : {}),
       ...(patched && patched.lines.length > 0 ? { patched: patched.lines } : {}),
     };
   };
@@ -214,10 +237,10 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // A pack's own stored choices for options another pack's entry won in the stack; its options in play are read
   // (checked against their choices, of-1) in `choices` already.
   const ownChoices = (pack: CampaignPack) =>
-    Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
+    Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !isAllowedKey(id) && !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
   const bottomUp = [...stackOrder(packs)].reverse();
   const sets = bottomUp.flatMap((pack) =>
-    resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
+    resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e)).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
   );
   const sections = sets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');

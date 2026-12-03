@@ -171,6 +171,7 @@ import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './camp
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
+import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
@@ -680,7 +681,8 @@ export function SceneTime({
   };
   const tables = useMemo(() => {
     const map = new Map<string, ReadTable>();
-    for (const e of setting?.all ?? []) {
+    // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
+    for (const e of entriesInPlay(setting?.all ?? [])) {
       if (e.kind !== 'table') continue;
       const read = readTable(e.packEntryId, e.name, e.data);
       if (read) map.set(e.packEntryId, read);
@@ -845,7 +847,7 @@ export function SceneTime({
   const perStep = mode ? stepSeconds(mode, units) : null;
   const hooks = gm
     ? hookSchedules(
-        (setting?.all ?? []).filter((e) => e.kind === 'hook').map((e) => e.data),
+        entriesInPlay(setting?.all ?? []).filter((e) => e.kind === 'hook').map((e) => e.data),
         { units, stepSeconds: perStep, startedAt: expedition?.startedAt ?? null, mode: expedition?.mode ?? null },
       )
     : { schedules: [], skipped: [] };

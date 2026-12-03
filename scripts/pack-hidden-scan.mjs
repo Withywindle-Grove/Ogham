@@ -12,6 +12,7 @@
 // Warnings never change the exit code. Used by scripts/pack-ruled-fields.mjs; tested in scripts/pack-hidden-scan.test.mjs.
 import { factFields, hiddenFacts, hiddenLabels } from '../src/modules/inventory/hiddenFacts.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
+import { startsUnidentified } from '../src/modules/characters/play.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -47,9 +48,6 @@ function leakWords(text, face) {
   return [...found];
 }
 
-const negative = (block) => isObject(block) && typeof block.magicBonus === 'number' && block.magicBonus < 0;
-/** The 22 Nov test: an item starts unidentified (its category is marked so) or cursed (`cursed`, or a negative magic bonus). */
-const startsHidden = (item, unidentified) => (isText(item.category) && unidentified.has(item.category)) || item.cursed === true || negative(item.weapon) || negative(item.armour);
 
 /** An item's truth in words: the details of the facts the app keeps hidden on it (hiddenFacts: true name, bonus, powers, hidden fields). */
 function itemTruth(item) {
@@ -109,10 +107,12 @@ const SENSES = "players read it before a reveal, so say only what the senses tel
 export function hiddenScanFindings(file) {
   if (!isObject(file)) return [];
   const categories = entriesOf(file, 'rulesSets').flatMap((rules) => (Array.isArray(rules.itemCategories) ? rules.itemCategories.filter(isObject) : []));
-  const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
+  // The 22 Nov test, as the app reads it (startsUnidentified, src/modules/characters/play.ts): cursed or a negative magic
+  // bonus; else the item's own `startsUnidentified` (true or false, #375) over its category's `unidentified`.
+  const rulesSets = entriesOf(file, 'rulesSets');
   const faceOf = (item, withAppearsAs = true) =>
     hintWords([item.category, withAppearsAs ? item.appearsAs : '', ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])].filter(isText).join(' '));
-  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && startsHidden(item, unidentified)).map((item) => [item.id.trim(), item]));
+  const hidden = new Map(entriesOf(file, 'items').filter((item) => isText(item.id) && startsUnidentified(item, rulesSets)).map((item) => [item.id.trim(), item]));
   const named = new Map(entriesOf(file, 'items').filter((item) => isText(item.id)).map((item) => [item.id.trim(), item]));
 
   // A held line's magic item goes with its item's scan when the item is a hidden one of this pack (the one walk finds it).

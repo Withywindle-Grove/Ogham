@@ -177,3 +177,26 @@ describe('a link may name an adventure hook (pf-5a)', () => {
     expect(plainLinks(text)).toBe('Marda offers the lost lantern; see also ew bog bounty.');
   });
 });
+
+describe('where a hook is given (givenAt; spec adventure-format, B2, #373)', () => {
+  const given = () => ({ ...adventure(), adventureHooks: [{ ...adventure().adventureHooks[1]!, givenAt: ' ew-sluice ' }, { id: 'ew-odd', name: 'Odd', text: 'Words.', pays: 'Nothing', givenAt: 4 }] });
+
+  // Purpose: a hook's `givenAt` is read, trimmed, as the one place it is given at; a hook without one reads as before
+  // (no `givenAt` key); one that isn't words reads as given anywhere, with a note.
+  it('reads givenAt, and notes one that isn’t words', () => {
+    const { hooks, notes } = readAdventureHooks(given());
+    expect(hooks[0]?.givenAt).toBe('ew-sluice');
+    expect(hooks[1]).not.toHaveProperty('givenAt');
+    expect(readAdventureHooks(adventure()).hooks.every((h) => !('givenAt' in h))).toBe(true);
+    expect(notes).toEqual(['adventureHooks: "ew-odd": givenAt should be a place\'s id; it reads as given anywhere.']);
+  });
+
+  // Purpose: the importer keeps a hook's `givenAt` on its GM-only entry, and an export writes it back as written.
+  it('is kept on the hook’s entry and written back on export', () => {
+    const [entry] = hookEntries(given()).entries;
+    expect(entry?.data).toMatchObject({ givenAt: 'ew-sluice' });
+    expect(hookEntries(adventure()).entries.every((e) => !('givenAt' in e.data))).toBe(true);
+    const { file } = packFile({ name: 'The eel weirs', version: '0.1', kind: 'adventure' }, hookEntries(given()).entries);
+    expect((file.adventureHooks as Record<string, unknown>[])[0]).toMatchObject({ id: 'ew-bog-bounty', givenAt: 'ew-sluice' });
+  });
+});

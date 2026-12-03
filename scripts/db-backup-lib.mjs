@@ -23,14 +23,43 @@ export function linkedProjectProblem(refText) {
   return null;
 }
 
-/** The main project's ref as a whole name: not part of a longer one. */
-const MAIN_REF_WORD = new RegExp(`(?<![a-z0-9])${MAIN_PROJECT_REF}(?![a-z0-9])`);
+/**
+ * The value the dump script gives a connection variable, from its own `export NAME="value"` line (the CLI's dump
+ * scripts start with one each, e.g. `export PGHOST="$PGHOST"`, filled in on --dry-run); the last one wins, as in
+ * bash; undefined when there is none.
+ */
+function exportedValue(text, name) {
+  const lines = [...text.matchAll(new RegExp(`^[ \\t]*export[ \\t]+${name}=(["']?)([^"'\\s]*)\\1[ \\t]*\\r?$`, 'gm'))];
+  return lines.at(-1)?.[2];
+}
 
 /**
- * Why the backup must stop, from the dump script the CLI printed (`db dump --linked --dry-run`), or null to go on. It
- * holds short-lived connection details, so the reason never repeats the script or any value in it.
+ * True when the script could set its host or user some way the reader above doesn't see (review of #438): a
+ * `PGHOST=` or `PGUSER=` outside a plain export line, a `-h` or `--host` flag, or a connection URL. The CLI's own
+ * dump scripts (v2.119.0, pkg/migration/scripts/dump_*.sh) have none of these.
+ */
+function hostSetElsewhere(text, ...names) {
+  for (const name of names) {
+    const all = text.match(new RegExp(`\\b${name}=`, 'g'))?.length ?? 0;
+    const read = text.match(new RegExp(`^[ \\t]*export[ \\t]+${name}=(["']?)([^"'\\s]*)\\1[ \\t]*\\r?$`, 'gm'))?.length ?? 0;
+    if (all !== read) return true;
+  }
+  return /(^|\s)-h(\s|$)|--host\b|:\/\//m.test(text);
+}
+
+/**
+ * Why the backup must stop, from the dump script the CLI printed (`db dump --linked --dry-run`), or null to go on. The
+ * main project counts only where it names the target (#429): the whole host is db.<ref>.supabase.co, or, through the
+ * pooler, the user is <role>.<ref>. The ref anywhere else (a password, a database name, a comment) does not. It holds
+ * short-lived connection details, so the reason never repeats the script or any value in it.
  */
 export function dumpTargetProblem(scriptText) {
-  if (MAIN_REF_WORD.test(String(scriptText ?? ''))) return null;
-  return `the dump the Supabase CLI would run is not the main project's, though the link file names it. Check that SUPABASE_PROJECT_ID isn't set to another project (it wins over the link), then try again.`;
+  const text = String(scriptText ?? '');
+  const notMain = `the dump the Supabase CLI would run is not the main project's, though the link file names it. Check that SUPABASE_PROJECT_ID isn't set to another project (it wins over the link), then try again.`;
+  if (hostSetElsewhere(text, 'PGHOST', 'PGUSER')) return notMain;
+  const host = exportedValue(text, 'PGHOST') ?? '';
+  if (host === `db.${MAIN_PROJECT_REF}.supabase.co`) return null;
+  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(host);
+  if (pooler && new RegExp(`^[a-z0-9_]+\\.${MAIN_PROJECT_REF}$`).test(exportedValue(text, 'PGUSER') ?? '')) return null;
+  return notMain;
 }

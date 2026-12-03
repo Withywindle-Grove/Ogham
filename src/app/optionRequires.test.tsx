@@ -94,7 +94,7 @@ describe('Rules for this campaign: add-ons, the load method and presets (options
     expect(rules.queryByRole('group', { name: 'Reed chorus' })).toBeNull();
 
     await user.click(rules.getByRole('button', { name: 'Optional rules: Fen Rules, 3 rules, none changed' }));
-    await user.click(within(rules.getByRole('group', { name: 'Lantern songs' })).getByRole('button', { name: 'On' }));
+    await user.click(within(rules.getByRole('group', { name: 'Lantern songs' })).getByRole('switch', { checked: false }));
     await waitFor(() => expect(choicesOf('link-fen')).toEqual({ 'lantern-songs': 'on' }));
     await user.click(await rules.findByRole('button', { name: 'Optional rules: Reed Zine, 1 rule, none changed' }));
     expect(await rules.findByRole('group', { name: 'Reed chorus' })).toBeTruthy();
@@ -105,7 +105,7 @@ describe('Rules for this campaign: add-ons, the load method and presets (options
     campaign({ fen: { 'lantern-songs': 'on' }, reed: { 'reed-chorus': 'on' } });
     const { user, rules } = await openRules();
     await user.click(await rules.findByRole('button', { name: 'Optional rules: Fen Rules, 3 rules, 1 changed' }));
-    await user.click(within(rules.getByRole('group', { name: 'Lantern songs' })).getByRole('button', { name: 'Off' }));
+    await user.click(within(rules.getByRole('group', { name: 'Lantern songs' })).getByRole('switch', { checked: true }));
 
     await waitFor(() => expect(choicesOf('link-reed')).toEqual({ 'reed-chorus': 'off' }));
     expect(choicesOf('link-fen')).toEqual({ 'lantern-songs': 'off' });
