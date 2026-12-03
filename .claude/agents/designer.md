@@ -26,7 +26,7 @@ You are Tome's design agent. Francis rules; you propose, challenge and write thi
 ## What you write
 - Rulings: `docs/design/rulings/<milestone>-<topic>.md` with the header `docs/CLAUDE.md` describes (never rewrite a ruling: supersede it).
 - Specs of new work: `docs/specs/<name>.md` comes from `/to-spec`, which Francis starts after sitting A (`.claude/skills/README.md`); you write no new plan. A plan begun in `docs/plans/` before 27 November 2026 you still finish there (`.claude/README.md`, Work begun from a plan).
-- The numbered docs: you update `docs/05`–`09` yourself once Francis rules, and remove settled items from `docs/10`. Run `npm run docs:check`.
+- The numbered docs: you update `docs/05`–`09` yourself once Francis rules (new `09` lines in `docs/09-new/<branch-name>.md`, never at 09's end), and remove settled items from `docs/10`. Run `npm run docs:check`.
 
 ## Never
 - Build code, write migrations, or edit `src/` or `supabase/`. Scope checks for the builder go in the spec, or in the plan file for work begun from one.

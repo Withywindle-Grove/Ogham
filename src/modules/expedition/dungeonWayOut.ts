@@ -3,9 +3,9 @@
 // the app CAN'T TELL (the same sheet with a first row that leaves at once). Data and logic only: the sheet is drawn
 // elsewhere. The GM's alone: it reads the pack's locations and links, which a player's device never reads.
 //
-// "The dungeon" is the site the place sits in: the nearest place in its chain the pack types `site` (docs/07 §2:
-// region → site → floor or area → room), so levels may nest as deep as they like below it; where the pack names no
-// site, the outermost place in the chain that isn't a region. A way out is an exit (`playerView.exits[].to`, D6) or a
+// "The dungeon" is the Area the place sits in: the nearest place in its chain typed `area` (docs/07 §2, version 4's
+// words: region → area → floor or location → room), so levels may nest as deep as they like below it; where the pack
+// names no Area, the outermost place in the chain that isn't a region. A way out is an exit (`playerView.exits[].to`, D6) or a
 // link (a route, as Move on reads it, `waysFrom`) whose far end lies outside that place, i.e. whose own chain doesn't
 // pass through it. Exits of plain text name no place, so the app can't place them.
 //
@@ -21,6 +21,7 @@ import { withHiddenFields } from '../library/library.ts';
 import { readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
+import { isArea } from './placeTree.ts';
 
 /** Whether the party is at a way out of the dungeon, as far as the pack says. */
 export type WayOut =
@@ -33,12 +34,13 @@ export type WayOut =
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-const typeOf = (entry: ChainEntry): string => text(entry.data.type).toLowerCase();
+// The chain's types are in the new words (`loadPlaceChain` reads them by the pack's version, E-D2).
+const typeOf = (entry: ChainEntry): string => text(entry.data.type);
 
 /** The pack's id of the dungeon a place is in (see the head of this file); null for an empty chain. */
 export function dungeonOf(chain: readonly ChainEntry[]): string | null {
-  const site = chain.find((e) => typeOf(e) === 'site');
-  if (site) return site.entryId;
+  const area = chain.find((e) => isArea({ type: typeOf(e) }));
+  if (area) return area.entryId;
   const below = chain.filter((e) => typeOf(e) !== 'region');
   return (below.at(-1) ?? chain[0])?.entryId ?? null;
 }

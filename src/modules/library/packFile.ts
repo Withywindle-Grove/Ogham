@@ -12,7 +12,7 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
-import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
+import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
 
@@ -167,8 +167,11 @@ export interface PackMeta {
   name: string;
   version: string;
   kind: PackKind;
-  /** The version the content actually follows (2 if it uses any version-2 part; 3 when the file says 3, I5). */
-  formatVersion: 1 | 2 | 3;
+  /**
+   * The version the content actually follows (2 if it uses any version-2 part; 3 or 4 when the file says so, I5 and
+   * E-D1). Version 4 keeps everything in 3 and writes a place's `type` in the screen's words (lb-18, `placeTypeOf`).
+   */
+  formatVersion: 1 | 2 | 3 | 4;
   source: string;
   notes: string;
   /** What else the file says about itself (author, licence…): kept and shown with the pack, not used. */
@@ -364,6 +367,19 @@ export function readPackJson(fileText: string): ReadResult {
           }
         }
       }
+      // A stat block's kinds (A-D7; ⚑ A-3): words from the one closed list, a fold read as its listed word, any other
+      // word kept as written; what is off is noted through `kindNotes`, as the checker reads it. Nothing reads them yet.
+      if (kind === 'statBlock' && raw.kinds !== undefined) {
+        if (!Array.isArray(raw.kinds)) {
+          data = Object.fromEntries(Object.entries(data).filter(([field]) => field !== 'kinds'));
+          warnings.push(`${key}: "${name}" has kinds that aren't a list of words; left out.`);
+        } else {
+          const words = raw.kinds.filter((k): k is string => typeof k === 'string');
+          for (const k of raw.kinds.filter((k) => typeof k !== 'string')) warnings.push(`${key}: "${name}" has a kind that isn't a word (${JSON.stringify(k)}); left out.`);
+          warnings.push(...kindNotes(words).map((n) => `${key}: "${name}": ${n}`));
+          data = { ...data, kinds: words.map((w) => kindOf(w) || w) };
+        }
+      }
       // A trait list with nothing to pick from (07 traitLists) imports, and the preview says so.
       if (kind === 'traitList' && !(Array.isArray(raw.entries) && raw.entries.some(isObject))) {
         warnings.push(`${key}: "${name}" has no entries, so there is nothing to pick from it.`);
@@ -443,15 +459,16 @@ export function readPackJson(fileText: string): ReadResult {
   const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
   const prefers = text(meta.prefers);
   const named = entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data }));
-  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers }));
+  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
+  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers, kind }));
   // What names a group (sp-10, sp-11): a pick-one holding other than one option, a pick-many member of another kind.
   warnings.push(...groupNotes(groups?.groups, named));
 
   const usedVersion2 = VERSION_2_PARTS.filter((part) => Array.isArray(file[part]) && (file[part] as unknown[]).length > 0);
-  // Versions 1, 2 and 3 are known (I5, #311): version 3 keeps everything in 1 and 2, and its adventure parts are read
-  // by the readers already built for them.
-  const declared = file.formatVersion === 3 ? 3 : file.formatVersion === 2 ? 2 : 1;
-  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2 && file.formatVersion !== 3) {
+  // Versions 1 to 4 are known (I5, #311; E-D1): version 3 keeps everything in 1 and 2, and its adventure parts are read
+  // by the readers already built for them; version 4 keeps everything in 3, its place types in the new words (lb-18).
+  const declared = file.formatVersion === 4 ? 4 : file.formatVersion === 3 ? 3 : file.formatVersion === 2 ? 2 : 1;
+  if (file.formatVersion !== undefined && file.formatVersion !== 1 && file.formatVersion !== 2 && file.formatVersion !== 3 && file.formatVersion !== 4) {
     warnings.push(
       `The file says format version ${JSON.stringify(file.formatVersion)}, which ${BRAND.appName} doesn't know; it was read as version ${usedVersion2.length > 0 ? 2 : 1}. Check the entries before saving.`,
     );
@@ -464,7 +481,6 @@ export function readPackJson(fileText: string): ReadResult {
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
-  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
 
   return {
     ok: true,
@@ -473,7 +489,7 @@ export function readPackJson(fileText: string): ReadResult {
         name,
         version: text(meta.version),
         kind,
-        formatVersion: declared === 3 ? 3 : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
+        formatVersion: declared === 4 || declared === 3 ? declared : declared === 2 || usedVersion2.length > 0 ? 2 : 1,
         source: text(meta.source),
         notes: text(meta.notes),
         extra: Object.fromEntries(Object.entries(meta).filter(([key]) => !KNOWN_META.includes(key) && !STORED_LISTS.includes(key))),

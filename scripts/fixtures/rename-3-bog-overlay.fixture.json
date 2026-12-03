@@ -1,0 +1,11 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "rename-bog-overlay", "name": "Invented bog overlay (#363)", "shortName": "Bog overlay", "version": "0.1", "kind": "setting", "requires": [{ "packId": "rename-mire-zine" }] },
+  "options": [
+    { "id": "lamps", "name": "Heavy lamps", "choices": [{ "id": "off", "name": "Off" }, { "id": "on", "name": "On" }], "default": "off" }
+  ],
+  "patches": [
+    { "id": "heavier-lamps", "byOption": "lamps=on", "match": { "kind": "item", "ids": ["lantern-of-the-drowned"] }, "change": { "weightCoin": { "delta": 1 } } }
+  ]
+}

@@ -28,12 +28,31 @@ if (!/sb_publishable_[A-Za-z0-9_-]{8,}/.test(code)) {
   process.exit(1);
 }
 
-// Vercel's ready-made format (Build Output API v3): the files, and "any path → index.html" like vercel.json.
+// The response headers vercel.json sets. A ready-made (--prebuilt) deploy never reads vercel.json, so they're carried
+// across here, each as a route that adds its headers and lets routing go on (code audit of 2026-12-02, finding 4: no
+// other site may show the app in a frame). Only the source "/(.*)" reads the same as a route's pattern, so any other
+// is refused rather than shipped as a wrong route.
+const headerEntries = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).headers ?? [];
+for (const { source } of headerEntries) {
+  if (source !== '/(.*)') {
+    console.error(`Refusing to package: vercel.json's header source "${source}" can't be carried across; only "/(.*)" reads the same as a route.`);
+    process.exit(1);
+  }
+}
+const headerRoutes = headerEntries.map(
+  ({ source, headers }) => ({ src: source, headers: Object.fromEntries(headers.map(({ key, value }) => [key, value])), continue: true }),
+);
+
+// Vercel's ready-made format (Build Output API v3): the headers, the files, and "any path → index.html" like vercel.json.
 rmSync('.vercel/output', { recursive: true, force: true });
 mkdirSync('.vercel/output', { recursive: true });
 cpSync('dist', '.vercel/output/static', { recursive: true });
 writeFileSync(
   '.vercel/output/config.json',
-  JSON.stringify({ version: 3, routes: [{ handle: 'filesystem' }, { src: '/(.*)', dest: '/index.html' }] }, null, 2),
+  JSON.stringify(
+    { version: 3, routes: [...headerRoutes, { handle: 'filesystem' }, { src: '/(.*)', dest: '/index.html' }] },
+    null,
+    2,
+  ),
 );
 console.log(`Packaged for Vercel, pointing at ${new URL(expected).hostname}.`);

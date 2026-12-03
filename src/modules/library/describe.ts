@@ -7,6 +7,7 @@ import { packAndPage, titledSource, type SourceTitles } from './sourceTitles.ts'
 import { workOut } from './formula.ts';
 import type { PackEntry } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextWords } from './ruleText.ts';
+import { isSituational, pursuitWithoutParts, situationalWords } from './situational.ts';
 import { availabilityEntryLines } from '../requests/shopStock.ts';
 
 export interface Line {
@@ -156,7 +157,9 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
     if (key === 'fields' && isRecord(value)) {
       for (const [label, field] of Object.entries(value)) {
         if (isEmpty(field) || hidden.has(label)) continue;
-        lines.push(lineOf(label, field, ctx, depth, hidden, gm));
+        // A figure that depends on the situation (a stat block's, a variant's) reads "7, 10 in its lair" (A-D6).
+        const situational = isSituational(field) ? situationalWords(field) : null;
+        lines.push(situational !== null ? { label, value: situational } : lineOf(label, field, ctx, depth, hidden, gm));
       }
       continue;
     }
@@ -224,7 +227,13 @@ export function describeEntry(
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
-  const shown = entry.kind === 'statBlock' ? Object.fromEntries(Object.entries(data).filter(([key]) => !STAT_BLOCK_BEHAVIOUR_KEYS.includes(key))) : data;
+  const shown =
+    entry.kind === 'statBlock'
+      ? Object.fromEntries(Object.entries(data).filter(([key]) => !STAT_BLOCK_BEHAVIOUR_KEYS.includes(key)))
+      : // A rules set's pursuit parts are read but shown on no screen yet (A-D5, ⚑ A-2).
+        entry.kind === 'rulesSet' && isRecord(data.pursuit)
+        ? { ...data, pursuit: pursuitWithoutParts(data.pursuit) }
+        : data;
   const lines = linesOf(shown, ctx, 0, hidden, gm);
   // Notes that differ by class ({ "lantern-warden": "…" }) can't be one paragraph; they show as lines.
   if (isRecord(data.notes) && !isEmpty(data.notes)) lines.push(lineOf('Notes', Object.fromEntries(Object.entries(data.notes).map(([k, v]) => [nameOf(k) ?? k, v])), ctx, 0, hidden, gm));

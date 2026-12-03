@@ -193,14 +193,14 @@ describe('the armour block on items (ruled 2026-10-29)', () => {
       ],
     });
     expect(notes).toEqual([
-      'items: "a": armour.ascending isn\'t read (write aac); the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier.',
-      'items: "a": armour.descending isn\'t read (write ac); the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier.',
-      'items: "a": armour.weightless isn\'t read; the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier.',
+      'items: "a": armour.ascending isn\'t read (write aac); the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for.',
+      'items: "a": armour.descending isn\'t read (write ac); the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for.',
+      'items: "a": armour.weightless isn\'t read; the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for.',
       'items: "b": armour.base should be a whole number.',
       'items: "b": armour.acBonus should be a whole number.',
       'items: "b": armour.type "thick" isn\'t one of light, medium, heavy.',
-      'items: "c": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier }.',
-      'items: "d": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier }.',
+      'items: "c": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for }.',
+      'items: "d": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for }.',
     ]);
   });
 

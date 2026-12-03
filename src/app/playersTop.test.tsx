@@ -73,14 +73,14 @@ const HARBOUR = {
 const JETTY = {
   id: 'the-jetty',
   name: '1 The jetty',
-  type: 'site',
+  type: 'area',
   parentId: 'drowned-harbour',
   playerView: { name: 'A jetty', text: 'Black piles and a mooring ring.' },
 };
 const GROTTO = {
   id: 'tidewife-grotto',
   name: 'The Tidewife’s grotto',
-  type: 'site',
+  type: 'area',
   parentId: 'drowned-harbour',
   playerView: { text: 'Dripping stone.' },
 };
@@ -96,7 +96,7 @@ const QUAY = {
 const QUAY_STEPS = {
   id: 'quay-steps',
   name: '2 The quay steps',
-  type: 'site',
+  type: 'area',
   parentId: 'the-quay',
   playerView: { name: 'Worn steps', text: 'Slick with weed.' },
 };
@@ -128,7 +128,7 @@ async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wad
     name: 'Fen Rules',
     version: '1',
     kind: 'setting',
-    format_version: 2,
+    format_version: 4,
     source: '',
     notes: '',
     updated_at: '2026-10-18T12:00:00Z',
@@ -140,7 +140,7 @@ async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wad
     name: 'The Reed Marches',
     version: '1',
     kind: 'adventure',
-    format_version: 2,
+    format_version: 4,
     source: '',
     notes: '',
     updated_at: '2026-10-18T12:00:00Z',

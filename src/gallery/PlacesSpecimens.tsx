@@ -29,14 +29,14 @@ const fen = (entryId: string, name: string, type: string, parentId: string | nul
 });
 const PLACES: PackPlace[] = [
   fen('region', 'The Long Fen', 'region', null), // words: names
-  fen('hex-0412', 'Heron Isle', 'area', 'region', { key: '0412', hex: '0412', terrain: 'marsh' }), // words: names
-  fen('heron-site', 'Heron Isle', 'site', 'hex-0412'), // words: names
-  fen('chapel', 'The Sunken Chapel', 'site', 'hex-0412'), // words: names
-  fen('reed-road', 'Along the Reed Road', 'site', 'hex-0412'), // words: names
-  fen('hex-0413', 'Saltreach and the Eel Weirs', 'area', 'region', { key: '0413', hex: '0413' }), // words: names
-  fen('saltreach', 'Saltreach', 'site', 'hex-0413', { settlement: true }), // words: names
+  fen('hex-0412', 'Heron Isle', 'location', 'region', { key: '0412', hex: '0412', terrain: 'marsh' }), // words: names
+  fen('heron-site', 'Heron Isle', 'area', 'hex-0412'), // words: names
+  fen('chapel', 'The Sunken Chapel', 'area', 'hex-0412'), // words: names
+  fen('reed-road', 'Along the Reed Road', 'area', 'hex-0412'), // words: names
+  fen('hex-0413', 'Saltreach and the Eel Weirs', 'location', 'region', { key: '0413', hex: '0413' }), // words: names
+  fen('saltreach', 'Saltreach', 'area', 'hex-0413', { settlement: true }), // words: names
   fen('fish-salt', 'Fish Market', 'building', 'saltreach'), // words: names
-  fen('ford', "Marlow's Ford", 'site', 'hex-0413'), // words: names
+  fen('ford', "Marlow's Ford", 'area', 'hex-0413'), // words: names
   fen('fish-ford', 'Fish Market', 'building', 'ford'), // words: names
   { ...fen('stair', "The Fishers' Stair", 'room', null), packId: 'pack-abbey', packName: 'The Drowned Abbey', packKind: 'adventure' }, // words: names
 ];
@@ -48,20 +48,20 @@ const here: Place = {
   notes: null,
   version: 1,
   notesVersion: 1,
-  pack: { packId: 'pack-fen', entryId: 'hex-0412', type: 'area', parentId: 'region', key: '0412' },
+  pack: { packId: 'pack-fen', entryId: 'hex-0412', type: 'location', parentId: 'region', key: '0412' },
   playersName: '',
   regionId: '',
   terrainId: 'marsh',
 };
 const RECENT: Place[] = [
-  { ...here, id: 'place-salt', name: 'Saltreach', pack: { packId: 'pack-fen', entryId: 'saltreach', type: 'site', parentId: 'hex-0413', key: '' }, terrainId: '' },
+  { ...here, id: 'place-salt', name: 'Saltreach', pack: { packId: 'pack-fen', entryId: 'saltreach', type: 'area', parentId: 'hex-0413', key: '' }, terrainId: '' },
   { ...here, id: 'place-camp', name: 'The Reed Camp with the Nine Drowned Steps and the Long Causeway', pack: null, terrainId: '' }, // words: names
 ];
 
 // Hexes by the dozen under the region (a region pack's shape), so the tree shows "Show N more". // words: names
 const MANY: PackPlace[] = [
   ...PLACES,
-  ...Array.from({ length: 44 }, (_, i) => fen(`hex-${500 + i}`, `Hex ${500 + i} of the fen`, 'area', 'region', { key: String(500 + i), hex: String(500 + i) })),
+  ...Array.from({ length: 44 }, (_, i) => fen(`hex-${500 + i}`, `Hex ${500 + i} of the fen`, 'location', 'region', { key: String(500 + i), hex: String(500 + i) })),
 ];
 
 const none = () => undefined;

@@ -59,10 +59,10 @@ const HARBOUR = {
     { id: 'tidewife-bargain', name: 'What the Tidewife’s bargain costs', gmOnly: true, button: 'The bargain', text: 'A name, given freely, and never asked back.' },
   ],
 };
-const JETTY = { id: 'the-jetty', name: '1 The jetty', type: 'site', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' } };
+const JETTY = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' } };
 
 function seed() {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
   for (const data of [HARBOUR, JETTY]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
 }
@@ -166,7 +166,7 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
   // still has Rules (the "none" counts as a stand-in), and the sheet shows the same card as "Checks here": "No
   // encounters here." with its switch on, the pack's sentence and whose rule it is; switched off, encounters as usual.
   it('a “none” place: Rules opens the same card as “Checks here”, and its switch works the same way', async () => {
-    const QUAY = { id: 'the-quay', name: '1. The Quay', type: 'site', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
+    const QUAY = { id: 'the-quay', name: '1. The Quay', type: 'area', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
     world.tables.library_entries.push({ id: 'entry-the-quay', pack_id: 'pack-reed', kind: 'location', pack_entry_id: QUAY.id, name: QUAY.name, data: QUAY });
     await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
     const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: QUAY.id, name: QUAY.name, data: QUAY } });

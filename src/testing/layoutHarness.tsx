@@ -8,6 +8,8 @@
 //               Fenward, with a full right column, a lit storm lantern and oil, a spear in hand, a pinned knife and
 //               four statuses; every Player screen row of plan dec-13 is pictured against it
 //   &gear=1     "The Fen Muster" on the invented fixture pack, Jo (?as=new) joined with no character: creation's Gear step
+//               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
+//               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
@@ -166,7 +168,7 @@ world.tables.events.at(-1)!.target_id = 'note-1';
 note('note-2', gm, 'Welcome to the Lantern Wardens.', { annotates_event_id: 'event-1' });
 
 // A setting-rules pack in the GM's library (invented).
-world.tables.packs.push({ id: 'pack-river', owner_user_id: gm, campaign_id: null, name: 'River Rules', version: '0.2', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', extra_meta: { author: 'Priya', licence: 'For our table only' }, updated_at: '2026-10-18T12:00:00Z' });
+world.tables.packs.push({ id: 'pack-river', owner_user_id: gm, campaign_id: null, name: 'River Rules', version: '0.2', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', extra_meta: { author: 'Priya', licence: 'For our table only' }, updated_at: '2026-10-18T12:00:00Z' });
 // Some entries carry details, for the setting-rules browser.
 const details: Record<string, Record<string, unknown>> = {
   'lantern-warden': { hitDie: 'd8', notes: 'Keeps the lamps of the river towns lit.', abilities: [{ name: 'Lamp lore', fromLevel: 1, notes: 'Knows how long any flame will burn.' }] },
@@ -923,19 +925,19 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // Locations are out of order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a).
   const placesFlag = new URLSearchParams(window.location.search).get('places');
   if (placesFlag === 'isle' || placesFlag === 'marches') {
-    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-18T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: quay, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: {}, overrides: {}, priority: 2 });
     const isle = [
       { id: 'i01-isle', name: 'Saltwick Island', type: 'region', parentId: null },
-      { id: 'i02-harbour', name: 'The Drowned Harbour', type: 'site', parentId: 'i01-isle' },
-      { id: 'i07-shed', name: 'The Customs Shed of the Old Lantern Wardens, Long Since Flooded', type: 'area', parentId: 'i02-harbour', key: '10' },
-      { id: 'i05-wreck', name: 'The Wreck', type: 'area', parentId: 'i02-harbour', key: '2' },
-      { id: 'i03-anchorage', name: 'The Anchorage', type: 'area', parentId: 'i02-harbour' },
-      { id: 'i06-breakwater', name: 'The Breakwater', type: 'area', parentId: 'i02-harbour', key: '0' },
-      { id: 'i04-jetty', name: 'The Jetty', type: 'area', parentId: 'i02-harbour', key: '1' },
-      { id: 'i08-beach', name: 'The Shingle Beach', type: 'site', parentId: 'i01-isle' },
-      { id: 'i09-landing', name: 'The Landing', type: 'area', parentId: 'i08-beach' },
-      { id: 'i10-stack', name: 'The Sea Stack', type: 'area', parentId: 'i08-beach', key: '1' },
+      { id: 'i02-harbour', name: 'The Drowned Harbour', type: 'area', parentId: 'i01-isle' },
+      { id: 'i07-shed', name: 'The Customs Shed of the Old Lantern Wardens, Long Since Flooded', type: 'location', parentId: 'i02-harbour', key: '10' },
+      { id: 'i05-wreck', name: 'The Wreck', type: 'location', parentId: 'i02-harbour', key: '2' },
+      { id: 'i03-anchorage', name: 'The Anchorage', type: 'location', parentId: 'i02-harbour' },
+      { id: 'i06-breakwater', name: 'The Breakwater', type: 'location', parentId: 'i02-harbour', key: '0' },
+      { id: 'i04-jetty', name: 'The Jetty', type: 'location', parentId: 'i02-harbour', key: '1' },
+      { id: 'i08-beach', name: 'The Shingle Beach', type: 'area', parentId: 'i01-isle' },
+      { id: 'i09-landing', name: 'The Landing', type: 'location', parentId: 'i08-beach' },
+      { id: 'i10-stack', name: 'The Sea Stack', type: 'location', parentId: 'i08-beach', key: '1' },
     ];
     for (const data of isle) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-isle', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
@@ -943,32 +945,32 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // one Area with a long name and thirteen Locations (one with no number, then 0 to 11), and a region pack with no
   // Location, whose one Region holds three Areas of buildings and hexes. Names are invented.
   if (placesFlag === 'marches') {
-    world.tables.packs.push({ id: 'pack-outer-bar', owner_user_id: gm, campaign_id: null, name: 'The Outer Bar', version: '1', kind: 'adventure', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-26T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-outer-bar', owner_user_id: gm, campaign_id: null, name: 'The Outer Bar', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-26T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-outer-bar', campaign_id: quay, pack_id: 'pack-outer-bar', pack_name: 'The Outer Bar', option_choices: {}, overrides: {}, priority: 3 });
     const barNames = ['The Anchorage', 'The Jetty', 'The Wreck', 'The Breakwater', 'The Customs Shed', 'The Sea Cave', 'The Sluice', 'The Net Loft', 'The Chain Tower', 'The Salt Pans', 'The Sea Gate', 'The Outer Mole'];
     const bar = [
-      { id: 'o01-bar', name: 'The Drowned Harbour and the Wrecks of the Outer Bar', type: 'site', parentId: null },
+      { id: 'o01-bar', name: 'The Drowned Harbour and the Wrecks of the Outer Bar', type: 'area', parentId: null },
       // Out of order in the pack, so the list's own order shows.
-      ...barNames.map((name, n) => ({ id: `o-${n}`, name, type: 'area', parentId: 'o01-bar', key: String(n) })).reverse(),
-      { id: 'o-none', name: 'The Old Mooring', type: 'area', parentId: 'o01-bar' },
+      ...barNames.map((name, n) => ({ id: `o-${n}`, name, type: 'location', parentId: 'o01-bar', key: String(n) })).reverse(),
+      { id: 'o-none', name: 'The Old Mooring', type: 'location', parentId: 'o01-bar' },
     ];
     for (const data of bar) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-outer-bar', kind: 'location', pack_entry_id: data.id, name: data.name, data });
-    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-26T12:00:00Z' });
+    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '1', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-26T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-reed', campaign_id: quay, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 4 });
     const reed = [
       { id: 'r01-marches', name: 'The Reed Marches', type: 'region', parentId: null },
-      { id: 'r02-moss', name: 'Moss Landing', type: 'site', parentId: 'r01-marches' },
+      { id: 'r02-moss', name: 'Moss Landing', type: 'area', parentId: 'r01-marches' },
       { id: 'r03-post', name: 'The Reeve’s Post', type: 'building', parentId: 'r02-moss', key: '2' },
       { id: 'r04-ford', name: 'The Ford', type: 'building', parentId: 'r02-moss' },
       { id: 'r05-jetty', name: 'The Drowned Jetty', type: 'building', parentId: 'r02-moss', key: '1' },
-      { id: 'r06-road', name: 'The Bog Road', type: 'site', parentId: 'r01-marches' },
-      ...[1, 2, 3, 4].map((n) => ({ id: `r-road-${n}`, name: `Causeway ${n}`, type: 'area', parentId: 'r06-road', key: `070${n}`, hex: `070${n}` })),
-      { id: 'r07-thorn', name: 'Thornwater', type: 'site', parentId: 'r01-marches' },
-      ...Array.from({ length: 45 }, (_, n) => ({ id: `r-thorn-${n}`, name: `Thornwater reach ${n + 1}`, type: 'area', parentId: 'r07-thorn', key: String(1000 + n), hex: String(1000 + n) })),
+      { id: 'r06-road', name: 'The Bog Road', type: 'area', parentId: 'r01-marches' },
+      ...[1, 2, 3, 4].map((n) => ({ id: `r-road-${n}`, name: `Causeway ${n}`, type: 'location', parentId: 'r06-road', key: `070${n}`, hex: `070${n}` })),
+      { id: 'r07-thorn', name: 'Thornwater', type: 'area', parentId: 'r01-marches' },
+      ...Array.from({ length: 45 }, (_, n) => ({ id: `r-thorn-${n}`, name: `Thornwater reach ${n + 1}`, type: 'location', parentId: 'r07-thorn', key: String(1000 + n), hex: String(1000 + n) })),
     ];
     for (const data of reed) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     // The party stood at the isle's Wreck before: Recently visited, and the Area last played (⚑ 10).
-    world.tables.places.push({ id: 'place-quay-wreck', campaign_id: quay, name: 'The Wreck', description: '', pack_id: 'pack-isle', pack_entry_id: 'i05-wreck', pack_type: 'area', pack_parent_id: 'i02-harbour', pack_key: '2', version: 1, undone: false, created_by: gm, created_at: '2026-11-25T12:00:00Z', updated_at: '2026-11-25T12:00:00Z' });
+    world.tables.places.push({ id: 'place-quay-wreck', campaign_id: quay, name: 'The Wreck', description: '', pack_id: 'pack-isle', pack_entry_id: 'i05-wreck', pack_type: 'location', pack_parent_id: 'i02-harbour', pack_key: '2', version: 1, undone: false, created_by: gm, created_at: '2026-11-25T12:00:00Z', updated_at: '2026-11-25T12:00:00Z' });
   }
 }
 
@@ -1068,6 +1070,32 @@ if (new URLSearchParams(window.location.search).get('gear') === '1') {
     .forEach((f, order) =>
       world.tables.field_definitions.push({ id: `field-gear-${f.key}`, campaign_id: muster, applies_to: 'pc', key: f.key, label: f.label, type: f.type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: false, created_at: '2026-11-20T12:00:00Z' }),
     );
+}
+
+// One carried load (spec carrier-load, page 59), only with ?gear=1&armour=on|off: The Fen Muster's load in armour mode
+// by invented rows (the Waxed coat, light, worn moves 5 paces without treasure, 3 with; 999 coins' weight at most; a gem
+// is treasure). Once Jo's character is made (Who they are), `window.__gmSetsTreasure()` sets the GM's Carrying treasure
+// switch on it: `on` with nothing that counts as treasure (frame 59-1), `off` with 999 coins' weight of moon pearls
+// in the pack (frame 59-2). The Gear step reads it on its next read (a kit taken).
+const armourFlag = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('armour') : null;
+if (armourFlag === 'on' || armourFlag === 'off') {
+  const muster = world.tables.campaigns.find((c) => c.name === 'The Fen Muster')!;
+  Object.assign(muster, { settings: { encumbrance: { mode: 'armour' } } });
+  const armour = { maxLoadCoin: 999, movement: [{ armour: 'none', withoutTreasure: '7 paces', withTreasure: '5 paces' }, { armour: 'light', withoutTreasure: '5 paces', withTreasure: '3 paces' }], armourTypes: { light: 'light', heavy: 'heavy' } };
+  for (const found of world.tables.library_entries.filter((e) => e.pack_id === 'pack-fen-gear' && e.kind === 'rulesSet')) {
+    const data = found.data as Record<string, unknown>;
+    found.data = { ...data, encumbrance: { ...(data.encumbrance as Record<string, unknown>), armour, treasureWeights: { gem: 1 } } };
+  }
+  (window as unknown as { __gmSetsTreasure: () => void }).__gmSetsTreasure = () => {
+    const made = world.tables.actors.find((a) => a.campaign_id === muster.id && a.owner_user_id === jo)!;
+    made.carrying_treasure = armourFlag === 'on';
+    if (armourFlag === 'off')
+      world.tables.inventory_lines.push({
+        id: 'line-muster-pearls', campaign_id: muster.id, actor_id: made.id, location_id: null, library_entry_id: null, name: 'Moon pearls', category: 'gem', weight_coin: 1, slots: null, stack: 1, qty: 999,
+        container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+        charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-12-02T10:00:00Z',
+      });
+  };
 }
 
 // A skipped First spells (L5, 23-H3), only with ?gear=1&skipped=1: in The Fen Muster the Marsh Chaplain is renamed
@@ -1190,7 +1218,7 @@ if (placeRulesFlag === '1' || placeRulesFlag === 'splash') {
       { id: 'tidewife-bargain', name: 'What the Tidewife’s bargain costs', gmOnly: true, text: 'A name, given freely, and never asked back.' },
     ],
   };
-  const jetty = { id: 'the-jetty', name: '1 The jetty', type: 'site', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' } };
+  const jetty = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' } };
   for (const data of [harbour, jetty]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   const { runCommand } = await import('../core/commands.ts');
   const { createAppRegistry } = await import('../app/commandRegistry.ts');
@@ -1222,7 +1250,7 @@ if (townSectionsFlag === '1') {
   const reedmouth = {
     id: 'reedmouth',
     name: 'Reedmouth',
-    type: 'site',
+    type: 'area',
     identity: 'A river town of reed-cutters and ferrymen, held by the Heron Wardens.',
     settlement: { size: 'town' },
     playerView: { text: 'Tarred roofs on stilts over the river mouth.' },
@@ -1293,7 +1321,7 @@ if (townSectionsFlag === '1') {
     const list: Record<string, unknown> = { 'service:river-stall': { name: 'The Ferry Stall', kind: 'shop', shown: true, open: true } };
     for (const [id, name, key, open] of shops) {
       list[`place:${id}`] = { name, kind: 'shop', shown: true, open };
-      world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: reedmouth.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+      world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'location', pack_parent_id: reedmouth.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
     }
     town.town = list;
   }
@@ -1314,11 +1342,11 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   const named = 'Six [[statBlock:heron-warden|Heron Wardens]] under [[npc:captain-orla|Captain Orla]] walk the quays from dusk; at night a [[statBlock:bog-lurker|Bog lurker]] hunts the reeds past the last lamp.';
   const name = query.get('name') === 'long' ? 'Reedmouth-under-the-Heron-Wardens, Where the River Forgets Itself Among the Reeds' : bare ? 'Otter Holm' : 'Reedmouth';
   const town = bare
-    ? { id: 'gm-town', name, type: 'site', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } }
+    ? { id: 'gm-town', name, type: 'area', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } }
     : {
         id: 'gm-town',
         name,
-        type: 'site',
+        type: 'area',
         identity: 'A river town of reed-cutters and ferrymen.',
         settlement: {
           size: 'town',
@@ -1382,12 +1410,12 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
           : i === 1
             ? {}
             : { playerView: { text: townPlaceLines[i] ?? 'Nets hung to dry from every rafter.' } };
-    const data = { id, name, type: 'area', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.', ...words };
+    const data = { id, name, type: 'location', parentId: town.id, key: String(i + 1), identity: townPlaceLines[i] ?? 'Nets hung to dry.', ...words };
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: id, name, data });
   }
   if ((placesCount ?? 0) > 0) {
     world.tables.library_entries.push(
-      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'area', parentId: 'town-place-1', key: '1a', playerView: { text: 'Low, damp, and lined with the town’s old reeves.' } } },
+      { id: 'entry-town-crypt', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'town-crypt', name: 'The crypt', data: { id: 'town-crypt', name: 'The crypt', type: 'location', parentId: 'town-place-1', key: '1a', playerView: { text: 'Low, damp, and lined with the town’s old reeves.' } } },
       { id: 'entry-town-shop', pack_id: 'pack-river', kind: 'shop', pack_entry_id: 'town-shop', name: 'Market goods', data: { name: 'Market goods', locationId: 'town-place-3', stock: townStock() } },
     );
   }
@@ -1692,7 +1720,7 @@ const JETTY_BOOK_TEXT = {
   ],
 };
 if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === 'hand' || placePageFlag === 'none' || placePageFlag === 'wreck') {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '0.1', kind: 'adventure', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-14T12:00:00Z', extra_meta: {} });
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', version: '0.1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-14T12:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'campaign-pack-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 5 });
   // &name=long: the harbour named at length (frame 6's messy data); &name=word: one word longer than the name's column.
   const nameFlag = new URLSearchParams(window.location.search).get('name');
@@ -1703,13 +1731,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ? 'Saltmarshwatchtowerstairs of Fenwick'
         : 'The Drowned Harbour';
   // &kinds=p2p (plan scene-point-to-point B2; p2p-1): the places typed as the rulings name them, the island a Region,
-  // the harbour an Area (`site`) and its spots Locations (`area`), with a sixth Location named at length (LA2's messy
+  // the harbour an Area (`area`) and its spots Locations (`location`), with a sixth Location named at length (LA2's messy
   // data), so the trail's Locations panel and reading ahead can be drawn. Without it the harbour stays a Region.
   const p2pKinds = new URLSearchParams(window.location.search).get('kinds') === 'p2p';
   const harbour = {
     id: 'drowned-harbour',
     name: harbourName,
-    type: p2pKinds ? 'site' : 'region',
+    type: p2pKinds ? 'area' : 'region',
     parentId: 'saltwick-island',
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
@@ -1789,7 +1817,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           },
         ]
       : []),
-  ].map((s) => ({ ...s, type: p2pKinds ? 'area' : 'site', parentId: 'drowned-harbour' }));
+  ].map((s) => ({ ...s, type: p2pKinds ? 'location' : 'area', parentId: 'drowned-harbour' }));
   // &ids=1 with spot (plan dec-scene-quickfix Q7): the jetty's pieces name the pack's entries by id (an item beside a
   // value, an item alone with a long name, a creature with a count and a note, a character, and an id no pack has), so
   // the GM's small line can be seen naming them. Invented.
@@ -2110,8 +2138,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (waysFlag === '1' || waysFlag === 'areas') route('jetty-shed', 'customs-shed', [{ by: 'walk', name: 'Walking', value: 2, unit: 'turn' }]);
     if (waysFlag === 'areas') {
       for (const data of [
-        { id: 'shingle-beach', name: 'The Shingle Beach', type: 'site', parentId: 'saltwick-island' },
-        { id: 'the-landing', key: '0', name: 'The landing', type: 'area', parentId: 'shingle-beach', identity: 'Shingle and a capstan.' },
+        { id: 'shingle-beach', name: 'The Shingle Beach', type: 'area', parentId: 'saltwick-island' },
+        { id: 'the-landing', key: '0', name: 'The landing', type: 'location', parentId: 'shingle-beach', identity: 'Shingle and a capstan.' },
       ])
         world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
       route('jetty-landing', 'the-landing', [{ by: 'row', name: 'Rowing', value: 4, unit: 'turn' }]);
@@ -2233,7 +2261,7 @@ const playersTownFlag = new URLSearchParams(window.location.search).get('players
 if (playersTownFlag !== null) {
   const query = new URLSearchParams(window.location.search);
   const count = Math.max(0, Math.min(12, Number(playersTownFlag) || 0));
-  const town = { id: 'p-town', name: 'Reedmouth', type: 'site', settlement: { size: 'town' }, playerView: { text: 'Smoke over reed roofs and a bell at the water gate. The quay smells of tar and eels.' } };
+  const town = { id: 'p-town', name: 'Reedmouth', type: 'area', settlement: { size: 'town' }, playerView: { text: 'Smoke over reed roofs and a bell at the water gate. The quay smells of tar and eels.' } };
   world.tables.library_entries.push({ id: 'entry-p-town', pack_id: 'pack-river', kind: 'location', pack_entry_id: town.id, name: town.name, data: town });
   const { runCommand } = await import('../core/commands.ts');
   const { createAppRegistry } = await import('../app/commandRegistry.ts');
@@ -2270,7 +2298,7 @@ if (playersTownFlag !== null) {
   const list: Record<string, unknown> = {};
   for (const [index, [id, key, name, line]] of places.slice(0, count >= 2 ? count - 1 : count).entries()) {
     list[`place:${id}`] = { name, kind: id === 'p-market' ? 'shop' : 'other', shown: true, open: index !== 4 };
-    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'area', pack_parent_id: town.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
+    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: '', pack_id: 'pack-river', pack_entry_id: id, pack_type: 'location', pack_parent_id: town.id, pack_key: key, region_id: null, terrain_id: null, safety: null, town: {}, settlement: null });
     shown(`piece-${id}`, `place-${id}`, 'description', line);
   }
   if (count >= 1) shown('piece-p-lantern', 'place-p-chapel', 'other', 'Brass, green with age, never let go out.', 'The lantern');

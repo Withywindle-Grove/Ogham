@@ -448,9 +448,10 @@ function SheetLayoutOffer({ offer, busy, onUse, onCancel }: { offer: LayoutOffer
 
 /**
  * A homebrew pack as a pack file (ruled 2026-10-24): its entries by kind, with a meta.id from its name, and no
- * campaign state. The GM's copy of the entries includes their GM-only parts.
+ * campaign state. The GM's copy of the entries includes their GM-only parts. A homebrew holding places is written
+ * as version 4, its places in the new words (place-words E-D4).
  */
 function exportPack(link: CampaignPack, entries: CampaignEntry[]) {
-  const { fileName, file } = packFile({ name: link.name, version: link.version, kind: 'homebrew' }, entries);
+  const { fileName, file } = packFile({ name: link.name, version: link.version, kind: 'homebrew', formatVersion: link.formatVersion }, entries);
   downloadJson(fileName, file);
 }

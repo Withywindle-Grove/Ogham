@@ -104,6 +104,28 @@ const tome = {
         };
       },
     },
+    // cs-35: a logic file (`.ts`) imports no screen file (`.tsx`), so a logic test never loads React or CSS
+    // (retro of loop 7b, carrier-load). Counts imports, re-exports and `import()` whose path ends in `.tsx`; every
+    // relative import in src names its ending.
+    'no-screen-import': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const check = (source) => {
+          if (!source || source.type !== 'Literal' || typeof source.value !== 'string') return;
+          if (!/\.tsx$/.test(source.value.split('?')[0])) return;
+          context.report({
+            node: source,
+            message: `A logic file imports no screen file (cs-35): '${source.value}' is a .tsx module. Move what both need into a .ts file and import it from there.`,
+          });
+        };
+        return {
+          ImportDeclaration: (node) => check(node.source),
+          ExportNamedDeclaration: (node) => check(node.source),
+          ExportAllDeclaration: (node) => check(node.source),
+          ImportExpression: (node) => check(node.source),
+        };
+      },
+    },
     // cs-10: a source file stays at 400 lines or fewer. Counts as ESLint's own `max-lines` does with every line counted
     // (blank lines and comments too), the empty line after the last newline left out; reported once, at line 401.
     'max-lines': {
@@ -239,6 +261,13 @@ export default defineConfig([
     ignores: ['**/*.test.tsx'],
     plugins: { tome },
     rules: { 'tome/no-disabled': 'error' },
+  },
+  {
+    // cs-35: a logic file under src (its tests included) imports no screen file. The old cases are known in
+    // eslint-suppressions.json; a new one fails.
+    files: ['src/**/*.ts'],
+    plugins: { tome },
+    rules: { 'tome/no-screen-import': 'error' },
   },
   {
     // cs-10: a source file stays at 400 lines or fewer, counting every line (blank lines and comments too). Tests and

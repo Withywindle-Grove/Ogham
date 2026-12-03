@@ -11,12 +11,13 @@ import { PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, typ
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
+import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 
 type Row = Record<string, unknown>;
 
-// What the travel migration (…_m5b_1_travel.sql) adds to public.undoable_makings. The app's own list (core/undo.ts)
-// should hold them too; until it does, the stand-in follows the database.
-const TRAVEL_MAKINGS = ['travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set'];
+/** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
+const MAX_ROWS = 1000;
+
 // Like the database (fm-1): the travel commands whose lines are their group's.
 const TRAVEL_GROUP_LINES = ['travel.dayStart', 'travel.move', 'travel.setBudget', 'travel.forceMarch', 'travel.spendDay'];
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
@@ -704,7 +705,7 @@ export function createFakeDb(): FakeWorld {
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
-    const madeRows = [...UNDOABLE_MAKINGS, ...TRAVEL_MAKINGS].includes(String(picked.type))
+    const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
       ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
@@ -1725,9 +1726,13 @@ export function createFakeDb(): FakeWorld {
         if ([pc.gm_value, pc.gm_trigger, pc.gm_stat_line].some((v) => String(v ?? '').length > 1000)) return plain("A piece's GM note is at most 1000 characters.");
       }
       const nothing = (v: unknown) => (typeof v === 'string' && v ? v : null);
+      // The stored type is read from the entry (its GM-only part over it), trimmed, by its pack's format version, never
+      // the `pack_type` the app sends (E-D9; …_place_words_357_stored_types.sql).
+      const whole: Row = { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) };
+      const entryType = placeTypeOf(typeof whole.type === 'string' ? whole.type.trim() : null, Number(tables.packs.find((k) => k.id === pack)?.format_version ?? 1));
       const place: Row = {
         ...packlessPlace, id: newId('place'), campaign_id: campaign, name: entry.name, description: '', version: 1, undone: false, created_by: me(),
-        pack_id: pack, pack_entry_id: entry_id, pack_type: nothing(facts.pack_type), pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
+        pack_id: pack, pack_entry_id: entry_id, pack_type: entryType || null, pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
         players_name: String(facts.players_name ?? '').trim(), terrain_id: nothing(facts.terrain_id), region_id: nothing(facts.region_id),
         settlement: facts.settlement && typeof facts.settlement === 'object' ? facts.settlement : null,
         created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString(),
@@ -4290,8 +4295,9 @@ export function createFakeDb(): FakeWorld {
     // the players' name of that container, the `players_name` of the campaign's place made from it, else the pack's
     // `playerView.name` when text; never the container's own name, and null when it was given neither.
     // Since the review of #122: the container is named only when it is an Area (its `type`, as every reader reads it,
-    // is plainly "site": an Area is the pack's `site`, p2p-1; …_sf_9_ways_on_area_is_site.sql) or the group has itself
-    // explored it (a piece of it shown): a visit alone names an Area only, never a Location (the pack's "area").
+    // trimmed and read by its pack's format version, is an Area: a version 1 to 3 pack's `site`, a version 4 pack's
+    // `area`; p2p-1, lb-18; …_place_words_357_stored_types.sql) or the group has itself explored it (a piece of it
+    // shown): a visit alone names an Area only, never a Location.
     // A far place whose `parentId` the pack files among its GM-only fields leads elsewhere unless explored, and has no
     // number either way; a visited place that hides its own does not count as standing in no Area. A players' name
     // that is only blanks is no name.
@@ -4376,7 +4382,9 @@ export function createFakeDb(): FakeWorld {
           const areaEntry = tables.library_entries.find((e) => e.pack_id === here.pack_id && e.kind === 'location' && e.pack_entry_id === farContainer);
           const packAreaName = ((areaEntry?.data as Row | undefined)?.playerView as Row | undefined)?.name;
           const areaType = (areaEntry?.data as Row | undefined)?.type;
-          const nameable = (typeof areaType === 'string' && areaType.trim() === 'site') || (!!areaPlace && shownToGroup(areaPlace.id));
+          // An Area by its pack's format version (lb-18, E-D8; …_place_words_357_stored_types.sql): `site` before 4, `area` in 4.
+          const areaPackVersion = Number(tables.packs.find((p) => p.id === here.pack_id)?.format_version ?? 1);
+          const nameable = (typeof areaType === 'string' && placeTypeOf(areaType.trim(), areaPackVersion) === 'area') || (!!areaPlace && shownToGroup(areaPlace.id));
           const areaName =
             known && farContainer !== '' && nameable
               ? (typeof areaPlace?.players_name === 'string' && areaPlace.players_name.trim()) || (typeof packAreaName === 'string' && packAreaName.trim().slice(0, 200)) || null
@@ -6264,7 +6272,7 @@ class Query implements PromiseLike<Result> {
       }
       if (this.columns.includes('packs(')) {
         const pack = this.tables.packs.find((p) => p.id === row.pack_id);
-        copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0 } : null;
+        copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0, format_version: pack.format_version ?? 1 } : null;
       }
       if (this.columns.includes('campaigns(')) {
         const campaign = this.tables.campaigns.find((c) => c.id === row.campaign_id);
@@ -6282,7 +6290,8 @@ class Query implements PromiseLike<Result> {
       return shaped.length === 1 ? { data: shaped[0], error: null } : { data: null, error: { message: 'Expected one row' } };
     }
     if (this.mode === 'maybe') return { data: shaped[0] ?? null, error: null };
-    return { data: this.limitTo === null ? shaped.slice(this.offset) : shaped.slice(this.offset, this.offset + this.limitTo), error: null };
+    // Like the database (supabase/config.toml, max_rows): one read sends at most 1,000 rows, so a long read is paged.
+    return { data: shaped.slice(this.offset, this.offset + Math.min(this.limitTo ?? MAX_ROWS, MAX_ROWS)), error: null };
   }
 }
 

@@ -28,6 +28,14 @@ describe('the docs check', () => {
     ]);
   });
 
+  // A G-id used by two rows fails, whether a merge kept both sides or two branches took the same new id.
+  it('fails a G-id that has more than one row', () => {
+    const md = '| ID | M | Kind | Seen | Today | Release | Status |\n|---|---|---|---|---|---|---|\n| G-251 | A | 🔴 | x | y | R2 | open |\n| G-251 | B | 🟡 | x | y | R2 | open |';
+    expect(gapRowProblems(md)).toEqual([
+      'G-251 has more than one row: if a merge kept both sides, keep the newer, ruled row; if two branches took the same new id, renumber the later one',
+    ]);
+  });
+
   it('reads the inventory Code column, including bare file names', () => {
     const md = '| Part | Job | Code |\n|---|---|---|\n| Stat | x | `StatTile` (`parts.tsx`) |\n| Top row | y | `TopRow` (`src/app/TopRow.tsx`) |';
     expect(inventoryCodeFiles(md)).toEqual(['parts.tsx', 'src/app/TopRow.tsx']);

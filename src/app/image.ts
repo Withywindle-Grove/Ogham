@@ -2,7 +2,9 @@
 // A portrait is shown small, so 512 pixels on the longest side is plenty and keeps uploads quick and storage small.
 
 export const PORTRAIT_SIZE = 512;
-const MAX_INPUT_BYTES = 25 * 1024 * 1024;
+/** The largest picture the app accepts from a device; one that fits as it is (a map) is sent at up to this size, so
+ *  the `campaign-files` bucket takes up to this much and no more (audit 2026-12-02, finding 2). */
+export const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
 /** The width and height that fit within `max` on the longest side, never enlarging. */
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {

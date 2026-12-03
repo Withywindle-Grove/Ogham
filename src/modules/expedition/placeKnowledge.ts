@@ -14,7 +14,7 @@ import type { Db } from '../../core/supabase.ts';
 import { clockShown, type Amount, type TimeUnits } from './clock.ts';
 import { readPlaceFacts, type PlaceFacts, type PlaceSection } from './placeFacts.ts';
 import type { ChainEntry, PlayersRule } from './placeRules.ts';
-import { keyedName } from './placeTree.ts';
+import { isArea, isLocation, keyedName } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -113,7 +113,7 @@ export interface KnowledgePart {
 /** A place's Knowledge (sf-13): its own; a Location's Area's, kept apart; and how far a share reaches. */
 export interface PlaceKnowledgeParts {
   own: PlaceFacts;
-  /** A Location's Area (the pack's `site` it sits in directly), with or without knowledge; null for any other place. */
+  /** A Location's Area (the Area it sits in directly), with or without knowledge; null for any other place. */
   area: KnowledgePart | null;
   /** The place whose every place a share reaches (sf-21): a Location's Area (its parent), else the place itself; null unread. */
   reach: string | null;
@@ -127,9 +127,11 @@ export interface PlaceKnowledgeParts {
 export function knowledgeParts(own: PlaceFacts, chain: readonly Pick<ChainEntry, 'entryId' | 'name' | 'data'>[]): PlaceKnowledgeParts {
   const [here, parent] = chain;
   if (!here) return { own, area: null, reach: null };
-  const location = here.data.type === 'area' && !here.data.hex;
-  const area = location && parent && parent.data.type === 'site' ? { entryId: parent.entryId, name: parent.name, facts: readPlaceFacts(parent.data) } : null;
-  const holder = here.data.type === 'site' || here.data.type === 'region';
+  // The chain's types are in the new words (`loadPlaceChain` reads them by the pack's version, E-D2).
+  const asPlace = (data: Record<string, unknown>) => ({ type: typeof data.type === 'string' ? data.type : '', hex: data.hex ? String(data.hex) : null });
+  const location = isLocation(asPlace(here.data));
+  const area = location && parent && isArea(asPlace(parent.data)) ? { entryId: parent.entryId, name: parent.name, facts: readPlaceFacts(parent.data) } : null;
+  const holder = isArea(asPlace(here.data)) || here.data.type === 'region';
   return { own, area, reach: !holder && parent ? parent.name : here.name };
 }
 

@@ -25,9 +25,12 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. For a builder:
 - Stop and report before you write a migration; the driver says how it goes. Builders never run a database session (`driver.md`, Database).
-- A migration goes to the test project first (`npm run db:push:test`, then the affected `npm run test:db -- <file>`).
+- A migration goes to the test project first, in three steps: `npm run db:push:test` (it lists what it would apply and applies nothing), check that the list holds only this branch's migrations, then `npm run db:push:test -- --yes`; then the affected `npm run test:db -- <file>`.
 - When a migration replaces a function, start from that function's **newest** definition (search all migrations), not the first.
 - A backup (`npm run db:backup`) comes before any push to the main project.
+
+## Sonnet builders
+The driver starts a builder on Sonnet (a standing rule since 2026-12-02, `docs/09-decisions-log.md`) when every point holds: the row has no screen (its mockup line says "none: data and logic only", or it changes docs only); each acceptance line is checked by a test or a command; it has no migration and changes no access rule (row-level security, `can()`, hidden data); it changes no shared check, guard or the layout harness; a fix round fixes nits only. A Sonnet builder whose check fails twice, or who is unsure, stops and reports: the driver gives the row to a fresh Opus worker.
 
 ## Escalating to Fable
 Some steps qualify for Fable: migrations touching RLS or data, the command/event core, the offline queue (M9), multi-fight or split-party state, or anything that failed twice on Opus. Ask Francis first, in one line: "This step qualifies for Fable because …; estimated N turns. Go?" Wait for his yes.
