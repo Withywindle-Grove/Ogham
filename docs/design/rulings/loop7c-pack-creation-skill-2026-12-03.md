@@ -117,3 +117,13 @@ Added after sitting A; nothing above is changed. His words are exact.
 | The ticket breakdown | approved | Francis, 3 Dec 16:40 UTC: "1. yes 2. yes 3. no" | Parent #487; tickets #488 (the Pack Creator's private step; blocks #491), #489, #490, #179, then #491 → #492 → #493 → #494 → #495 (#495 also after #489) |
 
 Docs to update: done in this commit: this file; `docs/specs/pack-creation-skill.md` (status, the seam, the filed tickets, "Ruled at sitting B"); `docs/09-new/design-7c-sitting-a.md` (one line).
+
+## After sitting B (Francis, 3 Dec 2026, through the driver)
+
+Added after sitting B; nothing above is changed. His words are exact.
+
+| What | Ruled | His words | What holds |
+|---|---|---|---|
+| The home of the owner's-own-packs rules (the R106 family; new rules R115, R116, R117, R132, R133 from the Pack Creator's inventory, #488): A = all in the public skill; B = all in the private runbook; C = split: the steps go in the skill in neutral words, the runbook keeps only the voice guide itself and the folders | C | Francis, 3 Dec 16:59 UTC: "c" | The skill holds the steps of the owner's own packs in neutral words (R106's steps, R115, R116, R117, R132, R133); the private runbook keeps the voice guide itself and R106's folders. This narrows 7c-12's runbook line for R106 only; the `SKILL.md` row and user story 35 already agree |
+
+Docs to update: done in this commit: this file; `docs/specs/pack-creation-skill.md` (the single-home table, "Ruled after sitting B"); `docs/09-new/design-7c-r106-home.md` (one line).

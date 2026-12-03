@@ -156,13 +156,13 @@ One reviewer under one name, `pack-reviewer`: it reads the pack, the book, 07, t
 | Family (review rule numbers) | Its one home |
 |---|---|
 | What a pack is: fields, shapes, closed lists, content rules, whose words (R2 aliases' format, R6–R12, R14, R27 dropped, R31, R32, R42–R47, R50–R55, R57–R66, R68–R70, R73–R88) | `docs/07-content-packs.md` |
-| How a pack is made: intake, audit, survey, asking, build, checks in order, review and its end, hand-over (R5, R13, R15, R18, R20–R24, R26, R30, R33, R35–R40, R48, R49, R56, R71, R92–R97, R100, R103, R104) | `.claude/skills/pack-creation/` |
+| How a pack is made: intake, audit, survey, asking, build, checks in order, review and its end, hand-over (R5, R13, R15, R18, R20–R24, R26, R30, R33, R35–R40, R48, R49, R56, R71, R92–R97, R100, R103, R104); and the steps of the owner's own packs, in neutral words (R106's steps, R115, R116, R117, R132, R133) | `.claude/skills/pack-creation/` |
 | How a gap is written and who rules it (R3, R25) | `docs/11-modelling-gaps.md`, its header |
 | The why and the date (R77 and R107 closed by 7c-12) | `docs/09-decisions-log.md` |
 | Never commit packs; skills hold invented examples (R1, R4) | Root `CLAUDE.md`, hard rule 2 |
 | Who does what: the Pack Creator, the one reviewer (R16, R17, R19) | `.claude/README.md` and `roles/reviewer.md` |
 | What each check does (R28 retired, R89–R91, R98, R99, R108) | `docs/testing.md`, the checks table, and the checker's own messages (unchanged, arch2-9) |
-| Every step naming a folder, a drive or a source (R29, R34's folders, R41, R67's routine, R72, R101, R102, R105, R106) | The private runbook |
+| Every step naming a folder, a drive or a source (R29, R34's folders, R41, R67's routine, R72, R101, R102, R105, R106's folders); and, for the owner's own packs, the voice guide itself | The private runbook |
 | The neutral aliases (R2) | `docs/00-start-here.md` |
 
 A rule the checker enforces is named in the skill by a link to `docs/testing.md`, not restated (arch2-9: no checker message changes).
@@ -212,6 +212,8 @@ A good test here checks what a Pack Creator or a check run would see: a command'
 ## Further Notes
 
 **Ruled at sitting B:** the test seam is A, the existing checks only, no new seam (B was a new skill-folder check). Francis, 3 Dec 2026, 16:44 UTC: "a". The ticket breakdown was approved at 16:40 UTC (`docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md`, Sitting B).
+
+**Ruled after sitting B:** the rules of the owner's own packs (the R106 family; R115, R116, R117, R132 and R133, new from the Pack Creator's inventory, #488) are split, C: the steps go in the skill in neutral words, and the private runbook keeps only the voice guide itself and the folders (A was all in the public skill, B all in the private runbook). Francis, 3 Dec 2026, 16:59 UTC: "c" (`docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md`, After sitting B).
 
 **Caveats:**
 - The Pack Creator's PC notes and the private notes were not read; their inventory may add rules to the homes above (the private step).
