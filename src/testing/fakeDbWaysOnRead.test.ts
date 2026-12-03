@@ -699,3 +699,72 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     expect(await answer([{ group_number: 1, route_id: 'r1', to_place_id: null, to_name: null, ways: [], to_number: '9', elsewhere: false, to_area_name: ' The pale shore ' }])).toEqual([{ groupNumber: 1, routeId: 'r1', to: null, number: '9', elsewhere: false, areaName: 'The pale shore', ways: [] }]);
   });
 });
+
+describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_place_reads_465.sql)', () => {
+  type Entry = { kind: string; pack_entry_id: string; data: Record<string, unknown> };
+  /** The Update: every place of the pack has a new id and lists its old one; the routes and parents name the new ids. */
+  const rename = (world: World) => {
+    const now = (id: unknown) => (typeof id === 'string' ? `${id}-now` : id);
+    for (const entry of world.tables.library_entries as unknown as Entry[]) {
+      const { data } = entry;
+      if (entry.kind === 'route') entry.data = { ...data, from: now(data.from), to: now(data.to) };
+      if (entry.kind !== 'location') continue;
+      entry.data = { ...data, replaces: [entry.pack_entry_id], ...(data.parentId ? { parentId: now(data.parentId) } : {}) };
+      entry.pack_entry_id = `${entry.pack_entry_id}-now`;
+    }
+  };
+
+  // Purpose: the fake's ways on answer the same after the Update as before it, an explored place and an Area included.
+  it('keeps the ways on as they were', async () => {
+    const { world, player, beenAt, show, sent } = twoAreas();
+    world.signInAs(player);
+    beenAt('place-mole');
+    show(String(world.tables.group_places.find((v) => v.place_id === 'place-mole')!.id), 1, 'place-mole');
+    const before = await sent();
+    expect(before.some((r) => r.to_place_id === 'place-mole')).toBe(true);
+    rename(world);
+    expect(await sent()).toEqual(before);
+  });
+
+  // Purpose: a section shared before the Update still reaches the player; the GM takes it back by the old id or the new
+  // one and it is gone, with no second row.
+  it('keeps a shared section, and the GM can take it back', async () => {
+    const { world, gm, player, campaign } = twoAreas();
+    const cave = world.tables.library_entries.find((e) => e.pack_entry_id === 'gh-cave')!;
+    cave.data = { ...(cave.data as Record<string, unknown>), gm: { sections: [{ heading: 'The tide', text: 'It fills at noon.' }] } };
+    const share = async (entry_id: string, on: boolean) => {
+      world.signInAs(gm);
+      expect((await world.db.rpc('set_knowledge_share', { campaign, group_no: 1, pack: 'pack-gull', entry_id, section_at: 0, share: on })).error).toBeNull();
+      world.signInAs(player);
+      return (((await world.db.rpc('knowledge_for_players', { campaign })).data ?? []) as { place_name: string; heading: string }[]).map((r) => `${r.place_name}: ${r.heading}`);
+    };
+    expect(await share('gh-cave', true)).toEqual(['The sea cave: The tide']);
+    rename(world);
+    expect(await share('gh-cave', true)).toEqual(['The sea cave: The tide']);
+    expect(await share('gh-cave-now', false)).toEqual([]);
+    expect(await share('gh-cave', true)).toEqual(['The sea cave: The tide']);
+    expect(await share('gh-cave', false)).toEqual([]);
+    expect(world.tables.knowledge_shares.length).toBe(1);
+  });
+
+  // Purpose: a town's list keeps a place's number and players' name after the Update, from its own row or its location;
+  // nothing is read for an old id once the GM has set the new one.
+  it("keeps a town's map numbers", async () => {
+    const { world, player, campaign } = twoAreas();
+    const entry = (shown = true) => ({ name: 'As listed', kind: 'other', shown, open: true });
+    const town = world.tables.places.find((p) => p.id === 'place-cave')!;
+    const shed = world.tables.library_entries.find((e) => e.pack_entry_id === 'gh-cellar')!;
+    shed.data = { ...(shed.data as Record<string, unknown>), parentId: 'gh-cave' };
+    Object.assign(town, { safety: 'safe', town: { 'place:gh-cellar': entry(), 'place:gh-mole': entry() } });
+    Object.assign(world.tables.places.find((p) => p.id === 'place-mole')!, { pack_parent_id: 'gh-cave', pack_key: '3' });
+    world.tables.places = world.tables.places.filter((p) => p.id !== 'place-cellar');
+    world.signInAs(player);
+    const list = async () => (((await world.db.rpc('scene_town', { campaign })).data ?? []) as { name: string; map_number: string | null }[]).map((r) => [r.name, r.map_number]);
+    const before = await list();
+    expect(before).toEqual(expect.arrayContaining([['A stone mole', '3'], ['As listed', '4a']]));
+    rename(world);
+    expect(await list()).toEqual(before);
+    town.town = { 'place:gh-cellar': entry(), 'place:gh-cellar-now': entry(false) };
+    expect(await list()).toEqual([['As listed', null]]);
+  });
+});

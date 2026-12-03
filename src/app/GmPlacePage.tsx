@@ -54,7 +54,7 @@ import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, shownCount, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
-import { checkChanceWords, checkWhenWords, loadPlaceChain, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
+import { checkChanceWords, checkWhenWords, loadPlaceChain, oldIdsOf, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
@@ -409,14 +409,16 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // (the same share as at the party's place); the Location's own sections keep B2's pop-up.
   const readingPartyArea = !!reading && !!current && !!packPlaces && !!knowledgeArea && ancestorsOf(packPlaces, current).some((p) => samePlace(p, { packId: reading.packId, entryId: knowledgeArea.entryId }));
   const knowledgeBlocked = (from: KnowledgeFrom) => !!reading && !readingHolder && !(from === 'area' && readingPartyArea);
+  // A place or Area an Update renamed: its entry's id now, with the ids it had, under which earlier shares are kept (#465).
+  const [hereEntry, areaEntry] = placeChain;
   const sharing = useKnowledgeSharing({
     db,
     user,
     campaignId: campaign.id,
     group,
     groupLabel,
-    place: chainOf,
-    area: knowledgeArea,
+    place: chainOf && hereEntry ? { packId: chainOf.packId, entryId: hereEntry.entryId, oldIds: oldIdsOf(placeChain, hereEntry) } : chainOf,
+    area: knowledgeArea && areaEntry ? { entryId: areaEntry.entryId, oldIds: oldIdsOf(placeChain, areaEntry) } : knowledgeArea,
     reach,
     turns,
     open: knowledgeOpen,
@@ -468,11 +470,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
+  // Knowledge at a place an Update renamed: its entry is read as the chain finds it, so the same sheet opens as anywhere
+  // else and the GM can take back what was shared there (#465; ruled A, 2026-12-03; hard rule 5).
+  const knowledgeData = cardEntry?.data ?? (cardEntryRead && !reading ? hereEntry?.data : undefined);
+  const knowledgeFacts = cardFacts ?? (knowledgeData ? readPlaceFacts(knowledgeData) : null);
+  const knowledgeUnread = !cardEntryRead || chain?.key !== chainKey;
   // The Link in text (pw-5; 55-8 A): a name a fact or a watch lead marks opens its book entry, read from the card's
   // own pack (the read place's, reading ahead); plain words until the campaign's entries are read.
   const linksPack = reading ? reading.packId : linesPackId;
   const factLinks = cardLines ? (link: LinkMark) => cardLines.linkDetail(link, linksPack) : undefined;
   const cardSource = reading ? knowledgeSourceLine(reading.packKind, reading.packName, cardEntry?.data.source) : source;
+  const knowledgeSource = cardEntry || reading || !current ? cardSource : knowledgeSourceLine(current.packKind, current.packName, knowledgeData?.source);
 
   // Move on carries the footprints, the app's `travel` mark, as every approved frame draws it (⚑ 2, ruled 2026-11-18:
   // "Yes, footprints"); Set place, from nowhere, keeps it too.
@@ -644,7 +652,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <button
         type="button"
         className="button-secondary"
-        onClick={() => (cardFacts ? setKnowledgeOpen(true) : show({ text: cardEntry === null && cardEntryRead ? "This place isn't in an attached pack any more." : 'Still reading the pack…' }))}
+        onClick={() => (knowledgeFacts ? setKnowledgeOpen(true) : show({ text: knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more." }))}
       >
         <Icon name="open-book" size={20} />
         Knowledge
@@ -859,7 +867,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {blocked.sheet}
       {hoards.sheets}
       {person.sheets}
-      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={cardFacts ?? NO_FACTS} area={knowledgeArea} source={cardSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}
+      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={knowledgeFacts ?? NO_FACTS} area={knowledgeArea} source={knowledgeSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&

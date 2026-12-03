@@ -50,6 +50,17 @@ describe('the "Shared, turn N." words', () => {
     expect(shareOf(shares, at(1, 2))).toBeNull();
     expect(shareOf(shares, at(2, 2))).not.toBeNull();
   });
+
+  // Purpose: a share made before an Update renamed the place counts under the id it had; with one under each id, the
+  // newest decides, so a section taken back reads as not shared, as players read it (#465, hard rule 5).
+  it('finds a share under an id the place had before, the newest deciding', () => {
+    const row = (entryId: string, shared: boolean): KnowledgeShare => ({ group: 1, packId: 'p', entryId, sectionAt: 0, shared, sharedClock: 10 });
+    const at = { group: 1, packId: 'p', entryId: 'the-pier', oldIds: ['the-jetty'], sectionAt: 0 };
+    expect(shareOf([row('the-jetty', true)], at)?.entryId).toBe('the-jetty');
+    expect(shareOf([row('the-jetty', true)], { ...at, oldIds: [] })).toBeNull();
+    expect(shareOf([row('the-pier', false), row('the-jetty', true)], at)).toBeNull();
+    expect(shareOf([row('the-jetty', true), row('the-pier', false)], at)?.entryId).toBe('the-jetty');
+  });
 });
 
 describe("a Location's Knowledge with its Area's (sf-13, sf-21; KN1)", () => {

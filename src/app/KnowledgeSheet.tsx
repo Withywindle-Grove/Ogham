@@ -164,10 +164,10 @@ export function useKnowledgeSharing({
   group: number;
   /** "Group 2" when the party is split, else null ("the party"). */
   groupLabel: string | null;
-  /** The pack's location the sheet reads. */
-  place: { packId: string; entryId: string } | null;
+  /** The pack's location the sheet reads, with the ids it had before an Update renamed it (#465). */
+  place: { packId: string; entryId: string; oldIds?: readonly string[] } | null;
   /** The Location's Area (sf-13), whose sections the sheet shows under the place's own; null for none. */
-  area?: { entryId: string } | null;
+  area?: { entryId: string; oldIds?: readonly string[] } | null;
   /** The name of the place whose every place a share reaches (`knowledgeParts`' reach); null while unread. */
   reach?: string | null;
   turns: TurnClock | null;
@@ -191,7 +191,8 @@ export function useKnowledgeSharing({
     };
   }, [db, campaignId, open, version, logVersion]);
   if (!place) return null;
-  const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: from === 'area' && area ? area.entryId : place.entryId, sectionAt: section.at ?? -1 });
+  const holderOf = (from: KnowledgeFrom) => (from === 'area' && area ? area : place);
+  const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
   const undoNewest = async () => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name));
     setVersion((v) => v + 1);
@@ -199,7 +200,7 @@ export function useKnowledgeSharing({
   };
   return {
     sharedLine: (section, from) => {
-      const found = shares ? shareOf(shares, at(section, from)) : null;
+      const found = shares ? shareOf(shares, { ...at(section, from), oldIds: holderOf(from).oldIds ?? [] }) : null;
       return found ? sharedWithLine(found.sharedClock, turns, groupLabel, reach) : null;
     },
     notShared: notSharedLine(reach, groupLabel),

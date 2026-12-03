@@ -423,6 +423,31 @@ describe('the GM’s place page', () => {
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
   });
 
+  // Purpose (#465; ruled A, 2026-12-03; hard rule 5): after an Update renames the place's entry, Knowledge opens the same
+  // sheet, a section shared before the rename reads as shared, and the GM's tap takes it back.
+  it('at a place an Update renamed, Knowledge opens the same sheet and takes back what was shared before', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await at('harbour');
+    const shared = await world.db.rpc('set_knowledge_share' as never, { campaign, group_no: 1, pack: 'pack-reed', entry_id: HARBOUR.id, section_at: 0, share: true } as never);
+    expect((shared as { error: unknown }).error).toBeNull();
+    const entry = world.tables.library_entries.find((e) => e.pack_entry_id === HARBOUR.id)!;
+    Object.assign(entry, { pack_entry_id: 'the-harbour-now', data: { ...HARBOUR, id: 'the-harbour-now', replaces: [HARBOUR.id] } });
+    forgetPackPlaces();
+    page(trip, row);
+    // Until the pack is read, a tap says so; then the sheet opens.
+    await vi.waitFor(async () => {
+      await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+      expect(screen.getByRole('dialog', { name: /Knowledge/ })).toBeTruthy();
+    });
+    const sheet = screen.getByRole('dialog', { name: /Knowledge/ });
+    expect(within(sheet).getByText(/Two a day; the bar dries at low water\./)).toBeTruthy();
+    expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
+    expect(within(sheet).getByText(/From your adventure: The Reed Marches/)).toBeTruthy();
+    await user.click(within(sheet).getByRole('switch', { name: 'Shared with the party: What everyone knows' }));
+    expect(await within(sheet).findByText('0 of 1 section shared.')).toBeTruthy();
+    expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[HARBOUR.id, false]]);
+  });
+
   it('a place made by hand: no Knowledge, Rules or foot; Move on offers Somewhere else… alone, which opens the picker', async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('typed');
