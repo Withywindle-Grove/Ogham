@@ -23,6 +23,7 @@ import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory
 import type { OpenCampaign } from './Campaigns.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { diceFace, RollLines, rollFace } from './WeaponInHand.tsx';
+import { RollFigures } from './WeaponInHand.tsx';
 
 afterEach(cleanup);
 
@@ -91,6 +92,40 @@ describe('the roll lines (dec-13 C14)', () => {
     // Purpose: no class figure and no die: no empty line in the block.
     const { container } = render(<RollLines rolls={[]} />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it.fails('keeps two roll lines with the same words apart, so a redraw never shows an old figure', () => {
+    // Purpose (audit of 2 Dec, finding 9): two lines with the same text must not share React's key, or a redraw may
+    // drop one or keep an old figure; React says so with a "same key" error, caught here.
+    const said: string[] = [];
+    const error = console.error;
+    console.error = (...args: unknown[]) => {
+      said.push(args.map(String).join(' '));
+    };
+    try {
+      render(<RollLines rolls={[roll({ line: 'd20', adds: 1 }), roll({ line: 'd20', adds: 2 })]} />);
+    } finally {
+      console.error = error;
+    }
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['d20 +1 to hit', 'd20 +2 to hit']);
+    expect(said.filter((s) => /same key/.test(s))).toEqual([]);
+  });
+
+  it.fails('keeps two short roll figures with the same words apart, so a redraw never shows an old figure', () => {
+    // Purpose (audit of 2 Dec, finding 9): the short figures under a pinned weapon's name (frame P1's At hand) key
+    // their rolls apart too, with no "same key" error from React.
+    const said: string[] = [];
+    const error = console.error;
+    console.error = (...args: unknown[]) => {
+      said.push(args.map(String).join(' '));
+    };
+    try {
+      render(<RollFigures rolls={[roll({ line: '', adds: 1 }), roll({ line: '', adds: 2 })]} />);
+    } finally {
+      console.error = error;
+    }
+    expect([...document.querySelectorAll('.roll-figures__roll')].map((r) => r.textContent)).toEqual(['d20 +1', 'd20 +2']);
+    expect(said.filter((s) => /same key/.test(s))).toEqual([]);
   });
 });
 
