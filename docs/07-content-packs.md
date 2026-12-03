@@ -1308,7 +1308,7 @@ It sits on a location and covers everything inside it unless a child location ha
 
 `statBlocks` (the adventure always carries its own printed stat blocks, prefixed), `items`, `tables` (encounter tables, night events, getting lost; nested tables per v2), `treasureTypes` and `hooks`.
 
-A creature printed on two pages is **one** stat block whose `source` is a list of pages, `"source": ["p. 12", "p. 40"]` (lb-23, A-F6); never two copies. Any entry's `source` may be a list this way.
+A creature printed on two pages is **one** stat block whose `source` is a list of pages, `"source": ["p. 12", "p. 40"]` (lb-23, A-F6); never two copies. Only a stat block's `source` is written as a list (spec adventure-format, B3); every other entry's stays one text, though the readers named below read a list wherever they show a page.
 
 *What the app does with it* (existing kinds): read exactly as in versions 1 and 2. A `source` list reads as one line where a page is shown today, "p. 12, p. 40" (`sourceWords`, #374): a stat block's and an entry's foot, the GM reference, the starting gear's page, an optional rule's row and a map's source; a source written as words reads exactly as before. `pack:check` notes a list holding something that isn't words.
 

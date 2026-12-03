@@ -920,15 +920,17 @@ export function bonusHidden(gear: WornGear, rulesSets: readonly Record<string, u
 
 /**
  * Whether an item starts unidentified (#375; the database's private.is_masked reads it the same way): the item's own
- * `startsUnidentified` (true or false) decides over its category's `unidentified: true`, and a cursed item starts
- * unidentified either way. The app's one reading of it. A player's copy never holds `startsUnidentified` (it is always
- * the GM's, ⚑ B-3 = A), so on a player's device it reads by the category and the curse.
+ * `startsUnidentified` (true or false) decides over its category's `unidentified: true`, and a curse (`cursed: true`, or
+ * a negative magic bonus on its `weapon` or `armour` block) starts it unidentified either way. The app's one reading of
+ * it; the pack checker (scripts/pack-ruled-fields.mjs) reads through it too. A player's copy never holds
+ * `startsUnidentified` (it is always the GM's, ⚑ B-3 = A), so on a player's device it reads by the category and the curse.
  */
 export function startsUnidentified(
-  item: { category?: string | undefined; cursed?: boolean | undefined; startsUnidentified?: unknown },
+  item: { category?: string | undefined; cursed?: boolean | undefined; startsUnidentified?: unknown; weapon?: unknown; armour?: unknown },
   rulesSets: readonly Record<string, unknown>[],
 ): boolean {
   if (item.cursed === true) return true;
+  if ([item.weapon, item.armour].some((block) => isRecord(block) && typeof block.magicBonus === 'number' && block.magicBonus < 0)) return true;
   if (typeof item.startsUnidentified === 'boolean') return item.startsUnidentified;
   if (!item.category) return false;
   return rulesSets.some(

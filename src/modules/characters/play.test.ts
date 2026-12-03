@@ -241,7 +241,7 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
       expect(bonusHidden(worn('Bog-iron ring', ring), kinds)).toBe(true);
     });
 
-    it.fails('an item with a negative weapon or armour magic bonus and no cursed flag starts unidentified, as private.is_masked reads it (B4, review F2)', () => {
+    it('an item with a negative weapon or armour magic bonus and no cursed flag starts unidentified, as private.is_masked reads it (B4, review F2)', () => {
       // Purpose: the one reading of "starts unidentified" counts a negative magic bonus as a curse, as the database does,
       // so the pack checker can read through it; a plain or positive bonus is no curse, and its own false still loses to one.
       const kinds = [{ itemCategories: [{ id: 'trinket', name: 'Trinkets' }] }];

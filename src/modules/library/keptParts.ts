@@ -41,7 +41,8 @@ function beatNotes(beat: Record<string, unknown>, index: number): string[] {
 function premadeNotes(premade: Record<string, unknown>, index: number): string[] {
   const at = `premades: "${label(premade, index)}"`;
   const notes: string[] = [];
-  if (premade.classRef !== undefined) notes.push(...refNote(at, 'classRef', premade.classRef, 'river-rules:lantern-warden'));
+  // Missing class: freeform (07 §11), so a classRef left out or written null is none.
+  if (premade.classRef !== undefined && premade.classRef !== null) notes.push(...refNote(at, 'classRef', premade.classRef, 'river-rules:lantern-warden'));
   if (premade.level !== undefined && !isWhole(premade.level)) notes.push(`${at}: level ${shown(premade.level)} isn't a whole number.`);
   if (premade.itemRefs !== undefined) {
     if (!Array.isArray(premade.itemRefs)) notes.push(`${at}: itemRefs should be a list of "<pack id>:<id>".`);

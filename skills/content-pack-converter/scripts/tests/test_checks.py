@@ -289,7 +289,6 @@ class Rulings(unittest.TestCase):
 
 
 class AdventureFormatFields(unittest.TestCase):
-    @unittest.expectedFailure
     def test_the_fields_of_the_adventure_format_spec_are_listed_not_off_spec(self):
         # Purpose: 07 places an Area's mode and arrivalId, a person's canJoin, a route's added, a rumour row's and a hook's
         # givenAt and an item's startsUnidentified; a pack using each passes with nothing off-spec and no error, and a

@@ -84,7 +84,7 @@ describe('the timeline and premades are read and checked, not stored (07 §10, �
 
   // Purpose: a premade whose classRef is null is read as having none (07 §11, "Missing class: freeform"), so it draws
   // no note about how a classRef is written; a classRef written wrongly is still noted.
-  it.fails('reads a premade with classRef null as having no class, with no note', () => {
+  it('reads a premade with classRef null as having no class, with no note', () => {
     const file = { ...adventure(), premades: [{ id: 'p1', name: 'Pell', classRef: null, level: 1, use: 'replacement' }, { id: 'p2', name: 'Hild', classRef: 'lantern-warden' }] };
     expect(keptPartNotes(file).filter((n) => !n.includes('kept in the pack'))).toEqual([
       'premades: "p2": classRef "lantern-warden" isn\'t written "<pack id>:<id>", like "river-rules:lantern-warden".',

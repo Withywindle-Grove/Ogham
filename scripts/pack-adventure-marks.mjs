@@ -7,7 +7,7 @@
 // Used by scripts/check-pack.mjs; tested in scripts/pack-adventure-marks.test.mjs with invented packs.
 
 import { readAdventureHooks } from '../src/modules/library/adventureHooks.ts';
-import { JOIN_AS } from '../src/modules/library/packPeople.ts';
+import { canJoinOf, JOIN_AS } from '../src/modules/library/packPeople.ts';
 import { isRumoursTable } from '../src/modules/library/rumours.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -25,8 +25,9 @@ export function adventureMarkNotes(file) {
   for (const person of listOf(file, 'npcs')) {
     if (person.canJoin === undefined) continue;
     const where = `npcs: "${label(person)}"`;
-    if (!JOIN_AS.includes(person.canJoin)) notes.push(`${where}: canJoin ${JSON.stringify(person.canJoin)} isn't one of ${JOIN_AS.join(', ')}; it is read as none.`);
-    else if (person.canJoin === 'pet' && !isText(person.statBlockId)) notes.push(`${where}: canJoin is "pet" but it has no statBlockId; a pet needs its stat block.`);
+    const joinAs = canJoinOf(person);
+    if (joinAs === null) notes.push(`${where}: canJoin ${JSON.stringify(person.canJoin)} isn't one of ${JOIN_AS.join(', ')}; it is read as none.`);
+    else if (joinAs === 'pet' && !isText(person.statBlockId)) notes.push(`${where}: canJoin is "pet" but it has no statBlockId; a pet needs its stat block.`);
   }
 
   // A link the Pack Creator drew where the book draws none (07 §3, lb-21): only a plain true is the mark.

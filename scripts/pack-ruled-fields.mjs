@@ -19,6 +19,7 @@
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
 
+import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 
@@ -113,23 +114,21 @@ function unidentifiedFindings(file) {
   // its id (Francis, 2026-11-22, "A", on finding 2 of the review of #40): the id must not hint at its truth. Warned when
   // the id shares a word of three letters or more with its true name, common words aside, and words its face shows
   // anyway aside (its category's id, name and singular, its appearsAs): "ring-07" for a ring is fine.
-  const categories = entriesOf(file, 'rulesSets').flatMap((rules) => (Array.isArray(rules.itemCategories) ? rules.itemCategories.filter(isObject) : []));
-  const unidentified = new Set(categories.filter((c) => c.unidentified === true && isText(c.id)).map((c) => c.id));
+  const rulesSets = entriesOf(file, 'rulesSets');
+  const categories = rulesSets.flatMap((rules) => (Array.isArray(rules.itemCategories) ? rules.itemCategories.filter(isObject) : []));
   const faceWords = (item) =>
     hintWords(
       [item.category, item.appearsAs, ...categories.filter((c) => c.id === item.category).flatMap((c) => [c.name, c.singular])]
         .filter(isText)
         .join(' '),
     );
-  const negative = (block) => isObject(block) && typeof block.magicBonus === 'number' && block.magicBonus < 0;
   for (const item of entriesOf(file, 'items')) {
     if (item.looks !== undefined && !isText(item.looks)) {
       found.push({ level: 'warning', text: `items: "${label(item)}": looks should be words (what players see of it, "A plain band of old bronze."); it is left out.` });
     }
-    // Its own `startsUnidentified` (true or false) over its category, a curse over both (#375; as private.is_masked and
-    // startsUnidentified in src/modules/characters/play.ts read it).
-    const byItem = typeof item.startsUnidentified === 'boolean' ? item.startsUnidentified : isText(item.category) && unidentified.has(item.category);
-    const hidden = byItem || item.cursed === true || negative(item.weapon) || negative(item.armour);
+    // Its own `startsUnidentified` (true or false) over its category, a curse over both (#375, B4): the app's one reading
+    // of it, startsUnidentified in src/modules/characters/play.ts, as private.is_masked reads it in the database.
+    const hidden = startsUnidentified(item, rulesSets);
     if (!hidden || !isText(item.id) || !isText(item.name)) continue;
     const shown = faceWords(item);
     const shared = [...hintWords(item.id)].filter((word) => hintWords(item.name).has(word) && !shown.has(word));
