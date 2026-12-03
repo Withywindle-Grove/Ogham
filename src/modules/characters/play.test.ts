@@ -20,7 +20,9 @@ import {
   weaponFigures,
   skillsOf,
   classSkillsNote,
+  startsUnidentified,
   unarmouredAc,
+  weaponMagic,
   workOutAc,
   wornForAc,
   type WornGear,
@@ -213,6 +215,41 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
       expect(work(rising, [cursed]).value).toBe(13);
       expect(work(rising, [cursed], true).value).toBe(12);
       expect(bonusHidden({ name: 'Plain coat', slot: 'armour', armour: 12, category: 'armour' }, unknownKind)).toBe(false);
+    });
+
+    it('an item’s own startsUnidentified decides over its category; a curse decides over both (#375)', () => {
+      // Purpose: the app's one reading of "starts unidentified" reads the item first, then its category, and a cursed
+      // item starts unidentified whatever its own value says, as the database's private.is_masked does (B4).
+      const kinds = [{ ...rising[0], itemCategories: [{ id: 'trinket', name: 'Trinkets' }, { id: 'curio', name: 'Curios', unidentified: true }] }];
+      const lens = { category: 'trinket', startsUnidentified: true };
+      const whistle = { category: 'curio', startsUnidentified: false };
+      const ring = { category: 'curio', startsUnidentified: false, cursed: true };
+      expect(startsUnidentified(lens, kinds)).toBe(true);
+      expect(startsUnidentified(whistle, kinds)).toBe(false);
+      expect(startsUnidentified(ring, kinds)).toBe(true);
+      // Without its own value (a player's copy never has it), the category and the curse decide, as before.
+      expect(startsUnidentified({ category: 'trinket' }, kinds)).toBe(false);
+      expect(startsUnidentified({ category: 'curio' }, kinds)).toBe(true);
+      expect(startsUnidentified({ category: 'trinket', cursed: true }, kinds)).toBe(true);
+      // A value that isn't true or false is as if it were not there.
+      expect(startsUnidentified({ category: 'curio', startsUnidentified: 'no' }, kinds)).toBe(true);
+      // The AC's hidden bonus follows it: the Ash-glass lens's bonus is hidden, the Reed whistle's counts, the Bog-iron
+      // ring's (cursed) is hidden.
+      const worn = (name: string, item: object): WornGear => ({ name, slot: 'worn', armour: { magicBonus: 1 }, ...item });
+      expect(bonusHidden(worn('Ash-glass lens', lens), kinds)).toBe(true);
+      expect(bonusHidden(worn('Reed whistle', whistle), kinds)).toBe(false);
+      expect(bonusHidden(worn('Bog-iron ring', ring), kinds)).toBe(true);
+    });
+
+    it('a weapon’s magic follows the item’s own startsUnidentified, as the GM’s copy of the entry holds it (#375)', () => {
+      // Purpose: weaponMagic hands the item's own value to the one reading, so the GM's view marks the Ash-glass dagger's
+      // bonus hidden from the player and leaves the Reed whistle-blade's unmarked.
+      const kinds = [{ itemCategories: [{ id: 'trinket', name: 'Trinkets' }, { id: 'curio', name: 'Curios', unidentified: true }] }];
+      const dagger = weaponMagic({ name: 'Ash-glass dagger', data: { category: 'trinket', startsUnidentified: true, weapon: { magicBonus: 1 } } }, kinds, true);
+      expect(dagger.parts).toEqual([{ label: 'Ash-glass dagger, magic (hidden from the player)', value: 1 }]);
+      expect(weaponMagic({ name: 'Ash-glass dagger', data: { category: 'trinket', startsUnidentified: true, weapon: { magicBonus: 1 } } }, kinds, false).parts).toEqual([]);
+      const blade = weaponMagic({ name: 'Reed blade', data: { category: 'curio', startsUnidentified: false, weapon: { magicBonus: 1 } } }, kinds, false);
+      expect(blade.parts).toEqual([{ label: 'Reed blade, magic', value: 1 }]);
     });
 
     it('a bonus the GM told counts in the player’s numbers from then on, curse or not (K22a)', () => {

@@ -21,7 +21,7 @@ Survey → fit check → plan the stages → build with scripts → check → im
 
 Write `packs/<source-slug>/build/SURVEY.md`:
 - What the source is, answering three questions. These decide the work; size and audience don't.
-  1. **Rules or places?** Rules make a v2 pack (setting or homebrew); an adventure with locations makes a v3 pack.
+  1. **Rules or places?** Rules make a v2 pack (setting or homebrew); any pack with locations (an adventure, or a setting's drop-in places) is written in version 4, whose place words are the screen's (07, Versions).
   2. **Stand alone, or lean on another pack?** A setting-agnostic book needs nothing else. A supplement built for one system (a single class, say) depends on that setting's XP, saves and sheet, so it lists that pack in `meta.requires`. A book can be partly each.
   3. **Add, change or decorate?** See §6. One book can do all three.
 - Who sees what, entry by entry (player-facing, GM-only, mixed). This goes on each entry through `gmOnly` and visibility, not on the pack as a label.
@@ -103,6 +103,7 @@ These are things that went wrong once. Add to this list whenever something new g
 - **Container paths:** scripts written in the cloud container have `/home/claude/...` paths, so fix them before running locally.
 - **Copy check:** information only (ruled 2026-11-03). Rules text should be exact; keep the book's wording where it carries the rule.
 - **Looks and one-liners (2026-11-01, M5 gate B1 and B2):** every `contents[]` and `hazards[]` entry gets a player-safe `appearance` from the book's description (what the party sees before the stat line or the trigger matters; a hazard with nothing to see gets none), and every table gets a one-line `description` with a `note` on each row where the book gives one. The app shows rooms to players piece by piece and lists tables with these lines; a pack without them shows bare names.
+- **Place words (version 4; lb-18, 2026-11-30):** a place's `type` is `area` for the place that holds the keyed spots (the screen's Area) and `location` for each keyed spot (the screen's Location); `site` is version 3's word and is not written. In a version 3 pack `area` is a Location, so rebuilding an older pack in version 4 moves every `area` to `location` first, then every `site` to `area` (never the other way round, or a Location becomes an Area), and sets `formatVersion` to 4. `pack:check` notes a word of the other version.
 
 ## 9. Source: a rulings export
 

@@ -126,7 +126,10 @@ function unidentifiedFindings(file) {
     if (item.looks !== undefined && !isText(item.looks)) {
       found.push({ level: 'warning', text: `items: "${label(item)}": looks should be words (what players see of it, "A plain band of old bronze."); it is left out.` });
     }
-    const hidden = (isText(item.category) && unidentified.has(item.category)) || item.cursed === true || negative(item.weapon) || negative(item.armour);
+    // Its own `startsUnidentified` (true or false) over its category, a curse over both (#375; as private.is_masked and
+    // startsUnidentified in src/modules/characters/play.ts read it).
+    const byItem = typeof item.startsUnidentified === 'boolean' ? item.startsUnidentified : isText(item.category) && unidentified.has(item.category);
+    const hidden = byItem || item.cursed === true || negative(item.weapon) || negative(item.armour);
     if (!hidden || !isText(item.id) || !isText(item.name)) continue;
     const shown = faceWords(item);
     const shared = [...hintWords(item.id)].filter((word) => hintWords(item.name).has(word) && !shown.has(word));

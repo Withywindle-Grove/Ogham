@@ -25,7 +25,7 @@ const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } });
 
 /** An invented adventure attached to the campaign, with hooks in the book's order. */
 function adventure(packId: string, name: string, priority: number, hooks: { id: string; name: string; text: string; pays: string; giver?: { name: string; role: string; place: string } | null }[]) {
-  world.tables.packs.push({ id: packId, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+  world.tables.packs.push({ id: packId, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: `cp-${packId}`, campaign_id: campaign, pack_id: packId, option_choices: {}, priority });
   hooks.forEach((h, order) =>
     world.tables.library_entries.push({ id: `entry-${packId}-${h.id}`, pack_id: packId, kind: 'adventureHook', pack_entry_id: h.id, name: h.name, data: { text: h.text, pays: h.pays, giver: h.giver ?? null, order } }),
@@ -58,7 +58,7 @@ const show = () =>
 describe('the line on the place card (mc-61)', () => {
   // Purpose: with no adventure that has a hook, there is no line at all (frame 11).
   it('is not drawn while no attached adventure has a hook', async () => {
-    world.tables.packs.push({ id: 'empty', owner_user_id: gmId, campaign_id: null, name: 'The empty barrow', kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    world.tables.packs.push({ id: 'empty', owner_user_id: gmId, campaign_id: null, name: 'The empty barrow', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-empty', campaign_id: campaign, pack_id: 'empty', option_choices: {}, priority: 1 });
     show();
     await new Promise((r) => setTimeout(r, 20));
@@ -269,7 +269,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
 
   /** An adventure whose hooks name their giver by id, as the importer keeps them. */
   function adventureWithGivers(packId: string, name: string, hooks: { id: string; giverNpcId?: string; place?: string }[]) {
-    world.tables.packs.push({ id: packId, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    world.tables.packs.push({ id: packId, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: `cp-${packId}`, campaign_id: campaign, pack_id: packId, pack_name: name, option_choices: {}, priority: 1 });
     hooks.forEach((h, order) =>
       world.tables.library_entries.push({
@@ -305,8 +305,8 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
 
   describe('on the GM’s place page', () => {
     const HARBOUR = { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'region' };
-    const JETTY = { id: 'the-jetty', name: 'The jetty', key: '1', type: 'site', parentId: 'drowned-harbour' };
-    const WRECK = { id: 'the-wreck', name: 'The wreck', key: '2', type: 'site', parentId: 'drowned-harbour' };
+    const JETTY = { id: 'the-jetty', name: 'The jetty', key: '1', type: 'area', parentId: 'drowned-harbour' };
+    const WRECK = { id: 'the-wreck', name: 'The wreck', key: '2', type: 'area', parentId: 'drowned-harbour' };
     const registry = createAppRegistry();
 
     beforeEach(() => {
