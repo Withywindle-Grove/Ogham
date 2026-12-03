@@ -114,7 +114,7 @@ Each is defined, with what the app does with it, in the 07 section named; read i
 | #356 to #361 | `formatVersion: 4`; a place's `type` in the screen's words (`area`, `location`) | Versions; Adventure packs §2 |
 | #362 | A part's `startsOn` (a setting's toolkit that starts on) and `tags` (one closed list of 19 words, no brackets) | "Supplements: parts, groups and pick lists" |
 | #363 | Core and toolkit as two parts in one group; an old id found through `replaces` (also a group's `replaces`) | "Supplements", `startsOn` and core-and-toolkit bullets; "Entry `replaces`" |
-| #366 | A hidden or cursed item's neutral id `<category>-<nn>` and its old id in `replaces`; every field a player's device gets is scanned for words of its truth | items, "Two names, never one"; Item categories |
+| #366 | A hidden or cursed item's neutral id `<category>-<nn>` and its old id in `replaces`; the fields of words a player's device may get that most often carry the truth are scanned for words of it (07, Item categories, names the fields not scanned) | items, "Two names, never one"; Item categories |
 | #367 | `checker-accepts.json` (beside the pack, never shipped; the converter's build leaves it out of the .zip); the repeated-sentence note | "What `pack:check` adds for a setting" |
 | #368 | A skill's chance `{ byLevel }`; `armour.vs`; `armour.for: "mount"`; a printed sheet's coin fields at `home: "pack"` | rules set `skills`; the `armour` block; `sheetFields` |
 | #369 | `pursuit.parts: [{ heading, text }]`; a stat block field `{ value, when: [{ value, when }] }` | `pursuit`; statBlocks |
