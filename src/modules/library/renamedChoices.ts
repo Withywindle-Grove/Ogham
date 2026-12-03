@@ -24,9 +24,17 @@ export function oldIdsOf(entries: readonly Entry[], kind: string, id: string): s
   return oldIdsByEntry(entries).get(`${kind}/${id}`) ?? [];
 }
 
+/**
+ * The choice a map holds under an id. Only its own keys: an id is a pack author's word, so it may also be a name every
+ * object inherits ("constructor"; ticket #499).
+ */
+export function ownChoice(choices: Readonly<Choices>, id: string): string | undefined {
+  return Object.hasOwn(choices, id) ? choices[id] : undefined;
+}
+
 /** The choice made for an option, read through its rename; undefined when none was made under any of its ids. */
 export function madeChoice(choices: Choices, option: { id: string; replaces?: readonly string[] }): string | undefined {
-  return [option.id, ...(option.replaces ?? [])].map((id) => choices[id]).find((choice) => choice !== undefined);
+  return [option.id, ...(option.replaces ?? [])].map((id) => ownChoice(choices, id)).find((choice) => choice !== undefined);
 }
 
 /**
@@ -47,8 +55,8 @@ export function extendsOption(extendsId: unknown, option: { id: string; replaces
 export function choicesReadThrough(choices: Choices, entries: readonly Entry[]): Choices {
   const added: Choices = {};
   for (const [key, entry] of replacedBy(entries)) {
-    if (entry.kind !== 'option' || choices[entry.packEntryId] !== undefined || added[entry.packEntryId] !== undefined) continue;
-    const chosen = choices[key.slice('option/'.length)];
+    if (entry.kind !== 'option' || ownChoice(choices, entry.packEntryId) !== undefined || ownChoice(added, entry.packEntryId) !== undefined) continue;
+    const chosen = ownChoice(choices, key.slice('option/'.length));
     if (chosen !== undefined) added[entry.packEntryId] = chosen;
   }
   return Object.keys(added).length === 0 ? choices : { ...choices, ...added };
