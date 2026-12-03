@@ -210,7 +210,8 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
  * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
  * read by the one rename reader (renamedChoices.ts' `oldIdsByEntry`), trimmed, an old id two places of the chain both
  * claim going to neither (review of spec supplement-import, nit 8). The chain is all a screen holds of the pack, so a
- * claim refused by a place outside it isn't seen here.
+ * claim refused by a place outside it isn't seen here; the players' reads judge by the whole pack
+ * (20261203180000_switch_match_469.sql).
  */
 export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
   const places = chain.filter((e) => e.packId === owner.packId).map((e) => ({ kind: 'location', packEntryId: e.entryId, data: e.data }));
