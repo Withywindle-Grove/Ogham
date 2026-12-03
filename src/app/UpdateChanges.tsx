@@ -33,7 +33,8 @@ const NOTES_SHOWN = 3;
 function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<string, readonly string[]> }) {
   const [find, setFind] = useState('');
   const findId = useId();
-  const az = (a: string, b: string) => a.localeCompare(b);
+  // Numbers in names sort as numbers: "Room 2" before "Room 10".
+  const az = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
   const wanted = (name: string) => name.toLocaleLowerCase().includes(find.trim().toLocaleLowerCase());
   const { counts } = group;
   const total = counts.renamed + counts.removed + counts.new + counts.reworded;
@@ -161,7 +162,7 @@ function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
         </>
       )}
       {places.others.map((other) => (
-        <p key={other.campaignName} className="auth__meta">
+        <p key={other.campaignId} className="auth__meta">
           {otherGmWords(other.campaignName, other.gmName)}
         </p>
       ))}

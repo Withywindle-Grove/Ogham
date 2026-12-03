@@ -157,7 +157,7 @@ afterAll(async () => {
 
 describe('a refused Update', () => {
   it('leaves every place and the pack as they were', async () => {
-    const places = (await refreshesOf(asDb(world.gm), packId, fen('2').entries)) as { id: string; version: number }[];
+    const places = (await refreshesOf(asDb(world.gm), world.gm.id, packId, fen('2').entries)) as { id: string; version: number }[];
     expect(places.length).toBeGreaterThan(1);
     // The last place was changed since the request was made.
     const last = places.length - 1;

@@ -257,16 +257,18 @@ export function SettingRules({
     setBusy(false);
     if (!updated.ok) return setProblem(updated.message);
     done(null);
-    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void undoUpdate(target, before) });
+    const { updateId } = updated.value;
+    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void undoUpdate(target, before, updateId) });
   }
 
   /**
    * An Update's Undo from here (#468; ruling 7 of supplement-import's sitting C): the Rules library's (#317), the same
-   * Update with the version read just before it and its entries kept, marked removed. The page reads again.
+   * Update with the version read just before it and its entries kept, marked removed; it names the Update it undoes,
+   * so the database puts the places' old words back from that Update's events (`undoes`, #382). The page reads again.
    */
-  async function undoUpdate(target: LibraryPack, before: { pack: ReadPack; kept: PackEntry[] }) {
+  async function undoUpdate(target: LibraryPack, before: { pack: ReadPack; kept: PackEntry[] }, undoes: string) {
     setBusy(true);
-    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept });
+    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept, undoes });
     setBusy(false);
     if (!undone.ok) return setProblem(undone.message);
     setSettled((n) => n + 1);

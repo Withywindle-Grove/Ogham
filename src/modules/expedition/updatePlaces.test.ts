@@ -3,15 +3,14 @@
 //   * the places that take the book's new words are listed by name with their campaigns, each campaign once; a place
 //     the GM edited, and one players saw part of, are listed as kept with Compare's parts; a campaign whose GM is
 //     someone else is named and left;
-//   * as stored: the GM's places made from the pack are read with their notes and pieces in order, a piece shown to a
-//     group once (shown or hidden since) counts as seen, a place undone or made from another pack is left out, and a
-//     campaign the reader only plays in is named with its GM's name;
+//   * a campaign the reader only plays in is named with its GM's name (the places are read by `loadMadePlaces`,
+//     tested in refreshPlaces.test.ts);
 //   * a read that fails gives null, so the preview says it couldn't load rather than leave the places out.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
-import { loadUpdatePlaces, updatePlaces, type CampaignPackPlace } from './updatePlaces.ts';
+import { loadOtherGmCampaigns, updatePlaces, type CampaignPackPlace } from './updatePlaces.ts';
 
 const mill = (description: string, id = 'sunken-mill', name = 'The Sunken Mill'): PackPlaceEntry => ({
   packId: 'pack-fen',
@@ -44,7 +43,7 @@ describe('updatePlaces: the preview’s places', () => {
     const seen = madeFrom(OLD[1]!, 'place-3', 'Winter at Reedholm');
     seen.pieces[0] = { ...seen.pieces[0]!, shown: true };
     const places = [madeFrom(OLD[0]!, 'place-1', 'The Marsh Road'), edited, seen, madeFrom(OLD[1]!, 'place-4', 'The Marsh Road')];
-    const result = updatePlaces(places, OLD.map(asEntry), NEW.map(asEntry), [{ campaignName: 'Reed Hollow', gmName: 'Ada' }]);
+    const result = updatePlaces(places, OLD.map(asEntry), NEW.map(asEntry), [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }]);
     expect(result.refreshed).toEqual([
       { placeId: 'place-4', name: 'The Fen Lock', campaignName: 'The Marsh Road' },
       { placeId: 'place-1', name: 'The Sunken Mill', campaignName: 'The Marsh Road' },
@@ -55,7 +54,7 @@ describe('updatePlaces: the preview’s places', () => {
       ['The Fen Lock', 'Winter at Reedholm', 1],
     ]);
     expect(result.kept[0]!.compare.map((p) => p.label)).toEqual(['Name', 'What the players see']);
-    expect(result.others).toEqual([{ campaignName: 'Reed Hollow', gmName: 'Ada' }]);
+    expect(result.others).toEqual([{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }]);
   });
 
   it('gives empty lists when the campaigns made no place from the pack', () => {
@@ -63,7 +62,7 @@ describe('updatePlaces: the preview’s places', () => {
   });
 });
 
-describe('loadUpdatePlaces: the places as stored', () => {
+describe('loadOtherGmCampaigns: the campaigns another GM runs', () => {
   let world: FakeWorld;
   let priya: string;
   let marsh: string;
@@ -76,39 +75,22 @@ describe('loadUpdatePlaces: the places as stored', () => {
     marsh = world.addCampaign('The Marsh Road', priya);
     hollow = world.addCampaign('Reed Hollow', ada);
     world.addMember(hollow, priya, 'player');
-    const place = (id: string, extra: Record<string, unknown> = {}) =>
-      world.tables.places.push({ id, campaign_id: marsh, name: 'The Sunken Mill', players_name: 'A drowned mill', description: '', pack_id: 'pack-fen', pack_entry_id: 'sunken-mill', undone: false, version: 1, ...extra });
-    place('place-mill');
-    place('place-undone', { undone: true });
-    place('place-other-pack', { pack_id: 'pack-moss' });
-    world.tables.place_notes.push({ id: 'place-mill', campaign_id: marsh, traps: 'Old Tam keeps it.', puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1 });
-    const piece = (id: string, position: number, body: string) =>
-      world.tables.place_pieces.push({ id, campaign_id: marsh, place_id: 'place-mill', kind: 'description', body, lead: '', position, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, created_at: '2026-12-01T10:00:00Z' });
-    piece('piece-b', 1, 'Its wheel still.');
-    piece('piece-a', 0, 'A tall mill.');
-    world.tables.piece_shows.push({ id: 'show-a', campaign_id: marsh, group_place_id: 'visit-1', piece_id: 'piece-a', group_number: 1, shown: false, shown_at: '2026-12-01T10:01:00Z', undone: false });
     world.signInAs(priya);
   });
 
-  it('reads the GM’s places made from the pack, pieces in order, a piece once shown as seen; names the other GM', async () => {
-    const loaded = await loadUpdatePlaces(world.db, 'pack-fen', priya, [
+  // Purpose: a campaign the reader only plays in is named with its id and its GM's name; the reader's own is not.
+  it('names a campaign the reader only plays in, with its GM', async () => {
+    const others = await loadOtherGmCampaigns(world.db, priya, [
       { id: marsh, name: 'The Marsh Road' },
       { id: hollow, name: 'Reed Hollow' },
     ]);
-    expect(loaded?.others).toEqual([{ campaignName: 'Reed Hollow', gmName: 'Ada' }]);
-    expect(loaded?.places.map((p) => p.id)).toEqual(['place-mill']);
-    const mill = loaded!.places[0]!;
-    expect(mill).toMatchObject({ campaignName: 'The Marsh Road', name: 'The Sunken Mill', playersName: 'A drowned mill', pack: { packId: 'pack-fen', entryId: 'sunken-mill' } });
-    expect(mill.notes.traps).toBe('Old Tam keeps it.');
-    expect(mill.pieces.map((p) => [p.text, p.shown])).toEqual([
-      ['A tall mill.', true],
-      ['Its wheel still.', false],
-    ]);
+    expect(others).toEqual([{ campaignId: hollow, campaignName: 'Reed Hollow', gmName: 'Ada' }]);
   });
 
+  // Purpose: a read that fails gives null, so the preview says it couldn't load rather than leave the campaigns out.
   it('gives null when a read fails', async () => {
     const dropped = { data: null, error: { message: 'offline' } };
     const failing = { ...world.db, from: () => ({ select: () => ({ in: () => ({ eq: async () => dropped }) }) }) };
-    expect(await loadUpdatePlaces(failing as unknown as typeof world.db, 'pack-fen', priya, [{ id: marsh, name: 'The Marsh Road' }])).toBeNull();
+    expect(await loadOtherGmCampaigns(failing as unknown as typeof world.db, priya, [{ id: marsh, name: 'The Marsh Road' }])).toBeNull();
   });
 });

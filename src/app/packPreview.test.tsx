@@ -182,7 +182,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
         refreshed: [{ placeId: 'place-lock', name: 'The Fen Lock', campaignName: 'The Marsh Road' }],
         refreshedIn: ['The Marsh Road'],
         kept: [place(), place({ placeId: 'place-shed', name: '4. The Customs Shed', campaignName: 'Winter at Reedholm', shownKept: 2 })],
-        others: [{ campaignName: 'Reed Hollow', gmName: 'Ada' }],
+        others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }],
       },
     });
     expect(screen.getByRole('heading', { name: 'Places in your campaigns' })).toBeTruthy();
@@ -193,6 +193,31 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByText('Reed Hollow is run by Ada: its places stay as they are.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '1 takes the book’s new words, In The Marsh Road' }));
     expect(screen.getByRole('dialog').textContent).toContain('The Fen Lock');
+  });
+
+  // Purpose (review of #476, nit 6): two campaigns run by other GMs that share a name are both named, each its own line.
+  it('names two other GMs’ campaigns that share a name, each once', () => {
+    update({
+      places: {
+        refreshed: [],
+        refreshedIn: [],
+        kept: [],
+        others: [
+          { campaignId: 'c-hollow-1', campaignName: 'Reed Hollow', gmName: 'Ada' },
+          { campaignId: 'c-hollow-2', campaignName: 'Reed Hollow', gmName: 'Bram' },
+        ],
+      },
+    });
+    expect(screen.getByText('Reed Hollow is run by Ada: its places stay as they are.')).toBeTruthy();
+    expect(screen.getByText('Reed Hollow is run by Bram: its places stay as they are.')).toBeTruthy();
+  });
+
+  // Purpose (#384's picture, driver's note b): a kind's list sorts the numbers in names as numbers, "2" before "10".
+  it('sorts the numbers in a kind’s names as numbers', () => {
+    const rooms = [10, 2, 1].map((n) => ({ kind: 'item' as const, packEntryId: `room-${n}`, name: `Room ${n}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], rooms), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 3 new' }));
+    expect([...screen.getByRole('dialog').querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Room 1', 'Room 2', 'Room 10']);
   });
 
   // Purpose (58-6, critique 4): Compare shows the GM's words beside the book's, the book's changed words underlined and

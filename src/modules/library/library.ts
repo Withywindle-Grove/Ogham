@@ -345,7 +345,7 @@ export const updatePack = defineCommand({
     const keep = await keepOnSave(db, input.packId, [...input.pack.entries, ...(input.kept ?? [])]);
     const [uses, places] = await Promise.all([
       db.from('campaign_packs').select('campaign_id').eq('pack_id', input.packId),
-      input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, input.packId, input.pack.entries).then((list) => list && { places: list }),
+      input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, user.id, input.packId, input.pack.entries).then((list) => list && { places: list }),
     ]);
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
     const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
