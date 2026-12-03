@@ -4,10 +4,17 @@
 // race abilities and items. Like pack-format.mjs, it only says in plain lines whether a pack writes these the way 07
 // says, and names the new shape when a pack writes an old one. Nothing blocks an import.
 //
+// Also pursuit written in parts and a stat block figure that depends on the situation (spec setting-format, A-D5,
+// A-D6, A-D17; rulings lb-23 C-F4, C-F6): a part with no words, and a figure whose first value holds no number.
+//
 // Used by scripts/pack-format.mjs; tested in scripts/pack-encounters.test.mjs with invented packs.
+import { firstFigure, isSituational } from '../src/modules/library/situational.ts';
 
 /** The rules set's `pursuit` keys (07): all text. */
 export const PURSUIT_KEYS = ['note', 'evade', 'drop', 'source'];
+
+/** The key of pursuit written in parts (spec setting-format, A-D5): [{ heading, text }], read in order. */
+const PURSUIT_PARTS = 'parts';
 
 /** Morale trigger events (07, `morale.triggers`; leaderDown and employerDown added 2026-10-29). */
 export const MORALE_EVENTS = ['firstDeath', 'halfDown', 'firstWound', 'hpAtOrBelow', 'leaderDown', 'employerDown'];
@@ -45,7 +52,48 @@ function pursuitNotes(where, pursuit) {
   const notes = [];
   if (pursuit.note === undefined) notes.push(`${at} has no note; the Escape step would show Got away and Caught with no rule.`);
   for (const key of PURSUIT_KEYS) if (pursuit[key] !== undefined && !isText(pursuit[key])) notes.push(`${at}.${key} should be words.`);
-  for (const key of Object.keys(pursuit).filter((k) => !PURSUIT_KEYS.includes(k))) notes.push(`${at}.${key} isn't read; pursuit takes ${list(PURSUIT_KEYS)} (all text).`);
+  notes.push(...pursuitPartNotes(at, pursuit.parts));
+  for (const key of Object.keys(pursuit).filter((k) => !PURSUIT_KEYS.includes(k) && k !== PURSUIT_PARTS))
+    notes.push(`${at}.${key} isn't read; pursuit takes ${list(PURSUIT_KEYS)} (all text) and ${PURSUIT_PARTS} ([{ heading, text }]).`);
+  return notes;
+}
+
+/** `pursuit.parts`: the book's several pursuit procedures, each a heading and its words, read in order (A-D5). */
+function pursuitPartNotes(at, parts) {
+  if (parts === undefined) return [];
+  if (!Array.isArray(parts)) return [`${at}.parts should be a list of parts, like [{ "heading": "In the reeds", "text": "…" }].`];
+  return parts.flatMap((part, i) => {
+    const name = isObject(part) && isText(part.heading) ? `"${part.heading.trim()}"` : String(i + 1);
+    return isObject(part) && isText(part.text) ? [] : [`${at}.parts, part ${name} has no text; the app leaves it out.`];
+  });
+}
+
+/**
+ * A stat block field (or a variant's) holding a figure that depends on the situation, { value, when: [{ value, when }] }:
+ * its first value is the everyday one, the number a reader takes (A-D6); one with no number there is noted.
+ */
+function situationalFieldNotes(file) {
+  const notes = [];
+  const check = (where, fields) => {
+    if (!isObject(fields)) return;
+    for (const [name, field] of Object.entries(fields)) {
+      const like = 'like { "value": 7, "when": [{ "value": 10, "when": "in its lair" }] }';
+      if (isSituational(field)) {
+        if (firstFigure(field) === null) notes.push(`${where}: the field "${name}" has no number in its first value; write the everyday figure first, ${like}.`);
+        continue;
+      }
+      // A figure written another way (review finding 3): conditions with no everyday value, or a condition as words.
+      if (!isObject(field) || !('when' in field)) continue;
+      if (!('value' in field)) notes.push(`${where}: the field "${name}" has conditions but no everyday value; write the everyday figure first, ${like}.`);
+      else notes.push(`${where}: the field "${name}" has its "when" as words; write each condition as a list, ${like}.`);
+    }
+  };
+  for (const block of entriesOf(file, 'statBlocks')) {
+    const where = `statBlocks: "${label(block)}"`;
+    check(where, block.fields);
+    for (const [i, variant] of (Array.isArray(block.variants) ? block.variants : []).entries())
+      if (isObject(variant)) check(`${where}, variant ${isText(variant.name) ? `"${variant.name}"` : i + 1}`, variant.fields);
+  }
   return notes;
 }
 
@@ -183,7 +231,7 @@ export function encounterNotes(file) {
     const where = `rulesSets: "${label(rules)}"`;
     notes.push(...pursuitNotes(where, rules.pursuit), ...deathNotes(where, rules.death), ...moraleNotes(where, rules.morale));
   }
-  return [...notes, ...reactionNotes(file), ...tempHpAll(file)];
+  return [...notes, ...reactionNotes(file), ...tempHpAll(file), ...situationalFieldNotes(file)];
 }
 
 /** Counts for the checker's summary. */

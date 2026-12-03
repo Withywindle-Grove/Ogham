@@ -195,7 +195,8 @@ describe('an unidentified item’s words (K22, ⚑ 4 and ⚑ 5)', () => {
   it('is silent for words or nothing, and warns on anything else', () => {
     const file = {
       rulesSets: [{ id: 'fen-rules', name: 'Fen rules', itemCategories: [{ id: 'ring', name: 'Rings', singular: 'Ring', unidentified: true }, { id: 'wand', name: 'Wands' }, { id: 'rod', name: 'Rods', singular: 3 }] }],
-      items: [{ id: 'bronze-ring', name: 'Ring of the Drowned Bell', category: 'ring', looks: 'A plain band of old bronze.' }, { id: 'ash-wand', name: 'Ash wand' }, { id: 'reed-rod', name: 'Reed rod', looks: '' }],
+      // The ring takes its category's neutral id (A-D13, #366), so the only warnings are the two this test is about.
+      items: [{ id: 'ring-03', name: 'Ring of the Drowned Bell', category: 'ring', looks: 'A plain band of old bronze.' }, { id: 'ash-wand', name: 'Ash wand' }, { id: 'reed-rod', name: 'Reed rod', looks: '' }],
     };
     const found = ruledFieldFindings(file);
     expect(found.map((f) => f.level)).toEqual(['warning', 'warning']);
@@ -223,7 +224,7 @@ describe('an unidentified or cursed item’s id (Francis, 2026-11-22, "A", findi
     const ids = ruledFieldFindings(file).map((f) => f.text.match(/^items: "([^"]+)" starts unidentified/)?.[1]).filter(Boolean);
     expect(ids).toEqual(['ring-of-the-drowned-bell', 'cursed-blade-of-sorrow', 'grim-hook']);
     // A word the face shows anyway (the category's "ring") is no hint; the rest are named.
-    expect(ruledFieldFindings(file).find((f) => f.text.includes('ring-of-the-drowned-bell'))?.text).toContain('shares "drowned", "bell" with');
+    expect(ruledFieldFindings(file).find((f) => f.text.startsWith('items: "ring-of-the-drowned-bell" starts'))?.text).toContain('shares "drowned", "bell" with');
   });
 
   // Purpose (#375): the warning follows the item's own `startsUnidentified` over its category, and a curse over both:
@@ -256,7 +257,7 @@ describe('an unidentified or cursed item’s id (Francis, 2026-11-22, "A", findi
     };
     const ids = ruledFieldFindings(file).map((f) => f.text.match(/^items: "([^"]+)" starts unidentified/)?.[1]).filter(Boolean);
     expect(ids).toEqual(['wardens-lamp', 'Wardens-Lantern', 'bogwardens-lamp']);
-    expect(ruledFieldFindings(file).find((f) => f.text.includes('"wardens-lamp"'))?.text).toContain('shares "wardens" with');
+    expect(ruledFieldFindings(file).find((f) => f.text.startsWith('items: "wardens-lamp" starts'))?.text).toContain('shares "wardens" with');
   });
 });
 
@@ -356,6 +357,21 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
       'Saltwick, npcs: "mother-sedge": holds line 2 names "river-rules:sea-chart", which isn’t an item in River rules; the GM sees "One thing she carries isn’t in your packs."',
     ]);
     expect(holdsRefNotes([adventure])).toEqual([]);
+  });
+
+  // Purpose (#398): the per-file check and the together check read a held line the same way, through the one reference
+  // walk: a line that isn't an object still counts for the line number, a line with an itemId and an itemRef is read by
+  // its itemId in both, and an itemRef's words are read with the spaces round its colon.
+  it('reads a held line the same way in the per-file check and the together check', () => {
+    const adventure = {
+      name: 'Saltwick',
+      file: file([sedge(['junk', { itemId: 'iron-key', itemRef: 'river-rules:sea-chart' }, { itemRef: ' river-rules : sea-chart ' }])]),
+    };
+    const rules = { name: 'River rules', file: { meta: { id: 'river-rules' }, items: [{ id: 'oil-flask', name: 'Oil flask' }] } };
+    expect(ruledFieldFindings(adventure.file).map((f) => f.text)).toEqual(['npcs: "mother-sedge": holds line 1 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").']);
+    expect(holdsRefNotes([adventure, rules])).toEqual([
+      'Saltwick, npcs: "mother-sedge": holds line 3 names "river-rules : sea-chart", which isn’t an item in River rules; the GM sees "One thing she carries isn’t in your packs."',
+    ]);
   });
 });
 

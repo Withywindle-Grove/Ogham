@@ -17,7 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoChange, type UndoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import {
   ATTACHMENT_MAX_BYTES,
@@ -30,6 +30,7 @@ import {
   MESSAGE_MAX,
   messageLine,
   readMessages,
+  sendEventId,
   sendMessages,
   threadsByCharacter,
   toMarkRead,
@@ -99,7 +100,9 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
 
   const sendNow = useCallback(
     async (to: Character[], draft: Draft): Promise<boolean> => {
-      const result = await runCommand(registry, db, user, sendMessages, { campaignId: campaign.id, to, draft });
+      // The send's own request id: its toast's Undo finds this send by it, never a newer one from another tab.
+      const requestId = crypto.randomUUID();
+      const result = await runCommand(registry, db, user, sendMessages, { campaignId: campaign.id, to, draft }, { requestId });
       reload();
       if (!result.ok) {
         show({ text: result.message, error: true });
@@ -109,7 +112,11 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
       show({
         text: user.roles[campaign.id] === 'gm' ? `Sent to ${names.join(', ') || 'the character'}` : 'Sent to the GM',
         onUndo: async () => {
-          const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, 'message.send'));
+          const eventId = await sendEventId(db, campaign.id, requestId);
+          const undone: UndoLatest = eventId
+            ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) }
+            : { kind: 'nothing' };
+          const notUndone = whyNotUndone(undone);
           reload();
           if (notUndone) show({ text: notUndone, error: true });
         },

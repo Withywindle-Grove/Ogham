@@ -22,6 +22,7 @@ import { sourceWords } from './sourceTitles.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
+import { pursuitWithoutParts } from './situational.ts';
 
 export interface RefEntry {
   /** Unique in its panel. */
@@ -166,7 +167,7 @@ function inWords(value: unknown, options: OptionWords): unknown {
 function combatPanel(rulesSets: Record<string, unknown>[], nameOf: (id: string) => string | undefined): RefEntry[] {
   // rulesSets come here already in words (inWords).
   return rulesSets.flatMap((rules, i) =>
-    COMBAT_SECTIONS.flatMap(([path, heading]) => sectionEntry(`${i}:${path.join('.')}`, heading, at(rules, path), nameOf) ?? []),
+    COMBAT_SECTIONS.flatMap(([path, heading]) => sectionEntry(`${i}:${path.join('.')}`, heading, path.join('.') === 'pursuit' ? pursuitWithoutParts(at(rules, path)) : at(rules, path), nameOf) ?? []),
   );
 }
 

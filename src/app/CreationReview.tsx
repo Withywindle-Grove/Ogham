@@ -11,6 +11,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import { loadMyCharacters, type MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -26,6 +27,8 @@ export interface ReviewData {
   mode: EncumbranceMode;
   /** The equip checks' context (a kit's thing the class can't wear says so, cw-11); null when it can't be read. */
   equip: EquipContext | null;
+  /** The GM's Carrying treasure switch (eq-3; C-D2): null follows the pack, as when it can't be read. */
+  treasureSwitch: TreasureSwitch;
 }
 
 export interface ReviewBuilt {
@@ -91,11 +94,11 @@ export function CreationReview({
   const [askingStartOver, setAskingStartOver] = useState(false);
   useEffect(() => {
     let current = true;
-    void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null)]).then(
-      ([mine, inventory, settings, equip]) => {
+    void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null), loadTreasureSwitch(db, characterId).catch(() => null)]).then(
+      ([mine, inventory, settings, equip, treasureSwitch]) => {
         if (!current) return;
         const character = mine?.find((c) => c.id === characterId);
-        setData(character ? { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip } : 'error');
+        setData(character ? { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip, treasureSwitch } : 'error');
       },
       () => current && setData('error'),
     );

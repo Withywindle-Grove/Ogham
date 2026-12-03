@@ -481,3 +481,51 @@ describe('a later ability in the Abilities and Traits lists', () => {
     }
   });
 });
+
+describe('a trait list naming ids the setting has since renamed (A-D12, #364)', () => {
+  // Purpose: a trait list's item and spell named by an old id find the setting's new item and spell through their
+  // `replaces`: the pick puts the new item in the pack, and the power's sheet says the new spell's name.
+  it("the pick grants the renamed item and the power casts the renamed spell", async () => {
+    const { me, campaign } = traitWorld({ withList: false });
+    world.tables.library_entries.push(
+      { id: 'entry-knife-03', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'knife-03', name: 'Mire knife', data: { id: 'knife-03', name: 'Mire knife', category: 'gear', weightCoin: 10, replaces: ['old-eel-knife'] } },
+      { id: 'entry-song-04', pack_id: 'pack-fen', kind: 'spell', pack_entry_id: 'song-04', name: 'Hush', data: { id: 'song-04', name: 'Hush', range: 'Touch', replaces: ['old-hush'] } },
+      {
+        id: 'entry-fen-backgrounds',
+        pack_id: 'pack-fen',
+        kind: 'traitList',
+        pack_entry_id: 'fen-backgrounds',
+        name: 'Fen backgrounds',
+        data: {
+          id: 'fen-backgrounds',
+          name: 'Fen backgrounds',
+          die: 'd6',
+          entries: [
+            { id: 'eel-catcher', name: 'Eel catcher', min: 1, max: 3, items: [{ itemId: 'old-eel-knife', qty: 1 }], abilities: [{ name: 'Hush call', spellId: 'old-hush' }] },
+            { id: 'reed-cutter', name: 'Reed cutter', min: 4, max: 6 },
+          ],
+        },
+      },
+    );
+    const id = world.addCharacter(campaign, 'Reed', { ownerId: me });
+    Object.assign(world.tables.actors.find((a) => a.id === id)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }], creation: { toFinish: ['fen-backgrounds'] } });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
+    await openFullSheetFromMenu(user);
+    const card = await screen.findByRole('region', { name: 'To finish' });
+    await user.click(within(card).getByRole('button', { name: /Fen backgrounds/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Fen backgrounds' }));
+    // The entry's row names the new item.
+    expect(dialog.getByText(/starts with Mire knife/)).toBeTruthy();
+    await user.click(dialog.getByRole('checkbox', { name: /Eel catcher/ }));
+    await user.click(dialog.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(world.tables.inventory_lines.map((l) => l.name)).toContain('Mire knife'));
+    expect(world.tables.inventory_lines.find((l) => l.name === 'Mire knife')!.library_entry_id).toBe('entry-knife-03');
+    // The power's sheet: "Casts" names the new spell.
+    await user.click(await screen.findByRole('button', { name: /Hush call/ }));
+    expect(await screen.findByText('Hush')).toBeTruthy();
+    expect(screen.queryByText('A spell not in these setting rules')).toBeNull();
+  });
+});

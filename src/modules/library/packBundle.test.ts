@@ -80,6 +80,18 @@ describe('reading a bundle', () => {
     expect(read).toMatchObject({ ok: true, bundle: { fileName: 'fen-gear.md', text: '# Fen Gear' } });
   });
 
+  // Purpose: the checker's side file (checker-accepts.json, A-D15) zipped beside the pack is passed over: the app never
+  // reads it, neither as a second pack file nor as a picture.
+  it('passes over the checker side file zipped beside the pack', async () => {
+    for (const folder of ['', 'fen-gear/']) {
+      const read = await readBundle(await makeZip({ [`${folder}fen-gear.pack.json`]: pack, [`${folder}checker-accepts.json`]: '[]', [`${folder}images/fen.png`]: 'fen' }));
+      if (!read.ok) throw new Error(read.message);
+      expect(read.bundle.fileName).toBe('fen-gear.pack.json');
+      expect(read.bundle.picture('checker-accepts.json')).toBeNull();
+      expect(read.bundle.picture('images/fen.png')).not.toBeNull();
+    }
+  });
+
   // Purpose: a .zip that isn't a pack's bundle says what is wrong, in plain words.
   it('says so when there is no pack file, or more than one', async () => {
     expect(await readBundle(await makeZip({ 'images/a.png': 'a' }))).toEqual({ ok: false, message: 'That .zip holds no pack file (a .json or .md file). Nothing was read.' });

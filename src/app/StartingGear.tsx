@@ -69,11 +69,12 @@ import { isKitContainer, kitGroups, placeKit, type KitPiece, type PlacedPiece } 
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { SPECIAL_NOTE, withStepApprovals, type SpecialApproval } from '../modules/characters/creationSteps.ts';
 import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from '../modules/characters/creationRules.ts';
-import { carriedLoad, toLoadLine, type CarriedLoad } from '../modules/inventory/encumbrance.ts';
+import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { isContainer, isSeparate } from '../modules/inventory/packView.ts';
+import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
+import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { resolveReplaced, type ResolvedEntry } from '../modules/library/stack.ts';
 import { AddItem, bundleOf, copyOf, forSale, oneOffCopy } from './AddItem.tsx';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
@@ -238,7 +239,8 @@ export function StartingGear({
   // Refunds only before approval; after, gear changes go through the Pack (ruled 2026-10-26).
   const refunds = character.approval !== 'approved';
   // Only items in play: a kit, given or picked line naming one an option switches off is left out (of-3), like one the setting lacks.
-  const item = (itemId: string) => entriesInPlay(setting.items).find((e) => e.packEntryId === itemId);
+  // An id another pack has since renamed finds the new entry (its `replaces`; A-D12, #364).
+  const item = (itemId: string) => resolveReplaced(entriesInPlay(setting.items), 'item', itemId);
   // A kit gated by an optional rule that's off isn't offered (a quick-equipment kit; ct-10; the shared reader, of-3).
   const kitEntries = entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit');
   // A class with no kit of its own is offered every kit, each needing the GM's special approval (after-test A4).
@@ -332,17 +334,17 @@ export function StartingGear({
     return packAndPage(pack?.shortName ?? pack?.name ?? '', page, pack?.sourceTitles);
   };
 
-  // What the character already has, the class checks, and the campaign's encumbrance mode: read again after each change.
-  // With them, the given gear as saved (gate walk 2026-11-06): a record handed in from before the gear was given must
-  // never give it again.
-  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
+  // What the character already has, the class checks, the campaign's encumbrance mode and the GM's Carrying treasure
+  // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change. With them, the given
+  // gear as saved (gate walk 2026-11-06): a record handed in from before the gear was given must never give it again.
+  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
   const [packVersion, setPackVersion] = useState(0);
   useEffect(() => {
     let current = true;
-    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id)]).then(([context, inventory, settings, saved]) => {
+    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch]) => {
       if (!current) return;
       const savedGiven = saved && isRecord(saved.creation) ? givenGearOf(saved.creation) : null;
-      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
+      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
     });
     return () => {
       current = false;
@@ -351,12 +353,9 @@ export function StartingGear({
   const mine = pack?.lines ?? [];
   const mode = pack?.mode ?? 'none';
   const rules = setting.encumbrance;
-  // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it.
-  const load: CarriedLoad = carriedLoad(
-    mine.filter((l) => l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine),
-    rules,
-    mode,
-  );
+  // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
+  const treasureSwitch = pack?.treasureSwitch ?? null;
+  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch);
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
@@ -904,8 +903,10 @@ export function StartingGear({
       )}
       {load.mode !== 'none' && (
         <div className="gear-tally__load">
-          {/* A tap on the burden opens its levels in a pop-up, in creation's Gear step too (d5-19, 2026-11-20; frame M2h). */}
-          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp />
+          {/* A tap on the burden opens its levels in a pop-up, in creation's Gear step too (d5-19, 2026-11-20; frame M2h).
+              The GM's switch, only when set (ca-1, frames 59-1 and 59-2): "the GM's call", and what the rules suggest
+              when they differ; no Switch button here. With none set, the tally reads as before (C-D4). */}
+          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp {...(load.mode === 'armour' && treasureSwitch !== null ? { treasure: { gmSwitch: treasureSwitch, onSwitch: null } } : {})} />
         </div>
       )}
     </div>

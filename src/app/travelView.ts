@@ -22,7 +22,7 @@ import type { GroupOf } from '../core/partyGroups.ts';
 import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
 import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { actorLoad } from '../modules/inventory/packView.ts';
+import { carrierLoad } from '../modules/inventory/packView.ts';
 import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
@@ -92,7 +92,8 @@ export function bandSpeedsOf(
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
     const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    speeds.set(m.id, lines && readable ? speedOf(actorLoad(lines, m.id, rules, 'slot')) : null);
+    // Slot mode: the GM's Carrying treasure switch counts only in armour mode (eq-3), so none is loaded here.
+    speeds.set(m.id, lines && readable ? speedOf(carrierLoad(lines, m.id, rules, 'slot', null)) : null);
   }
   return speeds;
 }
