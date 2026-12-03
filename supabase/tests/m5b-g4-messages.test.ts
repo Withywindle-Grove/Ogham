@@ -8,10 +8,13 @@
 //   text; a plain one is read on opening and stays.
 //   Undo of a send takes the message back from its recipient (and its picture with it).
 //   The bucket holds a file to 10 MB: one byte over is refused.
+//   The bucket takes only the four picture types the app sends (issue #454); an SVG, which can carry script, is refused,
+//   and the send it came with is taken back.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { typeRefused, UNREADABLE_PICTURE } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { ATTACHMENT_MAX_BYTES, attachmentPath, loadMessages, readMessages, sendMessages, unreadCount } from '../../src/modules/messages/messages.ts';
@@ -192,5 +195,22 @@ describe('disappears once read, and Undo', () => {
     expect(over.error?.message ?? '').toMatch(/exceeded|too large|size/i);
     const claimed = await world.gm.db.rpc('send_messages', { campaign: t.campaignId, to_characters: [t.reed.id], body: '', attachment: { name: 'big.png', type: 'image/png', size: ATTACHMENT_MAX_BYTES + 1 } });
     expect(claimed.error?.message).toBe('That picture is too large. Choose one under 10 MB.');
+  }, 120_000);
+
+  // Purpose: the bucket refuses an SVG for its type, though the GM sent the message it belongs to and the path is right,
+  // and takes each type the app sends. The type is on the Blob itself: the upload sends that one. The refused send is taken
+  // back, so its player has no message without its picture.
+  it('takes the four picture types the app sends, and refuses an SVG in plain words, taking the send back', async () => {
+    const t = await freshTable();
+    const draft = (type: string) => ({ body: '', disappears: false, attachment: { blob: new Blob(['a ledger'], { type }), name: 'ledger' } });
+    const send = (type: string) => as(world.gm, sendMessages, { campaignId: t.campaignId, to: [t.reed], draft: draft(type) });
+    for (const type of ['image/jpeg', 'image/png', 'image/webp', 'image/gif']) expect(await send(type), type).toMatchObject({ ok: true });
+    expect(await send('image/svg+xml')).toMatchObject({ ok: false, message: UNREADABLE_PICTURE });
+    expect(await bodies(world.playerA, t.campaignId)).toHaveLength(4);
+    // Straight at the bucket, past the app: the refusal is for the type.
+    const row = must(await world.gm.db.rpc('send_messages', { campaign: t.campaignId, to_characters: [t.reed.id], body: '', attachment: { name: 'ledger', type: 'image/svg+xml', size: 8 } }));
+    const upload = await world.gm.db.storage.from(MESSAGE_BUCKET).upload(attachmentPath(t.campaignId, (row as { id: string }[])[0]!.id), draft('image/svg+xml').attachment.blob);
+    expect(upload.error?.message ?? '').toMatch(/mime/i);
+    expect(typeRefused(upload.error)).toBe(true);
   }, 120_000);
 });

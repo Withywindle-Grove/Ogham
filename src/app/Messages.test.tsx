@@ -6,6 +6,8 @@
 //   Undo on the toast takes the message back from the player.
 //   Disappears once read: the player sees it with Close; after Close it is gone from their thread; the GM's keeps it.
 //   A player's composer has no Attach; the GM's has Attach → A file.
+//   A picture that isn't JPEG, PNG, WebP or GIF is sent as JPEG; Send waits for it; one the device can't read is refused
+//   when it is picked (#454).
 //   Offline, Send keeps the message on this device ("Sends when back online") and sends it when the connection is back.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -30,6 +32,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
 
@@ -187,6 +191,38 @@ describe('messaging', () => {
     await user.click(screen.getByRole('button', { name: 'Attach' }));
     expect(await screen.findByRole('button', { name: 'A file' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
+  });
+
+  // Purpose (#454): the picture the GM picks is the one sent, as JPEG: a Send while it is still being made ready says so
+  // and sends nothing; a picture the device can't read is refused in plain words and never attached.
+  it("sends another type of picture as JPEG, and refuses one the device can't read", async () => {
+    const t = table();
+    open(t, 'gm');
+    // The picker takes a HEIC from a device whose browser names it one.
+    const user = userEvent.setup({ applyAccept: false });
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Wren/ }));
+    const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('InvalidStateError')));
+    await user.upload(picker, new File(['a scan'], 'scan.tiff', { type: 'image/tiff' }));
+    expect(await screen.findByText("Couldn't read that picture. Try a JPEG or PNG.")).toBeTruthy();
+    expect(screen.queryByText(/scan\.tiff/)).toBeNull();
+
+    let ready: (bitmap: unknown) => void = () => undefined;
+    vi.stubGlobal('createImageBitmap', () => new Promise((resolve) => (ready = resolve)));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => undefined } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['redrawn'], { type })));
+    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+    await user.type(screen.getByLabelText('Message'), 'The ledger.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Still preparing the picture. Send again in a moment.')).toBeTruthy();
+    expect(rows()).toEqual([]);
+    ready({ width: 400, height: 300, close: () => undefined });
+    await screen.findByText(/ledger\.heic/);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Sent to Wren');
+    expect(rows().map((m) => [m.body, m.attachment_name, m.attachment_type])).toEqual([['The ledger.', 'ledger.heic', 'image/jpeg']]);
   });
 
   it('offline, Send keeps the message on this device and sends it when the connection is back', async () => {

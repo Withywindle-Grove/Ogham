@@ -17,6 +17,14 @@ export function storageRefused(error: { message?: string; statusCode?: string | 
   return String(error.statusCode ?? '') === '403' || error.status === 403 || /row-level security/i.test(error.message ?? '');
 }
 
+/** Whether a storage write was refused for the file's type, which its bucket doesn't take (Storage answers 415). Trying
+ *  the same file again never helps, so the person reads UNREADABLE_PICTURE. */
+export function typeRefused(error: { message?: string; statusCode?: string | number } | null): boolean {
+  if (!error) return false;
+  return String(error.statusCode ?? '') === '415' || /mime type/i.test(error.message ?? '');
+}
+export const UNREADABLE_PICTURE = "Couldn't read that picture. Try a JPEG or PNG.";
+
 /** The database works out each file's place: <campaign id>/<asset id>. */
 export const assetPath = (campaignId: string, assetId: string) => `${campaignId}/${assetId}`;
 

@@ -15,7 +15,7 @@
 //   will take this over.
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { fileLinks } from '../core/files.ts';
+import { fileLinks, UNREADABLE_PICTURE } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoChange, type UndoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -45,6 +45,7 @@ import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { messagePicture, PhotoError } from './image.ts';
 import { registry } from './services.ts';
 import './Messages.css';
 
@@ -494,18 +495,29 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   const [attaching, setAttaching] = useState(false);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  /** The picked picture while it is made ready to send; a newer pick takes its place. */
+  const preparing = useRef<File | null>(null);
 
-  function pick(file: File | undefined) {
+  async function pick(file: File | undefined) {
     setAttaching(false);
     if (!file) return;
     if (!file.type.startsWith('image/')) return show({ text: "That isn't a picture. Choose a photo or image file.", error: true });
     if (file.size > ATTACHMENT_MAX_BYTES) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
-    setAttachment({ blob: file, name: file.name });
+    preparing.current = file;
+    try {
+      const blob = await messagePicture(file);
+      if (preparing.current === file) setAttachment({ blob, name: file.name });
+    } catch (problem) {
+      show({ text: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE, error: true });
+    } finally {
+      if (preparing.current === file) preparing.current = null;
+    }
   }
 
   async function send() {
     if (busy) return;
     if (before && !before()) return;
+    if (preparing.current) return show({ text: 'Still preparing the picture. Send again in a moment.', error: true });
     if (!body.trim() && !attachment) return show({ text: 'Write something to send.', error: true });
     setBusy(true);
     const went = await messaging.send(to, { body, disappears, attachment });
@@ -548,7 +560,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
         <Switch label="Disappears once read" on={disappears} onChange={setDisappears} />
         <span className="messages__meta">This message disappears once they've read it.</span>
       </div>
-      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
       {attaching && (
         <Dialog label="Attach" onClose={() => setAttaching(false)}>
           <button

@@ -22,7 +22,8 @@ export interface ShrinkOptions {
   keepWhenFits?: boolean;
 }
 
-/** The types every browser shows as they are, so a picture of one that fits needn't be redrawn. */
+/** The types every browser shows as they are, so a picture of one that fits needn't be redrawn. The buckets take these
+ *  four only (#426, #441, #454). */
 const SHOWN_AS_IS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /** A JPEG (or `options.as`) no larger than `max` pixels on its longest side. Throws PhotoError with a plain message. */
@@ -50,6 +51,14 @@ export async function shrinkImage(file: Blob, max = PORTRAIT_SIZE, options: Shri
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, options.as ?? 'image/jpeg', 0.85));
   if (!blob) throw new PhotoError("Couldn't prepare that picture on this device.");
   return blob;
+}
+
+/**
+ * A picture a GM attaches to a message, ready to send (#454): one of the four types goes as it came, whatever its size;
+ * any other is redrawn as JPEG, no larger than a map. Throws PhotoError with a plain message.
+ */
+export async function messagePicture(file: Blob): Promise<Blob> {
+  return SHOWN_AS_IS.includes(file.type) ? file : shrinkImage(file, MAP_SIZE);
 }
 
 /**

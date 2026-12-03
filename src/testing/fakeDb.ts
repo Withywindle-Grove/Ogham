@@ -5195,9 +5195,12 @@ export function createFakeDb(): FakeWorld {
           return blob ? { data: blob, error: null } : { data: null, error: { message: 'Object not found' } };
         },
         async upload(path: string, blob: Blob) {
+          // The buckets take four types of picture (#441, #454).
+          const wrongType = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(blob.type) ? null : { message: `mime type ${blob.type} is not supported`, statusCode: '415' };
           if (bucket === 'pack-files') {
             const pack = tables.packs.find((p) => p.id === path.split('/')[0]);
             if (!pack || pack.owner_user_id !== me() || path.split('/').length !== 2) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
+            if (wrongType) return { data: null, error: wrongType };
             files.set(`pack-files/${path}`, blob);
             return { data: { path }, error: null };
           }
@@ -5206,6 +5209,7 @@ export function createFakeDb(): FakeWorld {
             const may = !!message && message.from_gm === true && message.sender_user_id === me() && isGmOf(message.campaign_id) && message.attachment_name !== null && !message.undone;
             if (!may) return { data: null, error: { message: 'new row violates row-level security policy' } };
             if (blob.size > 10 * 1024 * 1024) return { data: null, error: { message: 'The object exceeded the maximum allowed size' } };
+            if (wrongType) return { data: null, error: wrongType };
             if (files.has(`message-files/${path}`)) return { data: null, error: { message: 'The resource already exists' } };
             files.set(`message-files/${path}`, blob);
             return { data: { path }, error: null };
