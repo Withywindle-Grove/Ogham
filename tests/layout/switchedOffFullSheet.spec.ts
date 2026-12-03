@@ -1,13 +1,14 @@
 // The GM's flag at the top of the full sheet (#450; mockup december/60, frame 60-8, approved 2026-12-03), in a real
 // browser: View sheet on Moss of the Reed Ferry, sent back to the player, who uses a switched-off kin-class with a long
-// name (`?supplement=1&flag=1`). The two-piece pictures also give Moss a switched-off kindred.
+// name (`?supplement=1&flag=1`); `&flag=2` gives Moss a switched-off kindred too, for the two-piece pictures.
 // Purposes:
 //   The line "Uses <kin-class>, off in this campaign" is in the page under the bar "Full sheet" and above the character's
 //   name: 44 px high at least, its words wrapping inside the row, its block no taller than its rows. Two pieces are two
-//   rows, one under the other. A tap opens the pop-up in its own form: centred on a tablet, the sheet from the foot on a
-//   phone. The line scrolls away with the page, and the bar stays. Nothing scrolls sideways and axe finds no serious
-//   problem, in light and dark at 1180 × 820 and 375 px. Each run saves named pictures into layout-screens, for the built
-//   screen beside frame 60-8: full-sheet-flag-<width>-<scheme>.png (one piece) and full-sheet-flag-two-<width>-<scheme>.png.
+//   rows, one under the other. 12 px (--space-3) stand between the bar and the rows, and between the rows and the sheet.
+//   A tap opens the pop-up in its own form: centred on a tablet, the sheet from the foot on a phone. The line scrolls
+//   away with the page, and the bar stays. Nothing scrolls sideways and axe finds no serious problem, in light and dark
+//   at 1180 × 820 and 375 px. Each run saves named pictures into layout-screens, for the built screen beside frame 60-8:
+//   full-sheet-flag-<width>-<scheme>.png (one piece) and full-sheet-flag-two-<width>-<scheme>.png.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -15,17 +16,9 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 const KIN = 'Ash-born warden of the burnt marches and the cinder roads beyond them';
 const MOSS = 'Moss of the Reed Ferry';
 
-/** The layout page's own data with Moss of a kindred the GM has not allowed too: a second piece. */
-async function withSecondPiece(page: Page) {
-  await page.route('**/src/testing/layoutHarness.tsx', async (route) => {
-    const answer = await route.fetch();
-    const body = `${await answer.text()}\nworld.tables.actors.find((a) => a.name === ${JSON.stringify(MOSS)}).race_ref = 'kindred-001';\n`;
-    await route.fulfill({ response: answer, body });
-  });
-}
-
-async function openSheet(page: Page) {
-  await page.goto('/layout.html?as=gm&supplement=1&flag=1');
+/** Moss's full sheet from View sheet, with one or two switched-off pieces. */
+async function openSheet(page: Page, pieces: 1 | 2) {
+  await page.goto(`/layout.html?as=gm&supplement=1&flag=${pieces}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
   await page.getByRole('button', { name: `View ${MOSS}’s sheet` }).click();
@@ -48,7 +41,12 @@ async function checkRows(page: Page, count: number) {
     expect(words.x >= box.x - 1 && words.x + words.width <= box.x + box.width + 1, 'the line wraps inside its row').toBe(true);
     tall += box.height;
   }
-  expect((await page.locator('.switched-off').boundingBox())!.height, 'the block as tall as its rows').toBeLessThanOrEqual(tall + 1);
+  const block = (await page.locator('.switched-off').boundingBox())!;
+  expect(block.height, 'the block as tall as its rows').toBeLessThanOrEqual(tall + 1);
+  const bar = (await page.locator('.top-row').boundingBox())!;
+  const sheet = (await page.locator('.sheet__layout').boundingBox())!;
+  expect(Math.round(block.y - (bar.y + bar.height)), 'the gap under the bar').toBe(12);
+  expect(Math.round(sheet.y - (block.y + block.height)), 'the gap before the sheet').toBe(12);
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
 }
@@ -62,7 +60,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       test('one piece: the row, its pop-up, and it scrolls away', async ({ page }) => {
-        await openSheet(page);
+        await openSheet(page, 1);
         await checkRows(page, 1);
         await page.screenshot({ path: `test-results/layout-screens/full-sheet-flag-${size.width}-${scheme}.png` });
 
@@ -80,8 +78,7 @@ for (const size of [
       });
 
       test('two pieces: one row each', async ({ page }) => {
-        await withSecondPiece(page);
-        await openSheet(page);
+        await openSheet(page, 2);
         await checkRows(page, 2);
         await page.screenshot({ path: `test-results/layout-screens/full-sheet-flag-two-${size.width}-${scheme}.png` });
       });

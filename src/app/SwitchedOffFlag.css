@@ -39,6 +39,11 @@
   border-block-end: var(--row-rule);
 }
 
+/* At the top of the full sheet (#450; 60-8): --space-3 over and under it, not the sheet's own --space-5. */
+.sheet > .switched-off--top {
+  margin-block: calc(var(--space-3) - var(--space-5));
+}
+
 /* The pop-up's lines: the card's own gap between them, no margins of their own (56-4). */
 .switched-off__words {
   margin: 0;

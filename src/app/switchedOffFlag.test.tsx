@@ -271,16 +271,20 @@ describe('the full sheet of a character with no Player tab yet (#450; frame 60-8
   // Purpose: Ola's own full sheet of Wren, who is Ash-kin, has no such line (pt-13 stands).
   it('never shows on the player’s own full sheet', async () => {
     await campaignWithAshKinOff();
-    world.tables.members.find((m) => m.user_id === ola && m.campaign_id === campaignId)!.active_actor_id = world.tables.actors.find((c) => c.name === 'Wren')!.id;
+    const wren = world.tables.actors.find((c) => c.name === 'Wren')!.id;
+    world.tables.members.find((m) => m.user_id === ola && m.campaign_id === campaignId)!.active_actor_id = wren;
+    // A change waiting for the GM: the sheet reads it last, after the character and the campaign's rules.
+    world.tables.sheet_changes.push({
+      id: 'change-wren-wits', campaign_id: campaignId, actor_id: wren, requester_id: ola, field: 'WIT', label: 'Wits', from_value: 10, to_value: 11,
+      status: 'waiting', reason: null, answered_at: null, created_at: '2026-12-02T13:00:00Z', version: 1, undone: false,
+    } as never);
     world.signInAs(ola);
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openFullSheetFromMenu(user);
     expect(await screen.findByText('Full sheet')).toBeTruthy();
-    await screen.findByRole('heading', { name: 'Wren' });
-    // Long enough for the GM's reads to have shown it, had they run here.
-    await new Promise((done) => setTimeout(done, 50));
+    expect(await screen.findByText(/Waiting for your GM:/)).toBeTruthy();
     expect(screen.queryByText(/off in this campaign/)).toBeNull();
   });
 });
