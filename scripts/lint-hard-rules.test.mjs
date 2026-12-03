@@ -276,3 +276,36 @@ describe('check 2: no AI service in the app (hard rule 1)', () => {
     ).toEqual([]);
   });
 });
+
+const SCREEN_IMPORT = (source) =>
+  `A logic file imports no screen file (cs-11): '${source}' is a .tsx module. Move what both need into a .ts file and import it from there.`;
+
+describe('a logic file imports no screen file (cs-11, cs-35)', () => {
+  // A .ts file under src that imports a .tsx module fails lint, and the message says where the shared code goes.
+  it('fails a planted logic file importing a screen file, with the message', async () => {
+    const code = "import { lanternWhy } from './LanternSummary.tsx';\nexport const why = lanternWhy;\n";
+    expect(await lint(code, 'src/app/plantedLantern.ts')).toEqual([SCREEN_IMPORT('./LanternSummary.tsx')]);
+  });
+
+  // A type-only import, a re-export, a re-export of everything and an `import()` of a .tsx module fail too, and so
+  // does a logic test file.
+  it('fails type imports, re-exports and import() of a screen file, in tests too', async () => {
+    const code =
+      "import type { Lantern } from '../ui/Lantern.tsx';\nexport { bog } from './Bog.tsx';\nexport * from './Fen.tsx';\n" +
+      "export const load = () => import('./Marsh.tsx');\nexport type L = Lantern;\n";
+    expect(await lint(code, 'src/app/plantedLantern.test.ts')).toEqual([
+      SCREEN_IMPORT('../ui/Lantern.tsx'),
+      SCREEN_IMPORT('./Bog.tsx'),
+      SCREEN_IMPORT('./Fen.tsx'),
+      SCREEN_IMPORT('./Marsh.tsx'),
+    ]);
+  });
+
+  // A logic file importing logic files passes, and a screen file may import another screen file.
+  it('passes a logic file importing .ts files, and a screen file importing a .tsx one', async () => {
+    const logic = "import { lanternWhy } from './lanternWhy.ts';\nexport const why = lanternWhy;\n";
+    expect(await lint(logic, 'src/app/plantedLantern.ts')).toEqual([]);
+    const screen = "import { LanternRow } from './LanternRow.tsx';\nexport const Row = LanternRow;\n";
+    expect(await lint(screen, 'src/app/PlantedLantern.tsx')).toEqual([]);
+  });
+});

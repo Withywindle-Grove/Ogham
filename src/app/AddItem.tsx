@@ -33,9 +33,8 @@ import { denominationsOf, priceWords } from '../modules/inventory/coinWords.ts';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { bundleOf, copyOf } from './itemCopy.ts';
 import { possessive } from '../core/nameWords.ts';
-
-const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
 
 /** An entry's price as a pack writes it ({ "gp": 40 } → "40 gp"). */
 export function priceText(value: unknown): string {
@@ -56,23 +55,6 @@ export function forSale(entry: { data: Record<string, unknown> }): boolean {
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
 
-/** A bundle's size (07, bundle), or 1. */
-export const bundleOf = (entry: ResolvedEntry) => {
-  const size = whole(entry.data.bundle);
-  return size && size > 1 ? size : 1;
-};
-
-export const copyOf = (entry: ResolvedEntry): ItemCopy => ({
-  libraryEntryId: entry.entryId ?? null,
-  name: entry.name,
-  category: typeof entry.data.category === 'string' ? entry.data.category : '',
-  weightCoin: whole(entry.data.weightCoin),
-  slots: whole(entry.data.slots),
-  stack: whole(entry.data.stack) || 1,
-});
-
-/** A one-off by its name (rc-3: a `{ name }` gear line, a trinket): no library item, no weight or price. */
-export const oneOffCopy = (name: string): ItemCopy => ({ libraryEntryId: null, name, category: '', weightCoin: null, slots: null, stack: 1 });
 
 /** The Add item sheet's creation variant: the shop on the Gear step (the step owns the money and the Undo). */
 export interface ShopMode {
