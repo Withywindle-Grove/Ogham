@@ -7,9 +7,14 @@
 # Scene UI tests, so back to one (docs/09-decisions-log.md, [process], 24 Nov). OGHAM_CHECK_SLOTS=2 allows a second.
 # Where `flock` is missing (Windows Git Bash), a slot is a lock directory (`<lock>.d`, made with an atomic mkdir and
 # holding the owner's PID), removed on exit; one whose owner has gone (a hard kill) is cleared by the next run
-# (docs/09-decisions-log.md, [process], 27 Nov). OGHAM_CHECK_TMP moves the locks and the log (for testing only).
+# (docs/09-decisions-log.md, [process], 27 Nov). OGHAM_CHECK_TMP moves the locks, the log and the outputs (for testing only).
+# Each run's full output is kept in /tmp/ogham-check-out/<worktree folder>-<HHMMSS>.log, named on an `out` line right
+# after its `end` line, so a builder resumed after a failed commit reads the real cause (retro of loop 7b, change 2).
+# The output goes to that file while the run lasts and is printed when it ends (no colour, as with any file).
+# The `end` line still ends with the worktree path: the builder brief's wait matches on that.
 TMPD=${OGHAM_CHECK_TMP:-/tmp}
 LOG=$TMPD/ogham-check-times.log
+OUTD=$TMPD/ogham-check-out
 SLOTS=("$TMPD/ogham-check.lock" "$TMPD/ogham-check-2.lock")
 [ "${OGHAM_CHECK_SLOTS:-1}" = "1" ] && SLOTS=("$TMPD/ogham-check.lock")
 
@@ -30,14 +35,23 @@ if [ "$1" = "git" ] && [ "$2" = "commit" ]; then
   fi
 fi
 
-run() { # $1 = the slot; runs the rest, logs it, exits with its code
-  local s=$1
+run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with its code
+  local s=$1 out
   shift
   start=$(date +%s)
+  mkdir -p "$OUTD"
+  out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
   echo "$(date -u +%T) start ${s##*/} $PWD $*" >>"$LOG"
-  "$@"
+  echo "check-slot: the output goes to $out (tail -f it to follow); it is printed here when the run ends."
+  # Straight to the file, no pipe: a leftover child holding the output open (a test worker, a watcher) would keep a
+  # pipe's reader from ending, so the end line would wait and the lock stay held. The lock's fd 9 is closed for the
+  # command, so such a child cannot hold the lock either.
+  "$@" >"$out" 2>&1 9>&-
   rc=$?
-  echo "$(date -u +%T) end ${s##*/} rc=$rc secs=$(($(date +%s) - start)) $PWD" >>"$LOG"
+  cat "$out"
+  local now
+  now=$(date -u +%T)
+  printf '%s\n%s\n' "$now end ${s##*/} rc=$rc secs=$(($(date +%s) - start)) $PWD" "$now out ${s##*/} $out" >>"$LOG"
   exit $rc
 }
 
