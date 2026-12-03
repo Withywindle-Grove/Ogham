@@ -102,7 +102,7 @@ import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
-import { resolveReplaced } from '../modules/library/stack.ts';
+import { entryByRef, resolveReplaced } from '../modules/library/stack.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -484,9 +484,9 @@ function CreateCharacterSteps({
   function resumeDraft(found: MyCharacter, setting: CampaignSetting, fieldDefs: FieldDefinition[]) {
     setResumed(true);
     const creation = asRecord(found.creation);
-    const klass = setting.all.find((e) => e.kind === 'class' && e.packEntryId === found.classRef);
+    const klass = entryByRef(setting.all, 'class', found.classRef);
     if (!klass) return;
-    const race = found.raceRef ? (setting.all.find((e) => e.kind === 'race' && e.packEntryId === found.raceRef) ?? null) : null;
+    const race = found.raceRef ? (entryByRef(setting.all, 'race', found.raceRef) ?? null) : null;
     const numbers = (value: unknown) => Object.fromEntries(Object.entries(asRecord(value)).filter((pair): pair is [string, number] => typeof pair[1] === 'number'));
     const choice: GuidedChoice = {
       method: typeof creation.method === 'string' ? creation.method : null,
@@ -1132,7 +1132,7 @@ function CreateCharacterSteps({
     for (const step of laterPlanned) {
       if (step === 'spells' && spellPlan) {
         const book = spellBookOf(c.spellBook);
-        const nameOf = (id: string) => setting?.all.find((e) => e.kind === 'spell' && e.packEntryId === id)?.name ?? id;
+        const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
         // By source (cw-11): each spell over "From your kindred" or "From your class".
         const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };
         const bySource = spellSources(book, kindred).map((s) => ({ text: nameOf(s.id), sub: s.from }));
@@ -2930,7 +2930,7 @@ function CharacterReview({
     };
   }, [db, character.campaignId, gearVersion]);
   const hpRequired = !!rules && hpRequiredOf(rules.settings);
-  const hitDie = character.classRef && setting ? setting.all.find((e) => e.kind === 'class' && e.packEntryId === character.classRef)?.data.hitDie : undefined;
+  const hitDie = character.classRef && setting ? entryByRef(setting.all, 'class', character.classRef)?.data.hitDie : undefined;
   const hpAsk = hpRequired ? { hint: typeof hitDie === 'string' ? `Roll for level ${level} (${hitDie} each) at the table and type the total.` : 'Roll them at the table and type the total.' } : undefined;
 
   // The shopping reopens for a guided character with starting money, with what was bought and spent.

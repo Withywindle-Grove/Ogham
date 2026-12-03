@@ -5,6 +5,7 @@ import { allowedPicks, proficiencyFor, weaponChoices, type Proficiency } from '.
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** The campaign's choice for each optional rule (its default when not chosen), as the ruleKey groups resolve it. */
 export const campaignChoices = (setting: CampaignSetting): Record<string, string> => choicesInPlay(setting);
@@ -20,7 +21,7 @@ export interface WeaponSetup {
 
 export function weaponSetup(setting: CampaignSetting | null, classRef: string | null, level: number): WeaponSetup | null {
   if (!setting || !classRef) return null;
-  const klass = setting.all.find((e) => e.kind === 'class' && e.packEntryId === classRef);
+  const klass = entryByRef(setting.all, 'class', classRef);
   if (!klass) return null;
   const proficiency = proficiencyFor(setting.rulesSets, klass.data, campaignChoices(setting));
   if (!proficiency) return null;

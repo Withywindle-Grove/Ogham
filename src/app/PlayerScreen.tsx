@@ -58,6 +58,7 @@ import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
 
@@ -326,7 +327,7 @@ export function PlayerScreen({
   const traitPowers: LimitedAbility[] = setting
     ? powersWithUses(
         pickedTraitAbilities(
-          traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: character.raceRef, choices: campaignChoices(setting) }),
+          traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) }),
           character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {},
           new Set(limitedAbilities(figures.klass, figures.race, character.level).map((a) => a.name)),
         ),
@@ -353,7 +354,7 @@ export function PlayerScreen({
   // At hand's weapon figures and what the activity buttons need (moved to player/playerFigures.ts, dec-13 C1).
   const { weaponLine, weaponParts, weaponRolls: weaponRollsOf, actorFacts } = playerFigures({ setting, character, figures, targetLabel: attack.label, damageReason, skills, carried });
   const sourceOf = (kind: string, ref: string | null) => {
-    const entry = ref ? setting?.all.find((e) => e.kind === kind && e.packEntryId === ref) : undefined;
+    const entry = ref ? entryByRef(setting?.all, kind, ref) : undefined;
     return entry ? (setting?.packs.find((p) => p.packId === entry.packId)?.shortName ?? null) : null;
   };
   // The head's words (dec-13 C2, ps-3, ps-5): the name, "the" kindred, the title. For race-as-class the kindred is the

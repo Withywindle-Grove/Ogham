@@ -5,6 +5,7 @@
 // lines the sheet shows, and the flag for a patron the GM must approve. The screens and the tests read these the same
 // way; the app keeps no patron, class or option ids of its own.
 import { classAlignmentLimit, type AlignmentLimit } from '../library/classLimits.ts';
+import { entryByRef, ofKindByRef } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -193,7 +194,7 @@ export function patronsFor(entries: readonly PatronEntry[], classId: string, pac
  */
 export function patronNeeded(entries: readonly PatronEntry[], classId: string | null, creation: unknown, fitTo?: PatronFitTo): boolean {
   const offered = patronsFor(entries, classId ?? '', [], fitTo).filter((o) => o.fit !== 'closed');
-  const saved = isRecord(creation) && isRecord(creation.patron) ? text(creation.patron.id) : '';
+  const saved = patronEntryOf(creation, entries)?.packEntryId ?? '';
   return offered.length > 0 && !offered.some((o) => o.patron.id === saved);
 }
 
@@ -203,8 +204,8 @@ export function patronNeeded(entries: readonly PatronEntry[], classId: string | 
  * checks and the GM's Approve, which all ask the same.
  */
 export function patronNeededIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[]): boolean {
-  const klass = all.find((e) => e.kind === 'class' && e.packEntryId === classId);
-  return patronNeeded(all.filter((e) => e.kind === 'patron'), classId, creation, patronFitTo(klass?.data, alignmentNames));
+  const klass = entryByRef(all, 'class', classId);
+  return patronNeeded(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId, creation, patronFitTo(klass?.data, alignmentNames));
 }
 
 const aOrAn = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
@@ -217,8 +218,8 @@ export const patronFirstLine = (className: string): string => `Choose a patron f
  * rule as `patronFit` and `patronNeededIn`. A class whose every patron is closed is never asked for one.
  */
 export function patronAskedIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, alignmentNames: readonly string[]): boolean {
-  const klass = all.find((e) => e.kind === 'class' && e.packEntryId === classId);
-  return patronsFor(all.filter((e) => e.kind === 'patron'), classId ?? '', [], patronFitTo(klass?.data, alignmentNames)).some((o) => o.fit !== 'closed');
+  const klass = entryByRef(all, 'class', classId);
+  return patronsFor(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId ?? '', [], patronFitTo(klass?.data, alignmentNames)).some((o) => o.fit !== 'closed');
 }
 
 /**
@@ -234,10 +235,10 @@ export const patronClosedPickLine = (className: string, patronName: string, othe
  * before (`patronClosedPickLine`), else one still to choose (`patronFirstLine`); null when nothing holds it.
  */
 export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[]): string | null {
-  const klass = all.find((e) => e.kind === 'class' && e.packEntryId === classId);
+  const klass = entryByRef(all, 'class', classId);
   const className = klass?.name ?? '';
-  const offered = patronsFor(all.filter((e) => e.kind === 'patron'), classId ?? '', [], patronFitTo(klass?.data, alignmentNames));
-  const saved = isRecord(creation) && isRecord(creation.patron) ? text(creation.patron.id) : '';
+  const offered = patronsFor(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId ?? '', [], patronFitTo(klass?.data, alignmentNames));
+  const saved = patronEntryOf(creation, all.filter((e) => e.kind === 'patron'))?.packEntryId ?? '';
   const kept = offered.find((o) => o.patron.id === saved && o.fit === 'closed');
   if (kept) return patronClosedPickLine(className, kept.patron.name, offered.some((o) => o.fit !== 'closed'));
   return patronNeededIn(all, classId, creation, alignmentNames) ? patronFirstLine(className) : null;
@@ -265,7 +266,7 @@ export function patronKept(creation: unknown, entries: readonly PatronEntry[]): 
 
 const patronEntryOf = (creation: unknown, entries: readonly PatronEntry[]): PatronEntry | undefined => {
   const saved = isRecord(creation) && isRecord(creation.patron) ? text(creation.patron.id) : '';
-  return saved ? entries.find((e) => e.packEntryId === saved) : undefined;
+  return ofKindByRef(entries, 'patron', saved);
 };
 
 /** The name a creation record keeps for its patron, for a screen without the setting (the review's line); '' without one. */

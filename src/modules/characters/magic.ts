@@ -6,6 +6,7 @@
 import { durationWords, forClass, spellChoice, spellIdNow, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import type { PreparedSpell } from './playState.ts';
 import { levelNameOf, levelWord } from './levelNames.ts';
+import { ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -87,7 +88,7 @@ export function magicOf(input: {
   const fromLevel = casting && typeof casting.fromLevel === 'number' ? casting.fromLevel : 1;
   const castsNow = !!casting && fromLevel <= level;
   const kindredGrants = !!race && isRecord(race.data.firstSpells);
-  const classList = casting ? lists.find((l) => l.packEntryId === text(casting.listId)) : undefined;
+  const classList = casting ? ofKindByRef(lists, 'spellList', text(casting.listId)) : undefined;
   // A level's words, as the Magic tab heads it (lv-1, pf-22): the class's list's plural where it names the level.
   const perDay = slots.flatMap((count, i) => (count > 0 ? [{ level: i + 1, count, title: levelWord(levelNameOf(classList, i + 1), i + 1, 'title') }] : []));
   if (book.length === 0 && prepared.length === 0 && perDay.length === 0 && !castsNow && !kindredGrants) return null;
@@ -97,7 +98,8 @@ export function magicOf(input: {
   // The class's list first, then every other in the packs' order: a spell goes to the first that has it.
   const ordered = [...(classList ? [classList] : []), ...lists.filter((l) => l !== classList)];
   const given = new Set([...(casting ? givenOf(casting.firstSpells) : []), ...(race ? givenOf(race.data.firstSpells) : [])]);
-  const spellOf = (id: string) => spells.find((s) => s.packEntryId === id);
+  // A book's stored id finds its spell through a rename (#315); the row keeps the stored id as its key.
+  const spellOf = (id: string) => ofKindByRef(spells, 'spell', id);
   const rowOf = (id: string, list: SpellEntry | undefined, at: number, key = id): MagicRow => {
     const keys = [classId, list?.packEntryId ?? ''].filter(Boolean);
     const choice = spellChoice(id, at, spells, keys, level, list ?? null);
@@ -115,7 +117,7 @@ export function magicOf(input: {
     let list: SpellEntry | undefined;
     let at: number | null = null;
     for (const l of ordered) {
-      at = levelOn(l, id, spell, spells, l === classList ? classId : '');
+      at = levelOn(l, spell?.packEntryId ?? id, spell, spells, l === classList ? classId : '');
       if (at !== null) {
         list = l;
         break;

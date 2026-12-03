@@ -3,6 +3,7 @@
 // greyed out with the reason when the scores fall short. Pure: the screens and the tests use it the same way.
 // The app never rolls: scores are rolled at the table and typed in.
 import { raceClassLimit } from '../library/classLimits.ts';
+import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
 export interface CreationEntry {
   packEntryId: string;
@@ -66,7 +67,7 @@ export function raceStep(method: CreationMethod | null, races: readonly unknown[
 export function defaultRace<T extends { packEntryId: string }>(rulesSets: readonly Record<string, unknown>[], races: readonly T[]): T | null {
   for (const rules of [...rulesSets].reverse()) {
     if (typeof rules.defaultRace !== 'string') continue;
-    return races.find((r) => r.packEntryId === rules.defaultRace) ?? null;
+    return ofKindByRef(races, 'race', rules.defaultRace) ?? null;
   }
   return null;
 }
@@ -78,7 +79,8 @@ export function defaultRace<T extends { packEntryId: string }>(rulesSets: readon
  */
 export function classRace<T extends { packEntryId: string }>(klass: Record<string, unknown> | null | undefined, races: readonly T[]): T | null {
   const id = klass?.race;
-  return typeof id === 'string' && id.trim() ? (races.find((r) => r.packEntryId === id.trim()) ?? null) : null;
+  // A renamed kindred's old id finds it (#315).
+  return typeof id === 'string' && id.trim() ? (ofKindByRef(races, 'race', id.trim()) ?? null) : null;
 }
 
 /** The kindred a kindred-class is bound to (cs-4): its `race`, a race id; '' for an ordinary class. */
@@ -92,7 +94,7 @@ export function classKindredId(klass: Record<string, unknown> | null | undefined
  */
 export function offeredToKindred(klass: CreationEntry, race: CreationEntry | null): boolean {
   const own = classKindredId(klass.data);
-  return !own || !race || race.packEntryId === own;
+  return !own || !race || idsOfEntry(race).includes(own);
 }
 
 /**
@@ -108,9 +110,11 @@ export function kindredOf<T extends { packEntryId: string }>(klass: Record<strin
  * says `replacesRaceTraits: false`. (A kindred-class is the kindred as a class: its traits, score changes, saves and
  * grants are the class's. Only an explicit `false` keeps the kindred's beside them.)
  */
-export function replacesKindredTraits(klass: Record<string, unknown> | null | undefined, raceId: string | null | undefined): boolean {
+export function replacesKindredTraits(klass: Record<string, unknown> | null | undefined, raceId: string | readonly string[] | null | undefined): boolean {
   const own = classKindredId(klass);
-  return !!own && own === raceId && klass?.replacesRaceTraits !== false;
+  // Every id the kindred goes by (a renamed one's old ids, `idsOfRef`, #315), or the one given.
+  const ids = typeof raceId === 'string' ? [raceId] : (raceId ?? []);
+  return !!own && ids.includes(own) && klass?.replacesRaceTraits !== false;
 }
 
 /**
@@ -122,15 +126,15 @@ export function replacesKindredTraits(klass: Record<string, unknown> | null | un
 export const KINDRED_KEEPS = ['id', 'name', 'blurb', 'source', 'notes', 'languages', 'tables', 'size', 'creatureType', 'age', 'height', 'weight', 'lifespan', 'shareable'] as const;
 
 /** A race's data as a character of this class plays it (cs-4): its own, or only what it keeps when the class replaces its traits. */
-export function raceDataAsPlayed(race: Record<string, unknown> | null, raceId: string | null | undefined, klass: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+export function raceDataAsPlayed(race: Record<string, unknown> | null, raceId: string | readonly string[] | null | undefined, klass: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!race || !replacesKindredTraits(klass, raceId)) return race;
   return Object.fromEntries(KINDRED_KEEPS.flatMap((key) => (key in race ? [[key, race[key]]] : [])));
 }
 
 /** A race entry as a character of this class plays it (raceDataAsPlayed): the same entry when nothing is replaced. */
 export function raceAsPlayed<T extends CreationEntry>(race: T | null, klass: { data: Record<string, unknown> } | null | undefined): T | null {
-  if (!race || !replacesKindredTraits(klass?.data, race.packEntryId)) return race;
-  return { ...race, data: raceDataAsPlayed(race.data, race.packEntryId, klass?.data)! };
+  if (!race || !replacesKindredTraits(klass?.data, idsOfEntry(race))) return race;
+  return { ...race, data: raceDataAsPlayed(race.data, idsOfEntry(race), klass?.data)! };
 }
 
 /** A requirements block, { "CON": 9 }, as the first one the scores miss ("Needs CON 9"); null when all are met. */

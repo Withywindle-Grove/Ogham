@@ -9,6 +9,7 @@ import { acBonusCounts, acBonusesOf, joinNotes, saveBonusNotes, type AcBonus } f
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { groupChoice, type CampaignSetting } from './campaignSetting.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -44,11 +45,11 @@ export interface SettingFilled {
  * bonus by CON or the kindred's or class's `saveBonus`, cs-7; a skill target that holds only in a situation).
  */
 export function settingFills(setting: CampaignSetting, character: FillFor, fieldDefs: readonly FieldDefinition[]): SettingFilled {
-  const entry = (kind: string, id: string | null) => (id ? (setting.all.find((e) => e.kind === kind && e.packEntryId === id)?.data ?? null) : null);
+  const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting.all, kind, id)?.data ?? null) : null);
   const hooks = setting.all.filter((e) => e.kind === 'hook').map((e) => e.data);
   const klass = entry('class', character.classRef);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(entry('race', character.raceRef), character.raceRef, klass);
+  const race = raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass);
   // The attack figure follows the campaign's AC style (A4, bq3-13).
   // Only when the setting says which way AC runs; otherwise the class's figure as it gives it.
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
@@ -65,9 +66,9 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
 
 /** The kindred's and class's AC bonuses for a character (cs-7), the race as the class plays it. */
 export function characterAcBonuses(setting: CampaignSetting, character: Pick<FillFor, 'level' | 'classRef' | 'raceRef'>): AcBonus[] {
-  const entry = (kind: string, id: string | null) => (id ? (setting.all.find((e) => e.kind === kind && e.packEntryId === id)?.data ?? null) : null);
+  const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting.all, kind, id)?.data ?? null) : null);
   const klass = entry('class', character.classRef);
-  return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), character.raceRef, klass), klass, character.level);
+  return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass), klass, character.level);
 }
 
 /** A character's scores: from its fields named like the setting's abilities, or else as recorded at creation. */
@@ -94,7 +95,7 @@ export function unclaimed(setting: CampaignSetting, character: FillFor, fieldDef
   // One figure once: the speed shown as `movement`.
   if (shown.has('movement.speed')) shown.add('movement');
   if (shown.has('movement')) shown.add('movement.speed');
-  const klass = character.classRef ? (setting.all.find((e) => e.kind === 'class' && e.packEntryId === character.classRef)?.data ?? null) : null;
+  const klass = character.classRef ? (entryByRef(setting.all, 'class', character.classRef)?.data ?? null) : null;
   return Object.entries(filled)
     .filter(([name]) => !shown.has(name) && !fieldKeys.includes(name))
     .map(([name, value]) => ({ name, label: fillName(name, setting.rulesSets, klass), value: withNote(showFilled(value), notes[name]) }));
@@ -210,7 +211,7 @@ export function characterFigures(
   // An ability's names wherever they show: the GM's own field label wins, then the setting's (ruled 2026-10-29, B6).
   const abilityName = abilityNames(setting?.rulesSets ?? [], fieldDefs);
   const dataOf = (kind: string, ref: unknown) => {
-    const data = typeof ref === 'string' ? setting?.all.find((e) => e.kind === kind && e.packEntryId === ref)?.data : undefined;
+    const data = typeof ref === 'string' ? entryByRef(setting?.all, kind, ref)?.data : undefined;
     return isRecord(data) ? data : null;
   };
   const nameOf = (data: Record<string, unknown> | null) => (data && typeof data.name === 'string' ? data.name : null);
@@ -220,7 +221,7 @@ export function characterFigures(
   };
   const klass = dataOf('class', character.classRef);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(dataOf('race', character.raceRef), character.raceRef, klass);
+  const race = raceDataAsPlayed(dataOf('race', character.raceRef), idsOfRef(setting?.all, 'race', character.raceRef), klass);
   const raceName = nameOf(race);
   const className = nameOf(klass);
   const fills =
@@ -311,11 +312,11 @@ export function creationExplainer(
   fieldDefs: readonly FieldDefinition[],
 ): (name: string) => string[] {
   const dataOf = (kind: string, ref: unknown) => {
-    const data = typeof ref === 'string' ? setting.all.find((e) => e.kind === kind && e.packEntryId === ref)?.data : undefined;
+    const data = typeof ref === 'string' ? entryByRef(setting.all, kind, ref)?.data : undefined;
     return isRecord(data) ? data : null;
   };
   const klass = dataOf('class', draft.classRef);
-  const race = raceDataAsPlayed(dataOf('race', draft.raceRef), draft.raceRef, klass);
+  const race = raceDataAsPlayed(dataOf('race', draft.raceRef), idsOfRef(setting.all, 'race', draft.raceRef), klass);
   const nameOf = (data: Record<string, unknown> | null) => (data && typeof data.name === 'string' ? data.name : null);
   const abilityName = abilityNames(setting.rulesSets, fieldDefs);
   const explaining: Explaining = { level: draft.level, filled, klass, klassName: nameOf(klass), race, raceName: nameOf(race), xpTable: dataOf('xpTable', klass?.xpTableId), abilityLabel: (k) => abilityName(k).long };
