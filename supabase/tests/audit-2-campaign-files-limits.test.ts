@@ -42,13 +42,13 @@ describe('the campaign-files bucket’s limits (audit 2026-12-02, finding 2)', (
     expect(await upload(world.playerA, new Uint8Array(MAX_INPUT_BYTES), 'image/png')).toBeNull();
   }, 180_000);
 
-  it.fails('refuses a file that is not a picture, even in a slot the player may write', async () => {
+  it('refuses a file that is not a picture, even in a slot the player may write', async () => {
     // Purpose: a file the device names as text (or anything not an image) never reaches the portrait list.
     const error = await upload(world.playerA, 'not a picture at all', 'text/plain');
     expect(error?.message ?? '').toMatch(/mime|type/i);
   }, 60_000);
 
-  it.fails('refuses a picture one byte larger than the app’s ceiling', async () => {
+  it('refuses a picture one byte larger than the app’s ceiling', async () => {
     // Purpose: no player can store a file larger than the app would ever send, straight at the bucket, past the app.
     const error = await upload(world.playerA, new Uint8Array(MAX_INPUT_BYTES + 1), 'image/png');
     expect(error?.message ?? '').toMatch(/exceeded|too large|size/i);
