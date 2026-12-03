@@ -531,6 +531,30 @@ describe('the sheet (Francis, 2026-11-12) and hide and keep (pt-9)', () => {
     await openSheet(again);
     expect(within(screen.getByRole('region', { name: 'Patron' })).getByRole('button', { name: 'Patron The Still Heron: open its entry' })).toBeTruthy();
   });
+
+  // Purpose (#467; page 61, 61-3 and 61-7): a class, kindred and patron their pack removed stay on the sheet. One muted
+  // Off line under the identity line names the class, then the kindred (I8 a); a tap says Tam keeps them and still
+  // levels up (I9). The patron is still shown with her ladder, her own Off line under the heading, and a tap says so.
+  it('marks a removed class, kindred and patron Off, each line opening what still works', async () => {
+    const { campaign, me } = fenWorld();
+    tamWithHeron(campaign, me);
+    for (const row of world.tables.library_entries)
+      if (['marsh-chaplain', 'bog-folk', 'ex-patron-heron'].includes(String(row.pack_entry_id))) row.removed = true;
+    const user = openApp();
+    await openSheet(user);
+    const identity = document.querySelector('.sheet__identity')!;
+    const line = screen.getByRole('button', { name: 'Off: Marsh Chaplain and Bog folk, no longer in Fen sample' });
+    expect(identity.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(line);
+    const off = within(await screen.findByRole('dialog', { name: 'Marsh Chaplain and Bog folk are off' }));
+    expect(off.getByText('Marsh Chaplain and Bog folk are no longer in Fen sample. Tam keeps them and still levels up.')).toBeTruthy();
+    await user.click(off.getByRole('button', { name: 'Close' }));
+    const section = within(screen.getByRole('region', { name: 'Patron' }));
+    expect(section.getByText('Prays standing in still water.')).toBeTruthy();
+    await user.click(section.getByRole('button', { name: 'Off: no longer in Fen sample' }));
+    const patron = within(await screen.findByRole('dialog', { name: 'The Still Heron is off' }));
+    expect(patron.getByText('The Still Heron is no longer in Fen sample. Tam keeps the patron and its ladder.')).toBeTruthy();
+  });
 });
 
 describe("a change of patron before Create (Francis's report, 2026-11-12: the garb did not follow the patron)", () => {

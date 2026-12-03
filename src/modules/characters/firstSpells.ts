@@ -25,6 +25,8 @@ export interface SpellEntry {
   packId?: string;
   /** Set when an option switches the entry off (the shared reader, of-3): a spell so marked is on no list level. */
   optionOff?: string;
+  /** The words of its Off mark, with `optionOff` (stack.ts `removedOffLabel` for a spell its pack removed, #316). */
+  offLabel?: string;
 }
 
 /** A spell as the step shows it: the entry, the list level it is on, and its one line. */

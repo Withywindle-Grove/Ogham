@@ -6,7 +6,7 @@
 import { durationWords, forClass, spellChoice, spellIdNow, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import type { PreparedSpell } from './playState.ts';
 import { levelNameOf, levelWord } from './levelNames.ts';
-import { ofKindByRef } from '../library/stack.ts';
+import { ofKindByRef, removedOffOf } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -16,7 +16,7 @@ export interface MagicRow {
   /** Unique within its tab. */
   key: string;
   name: string;
-  /** "Level 1 · 3 turns · 40 ft" (the list's word for the level where it names it, else "Level 0" at level 0; lv-1). */
+  /** "Level 1 · 3 turns · 40 ft", after its Off mark when its pack removed it (#467) (the list's word for the level where it names it, else "Level 0" at level 0; lv-1). */
   facts: string;
   /** Given by the class or the kindred at creation (the mockup's "given" tag). */
   given: boolean;
@@ -105,7 +105,8 @@ export function magicOf(input: {
     const choice = spellChoice(id, at, spells, keys, level, list ?? null);
     const d = choice.entry?.data ?? {};
     // The level (one spell: the list's `one` for it, lv-1), then its duration and range: "Level 1 · 3 turns · 40 ft".
-    const facts = [levelWord(choice.levelName, at, 'spell'), durationWords(forClass(d.duration, keys), level), text(forClass(d.range, keys))].filter(Boolean).join(', ');
+    // A spell its pack removed (#316) says so first (#467, 61-3): "Off: no longer in The Reed Zine, Level 1, 3 turns".
+    const facts = [removedOffOf(choice.entry), levelWord(choice.levelName, at, 'spell'), durationWords(forClass(d.duration, keys), level), text(forClass(d.range, keys))].filter(Boolean).join(', ');
     return { key, name: choice.name, facts, given: given.has(id), times: 1, choice, keys };
   };
 

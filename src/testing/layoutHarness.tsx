@@ -492,6 +492,43 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   }
 }
 
+// The Off mark on a kept class, kindred, patron and spell (#467; page 61, 61-3, 61-4, 61-7), only with &offmark=1 and
+// ?magic=1: an attached zine, The Reed Zine, whose newest version removed what Wren (her name made long) still uses, so
+// each is kept, marked removed (#316): her class Reed Warden (the Lantern Warden's spell book), her kindred Ash-kin, her
+// patron the Mother of Reeds (her ladder) and two spells in her book and prepared, Mud step and one with a long name.
+// A Pronouns field says "she/her", so the patron's pop-up reads "her patron and her ladder".
+if (magicFlag === '1' && new URLSearchParams(window.location.search).get('offmark') === '1') {
+  world.tables.packs.push({ id: 'pack-reed-off', owner_user_id: gm, campaign_id: null, name: 'The Reed Zine', version: '2', kind: 'setting', format_version: 3, source: '', notes: '', updated_at: '2026-12-03T09:00:00Z' });
+  world.tables.campaign_packs.push({ id: 'campaign-pack-reed-off', campaign_id: campaign, pack_id: 'pack-reed-off', option_choices: {}, overrides: {}, priority: 4 });
+  const kept = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-off-${id}`, pack_id: 'pack-reed-off', kind, pack_entry_id: id, name, data: { id, name, ...data }, removed: true });
+  const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as Record<string, unknown>;
+  kept('class', 'reed-warden', 'Reed Warden', { ...warden, id: 'reed-warden', name: 'Reed Warden' });
+  kept('race', 'ash-kin', 'Ash-kin', { notes: 'Born of the cinder roads.' });
+  kept('patron', 'mother-of-reeds', 'The Mother of Reeds', {
+    followers: { classes: ['reed-warden'] },
+    holySymbol: 'A rush ring, plaited wet.',
+    prayer: 'Prays knee-deep at the first light.',
+    marks: [{ atSpellLevel: 1, text: 'Reeds lean toward her as she passes.' }],
+  });
+  kept('spell', 'mud-step', 'Mud step', { range: 'touch', duration: { value: 3, unit: 'turn' } });
+  kept('spell', 'slow-lantern', 'Call the slow lantern-light across the drowned causeway at dusk', { range: '120 ft', duration: { value: 1, unit: 'hour' } });
+  const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+  lore.levels[0]!.spells.push('mud-step', 'slow-lantern');
+  field('pronouns', 'Pronouns', 'text', 6);
+  const wrenRow = world.tables.actors.find((a) => a.id === wren)!;
+  Object.assign(wrenRow, {
+    name: 'Wren Ashgrove-Underhill of the Cinder Roads',
+    classes: [{ classRef: 'reed-warden', level: 3 }],
+    race_ref: 'ash-kin',
+    creation: { patron: { id: 'mother-of-reeds', name: 'The Mother of Reeds' } },
+    fields: { ...(wrenRow.fields as Record<string, unknown>), pronouns: 'she/her' },
+    spell_book: [...(wrenRow.spell_book as string[]), 'mud-step', 'slow-lantern'],
+  });
+  const play = world.tables.character_play.find((p) => p.actor_id === wren)!;
+  play.prepared = [{ spell: 'glimmer', level: 1 }, { spell: 'mud-step', level: 1 }, { spell: 'slow-lantern', level: 1 }];
+}
+
 // The Pack tab (M4): coin mode from River Rules' rules set, Wren's items, and the Party stash (invented).
 Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' } } });
 world.tables.library_entries.push(

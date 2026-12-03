@@ -523,6 +523,29 @@
   border-radius: var(--radius);
 }
 
+/* The Off line (#467; page 61, 61-3): a muted 14 px line of its own, the whole line the tap, 44 px tall, a dotted
+   underline (the mockup's .offl.tap). The focus ring is base.css's. */
+.off-line {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: normal;
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: var(--space-1);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 /* Several values in a row (a character's languages): 8 px apart, wrapping. */
 .tap-values {
   display: flex;

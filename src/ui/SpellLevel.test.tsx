@@ -69,6 +69,17 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(onCast).toHaveBeenCalledWith('1:mire-lamp');
   });
 
+  // Purpose: a spell its pack removed shows its Off mark first on its quiet line (61-4), is heard as off, and keeps Cast
+  // as built (⚑ 4 A), its Cast heard as off too; spent, the mark stays before "Cast".
+  it('marks a removed spell Off on its line and in what is heard, keeping Cast', () => {
+    const off = 'Off: no longer in The Reed Zine';
+    render(<SpellLevel level={1} slots={3} spells={[{ ...row('1:mud', 'Mud step', 1, 1, '3 turns, touch'), off }, { ...row('1:ash', 'Ash lantern', 1, 0), off }]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    const mud = screen.getByRole('button', { name: 'Mud step, off, 3 turns, touch' });
+    expect(mud.textContent).toContain(`${off}, 3 turns, touch`);
+    expect(screen.getByRole('button', { name: 'Cast Mud step, off' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ash lantern, off, cast' }).textContent).toContain(`${off}, Cast`);
+  });
+
   // Purpose: messy data holds: a very long name and 99 castings (the pips past five read "●×98 ○×1"), 999 a day.
   it('holds a very long name, 99 castings and 999 a day', () => {
     const long = 'Hush of the long fen at the hour before the tide turns and the herons wake';

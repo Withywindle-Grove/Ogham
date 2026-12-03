@@ -134,6 +134,9 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // pw-5 (2026-11-30, design/rulings/loop6-popups-wide-2026-11-30.md; page 55, 55-8 A): a name inside a fact
       // that names a book entry is a link, the atom "Link in text".
       ['.link-in-text', "a name inside a fact that opens its book entry (pw-5, 55-8 A): a link inside a sentence"],
+      // #467 (page 61, docs/design/mockups/december/61-supplement-follow-ups.html, approved 2026-12-03): the Off line
+      // under the identity and the patron is tappable and drawn with a dotted underline (the mockup's .offl.tap).
+      ['.off-line', "the Off line under the identity and the patron, tapped to turn it on (#467, page 61, approved 2026-12-03)"],
       // S8b (page 16 T2, 06-03; the lead's ruling of 2026-11-15): what a waiting encounter rolled, a link inside the
       // card's line that opens its creature or the encounter's details.
       ['.waiting-encounter__link', "what a waiting encounter rolled, opening its creature (06-03): a link inside a sentence"],

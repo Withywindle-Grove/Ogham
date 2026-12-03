@@ -5,6 +5,7 @@ import type { Db } from '../core/supabase.ts';
 import { castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { removedOffOf } from '../modules/library/stack.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, SpellLevel, type ReadySpellRow } from '../ui/parts.tsx';
@@ -173,7 +174,8 @@ export function MagicTab({
     const facts = headingsOf(row);
     const fact = (label: string) => facts.find((h) => h.label === label)?.text ?? '';
     const line = [fact('Duration'), fact('Range')].filter(Boolean).join(', ');
-    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left };
+    const off = removedOffOf(choice.entry);
+    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), ...(off ? { off } : {}), times: row.times, left: row.left };
   };
 
   return (
