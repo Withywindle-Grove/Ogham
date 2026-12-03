@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { raisedTiers, speedOf, type BandId, type BandLoad, type CarriedLoad, type CarryBonus, type EncumbranceRules, type Tier } from '../modules/inventory/encumbrance.ts';
-import { tierWords } from './packHelpers.ts';
+import { tierWords, treasureSuggestion, treasureWhy } from './packHelpers.ts';
 import { WarningSign } from '../ui/parts.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
@@ -20,17 +20,6 @@ export interface TreasureControl {
 
 /** Whole numbers of four digits or more with a thousands comma, as Advancement writes them ("1,200"). */
 export const num = (n: number) => n.toLocaleString('en');
-
-/** Why Carrying treasure reads as it does (Design, #479): the GM's call when the switch is set, else what the rules see. */
-export function treasureWhy(suggested: boolean, gmSwitch: TreasureSwitch): string {
-  if (gmSwitch !== null) return "the GM's call";
-  return suggested ? 'treasure in the pack' : 'nothing counts as treasure';
-}
-
-/** The rules' suggestion, only when the GM's switch says otherwise: ". The rules suggest Carrying treasure" (no middle dot, plan m5b-players-screens-standard C). */
-export function treasureSuggestion(suggested: boolean, gmSwitch: TreasureSwitch): string {
-  return gmSwitch !== null && gmSwitch !== suggested ? `. The rules suggest ${suggested ? 'Carrying treasure' : 'Not carrying treasure'}` : '';
-}
 
 // The load at the top: a bar with tier marks (coin), a cell per slot (slot), or the move and treasure (armour).
 // Variant "speed said once" (`speedOnce`; dec-13 C10, frames P1 and P2 of december/14, ps-9): for a host that shows the
