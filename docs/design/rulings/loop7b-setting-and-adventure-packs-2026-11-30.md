@@ -25,6 +25,8 @@ Prepared by the designer as a studio worker from the driver's brief, 30 Nov; **r
 | lb-8 | **One home for hidden and unidentified items in 07**, written by docs-sync after loop 7 merges: it moves and restates the rules now spread over several sections (items' `appearsAs`, `noticed`, `looks`, `gmOnly`; item categories' `unidentified`; a treasure's `magicItem`; Who sees what), the others linking to it; it says outright that every item shows players a readable name and that an id is for the machine only. It changes no behaviour; a gap it finds is a ⚑ | The intent, "yes" |
 | lb-9 | **Order:** this design may start now; its specs wait for loop 7 to merge (each spec below names which loop 7 spec). Loop 7c (the skill) only after full retros of 7 and 7b; then loop 8 rebuilds the setting, 9 the zine, 10 the adventure. Rules the app cannot play yet go to the roadmap, each with when and how (appendix) | The intent, "yes" |
 
+**lb-7 narrowed (2026-12-03):** by 7c-7 (`loop7c-pack-creation-skill-2026-12-03.md`). "Each pack keeps its pack id" now holds for an update of a pack only. A pack rebuilt after 7c takes a new pack id and sits beside the old one in the same account; packs that need each other move together. Inside a pack, entry ids are kept and renamed through `replaces`, and lb-10's neutral ids still apply.
+
 ## Ruled at sitting A (Francis, 30 Nov, in the driver's chat)
 
 The ⚑ below this section are kept as offered; this table is what holds. Where his ruling differs from the option's words, the ruling's words here win.

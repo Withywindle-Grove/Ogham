@@ -1,6 +1,6 @@
 # Intent: the pack creation skill (loop 7c)
 
-Author: Francis · Date: 2026-12-01 · Status: draft
+Author: Francis · Date: 2026-12-01 · Status: accepted, ruled at sitting A 2026-12-03
 
 ## Problem
 Packs are built from books by an agent session with the converter skill (`skills/content-pack-converter`). When the agent meets information it doesn't know how to process, it guesses. A wrong guess costs a rebuild, and the rebuild is found late.
@@ -36,8 +36,8 @@ Then: the pack format (07) where a question shows a gap; the rebuilds that follo
 The packs themselves (they stay private, built by the Pack Creator).
 
 ## Open questions
-- ⚑ How the skill asks: one question at a time as it goes, or a batch at the end of each section?
-- ⚑ The document audit: what shape it takes (a free text, a checklist, notes per section), and when the skill reads it (before the build, or beside each section).
+- How the skill asks: ruled 2026-12-03 (7c-3 A): a doubt that changes a shape, an id or many entries is asked at once; a reading doubt is built with the suggestion and asked in a batch at the section's end; every question carries the skill's suggestion.
+- The document audit: ruled 2026-12-03 (7c-5 A, 7c-6 A): notes per section using 07's closed lists; read before the build and beside each section; with no audit, the skill's survey in the audit's template, corrected by the human.
 
 ## Links (filled in later)
-Ruling: — · Plan: — · Pull request: — · Status report: —
+Ruling: `docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md` · Spec: `docs/specs/pack-creation-skill.md` · Pull request: — · Status report: —
