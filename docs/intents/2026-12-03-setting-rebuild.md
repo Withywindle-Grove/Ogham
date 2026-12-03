@@ -1,6 +1,6 @@
 # Intent: the setting rebuilt with the pack creation skill (loop 8)
 
-Author: Francis · Date: 2026-12-03 · Status: DRAFT by the driver, for Francis to correct
+Author: Francis · Date: 2026-12-03 · Status: accepted (drafted by the driver, corrected by Francis)
 
 ## Problem
 The setting pack (classic-advanced) was built before the format could carry a whole setting, and by an agent that guessed where it was unsure. Its hidden and cursed items have ids that tell their secret, its monsters carry no kinds, and its parts are not grouped as the books group them. Loop 7b made the format able to carry a setting; loop 7c made a skill that asks instead of guessing. Neither has been proven on a real book.
@@ -40,6 +40,8 @@ The rebuild measures the skill: its hand-over counts the doubts it asked, the gu
 - ⚑ 1 · Audit or survey? **Answered 2026-12-03: survey.**
 - ⚑ 2 · Conversion while the setting is built. **Answered 2026-12-03: A.** While it reads the setting, the skill writes the setting's conversion targets (how it expresses each rules area: ability scores, saves, armour, XP, money, encumbrance, monster stat lines) into the answers file's conversion section, and the pins pack between the fae woodland setting and this one is rebuilt against the new setting id. Real conversion stays its own loop after loop 10 (7c-1b B), starting from those targets.
 - ⚑ 3 · The old pack's fixes. **Answered 2026-12-03: A.** The skill gains a step, "compare with the earlier build": when a pack replaces an older pack of the same book, the skill compares them entry by entry (entry ids are kept; neutral renames match through `replaces`) and reads the old pack's change list; each difference is a doubt with the skill's suggestion, counted in the hand-over. Added to the skill's procedure (#493) before that ticket starts.
+
+Francis, 3 Dec 2026, on the draft and its answers: "yes to the loop 8 intent".
 
 ## Links (filled in later)
 Ruling: — · Spec: — · Pull request: — · Status report: —
