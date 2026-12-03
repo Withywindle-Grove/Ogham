@@ -6348,19 +6348,30 @@ const LOGGED = [
 
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority), its pack's chosen options applied, each read through
- * its option's rename (private.campaign_rules_sets, 20261203190000 and 20261203210000); null when none says.
+ * rules set that says it (the homebrew, then the highest priority), its options applied (private.campaign_rules_sets,
+ * 20261203230000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
+ * the id, by entry id: the choice stored there, then its default. Null when none says.
  */
 function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | null {
-  const saying = tables.campaign_packs
+  const links = tables.campaign_packs
     .filter((cp) => cp.campaign_id === campaignId)
-    .flatMap((cp) => {
-      const pack = tables.packs.find((p) => p.id === cp.pack_id);
+    .map((cp) => {
       const entries = tables.library_entries.filter((e) => e.pack_id === cp.pack_id);
-      const choices = choicesReadThrough(
+      const stored = choicesReadThrough(
         (cp.option_choices ?? {}) as Choices,
         entries.map((e) => ({ kind: String(e.kind), packEntryId: String(e.pack_entry_id), data: (e.data ?? {}) as Row })),
       );
+      return { cp, entries, stored };
+    });
+  const inPlay = new Map<string, unknown>();
+  const options = links.flatMap(({ entries, stored }) => entries.filter((e) => e.kind === 'option').map((e) => ({ id: String(e.id), key: String(e.pack_entry_id), data: (e.data ?? {}) as Row, stored })));
+  for (const { key, data, stored } of options.sort((x, y) => (x.id < y.id ? -1 : 1))) {
+    const extending = typeof data.extends === 'string' && data.extends.trim() !== '';
+    if (!inPlay.has(key)) inPlay.set(key, extending ? undefined : (stored[key] ?? data.default));
+  }
+  const saying = links
+    .flatMap(({ cp, entries, stored }) => {
+      const pack = tables.packs.find((p) => p.id === cp.pack_id);
       return entries
         .filter((e) => e.kind === 'rulesSet')
         .map((e) => {
@@ -6370,7 +6381,7 @@ function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | nu
           for (const [spec, value] of Object.entries(byOption)) {
             const [option, choice] = spec.split('=');
             const chosen = value && typeof value === 'object' ? (value as Row).death : undefined;
-            if (option && choices[option] === choice && chosen && typeof chosen === 'object') death = { ...death, ...(chosen as Row) };
+            if (option && (stored[option] ?? inPlay.get(option)) === choice && chosen && typeof chosen === 'object') death = { ...death, ...(chosen as Row) };
           }
           return { homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), at: death.at };
         });
