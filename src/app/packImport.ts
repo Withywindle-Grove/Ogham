@@ -5,7 +5,9 @@ import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
 import { loadUsesWorld } from '../modules/library/keptEntries.ts';
 import { comparePacks, type ReadPack } from '../modules/library/packFile.ts';
-import { updateNames } from '../modules/library/updateNames.ts';
+import { renamedUsers, updateNames } from '../modules/library/updateNames.ts';
+import { changelogBetween } from '../modules/library/changelogBetween.ts';
+import { loadUpdatePlaces, updatePlaces } from '../modules/expedition/updatePlaces.ts';
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
@@ -68,16 +70,32 @@ export async function withReplacedNotes(db: Db, library: readonly LibraryPack[],
 }
 
 /**
- * What updating a library pack from this file will change, and who (frame 56-5, #318): the characters in the campaigns
- * using it whose stored ids meet a renamed or removed entry, and how many campaigns it reaches. A message if the
- * library or those campaigns couldn't be read (offline, as every library change: nothing is previewed or saved).
+ * What updating a library pack from this file will change, and who (frame 56-5, #318; frames 58-4 and 58-5, #384): the
+ * characters in the campaigns using it whose stored ids meet a renamed or removed entry, who uses each rename, how many
+ * campaigns it reaches, what it does to the places those campaigns made from it (the owner's own campaigns; the others
+ * named), and the pack's changelog lines between the library's version and the file's. A message if the library or
+ * those campaigns couldn't be read (offline, as every library change: nothing is previewed or saved).
  */
 export async function updatePreview(db: Db, target: LibraryPack, pack: ReadPack): Promise<{ ok: true; preview: Preview } | { ok: false; message: string }> {
   const [before, world] = await Promise.all([loadPackEntries(db, target.id), loadUsesWorld(db, target.id)]);
-  if (!before || !world) return { ok: false, message: "Couldn't load what's in your library now. Try again." };
+  const stored = world && (await loadUpdatePlaces(db, target.id, target.ownerUserId, world.campaigns));
+  if (!before || !world || !stored) return { ok: false, message: "Couldn't load what's in your library now. Try again." };
   const diff = comparePacks(before, pack.entries);
   const changes = updateNames(before, diff, world, target.id, target.name);
-  return { ok: true, preview: { mode: 'update', target, pack, diff, changes, campaigns: world.campaigns.length } };
+  return {
+    ok: true,
+    preview: {
+      mode: 'update',
+      target,
+      pack,
+      diff,
+      changes,
+      campaigns: world.campaigns.length,
+      renamedUsers: renamedUsers(before, diff, world, target.id),
+      places: updatePlaces(stored.places, before, pack.entries, stored.others),
+      changelog: changelogBetween(pack.meta.changelog, target.version, pack.meta.version),
+    },
+  };
 }
 
 /** A bundle's maps once the pack is saved: those whose picture is kept with the pack, and those still without one. */

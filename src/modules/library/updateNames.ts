@@ -136,18 +136,27 @@ export function updateButtonWords(campaigns: number): string {
   return `Update in ${campaigns} ${campaigns === 1 ? 'campaign' : 'campaigns'}`;
 }
 
+/**
+ * Who uses each renamed entry (frame 58-4's renames, "Wren uses it."; #384), by its new key ("class/lantern-warden"):
+ * the characters holding it by any id it went by, by name, each once, A to Z. A rename no character holds is left out.
+ */
+export function renamedUsers(before: readonly PackEntry[], diff: Diff, world: UsesWorld, packId: string): Map<string, string[]> {
+  const byKey = new Map(before.map((entry) => [`${entry.kind}/${entry.packEntryId}`, entry]));
+  const renames = diff.renamed.flatMap(({ from, to }) => {
+    const entry = byKey.get(`${from.kind}/${from.packEntryId}`);
+    return entry ? [{ to: `${to.kind}/${to.packEntryId}`, keys: idsOfEntry(entry).map((id) => `${entry.kind}/${id}`) }] : [];
+  });
+  const uses = entryUses([...new Set(renames.flatMap((r) => r.keys))], world, packId);
+  const names = new Map(world.characters.map((c) => [c.id, c.name]));
+  const users = new Map<string, string[]>();
+  for (const { to, keys } of renames) {
+    const who = [...new Set(keys.flatMap((key) => uses.get(key) ?? []).flatMap((use) => (use.characterId && names.has(use.characterId) ? [names.get(use.characterId)!] : [])))].sort((a, b) => a.localeCompare(b));
+    if (who.length > 0) users.set(to, who);
+  }
+  return users;
+}
+
 /** The line over the names (56-5): "2 characters it changes", "1 character it changes". */
 export function changedCountWords(count: number): string {
   return `${count} ${count === 1 ? 'character' : 'characters'} it changes`;
-}
-
-/** The counts under the names (56-5): Renamed, Removed, New, Changed, each with its list; a count of 0 is left out. */
-export function updateCounts(diff: Diff): { label: 'Renamed' | 'Removed' | 'New' | 'Changed'; count: number; names: string[] }[] {
-  const rows = [
-    { label: 'Renamed' as const, names: diff.renamed.map((r) => (r.from.name === r.to.name ? r.to.name : `${r.from.name}, now called ${r.to.name}`)) },
-    { label: 'Removed' as const, names: diff.removed.map((e) => e.name) },
-    { label: 'New' as const, names: diff.added.map((e) => e.name) },
-    { label: 'Changed' as const, names: diff.changed.map((e) => e.name) },
-  ];
-  return rows.filter((row) => row.names.length > 0).map((row) => ({ ...row, count: row.names.length }));
 }

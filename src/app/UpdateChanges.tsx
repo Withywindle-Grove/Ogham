@@ -1,0 +1,256 @@
+// The Update's part of the preview (frame 56-5 of december/56, approved 2026-11-30, #318; frames 58-4 to 58-6 of
+// december/58, approved 2026-12-02, #384): the characters it changes, What changed by kind, the places in the GM's
+// campaigns with Compare, and why it changed. Its own file, beside `PackPreview` (cs-10).
+import { useId, useState } from 'react';
+import type { KeptPlaceLine, UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
+import { changesByKind, type KindChanges } from '../modules/library/changesByKind.ts';
+import type { ChangelogEntry } from '../modules/library/keptParts.ts';
+import {
+  changelogDateWords,
+  findKindWords,
+  keptCountWords,
+  keptLineWords,
+  kindCountWords,
+  kindTitleWords,
+  moreNotesWords,
+  otherGmWords,
+  refreshedCountWords,
+  refreshedWhereWords,
+  renamedLineWords,
+} from '../modules/library/updateGroupWords.ts';
+import { changedCountWords } from '../modules/library/updateNames.ts';
+import { FoldedGroup } from '../ui/creation.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { ListRow, RowList } from '../ui/parts.tsx';
+import type { Preview } from './PackPreview.tsx';
+
+/** A kind of more than this many changes has a find field over its list (58-4, critique 3). */
+const FIND_OVER = 50;
+/** The changelog's lines shown before the fold (p58-12). */
+const NOTES_SHOWN = 3;
+
+/** A kind's list in its pop-up (58-4): its renames (with who uses each), then removed, new and reworded, A to Z. */
+function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<string, readonly string[]> }) {
+  const [find, setFind] = useState('');
+  const findId = useId();
+  const az = (a: string, b: string) => a.localeCompare(b);
+  const wanted = (name: string) => name.toLocaleLowerCase().includes(find.trim().toLocaleLowerCase());
+  const { counts } = group;
+  const total = counts.renamed + counts.removed + counts.new + counts.reworded;
+  const lists = [
+    { label: 'Renamed', names: [] as string[], count: counts.renamed },
+    { label: 'Removed', names: group.removed.map((e) => e.name), count: counts.removed },
+    { label: 'New', names: group.new.map((e) => e.name), count: counts.new },
+    { label: 'Reworded', names: group.reworded.map((e) => e.name), count: counts.reworded },
+  ].filter((list) => list.count > 0);
+  // One list alone needs no head of its own: the pop-up's title says it.
+  const heads = lists.length > 1;
+  return (
+    <>
+      {/* Critique 3: a kind of more than 50 has a find field at its head. */}
+      {total > FIND_OVER && (
+        <div className="field library__kind-find">
+          <label className="visually-hidden" htmlFor={findId}>
+            {findKindWords(group.words)}
+          </label>
+          <input id={findId} className="field__input" type="search" autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
+        </div>
+      )}
+      {lists.map((list) => (
+        <section key={list.label} aria-label={heads ? list.label : undefined}>
+          {heads && <p className="label">{list.label}</p>}
+          <ul className="library__count-list library__kind-list">
+            {list.label === 'Renamed'
+              ? [...group.renamed]
+                  .filter((r) => wanted(r.to.name) || wanted(r.from.name))
+                  .sort((a, b) => az(a.to.name, b.to.name))
+                  .map((r) => {
+                    const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
+                    return (
+                      <li key={`${r.to.kind}/${r.to.packEntryId}`}>
+                        <strong>{r.to.name}</strong>
+                        {line && <span className="library__kind-was">{line}</span>}
+                      </li>
+                    );
+                  })
+              : list.names
+                  .filter(wanted)
+                  .sort(az)
+                  .map((name, i) => <li key={`${i}-${name}`}>{name}</li>)}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** The changelog's lines (58-5, H5: each date a muted line above its note). */
+function NotesList({ notes }: { notes: readonly ChangelogEntry[] }) {
+  return (
+    <dl className="library__why">
+      {notes.map((note, i) => (
+        <div key={`${i}-${note.version}`}>
+          <dt>{changelogDateWords(note)}</dt>
+          <dd>{note.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Compare (58-6; D-2 A: it only shows): the GM's words beside the book's new words, the book's changed words underlined. */
+function ComparePlace({ place }: { place: KeptPlaceLine }) {
+  return (
+    <>
+      <p className="auth__meta">{place.campaignName}</p>
+      <p className="auth__meta">The book’s changed words are underlined.</p>
+      <div className="library__compare">
+        <p className="library__compare-head library__compare-head--top">Your words</p>
+        <p className="library__compare-head library__compare-head--top">The book’s new words</p>
+        {place.compare.map((part) => (
+          <section key={part.label} className="library__compare-part" aria-label={part.label}>
+            <p className="label library__compare-label">{part.label}</p>
+            <div>
+              <p className="library__compare-head library__compare-head--each">Your words</p>
+              <p className="library__compare-text">{part.mine}</p>
+            </div>
+            <div>
+              <p className="library__compare-head library__compare-head--each">The book’s new words</p>
+              <p className="library__compare-text">
+                {part.book.map((run, i) =>
+                  run.changed ? (
+                    // Critique 4: underlined, and a screen reader hears where a change starts and ends.
+                    <span key={i}>
+                      <span className="visually-hidden">changed: </span>
+                      <u>{run.text}</u>
+                      <span className="visually-hidden">, end of change</span>
+                    </span>
+                  ) : (
+                    <span key={i}>{run.text}</span>
+                  ),
+                )}
+              </p>
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The places in the campaigns (58-5): how many take the book's new words, each kept place with Compare, other GMs'. */
+function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
+  const [open, setOpen] = useState<'refreshed' | KeptPlaceLine | null>(null);
+  if (places.refreshed.length === 0 && places.kept.length === 0 && places.others.length === 0) return null;
+  return (
+    <section className="library__update-part" aria-label="Places in your campaigns">
+      <h3 className="library__section-head">Places in your campaigns</h3>
+      {places.refreshed.length > 0 && (
+        <RowList dotted>
+          <ListRow title={refreshedCountWords(places.refreshed.length)} sub={refreshedWhereWords(places.refreshedIn)} onOpen={() => setOpen('refreshed')} />
+        </RowList>
+      )}
+      {places.kept.length > 0 && (
+        <>
+          <p className="library__sub-head">{keptCountWords(places.kept.length)}</p>
+          <RowList dotted>
+            {places.kept.map((place) => (
+              <ListRow key={place.placeId} title={place.name} sub={keptLineWords(place.campaignName, place.shownKept)} value="Compare" openLabel={`Compare ${place.name}, ${place.campaignName}`} onOpen={() => setOpen(place)} />
+            ))}
+          </RowList>
+        </>
+      )}
+      {places.others.map((other) => (
+        <p key={other.campaignName} className="auth__meta">
+          {otherGmWords(other.campaignName, other.gmName)}
+        </p>
+      ))}
+      {open === 'refreshed' && (
+        <Dialog label={refreshedCountWords(places.refreshed.length)} onClose={() => setOpen(null)}>
+          <ul className="library__count-list library__kind-list">
+            {places.refreshed.map((place) => (
+              <li key={place.placeId}>
+                <strong>{place.name}</strong>
+                <span className="library__kind-was">{place.campaignName}</span>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+      {open && open !== 'refreshed' && (
+        <Dialog wide label={open.name} onClose={() => setOpen(null)}>
+          <ComparePlace place={open} />
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+/** Why it changed (58-5, A-F7): the file's own notes between the library's version and the file's, three then a fold. */
+function WhyItChanged({ notes }: { notes: readonly ChangelogEntry[] }) {
+  if (notes.length === 0) return null;
+  const rest = notes.slice(NOTES_SHOWN);
+  const more = moreNotesWords(rest);
+  return (
+    <section className="library__update-part" aria-label="Why it changed">
+      <h3 className="library__section-head">Why it changed</h3>
+      <NotesList notes={notes.slice(0, NOTES_SHOWN)} />
+      {rest.length > 0 && (
+        <FoldedGroup label={more.label} {...(more.note ? { note: more.note } : {})}>
+          <NotesList notes={rest} />
+        </FoldedGroup>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The Update's part of the preview (frame 56-5 of december/56, approved 2026-11-30, #318; frames 58-4 and 58-5 of
+ * december/58, approved 2026-12-02, #384): the characters it changes, each by name and campaign with a sentence per
+ * change; then What changed, one row a kind (`changesByKind`) with its counts, a kind with nothing changed left out,
+ * each row opening its list; then the places in the GM's campaigns and why it changed, each under its own head.
+ */
+export function UpdateChanges({ preview }: { preview: Extract<Preview, { mode: 'update' }> }) {
+  const { changes, diff } = preview;
+  const groups = changesByKind(diff);
+  const [open, setOpen] = useState<KindChanges | null>(null);
+  return (
+    <>
+      {changes.length > 0 && (
+        <div className="library__changed">
+          <h3 className="library__section-head">{changedCountWords(changes.length)}</h3>
+          <ul className="library__changed-list">
+            {changes.map((who) => (
+              <li key={who.characterId}>
+                <strong className="library__changed-name">{who.name}</strong>
+                {who.changes.map((line) => (
+                  <span key={line} className="library__changed-line">
+                    {line}
+                  </span>
+                ))}
+                <span className="library__changed-where">{who.campaignName}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {groups.length > 0 && (
+        <section className="library__update-part" aria-label="What changed">
+          <h3 className="library__section-head">What changed</h3>
+          <RowList dotted>
+            {groups.map((group) => (
+              <ListRow key={group.kind} title={kindTitleWords(group.words)} sub={kindCountWords(group.counts)} onOpen={() => setOpen(group)} />
+            ))}
+          </RowList>
+        </section>
+      )}
+      {preview.places && <UpdatePlacesPart places={preview.places} />}
+      {preview.changelog && <WhyItChanged notes={preview.changelog} />}
+      {open && (
+        <Dialog label={`${kindTitleWords(open.words)}, ${kindCountWords(open.counts)}`} onClose={() => setOpen(null)}>
+          <KindList group={open} users={preview.renamedUsers ?? new Map()} />
+        </Dialog>
+      )}
+    </>
+  );
+}

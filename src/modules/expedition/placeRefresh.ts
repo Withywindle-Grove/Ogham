@@ -112,6 +112,8 @@ export interface KeptPlace {
   name: string;
   /** Parts players saw that keep their words (p58-10, "2 parts players saw kept"); 0 for a place the GM edited. */
   shownKept: number;
+  /** The book's new entry for it (renames resolved), for Compare (frame 58-6, #384). */
+  entry: PackPlaceEntry;
 }
 
 /** What an Update does to the places made from the pack, for the preview and the Update's write (#382). */
@@ -167,11 +169,12 @@ export function placesRefreshed(places: readonly StoredPackPlace[], before: read
     const now = fresh(place.pack.entryId);
     if (!was || !now) continue;
     const entry = (e: PackEntry): PackPlaceEntry => ({ packId: place.pack!.packId, packEntryId: e.packEntryId, name: e.name, data: madeFromData(e.data) });
-    const result = placeRefresh(place, entry(was), entry(now));
-    if (result.outcome === 'kept-edited') summary.kept.push({ placeId: place.id, name: place.name, shownKept: 0 });
+    const book = entry(now);
+    const result = placeRefresh(place, entry(was), book);
+    if (result.outcome === 'kept-edited') summary.kept.push({ placeId: place.id, name: place.name, shownKept: 0, entry: book });
     if (result.outcome !== 'refresh') continue;
     summary.refreshes.push({ placeId: place.id, refresh: result });
-    if (result.keptShown > 0) summary.kept.push({ placeId: place.id, name: place.name, shownKept: result.keptShown });
+    if (result.keptShown > 0) summary.kept.push({ placeId: place.id, name: place.name, shownKept: result.keptShown, entry: book });
     else summary.refreshed += 1;
   }
   return summary;

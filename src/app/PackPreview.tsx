@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { comparePacks, EntryKind, ReadPack } from '../modules/library/packFile.ts';
 import { KIND_WORDS } from '../modules/library/kindWords.ts';
 import { clashLines } from '../modules/library/clashes.ts';
 import { stillNamedLines, type NamingPack } from '../modules/library/renamedStillNamed.ts';
-import { changedCountWords, updateButtonWords, updateCounts, type ChangedCharacter } from '../modules/library/updateNames.ts';
-import { Dialog } from '../ui/Dialog.tsx';
-import { ListRow, RowList } from '../ui/parts.tsx';
+import { updateButtonWords, type ChangedCharacter } from '../modules/library/updateNames.ts';
+import type { ChangelogEntry } from '../modules/library/keptParts.ts';
+import type { UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
+import { UpdateChanges } from './UpdateChanges.tsx';
 import './LibraryScreen.css';
 
 export { KIND_WORDS };
@@ -49,56 +49,13 @@ export type Preview =
       changes: readonly ChangedCharacter[];
       /** How many campaigns use the pack: the button's words. */
       campaigns: number;
+      /** Who uses each renamed entry, by its new key (58-4's renames, #384); absent: none named. */
+      renamedUsers?: ReadonlyMap<string, readonly string[]>;
+      /** What it does to the places the campaigns made from the pack (58-5, #384); absent: no Places section. */
+      places?: UpdatePlaces;
+      /** The pack's changelog lines between the library's version and the file's, newest first (58-5, #384). */
+      changelog?: readonly ChangelogEntry[];
     };
-
-/**
- * The Update's part of the preview (frame 56-5 of december/56, approved 2026-11-30; #318): the characters it changes,
- * each by name and campaign with a sentence per change, then the counts (Renamed, Removed, New, Changed; a 0 left
- * out), each row opening its list.
- */
-function UpdateChanges({ changes, diff }: { changes: readonly ChangedCharacter[]; diff: ReturnType<typeof comparePacks> }) {
-  const counts = updateCounts(diff);
-  const [open, setOpen] = useState<string | null>(null);
-  const shown = counts.find((row) => row.label === open);
-  return (
-    <>
-      {changes.length > 0 && (
-        <div className="library__changed">
-          <p className="library__changed-head">{changedCountWords(changes.length)}</p>
-          <ul className="library__changed-list">
-            {changes.map((who) => (
-              <li key={who.characterId}>
-                <strong className="library__changed-name">{who.name}</strong>
-                {who.changes.map((line) => (
-                  <span key={line} className="library__changed-line">
-                    {line}
-                  </span>
-                ))}
-                <span className="library__changed-where">{who.campaignName}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {counts.length > 0 && (
-        <RowList dotted label="What it changes">
-          {counts.map((row) => (
-            <ListRow key={row.label} title={`${row.label}: ${row.count}`} onOpen={() => setOpen(row.label)} />
-          ))}
-        </RowList>
-      )}
-      {shown && (
-        <Dialog label={`${shown.label}: ${shown.count}`} onClose={() => setOpen(null)}>
-          <ul className="library__count-list">
-            {shown.names.map((name, i) => (
-              <li key={`${i}-${name}`}>{name}</li>
-            ))}
-          </ul>
-        </Dialog>
-      )}
-    </>
-  );
-}
 
 // What the file holds (or what updating will change), before anything is saved.
 export function PackPreview({
@@ -138,7 +95,7 @@ export function PackPreview({
         </>
       ) : (
         // No version numbers on an Update (56-5, C7): who it changes, then the counts.
-        <UpdateChanges changes={preview.changes} diff={preview.diff} />
+        <UpdateChanges preview={preview} />
       )}
       {places.length > 0 && (
         <div className="library__notes">
