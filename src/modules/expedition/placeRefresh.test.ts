@@ -153,8 +153,8 @@ describe('placesRefreshed: the places an Update reaches, for the preview', () =>
     const summary = placesRefreshed([madeFrom(OLD), edited, seen, byHand, madeFrom(lock('A stone lock.'), 'place-5')], [asPackEntry(OLD), asPackEntry(lock('A stone lock.'))], [asPackEntry(NEW), asPackEntry(lock('A stone lock.'))]);
     expect(summary.refreshed).toBe(1);
     expect(summary.kept).toEqual([
-      { placeId: 'place-2', name: 'Wren’s hideout', shownKept: 0 },
-      { placeId: 'place-3', name: 'The Sunken Mill', shownKept: 1 },
+      { placeId: 'place-2', name: 'Wren’s hideout', shownKept: 0, entry: NEW },
+      { placeId: 'place-3', name: 'The Sunken Mill', shownKept: 1, entry: NEW },
     ]);
     expect(summary.refreshes.map((r) => r.placeId)).toEqual(['place-1', 'place-3']);
   });

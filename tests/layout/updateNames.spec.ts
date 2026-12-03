@@ -4,7 +4,8 @@
 // spell left out, and 999 new items. What it checks, in plain words:
 //   * Wren of the Lantern Wardens is named, with the long campaign name and a sentence each for the rename and the
 //     removal; long names wrap;
-//   * the counts read "Renamed: 1", "Removed: N", "New: 999"; a count of 0 (Changed) isn't drawn; 999 fits;
+//   * what changed reads one row a kind (58-4, #384): "Classes, 1 renamed", "Spells, N removed", "Items, 999 new"; a
+//     kind with nothing changed (Races) isn't drawn; 999 fits;
 //   * the one accent button says "Update in 1 campaign"; every target is 44 px and 8 px apart, nothing scrolls
 //     sideways and axe finds no serious problem;
 //   * after the Update, its toast's Undo is 44 px with 8 px clear around it, and Undo puts the older River Rules back
@@ -93,9 +94,10 @@ for (const size of [
         await expect(preview.getByText(`Wren of the Lantern Wardens’ class Lantern Warden is now called ${LONG}. Wren of the Lantern Wardens keeps it.`)).toBeVisible();
         await expect(preview.getByText("Wren of the Lantern Wardens’ spell Glimmer is no longer in River Rules. It stays on Wren of the Lantern Wardens’ sheet, marked Off.")).toBeVisible();
         await expect(preview.getByText('The Drowned Marches of the Lantern Coast')).toBeVisible();
-        await expect(preview.getByRole('button', { name: /^Removed: \d+$/ })).toBeVisible();
-        for (const count of ['Renamed: 1', 'New: 999']) await expect(preview.getByRole('button', { name: count })).toBeVisible();
-        await expect(preview.getByText(/^Changed:/)).toHaveCount(0);
+        // What changed, grouped by kind (58-4, #384): a kind with nothing changed is not drawn.
+        await expect(preview.getByRole('button', { name: /^Spells, \d+ removed$/ })).toBeVisible();
+        for (const count of ['Classes, 1 renamed', /^Items, (\d+ removed, )?999 new$/]) await expect(preview.getByRole('button', { name: count })).toBeVisible();
+        await expect(preview.getByRole('button', { name: /^Races,/ })).toHaveCount(0);
         await expect(preview.getByRole('button', { name: 'Update in 1 campaign' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/update-names-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
@@ -105,7 +107,7 @@ for (const size of [
       // Purpose: a count's row opens its list, 999 names in a pop-up that scrolls, nothing sideways.
       test('a count opens its list', async ({ page }) => {
         await openUpdate(page);
-        await page.getByRole('button', { name: 'New: 999' }).click();
+        await page.getByRole('button', { name: /^Items, (\d+ removed, )?999 new$/ }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByText('Reed token 999', { exact: true })).toBeAttached();
         await page.screenshot({ path: `test-results/layout-screens/update-names-new-${size.width}-${scheme}.png` });

@@ -195,8 +195,113 @@
 }
 
 /* The Update preview's names (frame 56-5, #318): who it changes, each by name, a sentence per change, then the campaign. */
-.library__changed-head {
+
+/* The Update preview's sections (58-4, critique 2 and H5): the characters, What changed, Places in your campaigns and
+   Why it changed, each under a head in the heading face; a sub-group (58-5's "2 keep your words") stays bold body. */
+.library__section-head {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+}
+
+.library__update-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.library__sub-head {
   font-weight: var(--weight-bold);
+  margin-top: var(--space-2);
+}
+
+/* A kind's list (58-4): a rename's old name and who uses it, quiet under its new name; a kind over 50 finds. */
+.library__kind-was {
+  display: block;
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.library__kind-list li {
+  padding: var(--space-1) 0;
+}
+
+.library__kind-find {
+  margin-bottom: var(--space-2);
+}
+
+/* Why it changed (58-5, H5): each date a muted small line above its note. */
+.library__why {
+  margin: 0;
+}
+
+.library__why div {
+  padding: var(--space-1) 0;
+}
+
+.library__why dt {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.library__why dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Compare (58-6, H6): the GM's words beside the book's, the column heads once at the top; stacked on a phone, each
+   block keeps its own plain head. The book's changed words are underlined (critique 4), never coloured. */
+.library__compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+
+.library__compare-part {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: var(--space-1) var(--space-4);
+}
+
+.library__compare-label {
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 0;
+}
+
+.library__compare-head {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.library__compare-head--each {
+  display: none;
+}
+
+.library__compare-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.library__compare-text u {
+  text-decoration-thickness: var(--line-selected);
+  text-underline-offset: var(--space-1);
+}
+
+@media (max-width: 599px) {
+  .library__compare,
+  .library__compare-part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library__compare-head--top {
+    display: none;
+  }
+
+  .library__compare-head--each {
+    display: block;
+  }
 }
 
 .library__changed-list {
