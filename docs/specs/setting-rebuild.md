@@ -1,5 +1,5 @@
 ---
-status: spec written 2026-12-03 (sitting A done; test seams confirmed by Francis: as described); tickets to come (/to-tickets)
+status: sitting B done 2026-12-03 (test seams: as described); tickets #516 (#518 to #523)
 loop: 8, one spec
 rulings: docs/design/rulings/loop8-setting-rebuild-sitting-a.md (l8-1 to l8-6, ruled 2026-12-03); the skill's: docs/specs/pack-creation-skill.md (7c-1 to 7c-19, 7c-1b)
 intents: docs/intents/2026-12-03-setting-rebuild.md (accepted 2026-12-03; ⚑ 1 to 3 answered)
@@ -21,6 +21,8 @@ Loop 8. The setting pack (classic-advanced) was built before the format could ho
 6. The loop closes when setting-switches is on `main` and you have started a new campaign on the new pack and seen its parts as the books group them.
 
 **Ruled at sitting A (Francis, 2026-12-03, each the designer's recommendation):** l8-1 C (the retro at the hand-over; the loop closes after Francis's look at a new campaign, after #459) · l8-2 A (Francis checks the survey, each section's batch of reading doubts, the shape doubts as they come, and the hand-over; nothing else) · l8-3 A (`classic-advanced-2`, `conv-fae-woodland-to-classic-2`) · l8-4 A (the pins pack by the full method) · l8-5 C (counts per stage plus each overturned guess as a neutral line) · l8-6 B (one docs ticket after the hand-over for the 11 rows). Test seams (to-spec, 2026-12-03): "Yes, as described".
+
+**Ruled at sitting B (Francis, 2026-12-03):** the spec as written; the six tickets #518 to #523 as filed.
 
 ## Problem Statement
 
