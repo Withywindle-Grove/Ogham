@@ -559,6 +559,9 @@ export function createFakeDb(): FakeWorld {
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {
     const picked = tables.events.find((e) => e.id === eventId);
+    // Like the database (review of #475, finding 4): an undo filed under the very request id of what it undoes is that
+    // request again, not an undo of it, and is refused.
+    if (picked?.request_id && tag?.requestId === picked.request_id) return { data: null, error: { message: 'That request was already made.' } };
     const user = me();
     const gm = picked && tables.members.some((m) => m.campaign_id === picked.campaign_id && m.user_id === user && m.base_role === 'gm');
     if (!picked || !(gm || picked.actor_user_id === user)) {

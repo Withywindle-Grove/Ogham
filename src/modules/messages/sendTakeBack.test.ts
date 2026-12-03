@@ -91,8 +91,8 @@ describe('a failed picture upload takes back this send only', () => {
 
   // Purpose: a picture refused for its type says so, whether or not the send could be taken back: the connection is fine.
   it.each([
-    [false, "Couldn't read that picture. Try a JPEG or PNG."],
-    [true, "The message went without its picture: it couldn't be read. Try a JPEG or PNG."],
+    [false, "That type of picture can't be sent. Try a JPEG or PNG."],
+    [true, "The message went without its picture: that type of picture can't be sent. Try a JPEG or PNG."],
   ])('says to try another type when the bucket refuses the type (take-back fails: %s)', async (takeBackFails, words) => {
     const t = table();
     const db = failingUploads(t, async () => undefined, { takeBackFails, error: { message: 'mime type image/svg+xml is not supported', statusCode: '415' } });

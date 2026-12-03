@@ -45,7 +45,7 @@ import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { messagePicture, PhotoError } from './image.ts';
+import { messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
 import { registry } from './services.ts';
 import './Messages.css';
 
@@ -495,36 +495,57 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   const [attaching, setAttaching] = useState(false);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  /** The picked picture while it is made ready to send; a newer pick takes its place. */
-  const preparing = useRef<File | null>(null);
+  /** The picked picture while it is made ready to send (null when it can't be); a newer pick takes its place. */
+  const preparing = useRef<Promise<{ blob: Blob; name: string } | null> | null>(null);
+  /** The attachment as it stands, read by a Send that waited for a picture (its own render's is older). */
+  const attached = useRef(attachment);
+  const attach = (picture: { blob: Blob; name: string } | null) => {
+    attached.current = picture;
+    setAttachment(picture);
+  };
 
   async function pick(file: File | undefined) {
     setAttaching(false);
+    // Any pick, refused or not, takes the place of one still being made ready (#454, review of #475).
+    preparing.current = null;
     if (!file) return;
     if (!file.type.startsWith('image/')) return show({ text: "That isn't a picture. Choose a photo or image file.", error: true });
-    if (file.size > ATTACHMENT_MAX_BYTES) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
-    preparing.current = file;
-    try {
-      const blob = await messagePicture(file);
-      if (preparing.current === file) setAttachment({ blob, name: file.name });
-    } catch (problem) {
-      show({ text: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE, error: true });
-    } finally {
-      if (preparing.current === file) preparing.current = null;
-    }
+    // The 10 MB is the sent file's: a picture redrawn as JPEG is checked as it will go, by sendMessages.
+    if (SHOWN_AS_IS.includes(file.type) && file.size > ATTACHMENT_MAX_BYTES) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
+    const job = messagePicture(file).then(
+      (blob) => ({ blob, name: file.name }),
+      (problem: unknown) => {
+        if (preparing.current === job) show({ text: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE, error: true });
+        return null;
+      },
+    );
+    preparing.current = job;
+    const ready = await job;
+    if (preparing.current !== job) return;
+    preparing.current = null;
+    if (ready) attach(ready);
   }
 
   async function send() {
     if (busy) return;
     if (before && !before()) return;
-    if (preparing.current) return show({ text: 'Still preparing the picture. Send again in a moment.', error: true });
-    if (!body.trim() && !attachment) return show({ text: 'Write something to send.', error: true });
+    // A picture still being made ready: Send waits for it (and for any picked meanwhile), and sends nothing when the
+    // last one waited for can't be made ready (its refusal is shown).
+    if (preparing.current !== null) {
+      setBusy(true);
+      let ready = null;
+      while (preparing.current !== null) ready = await preparing.current;
+      setBusy(false);
+      if (!ready) return;
+    }
+    const sending = attached.current;
+    if (!body.trim() && !sending) return show({ text: 'Write something to send.', error: true });
     setBusy(true);
-    const went = await messaging.send(to, { body, disappears, attachment });
+    const went = await messaging.send(to, { body, disappears, attachment: sending });
     setBusy(false);
     if (went === false) return;
     setBody('');
-    setAttachment(null);
+    attach(null);
     setDisappears(false);
     onSent();
   }
@@ -551,7 +572,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
       {attachment && (
         <p className="messages__attachment-line">
           {`📎 ${attachment.name}`}{' '}
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttachment(null)}>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => attach(null)}>
             Remove
           </button>
         </p>

@@ -43,6 +43,6 @@ describe("a map's picture kept with its pack", () => {
     world.signInAs(owner);
     const image = new Blob(['a chart'], { type: 'image/svg+xml' });
     const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image });
-    expect(done).toMatchObject({ ok: false, message: "Couldn't read that picture. Try a JPEG or PNG." });
+    expect(done).toMatchObject({ ok: false, message: "That type of picture can't be saved. Try a JPEG or PNG." });
   });
 });

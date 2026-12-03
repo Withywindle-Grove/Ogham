@@ -193,36 +193,61 @@ describe('messaging', () => {
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
   });
 
-  // Purpose (#454): the picture the GM picks is the one sent, as JPEG: a Send while it is still being made ready says so
-  // and sends nothing; a picture the device can't read is refused in plain words and never attached.
-  it("sends another type of picture as JPEG, and refuses one the device can't read", async () => {
+  /** The GM's thread with Wren open, and its file picker (the picker takes a HEIC from a device whose browser names it one). */
+  async function gmPicker() {
     const t = table();
     open(t, 'gm');
-    // The picker takes a HEIC from a device whose browser names it one.
     const user = userEvent.setup({ applyAccept: false });
     await user.click(screen.getByRole('button', { name: 'Messages' }));
     await user.click(await screen.findByRole('button', { name: /^Wren/ }));
-    const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => undefined } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['redrawn'], { type })));
+    return { user, picker: document.querySelector('input[type="file"]') as HTMLInputElement };
+  }
+  /** The browser's picture reader, which opens each picture only when the test says so. */
+  function slowReader() {
+    const waiting: ((bitmap: unknown) => void)[] = [];
+    vi.stubGlobal('createImageBitmap', () => new Promise((resolve) => waiting.push(resolve)));
+    return () => waiting.shift()!({ width: 400, height: 300, close: () => undefined });
+  }
 
+  // Purpose (#454): a picture neither the device's picture reader nor an <img> can open is refused in plain words when
+  // it is picked, and never attached.
+  it("refuses a picture the device can't read", async () => {
+    const { user, picker } = await gmPicker();
     vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('InvalidStateError')));
+    vi.stubGlobal('Image', class { src = ''; decode = () => Promise.reject(new Error('EncodingError')); });
     await user.upload(picker, new File(['a scan'], 'scan.tiff', { type: 'image/tiff' }));
     expect(await screen.findByText("Couldn't read that picture. Try a JPEG or PNG.")).toBeTruthy();
     expect(screen.queryByText(/scan\.tiff/)).toBeNull();
+  });
 
-    let ready: (bitmap: unknown) => void = () => undefined;
-    vi.stubGlobal('createImageBitmap', () => new Promise((resolve) => (ready = resolve)));
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => undefined } as never);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['redrawn'], { type })));
-    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+  // Purpose (#454; review of #475, findings 3 and 5): the picture the GM picks is the one sent, as JPEG. A HEIC over
+  // 10 MB is taken, since the JPEG sent is what must fit; a Send while it is still being made ready waits for it.
+  it('sends another type of picture as JPEG, waiting for it when Send is tapped first', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File([new Uint8Array(12 * 1024 * 1024)], 'ledger.heic', { type: 'image/heic' }));
+    expect(screen.queryByText(/too large/)).toBeNull();
     await user.type(screen.getByLabelText('Message'), 'The ledger.');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText('Still preparing the picture. Send again in a moment.')).toBeTruthy();
     expect(rows()).toEqual([]);
-    ready({ width: 400, height: 300, close: () => undefined });
-    await screen.findByText(/ledger\.heic/);
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    open();
     await screen.findByText('Sent to Wren');
     expect(rows().map((m) => [m.body, m.attachment_name, m.attachment_type])).toEqual([['The ledger.', 'ledger.heic', 'image/jpeg']]);
+  });
+
+  // Purpose (review of #475, finding 2): a pick refused for its size takes the place of one still being made ready, so
+  // the earlier picture never lands as the attachment.
+  it('a refused pick drops the picture still being made ready', async () => {
+    const { user, picker } = await gmPicker();
+    const open = slowReader();
+    await user.upload(picker, new File(['a photo'], 'ledger.heic', { type: 'image/heic' }));
+    await user.upload(picker, new File([new Uint8Array(12 * 1024 * 1024)], 'chart.png', { type: 'image/png' }));
+    expect(await screen.findByText('That picture is too large. Choose one under 10 MB.')).toBeTruthy();
+    await act(async () => open());
+    expect(screen.queryByText(/ledger\.heic/)).toBeNull();
+    expect(screen.queryByText(/chart\.png/)).toBeNull();
   });
 
   it('offline, Send keeps the message on this device and sends it when the connection is back', async () => {

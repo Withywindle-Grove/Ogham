@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
-import { typeRefused, UNREADABLE_PICTURE } from '../../src/core/files.ts';
+import { typeRefused, typeRefusedWords } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { ATTACHMENT_MAX_BYTES, attachmentPath, loadMessages, readMessages, sendMessages, unreadCount } from '../../src/modules/messages/messages.ts';
@@ -205,12 +205,12 @@ describe('disappears once read, and Undo', () => {
     const draft = (type: string) => ({ body: '', disappears: false, attachment: { blob: new Blob(['a ledger'], { type }), name: 'ledger' } });
     const send = (type: string) => as(world.gm, sendMessages, { campaignId: t.campaignId, to: [t.reed], draft: draft(type) });
     for (const type of ['image/jpeg', 'image/png', 'image/webp', 'image/gif']) expect(await send(type), type).toMatchObject({ ok: true });
-    expect(await send('image/svg+xml')).toMatchObject({ ok: false, message: UNREADABLE_PICTURE });
+    expect(await send('image/svg+xml')).toMatchObject({ ok: false, message: typeRefusedWords('sent') });
     expect(await bodies(world.playerA, t.campaignId)).toHaveLength(4);
     // Straight at the bucket, past the app: the refusal is for the type.
     const row = must(await world.gm.db.rpc('send_messages', { campaign: t.campaignId, to_characters: [t.reed.id], body: '', attachment: { name: 'ledger', type: 'image/svg+xml', size: 8 } }));
     const upload = await world.gm.db.storage.from(MESSAGE_BUCKET).upload(attachmentPath(t.campaignId, (row as { id: string }[])[0]!.id), draft('image/svg+xml').attachment.blob);
-    expect(upload.error?.message ?? '').toMatch(/mime/i);
+    expect(upload.error?.message ?? '').toMatch(/image\/svg\+xml/);
     expect(typeRefused(upload.error)).toBe(true);
   }, 120_000);
 });
