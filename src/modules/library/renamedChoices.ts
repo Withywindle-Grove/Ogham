@@ -30,6 +30,16 @@ export function madeChoice(choices: Choices, option: { id: string; replaces?: re
 }
 
 /**
+ * Whether an option's `extends` (of-1) names this base option: by its own id or an old id it replaces (review of spec
+ * supplement-import, finding 2), so an overlay written before an update renamed its base still joins it. Read wherever
+ * an overlay is matched to its base (ruleGroups.ts' `withExtends`, campaignSetting.ts' choice in play).
+ */
+export function extendsOption(extendsId: unknown, option: { id: string; replaces?: readonly string[] }): boolean {
+  const id = typeof extendsId === 'string' ? extendsId.trim() : '';
+  return id !== '' && (id === option.id || (option.replaces ?? []).includes(id));
+}
+
+/**
  * The choices as a reader keyed by option id reads them (a rules set's `byOption`): each renamed option's choice added
  * under its new id when only an old id holds one. A new map, for reading only: never saved (the stored keys stay as
  * they are). The same map back when nothing is renamed.

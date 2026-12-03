@@ -12,6 +12,7 @@ import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
+import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 
 type Row = Record<string, unknown>;
 
@@ -1379,27 +1380,25 @@ export function createFakeDb(): FakeWorld {
   const visitShown = (visit: unknown) =>
     tables.piece_shows.some((s) => s.group_place_id === visit && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone));
   // A pack's location and every place it sits in (`parentId`, same pack), nearest first, at most 12.
-  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c).
-  const oldIdsOf = (entry: Row): unknown[] => {
-    const list = ((entry.data ?? {}) as Row).replaces;
-    return Array.isArray(list) ? list : [];
-  };
+  // A pack's locations as the rename reader reads entries, each with its row.
+  const locationsOf = (pack: unknown) =>
+    tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location').map((row) => ({ row, kind: 'location', packEntryId: String(row.pack_entry_id), data: (row.data ?? {}) as Row }));
+  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c), every one, as the SQL's switch and
+  // made-place matches take them (…_supplement_315c_renamed_places.sql), read by the shared `idsOfEntry`.
+  const oldIdsOf = (entry: Row): string[] => idsOfEntry({ packEntryId: String(entry.pack_entry_id), data: entry.data }).slice(1);
   // A pack's location by a stored id, like private.location_now (…_supplement_315c_renamed_places.sql): the entry with
-  // that id, else the one entry whose `replaces` lists it (two claiming it: neither).
-  const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined => {
-    const locations = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location');
-    const own = locations.find((e) => e.pack_entry_id === entryId);
-    if (own || typeof entryId !== 'string') return own;
-    const claimed = locations.filter((e) => oldIdsOf(e).includes(entryId));
-    return claimed.length === 1 ? claimed[0] : undefined;
-  };
+  // that id, else the one entry whose `replaces` lists it (two claiming it: neither), by `resolveReplaced`.
+  const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined =>
+    typeof entryId === 'string' ? resolveReplaced(locationsOf(pack), 'location', entryId)?.row : undefined;
   // A GM's switch on a place, read through a rename like the players' reads: one naming the entry's id or an id its
   // `replaces` lists, the newest first.
-  const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined =>
-    tables.place_rule_switches
+  const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined => {
+    const old = oldIdsOf(entry);
+    return tables.place_rule_switches
       .map((s, at) => ({ s, at }))
-      .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || oldIdsOf(entry).includes(s.entry_id)) && s.rule_id === ruleId && s.which === which && !s.undone)
+      .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || old.includes(String(s.entry_id))) && s.rule_id === ruleId && s.which === which && !s.undone)
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
+  };
   const fakeChain = (pack: unknown, entryId: unknown): Row[] => {
     const chain: Row[] = [];
     let at = fakeLocationNow(pack, entryId);
@@ -1741,7 +1740,7 @@ export function createFakeDb(): FakeWorld {
       const entry = fakeLocationNow(pack, entry_id);
       if (!entry) return plain("That place isn't in an attached pack.");
       const live = tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === pack && !p.undone);
-      const existing = live.find((p) => p.pack_entry_id === entry.pack_entry_id) ?? live.find((p) => oldIdsOf(entry).includes(p.pack_entry_id));
+      const existing = live.find((p) => p.pack_entry_id === entry.pack_entry_id) ?? live.find((p) => oldIdsOf(entry).includes(String(p.pack_entry_id)));
       if (existing) return copy(existing);
       const facts = (details ?? {}) as Row;
       const given = (notes ?? {}) as Row;

@@ -86,6 +86,8 @@ function characterKeys(character: UsesCharacter, campaign: UsesCampaign, packId:
  * rule choice, a place made in play), in the order of the campaigns and characters given; an entry no one uses gives
  * an empty list. Only characters of the campaigns given count. With `packId`, the uses that store their pack (a held
  * item, a rule choice, a place) count only for that pack; the rest store a bare id and count whatever the pack.
+ * A rule choice is keyed by the option id its pack link stores it under, which may be an old id the option has since
+ * replaced (renamedChoices.ts reads it through; the stored map is never rewritten): ask for the old key too.
  */
 export function entryUses(
   keys: readonly string[],

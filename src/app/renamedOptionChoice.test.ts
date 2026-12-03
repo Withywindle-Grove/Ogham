@@ -74,6 +74,20 @@ describe('a rule choice stored under a renamed option', () => {
     expect(choiceOf(readOptions([lampOil])[0]!, { 'lantern-oil': 'scarce', 'lamp-oil': 'full' })).toBe('full');
   });
 
+  // Purpose: a zine's option that extends the base option by its old id still adds its choice once the base is renamed,
+  // so the campaign's "none" (the zine's) stays in play instead of falling back to the default (review finding 2).
+  it("keeps a choice an overlay brought when the overlay's extends names the old id", () => {
+    const zine: CampaignEntry = {
+      packId: 'pack-zine',
+      kind: 'option',
+      packEntryId: 'zine-oil',
+      name: 'Zine oil',
+      data: { id: 'zine-oil', name: 'Zine oil', extends: 'lantern-oil', choices: [{ id: 'none', name: 'None' }] },
+    };
+    const packs = [fen({ 'lantern-oil': 'none' })];
+    expect(choiceInPlay({ all: [...entries, zine], packs }, 'lamp-oil')).toBe('none');
+  });
+
   it('moves the load method as the new id would', () => {
     const loads: CampaignEntry = { ...rulesSet, data: { encumbrance: { coin: { maxLoadCoin: 500 }, byOption: { 'lamp-oil=scarce': { mode: 'coin' } } } } };
     expect(loadMethodOf([{ entries: [lampOil, loads], choices: { 'lamp-oil': 'scarce' } }])).toBe('coin');

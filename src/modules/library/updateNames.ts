@@ -4,6 +4,7 @@
 // by the one stored-id reader (`entryUses`, #314), by every id an entry goes by (`idsOfEntry`, #315); the renames are
 // `comparePacks`' (#315). A campaign's own uses (a rule choice, a place made in play) name no character and are left
 // out here. Pure.
+import { possessive } from '../../core/nameWords.ts';
 import { entryUses, type EntryUse } from './entryUses.ts';
 import type { UsesWorld } from './keptEntries.ts';
 import type { comparePacks, PackEntry } from './packFile.ts';
@@ -22,11 +23,11 @@ type Change = { kind: 'renamed'; from: string; to: string } | { kind: 'removed';
 
 /** How a sentence speaks of a character: a pronoun from the sheet's own word, else the name repeated (no guess). */
 interface Voice {
-  /** "Her", "His", "Their", "Wren's" (at a sentence's start). */
+  /** "Her", "His", "Their", "Wren’s" (at a sentence's start). */
   whose: string;
   /** "She keeps it.", "They keep it.", "Wren keeps it." */
   keeps: string;
-  /** "her", "his", "their", "Wren's" (inside a sentence). */
+  /** "her", "his", "their", "Wren’s" (inside a sentence). */
   sheetOf: string;
 }
 
@@ -50,7 +51,7 @@ export function voiceOf(name: string, fields: unknown, definitions: readonly { k
   const first = field ? text(values[field.key]).toLowerCase().split(/[^a-z]+/)[0] ?? '' : '';
   const pronoun = PRONOUN_OF[first];
   if (pronoun) return PRONOUNS[pronoun];
-  return { whose: `${name}'s`, keeps: `${name} keeps it.`, sheetOf: `${name}'s` };
+  return { whose: possessive(name), keeps: `${name} keeps it.`, sheetOf: possessive(name) };
 }
 
 /** What the character holds the entry as, in a sentence's words: "kindred", "spell", a background field's own label. */

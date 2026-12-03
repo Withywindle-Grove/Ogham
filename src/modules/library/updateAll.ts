@@ -67,11 +67,11 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   const read = files.flatMap((f, at) => (f.read.ok ? [{ at, file: f.file, pack: f.read.pack }] : []));
   const nameOf = (at: number) => files[at]!.read.ok ? (files[at]!.read as { pack: ReadPack }).pack.meta.name : null;
 
-  // Two files of one pack: neither file's order may pick, so both are skipped.
+  // Two files of one pack (one id they both answer to: a `meta.id`, or an old id one's `meta.replaces` names): neither
+  // file's order may pick, so both are skipped.
   const byId = new Map<string, number[]>();
   for (const r of read) {
-    const id = writtenMetaId(r.pack.meta.extra);
-    if (id) byId.set(id, [...(byId.get(id) ?? []), r.at]);
+    for (const id of new Set(answersTo(r.pack.meta.extra))) byId.set(id, [...(byId.get(id) ?? []), r.at]);
   }
   for (const ats of byId.values()) {
     if (ats.length < 2) continue;
@@ -96,6 +96,9 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   const inRun = new Map<string, number>();
   for (const r of read) if (!skipped.has(r.at)) for (const id of answersTo(r.pack.meta.extra)) inRun.set(id, r.at);
   const inLibrary = new Set(library.flatMap((lib) => answersTo(lib.extraMeta)));
+  // The ids a file of this run answers to that is already skipped: a need it would meet is named as skipped.
+  const skippedRun = new Map<string, number>();
+  for (const r of read) if (skipped.has(r.at)) for (const id of answersTo(r.pack.meta.extra)) skippedRun.set(id, r.at);
 
   // What each file waits on in this run; a need in neither the run nor the library is missing.
   const needs = new Map<number, number[]>();
@@ -105,7 +108,10 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
     for (const id of requiredIds(r.pack.meta.extra.requires)) {
       const at = inRun.get(id);
       if (at !== undefined) waits.push(at);
-      else if (!inLibrary.has(id) && !skipped.has(r.at)) skipped.set(r.at, `It needs "${id}", which is in neither your library nor these files.`);
+      else if (!inLibrary.has(id) && !skipped.has(r.at)) {
+        const other = skippedRun.get(id);
+        skipped.set(r.at, other !== undefined ? `It needs ${nameOf(other)}, which is skipped.` : `It needs "${id}", which is in neither your library nor these files.`);
+      }
     }
     needs.set(r.at, waits);
   }

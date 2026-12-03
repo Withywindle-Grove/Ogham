@@ -93,6 +93,11 @@ describe('the readers a sheet uses, with a renamed kindred or class', () => {
       entry('traitList', 'omens-ash-kin', { entries: [{ id: 'crow', name: 'Crow' }], excludeRaces: [] }),
     ]);
     expect(listById(lists, 'backgrounds')?.id).toBe('fen-backgrounds');
+    // An old id two lists both claim finds neither, and one that is still a list's own id finds that list, as every
+    // rename read takes it (replaces.ts; review of spec supplement-import, nit 8).
+    const twice = [{ ...lists[0]!, id: 'fen-signs', replaces: ['backgrounds'] }, { ...lists[0]!, id: 'reed-signs', replaces: ['backgrounds', 'omens-ash-kin'] }, lists[1]!];
+    expect(listById(twice, 'backgrounds')).toBeUndefined();
+    expect(listById(twice, 'omens-ash-kin')?.id).toBe('omens-ash-kin');
     const fields: FieldDefinition[] = [
       { key: 'background', label: 'Background', type: 'list', from: 'backgrounds' } as FieldDefinition,
       { key: 'omen', label: 'Omen', type: 'text' } as FieldDefinition,

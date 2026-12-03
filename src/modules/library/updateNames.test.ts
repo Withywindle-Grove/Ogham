@@ -43,7 +43,7 @@ describe('who an Update changes', () => {
   // Purpose: with no pronoun on the sheet the name is repeated, never a guessed pronoun.
   it('repeats the name when the sheet has no pronoun', () => {
     const noWord = { campaigns: [winter], characters: [{ ...pell, fields: {} }] };
-    expect(updateNames(before, comparePacks(before, after), noWord, PACK, ZINE)[0]?.changes).toEqual(["Pell's spell Mud step is no longer in The Reed Zine. It stays on Pell's sheet, marked Off."]);
+    expect(updateNames(before, comparePacks(before, after), noWord, PACK, ZINE)[0]?.changes).toEqual(["Pell’s spell Mud step is no longer in The Reed Zine. It stays on Pell’s sheet, marked Off."]);
   });
 
   // Purpose: a character in a campaign that does not use the pack is not named, though their sheet holds the same id.
@@ -85,7 +85,7 @@ describe('who an Update changes', () => {
     const reed = campaign('c-marsh', 'The Marsh Road', { fieldDefinitions: [{ key: 'background', label: 'Background', type: 'list', from: 'fen-backgrounds' }] });
     const rush = character({ id: 'a-rush', name: 'Rush', campaignId: 'c-marsh', fields: { background: 'eel-catcher' } });
     const names = updateNames(lists, comparePacks(lists, []), { campaigns: [reed], characters: [rush] }, PACK, ZINE);
-    expect(names[0]?.changes).toEqual(["Rush's background Eel-catcher is no longer in The Reed Zine. It stays on Rush's sheet, marked Off."]);
+    expect(names[0]?.changes).toEqual(["Rush’s background Eel-catcher is no longer in The Reed Zine. It stays on Rush’s sheet, marked Off."]);
   });
 });
 
@@ -95,7 +95,14 @@ describe('the pronoun read from the sheet', () => {
     expect(voiceOf('Wren', { pronouns: 'She/Her' }, [pronouns]).keeps).toBe('She keeps it.');
     expect(voiceOf('Pell', { pronouns: 'him' }, [pronouns]).whose).toBe('His');
     expect(voiceOf('Moss', { pronouns: 'xe/xem' }, [pronouns]).keeps).toBe('Moss keeps it.');
-    expect(voiceOf('Moss', { notes: 'she' }, [{ key: 'notes', label: 'Notes' }]).whose).toBe("Moss's");
+    expect(voiceOf('Moss', { notes: 'she' }, [{ key: 'notes', label: 'Notes' }]).whose).toBe('Moss’');
+  });
+
+  // Purpose: a repeated name takes the app's one possessive (core/nameWords.ts): a curly apostrophe, and a bare one
+  // after a final s ("Wren of the Lantern Wardens’ sheet"), as everywhere else a name is made possessive (review nit 7).
+  it("makes a repeated name possessive the app's one way", () => {
+    expect(voiceOf('Pell', {}, []).sheetOf).toBe('Pell’s');
+    expect(voiceOf('Wren of the Lantern Wardens', {}, []).whose).toBe('Wren of the Lantern Wardens’');
   });
 });
 

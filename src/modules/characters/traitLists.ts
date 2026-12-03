@@ -11,7 +11,7 @@ import { layoutKeys, optionSpecOn as sharedSpecOn, specText } from '../library/o
 import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
-import { idsOfEntry } from '../library/stack.ts';
+import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
 export function gearWords(line: KitItem, itemName: (itemId: string) => string | undefined): string {
@@ -108,14 +108,13 @@ const rollsOf = (value: unknown): number => {
 
 /**
  * The list an id names now (spec supplement-import, #315): the list with that id, else the one list whose `replaces`
- * names it (an old id two lists claim finds neither, as `resolveReplaced`). Read side only: what is stored keeps its id.
+ * names it, read by `resolveReplaced` (an old id two lists claim finds neither; review of supplement-import, nit 8).
+ * Read side only: what is stored keeps its id.
  */
 export function listById(lists: readonly TraitList[], id: string): TraitList | undefined {
   if (!id) return undefined;
-  const own = lists.find((l) => l.id === id);
-  if (own) return own;
-  const claims = lists.filter((l) => l.replaces?.includes(id));
-  return claims.length === 1 ? claims[0] : undefined;
+  const asEntries = lists.map((list) => ({ list, kind: 'traitList', packEntryId: list.id, data: { replaces: list.replaces ?? [] } }));
+  return resolveReplaced(asEntries, 'traitList', id)?.list;
 }
 
 /** A character's kindred as the lists read it: its id, or every id it goes by (`idsOfRef`, a renamed kindred's old ones). */
