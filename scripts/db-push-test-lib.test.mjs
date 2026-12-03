@@ -13,8 +13,10 @@
 //  10. Nothing to apply stops with no question; on a terminal the script asks, --yes applies, and anywhere else it
 //      applies nothing and exits non-zero.
 //  11. Only y or yes applies; N, a blank answer or anything else applies nothing.
+//  12. The look-then-push step never calls the apply after a refusal, a "no" answer, a failed dry run or an unreadable
+//      one; with --yes it applies once, with the apply's own arguments, and returns the push's status.
 import { describe, expect, it } from 'vitest';
-import { answerApplies, applyArgs, checkHeldAgainstLocal, decidePush, dryRunArgs, pendingFromDryRun, pushArgs, remoteOnlyVersions, stubFile, wantsYes } from './db-push-test-lib.mjs';
+import { answerApplies, applyArgs, checkHeldAgainstLocal, decidePush, dryRunArgs, lookThenPush, pendingFromDryRun, pushArgs, remoteOnlyVersions, stubFile, wantsYes } from './db-push-test-lib.mjs';
 
 // The shape `supabase migration list` prints (CLI 2.x), with invented versions.
 const LIST = [
@@ -88,6 +90,9 @@ describe('db:push:test with migrations from other pull requests on TEST', () => 
 });
 
 // The shape `supabase db push --dry-run --output-format json` prints on stdout (CLI 2.119), with invented names.
+// Hand-typed from a read-only dry run on TEST from a temporary copy holding one invented file (#430's first build); the
+// review asked for the real line, but `npm run db:push:test` prints only its own summary, never the CLI's JSON, so the
+// sample stays (review fix, 3 Dec).
 const dryRun = (migrations, upToDate = migrations.length === 0) =>
   `${JSON.stringify({ upToDate, dryRun: true, migrations, seeds: [], roles: [], message: upToDate ? 'Remote database is up to date.' : 'Finished supabase db push.' })}\n`;
 
@@ -149,5 +154,59 @@ describe('db:push:test shows its list and asks before applying (#430)', () => {
     expect(wantsYes(['node', 'db-push-test.mjs'])).toBe(false);
     expect(wantsYes(['node', 'db-push-test.mjs', '-y'])).toBe(false);
     expect(wantsYes(['node', 'db-push-test.mjs', '--yes=false'])).toBe(false);
+  });
+});
+
+// A stand-in for the CLI: answers the dry run with `look`, the apply with `applyStatus`, and records every call.
+function fakeCli(look, applyStatus = 0) {
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    return args.includes('--dry-run') ? look : { status: applyStatus, stdout: '', stderr: '' };
+  };
+  return { calls, run };
+}
+const quiet = { log: () => {}, error: () => {}, stderr: () => {} };
+const PENDING = { status: 0, stdout: dryRun(['20261203100000_bog_lurker_den.sql']), stderr: '' };
+
+describe('db:push:test never applies without a yes (#430, review fix)', () => {
+  const base = { dbUrl: 'postgres://x', held: ['20261105120000'], work: 'C:/tmp/w', io: quiet };
+
+  it('applies nothing off a terminal without --yes: only the dry run is run', async () => {
+    const cli = fakeCli(PENDING);
+    expect(await lookThenPush({ ...base, yes: false, terminal: false, run: cli.run, ask: async () => true })).toBe(1);
+    expect(cli.calls).toEqual([dryRunArgs('postgres://x', ['20261105120000'], 'C:/tmp/w')]);
+  });
+
+  it('applies nothing when the answer is no', async () => {
+    const cli = fakeCli(PENDING);
+    expect(await lookThenPush({ ...base, yes: false, terminal: true, run: cli.run, ask: async () => false })).toBe(1);
+    expect(cli.calls).toHaveLength(1);
+    expect(cli.calls[0]).toContain('--dry-run');
+  });
+
+  it('applies nothing when the dry run fails, even with --yes', async () => {
+    const cli = fakeCli({ ...PENDING, status: 1 });
+    expect(await lookThenPush({ ...base, yes: true, terminal: false, run: cli.run, ask: async () => true })).toBe(1);
+    expect(cli.calls).toHaveLength(1);
+    expect(cli.calls[0]).toContain('--dry-run');
+  });
+
+  it('applies nothing when the dry run printed no readable list, even with --yes', async () => {
+    const cli = fakeCli({ status: 0, stdout: 'Would push these migrations:\n', stderr: '' });
+    expect(await lookThenPush({ ...base, yes: true, terminal: false, run: cli.run, ask: async () => true })).toBe(1);
+    expect(cli.calls).toHaveLength(1);
+  });
+
+  it('applies once with --yes, with the apply\'s own arguments, and returns its status', async () => {
+    const cli = fakeCli(PENDING, 7);
+    expect(await lookThenPush({ ...base, yes: true, terminal: false, run: cli.run, ask: async () => false })).toBe(7);
+    expect(cli.calls).toEqual([dryRunArgs('postgres://x', ['20261105120000'], 'C:/tmp/w'), applyArgs('postgres://x', ['20261105120000'], 'C:/tmp/w')]);
+  });
+
+  it('applies on a terminal when the answer is yes', async () => {
+    const cli = fakeCli(PENDING);
+    expect(await lookThenPush({ ...base, yes: false, terminal: true, run: cli.run, ask: async () => true })).toBe(0);
+    expect(cli.calls[1]).toEqual(applyArgs('postgres://x', ['20261105120000'], 'C:/tmp/w'));
   });
 });
