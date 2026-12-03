@@ -2,8 +2,8 @@
 // all its entries in one database step (import_pack), so nothing is ever half-saved. Library changes are
 // account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
 // logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
-// read before it (`loadBeforeUpdate`).
-import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
+// read before it (`updateWithUndo`).
+import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
@@ -330,3 +330,40 @@ export const updatePack = defineCommand({
     return ok(data);
   },
 });
+
+/** An Update's Undo, told of the screen it is tapped from (which may have been left since). */
+export type UpdateUndo = (from: { isBusy: () => boolean; setBusy: (busy: boolean) => void; onDone: (undone: CommandResult<string>) => void }) => Promise<void>;
+
+/**
+ * An Update with its Undo, for every screen that offers one (#504): the version it replaces is read first (not read,
+ * nothing is updated), then `updatePack` saves the new one. The Undo waits for a save under way on its screen, then
+ * saves the held version back by the same command, unless the pack was saved again since the Update: then it writes
+ * nothing (`stale`). `packs.updated_at` tells: the database stamps it on every save of the pack or of its entries.
+ */
+export async function updateWithUndo(
+  registry: CommandRegistry,
+  db: Db,
+  user: CurrentUser,
+  target: Pick<LibraryPack, 'id' | 'ownerUserId'>,
+  pack: ReadPack,
+): Promise<CommandResult<UpdateUndo>> {
+  const save = (input: { pack: ReadPack; kept?: readonly PackEntry[] }) => runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, ...input });
+  const savedAt = () => db.from('packs').select('updated_at').eq('id', target.id).maybeSingle();
+  const before = await loadBeforeUpdate(db, target.id);
+  if (before === null || before === 'missing') return failed("Couldn't update the setting rules. Nothing was changed; try again.");
+  const updated = await save({ pack });
+  if (!updated.ok) return updated;
+  const wrote = await savedAt();
+  const undo = async (): Promise<CommandResult<string>> => {
+    const now = await savedAt();
+    if (wrote.error || now.error) return failed("Couldn't undo that. Check your connection and try again.");
+    return now.data?.updated_at === wrote.data?.updated_at ? save(before) : stale();
+  };
+  return ok(async (from) => {
+    while (from.isBusy()) await new Promise((next) => setTimeout(next, 100));
+    from.setBusy(true);
+    const undone = await undo();
+    from.setBusy(false);
+    from.onDone(undone);
+  });
+}

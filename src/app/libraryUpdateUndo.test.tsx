@@ -166,4 +166,43 @@ describe("an Update's Undo (#317)", () => {
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
     expect(rows()).toEqual(['bog-bell (kept)', 'marsh-folk', 'rope']);
   });
+
+  /** The Rules library open, Sedge Almanac imported (version 1), then updated to version 2, its toast showing. */
+  async function updated(user: ReturnType<typeof userEvent.setup>) {
+    render(<Root db={world.db} />);
+    await screen.findByRole('heading', { name: 'Your campaigns' });
+    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
+    await user.click(screen.getByRole('button', { name: 'Rules library' }));
+    await screen.findByRole('heading', { name: 'Rules library' });
+    await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }]));
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await screen.findByText('Sedge Almanac was added to your library.');
+    await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 1 }]));
+    await user.click(await screen.findByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }));
+    await screen.findByText('Sedge Almanac was updated.');
+  }
+
+  // Purpose (#504): an Undo tapped after leaving the Rules library, the pack saved again since the Update, writes
+  // nothing and says so in a toast where the person now is.
+  it('an Undo after leaving the library, the pack saved again since, writes nothing and says so', async () => {
+    const user = userEvent.setup();
+    await updated(user);
+    Object.assign(world.tables.packs[0]!, { updated_at: '2099-01-01T00:00:00Z' });
+    await user.click(screen.getByRole('button', { name: /campaigns/i }));
+    await screen.findByRole('heading', { name: 'Your campaigns' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
+    expect(world.tables.packs[0]?.version).toBe('2');
+  });
+
+  // Purpose (#504): an Undo closes a preview opened after the Update: its counts compared with the version just undone.
+  it('an Undo closes a preview opened after the Update', async () => {
+    const user = userEvent.setup();
+    await updated(user);
+    await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('3', [{ id: 'rope', name: 'Rope', slots: 3 }]));
+    await screen.findByRole('heading', { name: 'Update Sedge Almanac' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Update Sedge Almanac' })).toBeNull());
+    expect(world.tables.packs[0]?.version).toBe('1');
+  });
 });
