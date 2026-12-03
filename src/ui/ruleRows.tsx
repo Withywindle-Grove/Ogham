@@ -37,6 +37,7 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
+import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
 import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
@@ -44,18 +45,7 @@ import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
 
-export interface RuleChoice {
-  id: string;
-  name: string;
-  notes?: string;
-  /** The pack's short label (`choices[].short`, about 14 letters; tf-3). */
-  short?: string;
-  /** The pack it comes from, on a rule another pack extends (of-1): the choices are labelled with it. */
-  pack?: string;
-}
-
-/** A rule's choices from more than one pack (of-1, `extends`): shown under each pack's name, never as segments. */
-export const fromSeveralPacks = (choices: readonly RuleChoice[]): boolean => new Set(choices.map((c) => c.pack ?? '')).size > 1;
+export { fromSeveralPacks, switchChoices, type RuleChoice };
 
 /** The choices by pack, in order: one part per pack (one part with no label for a rule no pack extends). */
 export function choicesByPack(choices: readonly RuleChoice[]): { pack: string; choices: RuleChoice[] }[] {
@@ -80,22 +70,6 @@ export function segmentLabels(choices: readonly RuleChoice[]): string[] | null {
   if (choices.length < 2 || choices.length > 3 || fromSeveralPacks(choices)) return null;
   const labels = choices.map((c) => c.short ?? (c.name.length <= SHORT_LABEL ? c.name : ''));
   return labels.every((l) => l !== '' && l.length <= SHORT_LABEL) ? labels : null;
-}
-
-const ON_WORDS = new Set(['on', 'yes']);
-const OFF_WORDS = new Set(['off', 'no']);
-
-/**
- * A two-state rule's choices (sp-14, C-2 A ruled at sitting B, 2026-11-30): exactly two choices from one pack, one
- * reading on and the other off by its id or its name (on/off, yes/no, in either order); null otherwise, so two named
- * ways ("Ascending", "Descending") and three choices or more keep their segments or ▾ button.
- */
-export function switchChoices(choices: readonly RuleChoice[]): { on: string; off: string } | null {
-  if (choices.length !== 2 || fromSeveralPacks(choices)) return null;
-  const reads = (c: RuleChoice, words: Set<string>) => words.has(c.id.trim().toLowerCase()) || words.has(c.name.trim().toLowerCase());
-  const on = choices.filter((c) => reads(c, ON_WORDS) && !reads(c, OFF_WORDS));
-  const off = choices.filter((c) => reads(c, OFF_WORDS) && !reads(c, ON_WORDS));
-  return on.length === 1 && off.length === 1 ? { on: on[0]!.id, off: off[0]!.id } : null;
 }
 
 /** A rule's choices in a sheet (lr-6, the › of a multi-choice rule): tap one to choose it; the sheet closes. */
