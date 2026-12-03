@@ -142,6 +142,25 @@ class AdventureCheck(unittest.TestCase):
         pack = adventure(locations=[room(smell="peat")])
         self.assertIn("pack.locations[mf-abbey-14].smell", check(pack)["offSpec"])
 
+    def test_meta_changelog_is_a_list_of_version_date_and_text(self):
+        # 07 §1's meta.changelog (A-F7, #433) is in the schema: a list of { version, date, text } passes; another shape
+        # is an error, and a field an entry shouldn't have is listed as off-spec.
+        good = adventure()
+        good["meta"]["changelog"] = [{"version": "1.1", "date": "2026-12-01", "text": "The Bog lurker printed once."}]
+        result = check(good)
+        self.assertEqual([], [e for e in result["errors"] if "changelog" in e])
+        self.assertEqual([], [o for o in result["offSpec"] if "changelog" in o])
+        # The date has no pattern here: a date in another form is pack:check's note, not a converter error.
+        other_date = adventure()
+        other_date["meta"]["changelog"] = [{"version": "1.1", "date": "December 1", "text": "Fixed."}]
+        self.assertEqual([], [e for e in check(other_date)["errors"] if "changelog" in e])
+        wrong = adventure()
+        wrong["meta"]["changelog"] = "1.1: the Bog lurker printed once."
+        self.assertIn("pack.meta.changelog: should be array", check(wrong)["errors"])
+        extra = adventure()
+        extra["meta"]["changelog"] = [{"version": "1.1", "text": "Fixed.", "author": "Lantern Warden"}]
+        self.assertIn("pack.meta.changelog[0].author", check(extra)["offSpec"])
+
     def test_cross_pack_references_need_the_other_pack(self):
         # A reference to another pack is listed until that pack is given.
         pack = adventure(premades=[{"id": "mf-pre-hild", "name": "Hild", "source": "p. 78",
