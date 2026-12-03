@@ -84,8 +84,8 @@ describe('the Update preview names who it changes (#318)', () => {
     if (preview.preview.mode !== 'update') throw new Error('an update');
     expect(preview.preview.campaigns).toBe(2);
     expect(preview.preview.changes.map((c) => [c.name, c.campaignName, c.changes])).toEqual([
-      ['Pell', 'The Ash Barrows', ["Pell's spell Mud step is no longer in The Reed Zine. It stays on Pell's sheet, marked Off."]],
-      ['Wren of the Lantern Wardens', 'The Reedmouth Delve', ["Wren of the Lantern Wardens's kindred Ash-kin is now called Ash-born. Wren of the Lantern Wardens keeps it."]],
+      ['Pell', 'The Ash Barrows', ['Pell’s spell Mud step is no longer in The Reed Zine. It stays on Pell’s sheet, marked Off.']],
+      ['Wren of the Lantern Wardens', 'The Reedmouth Delve', ['Wren of the Lantern Wardens’ kindred Ash-kin is now called Ash-born. Wren of the Lantern Wardens keeps it.']],
     ]);
   });
 
