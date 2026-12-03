@@ -23,10 +23,12 @@ import {
   checkNameOf,
   noCampHere,
   noEncountersWords,
+  oldIdsOf,
   placeCheckOf,
   placeRulesOf,
   readPlaceRules,
   rollsItsTable,
+  switchOf,
   ruleButtonFromRead,
   ruleButtonOf,
   ruleBlocks,
@@ -367,5 +369,17 @@ describe('the "way out" mark on a Location (B10; p2p-22, p2p-31)', () => {
     expect(wayOutHere(chainOf([island, markedHarbour, jetty], 'pack-reed', 'the-jetty'))).toBe(false);
     expect(wayOutHere([entry('odd', 'The Odd Stair', { wayOut: 'yes' })])).toBe(false);
     expect(wayOutHere([])).toBe(false);
+  });
+});
+
+describe('a switch set before a rename (#315 part c)', () => {
+  // Purpose: a GM's switch stored under an id the entry had before (its `replaces`) still counts for the renamed entry,
+  // and the newest switch (the first in the list as loadRuleSwitches gives it) wins, as in the players' reads.
+  it('counts a switch under an old id, the newest first', () => {
+    const renamed = entry('drowned-quay', 'The Drowned Quay', { replaces: ['drowned-harbour', 7] });
+    expect(oldIdsOf(renamed.data)).toEqual(['drowned-harbour']);
+    expect(switchOf([sw('drowned-harbour', 'falling-in', 'eye', false)], 'pack-reed', 'drowned-quay', 'falling-in', 'eye', oldIdsOf(renamed.data))).toBe(false);
+    expect(switchOf([sw('drowned-harbour', 'falling-in', 'eye', false)], 'pack-reed', 'drowned-quay', 'falling-in', 'eye')).toBeNull();
+    expect(switchOf([sw('drowned-quay', 'falling-in', 'eye', true), sw('drowned-harbour', 'falling-in', 'eye', false)], 'pack-reed', 'drowned-quay', 'falling-in', 'eye', ['drowned-harbour'])).toBe(true);
   });
 });

@@ -1374,13 +1374,34 @@ export function createFakeDb(): FakeWorld {
   const visitShown = (visit: unknown) =>
     tables.piece_shows.some((s) => s.group_place_id === visit && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone));
   // A pack's location and every place it sits in (`parentId`, same pack), nearest first, at most 12.
+  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c).
+  const oldIdsOf = (entry: Row): unknown[] => {
+    const list = ((entry.data ?? {}) as Row).replaces;
+    return Array.isArray(list) ? list : [];
+  };
+  // A pack's location by a stored id, like private.location_now (…_supplement_315c_renamed_places.sql): the entry with
+  // that id, else the one entry whose `replaces` lists it (two claiming it: neither).
+  const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined => {
+    const locations = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location');
+    const own = locations.find((e) => e.pack_entry_id === entryId);
+    if (own || typeof entryId !== 'string') return own;
+    const claimed = locations.filter((e) => oldIdsOf(e).includes(entryId));
+    return claimed.length === 1 ? claimed[0] : undefined;
+  };
+  // A GM's switch on a place, read through a rename like the players' reads: one naming the entry's id or an id its
+  // `replaces` lists, the newest first.
+  const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined =>
+    tables.place_rule_switches
+      .map((s, at) => ({ s, at }))
+      .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || oldIdsOf(entry).includes(s.entry_id)) && s.rule_id === ruleId && s.which === which && !s.undone)
+      .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   const fakeChain = (pack: unknown, entryId: unknown): Row[] => {
     const chain: Row[] = [];
-    let at = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'location' && e.pack_entry_id === entryId);
+    let at = fakeLocationNow(pack, entryId);
     while (at && chain.length < 12 && !chain.includes(at)) {
       chain.push(at);
       const parent = (at.data as Row | undefined)?.parentId;
-      at = typeof parent === 'string' ? tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'location' && e.pack_entry_id === parent) : undefined;
+      at = typeof parent === 'string' ? fakeLocationNow(pack, parent) : undefined;
     }
     return chain;
   };
@@ -1710,9 +1731,12 @@ export function createFakeDb(): FakeWorld {
       if (made) return copy(tables.places.find((p) => p.id === made.target_id));
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack)) return plain("That place isn't in an attached pack.");
-      const entry = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'location' && e.pack_entry_id === entry_id);
+      // Read through a rename (…_supplement_315c_renamed_places.sql): the entry by its id or the id that replaced it; the
+      // campaign's place made from its id or any id it had before, its own first.
+      const entry = fakeLocationNow(pack, entry_id);
       if (!entry) return plain("That place isn't in an attached pack.");
-      const existing = tables.places.find((p) => p.campaign_id === campaign && p.pack_id === pack && p.pack_entry_id === entry_id && !p.undone);
+      const live = tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === pack && !p.undone);
+      const existing = live.find((p) => p.pack_entry_id === entry.pack_entry_id) ?? live.find((p) => oldIdsOf(entry).includes(p.pack_entry_id));
       if (existing) return copy(existing);
       const facts = (details ?? {}) as Row;
       const given = (notes ?? {}) as Row;
@@ -1732,7 +1756,7 @@ export function createFakeDb(): FakeWorld {
       const entryType = placeTypeOf(typeof whole.type === 'string' ? whole.type.trim() : null, Number(tables.packs.find((k) => k.id === pack)?.format_version ?? 1));
       const place: Row = {
         ...packlessPlace, id: newId('place'), campaign_id: campaign, name: entry.name, description: '', version: 1, undone: false, created_by: me(),
-        pack_id: pack, pack_entry_id: entry_id, pack_type: entryType || null, pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
+        pack_id: pack, pack_entry_id: entry.pack_entry_id, pack_type: entryType || null, pack_parent_id: nothing(facts.pack_parent_id), pack_key: nothing(facts.pack_key),
         players_name: String(facts.players_name ?? '').trim(), terrain_id: nothing(facts.terrain_id), region_id: nothing(facts.region_id),
         settlement: facts.settlement && typeof facts.settlement === 'object' ? facts.settlement : null,
         created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString(),
@@ -1985,12 +2009,12 @@ export function createFakeDb(): FakeWorld {
       const ruleName = which === 'inForce' ? String(check!.name ?? '').trim() || 'Encounter check' : String(theRule!.name ?? '');
       const row = tables.place_rule_switches.find((s) => s.campaign_id === campaign && s.pack_id === pack && s.entry_id === entry_id && s.rule_id === rule_id && s.which === which && !s.undone);
       if (!row) {
-        const made: Row = { id: newId('rule-switch'), campaign_id: campaign, pack_id: pack, entry_id, rule_id, which, value: value === true, rule_name: ruleName, place_name: String(entry.name ?? ''), undone: false };
+        const made: Row = { id: newId('rule-switch'), campaign_id: campaign, pack_id: pack, entry_id, rule_id, which, value: value === true, rule_name: ruleName, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.place_rule_switches.push(made);
         log('place_rule_switches', null, structuredClone(made), tag);
         return copy(made);
       }
-      if (row.value !== (value === true)) changeRow('place_rule_switches', row, { value: value === true }, tag);
+      if (row.value !== (value === true)) changeRow('place_rule_switches', row, { value: value === true, updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       return copy(row);
     },
     place_rules_for_players: ({ campaign, as_player }) => {
@@ -2007,7 +2031,7 @@ export function createFakeDb(): FakeWorld {
           const rules = Array.isArray((entry.data as Row).rules) ? ((entry.data as Row).rules as Row[]) : [];
           return rules.flatMap((r) => {
             if (!r || typeof r !== 'object' || !r.id || !r.name) return [];
-            const eye = tables.place_rule_switches.find((s) => s.campaign_id === campaign && s.pack_id === place.pack_id && s.entry_id === entry.pack_entry_id && s.rule_id === r.id && s.which === 'eye' && !s.undone);
+            const eye = switchOf(campaign, place.pack_id, entry, r.id, 'eye');
             // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
             const own = String(place.players_name || place.name);
@@ -2036,7 +2060,7 @@ export function createFakeDb(): FakeWorld {
         const none = check.none === true;
         if ('none' in check && !none) return [];
         if (!none && check.replacesScheduled !== true) return [];
-        const off = tables.place_rule_switches.some((s) => s.campaign_id === campaign && s.pack_id === place.pack_id && s.entry_id === owner.pack_entry_id && s.rule_id === 'encounterCheck' && s.which === 'inForce' && !s.undone && s.value === false);
+        const off = switchOf(campaign, place.pack_id, owner, 'encounterCheck', 'inForce')?.value === false;
         if (off) return [];
         const checked = none ? { none: true } : Object.fromEntries(['when', 'every', 'chance'].filter((k) => check[k] !== undefined && check[k] !== null).map((k) => [k, check[k]]));
         const own = String(place.players_name || place.name);

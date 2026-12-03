@@ -3,6 +3,7 @@
 // words for a place (its name with its type; the parent when name and type both match; a hex's map number), search by
 // name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
+import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
 export interface PackPlace {
@@ -23,6 +24,8 @@ export interface PackPlace {
   settlement: boolean;
   /** The terrain id the location names (pre-fills Move…), or null. */
   terrain: string | null;
+  /** The ids the entry had before (07 entry `replaces`), so a place made under an old id still finds it; absent if none. */
+  replaces?: readonly string[];
 }
 
 /**
@@ -116,9 +119,15 @@ export function pickablePlaces(places: readonly PackPlace[], holders: ReadonlySe
   return holders.size === 0 ? places : places.filter((p) => !holders.has(p));
 }
 
-/** The place by pack and entry id (an index built once per list). */
+/**
+ * The place by pack and entry id. A place made in play keeps the id it was made with, so an id a renamed entry lists in
+ * its `replaces` finds that entry (spec supplement-import, ticket #315 part c; read through, never rewritten).
+ */
 export function placeOf(places: readonly PackPlace[], packId: string, entryId: string): PackPlace | undefined {
-  return places.find((p) => p.packId === packId && p.entryId === entryId);
+  const own = places.find((p) => p.packId === packId && p.entryId === entryId);
+  if (own || !places.some((p) => p.packId === packId && p.replaces?.length)) return own;
+  const inPack = places.filter((p) => p.packId === packId).map((place) => ({ kind: 'location', packEntryId: place.entryId, data: place.replaces ? { replaces: place.replaces } : {}, place }));
+  return resolveReplaced(inPack, 'location', entryId)?.place;
 }
 
 /**

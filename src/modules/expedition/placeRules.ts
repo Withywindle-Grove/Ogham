@@ -20,6 +20,7 @@ import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
+import { renamedLocationId } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
@@ -204,9 +205,15 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   return chain;
 }
 
-/** The GM's switch, if there is one. */
-export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which']): boolean | null {
-  return switches.find((s) => s.packId === packId && s.entryId === entryId && s.ruleId === ruleId && s.which === which)?.value ?? null;
+/** The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c). */
+export const oldIdsOf = (data: Record<string, unknown>): string[] => (Array.isArray(data.replaces) ? data.replaces.filter((id): id is string => typeof id === 'string') : []);
+
+/**
+ * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
+ * `loadRuleSwitches` gives newest first, as the players' reads take it (20261202180000_supplement_315c_renamed_places.sql).
+ */
+export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which'], oldIds: readonly string[] = []): boolean | null {
+  return switches.find((s) => s.packId === packId && (s.entryId === entryId || oldIds.includes(s.entryId)) && s.ruleId === ruleId && s.which === which)?.value ?? null;
 }
 
 /** A place's own encounter check, as the chain gives it. */
@@ -265,7 +272,7 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
   const owner = chain.find((e) => isObject(e.data.encounterCheck));
   if (!owner) return null;
   const raw = owner.data.encounterCheck as Record<string, unknown>;
-  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce') === false;
+  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce', oldIdsOf(owner.data)) === false;
   // A `none` that isn't `true` is no check at all (dg-1; pack:check warns on it).
   if ('none' in raw && raw.none !== true) return null;
   if (raw.none === true) {
@@ -338,7 +345,7 @@ export const GM_ONLY_RULE_WHY = 'The book keeps this for the GM: players never s
 /** Every rule of the chain, nearest place first, each in its pack's order, with its eye. */
 export function placeRulesOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[]): PlaceRuleRow[] {
   return chain.flatMap((owner) =>
-    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye') !== false })),
+    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye', oldIdsOf(owner.data)) !== false })),
   );
 }
 
@@ -382,9 +389,9 @@ export interface PlayersRule {
 
 const gmOnlyRule = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** The GM's switches on the campaign's place rules (the GM's alone; null when they can't be read). */
+/** The GM's switches on the campaign's place rules, newest first (the GM's alone; null when they can't be read). */
 export async function loadRuleSwitches(db: Db, campaignId: string): Promise<RuleSwitch[] | null> {
-  const { data, error } = await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', campaignId).eq('undone', false);
+  const { data, error } = await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', campaignId).eq('undone', false).order('updated_at', { ascending: false }).order('id');
   if (error) return null;
   return (data ?? []).map((r) => ({ packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true }));
 }
@@ -398,10 +405,20 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string): P
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
+  const location = (id: string) => db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
-    const { data, error } = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', next).maybeSingle();
-    if (error) return null;
+    let read = await location(next);
+    if (read.error) return null;
+    if (!read.data) {
+      // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
+      const renamed = await renamedLocationId(db, packId, next);
+      if (renamed === null) return null;
+      if (!renamed || chain.some((c) => c.entryId === renamed)) break;
+      read = await location(renamed);
+      if (read.error) return null;
+    }
+    const data = read.data;
     if (!data) break;
     const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: withPlaceType((data.data ?? {}) as Record<string, unknown>, version) };
     chain.push(entry);
