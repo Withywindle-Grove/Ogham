@@ -1,0 +1,17 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "rename-fen-setting", "name": "Invented fen setting (#363)", "shortName": "Fen", "version": "0.1", "kind": "setting" },
+  "parts": [
+    { "id": "fen-core", "name": "Fen core", "kind": "rules" },
+    { "id": "fen-lore", "name": "Fen lore", "kind": "toolkit" }
+  ],
+  "items": [
+    { "id": "lantern-07", "name": "Dull lantern", "category": "gear", "weightCoin": 10, "replaces": ["lantern-of-the-drowned"], "part": "fen-core" },
+    { "id": "reed-lamp", "name": "Reed lamp", "category": "gear", "weightCoin": 10, "part": "fen-core" },
+    { "id": "drowned-charm", "name": "Drowned charm", "category": "gear", "weightCoin": 1, "part": "fen-lore" }
+  ],
+  "startingKits": [
+    { "id": "warden-kit", "name": "Warden's kit", "part": "fen-core", "items": [{ "itemId": "reed-lamp", "qty": 1 }, { "itemId": "drowned-charm", "qty": 1 }] }
+  ]
+}

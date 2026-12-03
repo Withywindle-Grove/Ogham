@@ -15,9 +15,9 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 
 type Row = Record<string, unknown>;
 
-// What the travel migration (…_m5b_1_travel.sql) adds to public.undoable_makings. The app's own list (core/undo.ts)
-// should hold them too; until it does, the stand-in follows the database.
-const TRAVEL_MAKINGS = ['travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set'];
+/** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
+const MAX_ROWS = 1000;
+
 // Like the database (fm-1): the travel commands whose lines are their group's.
 const TRAVEL_GROUP_LINES = ['travel.dayStart', 'travel.move', 'travel.setBudget', 'travel.forceMarch', 'travel.spendDay'];
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
@@ -705,7 +705,7 @@ export function createFakeDb(): FakeWorld {
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
-    const madeRows = [...UNDOABLE_MAKINGS, ...TRAVEL_MAKINGS].includes(String(picked.type))
+    const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
       ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
@@ -6290,7 +6290,8 @@ class Query implements PromiseLike<Result> {
       return shaped.length === 1 ? { data: shaped[0], error: null } : { data: null, error: { message: 'Expected one row' } };
     }
     if (this.mode === 'maybe') return { data: shaped[0] ?? null, error: null };
-    return { data: this.limitTo === null ? shaped.slice(this.offset) : shaped.slice(this.offset, this.offset + this.limitTo), error: null };
+    // Like the database (supabase/config.toml, max_rows): one read sends at most 1,000 rows, so a long read is paged.
+    return { data: shaped.slice(this.offset, this.offset + Math.min(this.limitTo ?? MAX_ROWS, MAX_ROWS)), error: null };
   }
 }
 

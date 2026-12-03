@@ -217,6 +217,24 @@ export async function loadTargetLog(db: Db, campaignId: string, targetTable: str
   return groupEntries([...byId.values()].map(toLogEvent));
 }
 
+/** The most rows the database sends for one read (supabase/config.toml, max_rows). */
+const MAX_ROWS = 1000;
+
+/**
+ * Every row a read matches, a page at a time (ordered by a unique column), or null if a page couldn't be read. The
+ * same paging as the library's allRows (src/modules/library/allRows.ts), which core may not import (hard rule 6);
+ * one page after another, as the log's reads are rarely more than one.
+ */
+async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += MAX_ROWS) {
+    const { data, error } = await page(from, from + MAX_ROWS - 1);
+    if (error || !data) return null;
+    rows.push(...data);
+    if (data.length < MAX_ROWS) return rows;
+  }
+}
+
 /** Names of the people, characters, companies and fields the reader can see in this campaign. */
 export async function loadLogNames(db: Db, campaignId: string, me: string): Promise<LogNames> {
   const [members, actors, companies, fields, packs, items, places, lights, statuses, rests, placeNames, groupPlaces, messages, pieces, pieceShows, safeEnds, sheetChanges, purses, partyMoves, goneLines, expeditionEvents] = await Promise.all([
@@ -243,13 +261,16 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
     // The log's copies of item lines that are gone (used up, dropped, given out of the party), oldest first: earlier
     // lines keep their names and kinds ("fired a reed arrow", not "used an item"; the #552 look-back). Read under the
     // log's own rules, so a reader gets only copies already in their log.
-    db.from('events').select('target_id, before, seq').eq('campaign_id', campaignId).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }),
+    // A page at a time: the database sends at most 1,000 rows a read, and a long campaign has more such lines.
+    readAllPages((from, to) =>
+      db.from('events').select('target_id, before, seq').eq('campaign_id', campaignId).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }).range(from, to),
+    ),
     // The expeditions' changes the reader may see, for which were undone: an End that was undone isn't the one the
     // GM answered In a safe place? for.
     db.from('events').select('reverts_event_id').eq('campaign_id', campaignId).eq('target_table', 'expeditions'),
   ]);
   const characters = new Map((actors.data ?? []).map((a) => [a.id, a.name]));
-  const lines = itemLinesWithGone(items.data ?? [], goneLines.data ?? []);
+  const lines = itemLinesWithGone(items.data ?? [], goneLines ?? []);
   return {
     me,
     people: new Map((members.data ?? []).map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),

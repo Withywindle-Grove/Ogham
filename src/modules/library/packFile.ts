@@ -12,7 +12,7 @@ import { mapEntries } from './packMaps.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
-import { partNotes, readParts, type SupplementPart } from './supplementParts.ts';
+import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
 
@@ -367,6 +367,19 @@ export function readPackJson(fileText: string): ReadResult {
           }
         }
       }
+      // A stat block's kinds (A-D7; ⚑ A-3): words from the one closed list, a fold read as its listed word, any other
+      // word kept as written; what is off is noted through `kindNotes`, as the checker reads it. Nothing reads them yet.
+      if (kind === 'statBlock' && raw.kinds !== undefined) {
+        if (!Array.isArray(raw.kinds)) {
+          data = Object.fromEntries(Object.entries(data).filter(([field]) => field !== 'kinds'));
+          warnings.push(`${key}: "${name}" has kinds that aren't a list of words; left out.`);
+        } else {
+          const words = raw.kinds.filter((k): k is string => typeof k === 'string');
+          for (const k of raw.kinds.filter((k) => typeof k !== 'string')) warnings.push(`${key}: "${name}" has a kind that isn't a word (${JSON.stringify(k)}); left out.`);
+          warnings.push(...kindNotes(words).map((n) => `${key}: "${name}": ${n}`));
+          data = { ...data, kinds: words.map((w) => kindOf(w) || w) };
+        }
+      }
       // A trait list with nothing to pick from (07 traitLists) imports, and the preview says so.
       if (kind === 'traitList' && !(Array.isArray(raw.entries) && raw.entries.some(isObject))) {
         warnings.push(`${key}: "${name}" has no entries, so there is nothing to pick from it.`);
@@ -446,7 +459,8 @@ export function readPackJson(fileText: string): ReadResult {
   const fileKey = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind as string, part]));
   const prefers = text(meta.prefers);
   const named = entries.map((e) => ({ key: fileKey.get(e.kind) ?? e.kind, name: e.name, kind: e.kind, data: e.data }));
-  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers }));
+  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
+  warnings.push(...partNotes(parts?.parts, named, { id: text(meta.id), prefers, kind }));
   // What names a group (sp-10, sp-11): a pick-one holding other than one option, a pick-many member of another kind.
   warnings.push(...groupNotes(groups?.groups, named));
 
@@ -467,7 +481,6 @@ export function readPackJson(fileText: string): ReadResult {
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
-  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
 
   return {
     ok: true,
