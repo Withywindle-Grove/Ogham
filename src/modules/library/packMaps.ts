@@ -17,6 +17,7 @@
 // writes it back as written.
 import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
+import { sourceWords } from './sourceTitles.ts';
 
 /** The types an image may have (07 §9). */
 export const IMAGE_TYPES = ['map', 'handout', 'art', 'crop'] as const;
@@ -130,7 +131,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
       for (const place of locationIds.filter((p) => !places.has(p))) notes.push(`${where} names place "${place}", which isn't one of this pack's places.`);
     }
     notes.push(...readKeys(raw.keys, where).notes);
-    maps.push({ id, file: fileName, title: title || id, alt, locationIds, source: words(raw.source) });
+    maps.push({ id, file: fileName, title: title || id, alt, locationIds, source: sourceWords(raw.source) });
   });
   const left = Object.entries(notMaps);
   if (left.length > 0) {
@@ -172,7 +173,7 @@ export function readStoredMap(entry: { packEntryId: string; name: string; data: 
     title: words(data.title) || words(entry.name) || entry.packEntryId,
     alt: words(data.alt),
     locationIds: Array.isArray(data.locationIds) ? data.locationIds.map(words).filter(Boolean) : [],
-    source: words(data.source),
+    source: sourceWords(data.source),
   };
 }
 

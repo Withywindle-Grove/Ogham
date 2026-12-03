@@ -204,6 +204,7 @@ A condition may carry **`icon`** (a name from the app's fixed list of symbols; w
 ```
 - `fields` is free-form label → value, so any system's stat line fits.
 - `hp` may be a dice expression; the GM rolls or uses `hpAverage`.
+- `source` may be a list of pages when the book prints the creature twice: `["p. 12", "p. 40"]` (Adventure packs §12).
 - Behaviour fields (`profile`, `nudges`, `abilities`, `triggers`, `actionMenu`, `tables`) are optional; see Encounters and fights (M6-13). `variants` (one block in several sizes) and `parts` (body parts with their own hit points) are in Format additions from the zine-compendium survey (G-60, G-59; 2026-11-01).
 
 *What the app does with it* (statBlocks): a stat block is the GM's; the database never sends one to a player. The GM's stat block (in the rules browser, at a place and on the scene) lays it out from `fields`, `hp`, `hpAverage`, `description`, `abilities` and `groupAbilities`, in the pack's `meta.statBlockLayout` when it gives one; the GM rolls `hp` at the table.
@@ -1050,8 +1051,9 @@ Ruled 2026-10-24. It extends this document for `meta.kind: "adventure"` and is b
 - **`meta.code`:** 2–6 lowercase letters. Every id in an adventure pack starts with it plus a dash (`mf-…`), so an adventure's entries never override a setting's entries by accident.
 - **`meta.requires`:** `[ { "packId": "river-rules", "minVersion": "1.0" } ]`. The import preview warns when one is missing, and never refuses.
 - **`meta.pageOffset`:** printed page = PDF page − offset. Page references use **printed** numbers.
+- **`meta.changelog`** (lb-23, A-F7): what changed between versions, newest or oldest first as the Pack Creator keeps it: `[ { "version": "1.1", "date": "2026-12-01", "text": "The Bog lurker printed once." } ]`. `date` is written like 2026-12-01.
 
-*What the app does with it* (pack basics): a file that says 3 or 4 is read as that version (Versions); `meta.id` is how another pack's `requires` finds it, and `meta.requires` tells a campaign that lacks a pack it needs (the attach step and its ▲ line). `meta.code` and `meta.pageOffset` are kept with the pack's meta; the app reads neither (the converter's own checker checks the code prefix).
+*What the app does with it* (pack basics): a file that says 3 or 4 is read as that version (Versions); `meta.id` is how another pack's `requires` finds it, and `meta.requires` tells a campaign that lacks a pack it needs (the attach step and its ▲ line). `meta.code` and `meta.pageOffset` are kept with the pack's meta; the app reads neither (the converter's own checker checks the code prefix). `meta.changelog` is read into the pack's meta and stored with it (#374); no screen shows it yet (the Update preview, spec update-at-scale). `pack:check` and the import notes name an entry without `version`, a `date` not written like 2026-12-01, and an entry without `text`.
 
 ### 2. `locations` (ruling 2, ruling 11)
 
@@ -1281,7 +1283,7 @@ It sits on a location and covers everything inside it unless a child location ha
 - **Beats remind the GM** when their day comes, and the adventure overview lists what's coming.
 - **Conditional beats** ("if the party does nothing…") stay as GM notes with their page.
 
-*What the app does with it* (timeline): `timeline` isn't a part the importer knows: it leaves the beats out and says so.
+*What the app does with it* (timeline): read and checked, not stored (lb-23, A-F1; #374). The importer leaves the beats out of the library with one note, "timeline: N beats, kept in the pack; the app reads it later"; they stay in the pack file for the loop that reminds the GM (G-252). `pack:check` and the import notes name a beat whose `day` isn't a whole number from 1, and a beat with no `gm` words.
 
 ### 11. `premades` (ruling 12)
 
@@ -1300,13 +1302,15 @@ It sits on a location and covers everything inside it unless a child location ha
 - **`use: "retainer"`** pre-mades are NPCs with stat blocks until hirelings (M9).
 - **The GM can hide** a pre-made. All are offered by default.
 
-*What the app does with it* (premades): `premades` isn't a part the importer knows: it leaves them out and says so, so creation offers none yet.
+*What the app does with it* (premades): read and checked, not stored (lb-23, A-F2; #374). The importer leaves them out of the library with one note, "premades: N premades, kept in the pack; the app reads it later", so creation offers none yet (G-253). `pack:check` and the import notes name a `level` that isn't a whole number, a `use` other than `"replacement"` or `"retainer"`, and a `classRef` or `itemRefs` entry not written `<pack id>:<id>`; `pack:check --stack` names one that resolves in no pack of the stack.
 
 ### 12. Existing kinds in adventure packs
 
 `statBlocks` (the adventure always carries its own printed stat blocks, prefixed), `items`, `tables` (encounter tables, night events, getting lost; nested tables per v2), `treasureTypes` and `hooks`.
 
-*What the app does with it* (existing kinds): read exactly as in versions 1 and 2.
+A creature printed on two pages is **one** stat block whose `source` is a list of pages, `"source": ["p. 12", "p. 40"]` (lb-23, A-F6); never two copies. Any entry's `source` may be a list this way.
+
+*What the app does with it* (existing kinds): read exactly as in versions 1 and 2. A `source` list reads as one line where a page is shown today, "p. 12, p. 40" (`sourceWords`, #374): a stat block's and an entry's foot, the GM reference, the starting gear's page, an optional rule's row and a map's source; a source written as words reads exactly as before. `pack:check` notes a list holding something that isn't words.
 
 ### 13. References between packs (ruling 13)
 
@@ -1315,7 +1319,7 @@ It sits on a location and covers everything inside it unless a child location ha
 - **Pins in a conversion pack** (ruled 2026-11-04; items after the area 3 re-check, stat blocks `design/rulings/m5b-pack-review-area-4-2026-11-04.md` fi-2). When two settings in one stack share an id, the conversion pack between them carries one entry for that id, so the order of the two settings no longer decides: for items the base setting's entry, for stat blocks the setting being played (conv-fae-woodland-to-classic: classic-advanced's 35 items, fae-woodland's 27 monsters). `npm run pack:check`, given the packs in stack order, warns once per stat-block or item id that two packs share with different stats when no pack above both carries it ("add it to a conversion pack or put the right one on top"). With no conversion attached, the pack on top wins (eq-4). G-130 stays ◈ for a format answer.
 - **Unresolved references** are listed in the import preview ("3 items need River Rules"). Those entries still import and show by name with a "needs …" mark.
 
-*What the app does with it* (references): a shop line's and a held line's `itemRef`, a table row's `statBlockRef` and `tableRef`, and an encounter check's `tableRef` are read as `<meta.id>:<id>`; a pinned copy names its pack by `pinnedFrom`. `classRef` and `itemRefs` sit on premades, which aren't read. The import preview doesn't list unresolved references yet.
+*What the app does with it* (references): a shop line's and a held line's `itemRef`, a table row's `statBlockRef` and `tableRef`, and an encounter check's `tableRef` are read as `<meta.id>:<id>`; a pinned copy names its pack by `pinnedFrom`. `classRef` and `itemRefs` sit on premades, which are checked (`pack:check --stack` names one that resolves in no pack of the stack) and not stored. The import preview doesn't list unresolved references yet.
 
 ### 14. Turning mechanics off (toggle rule; ruled 2026-10-24)
 
@@ -1370,7 +1374,7 @@ The pack can be updated from a newer file without losing any of it.
 
 The database enforces all of this. M8b adds a visibility test per new kind, run as a player.
 
-*What the app does with it* (who sees what, adventures): locations, routes, people, shops, maps, hooks, stat blocks and tables are the GM's entries, never sent to a player; players get a place's pieces once shown, the ways on through the database's narrow read, and a rumour or hook once sent. Tracks, timeline and pre-mades aren't imported, so their rows here wait.
+*What the app does with it* (who sees what, adventures): locations, routes, people, shops, maps, hooks, stat blocks and tables are the GM's entries, never sent to a player; players get a place's pieces once shown, the ways on through the database's narrow read, and a rumour or hook once sent. Tracks, timeline and pre-mades aren't stored (the timeline and pre-mades are read and checked, #374), so their rows here wait.
 
 ### 17. Prep mode (prep mode ruling)
 

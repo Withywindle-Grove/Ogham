@@ -38,7 +38,8 @@ import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { replacesErrors } from '../src/modules/library/replaces.ts';
-import { abilityOptionList, countNotes, sourceCodeNotes } from './pack-built-shapes.mjs';
+import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
+import { premadeRefNotes } from './pack-premades.mjs';
 import { pinnedCopyNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
@@ -158,7 +159,8 @@ async function checkOne(path) {
     );
   }
   // Shapes the app reads that the pack could use (F9, F13): a count with no unit word, a source code no title names.
-  notes.push(...countNotes(file), ...sourceCodeNotes(file));
+  // A source list of pages holding something that isn't words (A-F6, #374).
+  notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file));
   // A treasure line naming one of the pack's items by its words, with no itemId (A-I1, #376): a warning.
   notes.push(...treasureItemNotes([{ name: meta.name, file, entries }]));
   // An Area's mode, arrival place and settlement block (lb-19, #372).
@@ -378,7 +380,7 @@ if (stacked) {
   // A treasure line naming another pack's item by its words, with no itemId (A-I1, #376): what checking alone didn't say.
   const treasureItems = treasureItemNotes(packs, { across: true });
   console.log(`\n=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems]]) {
+  for (const [title, lines] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)]]) {
     if (lines.length > 0) console.log(`${title} (${lines.length}):\n${bullets(lines)}`);
   }
 }
