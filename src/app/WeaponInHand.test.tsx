@@ -94,7 +94,7 @@ describe('the roll lines (dec-13 C14)', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it.fails('keeps two roll lines with the same words apart, so a redraw never shows an old figure', () => {
+  it('keeps two roll lines with the same words apart, so a redraw never shows an old figure', () => {
     // Purpose (audit of 2 Dec, finding 9): two lines with the same text must not share React's key, or a redraw may
     // drop one or keep an old figure; React says so with a "same key" error, caught here.
     const said: string[] = [];
@@ -111,7 +111,7 @@ describe('the roll lines (dec-13 C14)', () => {
     expect(said.filter((s) => /same key/.test(s))).toEqual([]);
   });
 
-  it.fails('keeps two short roll figures with the same words apart, so a redraw never shows an old figure', () => {
+  it('keeps two short roll figures with the same words apart, so a redraw never shows an old figure', () => {
     // Purpose (audit of 2 Dec, finding 9): the short figures under a pinned weapon's name (frame P1's At hand) key
     // their rolls apart too, with no "same key" error from React.
     const said: string[] = [];
