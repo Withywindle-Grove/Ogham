@@ -41,10 +41,10 @@ Who a job needs follows what the book holds, not the pack's kind: the Reader for
    | A coverage report, one per review round (§8) | `<source-slug>-coverage-<version>-r<n>.md` |
 
 4. **The kind**, from three questions: rules or places; stand alone or lean on another pack; add, change or decorate. Answer them from the book's contents pages and the owner's audit if there is one, then pick the kind as [07](../../../docs/07-content-packs.md) sets them. A book that could be more than one (a rules section and a places section can be a setting with an adventure part, or a setting and an adventure) is a shape doubt: suggest one and ask the owner at once (§5). The survey (§3) checks the answer section by section; a change it finds is a shape doubt too.
-5. **Format version and `meta`** as 07 sets them: [Pack basics](../../../docs/07-content-packs.md#1-pack-basics-ruling-1-ruling-13) (`meta.id`, `meta.code`, `meta.requires`, `meta.pageOffset`, `meta.changelog`) and [Versions](../../../docs/07-content-packs.md#versions). `meta.id` is the neutral alias, never the slug: propose one and the owner approves it, as any id (§5). The new `meta.id` goes to the driver with the hand-over (§9), and the pack's one docs ticket, the one that writes the 11 rows, adds it to [`00-start-here.md`](../../../docs/00-start-here.md)'s list. Ask the owner for an adventure's code and the setting packs it goes with; propose a code from the title. `meta.pageOffset` comes from the Reader (step 9).
+5. **Format version and `meta`** as 07 sets them: [Pack basics](../../../docs/07-content-packs.md#1-pack-basics-ruling-1-ruling-13) (`meta.id`, `meta.code`, `meta.requires`, `meta.pageOffset`, `meta.changelog`) and [Versions](../../../docs/07-content-packs.md#versions). `meta.id` is the neutral alias, never the slug: propose one and the owner approves it, as any id (§5). The new `meta.id` goes to the driver with the hand-over (§9), and a docs ticket, opened for a new `meta.id` even when there are no rows for 11, adds it to [`00-start-here.md`](../../../docs/00-start-here.md)'s list (and writes the pack's 11 rows, if any). Ask the owner for an adventure's code and the setting packs it goes with; propose a code from the title. `meta.pageOffset` comes from the Reader (step 9).
 6. **A rebuild or an update** (7c-7 B). A pack rebuilt after 7c takes a **new** `meta.id` and sits beside the old pack in the same account; the old pack's name is untouched. An update keeps its pack id (lb-7). Inside a rebuilt pack entry ids are kept, a rename going through `replaces` (lb-10's neutral hidden-item ids apply). Packs that need each other move together: a rebuilt supplement's `requires` names the rebuilt setting's new id, and the pins pack between two settings is rebuilt against that new id in the same loop (7c-14; pins: [References between packs](../../../docs/07-content-packs.md#13-references-between-packs-ruling-13)).
 7. **Tools.** The Python tools are in [`scripts/`](scripts/) (each prints its usage with `-h`); rendering and cropping use PyMuPDF, pictures Pillow. If either is missing, say what it is and why and **wait for a yes** before installing. Run Python with `py -E` (Windows) or `python3 -E`, never `-I`.
-8. **Other sources.** A rulings export from the app: fit-check each ruling, update the homebrew pack its header names, bump its version, list the ruling ids applied in the hand-over. A GM's plain request ("a two-headed goat as a pet"): ask only what matters (the kind of entry, its numbers and rules in the GM's words, the setting it extends, an option gating it, who sees it), write a small homebrew pack named after the request's subject, and check it like any pack.
+8. **Other sources.** A rulings export from the app: fit-check each ruling, update the homebrew pack its header names, bump its version, list the ruling ids applied in the hand-over. A GM's plain request ("a two-headed goat as a pet"): ask only what matters (the kind of entry, its numbers and rules in the GM's words, the setting it extends, an option gating it, who sees it), write a small homebrew pack named after the request's subject, and check it like any pack (it has no book: §7, 4 sets its gate).
 9. **Start the Reader**, for any book, once the kind and `meta.id` are set: a subagent told to follow [`roles/reader.md`](roles/reader.md), with what its "From the Pack Creator" line names. Read the audit (§2) while it runs; the survey (§3) waits for its hand-back, which gives `meta.pageOffset`, the outline's page ranges and the ID plan.
 
 ## 2. The audit
@@ -72,7 +72,11 @@ Both go in the gap report (`<source-slug>-gaps.md`, §1), whether or not there i
 - <the shape> | left out | <the reason>
 ## Rows for 11
 - <one row per gap, in 11's columns and neutral words (§5)>
+## Options audit
+- <the option> | <the choice> | <what the book says it changes> | <the pack data that carries it> | <the screens it should change, and what> | <works | partly | broken | unread> | <note>
 ```
+
+The options-audit rows are the reviewer's ([`roles/reviewer.md`](roles/reviewer.md), step 5), in [the options audit's](../../../docs/plans/options-audit-2026-11-03.md) columns and neutral words. The Pack Creator adds them to this section; the same docs ticket joins them to that file.
 
 ## 4. Compare with the earlier build (7c-13)
 
@@ -88,13 +92,13 @@ For a pack that replaces an older pack of the same book. After intake, before th
 
 - Every question carries your suggestion and the page. Send it, and each gap message, through whoever started your session (the driver, when there is one); the owner answers in the session itself when it is theirs. Each question and its answer go into the answers file, in its line form with the doubt's kind ([`answers.md`](answers.md)), as soon as asked and as soon as answered: §9 counts from it.
 - A gap message to Design has six parts: what the book does (in neutral words), an invented example, what the pack and the app do today, the options with a lean, the timing (by when a ruling is needed: what in play first meets the rule), and what the lean would **not** cover, counted.
-- **A register row for 11** (l8-6 B, loop 8's sitting A): you commit nothing to the repository. Keep each row, written as [11](../../../docs/11-modelling-gaps.md)'s header says, in the gap report's neutral list (§3, `## Rows for 11`); the list goes to the driver with the hand-over (§9), and one docs ticket after the hand-over writes every row. The format doubt itself still goes to Design at once (7c-4 A).
+- **A register row for 11** (l8-6 B, loop 8's sitting A): you commit nothing to the repository. Keep each row, written as [11](../../../docs/11-modelling-gaps.md)'s header says, in the gap report's neutral list (§3, `## Rows for 11`); the list goes to the driver with the hand-over (§9), and one docs ticket after the hand-over writes every row. The reviewer's options-audit rows go in the same report, in its own section (§3). The format doubt itself still goes to Design at once (7c-4 A).
 - **How to read a book.** The book's words in every field but the pack's own ([Whose words each field holds](../../../docs/07-content-packs.md#whose-words-each-field-holds)). Where the book gives nothing, the pack gives nothing. Two volumes disagree: errata first, then the subject's home volume; a summary page loses to the full entry; a line in the entry's `notes`. Errata and misprints: 07's "Around the table". A pack that draws on another book keeps to that book's spirit: its own terms, and its silences left silent.
 
 ## 6. The build
 
 - **Stages:** a setting is built in stages, a stage is a group of chapters from the Reader's outline, split along chapter breaks, and each stage is a minor version (0.1.0, 0.2.0, …), each ending with the checks (§7); an adventure is built whole, split by page range along chapter breaks.
-- **Crops, always** (Francis, 3 Dec): every read-aloud box gets its crop, with the pack's other pictures, as [07's adventure content rules](../../../docs/07-content-packs.md#adventure-packs-content-rules) list them. The Reader plans them, Images renders them, Places lists them on their places. A box's text goes in the place's `playerView.text` ([07](../../../docs/07-content-packs.md#whose-words-each-field-holds)); the crops are the pictures.
+- **Crops, always** (Francis, 3 Dec): every read-aloud box gets its crop, with the pack's other pictures, as [07's adventure content rules](../../../docs/07-content-packs.md#adventure-packs-content-rules) list them. The Reader plans them, Images renders them, Places lists them on their places. Where a box's text goes: [07](../../../docs/07-content-packs.md#whose-words-each-field-holds).
 - **The ID plan is yours:** only you change it. A role proposes an unplanned id in its piece; you accept, rename or merge it and tell the others. Merge the pieces into the pack; the same id from two pieces is a conflict: keep the plan owner's and note the other.
 - **Build by script.** Every extraction and every fix is a script; re-running the chain rebuilds the pack. A fix script is named by its topic and date, and a second run gives the same bytes. A data-only fix edits the pack file as bytes and proves that only the intended keys differ (`pack:diff`). A build script that no longer makes the shipped pack says so at its top. A hand edit that can't be avoided goes in `meta.changelog`, so the next rebuild folds it into a script. Paths are constants at a script's top. Never force-delete a folder tree: make a new folder.
 - **After a ruling**, re-shape in one scripted pass that the merge calls last, so later stages come out right.
@@ -110,7 +114,7 @@ What each check does is [`docs/testing.md`](../../../docs/testing.md#running-the
 1. `npm run pack:check -- <pack>`: nothing left out; explain anything the editor still asks about. A note you and the owner have ruled goes in `checker-accepts.json` (07, "What `pack:check` adds for a setting").
 2. The stack check: `npm run pack:check -- --stack <setting> <pack> …`, lowest first.
 3. Inside each stage, before the scorecard: every table and per-level value compared with the book **by script, over the whole population**; the text check ([`text_fidelity.py`](scripts/text_fidelity.py)) on the merged pack, each miss sent to the role that owns the entry, fixed or kept with a reason; kits and stacks; on the Pack bench, each class's level 1 character (the bench makes one per class) levelled up once by hand, skipped and said in the hand-over for a pack with no classes; the import on the Pack bench ([`docs/testing.md`](../../../docs/testing.md#the-pack-bench-npm-run-benchsetup-npm-run-benchrun)), its preview's counts matching the checker's. The copy check ([`copy_check.py`](scripts/copy_check.py)) is information only.
-4. **The scorecard** ([`book_units.py`](scripts/book_units.py) → [`map_units.py`](scripts/map_units.py) → [`score.py`](scripts/score.py), with [`triage_list.py`](scripts/triage_list.py)): a gate, 100% carried and 0 unexplained misses.
+4. **The scorecard** ([`book_units.py`](scripts/book_units.py) → [`map_units.py`](scripts/map_units.py) → [`score.py`](scripts/score.py), with [`triage_list.py`](scripts/triage_list.py)): a gate, 100% carried and 0 unexplained misses. **A pack with no book** (the owner's own material, a homebrew from a GM's request) has no scorecard: an independent read of it, and every count added up by script, are its gate (F16, 3 Dec, sitting C of #500).
 5. The review (§8).
 
 Before you trust an empty result, see "Empty results" below. Before a pack is shared, run the checker from `main`, never the working copy's own commit; what else must pass, and the sharing itself: the runbook.
@@ -119,7 +123,7 @@ Before you trust an empty result, see "Empty results" below. Before a pack is sh
 
 | A pack is | Its checks, in order | It ends when |
 |---|---|---|
-| New, or on a new format version | §7, 1 to 4: `pack:check`; the stack check; the checks inside each stage; the scorecard (a gate: 100% carried, 0 unexplained misses); then independent reviewer rounds | A reviewer round comes back clean; no round limit |
+| New, or on a new format version | §7, 1 to 4: `pack:check`; the stack check; the checks inside each stage; the scorecard (a gate; §7, 4 for a pack with no book); then independent reviewer rounds | A reviewer round comes back clean; no round limit |
 | An update | `pack:diff`; `pack:check --stack`; the checks inside each stage (§7, 3), on the changed entries only; the scorecard on the changed chapters; reviewer rounds on the changed entries only | The same |
 
 Start each round as a new, fresh `pack-reviewer` session; what it reads, and when, is [`roles/reviewer.md`](roles/reviewer.md). Give it the roles' hand-backs and your merge notes, for after its own findings. It writes no file and hands its coverage report back as its message: save it as `<source-slug>-coverage-<version>-r<n>.md` beside the pack (§1; the runbook). Sort its findings by the role that owns the entry and send each role its list; a page-map or ID-plan problem is yours. Fix the root cause too (usually a tool), re-merge, re-check, and start a new round.
@@ -132,7 +136,7 @@ Tell the owner, in a few short lines:
 - the open items, each with its page and what to decide (or "nothing open");
 - **the counts** (7c-12 h, 7c-13), from the answers file's lines for this job ([`answers.md`](answers.md)): doubts asked; entries built on a suggestion; those the owner overturned; and, for a pack that replaces an older one, the differences the compare raised (or that the old pack had no change list);
 - where the audit and your survey differed;
-- the version's lines added to `meta.changelog`; the gap report's rows for 11 and the new `meta.id`, to the driver for the docs ticket (§5); the ruling ids applied, for a rulings export;
+- the version's lines added to `meta.changelog`; the gap report's rows for 11 and its options-audit rows (§3), and the new `meta.id`, to the driver for the docs ticket (§5); the ruling ids applied, for a rulings export;
 - for a bundle: [07 §9](../../../docs/07-content-packs.md#9-images-ruling-9), the folder a bundle is zipped from.
 
 The private pack index and the back-up: the runbook.
@@ -145,7 +149,7 @@ For packs the owner writes (7c-12 g; R115 to R117, R132, R133, ruled "c" on 3 De
 - The owner's own files are the owner's to edit; a later mark-up by the owner wins over the built pack.
 - The owner's own characters are never adapted, trimmed or renamed into another place: write a new one, and ask before reusing one.
 - The packs follow the owner's voice guide; where it is: the runbook.
-- After the last batch: an independent read before the build, and every count added up by script. A pack with no book has no scorecard (§7, 4): that read and those counts are its gate (3 Dec, sitting C of #500).
+- After the last batch, the gate for a pack with no book: §7, 4.
 
 ## Empty results
 
