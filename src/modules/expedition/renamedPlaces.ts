@@ -13,7 +13,7 @@ interface Location {
   replaces?: unknown;
 }
 
-const asEntries = (rows: readonly Location[]) =>
+export const asEntries = (rows: readonly Location[]) =>
   rows.map((row) => ({ kind: 'location', packEntryId: String(row.pack_entry_id), data: row.replaces === undefined || row.replaces === null ? {} : { replaces: row.replaces } }));
 
 /**
@@ -34,14 +34,29 @@ export function renamesIn(rows: readonly Location[]): Map<string, string> {
 }
 
 /**
- * The id a pack's location goes by now, for an id a campaign stored that the pack no longer has: the entry whose
- * `replaces` lists it, or undefined when none does. Reads the pack's locations' ids and `replaces`, a page at a time;
- * null when they can't be read. Callers ask only after a read by the stored id found nothing.
+ * The locations' ids and `replaces` of each pack read so far in one load, by pack (tickets #496, #513): a screen that
+ * loads several chains of a pack makes one, gives it to each read, and drops it. It holds the reads, not their answers,
+ * so chains loading side by side share one. Never kept between loads: a pack may have been updated since.
  */
-export async function renamedLocationId(db: Db, packId: string, storedId: string): Promise<string | undefined | null> {
-  const rows = await allRows((from, to) =>
-    db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to),
-  );
+export type OldIdsReads = Map<string, Promise<Location[] | null>>;
+
+/** A pack's locations' ids and `replaces`, a page at a time, once per `reads`; null when they can't be read. */
+export function readLocations(db: Db, packId: string, reads: OldIdsReads): Promise<Location[] | null> {
+  const reading =
+    reads.get(packId) ??
+    allRows((from, to) => db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to));
+  reads.set(packId, reading);
+  return reading;
+}
+
+/**
+ * The id a pack's location goes by now, for an id a campaign stored that the pack no longer has: the entry whose
+ * `replaces` lists it, or undefined when none does. Reads the pack's locations' ids and `replaces` (once per `reads`,
+ * the load's own, where it asks more than once); null when they can't be read. Callers ask only after a read by the
+ * stored id found nothing.
+ */
+export async function renamedLocationId(db: Db, packId: string, storedId: string, reads: OldIdsReads = new Map()): Promise<string | undefined | null> {
+  const rows = await readLocations(db, packId, reads);
   if (!rows) return null;
   return resolveReplaced(asEntries(rows), 'location', storedId)?.packEntryId;
 }
