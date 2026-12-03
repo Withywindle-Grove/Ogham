@@ -7,7 +7,8 @@
 //     the players' reads;
 //   * an old id that is still one of the pack's own places matches nothing, in both;
 //   * an old id two places both claim matches nothing, in both;
-//   * the players' reads judge by the whole pack: either conflict counts with a place the party is nowhere near.
+//   * both judge by the whole pack: either conflict counts with a place the party is nowhere near, in the app and in
+//     the players' reads.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -116,10 +117,10 @@ describe("a GM's switch saved under an old id (#469)", () => {
     expect(await readBoth([spot('mill-gate', { parentId: 'mill-yard', replaces: ['old-yard'] })])).toEqual(NO_MATCH);
   }, 60_000);
 
-  // The GM's app reads only the places the party's place sits in, so a conflict elsewhere isn't asked of it here.
-  it("matches nothing in the database when the conflict is with a place elsewhere in the pack", async () => {
+  // Both judge across the whole pack (the driver's decision, 3 Dec): the conflicting place is outside the party's chain.
+  it('matches nothing in either when the conflict is with a place elsewhere in the pack', async () => {
     const gate = spot('mill-gate', { parentId: 'mill-yard' });
-    expect((await readBoth([gate, spot('old-yard')])).database).toEqual(NO_MATCH.database);
-    expect((await readBoth([gate, spot('weir-house', { replaces: ['old-yard'] })])).database).toEqual(NO_MATCH.database);
+    expect(await readBoth([gate, spot('old-yard')])).toEqual(NO_MATCH);
+    expect(await readBoth([gate, spot('weir-house', { replaces: ['old-yard'] })])).toEqual(NO_MATCH);
   }, 60_000);
 });

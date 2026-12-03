@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { loadPlaceChain } from './placeRules.ts';
+import { loadPlaceChain, oldIdsOf, placeRulesOf } from './placeRules.ts';
 import { renamedLocationId, renamesIn } from './renamedPlaces.ts';
 
 describe('the old ids locations list', () => {
@@ -34,8 +34,11 @@ describe('the old ids locations list', () => {
   });
 });
 
-/** A pack of three invented places, the mill renamed by an Update: "old-mill" is now "fen-mill", inside the fen. */
-function fenWorld() {
+/**
+ * A pack of three invented places, the mill renamed by an Update: "old-mill" is now "fen-mill", inside the fen. `others`
+ * are more places of the pack, each in the fen beside the mill, so outside the mill's chain.
+ */
+function fenWorld(others: Record<string, unknown>[] = []) {
   const world = createFakeDb();
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Sedge Fen', version: '0.2', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-12-02T00:00:00Z', extra_meta: {} });
@@ -44,6 +47,7 @@ function fenWorld() {
   location('sedge-fen', 'The Sedge Fen', { type: 'region' });
   location('fen-mill', 'The Fen Mill', { type: 'location', parentId: 'sedge-fen', replaces: ['old-mill'] });
   location('weir-house', 'The Weir House', { type: 'location', parentId: 'sedge-fen' });
+  for (const data of others) location(String(data.id), String(data.id), { type: 'location', parentId: 'sedge-fen', ...data });
   world.signInAs(gm);
   return world.db as unknown as Db;
 }
@@ -62,5 +66,28 @@ describe('a stored id read through a rename', () => {
     const chain = await loadPlaceChain(fenWorld(), 'pack-fen', 'old-mill');
     expect(chain?.map((c) => c.entryId)).toEqual(['fen-mill', 'sedge-fen']);
     expect((await loadPlaceChain(fenWorld(), 'pack-fen', 'lost-mill'))?.length).toBe(0);
+  });
+});
+
+describe('the GM’s switch under an old id, judged across the whole pack (#469)', () => {
+  /** Whether the mill's rule reads open to players on the GM's screen, its eye closed under "old-mill". */
+  async function millRuleOpen(others: Record<string, unknown>[]) {
+    const db = fenWorld(others);
+    const chain = (await loadPlaceChain(db, 'pack-fen', 'fen-mill')) ?? [];
+    chain[0] = { ...chain[0]!, data: { ...chain[0]!.data, rules: [{ id: 'race', name: 'The mill race', text: 'Anyone who slips is carried under.' }] } };
+    const closed = [{ packId: 'pack-fen', entryId: 'old-mill', ruleId: 'race', which: 'eye' as const, value: false }];
+    return { oldIds: oldIdsOf(chain, chain[0]!), open: placeRulesOf(chain, closed).map((r) => r.open) };
+  }
+
+  // Purpose: an old id the mill alone claims still carries the GM's closed eye over the rename.
+  it('counts the switch when the mill alone claims the old id', async () => {
+    expect(await millRuleOpen([])).toEqual({ oldIds: ['old-mill'], open: [false] });
+  });
+
+  // Purpose: a place outside the party's chain that still has the old id, or claims it too, makes the switch count for
+  // neither, as the players' reads judge it, so the GM's screen never shows closed a rule players can read.
+  it('counts no switch when a place outside the chain has the old id or claims it too', async () => {
+    expect(await millRuleOpen([{ id: 'old-mill' }])).toEqual({ oldIds: [], open: [true] });
+    expect(await millRuleOpen([{ id: 'mill-pond', replaces: ['old-mill'] }])).toEqual({ oldIds: [], open: [true] });
   });
 });
