@@ -58,6 +58,26 @@ describe('db:backup dumps only the main project', () => {
     for (const nothing of ['', undefined, null]) expect(dumpTargetProblem(nothing), String(nothing)).toMatch(/not the main project/);
   });
 
+  // Purpose (#429): the main project's ref counts only where it names the target, in the host (db.<ref>.supabase.co)
+  // or the pooler's user (<role>.<ref>); the ref anywhere else in the script (the password, the database name, a query
+  // string, a longer host) does not make another project's dump pass.
+  it('counts the main project only in the host or the pooler user, nowhere else in the script', async () => {
+    const { MAIN_PROJECT_REF: ref, dumpTargetProblem } = await lib();
+    const script = ({ host = 'db.abcdefghijklmnopqrst.supabase.co', user = 'cli_login_postgres', password = 'not-a-real-password', database = 'postgres', extra = '' }) =>
+      `export PGHOST="${host}"\nexport PGPORT="5432"\nexport PGUSER="${user}"\nexport PGPASSWORD="${password}"\nexport PGDATABASE="${database}"\n${extra}pg_dump --schema-only\n`;
+    expect(dumpTargetProblem(script({ host: `db.${ref}.supabase.co` }))).toBeNull();
+    expect(dumpTargetProblem(script({ host: 'aws-0-eu-west-2.pooler.supabase.com', user: `postgres.${ref}` }))).toBeNull();
+    const elsewhere = {
+      'the password': script({ password: ref }),
+      'the database name': script({ database: ref }),
+      'a query string': script({ extra: `# https://supabase.com/dashboard?ref=${ref}\n` }),
+      'a host that only starts with it': script({ host: `db.${ref}.supabase.co.lantern.example` }),
+      'a pooler user that only starts with it': script({ host: 'aws-0-eu-west-2.pooler.supabase.com', user: `postgres.${ref}.bog` }),
+      'a comment naming the host': script({ extra: `# was db.${ref}.supabase.co\n` }),
+    };
+    for (const [where, text] of Object.entries(elsewhere)) expect(dumpTargetProblem(text), where).toMatch(/not the main project/);
+  });
+
   // Purpose (review of #414): db-backup.mjs checks each dump script before it runs it, never after.
   it('checks each dump script before it runs it', async () => {
     const backup = source('db-backup.mjs');
