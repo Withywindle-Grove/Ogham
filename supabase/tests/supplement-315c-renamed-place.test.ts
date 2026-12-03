@@ -2,7 +2,8 @@
 // renames the entry through `replaces` (supabase/migrations/20261202180000_supplement_315c_renamed_places.sql; sp-16,
 // F4). TEST project only; invented pack, places and words. What it checks, in plain words:
 //   * a place made in play keeps its link: after the Update renames its entry, a player at the place still reads its
-//     open rules and its check, and a rule the GM closed before the rename stays closed (hard rule 5);
+//     open rules and its check, a rule the GM closed before the rename stays closed (hard rule 5), and a check the GM
+//     turned off stays off until turned on again;
 //   * opening the renamed entry makes no second place: by its new id or its old one, the campaign's place is the one
 //     made before the rename;
 //   * no stored id is rewritten: the place and the GM's switch keep the old id after the Update;
@@ -16,7 +17,7 @@ import { attachPack, loadCampaignEntries } from '../../src/modules/library/campa
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
-import { loadPlayersCheck, loadPlayersRules, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
+import { loadPlayersCheck, loadPlayersRules, setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -107,18 +108,25 @@ describe('a place made in play from a renamed entry', () => {
     await ok(as(world.gm, setRuleEye, { campaignId, packId, entryId: 'the-old-mill', ruleId: 'sluice', open: false }));
     expect(await ruleNames()).toEqual(['The turning wheel']);
     expect((await loadPlayersCheck(asDb(world.playerA), campaignId))?.map((c) => c.placeName)).toEqual(['The Old Mill']);
+    // The GM turns the mill's own check off: the player reads none.
+    await ok(as(world.gm, setCheckInForce, { campaignId, packId, entryId: 'the-old-mill', on: false }));
+    expect(await loadPlayersCheck(asDb(world.playerA), campaignId)).toEqual([]);
 
     // The Update renames the mill: the old id is gone from the pack, the new entry lists it in `replaces`.
     await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: fenPack('0.2') }));
     expect(must(await world.admin.from('library_entries').select('pack_entry_id').eq('pack_id', packId).eq('pack_entry_id', 'the-old-mill'))).toEqual([]);
 
-    // The place reads its entry through the rename: the open rule and the check reach the player; the closed one doesn't.
+    // The place reads its entry through the rename: the open rule reaches the player; the closed one doesn't, and the
+    // check the GM turned off stays off.
     expect(await ruleNames()).toEqual(['The turning wheel']);
+    expect(await loadPlayersCheck(asDb(world.playerA), campaignId)).toEqual([]);
+    // Turned back on under the new id, the check reaches the player again.
+    await ok(as(world.gm, setCheckInForce, { campaignId, packId, entryId: 'the-mill-race', on: true }));
     expect((await loadPlayersCheck(asDb(world.playerA), campaignId))?.map((c) => c.placeName)).toEqual(['The Old Mill']);
 
-    // Nothing stored was rewritten: the place and the switch keep the old id.
+    // Nothing stored was rewritten: the place and the switches set before the rename keep the old id.
     expect((await livePlaces()).map((p) => p.pack_entry_id)).toEqual(['the-old-mill']);
-    expect(must(await world.admin.from('place_rule_switches').select('entry_id').eq('campaign_id', campaignId)).map((s) => s.entry_id)).toEqual(['the-old-mill']);
+    expect(must(await world.admin.from('place_rule_switches').select('entry_id, which').eq('campaign_id', campaignId).order('created_at')).map((s) => `${s.which}:${s.entry_id}`)).toEqual(['eye:the-old-mill', 'inForce:the-old-mill', 'inForce:the-mill-race']);
   });
 
   it('opening the renamed entry, by its new id or its old one, makes no second place', async () => {
