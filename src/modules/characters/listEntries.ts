@@ -15,7 +15,7 @@ import { alignmentLine, alignmentRows } from './whoTheyAre.ts';
 import type { Trait } from './bonuses.ts';
 import type { RuleTextBlocks } from '../library/ruleText.ts';
 import type { AbilityRoll } from '../library/abilityRoll.ts';
-import { resolveReplaced } from '../library/stack.ts';
+import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
 export interface ListedEntry {
@@ -71,7 +71,8 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
 const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
 
-const findEntry = (ctx: EntryContext, kind: string, id: string | null) => (id ? (ctx.all.find((e) => e.kind === kind && e.packEntryId === id) ?? null) : null);
+// A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).
+const findEntry = (ctx: EntryContext, kind: string, id: string | null) => entryByRef(ctx.all, kind, id) ?? null;
 
 /** A race's entry (the race step's six headings), or null when the setting doesn't have it. */
 export function raceEntry(ctx: EntryContext, raceId: string | null): ValueEntry | null {
@@ -120,12 +121,12 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   if (!words) return [];
   const key = field.key.toLowerCase();
   if (key === 'race') {
-    const race = ctx.all.find((e) => e.kind === 'race' && (e.packEntryId === words || same(e.name, words)));
+    const race = entryByRef(ctx.all, 'race', words) ?? ctx.all.find((e) => e.kind === 'race' && same(e.name, words));
     const entry = race ? raceEntry(ctx, race.packEntryId) : null;
     return entry ? [entry] : [];
   }
   if (key === 'class') {
-    const klass = ctx.all.find((e) => e.kind === 'class' && (e.packEntryId === words || same(e.name, words)));
+    const klass = entryByRef(ctx.all, 'class', words) ?? ctx.all.find((e) => e.kind === 'class' && same(e.name, words));
     const entry = klass ? classEntry(ctx, klass.packEntryId) : null;
     return entry ? [entry] : [];
   }
@@ -135,7 +136,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   }
   if (key === 'languages') return languageEntries(ctx, field.key, words);
   // A trait list's entry: the field's own step (a per-race list by the character's race), the entry by id or name.
-  const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: ctx.raceRef }).find((s) => s.field.key === field.key);
+  const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: idsOfRef(ctx.all, 'race', ctx.raceRef) }).find((s) => s.field.key === field.key);
   if (!step) return [];
   // A list rolled more than once (pf-16) holds several picks: each entry picked, once.
   const ids = [...new Set(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];

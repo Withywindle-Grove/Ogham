@@ -4,6 +4,7 @@
 import { coinsOf, entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -20,7 +21,7 @@ export function reviewDetails(
   character: { id: string; classRef: string | null; raceRef: string | null; creation: unknown },
   lines: readonly InventoryLine[],
 ): ReviewDetails {
-  const named = (kind: string, id: string | null) => (id ? (setting?.all.find((e) => e.kind === kind && e.packEntryId === id)?.name ?? id) : null);
+  const named = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.name ?? id) : null);
   const creation = isRecord(character.creation) ? character.creation : {};
   const scores = isRecord(creation.scores) ? creation.scores : {};
   const rolled = isRecord(creation.rolled) ? creation.rolled : {};

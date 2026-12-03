@@ -2,7 +2,8 @@
 // invented names (audit 2026-12-02, finding 7):
 //   the send that failed is taken back, found by its own request id, never another message the GM sent meanwhile
 //   (in another tab, between the send and its failed upload);
-//   when the take-back itself fails, the GM is told the message went without its picture.
+//   when the take-back itself fails, the GM is told the message went without its picture;
+//   when the bucket refuses the picture's type, the GM is told to try another type, never to check the connection (#454).
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
@@ -29,7 +30,7 @@ type Table = ReturnType<typeof table>;
 const picture = { blob: new Blob(['not really a picture'], { type: 'image/png' }), name: 'Map of the barrow.png' };
 
 /** The stand-in database, but every picture upload fails, after `meanwhile` has run (another tab's send). */
-function failingUploads(t: Table, meanwhile: () => Promise<unknown>, options: { takeBackFails?: boolean } = {}): Db {
+function failingUploads(t: Table, meanwhile: () => Promise<unknown>, options: { takeBackFails?: boolean; error?: { message: string; statusCode?: string } } = {}): Db {
   const db = t.world.db;
   return new Proxy(db, {
     get(target, property, receiver) {
@@ -38,7 +39,7 @@ function failingUploads(t: Table, meanwhile: () => Promise<unknown>, options: { 
           from: () => ({
             upload: async () => {
               await meanwhile();
-              return { data: null, error: { message: 'Failed to fetch' } };
+              return { data: null, error: options.error ?? { message: 'Failed to fetch' } };
             },
           }),
         };
@@ -86,5 +87,17 @@ describe('a failed picture upload takes back this send only', () => {
     expect(sent.ok).toBe(false);
     expect(sent.ok ? '' : sent.message).toMatch(/without (the|its) picture/);
     expect(t.world.tables.messages.find((m) => m.body === 'Here is the map.')?.undone).toBe(false);
+  });
+
+  // Purpose: a picture refused for its type says so, whether or not the send could be taken back: the connection is fine.
+  it.each([
+    [false, "That type of picture can't be sent. Try a JPEG or PNG."],
+    [true, "The message went without its picture: that type of picture can't be sent. Try a JPEG or PNG."],
+  ])('says to try another type when the bucket refuses the type (take-back fails: %s)', async (takeBackFails, words) => {
+    const t = table();
+    const db = failingUploads(t, async () => undefined, { takeBackFails, error: { message: 'mime type image/svg+xml is not supported', statusCode: '415' } });
+    const sent = await runCommand(registry, db, t.gmUser, sendMessages, { campaignId: t.campaign, to: [{ id: t.wren, ownerUserId: t.sam }], draft: { body: 'Here is the map.', disappears: false, attachment: picture } });
+    expect(sent).toMatchObject({ ok: false, message: words });
+    expect(t.world.tables.messages.find((m) => m.body === 'Here is the map.')?.undone).toBe(!takeBackFails);
   });
 });

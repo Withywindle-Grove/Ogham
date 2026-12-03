@@ -15,7 +15,7 @@
 //   will take this over.
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { fileLinks } from '../core/files.ts';
+import { fileLinks, UNREADABLE_PICTURE } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoChange, type UndoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -45,6 +45,7 @@ import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { MAX_INPUT_BYTES, messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
 import { registry } from './services.ts';
 import './Messages.css';
 
@@ -489,30 +490,73 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   const field = useId();
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const [body, setBody] = useState(initial);
+  /** The words as they stand, read by a Send that waited for a picture (its own render's are older; review of #475). */
+  const written = useRef(body);
+  const write = (words: string) => {
+    written.current = words;
+    setBody(words);
+  };
   const [disappears, setDisappears] = useState(false);
   const [attachment, setAttachment] = useState<{ blob: Blob; name: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  /** The picked picture while it is made ready to send (null when it can't be); a newer pick takes its place. */
+  const preparing = useRef<Promise<{ blob: Blob; name: string } | null> | null>(null);
+  /** The attachment as it stands, read by a Send that waited for a picture (its own render's is older). */
+  const attached = useRef(attachment);
+  const attach = (picture: { blob: Blob; name: string } | null) => {
+    attached.current = picture;
+    setAttachment(picture);
+  };
 
-  function pick(file: File | undefined) {
+  async function pick(file: File | undefined) {
     setAttaching(false);
+    // Any pick, refused or not, takes the place of one still being made ready (#454, review of #475).
+    preparing.current = null;
     if (!file) return;
     if (!file.type.startsWith('image/')) return show({ text: "That isn't a picture. Choose a photo or image file.", error: true });
-    if (file.size > ATTACHMENT_MAX_BYTES) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
-    setAttachment({ blob: file, name: file.name });
+    // The 10 MB is the sent file's: a picture redrawn as JPEG is checked as it will go, by sendMessages. One to be
+    // redrawn is refused, in the same words, before it is opened when it is too large to open safely (review of #475).
+    const largest = SHOWN_AS_IS.includes(file.type) ? ATTACHMENT_MAX_BYTES : MAX_INPUT_BYTES;
+    if (file.size > largest) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
+    const job = messagePicture(file).then(
+      (blob) => ({ blob, name: file.name }),
+      (problem: unknown) => {
+        if (preparing.current === job) show({ text: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE, error: true });
+        return null;
+      },
+    );
+    preparing.current = job;
+    const ready = await job;
+    if (preparing.current !== job) return;
+    preparing.current = null;
+    if (ready) attach(ready);
   }
 
   async function send() {
     if (busy) return;
     if (before && !before()) return;
-    if (!body.trim() && !attachment) return show({ text: 'Write something to send.', error: true });
+    // A picture still being made ready: Send waits for it (and for any picked meanwhile), and sends nothing when the
+    // last one waited for can't be made ready (its refusal is shown).
+    if (preparing.current !== null) {
+      setBusy(true);
+      let ready = null;
+      while (preparing.current !== null) ready = await preparing.current;
+      setBusy(false);
+      if (!ready) return;
+    }
+    const sending = attached.current;
+    const words = written.current;
+    if (!words.trim() && !sending) return show({ text: 'Write something to send.', error: true });
     setBusy(true);
-    const went = await messaging.send(to, { body, disappears, attachment });
+    const went = await messaging.send(to, { body: words, disappears, attachment: sending });
     setBusy(false);
     if (went === false) return;
-    setBody('');
-    setAttachment(null);
+    // Only what was sent leaves the field: words typed while it went stay.
+    const now = written.current;
+    write(now.startsWith(words) ? now.slice(words.length) : now);
+    attach(null);
     setDisappears(false);
     onSent();
   }
@@ -522,7 +566,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
       <div className="messages__write">
         <label className="field messages__field" htmlFor={field}>
           <span className="label">Message</span>
-          <textarea id={field} className="field__input field__textarea" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message…" value={body} onChange={(e) => setBody(e.target.value)} />
+          <textarea id={field} className="field__input field__textarea" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message…" value={body} onChange={(e) => write(e.target.value)} />
         </label>
         {/* Attach and Send together, their foot on the field's foot, wrapping under it on a phone (tf-9). */}
         <div className="messages__send">
@@ -531,7 +575,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
               Attach
             </button>
           )}
-          <button type="button" className="button-primary" onClick={() => void send()}>
+          <button type="button" className="button-primary" aria-busy={busy} onClick={() => void send()}>
             Send
           </button>
         </div>
@@ -539,7 +583,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
       {attachment && (
         <p className="messages__attachment-line">
           {`📎 ${attachment.name}`}{' '}
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttachment(null)}>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => attach(null)}>
             Remove
           </button>
         </p>
@@ -548,7 +592,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
         <Switch label="Disappears once read" on={disappears} onChange={setDisappears} />
         <span className="messages__meta">This message disappears once they've read it.</span>
       </div>
-      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
       {attaching && (
         <Dialog label="Attach" onClose={() => setAttaching(false)}>
           <button

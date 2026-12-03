@@ -44,6 +44,8 @@ Prepared by the designer as a studio worker from the driver's brief; **ruled by 
 | sp-22 | **S7, the dark pop-up's control edge raised to at least 3:1** (now 2.97:1, `--control` on `--popup`) by a **token change**, so it also changes every built dark pop-up, not page 56 alone; which token moves (a lighter dark `--control`, or a pop-up's own control edge) is the spec's to measure against every surface it sits on, light mode untouched. Built as **a small item in spec C** | "with the S7 token fix" |
 | sp-23 | **Pick-list buttons in one group share one width**, the widest one's ("0 of 5 allowed ▾" as wide as "0 of 16 allowed ▾"), on a tablet beside the words and on a phone under them. A rule for the part (the pick list's row, 06 Components, applied by spec C): a group of these buttons is one column, its width the widest label's | "making these drop-down menus have the same width" |
 
+**sp-20 superseded (2026-12-03):** by 7c-12 (b), `loop7c-pack-creation-skill-2026-12-03.md`. The skill is written in loop 7c, before loop 8, not at loop 8's end; its proof carries: loop 8 is built from the skill alone, and what the skill lacked is a retro fix. The order line below ("Loop 8's last ticket is the pack-creation skill") is superseded with it.
+
 **The token question (S7), ruled by sp-22 at the approval:** a secondary button's edge (`--control`, #756B5A) on the dark pop-up (`--popup`, #28231D) is **2.97:1**, under the 3:1 a control edge needs. The built pop-ups share it (`.button-secondary` draws `--control` over `--sheet`, inside `--popup`), so it is app-wide, not page 56's: Page 56 keeps the built token in its drawing; spec C changes the token.
 
 ## What is already in force (the gather sheet, short)

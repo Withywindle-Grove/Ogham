@@ -10,6 +10,7 @@ import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
 import { spellIdNow } from './firstSpells.ts';
+import { ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -143,7 +144,7 @@ export function spellListOf(
   spells: readonly { packEntryId: string; data: Record<string, unknown> }[] = [],
 ): Map<number, string[]> {
   const spellcasting = klass && isRecord(klass.spellcasting) ? klass.spellcasting : null;
-  const list = spellcasting ? lists.find((l) => l.packEntryId === spellcasting.listId) : undefined;
+  const list = spellcasting ? ofKindByRef(lists, 'spellList', spellcasting.listId) : undefined;
   const levels = list && Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : [];
   return new Map(levels.flatMap((l) => (typeof l.level === 'number' && Array.isArray(l.spells) ? [[l.level, l.spells.map((id) => spellIdNow(spells, String(id)))] as const] : [])));
 }

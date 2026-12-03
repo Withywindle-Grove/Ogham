@@ -8,14 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { fillsAtCreation } from '../library/fills.ts';
 import { readPackJson, type PackEntry } from '../library/packFile.ts';
 import { resolveRules } from '../library/options.ts';
-import { newestPerPack } from '../../testing/realPacks.ts';
+import { readNewestPacks } from '../../testing/realPacks.ts';
 import { primeXpBonus } from './creationSteps.ts';
 import { abilityKeys, classesFor, creationMethods, defaultRace, methodsToPick, raceStep, withRace, type CreationMethod } from './creation.ts';
 
-const files = import.meta.glob<string>('../../../packs/*/*.pack.json', { query: '?raw', import: 'default', eager: true });
-const candidates = import.meta.glob<string>('../../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
-// Each pack's newest build candidate, else its own pack file (told apart by meta.id, never by folder or file name).
-const packs = newestPerPack(candidates, files)
+// The packs of the newest-pack folder, one per meta.id (never a build folder; told apart by meta.id, never by file name).
+const packs = (await readNewestPacks())
   .map(({ raw }) => ({ read: readPackJson(raw) }))
   .filter((p) => p.read.ok && p.read.pack.entries.some((e) => e.kind === 'class'))
   .map((p, i) => ({ ...p, label: `pack ${i + 1}` }));

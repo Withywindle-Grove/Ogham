@@ -317,7 +317,10 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
   // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
   // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
-  const flag = new URLSearchParams(window.location.search).get('flag') === '1';
+  // &flag=2 (#450; 60-8): the same, and Moss is of a kindred that is off too, a second piece.
+  const flagged = new URLSearchParams(window.location.search).get('flag');
+  const flag = flagged === '1' || flagged === '2';
+  if (flagged === '2') world.tables.actors.find((a) => a.id === moss)!.race_ref = 'kindred-001';
   if (inUse || flag) {
     for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
     world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
@@ -1603,7 +1606,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     const chapel = world.tables.library_entries.find((e) => e.pack_entry_id === 'town-place-1')!;
     const made = await runCommand(createAppRegistry(), world.db, asGm, placeFromPack, { campaignId: campaign, entry: { packId: 'pack-river', packEntryId: 'town-place-1', name: String(chapel.name), data: chapel.data as Record<string, unknown> } });
     world.tables.assets.push({ id: 'asset-chapel-picture', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'gm' });
-    if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/png' }));
     if (made.ok) await runCommand(createAppRegistry(), world.db, asGm, setPlacePicture, { campaignId: campaign, place: made.value, assetId: 'asset-chapel-picture' });
   }
   // The sheet's eyes (piece I, TC5), only with &eyes=some: the chapel's description and its lantern shown, as the GM's
@@ -2296,7 +2299,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (new URLSearchParams(window.location.search).get('picture') === '1' && row?.place) {
       const { setPlacePicture } = await import('../modules/expedition/placePicture.ts');
       world.tables.assets.push({ id: 'asset-jetty-picture', campaign_id: campaign, kind: 'place', name: 'The jetty', visibility: 'gm' });
-      await world.db.storage.from('campaign-files').upload(`${campaign}/asset-jetty-picture`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+      await world.db.storage.from('campaign-files').upload(`${campaign}/asset-jetty-picture`, new Blob(['a picture'], { type: 'image/png' }));
       await runCommand(registry, world.db, asGm, setPlacePicture, { campaignId: campaign, place: row.place, assetId: 'asset-jetty-picture' });
       // With &ways=… (a player's Scene) the GM shows the picture too, so the Location's card has its small picture
       // button (ppf-6 c).
@@ -2311,7 +2314,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       world.tables.library_entries.push({ id: 'entry-reed-harbour-chart', pack_id: 'pack-reed', kind: 'map', pack_entry_id: 'harbour-chart', name: chart.title, data: chart });
       if ((mapFlag === 'added' || mapFlag === 'shown') && row) {
         world.tables.assets.push({ id: 'asset-harbour-chart', campaign_id: campaign, kind: 'map', name: chart.title, visibility: mapFlag === 'shown' ? 'all' : 'gm' });
-        await world.db.storage.from('campaign-files').upload(`${campaign}/asset-harbour-chart`, new Blob(['a chart'], { type: 'image/svg+xml' }));
+        await world.db.storage.from('campaign-files').upload(`${campaign}/asset-harbour-chart`, new Blob(['a chart'], { type: 'image/png' }));
         const tied = world.tables.places.find((p) => p.id === row.place?.id);
         if (tied) tied.map_asset_id = 'asset-harbour-chart';
       }
@@ -2421,7 +2424,7 @@ if (playersTownFlag !== null) {
   if (count >= 1) shown('piece-p-lantern', 'place-p-chapel', 'other', 'Brass, green with age, never let go out.', 'The lantern');
   if (count >= 1 && query.get('placePicture') === '1') {
     world.tables.assets.push({ id: 'asset-p-chapel', campaign_id: campaign, kind: 'place', name: 'The Lantern Chapel', visibility: 'all' });
-    await world.db.storage.from('campaign-files').upload(`${campaign}/asset-p-chapel`, new Blob(['a picture'], { type: 'image/svg+xml' }));
+    await world.db.storage.from('campaign-files').upload(`${campaign}/asset-p-chapel`, new Blob(['a picture'], { type: 'image/png' }));
     shown('piece-p-picture', 'place-p-chapel', 'picture', '', '', 'asset-p-chapel');
   }
   // The setting's stall, a plain row (trb-2).

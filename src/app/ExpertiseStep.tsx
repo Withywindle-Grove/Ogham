@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
+import { classSkillScale } from '../modules/library/skillChance.ts';
 import { CreationStep, EntryPanel } from '../ui/creation.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
@@ -39,6 +40,8 @@ export interface ExpertiseSetup {
   skills: ExpertiseSkill[];
   /** The die drawn beside "Every skill starts at …" (the class's skills' die), when the app draws it. */
   die: DieSize | null;
+  /** The die that line's figures are written for: the class's, never one skill's own in `skills.dice`. */
+  lineDie: unknown;
 }
 
 const DIES: readonly DieSize[] = [4, 6, 8, 10, 12, 20, 100];
@@ -72,6 +75,7 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
   return {
     rule,
     die: dieOf(skills.die),
+    lineDie: skills.die ?? defOf(codes[0]!)?.die,
     skills: codes.map((code) => {
       const def = defOf(code);
       return {
@@ -79,7 +83,8 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
         name: text(def?.name) || text(names[code]) || code,
         text: text(def?.notes) || text(words[code]),
         direction: skillDirection(klass, code, rulesSets),
-        die: def?.die ?? skills.die,
+        // As the Player screen reads it (play.ts skillsOf): a class's own skill on its die in `skills.dice`, if any (F11).
+        die: def ? (def.die ?? skills.die) : classSkillScale(skills, code).die,
         rollMode: def?.rollMode ?? skills.rollMode,
       };
     }),
@@ -91,10 +96,12 @@ export function figureWords(rule: PointsRule, skill: ExpertiseSkill, points: num
   return skillOdds(skillFigure(rule, skill.direction, points), skill.die, skill.rollMode).shown;
 }
 
-/** Where every skill starts and its best, in the pack's style: { base: "1-in-6", best: "4-in-6" }, from the first skill. */
+/** Where one skill starts and its best, in the pack's style: { base: "1-in-6", best: "4-in-6" }. */
+const skillBaseAndBest = (rule: PointsRule, skill: ExpertiseSkill) => ({ base: figureWords(rule, skill, 0), best: figureWords(rule, skill, pointsToBest(rule, skill.direction)) });
+
+/** Where every skill starts and its best: the first skill's way of rolling, written in the class's die. */
 export function baseAndBest(setup: ExpertiseSetup): { base: string; best: string } {
-  const first = setup.skills[0]!;
-  return { base: figureWords(setup.rule, first, 0), best: figureWords(setup.rule, first, pointsToBest(setup.rule, first.direction)) };
+  return skillBaseAndBest(setup.rule, { ...setup.skills[0]!, die: setup.lineDie });
 }
 
 /** "1 point", "3 points". */
@@ -241,12 +248,13 @@ export function ExpertiseStep({
   }
 
   const open = opened ? skills.find((s) => s.code === opened) : undefined;
+  const ofOpen = open && skillBaseAndBest(rule, open);
   // The skill's words (ex-3, X4): its figure now, where it starts and its best, the pack's text and the source; the
   // stepper stays on the row, so the pane has no button of its own.
-  const panel = open ? (
+  const panel = open && ofOpen ? (
     <EntryPanel
       name={open.name}
-      lead={`Now ${figureWords(rule, open, points[open.code] ?? 0)}. Starts at ${base}, at best ${best}.`}
+      lead={`Now ${figureWords(rule, open, points[open.code] ?? 0)}. Starts at ${ofOpen.base}, at best ${ofOpen.best}.`}
       description={open.text ? [open.text] : []}
       headings={[]}
       {...(source ? { meta: source } : {})}

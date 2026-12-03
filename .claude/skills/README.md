@@ -3,6 +3,7 @@
 | Skill | From | Used at |
 |---|---|---|
 | `design-session` | this project | paper dry runs with Francis |
+| `pack-creation` | this project | making a pack from a book or a request; the Pack Creator starts it at the start of a pack job |
 | `to-spec`, `to-tickets`, `implement-spec`, `tdd` | Matt Pocock | loop steps 2 to 4 |
 | `code-review` | Matt Pocock | loop step 5. It has the same name as Claude Code's built-in review; the project's copy is the one meant |
 | `retro`, `writing-for-agents` | Matt Pocock | loop step 6 |
@@ -22,7 +23,7 @@ Five of the loop's skills are **started by Francis only**: he types the command 
 | `/retro` | after the reviews of a spec |
 | `/improve-codebase-architecture` | every third loop |
 
-The other six (`tdd`, `code-review`, `writing-for-agents`, `codebase-design`, `domain-modeling`, `grilling`) are started by agents, from inside the five.
+The other six (`tdd`, `code-review`, `writing-for-agents`, `codebase-design`, `domain-modeling`, `grilling`) are started by agents, from inside the five. `pack-creation` is the Pack Creator's: its session loads it at the start of a pack job.
 
 ## The copied skills
 

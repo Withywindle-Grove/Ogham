@@ -53,4 +53,15 @@ describe('the campaign-files bucket’s limits (audit 2026-12-02, finding 2)', (
     const error = await upload(world.playerA, new Uint8Array(MAX_INPUT_BYTES + 1), 'image/png');
     expect(error?.message ?? '').toMatch(/exceeded|too large|size/i);
   }, 180_000);
+
+  it('refuses an SVG, which can carry script, though it names itself a picture', async () => {
+    // Purpose: the bucket takes only the four picture types the app sends; an SVG opened from its link could run script.
+    const error = await upload(world.playerA, '<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml');
+    expect(error?.message ?? '').toMatch(/mime|type/i);
+  }, 60_000);
+
+  it.each(['image/jpeg', 'image/webp', 'image/gif'])('takes a %s picture, one of the types the app sends', async (type) => {
+    // Purpose: narrowing to four types refuses none the app's own uploads send (image/png is taken above).
+    expect(await upload(world.playerA, 'an invented picture', type)).toBeNull();
+  }, 60_000);
 });

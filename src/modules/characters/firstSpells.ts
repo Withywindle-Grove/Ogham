@@ -8,7 +8,7 @@
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
 import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
-import { resolveReplaced } from '../library/stack.ts';
+import { ofKindByRef, resolveReplaced } from '../library/stack.ts';
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
@@ -260,7 +260,8 @@ export function spellChoice(
   /** The list the spell is on at `level`, for its name for the level (lv-1, pf-22); none: the fallback words. */
   list: { data: Record<string, unknown> } | null = null,
 ): SpellChoice {
-  const entry = spells.find((s) => s.packEntryId === id) ?? null;
+  // A stored id finds its spell through a rename (#315); the choice keeps the id it was given.
+  const entry = ofKindByRef(spells, 'spell', id) ?? null;
   const d = entry?.data ?? {};
   const duration = durationWords(forClass(d.duration, keys), atLevel);
   const range = text(forClass(d.range, keys));

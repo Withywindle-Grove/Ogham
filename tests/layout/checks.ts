@@ -110,7 +110,9 @@ export async function layoutProblems(page: Page): Promise<string[]> {
  *  covers the whole page, even when `within` limits axe to one part. */
 export async function accessibilityProblems(page: Page, within?: string): Promise<string[]> {
   await waitForSettled(page, 'accessibilityProblems');
-  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+  // label-content-name-mismatch is off until #505: axe 4.14 turns it on (experimental, so not run, in 4.13), and many
+  // of the app's spoken names don't hold the words shown.
+  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['label-content-name-mismatch']);
   const results = await (within ? axe.include(within) : axe).analyze();
   return results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')

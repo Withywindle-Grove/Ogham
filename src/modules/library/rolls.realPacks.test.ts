@@ -1,29 +1,20 @@
 // How `rolls` reads across the December stack (plan dec-13, row C5; pf-20, sv-3, rl-1): the conversion pack, the classic
 // rules and the region's setting, in the order the campaign stacks them (its pack priorities, set here explicitly). Local only: the packs are private (hard rule 2),
-// so where packs/_current is missing (GitHub) this is skipped, as tableRowShapes.test.tsx is. It holds no game content:
+// so where the newest-pack folder is missing (GitHub) this is skipped, as tableRowShapes.test.tsx is. It holds no game content:
 // it reads the packs in place and checks only which roll types the Saves and Scores lines are built from.
 import { describe, expect, it } from 'vitest';
 import { settingFrom } from '../../app/campaignSetting.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { readPackJson } from './packFile.ts';
 import { savesLine, scoresLine } from './rolls.ts';
+import { readNewestPacks } from '../../testing/realPacks.ts';
 
-type Fs = { existsSync: (p: string) => boolean; readdirSync: (p: string) => string[]; readFileSync: (p: string, e: 'utf8') => string };
-
-/** The packs in packs/_current, by their meta.id; null when packs/ isn't here. */
+/** The packs of the newest-pack folder (src/testing/realPacks.ts), by their meta.id; null when the folder isn't here. */
 async function readCurrent(): Promise<{ read: (id: string) => Pack | null; all: Pack[] } | null> {
-  const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as Fs;
-  const node = (globalThis as unknown as { process: { env: Record<string, string | undefined>; cwd: () => string } }).process;
-  const here = node.cwd().replace(/\\/g, '/');
-  const dir = [node.env.PACKS_DIR, `${here}/packs/_current`, `${here}/../../../packs/_current`].find((d): d is string => !!d && fs.existsSync(d));
-  if (!dir) return null;
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.pack.json')).map((f) => fs.readFileSync(`${dir}/${f}`, 'utf8'));
-  const byId = new Map<string, string>();
-  for (const raw of files) {
-    const id = (JSON.parse(raw) as { meta?: { id?: unknown } }).meta?.id;
-    if (typeof id === 'string') byId.set(id, raw);
-  }
-  return { read: (id) => (byId.has(id) ? { id, raw: byId.get(id)! } : null), all: [...byId].map(([id, raw]) => ({ id, raw })) };
+  const all = (await readNewestPacks()).map(({ id, raw }) => ({ id, raw }));
+  if (all.length === 0) return null;
+  const byId = new Map(all.map((p) => [p.id, p]));
+  return { read: (id) => byId.get(id) ?? null, all };
 }
 
 type Pack = { id: string; raw: string };

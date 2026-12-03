@@ -5,6 +5,7 @@
 import { isEncumbranceMode, type EncumbranceMode, type TimeLengths } from '../../core/campaignSettings.ts';
 import { byOptionKeyOn, entryOptionSpec, mergeOver, optionSpecOn, requiresOf } from './optionGate.ts';
 import type { PackEntry } from './packFile.ts';
+import { oldIdsByEntry } from './renamedChoices.ts';
 import { sourceWords } from './sourceTitles.ts';
 
 export interface OptionalRule {
@@ -36,6 +37,11 @@ export interface OptionalRule {
   requires?: Readonly<Record<string, readonly string[]>>;
   /** The presets it belongs to (`presets`, 07; A8, bq3-13): its choice under each, by the preset's id. Absent when none. */
   presets?: Readonly<Record<string, string>>;
+  /**
+   * The old ids it had before (its `replaces`, F4; refused claims left out, replaces.ts): a choice stored under one
+   * still counts for it, the new id first (renamedChoices.ts; spec supplement-import, ticket #315). Absent when none.
+   */
+  replaces?: readonly string[];
 }
 
 /** A named bundle of choices (a rules set's `optionPresets`, 07): the options carrying its id in their `presets`. */
@@ -79,6 +85,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** The optional rules among a pack's entries, in the pack's order. Choices without an id are left out. */
 export function readOptions(entries: PackEntry[]): OptionalRule[] {
+  const oldIds = oldIdsByEntry(entries);
   return entries
     .filter((entry) => entry.kind === 'option')
     .flatMap((entry) => {
@@ -97,6 +104,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
       const declared = String(data.default ?? fallback);
       const later = String(data.changeLater ?? 'allow');
       const requires = requiresOf(data);
+      const replaces = oldIds.get(`option/${entry.packEntryId}`) ?? [];
       const presets = isObject(data.presets)
         ? Object.fromEntries(Object.entries(data.presets).filter((pair): pair is [string, string] => typeof pair[1] === 'string' && choices.some((c) => c.id === pair[1])))
         : {};
@@ -115,6 +123,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
           ...(data.manual === true ? { manual: true } : {}),
           ...(Object.keys(requires).length > 0 ? { requires } : {}),
           ...(Object.keys(presets).length > 0 ? { presets } : {}),
+          ...(replaces.length > 0 ? { replaces } : {}),
         },
       ];
     });

@@ -41,7 +41,7 @@ import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx
 import { useToast } from '../ui/ToastHost.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { stackOrder, type ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry, stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 
 /**
@@ -62,8 +62,8 @@ export function creationTablesOf(setting: Pick<CampaignSetting, 'all' | 'packs'>
  */
 export function kindredOfCharacter(setting: CampaignSetting | null, raceRef: string | null, classRef: string | null): { kindred: ResolvedEntry; tables: KindredTables; physical: ReturnType<typeof physicalOf> } | null {
   if (!setting) return null;
-  const race = raceRef ? (setting.all.find((e) => e.kind === 'race' && e.packEntryId === raceRef) ?? null) : null;
-  const klass = classRef ? (setting.all.find((e) => e.kind === 'class' && e.packEntryId === classRef) ?? null) : null;
+  const race = raceRef ? (entryByRef(setting.all, 'race', raceRef) ?? null) : null;
+  const klass = classRef ? (entryByRef(setting.all, 'class', classRef) ?? null) : null;
   const kindred = raceAsPlayed(race, klass);
   if (!kindred) return null;
   return { kindred, tables: creationTablesOf(setting, kindred), physical: physicalOf(kindred) };

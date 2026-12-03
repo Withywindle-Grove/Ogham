@@ -132,7 +132,6 @@
   font-size: var(--text-item);
 }
 
-.library__changes,
 .library__notes ul {
   margin: 0;
   padding-left: var(--space-5);
@@ -193,4 +192,34 @@
   font-size: var(--text-16);
   border: 1px solid var(--rule);
   background: var(--surface);
+}
+
+/* The Update preview's names (frame 56-5, #318): who it changes, each by name, a sentence per change, then the campaign. */
+.library__changed-head {
+  font-weight: var(--weight-bold);
+}
+
+.library__changed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library__changed-list li {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0;
+  border-bottom: var(--row-rule);
+  overflow-wrap: anywhere;
+}
+
+.library__changed-where {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.library__count-list {
+  margin: 0;
+  padding-left: var(--space-5);
+  overflow-wrap: anywhere;
 }

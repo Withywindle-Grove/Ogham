@@ -41,12 +41,13 @@ import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
 import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
-import { premadeRefNotes } from './pack-premades.mjs';
-import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins, tableRowErrors } from './pack-stack.mjs';
+import { tableRowErrors } from './pack-stack.mjs';
+import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
+import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -233,7 +234,12 @@ async function checkOne(path) {
     if (missing.length > 0) console.log(`Missing pictures (${missing.length}; the pack still imports, and each can be added by hand):\n${missing.map((m) => `  - ${m}`).join('\n')}`);
   }
 
-  if (warnings.length > 0) console.log(`\nGood to know (${warnings.length}):\n${warnings.map((w) => `  - ${w}`).join('\n')}`);
+  // The reader's notes grouped (I4, #320): the real ones first, then one line with the count, then the expected ones.
+  if (warnings.length > 0) {
+    const { real, expected } = groupImportNotes(warnings);
+    const lines = [...real.map((w) => `  - ${w}`), ...(expected.length > 0 ? [`  ${expectedNotesHead(expected.length)}:`, ...expected.map((w) => `    - ${w}`)] : [])];
+    console.log(`\nGood to know (${warnings.length}):\n${lines.join('\n')}`);
+  }
   // Shapes the app can't read: a procedure on a place or the rules set (pf-14) and rule text (pf-18). Errors, so the
   // exit code is 1.
   // A patch path that can never be followed (pf-19: a forbidden or empty step) is an error too.
@@ -379,22 +385,8 @@ if (packs.length > 1) {
   if (overlays.summary.length > 0) console.log(`\nOverlay links:\n${bullets(overlays.summary)}`);
   if (shapes.length > 0) console.log(`Shape notes across the packs (${shapes.length}):\n${bullets(shapes)}`);
 }
-if (stacked) {
-  // The stack (T4, T5, T7): requires and order, what a later pack wins, references across, pinned copies; and each other
-  // pack's use of an id an entry replaces (A-D11): a reference a warning, words a note. Notes and warnings only.
-  const bullets = (lines) => lines.map((n) => `  - ${n}`).join('\n');
-  const refs = stackReferences(packs);
-  // A treasure line naming another pack's item by its words, with no itemId (A-I1, #376): what checking alone didn't say.
-  const treasureItems = treasureItemNotes(packs, { across: true });
-  const oldIds = oldIdUses(packs);
-  console.log(`
-=== The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
-    const lines = accepts.fold(all);
-    if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):
-${bullets(lines)}`);
-  }
-}
+// The stack's own checks (`--stack`): scripts/pack-stack-report.mjs.
+if (stacked) printStack(packs, accepts);
 // The side file's own notes and the count of notes it accepted end the run (nothing without a side file).
 for (const line of accepts.ending()) console.log(line);
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));

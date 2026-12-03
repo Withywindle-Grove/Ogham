@@ -39,6 +39,12 @@ export interface ThingRow {
   unknownItemId?: string;
   /** What it is worth (`value`), the GM's alone (pg-1); null when the pack gives none. */
   worth: Coins | null;
+  /**
+   * Whether `worth` is each one's or the whole entry's (F8, G-232; #342: the entry's `valueOf`, the lot by default), the
+   * GM's like the worth: `thingWorth` reads the two together. Not named `valueOf`: every object has that method, so a row
+   * missing the field would still seem to have it.
+   */
+  valuedAs: 'each' | 'lot';
   /** How many the row hands out (B15, p2p-28: a treasure entry's `qty`, b15f-1; a whole number of 1 or more); 1 when not given. */
   qty: number;
   /**
@@ -119,7 +125,7 @@ function thingRow(entry: Record<string, unknown>, index: number, text: string, i
   const id = words(entry.itemId);
   const qty = whole(entry.qty) && entry.qty >= 1 ? entry.qty : 1;
   const magic = magicItemOf(entry);
-  const row: ThingRow = { kind: 'thing', entry: index, text, itemId: id && items.has(id) ? id : null, worth: worthOf(entry.value), qty, magic: magic?.name ?? null, noticed: magic?.noticed || null };
+  const row: ThingRow = { kind: 'thing', entry: index, text, itemId: id && items.has(id) ? id : null, worth: worthOf(entry.value), valuedAs: treasureValueOf(entry), qty, magic: magic?.name ?? null, noticed: magic?.noticed || null };
   if (id && !items.has(id)) row.unknownItemId = id;
   return row;
 }
@@ -177,6 +183,15 @@ export function rowTreasure(row: unknown, coins: readonly Denomination[], items:
  */
 export function treasureValueOf(entry: unknown): 'each' | 'lot' {
   return isObject(entry) && Object.getOwnPropertyDescriptor(entry, 'valueOf')?.value === 'each' ? 'each' : 'lot';
+}
+
+/**
+ * What a thing row is worth in all (#342; F8): its `worth` as given when that is the lot's, or each one's times how
+ * many; null when the pack gives no worth. The GM's alone (pg-1). Whole numbers in, whole numbers out (hard rule 8). Pure.
+ */
+export function thingWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty'>): Coins | null {
+  if (!row.worth || row.valuedAs === 'lot') return row.worth;
+  return Object.fromEntries(Object.entries(row.worth).map(([key, amount]) => [key, amount * row.qty]));
 }
 
 /** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */

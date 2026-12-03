@@ -1,5 +1,6 @@
 // Shrinking a chosen photo on the device before upload, with the browser's own tools (no library).
 // A portrait is shown small, so 512 pixels on the longest side is plenty and keeps uploads quick and storage small.
+import { UNREADABLE_PICTURE } from '../core/files.ts';
 
 export const PORTRAIT_SIZE = 512;
 /** The largest picture the app accepts from a device; one that fits as it is (a map) is sent at up to this size, so
@@ -20,36 +21,75 @@ export interface ShrinkOptions {
   as?: 'image/jpeg' | 'image/png';
   /** A picture already within `max` that a browser shows as it is (JPEG, PNG, WebP, GIF) is sent as it came. */
   keepWhenFits?: boolean;
+  /** When the browser's picture reader can't open the file (an SVG, a HEIC outside Safari), open it as a page shows a
+   *  picture, through an `<img>`, which runs no script (#454). */
+  throughImg?: boolean;
 }
 
-/** The types every browser shows as they are, so a picture of one that fits needn't be redrawn. */
-const SHOWN_AS_IS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+/** The types every browser shows as they are, so a picture of one that fits needn't be redrawn. The buckets take these
+ *  four only (#426, #441, #454). */
+export const SHOWN_AS_IS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /** A JPEG (or `options.as`) no larger than `max` pixels on its longest side. Throws PhotoError with a plain message. */
 export async function shrinkImage(file: Blob, max = PORTRAIT_SIZE, options: ShrinkOptions = {}): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new PhotoError("That isn't a picture. Choose a photo or image file.");
   if (file.size > MAX_INPUT_BYTES) throw new PhotoError('That picture is too large. Choose one under 25 MB.');
-  let bitmap: ImageBitmap;
+  const picture = await openPicture(file, options.throughImg ?? false);
   try {
-    bitmap = await createImageBitmap(file);
+    const size = fitWithin(picture.width, picture.height, max);
+    if (options.keepWhenFits && size.width === picture.width && size.height === picture.height && SHOWN_AS_IS.includes(file.type)) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new PhotoError("Couldn't prepare that picture on this device.");
+    context.drawImage(picture.source, 0, 0, size.width, size.height);
+    // A browser that won't hand back what an <img> drew (a "tainted" canvas) throws here: not prepared, never sent.
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, options.as ?? 'image/jpeg', 0.85)).catch(() => null);
+    if (!blob) throw new PhotoError("Couldn't prepare that picture on this device.");
+    return blob;
+  } finally {
+    picture.close();
+  }
+}
+
+/** A picture opened for drawing, its size, and what lets it go once drawn. */
+interface OpenPicture {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+}
+
+/** Opens the file with the browser's picture reader or, with `throughImg`, through an `<img>` when the reader can't.
+ *  Throws PhotoError (UNREADABLE_PICTURE) when neither can, or the picture has no size of its own. */
+async function openPicture(file: Blob, throughImg: boolean): Promise<OpenPicture> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
   } catch {
-    throw new PhotoError("Couldn't read that picture. Try a JPEG or PNG.");
+    if (!throughImg) throw new PhotoError(UNREADABLE_PICTURE);
   }
-  const size = fitWithin(bitmap.width, bitmap.height, max);
-  if (options.keepWhenFits && size.width === bitmap.width && size.height === bitmap.height && SHOWN_AS_IS.includes(file.type)) {
-    bitmap.close();
-    return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('no size of its own');
+    return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new PhotoError(UNREADABLE_PICTURE);
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = size.width;
-  canvas.height = size.height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new PhotoError("Couldn't prepare that picture on this device.");
-  context.drawImage(bitmap, 0, 0, size.width, size.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, options.as ?? 'image/jpeg', 0.85));
-  if (!blob) throw new PhotoError("Couldn't prepare that picture on this device.");
-  return blob;
+}
+
+/**
+ * A picture a GM attaches to a message, ready to send (#454): one of the four types goes as it came, whatever its size;
+ * any other is redrawn as JPEG, no larger than a map, opened through an `<img>` when the browser's picture reader can't
+ * open it (an SVG). One neither can open is refused. Throws PhotoError with a plain message.
+ */
+export async function messagePicture(file: Blob): Promise<Blob> {
+  return SHOWN_AS_IS.includes(file.type) ? file : shrinkImage(file, MAP_SIZE, { throughImg: true });
 }
 
 /**

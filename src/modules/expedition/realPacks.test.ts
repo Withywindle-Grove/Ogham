@@ -1,7 +1,7 @@
 // The expedition engine against the private setting packs, when this machine has them (they're never committed,
 // hard rule 2; on GitHub this file is skipped). This file holds no game content: it only checks that every real
-// shape reads without failing and gives sensible whole numbers. Each pack's newest build candidate is used, else
-// its own pack file.
+// shape reads without failing and gives sensible whole numbers. It reads the newest-pack folder only, never a
+// build folder (src/testing/realPacks.ts).
 import { describe, expect, it } from 'vitest';
 import { readPackJson, type PackEntry } from '../library/packFile.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
@@ -13,12 +13,10 @@ import { campOf, readExploration } from './modes.ts';
 import { nextStep, nextSteps, weatherFor, type Expedition } from './procedure.ts';
 import { readDungeonExit } from './dungeonExit.ts';
 import { baseArmourChoices, workOutAc } from '../characters/play.ts';
-import { newestPerPack } from '../../testing/realPacks.ts';
-
-const candidates = import.meta.glob<string>('../../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
+import { readNewestPacks } from '../../testing/realPacks.ts';
 
 /** Setting packs (with rules sets) to check, named setting pack 1, 2… in the stable order of their meta.id, never by folder or file. */
-const settingPacks: { label: string; entries: PackEntry[] }[] = newestPerPack(candidates)
+const settingPacks: { label: string; entries: PackEntry[] }[] = (await readNewestPacks())
   .map(({ raw }) => readPackJson(raw))
   .flatMap((read) => (read.ok && read.pack.entries.some((e) => e.kind === 'rulesSet') ? [read.pack.entries] : []))
   .map((entries, i) => ({ label: `setting pack ${i + 1}`, entries }));

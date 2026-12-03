@@ -20,6 +20,9 @@ import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
+import { allRows } from '../library/allRows.ts';
+import { oldIdsByEntry } from '../library/renamedChoices.ts';
+import { renamedLocationId } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
@@ -59,6 +62,12 @@ export interface ChainEntry {
   entryId: string;
   name: string;
   data: Record<string, unknown>;
+  /**
+   * The ids the place had before that now read as it, judged across the whole pack (`loadPlaceChain`; ticket #469): an
+   * old id still one of the pack's places, or claimed by another place too, is left out, as the players' reads do
+   * (20261203180000_switch_match_469.sql). Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
+   */
+  oldIds?: readonly string[];
 }
 
 /** A GM's switch on a place's rule: the eye (open to players or not) or the stand-in check's in-force toggle. */
@@ -204,9 +213,24 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   return chain;
 }
 
-/** The GM's switch, if there is one. */
-export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which']): boolean | null {
-  return switches.find((s) => s.packId === packId && s.entryId === entryId && s.ruleId === ruleId && s.which === which)?.value ?? null;
+/**
+ * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
+ * the ones `loadPlaceChain` judged across the whole pack (`oldIds`), as the players' reads do
+ * (20261203180000_switch_match_469.sql; ticket #469). A chain built without the pack is judged by itself, by the one
+ * rename reader (renamedChoices.ts' `oldIdsByEntry`): trimmed, an old id two places both claim going to neither.
+ */
+export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
+  if (owner.oldIds) return [...owner.oldIds];
+  const places = chain.filter((e) => e.packId === owner.packId).map((e) => ({ kind: 'location', packEntryId: e.entryId, data: e.data }));
+  return oldIdsByEntry(places).get(`location/${owner.entryId}`) ?? [];
+}
+
+/**
+ * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
+ * `loadRuleSwitches` gives newest first, as the players' reads take it (20261203180000_switch_match_469.sql).
+ */
+export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which'], oldIds: readonly string[] = []): boolean | null {
+  return switches.find((s) => s.packId === packId && (s.entryId === entryId || oldIds.includes(s.entryId)) && s.ruleId === ruleId && s.which === which)?.value ?? null;
 }
 
 /** A place's own encounter check, as the chain gives it. */
@@ -265,7 +289,7 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
   const owner = chain.find((e) => isObject(e.data.encounterCheck));
   if (!owner) return null;
   const raw = owner.data.encounterCheck as Record<string, unknown>;
-  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce') === false;
+  const off = switchOf(switches, owner.packId, owner.entryId, CHECK_RULE_ID, 'inForce', oldIdsOf(chain, owner)) === false;
   // A `none` that isn't `true` is no check at all (dg-1; pack:check warns on it).
   if ('none' in raw && raw.none !== true) return null;
   if (raw.none === true) {
@@ -338,7 +362,7 @@ export const GM_ONLY_RULE_WHY = 'The book keeps this for the GM: players never s
 /** Every rule of the chain, nearest place first, each in its pack's order, with its eye. */
 export function placeRulesOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[]): PlaceRuleRow[] {
   return chain.flatMap((owner) =>
-    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye') !== false })),
+    readPlaceRules(owner.data).map((rule) => ({ owner, rule, open: !rule.gmOnly && switchOf(switches, owner.packId, owner.entryId, rule.id, 'eye', oldIdsOf(chain, owner)) !== false })),
   );
 }
 
@@ -382,30 +406,63 @@ export interface PlayersRule {
 
 const gmOnlyRule = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** The GM's switches on the campaign's place rules (the GM's alone; null when they can't be read). */
+/** The GM's switches on the campaign's place rules, newest first (the GM's alone; null when they can't be read). */
 export async function loadRuleSwitches(db: Db, campaignId: string): Promise<RuleSwitch[] | null> {
-  const { data, error } = await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', campaignId).eq('undone', false);
+  const { data, error } = await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', campaignId).eq('undone', false).order('updated_at', { ascending: false }).order('id');
   if (error) return null;
   return (data ?? []).map((r) => ({ packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true }));
 }
 
 /**
- * The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits
- * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2).
+ * The old ids of each pack read so far in one load, by pack (ticket #496): a screen that loads several chains of a pack
+ * makes one, gives it to each `loadPlaceChain`, and drops it. It holds the reads, not their answers, so chains loading
+ * side by side share one. Never kept between loads: a pack may have been updated since.
  */
-export async function loadPlaceChain(db: Db, packId: string, entryId: string): Promise<ChainEntry[] | null> {
+export type OldIdsReads = Map<string, Promise<Map<string, string[]> | null>>;
+
+/** The old ids each place of a pack now goes by, judged across the whole pack (`oldIdsByEntry`); null when they can't be read. */
+async function readOldIds(db: Db, packId: string): Promise<Map<string, string[]> | null> {
+  const rows = await allRows((from, to) => db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to));
+  return rows && oldIdsByEntry(rows.map((r) => ({ kind: 'location', packEntryId: String(r.pack_entry_id), data: r.replaces === undefined || r.replaces === null ? {} : { replaces: r.replaces } })));
+}
+
+/**
+ * The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits
+ * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2). `oldIdsReads` is the load's
+ * own, where it loads more than one chain.
+ */
+export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: OldIdsReads = new Map()): Promise<ChainEntry[] | null> {
   const versions = await loadFormatVersions(db, [packId]);
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
+  const location = (id: string) => db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
-    const { data, error } = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', next).maybeSingle();
-    if (error) return null;
+    let read = await location(next);
+    if (read.error) return null;
+    if (!read.data) {
+      // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
+      const renamed = await renamedLocationId(db, packId, next);
+      if (renamed === null) return null;
+      if (!renamed || chain.some((c) => c.entryId === renamed)) break;
+      read = await location(renamed);
+      if (read.error) return null;
+    }
+    const data = read.data;
     if (!data) break;
     const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: withPlaceType((data.data ?? {}) as Record<string, unknown>, version) };
     chain.push(entry);
     next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
+  }
+  // The old ids each place now goes by, judged across the whole pack as the players' reads judge them (ticket #469): a
+  // place outside the chain may still have an old id, or claim it too. Read only when a place of the chain lists one.
+  if (chain.some((c) => Array.isArray(c.data.replaces))) {
+    const reading = oldIdsReads.get(packId) ?? readOldIds(db, packId);
+    oldIdsReads.set(packId, reading);
+    const byEntry = await reading;
+    if (!byEntry) return null;
+    for (const c of chain) c.oldIds = byEntry.get(`location/${c.entryId}`) ?? [];
   }
   return chain;
 }

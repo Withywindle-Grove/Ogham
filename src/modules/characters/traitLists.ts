@@ -11,6 +11,7 @@ import { layoutKeys, optionSpecOn as sharedSpecOn, specText } from '../library/o
 import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
+import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
 export function gearWords(line: KitItem, itemName: (itemId: string) => string | undefined): string {
@@ -86,6 +87,8 @@ export interface TraitList {
   option: string;
   /** Races that don't take this list (their ids). */
   excludeRaces: string[];
+  /** The ids the list had before (07 entry `replaces`; #315): a field's `from` naming one finds the list (`listById`). */
+  replaces?: string[];
   source: string;
   /**
    * How many times a character rolls or picks on the list at creation (07 `rolls`, pf-16, ruled 2026-11-13); 1 when
@@ -103,6 +106,33 @@ const rollsOf = (value: unknown): number => {
   return n !== null && n >= 1 ? n : 1;
 };
 
+/**
+ * The list an id names now (spec supplement-import, #315): the list with that id, else the one list whose `replaces`
+ * names it, read by `resolveReplaced` (an old id two lists claim finds neither; review of supplement-import, nit 8).
+ * Read side only: what is stored keeps its id.
+ */
+export function listById(lists: readonly TraitList[], id: string): TraitList | undefined {
+  if (!id) return undefined;
+  const asEntries = lists.map((list) => ({ list, kind: 'traitList', packEntryId: list.id, data: { replaces: list.replaces ?? [] } }));
+  return resolveReplaced(asEntries, 'traitList', id)?.list;
+}
+
+/** A character's kindred as the lists read it: its id, or every id it goes by (`idsOfRef`, a renamed kindred's old ones). */
+type RaceIds = string | readonly string[] | null | undefined;
+const raceIdsOf = (race: RaceIds): readonly string[] => (typeof race === 'string' ? (race ? [race] : []) : (race ?? []));
+
+/** The list a field's `from` names, a `{race}` in it read with each id the kindred goes by in turn. */
+function listFor(lists: readonly TraitList[], from: string, race: RaceIds): TraitList | undefined {
+  if (!from.includes('{race}')) return listById(lists, from);
+  for (const id of raceIdsOf(race)) {
+    const found = listById(lists, from.replace('{race}', id));
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const leavesOut = (list: TraitList, race: RaceIds) => raceIdsOf(race).some((id) => list.excludeRaces.includes(id));
+
 /** The setting's trait lists (kind traitList), in the order given; lists without usable entries are left out. */
 export function traitListsOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[]): TraitList[] {
   return entries
@@ -115,6 +145,7 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
       help: text(e.data.help),
       option: specText(e.data.option),
       excludeRaces: (Array.isArray(e.data.excludeRaces) ? e.data.excludeRaces : []).map(text).filter(Boolean),
+      replaces: idsOfEntry(e).slice(1),
       source: text(e.data.source),
       rolls: rollsOf(e.data.rolls),
       distinct: e.data.distinct === true,
@@ -217,7 +248,7 @@ export function ownedByTraitList(field: FieldDefinition, lists: readonly TraitLi
     const [before, after] = pattern.split('{race}', 2) as [string, string];
     return lists.some((l) => l.id.length > before.length + after.length && l.id.startsWith(before) && l.id.endsWith(after));
   }
-  return field.type === 'list' && !!field.from && lists.some((l) => l.id === field.from);
+  return field.type === 'list' && !!field.from && !!listById(lists, field.from);
 }
 
 /**
@@ -229,7 +260,7 @@ export function fieldsListLeavesOut(
   fieldDefs: readonly FieldDefinition[],
   lists: readonly TraitList[],
   layout: ReadonlyMap<string, LayoutHint>,
-  who: { raceRef: string | null; values: Readonly<Record<string, unknown>> },
+  who: { raceRef: RaceIds; values: Readonly<Record<string, unknown>> },
   choices: Readonly<Record<string, string>>,
 ): Set<string> {
   const out = new Set<string>();
@@ -237,8 +268,8 @@ export function fieldsListLeavesOut(
     if (!ownedByTraitList(field, lists, layout)) continue;
     const hint = layout.get(field.key);
     const pattern = hint?.from.includes('{race}') ? hint.from : '';
-    if (pattern && !who.raceRef) continue;
-    const list = lists.find((l) => l.id === (pattern ? pattern.replace('{race}', who.raceRef!) : field.from));
+    if (pattern && raceIdsOf(who.raceRef).length === 0) continue;
+    const list = listFor(lists, pattern || (field.from ?? ''), who.raceRef);
     const value = who.values[field.key];
     const empty = value === undefined || value === null || value === '';
     if (!list) {
@@ -246,7 +277,7 @@ export function fieldsListLeavesOut(
       continue;
     }
     const optionOff = !optionSpecOn(hint?.option ?? '', choices) || !optionSpecOn(list.option, choices);
-    if (optionOff || (who.raceRef !== null && list.excludeRaces.includes(who.raceRef))) out.add(field.key);
+    if (optionOff || leavesOut(list, who.raceRef)) out.add(field.key);
   }
   return out;
 }
@@ -265,7 +296,7 @@ export function optionSpecOn(spec: string, choices: Readonly<Record<string, stri
 export function traitSteps(
   fieldDefs: readonly FieldDefinition[],
   lists: readonly TraitList[],
-  context: { layout?: ReadonlyMap<string, LayoutHint>; raceId?: string | null; choices?: Readonly<Record<string, string>> } = {},
+  context: { layout?: ReadonlyMap<string, LayoutHint>; raceId?: RaceIds; choices?: Readonly<Record<string, string>> } = {},
 ): TraitStep[] {
   const steps: TraitStep[] = [];
   const choices = context.choices ?? null;
@@ -273,15 +304,15 @@ export function traitSteps(
     if (field.hidden) continue;
     const hint = context.layout?.get(field.key);
     const pattern = hint?.from.includes('{race}') ? hint.from : '';
-    const wanted = pattern ? (context.raceId ? pattern.replace('{race}', context.raceId) : '') : field.type === 'list' ? (field.from ?? '') : '';
-    if (!wanted || steps.some((s) => s.id === wanted)) continue;
+    const wanted = pattern || (field.type === 'list' ? (field.from ?? '') : '');
+    if (!wanted) continue;
     // A per-race list's field is kept as text by the campaign (the pattern isn't a list id): it keeps the name.
     if (pattern && field.type !== 'list' && field.type !== 'text' && field.type !== 'longtext') continue;
-    const list = lists.find((l) => l.id === wanted);
-    if (!list) continue;
+    const list = listFor(lists, wanted, context.raceId);
+    if (!list || steps.some((s) => s.id === list.id)) continue;
     if (choices && (!optionSpecOn(hint?.option ?? '', choices) || !optionSpecOn(list.option, choices))) continue;
-    if (context.raceId && list.excludeRaces.includes(context.raceId)) continue;
-    steps.push({ id: list.id, list, field, keeps: field.type === 'list' && field.from === list.id ? 'id' : 'name' });
+    if (leavesOut(list, context.raceId)) continue;
+    steps.push({ id: list.id, list, field, keeps: field.type === 'list' && listById(lists, field.from ?? '') === list ? 'id' : 'name' });
   }
   return steps;
 }

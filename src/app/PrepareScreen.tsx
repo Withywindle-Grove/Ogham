@@ -20,6 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -84,7 +85,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
     spellListOf(figures.klass, setting.all.filter((e) => e.kind === 'spellList'), setting.all.filter((e) => e.kind === 'spell')),
     patronInSetting(setting, character.creation),
     character.classRef ?? '',
-    (id) => entriesInPlay(setting.all).some((e) => e.kind === 'spell' && e.packEntryId === id),
+    (id) => !!entryByRef(entriesInPlay(setting.all), 'spell', id),
     classListOf(setting),
   );
   // A book caster chooses from the book (the class list's spells that are in it, at their level); any other caster

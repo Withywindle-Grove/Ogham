@@ -4,6 +4,7 @@
 // adjustment trade (which taps the rule allows, the bank, the undo). The screens and the tests read these the same way.
 import { inRange } from '../library/fills.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
+import { idsOfEntry } from '../library/stack.ts';
 import { classLevelCap, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
@@ -236,7 +237,7 @@ export function methodLeavesOut(method: CreationMethod, classes: readonly Creati
 export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label): Fit {
   // A kindred-class on its own kindred (cs-4): the kindred's class limits don't apply to it, and the row says it replaces the traits.
   const race = raceAsPlayed(picked, klass);
-  const replaces = !!picked && replacesKindredTraits(klass.data, picked.packEntryId);
+  const replaces = !!picked && replacesKindredTraits(klass.data, idsOfEntry(picked));
   const closed = whyNotOpen(klass, method, race);
   const limit = raceClassLimit(race?.data, klass.packEntryId);
   const hard = !!race && !limit.open;

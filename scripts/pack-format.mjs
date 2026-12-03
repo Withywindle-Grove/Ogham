@@ -54,11 +54,10 @@ import { expertiseNotes } from './pack-expertise.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
 // `locations` and top-level `gmReference` import since 2026-11-03 (G-58, G-55; ruled A); `patches` (of-13) since
-// options-gates PR 3b (2026-11-04, kind `patch`). `sheetFields` (sr-10) is a checker's list, never imported: the
-// checker reads it (scripts/pack-sheet-fields.mjs), so it isn't "unknown" here. `overlays` and `modifications` (M6-13)
-// are read by the app later; the checker reads their shape now (scripts/pack-monster-overlay.mjs, fi-5).
+// options-gates PR 3b (2026-11-04, kind `patch`). The list and why each part is on it live beside the expected import
+// notes (src/modules/library/expectedNotes.ts, #320), whose first line tags the reader's note on them as expected.
 // `adventureHooks` (pf-7a) import since dec-12 piece B (kind `adventureHook`), so they are counted with the entries.
-export const FORMAT_ONLY_PARTS = ['sheetFields', 'overlays', 'modifications'];
+export { FORMAT_ONLY_PARTS } from '../src/modules/library/expectedNotes.ts';
 
 /** Guided creation's steps, as `creationGuide` and `creation.require` name them (07). */
 export const CREATION_STEPS = ['method', 'scores', 'race', 'class', 'who', 'spells', 'gear', 'languages', 'weaponSkills', 'expertise', 'traits', 'details'];
