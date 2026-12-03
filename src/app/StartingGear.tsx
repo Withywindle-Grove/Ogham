@@ -74,7 +74,7 @@ import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, 
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { resolveReplaced, type ResolvedEntry } from '../modules/library/stack.ts';
 import { AddItem, bundleOf, copyOf, forSale, oneOffCopy } from './AddItem.tsx';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
@@ -239,7 +239,8 @@ export function StartingGear({
   // Refunds only before approval; after, gear changes go through the Pack (ruled 2026-10-26).
   const refunds = character.approval !== 'approved';
   // Only items in play: a kit, given or picked line naming one an option switches off is left out (of-3), like one the setting lacks.
-  const item = (itemId: string) => entriesInPlay(setting.items).find((e) => e.packEntryId === itemId);
+  // An id another pack has since renamed finds the new entry (its `replaces`; A-D12, #364).
+  const item = (itemId: string) => resolveReplaced(entriesInPlay(setting.items), 'item', itemId);
   // A kit gated by an optional rule that's off isn't offered (a quick-equipment kit; ct-10; the shared reader, of-3).
   const kitEntries = entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit');
   // A class with no kit of its own is offered every kit, each needing the GM's special approval (after-test A4).

@@ -546,3 +546,20 @@ describe("a spell's roll (the pinned spell's block, Player sitting piece 2; fram
     expect(spellRollOf(spell({}), [])).toBeNull();
   });
 });
+
+// Spec setting-format A-D12, ticket #365: a spell list naming a spell's old id (the spell's `replaces`) lists the
+// renamed spell at creation, resolved through `resolveReplaced` after the list's own lookup fails.
+describe('a spell list naming an old id at creation', () => {
+  const spells = [
+    { packEntryId: 'glimmer', name: 'Glimmer', data: { id: 'glimmer' } },
+    { packEntryId: 'song-04', name: 'Hush', data: { id: 'song-04', replaces: ['old-hush'], lists: { 'witch-list': 1 } } },
+  ];
+  const lists = [{ packEntryId: 'witch-list', name: 'Witch spells', data: { levels: [{ level: 1, spells: ['glimmer', 'old-hush'] }] } }];
+
+  // Purpose: the list gives the renamed spell's id once (not again from the spell's own `lists`); an unknown id stays.
+  it('lists the renamed spell once', () => {
+    expect(classSpellList('reed-witch', 'witch-list', lists, spells).get(1)).toEqual(['glimmer', 'song-04']);
+    const unknown = [{ ...lists[0]!, data: { levels: [{ level: 1, spells: ['bog-song'] }] } }];
+    expect(classSpellList('reed-witch', 'witch-list', unknown, spells.slice(0, 1)).get(1)).toEqual(['bog-song']);
+  });
+});
