@@ -2,12 +2,14 @@
 // Run with `npm run test:layout`. Uses layout.html, which loads the real screens against the stand-in
 // database, so it never touches Supabase. See docs/testing.md.
 import { defineConfig, devices } from '@playwright/test';
+import { layoutPort } from './src/testing/layoutPort.ts';
 
 // Set by GitHub Actions. (Declared here so the project needn't add Node's type definitions.)
-declare const process: { env: Record<string, string | undefined> };
+declare const process: { env: Record<string, string | undefined>; cwd(): string };
 const CI = !!process.env.CI;
-// LAYOUT_PORT lets a second worktree on the same computer run its own server instead of reusing another's.
-const PORT = Number(process.env.LAYOUT_PORT ?? 5180);
+// Locally each worktree gets its own port from its folder's path, so a run never reuses another folder's server;
+// LAYOUT_PORT overrides, and CI keeps 5180 (src/testing/layoutPort.ts).
+const PORT = layoutPort(process.env, process.cwd());
 
 export default defineConfig({
   testDir: 'tests/layout',

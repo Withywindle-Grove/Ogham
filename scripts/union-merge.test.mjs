@@ -18,8 +18,10 @@ let root;
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
 
 describe('the decisions log merges by union', () => {
-  // Two branches that each append a line at the end of 09 merge with no conflict, and the log keeps both lines.
-  it('keeps both lines appended at the end on two branches, with no conflict', () => {
+  // A local git merge of two branches that each add a line at the end of 09 keeps both lines, with no conflict. New
+  // lines normally wait in docs/09-new and only a docs-sync fold adds them; this covers a local merge that still meets
+  // two such changes (GitHub ignores merge=union).
+  it('keeps both lines added at the end on two branches in a local merge, with no conflict', () => {
     root = mkdtempSync(join(tmpdir(), 'union-merge-'));
     const git = (...args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8' });
     const log = join(root, 'docs', '09-decisions-log.md');

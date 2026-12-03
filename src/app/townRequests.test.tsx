@@ -1030,7 +1030,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect((await runCommand(registry, world.db, asRue, replyRequest, { request, accept: true, buy: { carrier, item: { name: 'Coil of rope' } as never, cost: '1 heron' } })).ok).toBe(false);
     expect((await runCommand(registry, world.db, asRue, replyRequest, { request, accept: false })).ok).toBe(false);
     // Wren's player buys the rope; Rue's Undo of that purchase is refused, and the rope stays.
-    const { oneOffCopy } = await import('./AddItem.tsx');
+    const { oneOffCopy } = await import('./itemCopy.ts');
     world.signInAs(sam);
     expect((await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, replyRequest, { request, accept: true, buy: { carrier, item: oneOffCopy('Coil of rope'), cost: '1 heron' } })).ok).toBe(true);
     expect(rope()).toMatchObject({ actor_id: wren, how_got: 'bought' });
