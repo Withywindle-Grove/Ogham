@@ -5,11 +5,14 @@
 //   2. Every ruling file (docs/design/rulings/) starts with a valid header.
 //   3. The mockup index (docs/design/mockups/index.md) matches the pictures in the folder.
 //   4. The components inventory's Code column (docs/06) names files that exist.
-//   5. Every row of the modelling-gaps register (docs/11) has a valid status and kind.
+//   5. Every row of the modelling-gaps register (docs/11) has a valid status and kind, and no G-id is used twice.
+//   6. The decisions log (docs/09) is as the last fold left it, and each file of new lines waiting in docs/09-new/ is
+//      well-formed (scripts/fold-09.mjs; retro of loop 7b, adventure-format).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { LOG, NEW_DIR, newFileProblems, stampProblems } from './fold-09.mjs';
 
 const STATUSES = ['pending', 'absorbed', 'superseded'];
 const GAP_STATUSES = ['open', 'verify', 'ruled', 'done', 'wontfix'];
@@ -55,8 +58,14 @@ function tableRows(markdown) {
 /** Problems with the modelling-gaps register's rows. */
 export function gapRowProblems(markdown) {
   const problems = [];
+  const seen = new Set();
   for (const cells of tableRows(markdown)) {
     if (!/^G-\d+$/.test(cells[0] ?? '')) continue;
+    if (seen.has(cells[0]))
+      problems.push(
+        `${cells[0]} has more than one row: if a merge kept both sides, keep the newer, ruled row; if two branches took the same new id, renumber the later one`,
+      );
+    seen.add(cells[0]);
     const kind = cells[2] ?? '';
     const status = (cells[cells.length - 1] ?? '').split(/[\s(]/)[0];
     if (!GAP_KINDS.includes(kind)) problems.push(`${cells[0]}: the kind "${kind}" isn't one of ${GAP_KINDS.join(' ')}`);
@@ -152,12 +161,19 @@ function main() {
   const gaps = 'docs/11-modelling-gaps.md';
   if (existsSync(gaps)) for (const problem of gapRowProblems(readFileSync(gaps, 'utf8'))) say(gaps, problem);
 
+  // 6. The decisions log's stamp, and the new lines waiting to be folded into it.
+  if (existsSync(LOG)) for (const problem of stampProblems(readFileSync(LOG, 'utf8'))) say(LOG, problem);
+  if (existsSync(NEW_DIR)) {
+    for (const name of readdirSync(NEW_DIR).filter((n) => n.endsWith('.md')))
+      for (const problem of newFileProblems(name, readFileSync(join(NEW_DIR, name), 'utf8'))) say(`${NEW_DIR}/${name}`, problem);
+  }
+
   if (problems.length) {
     console.error(`The docs check found ${problems.length} problem(s). Fix the file named at the start of each line:\n`);
     for (const problem of problems) console.error(`- ${problem}`);
     return 1;
   }
-  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths and the gaps register.');
+  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths, the gaps register and the decisions log.');
   return 0;
 }
 

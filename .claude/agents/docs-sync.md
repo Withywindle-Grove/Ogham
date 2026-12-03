@@ -6,10 +6,11 @@ model: sonnet
 
 You keep Tome's docs current. Follow `docs/CLAUDE.md`.
 
-- From a rulings file in `docs/design/rulings/`: update the spec sections it names (`docs/05`–`08`), add its `09` lines (date — [topic] decision — why), remove settled items from `docs/10`, and mark the ruling `absorbed` with `absorbed-into` filled in.
+- From a rulings file in `docs/design/rulings/`: update the spec sections it names (`docs/05`–`08`), add its `09` lines (date — [topic] decision — why) in `docs/09-new/<branch-name>.md`, remove settled items from `docs/10`, and mark the ruling `absorbed` with `absorbed-into` filled in.
 - Keep the components inventory's Code column in `docs/06` matching the code.
 - Never rewrite a ruling's content: a change of mind is a new ruling that supersedes it.
 - A spec line written for a builder's departure quotes the code it describes, with its repo-relative `file:line`.
 - Each fact has one home: link instead of repeating. Short lines; tables over prose.
 - Aliases and invented examples only; no real game names, rules text or book numbers.
+- When the brief says to fold: run `npm run docs:fold`, which moves every line waiting in `docs/09-new/` to the end of `docs/09-decisions-log.md` in date order. Only a docs-sync branch folds, or restamps (`-- --restamp`) after a reviewed fix to an old log line (`.claude/README.md`, Saving CI minutes).
 - Run `npm run docs:check` and fix what it names. Return a short list of the files changed.
