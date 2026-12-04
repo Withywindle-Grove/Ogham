@@ -16,8 +16,31 @@ const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
 
-async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }): Promise<CommandResult<Place>> {
-  const town = [input.entry, ...(input.others ?? [])].reduce<TownState>((state, entry) => withEntry(state, entry, change), input.place.town ?? {});
+/**
+ * The key of the id a renamed place in town was made with in the campaign (#533); null when it has had no other id, or was
+ * never made in this town. Its own id first, as public.make_place_from_pack finds it; its parent as private.town_parts_for
+ * reads it.
+ */
+async function madeKeyOf(db: Db, { campaignId, place, entry }: Change): Promise<CommandResult<string | null>> {
+  if (!place.pack || !entry.oldKeys?.length) return ok(null);
+  const keys = [entry.key, ...entry.oldKeys];
+  const { data, error } = await db
+    .from('places')
+    .select('pack_entry_id')
+    .eq('campaign_id', campaignId)
+    .eq('pack_id', place.pack.packId)
+    .eq('pack_parent_id', place.pack.entryId)
+    .eq('undone', false)
+    .in('pack_entry_id', keys.map((key) => key.slice('place:'.length)))
+    .order('created_at');
+  if (error) return fromError(error);
+  const made = data.map((row) => `place:${row.pack_entry_id}`);
+  return ok(made.find((key) => key === entry.key) ?? made[0] ?? null);
+}
+
+async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }, madeKey: string | null = null): Promise<CommandResult<Place>> {
+  const first = withEntry(input.place.town, input.entry, change, madeKey);
+  const town = (input.others ?? []).reduce<TownState>((state, entry) => withEntry(state, entry, change), first);
   const written = fromWrite(
     await db
       .from('places')
@@ -42,11 +65,13 @@ export const showTownPlace = defineCommand({
   target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input) => {
+    const made = input.shown ? await madeKeyOf(db, input) : ok(null);
+    if (!made.ok) return made;
     if (input.shown && input.alsoShow) {
       const { error } = await db.rpc('show_place_piece', { visit: input.alsoShow.visitId, piece: input.alsoShow.pieceId, show_it: true });
       if (error) return fromError(error);
     }
-    return writeTown(db, input, { shown: input.shown });
+    return writeTown(db, input, { shown: input.shown }, made.value);
   },
 });
 

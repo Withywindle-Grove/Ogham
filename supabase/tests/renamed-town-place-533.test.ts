@@ -5,6 +5,7 @@
 //     of it any more: not its line, not its piece; Undo brings both back;
 //   * where the town's list holds it under its old id and its new one, the GM's one row says shown while a player reads
 //     either line, and hiding it removes both; neither line tells the GM's own name for the place;
+//   * hidden and shown again, a player reads it as one line with its piece, whichever ids the town's list held;
 //   * the same where the Update renamed the town too;
 //   * an old id that is still one of the pack's places, or that two of its places claim, is no rename: the GM's rows for
 //     the places claiming it read as hidden, and what players still see keeps a row of its own that hides it.
@@ -70,10 +71,11 @@ async function gmList() {
   const before = leftoversOf(town.town, own, null);
   return { town, own, before, says: [...own, ...before].map((p) => [p.key, entryOf(town.town, p).shown]) };
 }
-async function hide(key: string) {
+async function flip(key: string, shown: boolean) {
   const { town, own, before } = await gmList();
-  await ok(showTownPlace, { campaignId, place: town, entry: [...own, ...before].find((p) => p.key === key)!, shown: false });
+  await ok(showTownPlace, { campaignId, place: town, entry: [...own, ...before].find((p) => p.key === key)!, shown });
 }
+const hide = (key: string) => flip(key, false);
 const playerReads = async (read: 'scene_town' | 'scene_town_pieces') => must(await world.playerA.db.rpc(read, { campaign: campaignId })) as Json[];
 const playerLines = async () => (await playerReads('scene_town')).map((r) => [r.entry_key, r.name]);
 const setList = async (town: Json) => must(await world.admin.from('places').update({ town: town as never }).eq('campaign_id', campaignId).eq('pack_entry_id', 'reedmouth').select('id'));
@@ -152,6 +154,21 @@ describe('a place in town shown before an Update renamed it (#533)', () => {
       expect(await playerLines()).toEqual([]);
       expect(await playerReads('scene_town_pieces')).toEqual([]);
     }
+  });
+
+  // Purpose: the place was made, and its piece shown, before the rename. Hidden and shown again, players read one line and the
+  // piece again, whether the town's list held it under both ids, its new one alone, or (never touched) neither.
+  it.each<[string, Json]>([
+    ['both ids', { 'place:chapel': shownEntry, 'place:chapel-now': shownEntry }],
+    ['its new id alone', { 'place:chapel-now': shownEntry }],
+    ['neither id', {}],
+  ])('comes back with its piece when shown again, the list holding %s', async (_, list) => {
+    await setList(list);
+    if (Object.keys(list).length > 0) await hide('place:chapel-now');
+    expect(await playerLines()).toEqual([]);
+    await flip('place:chapel-now', true);
+    expect(await playerLines()).toEqual([['place:chapel', 'A small chapel']]);
+    expect(await playerReads('scene_town_pieces')).toHaveLength(1);
   });
 
   // Purpose: an old id that is still one of the pack's places, or that two places claim, is no rename: the place claiming it

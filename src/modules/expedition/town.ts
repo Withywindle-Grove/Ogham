@@ -294,15 +294,16 @@ export function entryOf(state: TownState | null | undefined, place: TownPlaceRef
 
 /**
  * The town with one place changed (its name and kind as the screen shows them now), under every key its list holds it by:
- * hidden, no key leaves players a line (hard rule 5); shown, the first one alone does. The old key stays where it is the
- * only one: the place's shown pieces are read by the id the place was made with (private.town_parts_for).
+ * hidden, no key leaves players a line (hard rule 5); shown, one alone does: `madeKey`, the key of the id its campaign place
+ * was made with, as players read its pieces by that id (private.town_parts_for); else the first its list holds.
  */
-export function withEntry(state: TownState | null | undefined, place: TownPlaceRef, change: Partial<Pick<TownEntry, 'shown' | 'open'>>): Record<string, TownEntry> {
+export function withEntry(state: TownState | null | undefined, place: TownPlaceRef, change: Partial<Pick<TownEntry, 'shown' | 'open'>>, madeKey?: string | null): Record<string, TownEntry> {
   const out: Record<string, TownEntry> = { ...(state ?? {}) };
   const held = heldKeys(state, place);
-  (held.length > 0 ? held : [place.key]).forEach((key, i) => {
-    const was = out[key];
-    out[key] = { name: place.name, kind: place.group, shown: change.shown === undefined ? (was?.shown ?? false) : change.shown && i === 0, open: change.open ?? was?.open ?? true };
+  const keys = change.shown && madeKey ? [madeKey, ...held.filter((key) => key !== madeKey)] : held;
+  const open = change.open ?? entryOf(state, place).open;
+  (keys.length > 0 ? keys : [place.key]).forEach((key, i) => {
+    out[key] = { name: place.name, kind: place.group, shown: change.shown === undefined ? (out[key]?.shown ?? false) : change.shown && i === 0, open };
   });
   return out;
 }

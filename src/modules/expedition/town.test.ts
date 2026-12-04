@@ -237,8 +237,18 @@ describe('a place in town an Update renamed (#533)', () => {
   const [chapel] = packTownPlaces([{ entryId: 'chapel-now', name: 'The Lantern Chapel', key: '1', oldIds: ['chapel'] }], new Set(), new Map());
   const entry = (shown: boolean, open = true) => ({ name: 'The Lantern Chapel', kind: 'other', shown, open });
 
-  // Purpose: shown again after the rename, it comes back under the key it was made with (its pieces are read by it), as one line.
-  it('shows it again under the key the list holds', () => {
+  // Purpose: shown again after the rename, it comes back as one line, under the key its campaign place was made with: players
+  // read its pieces by that key.
+  it('shows it again under the key it was made with, and no other', () => {
+    const [was, now] = ['place:chapel', 'place:chapel-now'];
+    expect(withEntry({ [was]: entry(false), [now]: entry(false) }, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true), [now]: entry(false) });
+    expect(withEntry({ [now]: entry(true) }, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true), [now]: entry(false) });
+    expect(withEntry({}, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true) });
+    expect(withEntry({ [was]: entry(true), [now]: entry(true) }, chapel!, { shown: false }, was)).toEqual({ [was]: entry(false), [now]: entry(false) });
+  });
+
+  // Purpose: a place never made in the campaign has no pieces shown, so the key the list holds will do, still as one line.
+  it('shows one never made under the key the list holds', () => {
     expect(withEntry({ 'place:chapel': entry(false) }, chapel!, { shown: true })).toEqual({ 'place:chapel': entry(true) });
     expect(withEntry({ 'place:chapel': entry(false), 'place:chapel-now': entry(false) }, chapel!, { shown: true })).toEqual({ 'place:chapel': entry(false), 'place:chapel-now': entry(true) });
     expect(withEntry({}, chapel!, { shown: true })).toEqual({ 'place:chapel-now': entry(true) });
