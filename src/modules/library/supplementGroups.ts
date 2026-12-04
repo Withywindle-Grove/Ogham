@@ -155,11 +155,15 @@ export function groupTree(groups: readonly SupplementGroup[], entries: readonly 
   return [...tree, ...[...byCategory].map(([name, ids]) => ({ id: '', name, options: ids, parts: [], members: [], children: [] }))];
 }
 
-/** The campaign's pick-many gate: the packs' groups, and the member ids the campaign allows (none stored: every member is off, sp-3). */
-export interface PickGate {
-  groups?: readonly SupplementGroup[];
-  picked?: readonly string[];
-}
+/**
+ * The campaign's pick-many gate: the packs' groups, and either the member ids the campaign allows (a supplement's lists,
+ * every member off until allowed, sp-3) or, for a setting's own lists, which start allowed (page 62, 62-3, approved
+ * 2026-12-04), the member ids switched off.
+ */
+export type PickGate = { groups?: readonly SupplementGroup[]; picked?: readonly string[] } | { groups?: readonly SupplementGroup[]; off: readonly string[] };
+
+/** Whether a pick-many gate lets this member in: the one reading of `picked` and `off`. */
+export const gateAllows = (gate: PickGate, memberId: string): boolean => ('off' in gate ? !gate.off.includes(memberId) : (gate.picked?.includes(memberId) ?? false));
 
 /**
  * The pick-many group that keeps this class or kindred out of play ('' while it is in play by its group). Only a member
@@ -172,7 +176,7 @@ export function pickOff(entry: { kind: string; packEntryId?: string; data: Recor
   const group = groupNamed(gate.groups, groupId);
   if (!group?.of || group.mode !== 'pickMany' || MEMBER_KIND[group.of] !== entry.kind) return '';
   const id = entry.packEntryId ?? text(entry.data.id);
-  return gate.picked?.includes(id) ? '' : group.id;
+  return gateAllows(gate, id) ? '' : group.id;
 }
 
 /** The members of a pick-many group the campaign allows, by id ("3 of 16 allowed"); none while no ids are stored (sp-3). */

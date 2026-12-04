@@ -83,6 +83,40 @@ describe('requires (A1)', () => {
     expect(changesWith(sources, { fen: { songs: 'on', carry: 'coin' } }).map((c) => c.packId)).toEqual(['fen']);
   });
 
+  // A setting with parts: its first two rules follow "Lantern songs", the second the first; "Reed chorus" is in a preset.
+  const chapters = (choices: Record<string, string>): RuleSource => ({
+    ...reed(choices),
+    packId: 'chapters',
+    kind: 'setting',
+    rules: readOptions([
+      option({ id: 'songs', name: 'Lantern songs', default: 'off', choices: onOff }),
+      option({ id: 'chorus', name: 'Reed chorus', default: 'off', choices: onOff, requires: { songs: 'on' }, presets: { quiet: 'off' } }),
+      option({ id: 'echo', name: 'Echo verse', default: 'off', choices: onOff, requires: { chorus: 'on' } }),
+    ]),
+    presets: [{ id: 'quiet', name: 'Quiet nights', notes: '' }],
+    supplement: { parts: [{ id: 'music', name: 'Music', kind: 'rules' }], entries: [], writtenFor: '' },
+  });
+
+  // Purpose: in a setting with parts the rules a parent hides are stored at their default, so every reader reads them
+  // off, with what the GM chose kept beside them; when the parent returns they are as they were, and nothing is kept.
+  it('keeps what a setting hides for its parent’s return', () => {
+    const off = changesWith([chapters({ songs: 'on', chorus: 'on', echo: 'on' })], { chapters: { songs: 'off', chorus: 'on', echo: 'on' } })[0]!.next;
+    expect(off).toEqual({ songs: 'off', chorus: 'off', echo: 'off', '$kept:chorus': 'on', '$kept:echo': 'on' });
+    expect(changesWith([chapters(off)], { chapters: { ...off, songs: 'on' } })[0]!.next).toEqual({ songs: 'on', chorus: 'on', echo: 'on' });
+  });
+
+  // Purpose: a supplement with parts (it names its setting) keeps nothing: its add-ons go back to their default.
+  it('keeps nothing in a supplement', () => {
+    const zine: RuleSource = { ...chapters({ songs: 'on', chorus: 'on' }), supplement: { parts: [], entries: [], writtenFor: 'Written for Fen Rules' } };
+    expect(changesWith([zine], { chapters: { songs: 'off', chorus: 'on' } })[0]!.next).toEqual({ songs: 'off', chorus: 'off' });
+  });
+
+  // Purpose: a preset that names a hidden rule decides it: the choice kept from before doesn't come back over it.
+  it('lets a preset replace a kept choice', () => {
+    const plan = presetChanges([chapters({ songs: 'off', chorus: 'off', '$kept:chorus': 'on' })], 'chapters', 'quiet', { attaching: false })!;
+    expect(plan.changes[0]!.next).toEqual({ songs: 'off', chorus: 'off' });
+  });
+
   // Purpose: a parent choice an overlay brought (extends, of-1) counts: the add-on shows while the base option has it.
   it("reads a parent's choice an overlay joined to the base option", () => {
     const base: RuleSource = { ...fen(), presets: [], rules: readOptions([option({ id: 'carry', name: 'Carrying', default: 'none', choices: [{ id: 'none', name: 'Not counted' }] })]) };

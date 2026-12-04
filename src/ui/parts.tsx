@@ -110,6 +110,7 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  tick = false,
 }: {
   label: string;
   options: { value: T; label: string }[];
@@ -119,11 +120,14 @@ export function ButtonRow<T extends string>({
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
+  tick?: boolean;
 }) {
   return (
     <div className={`button-row${sides ? ' button-row--switch' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          {tick && value === o.value && <span aria-hidden="true">✓ </span>}
           {o.label}
         </button>
       ))}

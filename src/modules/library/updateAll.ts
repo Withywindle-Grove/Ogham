@@ -207,7 +207,7 @@ export async function runUpdateAll(
       ? await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack })
       : await runCommand(registry, db, user, importPack, { pack });
     if (!saved.ok) return { done, failed: { file: planned.file, name: pack.meta.name, message: saved.message }, ended: false };
-    done.push({ file: planned.file, name: pack.meta.name, packId: target ? target.id : saved.value, updated: target !== null });
+    done.push({ file: planned.file, name: pack.meta.name, packId: typeof saved.value === 'string' ? saved.value : saved.value.packId, updated: target !== null });
   }
   return { done, failed: null, ended: false };
 }

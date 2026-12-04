@@ -53,6 +53,7 @@ import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
@@ -192,6 +193,38 @@ world.tables.library_entries.push({ id: 'entry-glimmer', pack_id: 'pack-river', 
 world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-10-17T12:00:00Z' });
 world.tables.library_entries.push({ id: 'entry-fen-warden', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd6', notes: 'Wardens of the fen lamps.', requirements: { STR: 9 }, primeRequisites: ['STR'] } });
 world.tables.campaign_packs.push({ id: 'campaign-pack-fen', campaign_id: campaign, pack_id: 'pack-fen', option_choices: {}, overrides: {}, priority: 2 });
+// Places the campaign made from River Rules, for the Update preview's places (ticket #384; frame 58-5), only with
+// ?refresh=1: the mill the GM edited (a note of his own), the long-named customs shed whose two pieces players saw,
+// and the lock untouched; and Reed Hollow, using River Rules but run by Ada, where Priya plays.
+if (new URLSearchParams(window.location.search).get('refresh') === '1') {
+  const SHED = 'The Customs Shed on the Long Quay below the Seventeen Lanterns of Reedmouth';
+  const spots = [
+    { id: 'sunken-mill', name: 'The Sunken Mill', text: 'A tall mill, its wheel still.', exit: 'A plank bridge (east)', notes: 'Old Tam keeps it.' },
+    { id: 'customs-shed', name: SHED, text: 'A tarred shed on the quay.', exit: 'A side door to the river', notes: 'The clerk takes bribes.' },
+    { id: 'fen-lock', name: 'The Fen Lock', text: 'A stone lock.', exit: 'The towpath (north)', notes: '' },
+  ];
+  for (const spot of spots) {
+    const data = { id: spot.id, name: spot.name, playerView: { text: spot.text, exits: [{ text: spot.exit }] }, gm: { notes: spot.notes } };
+    world.tables.library_entries.push({ id: `entry-${spot.id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: spot.id, name: spot.name, data });
+    const placeId = `place-river-${spot.id}`;
+    world.tables.places.push({ id: placeId, campaign_id: campaign, name: spot.name, players_name: '', description: '', pack_id: 'pack-river', pack_entry_id: spot.id, undone: false, version: 1, updated_at: '2026-11-20T10:00:00Z' });
+    // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit.
+    const edited = spot.id === 'sunken-mill' ? '\nOwes the party a favour since the flood.' : '';
+    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1 });
+    [
+      ['description', spot.text],
+      ['exit', spot.exit],
+    ].forEach(([kind, body], position) => {
+      const id = `piece-river-${spot.id}-${position}`;
+      world.tables.place_pieces.push({ id, campaign_id: campaign, place_id: placeId, kind, body, lead: '', position, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, version: 1, created_at: '2026-11-20T10:00:00Z' });
+      if (spot.id === 'customs-shed') world.tables.piece_shows.push({ id: `show-${id}`, campaign_id: campaign, group_place_id: 'visit-river-shed', piece_id: id, group_number: 1, shown: true, shown_at: '2026-11-21T10:00:00Z', undone: false });
+    });
+  }
+  const ada = world.addPerson('ada@lantern.example', 'Ada');
+  const hollow = world.addCampaign('Reed Hollow', ada);
+  world.addMember(hollow, gm, 'player');
+  world.tables.campaign_packs.push({ id: 'campaign-pack-river-hollow', campaign_id: hollow, pack_id: 'pack-river', option_choices: {}, overrides: {}, priority: 1 });
+}
 // Two attached packs offering the same rules (rc-fold, 2026-11-20), only with ?clash=1: Rules for this campaign shows
 // two rule cards, folded, one with a long topic and a long choice name (messy data at 375 px).
 if (new URLSearchParams(window.location.search).get('clash') === '1') {
@@ -354,6 +387,9 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       created_at: '2026-12-02T12:00:00Z',
     });
 }
+// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off or setup (layoutSetting.ts).
+const setting = new URLSearchParams(window.location.search).get('setting');
+if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {

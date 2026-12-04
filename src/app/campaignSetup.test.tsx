@@ -7,7 +7,7 @@
 //   * step 3 has one folded group per source with its count line; a pack with no optional rules says "none" and opens nothing;
 //   * open, every rule shows (no Show all), changed first; toggling one leaves every row in place and says "changed"
 //     at once, the order re-sorts when folded and opened again (tf-2, tf-5); a long multi-choice rule is a ▾ button
-//     with "1 of N" opening a sheet (tf-3);
+//     with its choice's place ("3 of 3") opening a sheet (tf-3);
 //   * two packs with the same ruleKey give one card with every pack's choices under its name, and no second row
 //     ("Decided above"); one tap there is the campaign's answer, stored on Create, and Reset clears it (tf-1);
 //   * the step opens with the App section, folded, with the Rules tab's rows; a change there is stored on Create (tf-7);
@@ -211,7 +211,7 @@ describe('set-up step 3: optional rules by source', () => {
     expect(button.textContent).toBe('Basic1 of 3▾');
     await user.click(button);
     await user.click(within(screen.getByRole('dialog', { name: 'Creation method' })).getByRole('button', { name: 'Each player chooses' }));
-    expect(screen.getByRole('button', { name: 'Creation method: Each player chooses, 1 of 3. Change' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Creation method: Each player chooses, 3 of 3. Change' })).toBeTruthy();
     expect(order()).toEqual(['Creation method', 'Item load', 'Re-roll low hit points', 'Weapon skills']);
     // Folded and opened again, the changed rules come first.
     const head = screen.getByRole('button', { name: /4 rules, 2 changed/ });

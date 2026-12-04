@@ -15,14 +15,15 @@
 //     Optional rules kind: listed under it while it is allowed, each "From <adventure>".
 // A pack without parts has no layout: it draws as today.
 
-import { allowedParts, allowedPicks } from './campaignAllowed.ts';
+import { allowedParts, pickAllowed } from './campaignAllowed.ts';
+import { requiredIds } from './libraryList.ts';
 import { partHolds, type PartRow } from './partRows.ts';
 import { pieceKey, switchedOffWords, whoUsesWords } from './pieceUsers.ts';
 import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
 import { groupMembers, groupOf, groupTree, settingWayOf, type GroupNode, type SupplementGroup } from './supplementGroups.ts';
-import { partOf, type SupplementPart } from './supplementParts.ts';
+import { partOf, writtenForNone, type SupplementPart } from './supplementParts.ts';
 
 /** An entry as the layout reads it: the pack's options, and its classes and kindreds (pick lists' members). */
 export interface ListEntry {
@@ -38,6 +39,8 @@ export interface SupplementSource {
   entries: readonly ListEntry[];
   /** "Written for Fen Rules, Advanced" (and "; some rules may not fit." on another setting), '' when it names none. */
   writtenFor: string;
+  /** The packs it needs (`meta.requires`): an add-on's setting; none for the setting itself (Q3 of 4 December). */
+  requires?: readonly string[];
   /** The pack's format version, which decides how a place's stored `type` reads (lb-18, E-D2); absent: 1. */
   formatVersion?: number;
 }
@@ -115,13 +118,12 @@ function commonTiming(items: readonly SupplementItem[]): Timing | '' {
  * today. `rules` are the source's rules on offer (after `withExtends` and `offeredSources`); one not among them (an
  * add-on hidden, an overlay shown on its base) has no row. Counts walk the rules and the parts, never the choices' keys.
  */
-export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> & { supplement?: SupplementSource }): SupplementLayout | null {
+export function supplementLayout(source: Pick<RuleSource, 'kind' | 'rules' | 'choices'> & { supplement?: SupplementSource }): SupplementLayout | null {
   const supplement = source.supplement;
   if (!supplement || supplement.parts.length === 0) return null;
   const { parts, groups = [], entries } = supplement;
   const choices: Choices = source.choices;
-  const partsAllowed = allowedParts(choices);
-  const picked = allowedPicks(choices);
+  const allows = pickAllowed({ kind: source.kind, optionChoices: choices, prefers: supplement.writtenFor, requires: supplement.requires });
   const kindOf = (rule: OptionalRule) => parts.find((p) => p.id === partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === rule.id)?.data ?? {}))?.kind;
   // The rules kind's own rules: an adventure's own rules are listed under their adventure (#326).
   const rules = source.rules.filter((r) => kindOf(r) !== 'adventure');
@@ -132,7 +134,7 @@ export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> &
   const ruleItem = (rule: OptionalRule): SupplementItem => ({ kind: 'rule', rule, pickOne: pickOneIds.has(groupOfRule(rule.id)), on: ruleOn(rule), when: '' });
   const pickItem = (group: SupplementGroup): SupplementItem => {
     const members = groupMembers(group.id, entries, groups).map((e) => e.packEntryId);
-    const allowed = members.filter((id) => picked.includes(id)).length;
+    const allowed = members.filter(allows).length;
     return { kind: 'pick', group, members: members.length, allowed, on: allowed > 0 };
   };
   const optionItems = (ids: readonly string[]) => ids.flatMap((id) => (byId.has(id) ? [ruleItem(byId.get(id)!)] : []));
@@ -171,36 +173,48 @@ export function supplementLayout(source: Pick<RuleSource, 'rules' | 'choices'> &
   const looseItems = loose.map((i) => (i.kind === 'rule' ? { ...i, when: TIMING_WORDS[i.rule.changeLater] } : i));
   const ruleItems = [...topics.flatMap((t) => t.items), ...looseItems];
   const rulesOn = ruleItems.filter((i) => i.on).length;
-  const kindParts = (kind: SupplementPart['kind']) => parts.filter((p) => p.kind === kind);
-  const toolkitParts = kindParts('toolkit');
-  const adventureParts = kindParts('adventure');
-  const allowedOf = (list: readonly SupplementPart[]) => list.filter((p) => partsAllowed.includes(p.id)).length;
-  const on = rulesOn + allowedOf(toolkitParts) + allowedOf(adventureParts);
+  const { toolkit, adventures } = partKinds({ ...source, supplement });
+  const kinds = [toolkit, adventures].flatMap((kind) => kind?.rows ?? []);
+  const on = rulesOn + kinds.filter((row) => row.allowed).length;
   const holds = [
     ...(ruleItems.length > 0 ? [plural(ruleItems.length, 'rule', 'rules')] : []),
-    ...(toolkitParts.length > 0 ? [`${toolkitParts.length} toolkit`] : []),
-    ...(adventureParts.length > 0 ? [plural(adventureParts.length, 'adventure', 'adventures')] : []),
+    ...(toolkit ? [`${toolkit.rows.length} toolkit`] : []),
+    ...(adventures ? [plural(adventures.rows.length, 'adventure', 'adventures')] : []),
     `${none(on)} on`,
   ].join(', ');
-  // An adventure's own rules (sp-13): its options on offer, "From <adventure>" (their timing is not said: 56-3).
-  const ownRules = (part: SupplementPart) =>
-    source.rules
-      .filter((r) => partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === r.id)?.data ?? {}) === part.id)
-      .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: ruleOn(rule), when: '', from: part.name }));
-  const partRow = (part: SupplementPart): PartRow => ({
-    part,
-    meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id), supplement.formatVersion)].filter(Boolean).join('. '),
-    allowed: partsAllowed.includes(part.id),
-    rules: part.kind === 'adventure' ? ownRules(part) : [],
-  });
-  const partsKind = (list: SupplementPart[]) => (list.length > 0 ? { count: `${list.length}, ${none(allowedOf(list))} allowed`, rows: list.map(partRow) } : null);
   return {
     holds,
     writtenFor: supplement.writtenFor,
     rules: ruleItems.length > 0 ? { count: `${ruleItems.length}, ${none(rulesOn)} on`, topics, loose: looseItems, foldTopics: topics.length >= 3 } : null,
-    toolkit: partsKind(toolkitParts),
-    adventures: partsKind(adventureParts),
+    toolkit,
+    adventures,
   };
+}
+
+/**
+ * A pack's GM toolkit and Adventures kinds (C05, #326; 56-3; sp-12, sp-4, sp-13), each null when it has none: a row per
+ * article in the pack's order, saying what it holds, allowed or not; an adventure's own rules on offer listed under it,
+ * "From <adventure>" (their timing is not said: 56-3). A supplement's group draws both; a setting's chapters draw its
+ * Adventures after its last chapter, exactly so (page 62, 62-1 and 62-3, approved 2026-12-04).
+ */
+export function partKinds(source: Pick<RuleSource, 'kind' | 'rules' | 'choices'> & { supplement: SupplementSource }): Pick<SupplementLayout, 'toolkit' | 'adventures'> {
+  const { parts, entries, formatVersion } = source.supplement;
+  const partsAllowed = allowedParts({ kind: source.kind, optionChoices: source.choices, parts });
+  const ownRules = (part: SupplementPart) =>
+    source.rules
+      .filter((r) => partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === r.id)?.data ?? {}) === part.id)
+      .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: choiceOf(rule, source.choices) !== rule.defaultChoice, when: '', from: part.name }));
+  const partRow = (part: SupplementPart): PartRow => ({
+    part,
+    meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id), formatVersion)].filter(Boolean).join('. '),
+    allowed: partsAllowed.includes(part.id),
+    rules: part.kind === 'adventure' ? ownRules(part) : [],
+  });
+  const partsKind = (kind: SupplementPart['kind']) => {
+    const rows = parts.filter((p) => p.kind === kind).map(partRow);
+    return rows.length > 0 ? { count: `${rows.length}, ${none(rows.filter((row) => row.allowed).length)} allowed`, rows } : null;
+  };
+  return { toolkit: partsKind('toolkit'), adventures: partsKind('adventure') };
 }
 
 /**
@@ -233,10 +247,15 @@ export function writtenForWords(prefers: string | undefined, attached: readonly 
   return here ? `Written for ${name}` : `Written for ${name}; some rules may not fit.`;
 }
 
-/** A pack's `meta.prefers` as kept in its extra meta (packFile.ts), or undefined without one. */
+/**
+ * The pack a pack was written for, as kept in its extra meta (packFile.ts): its `meta.prefers` (sp-9), else the first
+ * pack it needs (`meta.requires`), so an add-on says "Written for <setting>" with nothing for its author to add (Q3 of
+ * the sitting of 4 December). Undefined for a pack that names neither: the setting itself.
+ */
 export function storedPrefers(extraMeta: unknown): string | undefined {
-  const value = extraMeta && typeof extraMeta === 'object' && !Array.isArray(extraMeta) ? (extraMeta as { prefers?: unknown }).prefers : undefined;
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  const meta: Record<string, unknown> = extraMeta && typeof extraMeta === 'object' && !Array.isArray(extraMeta) ? { ...extraMeta } : {};
+  const prefers = typeof meta.prefers === 'string' ? meta.prefers.trim() : '';
+  return prefers || requiredIds(meta.requires)[0] || undefined;
 }
 
 /**
@@ -247,8 +266,7 @@ export function storedPrefers(extraMeta: unknown): string | undefined {
 export function settingNameFor(rule: OptionalRule, ownPackId: string, sources: readonly RuleSource[]): string {
   const way = settingWayOf(rule, ownPackId, sources);
   if (way) return way.packName;
-  // A pack read as a setting that is itself a supplement (it has parts) is never "the setting".
-  return sources.find((s) => s.packId !== ownPackId && s.kind === 'setting' && !s.supplement)?.name ?? '';
+  return sources.find((s) => s.packId !== ownPackId && writtenForNone(s))?.name ?? '';
 }
 
 /** A pick-one's choices with its first one named by the setting (C10); its pack's short label goes, so a segment says the name. */
@@ -292,23 +310,24 @@ export interface PickMember {
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * A pick list's members (C3; sp-11), in the pack's order: each class or kindred naming the group, allowed when the
- * campaign stores it "on" (`$pick:<id>`, campaignAllowed.ts; none stored: none allowed, sp-3). With `usersOf` (the
- * Rules tab, #328), each says who uses it, asked by its key ("race/ash-kin", `pieceKey`).
+ * A pick list's members (C3; sp-11), in the pack's order: each class or kindred naming the group, allowed as the
+ * campaign's gate reads it (`pickAllowed`, campaignAllowed.ts: a supplement's when stored "on", sp-3; a setting's until
+ * stored "off", 62-3). With `usersOf` (the Rules tab, #328), each says who uses it, asked by its key ("race/ash-kin",
+ * `pieceKey`).
  */
 export function pickMembers(
   group: SupplementGroup,
-  supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries'>,
-  choices: Choices,
+  source: Pick<RuleSource, 'kind' | 'choices'> & { supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries' | 'writtenFor' | 'requires'> },
   usersOf?: (key: string) => readonly string[],
 ): PickMember[] {
-  const picked = allowedPicks(choices);
+  const { supplement } = source;
+  const allows = pickAllowed({ kind: source.kind, optionChoices: source.choices, prefers: supplement.writtenFor, requires: supplement.requires });
   return groupMembers(group.id, supplement.entries, supplement.groups).map((entry) => ({
     id: entry.packEntryId,
     name: words(entry.data.name) || entry.packEntryId,
     source: words(entry.data.source) || (supplement.parts.find((p) => p.id === partOf(entry.data))?.name ?? ''),
     about: [words(entry.data.description), words(entry.data.notes)].filter(Boolean).join(' '),
-    allowed: picked.includes(entry.packEntryId),
+    allowed: allows(entry.packEntryId),
     ...(usersOf ? { usedBy: usersOf(pieceKey(entry)) } : {}),
   }));
 }

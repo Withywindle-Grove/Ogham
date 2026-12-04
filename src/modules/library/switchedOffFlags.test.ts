@@ -38,6 +38,7 @@ const character = (id: string, name: string, more: Partial<UsesCharacter> = {}):
 const ZINE: FlagLink = {
   id: 'link-zine',
   packId: 'pack-zine',
+  kind: 'homebrew',
   optionChoices: { '$pick:heron-folk': 'on', '$pick:ash-kin': 'off', '$part:boats': 'on' },
   parts: [
     { id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' },
@@ -88,7 +89,7 @@ describe('the switched-off pieces in use', () => {
 
   // Purpose: a pack with no parts and no groups has no switches, so nothing in it is ever flagged.
   it('flags nothing in a pack without switches', () => {
-    expect(offPiecesInUse([{ id: 'link-fen', packId: 'pack-zine', optionChoices: {} }], entries, world)).toEqual([]);
+    expect(offPiecesInUse([{ id: 'link-fen', packId: 'pack-zine', kind: 'setting', optionChoices: {} }], entries, world)).toEqual([]);
   });
 });
 

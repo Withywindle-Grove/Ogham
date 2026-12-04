@@ -4,7 +4,7 @@ import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from '.
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadFieldDefinitions, applySheetLayout } from '../modules/characters/fields.ts';
@@ -21,7 +21,7 @@ import {
 import { EDITABLE } from '../modules/library/editor.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import { importPack, loadBeforeUpdate, loadLibrary, loadPackEntries, updatePack, type LibraryPack } from '../modules/library/library.ts';
+import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions } from '../modules/library/options.ts';
 import type { EntryKind, PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -76,7 +76,13 @@ export function SettingRules({
   const [library, setLibrary] = useState<LibraryPack[]>([]);
   const [version, setVersion] = useState(0);
   const logVersion = useLogVersion();
-  const [busy, setBusy] = useState(false);
+  const [busy, showBusy] = useState(false);
+  // Busy as a ref too: an Undo tapped from the toast, even after leaving this screen, reads it as it is now.
+  const busyNow = useRef(false);
+  const setBusy = (on: boolean) => {
+    busyNow.current = on;
+    showBusy(on);
+  };
   // A move being saved: the list shows the new order at once, and no reload part-way through shows an older one.
   const movingNow = useRef(false);
   const blocked = useBlockedSheet();
@@ -245,32 +251,21 @@ export function SettingRules({
       if (!made.ok) return setProblem(made.message);
       return add(made.value, preview.pack.meta.name, true, preview.pack.entries);
     }
-    // The version an Update replaces, read first: its Undo saves it back, as the Rules library's does (#317, #468).
-    // Not read, nothing is updated.
-    const target = preview.target;
-    const before = await loadBeforeUpdate(db, target.id);
-    if (before === null || before === 'missing') {
-      setBusy(false);
-      return setProblem("Couldn't update the setting rules. Nothing was changed; try again.");
-    }
-    const updated = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: preview.pack });
+    // The Rules library's Update and its Undo (#317), from here too (#468; ruling 7 of supplement-import's sitting C).
+    const updated = await updateWithUndo(registry, db, user, preview.target, preview.pack);
     setBusy(false);
     if (!updated.ok) return setProblem(updated.message);
     done(null);
-    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void undoUpdate(target, before) });
+    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void updated.value({ isBusy: () => busyNow.current, setBusy, onDone: undone }) });
   }
 
-  /**
-   * An Update's Undo from here (#468; ruling 7 of supplement-import's sitting C): the Rules library's (#317), the same
-   * Update with the version read just before it and its entries kept, marked removed. The page reads again.
-   */
-  async function undoUpdate(target: LibraryPack, before: { pack: ReadPack; kept: PackEntry[] }) {
-    setBusy(true);
-    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept });
-    setBusy(false);
-    if (!undone.ok) return setProblem(undone.message);
-    setSettled((n) => n + 1);
-    setVersion((v) => v + 1);
+  /** After an Update's Undo: the page reads again, and an open preview closes (it compared with the undone version). */
+  function undone(result: CommandResult<string>) {
+    if (result.ok) {
+      setPreview(null);
+      setSettled((n) => n + 1);
+    } else toast({ text: result.message, error: true }); // not `problem`: seen after leaving this screen too
+    if (result.ok || result.reason === 'stale') setVersion((v) => v + 1);
   }
 
   if (choosing) {

@@ -21,12 +21,14 @@
 //     back). The parent is read from the add-on's own pack first, else the first pack (top of the stack) with it.
 //   * presetChanges: a pack's preset (`optionPresets`, each option's `presets`; A8): what using it would change, and
 //     what it leaves (a locked rule once the campaign has started).
+import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
 import { extendsOption, madeChoice, ownChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
+import { inChapters } from './supplementParts.ts';
 
 /** When a rule can change, in words (lr-6). */
 export const WHEN_WORDS: Record<OptionalRule['changeLater'], string> = {
@@ -322,14 +324,16 @@ export interface ChoicesChange {
 
 /**
  * Every pack's choices a change makes (A1): the edits given (by pack id), then each add-on they hide set back to its
- * default, in whatever pack it is. Only the packs whose choices move, each with what it had before (for Undo).
+ * default, in whatever pack it is; a pack in chapters (`inChapters`) keeps what it hides for its parent's return (campaignAllowed.ts).
+ * Only the packs whose choices move, each with what it had before (for Undo).
  */
 export function changesWith(sources: readonly RuleSource[], edits: Readonly<Record<string, Choices>>): ChoicesChange[] {
-  const edited = sources.map((s) => (edits[s.packId] ? { ...s, choices: edits[s.packId]! } : s));
+  const keeps = inChapters;
+  const edited = sources.map((s) => ({ ...s, choices: keeps(s) ? withKeptBack(edits[s.packId] ?? s.choices) : (edits[s.packId] ?? s.choices) }));
   const settled = settleRequires(edited);
   return sources.flatMap((source, i) => {
-    const next = settled[i]!.choices;
-    return source.rules.some((r) => choiceOf(r, next) !== choiceOf(r, source.choices)) ? [{ packId: source.packId, previous: source.choices, next }] : [];
+    const next = keeps(source) ? keepingHidden(edited[i]!.choices, settled[i]!.choices) : settled[i]!.choices;
+    return source.rules.some((r) => choiceOf(r, next) !== choiceOf(r, source.choices) || next[keptKey(r.id)] !== source.choices[keptKey(r.id)]) ? [{ packId: source.packId, previous: source.choices, next }] : [];
   });
 }
 
@@ -373,7 +377,8 @@ export function presetChanges(sources: readonly RuleSource[], packId: string, pr
   const source = sources.find((s) => s.packId === packId);
   const preset = source?.presets?.find((p) => p.id === presetId);
   if (!source || !preset) return null;
-  const next: Record<string, string> = { ...source.choices };
+  const replaced = source.rules.filter((r) => r.presets?.[presetId] !== undefined && (attaching || r.changeLater !== 'lock'));
+  const next = withoutKept(source.choices, replaced.map((r) => r.id));
   const kept: PresetPlan['kept'] = [];
   for (const rule of source.rules) {
     const wanted = ownChoice(rule.presets ?? {}, presetId);

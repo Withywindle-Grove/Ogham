@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UsesCampaign, UsesCharacter } from './entryUses.ts';
 import { comparePacks, type EntryKind, type PackEntry } from './packFile.ts';
-import { changedCountWords, updateButtonWords, updateCounts, updateNames, voiceOf } from './updateNames.ts';
+import { changedCountWords, renamedUsers, updateButtonWords, updateNames, voiceOf } from './updateNames.ts';
 
 const PACK = 'p-reed';
 const ZINE = 'The Reed Zine';
@@ -106,21 +106,7 @@ describe('the pronoun read from the sheet', () => {
   });
 });
 
-describe('the counts and the button', () => {
-  const diff = comparePacks(
-    [entry('race', 'ash-kin', 'Ash-kin'), entry('spell', 'mud-step', 'Mud step'), entry('spell', 'bog-hum', 'Bog hum', { level: 1 })],
-    [entry('race', 'ash-born', 'Ash-born', { replaces: ['ash-kin'] }), entry('spell', 'bog-hum', 'Bog hum', { level: 2 })],
-  );
-
-  // Purpose: a count of 0 is not drawn (here nothing is new), and each count carries its list.
-  it('leaves out a count of 0', () => {
-    expect(updateCounts(diff)).toEqual([
-      { label: 'Renamed', count: 1, names: ['Ash-kin, now called Ash-born'] },
-      { label: 'Removed', count: 1, names: ['Mud step'] },
-      { label: 'Changed', count: 1, names: ['Bog hum'] },
-    ]);
-  });
-
+describe('the button and the names’ line', () => {
   // Purpose: the one button says how many campaigns the Update reaches, and plain "Update" for none.
   it('says the campaigns on the button for 0, 1 and 3', () => {
     expect(updateButtonWords(0)).toBe('Update');
@@ -132,5 +118,15 @@ describe('the counts and the button', () => {
   it('counts the characters it changes', () => {
     expect(changedCountWords(1)).toBe('1 character it changes');
     expect(changedCountWords(2)).toBe('2 characters it changes');
+  });
+});
+
+describe('who uses a renamed entry (frame 58-4, #384)', () => {
+  // Purpose: the renames' list says who holds each renamed entry, by its new key; a rename no one holds is left out.
+  it('names the characters holding a renamed entry by its old id, and leaves out a rename no one holds', () => {
+    const renamedSpell = [...after, entry('spell', 'reed-song', 'Reed song', { replaces: ['reed-call'] })].filter((e) => e.packEntryId !== 'reed-call');
+    const users = renamedUsers(before, comparePacks(before, renamedSpell), world, PACK);
+    expect(Object.fromEntries(users)).toEqual({ 'race/ash-born': ['Wren'], 'spell/reed-song': ['Moss'] });
+    expect(renamedUsers(before, comparePacks(before, after), { campaigns: [marsh, winter], characters: [pell] }, PACK).size).toBe(0);
   });
 });

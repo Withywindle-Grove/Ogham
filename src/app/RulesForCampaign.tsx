@@ -42,11 +42,13 @@ import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
-import type { SupplementPart } from '../modules/library/supplementParts.ts';
+import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
+import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
@@ -61,7 +63,7 @@ import { calendarStartOf, monthsOf, startIndex } from '../modules/expedition/clo
 import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startTimeOf, startTimeWords, type Clock } from '../modules/expedition/play.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import './EntryEditor.css';
-import { fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
+import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
 
 type Settings = Record<string, Json | undefined>;
 
@@ -407,6 +409,7 @@ export function RulesForCampaign({
             ...(link.groups ? { groups: link.groups } : {}),
             entries: setting!.all.filter((e) => e.packId === link.packId),
             writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
+            ...(link.requires ? { requires: link.requires } : {}),
             ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
           },
         }
@@ -414,6 +417,9 @@ export function RulesForCampaign({
   })));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
+  // The classes and kindreds any attached pack allows, as the campaign reads them: a list's "nobody can make a
+  // character" counts every pack ("Count every pack", ruled 4 December).
+  const kindsAllowed = kindsIn(entriesInPlay(setting?.all ?? []));
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
@@ -464,7 +470,7 @@ export function RulesForCampaign({
   }
 
   // A supplement's row says its own source line and names a pick-one's first choice by the setting (C2, C10).
-  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices']; defaultChoice?: string } = {}) => (
+  const rowOf = (source: (typeof sources)[number], option: OptionalRule, own: { source?: string; choices?: OptionalRule['choices']; defaultChoice?: string; chapter?: 'tablet' | 'phone' } = {}) => (
     <RuleRow
       key={option.id}
       name={option.name}
@@ -475,6 +481,8 @@ export function RulesForCampaign({
       defaultChoice={own.defaultChoice ?? option.defaultChoice}
       decided={decidedAbove(clashes, source.packId, option)}
       manual={option.manual}
+      chapter={own.chapter}
+      pageAndWhen={pageAndWhen(option)}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
@@ -508,6 +516,41 @@ export function RulesForCampaign({
   shown.forEach((source, index) => {
     const changedCount = changedFirst(source.rules, source.choices).changed.length;
     const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
+    // A setting, or an add-on to one, draws in the book's chapters (57-1; Q3 of the sitting of 4 December), read before
+    // its hidden follow-ups are left out: they count.
+    const tree = inChapters(source) ? settingChapters(sources, source.packId, { kindsAllowed }) : null;
+    if (tree) {
+      groups.push({
+        id: sourceGroup(source.link.id),
+        name: source.name,
+        rules: [],
+        lead: index === 0 ? clashCallouts : undefined,
+        supplement: (
+          <SettingGroup
+            title={source.name}
+            tree={tree}
+            top={presets}
+            phone={single}
+            ruleRow={(row) => rowOf(source, row.rule, { source: row.line, chapter: single ? 'phone' : 'tablet' })}
+            pickList={(row) =>
+              source.supplement
+                ? {
+                    members: pickMembers(row.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)),
+                    blocked: retired ? RETIRED_WORDS : undefined,
+                    onBlocked: (why) => toast({ text: why }),
+                    onChange: (ids, allowed) => allow(source.link.id, ids, allowed),
+                    onUndo: (visit) => allowBack(source.link.id, visit),
+                  }
+                : null
+            }
+            adventureRule={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
+            onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
+            partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
+          />
+        ),
+      });
+      return;
+    }
     // A supplement (a pack with parts) draws as its group, its kinds folded until the GM opens them (C2; 56-3).
     const layout = supplementLayout(source);
     if (layout) {
@@ -527,7 +570,7 @@ export function RulesForCampaign({
             pickRow={(item) => (
               <PickListRow
                 name={item.group.name}
-                members={source.supplement ? pickMembers(item.group, source.supplement, source.choices, (key) => usersOf([key], source.packId)) : []}
+                members={source.supplement ? pickMembers(item.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)) : []}
                 blocked={retired ? RETIRED_WORDS : undefined}
                 onBlocked={(why) => toast({ text: why })}
                 onChange={(ids, allowed) => allow(source.link.id, ids, allowed)}
@@ -572,8 +615,9 @@ export function RulesForCampaign({
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
-      const next = { ...choices };
-      for (const o of rules) if (o.changeLater !== 'lock' && choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
+      const open = rules.filter((r) => r.changeLater !== 'lock');
+      const next = withoutKept(choices, open.map((o) => o.id));
+      for (const o of open) if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));

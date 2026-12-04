@@ -2,10 +2,11 @@
 // all its entries in one database step (import_pack), so nothing is ever half-saved. Library changes are
 // account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
 // logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
-// read before it (`loadBeforeUpdate`).
-import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
+// read before it (`updateWithUndo`).
+import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { refreshesOf } from '../expedition/refreshPlaces.ts';
 import { allRows } from './allRows.ts';
 import { checkEntry } from './editor.ts';
 import { keepOnSave } from './keptEntries.ts';
@@ -181,11 +182,18 @@ export async function loadBeforeUpdate(db: Db, packId: string): Promise<{ pack: 
 
 /**
  * What import_pack takes: the pack's details and its entries; on a save over a stored pack, `keep`: the entries the file
- * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`); and on an
- * Update's Undo, `kept`: entries written back as they were and marked removed (`meta.restore_kept`; finding 3).
+ * leaves out that something still uses, which the database keeps, marked removed (#316, `keepOnSave`); on an Update's
+ * Undo, `kept`: entries written back as they were and marked removed (`meta.restore_kept`; finding 3); and `places`:
+ * the made places the Update refreshes, or the Update whose refresh the Undo puts back (#382).
  */
-const toArgs = (pack: ReadPack, keep?: { kind: string; pack_entry_id: string }[], kept: readonly PackEntry[] = []): { meta: Json; entries: Json } => ({
+const toArgs = (
+  pack: ReadPack,
+  keep?: { kind: string; pack_entry_id: string }[],
+  kept: readonly PackEntry[] = [],
+  places: { places?: Json[]; undo_places_of?: string } = {},
+): { meta: Json; entries: Json } => ({
   meta: {
+    ...places,
     ...(keep ? { keep } : {}),
     ...(kept.length > 0 ? { restore_kept: kept.map((entry) => ({ kind: entry.kind, pack_entry_id: entry.packEntryId })) } : {}),
     name: pack.meta.name,
@@ -308,6 +316,14 @@ export const deletePack = defineCommand({
   run: async (db, _user, input) => fromWrite(await db.from('packs').delete().eq('id', input.packId).select('id')),
 });
 
+/** What an Update did: the pack, the id its Undo names it by (`undoes`), and what it left alone. */
+export interface PackUpdated {
+  packId: string;
+  updateId: string;
+  /** Campaigns using the pack whose GM is someone else: their places stay as they are. A count, never a name (2a). */
+  otherCampaigns: number;
+}
+
 /**
  * Replaces a pack's contents with a newer file's (entries matched by kind and id). Your own packs only. An entry the
  * file leaves out that a character, a campaign's rule choice or a place still uses is kept, marked removed (#316).
@@ -315,18 +331,65 @@ export const deletePack = defineCommand({
  * with the version read before it (`loadBeforeUpdate`): the entries it changed or dropped come back as they were, the
  * entries kept, marked removed, before it (`kept`) are written back whole and marked removed again (spec review,
  * finding 3), and an entry the Undo leaves out that something now uses is kept in turn.
+ * In the same request, the places made from the pack in the updating GM's own campaigns take the new words where the GM
+ * has not edited them (`refreshesOf`; #382). Its Undo names the Update it undoes (`undoes`), and the database puts the
+ * old words back from that Update's events.
  */
 export const updatePack = defineCommand({
   name: 'library.update',
-  target: (input: { packId: string; ownerUserId: string; pack: ReadPack; kept?: readonly PackEntry[] }) => ({ ownerUserId: input.ownerUserId }),
+  target: (input: { packId: string; ownerUserId: string; pack: ReadPack; kept?: readonly PackEntry[]; undoes?: string }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
-  run: async (db, _user, input): Promise<CommandResult<string>> => {
+  run: async (db, user, input, meta): Promise<CommandResult<PackUpdated>> => {
     // The entries written back as kept count as there: an entry the Undo drops that took over one of their ids
     // (`replaces`) is not kept in their place.
     const keep = await keepOnSave(db, input.packId, [...input.pack.entries, ...(input.kept ?? [])]);
-    if (!keep) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept), replace_pack_id: input.packId });
+    const [uses, places] = await Promise.all([
+      db.from('campaign_packs').select('campaign_id').eq('pack_id', input.packId),
+      input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, user.id, input.packId, input.pack.entries).then((list) => list && { places: list }),
+    ]);
+    if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
+    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    return ok(data);
+    return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });
   },
 });
+
+/** An Update's Undo, told of the screen it is tapped from (which may have been left since). */
+export type UpdateUndo = (from: { isBusy: () => boolean; setBusy: (busy: boolean) => void; onDone: (undone: CommandResult<string>) => void }) => Promise<void>;
+
+/**
+ * An Update with its Undo, for every screen that offers one (#504): the version it replaces is read first (not read,
+ * nothing is updated), then `updatePack` saves the new one. The Undo waits for a save under way on its screen, then
+ * saves the held version back by the same command, unless the pack was saved again since the Update: then it writes
+ * nothing (`stale`). `packs.updated_at` tells: the database stamps it on every save of the pack or of its entries.
+ */
+export async function updateWithUndo(
+  registry: CommandRegistry,
+  db: Db,
+  user: CurrentUser,
+  target: Pick<LibraryPack, 'id' | 'ownerUserId'>,
+  pack: ReadPack,
+): Promise<CommandResult<UpdateUndo>> {
+  const save = (input: { pack: ReadPack; kept?: readonly PackEntry[]; undoes?: string }) => runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, ...input });
+  const savedAt = () => db.from('packs').select('updated_at').eq('id', target.id).maybeSingle();
+  const before = await loadBeforeUpdate(db, target.id);
+  if (before === null || before === 'missing') return failed("Couldn't update the setting rules. Nothing was changed; try again.");
+  const updated = await save({ pack });
+  if (!updated.ok) return updated;
+  const wrote = await savedAt();
+  const undo = async (): Promise<CommandResult<string>> => {
+    const now = await savedAt();
+    if (wrote.error || now.error) return failed("Couldn't undo that. Check your connection and try again.");
+    if (now.data?.updated_at !== wrote.data?.updated_at) return stale();
+    // It names the Update it undoes, so the places that Update refreshed get their old words back (`undoes`, #382).
+    const undone = await save({ ...before, undoes: updated.value.updateId });
+    return undone.ok ? ok(undone.value.packId) : undone;
+  };
+  return ok(async (from) => {
+    while (from.isBusy()) await new Promise((next) => setTimeout(next, 100));
+    from.setBusy(true);
+    const undone = await undo();
+    from.setBusy(false);
+    from.onDone(undone);
+  });
+}
