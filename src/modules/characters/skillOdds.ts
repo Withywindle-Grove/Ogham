@@ -13,13 +13,13 @@ const orList = (faces: number[]) => (faces.length === 1 ? String(faces[0]) : `${
 /**
  * A skill value in the pack's style, and its odds both ways (CS-5a; sr-2): a skill rolled `equal-or-over` as its
  * target ("5+", 07), any other skill on a plain die as "1-in-N" ("2-in-6", "1-in-8"; #526), a percentage die ("%",
- * "d%", "d% (…)") as "87%", a value the pack writes in words ("1-2") as it is. Only a d6 skill has its odds in words.
+ * "d%", "d% (…)", "d100") as "87%", a value the pack writes in words ("1-2") as it is. Only a d6 skill has its odds in words.
  */
 export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { shown: string; odds: string | null } {
   const dieText = typeof die === 'string' ? die.trim() : '';
   const sides = plainSides(die);
   if (rollMode === 'equal-or-over' && typeof value === 'number') {
-    const chance = dieText === 'd6' && value >= 1 && value <= 6 ? `, ${7 - value} in 6` : '';
+    const chance = sides === 6 && value >= 1 && value <= 6 ? `, ${7 - value} in 6` : '';
     return { shown: `${value}+`, odds: `Succeeds on ${value} or more${chance}` };
   }
   const inSix = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*6$/i.exec(value) : null;
@@ -28,9 +28,9 @@ export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { sho
     const faces = Array.from({ length: d6 }, (_, i) => 7 - d6 + i);
     return { shown: `${d6}-in-6`, odds: `Succeeds on ${orList(faces)}, ${d6} in 6` };
   }
-  // Any other plain die, read as the d6 is (ruled 2026-12-03, #526): "1-in-8", "2-in-10".
-  if (sides !== null && typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= sides) return { shown: `${value}-in-${sides}`, odds: null };
-  const chance = /^d?%/i.test(dieText) && typeof value === 'number' ? value : typeof value === 'string' && /^\d+%$/.test(value) ? Number(value.slice(0, -1)) : null;
+  // Any other plain die, read as the d6 is (ruled 2026-12-03, #526): "1-in-8", "2-in-10"; a d100 stays a percentage.
+  if (sides !== null && sides !== 100 && typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= sides) return { shown: `${value}-in-${sides}`, odds: null };
+  const chance = (/^d?%/i.test(dieText) || sides === 100) && typeof value === 'number' ? value : typeof value === 'string' && /^\d+%$/.test(value) ? Number(value.slice(0, -1)) : null;
   if (chance !== null) return { shown: percent(chance), odds: `Succeeds on ${chance} or less on d100, ${chance} in 100` };
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value) : null;
   if (plus) return { shown: value as string, odds: `Succeeds on ${plus[1]} or more` };
