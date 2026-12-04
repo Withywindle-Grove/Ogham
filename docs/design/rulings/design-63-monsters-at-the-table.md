@@ -36,13 +36,13 @@ Findings 1, 2, 5 and 8 to 12 were not picked: the frames stand as drawn. Finding
 | Frames | State |
 |---|---|
 | 63-2, 63-5 (Q), 63-6 | Approved by Francis 2026-12-04, as drawn |
-| 63-1, 63-3, 63-4 | Approved 2026-12-04 from the frames as first drawn; redrawn after (m63-6, m63-8); awaiting Francis's look |
-| 63-10, 63-11 | Redrawn or new after the approval (m63-8); awaiting Francis's look |
-| 63-7 to 63-9 (phone) | Claude's (ruled 2026-12-03). The impeccable audit has not run (the skill is not installed), so they are not approved yet |
+| 63-1, 63-3, 63-4 | Approved 2026-12-04 from the frames as first drawn; redrawn after (m63-6, m63-8); the redrawn frames approved by Francis at sitting B, 2026-12-04 ("Yes" to the spec's ⚑ 1) |
+| 63-10, 63-11 | Redrawn or new after the approval (m63-8); approved by Francis at sitting B, 2026-12-04 ("Yes" to the spec's ⚑ 1). What each tap in the pop-up from "Change…" does is ruled as drawn ("Yes" to ⚑ 2) |
+| 63-7 to 63-9 (phone) | Claude's (ruled 2026-12-03). The impeccable audit ran on 2026-12-04; its four findings are fixed on the phone frames only (the solid HP bar at every size, the stepper's − and + at 48 px, a foe as its number, the back ‹ a named 44 px target) and the 18 pictures retaken. Approved by Claude 2026-12-04 |
 
 ## Left open
 
-- What the pop-up from "Change…" does on each tap (63-11's caption: another kind closes it; another row picks that row) is drawn, not ruled: Francis's look settles it.
+- What the pop-up from "Change…" does on each tap (63-11's caption: another kind closes it; another row picks that row) is drawn, not ruled: Francis's look settles it. **Settled at sitting B, 2026-12-04:** ruled as drawn ("Yes" to the spec's ⚑ 2).
 - Done with foes on the card (finding 11) and a foe added at 0 hit points (finding 8) stand as drawn; the fight screens' drawing takes them up.
 - 05 and the spec are not edited here: sitting B follows.
 
