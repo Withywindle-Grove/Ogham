@@ -43,21 +43,21 @@ Francis (2026-11-03): audit every optional rule against what it should do, in th
 | `death-limits` | on | A cap on returns from death, each with a roll | table `onlyWithOption` | Sc: raising the dead (M6/M7) | **unread** |  |
 | `combat-charging · combat-two-weapons · combat-missiles-into-melee · combat-parrying · combat-subduing · combat-splash · combat-invulnerabilities` | on (each) | Seven optional fighting rules | `combat.optional` (a text per option id) | Sc: fight actions (M6); G | **unread** | M6. G lists all seven whatever the choices (X3) |
 | `crossbow-reload` | on | Crossbows fire every other round | none | Sc: fights (M6) | **unread** |  |
-| `age-lifespan` | on | A rolled starting age and lifespan | none (tables in another book) | C: Details (cs-1) | **unread** | O9; can't model without the tables |
+| ~~`age-lifespan`~~ (left the pack: fi-6) | on | A rolled starting age and lifespan | none (tables in another book) | C: Details (cs-1) | **unread** | O9; can't model without the tables |
 | `restricted-weapons` | on | Forbidden weapons usable with the penalty | `weaponProficiency.restrictedWeapons.option` | C: the folded group; K: the equip check | **partly** | O5 tested; the penalty isn't counted in play |
 | `fighter-dominance` | on | Extra attacks against weak foes | none | Sc: fights (M6) | **unread** | Data at the fights review (area 4) |
 | `backstab-increase` | on | A bigger back-stab multiplier at higher levels | none | S: the ability by level; Sc (M6) | **unread** | Data at the fights review (area 4) |
-| `advanced-hit-dice` | on | Larger hit dice for some classes | none (another book) | C and level-up: the hit die | **unread** | O13; can't model without the source |
+| ~~`advanced-hit-dice`~~ (left the pack: fi-6) | on | Larger hit dice for some classes | none (another book) | C and level-up: the hit die | **unread** | O13; can't model without the source |
 | `deaths-door` | on | A dying state before death | `death.byOption[deaths-door=on]` | P and Sc: the death panel (M6-5) | **unread** | M6 |
-| `high-level-play` | on | Humans advance past the usual cap | none | Level-up and XP tables (M7) | **unread** | Whether the book gives the extra levels wasn't checked: area 5 |
+| ~~`high-level-play`~~ (left the pack: fi-6) | on | Humans advance past the usual cap | none | Level-up and XP tables (M7) | **unread** | Whether the book gives the extra levels wasn't checked: area 5 |
 | `training` | on | Levelling needs time and money with a mentor | none | Level-up and downtime (M7) | **unread** | Downtime design (dt rulings) |
 | `xp-magic-items` | on | XP for magic items | none | Award XP (M7) | **unread** |  |
 | `wind-conditions` | on | The detailed daily wind roll for sea travel (the plain one is the standard rule) | both wind tables as reference (0.6.16), the detailed one `onlyWithOption`; no water mode | Sc: a waterborne mode | **unread** | Reference only until a water mode exists (G-106) |
 | `blinded-attacks` | on | Blind characters fight with penalties instead of not at all | none | Sc: the blinded status (M6) | **unread** |  |
-| `slow-weapons` | (removed) | Slow weapons act last | the rule is in `initiative.notes` | Sc: fights (M6) | **removed** | fi-1 (2026-11-04): a base rule in the book, always on; crossbow reloading is the only option |
+| ~~`slow-weapons`~~ (left the pack: fi-1) | (removed) | Slow weapons act last | the rule is in `initiative.notes` | Sc: fights (M6) | **removed** | fi-1 (2026-11-04): a base rule in the book, always on; crossbow reloading is the only option |
 | `magic-armour-size` | on | Magic armour fits one size | none | K: the equip check | **unread** |  |
 | `magic-blade-light` | on | Drawn magic blades shed light | none | Sc: lights | **unread** |  |
-| `cantrips` (stale id: not in classic-advanced 0.6.21; the zine's `zc-i5-opt-cantrips` is the switch) | on | Arcane casters know level-0 spells by level (the zine's rule) | classes' `spellcasting.known.option` | C: First spells' cantrip picks; S | **stale row** (re-checked 2026-11-04, area 5) | The base has no `cantrips` option any more; the classes' `known.option` names the zine's `zc-i5-opt-cantrips` (next row) |
+| ~~`cantrips`~~ (left the pack; the zine's cantrips option, below, is the switch) | on | Arcane casters know level-0 spells by level (the zine's rule) | classes' `spellcasting.known.option` | C: First spells' cantrip picks; S | **stale row** (re-checked 2026-11-04, area 5) | The base has no `cantrips` option any more; the classes' `known.option` names the zine's `zc-i5-opt-cantrips` (next row) |
 | `sub-par-characters` | on | A very weak set of scores may be rolled again | `scores.startOver.option` | C: Scores' start-over callout | **works** |  |
 
 ## fae-woodland — 6 works · 6 partly · 0 broken · 21 unread (33 rows)
@@ -113,7 +113,7 @@ Francis (2026-11-03): audit every optional rule against what it should do, in th
 | `zc-i2-opt-treasure-share-xp` | on | Treasure XP by the share each was given | none | Award XP (M7) | **unread** |  |
 | `zc-i2-opt-quick-equipment` | on | A basic kit plus rolls on class tables | the kit's `option`; nine tables `onlyWithOption` | C: Gear | **partly** | O23: the kit works; the class tables' rolls aren't read |
 | `zc-i4-opt-grimoire-spells-common` | on | Ten grimoire spells join the arcane list | an `extends` list behind the option (fixed today) | C: First spells; S and level-up (M7) | **unread** | Fixed today: they were on the list all the time, so off didn't work. On waits for M7 (pg-1) |
-| `zc-i1-opt-firearms` (stale id: not in the zine 0.5.11) | none · four eras | Which guns exist | none (the gun items are always there) | K and the shop: which guns are offered | **unread** | G-102 |
+| `zc-i1-opt-matchlocks · zc-i1-opt-wheellocks · zc-i1-opt-flintlocks` (one option, ~~zc-i1-opt-firearms~~, until it was split) | on (each) | Which guns exist | the gun items' `option` | K and the shop: which guns are offered | **unread** | G-102. Ids and data re-checked 2026-12-03, the screens not |
 | `zc-i1-opt-armour-penetration` | on | Guns hit metal armour more easily | none; `requires` firearms | Sc (M6) | **unread** | X1 |
 | `zc-i2-opt-energy-weapons` | none · three levels | How common energy weapons are | none | The shop and prices | **unread** | G-102 |
 | `zc-i2-opt-set-to-stun` | on | Energy weapons may stun | none; `requires` energy weapons | Sc (M6) | **unread** | X1 |
