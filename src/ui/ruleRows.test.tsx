@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The optional rules' rows (06 Components: Optional rules list; ruling tf-2, tf-3, tf-5, 2026-11-03). Invented rules.
 //   * up to 3 short choices are a segmented control, the description behind ⓘ; 4, or a long label, the ▾ button
-//     showing the current choice and "1 of N", opening the choices' pop-up;
+//     showing the current choice and its place ("3 of 4"), opening the choices' pop-up;
 //   * "changed (the book: …)" shows at once when a rule isn't at its default;
 //   * a source group shows every rule (no Show all), the changed first; rows hold their place while it stays open and
 //     re-sort when it is folded and opened again;
@@ -49,14 +49,15 @@ describe('a rule row', () => {
     expect(about.getByText('Both sides act at the same time')).toBeTruthy();
   });
 
-  it('4 choices: the ▾ button with the current choice and "1 of 4", opening the pop-up; the description stays on the row', async () => {
+  // Purpose: the ▾ button says the chosen way's own place among them, not always the first (57-3), to a screen reader too.
+  it('4 choices: the ▾ button with the current choice and "3 of 4", opening the pop-up; the description stays on the row', async () => {
     const onChoose = vi.fn();
     const user = userEvent.setup();
     const four = [...TIES, { id: 'gm', name: 'The GM decides', short: 'GM decides' }];
     render(<RuleRow name="Initiative ties" about="What happens when initiative rolls tie." source="Fen Rules" choices={four} current="party" defaultChoice="again" onChoose={onChoose} />);
     expect(screen.getByText('What happens when initiative rolls tie.')).toBeTruthy();
-    const button = screen.getByRole('button', { name: 'Initiative ties: The party acts first, 1 of 4. Change' });
-    expect(button.textContent).toBe('The party acts first1 of 4▾');
+    const button = screen.getByRole('button', { name: 'Initiative ties: The party acts first, 3 of 4. Change' });
+    expect(button.textContent).toBe('The party acts first3 of 4▾');
     await user.click(button);
     await user.click(within(screen.getByRole('dialog', { name: 'Initiative ties' })).getByRole('button', { name: /^The GM decides/ }));
     expect(onChoose).toHaveBeenCalledWith('gm');
@@ -65,6 +66,12 @@ describe('a rule row', () => {
   it('a long label without short: the ▾ button with "1 of 2"', () => {
     render(<RuleRow name="Armour class" source="Fen Rules" choices={[{ id: 'asc', name: 'Ascending armour class' }, { id: 'desc', name: 'Descending' }]} current="asc" defaultChoice="asc" onChoose={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Armour class: Ascending armour class, 1 of 2. Change' })).toBeTruthy();
+  });
+
+  // Purpose: in a setting's chapter a rule the app cannot play says so first, its link last, with no comma to wrap (57-3).
+  it('run by hand in a chapter: the words first, the link last', () => {
+    render(<RuleRow chapter="phone" name="Two callings at once" source="" choices={[{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }]} current="off" defaultChoice="off" onChoose={() => undefined} manual />);
+    expect(screen.getByRole('button', { name: 'Run by hand ›' }).parentElement?.textContent).toBe('The app cannot play it yet. Run by hand ›');
   });
 
   it('says "changed (the book: …)" when the rule is not at its default, and nothing when it is', () => {
@@ -222,7 +229,7 @@ describe('a rule another pack extends (of-1)', () => {
   it('is never a segmented control, and names the pack of an overlay choice in use', () => {
     expect(segmentLabels(CARRY)).toBeNull();
     render(<RuleRow name="Carrying" source="Fen Rules" choices={CARRY} current="slot" defaultChoice="none" onChoose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Carrying: Reed slots, Reed zine, 1 of 3. Change' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Carrying: Reed slots, Reed zine, 3 of 3. Change' })).toBeTruthy();
   });
 
   // Purpose: the choices pop-up shows each pack's name with its choices under it, and one tap on the overlay's

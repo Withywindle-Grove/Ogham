@@ -43,17 +43,18 @@ const PLACE_ORDER = ['region', 'area', 'location', 'floor', 'room', 'building', 
  * locations, 9 creatures, 2 tables"): its places first, by the screen's word for their type, then each other kind in the
  * library's order (`holdsLine`'s), creatures and things in 56's words. Options are left out (an adventure's own rules
  * are listed under it). '' when it holds nothing. `formatVersion` is the pack's (absent: 1, as the place loaders read it).
+ * `first` are kinds said before the others, in its order and words (a setting's, page 57: settingChapters.ts).
  */
-export function partHolds(entries: readonly { kind: string; data: Record<string, unknown> }[], formatVersion = 1): string {
+export function partHolds(entries: readonly { kind: string; data: Record<string, unknown> }[], formatVersion = 1, first: Partial<Record<EntryKind, [string, string]>> = {}): string {
   const placeWords = entries.filter((e) => e.kind === 'location').map((e) => placeWord(e.data, formatVersion));
   const places = PLACE_ORDER.flatMap((word) => {
     const n = placeWords.filter((w) => w === word).length;
     return n === 0 ? [] : [`${n} ${n === 1 ? word : wordPair(word)[1]}`];
   });
-  const others = (Object.keys(KIND_WORDS) as EntryKind[]).flatMap((kind) => {
+  const others = [...new Set([...Object.keys(first), ...Object.keys(KIND_WORDS)] as EntryKind[])].flatMap((kind) => {
     const n = kind === 'location' || kind === 'option' ? 0 : entries.filter((e) => e.kind === kind).length;
     if (n === 0) return [];
-    const [one, many] = PART_WORDS[kind] ?? KIND_WORDS[kind];
+    const [one, many] = first[kind] ?? PART_WORDS[kind] ?? KIND_WORDS[kind];
     return [`${n} ${n === 1 ? one : many}`];
   });
   return [...places, ...others].join(', ');

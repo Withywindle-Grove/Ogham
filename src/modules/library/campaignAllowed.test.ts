@@ -16,15 +16,18 @@ import {
   isAllowedKey,
   listOf,
   partKey,
+  pickAllowed,
   pickKey,
   switchedOffAt,
   withPartAllowed,
   withMoved,
+  withoutKept,
   withPicks,
+  withRulesAtDefaults,
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
-import { entriesInPlay } from './optionGate.ts';
+import { entriesInPlay, optionGate } from './optionGate.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
 import { changesWith } from './ruleGroups.ts';
@@ -36,7 +39,7 @@ const KIN_CLASSES = ['ash-kin-warden', 'reed-kin-singer', 'moss-kin-tracker', 's
 const ZINE = JSON.stringify({
   format: 'tabletop-pack',
   formatVersion: 2,
-  meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine' },
+  meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine', requires: ['fen-rules'] },
   parts: [
     { id: 'zine-rules', name: 'Zine rules', kind: 'rules' },
     { id: 'mire-beasts', name: 'Beasts of the mire', kind: 'toolkit', group: 'zine-toolkit' },
@@ -117,7 +120,7 @@ describe('the allowed state, stored', () => {
     expect([partKey('mire-beasts'), pickKey('ash-kin-warden')]).toEqual(['$part:mire-beasts', '$pick:ash-kin-warden']);
     expect(isAllowedKey('$part:mire-beasts') && isAllowedKey('$pick:x') && !isAllowedKey('chapel-tide')).toBe(true);
     const choices = { 'reed-dice': 'on', '$part:mire-beasts': 'on', '$part:drowned-chapel': 'off', '$pick:ash-kin-warden': 'on' };
-    expect(allowedParts(choices)).toEqual(['mire-beasts']);
+    expect(allowedParts({ kind: 'setting', optionChoices: choices })).toEqual(['mire-beasts']);
     expect(allowedPicks(choices)).toEqual(['ash-kin-warden']);
   });
 
@@ -132,10 +135,51 @@ describe('the allowed state, stored', () => {
     expect(withMoved(done, after, before)).toEqual(since);
   });
 
+  // Purpose: setting some rules forgets what was kept for those only; every other key stays.
+  it('forgets what was kept for the rules named', () => {
+    expect(withoutKept({ chorus: 'off', '$kept:chorus': 'on', '$kept:echo': 'on', '$part:chorus': 'on' }, ['chorus'])).toEqual({ chorus: 'off', '$kept:echo': 'on', '$part:chorus': 'on' });
+  });
+
   // Purpose: a pack with no parts and no groups gets no gate, so it reads as before; one with parts and nothing stored allows none.
   it('gives no gate to a pack without parts, and an empty one to a supplement with nothing stored', () => {
-    expect(gateOf({ optionChoices: {} })).toBeUndefined();
-    expect(gateOf({ optionChoices: {}, parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }] })).toEqual({ parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }], allowed: [] });
+    expect(gateOf({ kind: 'homebrew', optionChoices: {} })).toBeUndefined();
+    expect(gateOf({ kind: 'homebrew', optionChoices: {}, parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }] })).toEqual({ parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }], allowed: [] });
+  });
+
+  // Purpose: the setting itself starts its own lists with every member allowed and keeps out only a member switched
+  // off (62-3), while an add-on's and a supplement's members stay off until allowed (sp-3); a switch-off from nothing
+  // stored still has its date, as a toolkit's on from the start has (56-4).
+  it("starts the setting's own lists allowed", () => {
+    const groups = [{ id: 'allowed-classes', name: 'Allowed classes', mode: 'pickMany' as const, of: 'classes' as const }];
+    const warden = { kind: 'class', packEntryId: 'lantern-warden', data: { id: 'lantern-warden', group: 'allowed-classes' } };
+    const witch = { ...warden, packEntryId: 'reed-witch', data: { id: 'reed-witch', group: 'allowed-classes' } };
+    const setting = { kind: 'setting' as const, optionChoices: { '$pick:reed-witch': 'off' }, groups };
+    expect([warden, witch].map((e) => optionGate(e, {}, gateOf(setting)).inPlay)).toEqual([true, false]);
+    expect(optionGate(warden, {}, gateOf({ ...setting, requires: ['fen-rules'] })).inPlay).toBe(false);
+    expect(optionGate(warden, {}, gateOf({ ...setting, prefers: 'fen-rules' })).inPlay).toBe(false);
+    expect(optionGate(warden, {}, gateOf({ ...setting, kind: 'homebrew' })).inPlay).toBe(false);
+    expect([pickAllowed(setting)('lantern-warden'), pickAllowed(setting)('reed-witch')]).toEqual([true, false]);
+    const line = { type: 'rules.setOptions', seq: 1, targetTable: 'campaign_packs', targetId: 'link', before: { option_choices: {} }, after: { option_choices: { '$pick:reed-witch': 'off' } }, createdAt: '2026-12-04T09:00:00Z' };
+    expect(switchedOffAt([line], 'link', pickKey('reed-witch'), setting)).toEqual({ at: '2026-12-04T09:00:00Z' });
+  });
+
+  // Purpose: "Allow none" on a list that starts off (a supplement's, an add-on's, or one named for its setting by
+  // `prefers`) writes "off" over nothing for members never on; none of them has a switch-off date, while the setting's
+  // own list and a toolkit on from the start do (56-4; review finding 3 of #459).
+  it('dates a switch-off from nothing only where the piece started allowed', () => {
+    const line = (key: string) => ({ type: 'rules.setOptions', seq: 1, targetTable: 'campaign_packs', targetId: 'link', before: { option_choices: {} }, after: { option_choices: { [key]: 'off' } }, createdAt: '2026-12-04T09:00:00Z' });
+    const at = { at: '2026-12-04T09:00:00Z' };
+    const witch = pickKey('reed-witch');
+    const setting = { kind: 'setting' as const };
+    expect(switchedOffAt([line(witch)], 'link', witch, setting)).toEqual(at);
+    expect(switchedOffAt([line(witch)], 'link', witch, { kind: 'homebrew' })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, { ...setting, requires: ['fen-rules'] })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, { ...setting, prefers: 'Fen Rules' })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, {})).toBeNull();
+    const parts = [{ id: 'advice', name: 'Advice', kind: 'toolkit' as const, startsOn: true as const }, { id: 'beasts', name: 'Beasts', kind: 'toolkit' as const }];
+    expect(switchedOffAt([line(partKey('advice'))], 'link', partKey('advice'), { ...setting, parts })).toEqual(at);
+    expect(switchedOffAt([line(partKey('beasts'))], 'link', partKey('beasts'), { ...setting, parts })).toBeNull();
+    expect(switchedOffAt([line(partKey('advice'))], 'link', partKey('advice'), { kind: 'homebrew', parts })).toBeNull();
   });
 
   // Purpose: the stored parts and groups come back on the pack link as the import wrote them.
@@ -212,7 +256,7 @@ describe('a switch-off, read from its logged event (56-4)', () => {
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], false));
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
     const off = log.filter((e) => e.targetId === linkId).at(-1)!;
-    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'))).toEqual({ at: off.createdAt });
+    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'), await zineLink())).toEqual({ at: off.createdAt });
     const link = await zineLink();
     expect(listOf(pickKey('ash-kin-warden'), link, zineEntries())).toBe('New kin-classes');
     expect(listOf(partKey('mire-beasts'), link, zineEntries())).toBe('Mire toolkit');
@@ -225,8 +269,8 @@ describe('a switch-off, read from its logged event (56-4)', () => {
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], false));
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], true));
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
-    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'))).toBeNull();
-    expect(switchedOffAt(log, linkId, pickKey('salt-kin-diver'))).toBeNull();
+    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'), await zineLink())).toBeNull();
+    expect(switchedOffAt(log, linkId, pickKey('salt-kin-diver'), await zineLink())).toBeNull();
   });
 });
 
@@ -265,5 +309,21 @@ describe('a supplement’s copy kept out never wins the stack (sp-8)', () => {
     const lurker = (await loaded()).all.find((e) => e.kind === 'statBlock' && e.packEntryId === 'bog-lurker')!;
     expect(lurker.packId).toBe('pack-fen');
     expect(lurker.optionOff).toBeUndefined();
+  });
+});
+
+describe("set-up's Reset to the books' defaults (sitting C of #459)", () => {
+  // Purpose: Reset on set-up puts every rule back at its default and leaves every toolkit, article and pick list as the
+  // GM set it, as the Rules tab's Reset does; a choice kept for a hidden follow-up goes with the rules.
+  it('touches rules only', () => {
+    const now = { 'long-road': 'on', carrying: 'detailed', [partKey('advice')]: 'off', [partKey('barrow-article')]: 'on', [pickKey('ash-kin')]: 'on', '$kept:human-knack': 'on' };
+    expect(withRulesAtDefaults(now, { 'long-road': 'off', carrying: 'light', 'human-knack': 'off' })).toEqual({
+      'long-road': 'off',
+      carrying: 'light',
+      'human-knack': 'off',
+      [partKey('advice')]: 'off',
+      [partKey('barrow-article')]: 'on',
+      [pickKey('ash-kin')]: 'on',
+    });
   });
 });
