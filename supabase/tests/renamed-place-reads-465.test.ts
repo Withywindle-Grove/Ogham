@@ -1,11 +1,14 @@
 // Ticket #465 (spec supplement-import, sitting C, ruling 3): a place made in play whose pack entry an Update renamed keeps
 // its ways on, its shared knowledge and its map number in the town's list, as a player reads them
-// (supabase/migrations/20261203235000_renamed_place_reads_465.sql). Tested on what the database sends a player (hard
+// (supabase/migrations/20261203235000_renamed_place_reads_465.sql, and 20261203235500_renamed_route_ends_465.sql for the
+// ids a route names). Tested on what the database sends a player (hard
 // rule 5). TEST project or CI's local database; invented packs, places and words. What it checks, in plain words:
 //   * after an Update renames every place of the pack, a player reads exactly what they read before it: the same ways
 //     on, names, numbers and Area; the same shared sections under the same places' names; the same numbers in the town;
 //   * what was closed stays closed: a hidden way, a way that opens after a visit nobody made, an unexplored place's name,
 //     a number under "Elsewhere", a section taken back, a place in town the GM hides;
+//   * the same where the Update left the pack's routes naming a place by its old id;
+//   * a player of another group, and a user who isn't in the campaign, read nothing of the group's through the rename;
 //   * an old id that is still one of the pack's places, or that two of its places claim, is no rename; a pack taken off
 //     the campaign sends nothing;
 //   * the GM can take back a section shared before the rename, share it again and undo each; the GM's sheet says what
@@ -19,6 +22,7 @@ import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { loadKnowledgeShares, loadPlayersKnowledge, setKnowledgeShare, shareOf } from '../../src/modules/expedition/placeKnowledge.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { loadPlaceChain, oldIdsOf } from '../../src/modules/expedition/placeRules.ts';
+import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { loadSceneTowns } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
@@ -30,8 +34,8 @@ import { buildWorld, must, tearDownWorld, type Person, type World } from './worl
 let world: World;
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
-async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O> {
-  const done = await runCommand(registry, asDb(world.gm), (await loadCurrentUser(asDb(world.gm))) as CurrentUser, command, input);
+async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I, person: Person = world.gm): Promise<O> {
+  const done = await runCommand(registry, asDb(person), (await loadCurrentUser(asDb(person))) as CurrentUser, command, input);
   if (!done.ok) throw new Error(done.message);
   return done.value;
 }
@@ -39,11 +43,16 @@ async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], i
 type Json = Record<string, unknown>;
 const row = [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }];
 
-/** The fen: after the Update every place has a new id ("…-now") and lists its old one; nothing else differs. */
-const fenPack = (renamed: boolean) => {
+type Names = 'from' | 'to' | 'opensAfter';
+/**
+ * The fen: after the Update every place has a new id ("…-now") and lists its old one; nothing else differs. `stale`: the
+ * ids of places the routes still name as they were.
+ */
+const fenPack = (renamed: boolean, stale: readonly Names[] = []) => {
   const id = (old: string) => (renamed ? `${old}-now` : old);
+  const named = (by: Names, old: string) => (stale.includes(by) ? old : id(old));
   const place = (old: string, rest: Json): Json => ({ id: id(old), ...(renamed ? { replaces: [old] } : {}), ...rest });
-  const route = (name: string, to: string, rest: Json = {}): Json => ({ id: `way-${name}`, from: id('mill'), to: id(to), hidden: false, oneWay: false, travel: row, ...rest });
+  const route = (name: string, to: string, rest: Json = {}): Json => ({ id: `way-${name}`, from: named('from', 'mill'), to: named('to', to), hidden: false, oneWay: false, travel: row, ...rest });
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
@@ -69,8 +78,8 @@ const fenPack = (renamed: boolean) => {
       routes: [
         route('weir', 'weir'),
         // Open: the party has been at the weir. Shut: nobody has been in the cellar. Hidden: the GM's.
-        route('loft', 'loft', { opensAfter: id('weir') }),
-        route('shed', 'shed', { opensAfter: id('cellar') }),
+        route('loft', 'loft', { opensAfter: named('opensAfter', 'weir') }),
+        route('shed', 'shed', { opensAfter: named('opensAfter', 'cellar') }),
         route('cellar', 'cellar', { hidden: true }),
         route('cairn', 'cairn'),
       ],
@@ -80,7 +89,7 @@ const fenPack = (renamed: boolean) => {
   return read.pack;
 };
 
-/** A campaign of its own with this pack, Player A's character in its party. */
+/** A campaign of its own with this pack, Player A's character in group 1 and Player B's in group 2. */
 async function campaignWith(packId: string): Promise<string> {
   const campaignId = must(await world.admin.from('campaigns').insert({ name: 'The Sedge Fen', created_by: world.gm.id }).select('id').single()).id as string;
   must(
@@ -89,10 +98,15 @@ async function campaignWith(packId: string): Promise<string> {
       .insert([
         { campaign_id: campaignId, user_id: world.gm.id, base_role: 'gm' },
         { campaign_id: campaignId, user_id: world.playerA.id, base_role: 'player' },
+        { campaign_id: campaignId, user_id: world.playerB.id, base_role: 'player' },
       ])
       .select(),
   );
-  must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'Odo the Reedcutter', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select());
+  const character = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
+  must(await world.admin.from('actors').insert(character('Odo the Reedcutter', world.playerA)).select());
+  const eeler = must(await world.admin.from('actors').insert(character('Bryn the Eeler', world.playerB)).select('id').single()).id as string;
+  await ok(chooseGroup, { character: { id: eeler, campaignId, ownerUserId: world.playerB.id }, group: null }, world.playerB);
+  expect(Number(must(await world.admin.from('party_group_members').select('group_number').eq('campaign_id', campaignId).eq('actor_id', eeler).single()).group_number)).toBe(2);
   await ok(attachPack, { campaignId, packId });
   return campaignId;
 }
@@ -109,9 +123,10 @@ afterAll(async () => {
 describe('a place whose entry an Update renamed, as a player reads it (#465)', () => {
   let packId = '';
   let campaignId = '';
+  let tripId = '';
 
-  const ways = async () =>
-    ((await loadWaysOn(asDb(world.playerA), campaignId)) ?? [])
+  const ways = async (person: Person = world.playerA) =>
+    ((await loadWaysOn(asDb(person), campaignId)) ?? [])
       .map((w) => [w.to?.name ?? null, w.number, w.elsewhere ? 'elsewhere' : w.areaName])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   const knowledge = async () => ((await loadPlayersKnowledge(asDb(world.playerA), campaignId)) ?? []).map((k) => `${k.placeName}: ${k.section.heading}`).sort();
@@ -127,7 +142,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
     const shares = (await loadKnowledgeShares(asDb(world.gm), campaignId))!;
     return shareOf(shares, { group: 1, packId, entryId: chain[0]!.entryId, oldIds: oldIdsOf(chain, chain[0]!), sectionAt }) !== null;
   };
-  const goAndShow = async (tripId: string, id: string) => {
+  const goAndShow = async (id: string) => {
     const entry = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === id)!;
     await ok(setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: id, name: entry.name, data: entry.data as Json } });
     const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(1)!;
@@ -144,9 +159,9 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   beforeAll(async () => {
     packId = await ok(importPack, { pack: fenPack(false) });
     campaignId = await campaignWith(packId);
-    const trip = await ok(startExpedition, { campaignId, mode: 'dungeon' });
-    await goAndShow(trip.id, 'weir');
-    await goAndShow(trip.id, 'mill');
+    tripId = (await ok(startExpedition, { campaignId, mode: 'dungeon' })).id;
+    await goAndShow('weir');
+    await goAndShow('mill');
     await share('mill', 0, true);
     await share('weir', 0, true);
     await share('fen', 0, true);
@@ -164,6 +179,23 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   // weir was visited) by number alone, the cairn under "Elsewhere" with none; never the hidden way or the shut one.
   it('keeps its ways on, and nothing more', async () => {
     expect(await ways()).toEqual(WAYS);
+  });
+
+  // Purpose: the same where the Update renamed the places but left its routes naming one by its old id: the place a way
+  // starts from, the one it leads to, or the one it opens after. The player keeps every way, name and number; the hidden
+  // way and the one nobody has opened stay closed.
+  it.each<[string, Names[]]>([
+    ['starts from', ['from']],
+    ['leads to', ['to']],
+    ['opens after', ['opensAfter']],
+    ['starts from, leads to and opens after', ['from', 'to', 'opensAfter']],
+  ])('keeps them where a route still names the place it %s by its old id', async (_, stale) => {
+    try {
+      await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: fenPack(true, stale) });
+      expect(await ways()).toEqual(WAYS);
+    } finally {
+      await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: fenPack(true) });
+    }
   });
 
   // Purpose: the sections shared before the Update still reach the player, under the same places' names; the one taken
@@ -268,6 +300,28 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
     expect(await ways()).toEqual(WAYS);
   });
 
+  // Purpose: hard rule 5 through the rename: a player of another group at the same renamed place is sent no way until it is
+  // shown to that group, then the ways without the name of the weir, which only group 1 explored; never a section shared
+  // with group 1. A signed-in user who isn't in the campaign is sent nothing at all.
+  it('sends a player of another group, and a user outside the campaign, nothing of group 1’s', async () => {
+    await share('mill', 0, true);
+    expect(await knowledge()).toContain('The Old Mill: The miller');
+    const mill = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'mill').single()).id as string;
+    // Straight into the table: the GM's own move would show group 2 what was shown there before.
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: mill }).select('id'));
+    expect(await ways(world.playerB)).toEqual([]);
+    const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(2)!;
+    await ok(showPiece, { campaignId, row: visit, piece: visit.pieces[0]! });
+    expect(await ways(world.playerB)).toEqual([
+      [null, '2', 'The Fen'],
+      [null, '3', 'The Fen'],
+      [null, null, 'elsewhere'],
+    ]);
+    expect(must(await world.playerB.db.rpc('knowledge_for_players', { campaign: campaignId }))).toEqual([]);
+    for (const read of ['campaign_ways_on', 'knowledge_for_players']) expect(must(await world.outsider.db.rpc(read, { campaign: campaignId }))).toEqual([]);
+    expect(await ways()).toEqual(WAYS);
+  });
+
   // Purpose: a pack taken off the campaign sends nothing through a rename. Last, as it detaches the pack.
   it('sends nothing of a pack the campaign no longer has', async () => {
     must(await world.admin.from('campaign_packs').delete().eq('campaign_id', campaignId).eq('pack_id', packId).select('id'));
@@ -282,6 +336,7 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
   let packId = '';
   let campaignId = '';
   let townId = '';
+  let expedition = '';
   const location = (id: string, renamed: boolean, data: Json) => ({
     pack_id: packId,
     kind: 'location',
@@ -311,7 +366,7 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
     const place = async (more: Json) => must(await world.admin.from('places').insert({ campaign_id: campaignId, pack_id: packId, ...more }).select('id').single()).id as string;
     townId = await place({ name: 'Reedmouth', pack_entry_id: 'reedmouth', safety: 'safe', town: LIST });
     await place({ name: 'Chapel (GM)', players_name: 'A small chapel', pack_entry_id: 'chapel', pack_parent_id: 'reedmouth', pack_key: '1' });
-    const expedition = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+    expedition = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
     const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: townId, kind: 'description', body: 'Stalls by the quay.' }).select('id').single()).id as string;
     const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 1, place_id: townId }).select('id').single()).id as string;
     must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: piece, group_number: 1 }).select());
@@ -339,6 +394,14 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
     await setList({ 'place:market': entry('Market'), 'place:market-now': entry('Market', false) });
     expect(await town()).toEqual([['place:market', 'Market', null]]);
     await setList(LIST);
+  });
+
+  // Purpose: hard rule 5 through the rename: a player of another group, at the town but not shown it, and a signed-in user
+  // who isn't in the campaign, read nothing of the list group 1 reads.
+  it('sends a player of another group, and a user outside the campaign, nothing of the list', async () => {
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId }).select('id'));
+    for (const person of [world.playerB, world.outsider]) expect(must(await person.db.rpc('scene_town', { campaign: campaignId }))).toEqual([]);
+    expect(await town()).toEqual(SEEN);
   });
 
   // Purpose: an old id two places claim is no rename, and a pack taken off the campaign gives no number: the market comes

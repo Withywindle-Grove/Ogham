@@ -702,12 +702,12 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
 
 describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_place_reads_465.sql)', () => {
   type Entry = { kind: string; pack_entry_id: string; data: Record<string, unknown> };
-  /** The Update: every place of the pack has a new id and lists its old one; the routes and parents name the new ids. */
-  const rename = (world: World) => {
+  /** The Update: every place of the pack has a new id and lists its old one; the parents name the new ids, and so do the routes but for `stale`. */
+  const rename = (world: World, stale: readonly string[] = []) => {
     const now = (id: unknown) => (typeof id === 'string' ? `${id}-now` : id);
     for (const entry of world.tables.library_entries as unknown as Entry[]) {
       const { data } = entry;
-      if (entry.kind === 'route') entry.data = { ...data, from: now(data.from), to: now(data.to) };
+      if (entry.kind === 'route') entry.data = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, ['from', 'to', 'opensAfter'].includes(key) && !stale.includes(key) ? now(value) : value]));
       if (entry.kind !== 'location') continue;
       entry.data = { ...data, replaces: [entry.pack_entry_id], ...(data.parentId ? { parentId: now(data.parentId) } : {}) };
       entry.pack_entry_id = `${entry.pack_entry_id}-now`;
@@ -724,6 +724,58 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
     expect(before.some((r) => r.to_place_id === 'place-mole')).toBe(true);
     rename(world);
     expect(await sent()).toEqual(before);
+  });
+
+  // Purpose: the same where the Update left the routes naming a place by its old id: the one a way starts from, leads to or
+  // opens after (20261203235500_renamed_route_ends_465.sql). A hidden way, and one nobody has opened, stay closed.
+  it.each([[['from']], [['to']], [['opensAfter']], [['from', 'to', 'opensAfter']]])('keeps them where a route still names a place by its old id (%j)', async (stale) => {
+    const { world, player, beenAt, show, sent, to } = twoAreas();
+    world.signInAs(player);
+    beenAt('place-mole');
+    show(String(world.tables.group_places.find((v) => v.place_id === 'place-mole')!.id), 1, 'place-mole');
+    const opensAfter = (route: string, place: string) => {
+      const entry = world.tables.library_entries.find((e) => e.id === route)!;
+      entry.data = { ...(entry.data as Record<string, unknown>), opensAfter: place };
+    };
+    opensAfter(to.shed, 'gh-mole');
+    opensAfter(to.flat, 'gh-dunes');
+    const before = await sent();
+    const routes = before.map((r) => r.route_id);
+    expect(routes).toEqual(expect.arrayContaining([to.mole, to.shed, to.dunes]));
+    for (const closed of [to.flat, to.gate]) expect(routes).not.toContain(closed);
+    rename(world, stale);
+    expect(await sent()).toEqual(before);
+  });
+
+  // Purpose: where a section has a row under an old id and one under the new, the newest by time decides, not the one made
+  // last: the GM's eye stamps the time of each change, as the database does.
+  it('lets the newest share decide by its time', async () => {
+    const { world, gm, player, campaign } = twoAreas();
+    const cave = world.tables.library_entries.find((e) => e.pack_entry_id === 'gh-cave')!;
+    cave.data = { ...(cave.data as Record<string, unknown>), gm: { sections: [{ heading: 'The tide', text: 'It fills at noon.' }] } };
+    const share = async (on: boolean) => {
+      world.signInAs(gm);
+      expect((await world.db.rpc('set_knowledge_share', { campaign, group_no: 1, pack: 'pack-gull', entry_id: 'gh-cave', section_at: 0, share: on })).error).toBeNull();
+    };
+    await share(true);
+    const [made] = world.tables.knowledge_shares;
+    expect(made!.updated_at).toBeTruthy();
+    rename(world);
+    // A row under the new id, taken back later than the first was shared, though listed before it.
+    const other = { ...made!, id: 'share-now', entry_id: 'gh-cave-now', shared: false, updated_at: '2999-01-01T00:00:00Z' };
+    world.tables.knowledge_shares.unshift(other);
+    world.signInAs(player);
+    const read = async () => ((await world.db.rpc('knowledge_for_players', { campaign })).data ?? []) as unknown[];
+    expect(await read()).toEqual([]);
+    // Older than the first: the GM takes the first back, and it stays so.
+    other.updated_at = '2000-01-01T00:00:00Z';
+    other.shared = true;
+    expect(await read()).toHaveLength(1);
+    const stamp = made!.updated_at;
+    await share(false);
+    expect(world.tables.knowledge_shares.find((k) => k.id === made!.id)!.updated_at).not.toBe(stamp);
+    world.signInAs(player);
+    expect(await read()).toEqual([]);
   });
 
   // Purpose: a section shared before the Update still reaches the player; the GM takes it back by the old id or the new

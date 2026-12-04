@@ -2130,12 +2130,12 @@ export function createFakeDb(): FakeWorld {
       const row = newestShares(campaign).find((k) => Number(k.group_number) === Number(group_no) && k.pack_id === pack && entryNow(pack, k.entry_id) === entry.pack_entry_id && Number(k.section_at) === Number(section_at));
       if (!row) {
         if (share !== true) return { data: null, error: null };
-        const made: Row = { id: newId('knowledge-share'), campaign_id: campaign, group_number: Number(group_no), pack_id: pack, entry_id: entry.pack_entry_id, section_at: Number(section_at), heading: String(section.heading ?? ''), body: section.text ?? null, shared: true, shared_clock: clock, place_name: String(entry.name ?? ''), undone: false };
+        const made: Row = { id: newId('knowledge-share'), campaign_id: campaign, group_number: Number(group_no), pack_id: pack, entry_id: entry.pack_entry_id, section_at: Number(section_at), heading: String(section.heading ?? ''), body: section.text ?? null, shared: true, shared_clock: clock, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.knowledge_shares.push(made);
         log('knowledge_shares', null, structuredClone(made), tag);
         return copy(made);
       }
-      if (row.shared !== (share === true)) changeRow('knowledge_shares', row, share === true ? { shared: true, shared_clock: clock } : { shared: false }, tag);
+      if (row.shared !== (share === true)) changeRow('knowledge_shares', row, { ...(share === true ? { shared: true, shared_clock: clock } : { shared: false }), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       return copy(row);
     },
     place_card_for_players: ({ campaign, as_player }) => {
@@ -4376,7 +4376,8 @@ export function createFakeDb(): FakeWorld {
     // A far place whose `parentId` the pack files among its GM-only fields leads elsewhere unless explored, and has no
     // number either way; a visited place that hides its own does not count as standing in no Area. A players' name
     // that is only blanks is no name.
-    // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql).
+    // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
+    // ids a route names (…_renamed_route_ends_465.sql).
     campaign_ways_on: ({ campaign }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
@@ -4408,9 +4409,9 @@ export function createFakeDb(): FakeWorld {
           const whole = { ...((r.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === r.id)?.data ?? {}) as Row) };
           if (!plainFalse(whole.hidden)) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-          const hereEntry = entryNow(here.pack_id, here.pack_entry_id);
-          const leaves = end(whole.from) === hereEntry;
-          if (!leaves && !(end(whole.to) === hereEntry && plainFalse(whole.oneWay))) continue;
+          const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
+          const leaves = isHere(whole.from);
+          if (!leaves && !(isHere(whole.to) && plainFalse(whole.oneWay))) continue;
           // #311 (…_sf_311_ways_on_opens_after.sql; F5, ruled A): a route whose `opensAfter` names a place is sent only
           // once any group of the campaign has stood there (visit and expedition not undone), as openRoutes decides.
           const opensAfter = end(whole.opensAfter);
@@ -4420,11 +4421,11 @@ export function createFakeDb(): FakeWorld {
               (v) =>
                 v.campaign_id === campaign && !v.undone &&
                 tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone) &&
-                tables.places.some((q) => q.id === v.place_id && q.pack_id === here.pack_id && entryNow(q.pack_id, q.pack_entry_id) === opensAfter),
+                tables.places.some((q) => q.id === v.place_id && q.pack_id === here.pack_id && entryNow(q.pack_id, q.pack_entry_id) === entryNow(here.pack_id, opensAfter)),
             )
           )
             continue;
-          const farEntry = leaves ? end(whole.to) : end(whole.from);
+          const farEntry = String(entryNow(here.pack_id, leaves ? end(whole.to) : end(whole.from)));
           const madeFrom = (entryId: string) => tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id && entryNow(p.pack_id, p.pack_entry_id) === entryId && !p.undone);
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
           // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
