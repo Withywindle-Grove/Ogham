@@ -9,7 +9,10 @@ import { layoutProblems } from './checks.ts';
 //     at the right, all three on one line through their middles, Next at the foot's right edge;
 //   * another step's foot (the shell's Class step, Back and Next): its line above the buttons, Back and Next on one line;
 //   * each skill card keeps its stepper inside the card (a long name wraps under its own words), − and + 44 px tall;
+//   * each card's figure on one line inside its card, the long-named skill on its own d8 (`skills.dice`, cs-37)
+//     reading "1-in-8", the wider figure the ruling of 2026-12-03 gives it (#526; review of #542);
 //   * nothing scrolls sideways, no target under 44 px, no text under 14 px.
+// And the Expertise step's pictures, at 375 and 1180 in light and dark, for the approved frame X1 (#526).
 
 type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
 
@@ -45,6 +48,12 @@ for (const size of [
         card: box(card),
         steps: [...card.querySelectorAll('.stepper__step')].map(box),
         name: (card.querySelector('.expertise-row__name')!.textContent ?? '').trim(),
+        figure: (() => {
+          const out = card.querySelector('.stepper__value') as HTMLElement;
+          const range = document.createRange();
+          range.selectNodeContents(out);
+          return { text: (out.textContent ?? '').trim(), box: box(out), lines: range.getClientRects().length };
+        })(),
       }));
       return { expertise: footOf(expertise), classStep: footOf(classStep), cards };
     });
@@ -77,7 +86,33 @@ for (const size of [
         expect(step.height, `${card.name}: a 44 px step (${at})`).toBeGreaterThanOrEqual(43.5);
         expect(step.right, `${card.name}: the stepper inside its card (${at})`).toBeLessThanOrEqual(card.card.right + 0.5);
       }
+      expect(card.figure.lines, `${card.name}: the figure on one line (${at})`).toBe(1);
+      expect(card.figure.box.right, `${card.name}: the figure inside its card (${at})`).toBeLessThanOrEqual(card.card.right + 0.5);
     }
+    // The long-named skill on its own d8 reads "1-in-8" (#526); the class's d6 skills "1-in-6" or more.
+    expect(m.cards.find((c) => c.name.startsWith('Read the drowned'))?.figure.text, at).toBe('1-in-8');
+    expect(m.cards.find((c) => c.name === 'Scale walls')?.figure.text, at).toBe('1-in-6');
     expect(await layoutProblems(page)).toEqual([]);
   });
+}
+
+// The Expertise step's pictures (#526): the long-named skill's card reads "1-in-8", saved for the PR beside frame X1.
+for (const size of [
+  { name: 'phone', width: 375, height: 812 },
+  { name: 'tablet', width: 1180, height: 820 },
+]) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the Expertise step's picture, a d8 skill reading "1-in-8" (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto(`/gallery.html?theme=${scheme}`);
+      await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const step = page.locator('#creation-shell .creation-step').filter({ has: page.locator('.expertise__list') });
+      const card = step.locator('.expertise-row').filter({ hasText: 'Read the drowned' });
+      await card.scrollIntoViewIfNeeded();
+      await expect(card.locator('.stepper__value')).toHaveText('1-in-8');
+      await step.screenshot({ path: `test-results/layout-screens/526-expertise-${size.width}-${scheme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+  }
 }

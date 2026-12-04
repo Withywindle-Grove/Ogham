@@ -29,8 +29,9 @@ const TURN = 600;
  * weapon in hand's messy data, dec-13 C14); `bare`, nothing at hand (no weapon in hand, nothing pinned, no light
  * carried), 0 hit points, a long level title and a score change waiting for the GM; `packless`, no pack at all and no light, 999 of 999 hit points (the
  * screen's states, dec-13 C11); `skills`, rules with a roll for skills (`rolls.skill`, so the Skills heading carries its
- * line, tfs-2) and three more skills beside Hark: a long-named one rolled the target or higher ("6+ on d6", tfs-3), one
- * "2-in-6" and one "35%" (the pack's other styles; plan test-feedback-2026-11-19 rows C13, C14); `pins`, the four of P1
+ * line, tfs-2) and five more skills beside Hark: a long-named one rolled the target or higher ("6+ on d6", tfs-3), one
+ * "2-in-6" and one "35%" (the pack's other styles; plan test-feedback-2026-11-19 rows C13, C14), a long-named one
+ * "1-in-8" and one "2-in-10" (#526); `pins`, the four of P1
  * with an ability without uses and the trait with uses pinned, in that order (row P3; page 28: a row and a block in the
  * right column's list), and a second trait with uses, Beacon call, unpinned (a plain row after the pins, page 38's fix 4). The light's states (plan light-tap, page 35): `unlit`, the lantern put out with 4 turns kept in
  * it (35B); `several`, nothing lit and two lights to light, the lantern and reed torches (35E2, 1); `burnt`, the lantern
@@ -69,6 +70,8 @@ export const P1_SAVE_RULE = 'Meet or beat the number and the harm is thrown off,
 export const P1_FEVER_NOTE = 'When struck by a bog lurker’s spit or a cursed draught.';
 /** The long-named class skill that Hark stands for (`fromclass`, frame 53-4's messy data). */
 export const P1_LONG_CLASS_SKILL = 'Keen ear of the long night watches on the weir';
+/** The long-named skill on a d8 (`skills`, #526's messy data: "1-in-8" beside a long name). */
+export const P1_LONG_DIE_SKILL = 'Reading the eel-runs under the black water at night';
 /** The long-named pinned spell (`spells`, frame M4g's right panel). */
 export const P1_LONG_SPELL = 'The Lady of the Lanterns’ light on drowned stone';
 export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, called the Unbowed';
@@ -164,12 +167,14 @@ export async function addP1Character(
       movement: { ...movement, combat: { ...rec(movement.combat), unit: 'paces' } },
     };
   };
-  // Three more of everyone's skills beside Hark, for `skills` (tfs-3): a long name rolled the target or higher, and the
-  // pack's other two styles. Invented names and numbers.
+  // Five more of everyone's skills beside Hark, for `skills` (tfs-3): a long name rolled the target or higher, the
+  // pack's other two styles, and two on other dice read "1-in-N" (#526), one with a long name. Invented names and numbers.
   const MORE_SKILLS = [
     { id: 'fen-way', name: 'Finding the way through fen and reed-bed', die: 'd6', default: 6, rollMode: 'equal-or-over' },
     { id: 'forage', name: 'Forage', die: 'd6', default: 2 },
     { id: 'climb', name: 'Climb', die: '%', default: 35 },
+    { id: 'eel-runs', name: P1_LONG_DIE_SKILL, die: 'd8', default: 1 },
+    { id: 'cut-reed', name: 'Cut reed', die: 'd10', default: 2 },
   ];
   const withMoreSkills = (data: Record<string, unknown>) =>
     head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };

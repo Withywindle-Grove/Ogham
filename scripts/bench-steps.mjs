@@ -27,6 +27,34 @@ export function pickScreens(named) {
 
 const IMPORT = /^Import (a file|files)$/;
 
+/** What a brand-new bench account is called on the app's first-run screen "What should we call you?" (#549). */
+export const BENCH_NAME = 'Pack bench';
+
+const campaignsHeading = (page) => page.getByRole('heading', { name: 'Your campaigns' });
+const nameHeading = (page) => page.getByRole('heading', { name: 'What should we call you?' });
+
+/**
+ * Waits for whichever first screen the app shows once signed in: Your campaigns, or, for an account that has never
+ * chosen a name, "What should we call you?". On the second it types the account's display name, taps Continue and
+ * waits for Your campaigns; an account that has its name goes straight on. The name screen can come up later than a
+ * quick look at the page would see it, so this waits for either heading rather than looking once.
+ */
+async function passFirstScreen(page, ctx) {
+  const campaigns = campaignsHeading(page);
+  const asking = nameHeading(page);
+  await campaigns.or(asking).first().waitFor();
+  if (!(await asking.isVisible())) return;
+  await page.getByLabel('Your name').fill(ctx.displayName);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  try {
+    await campaigns.waitFor({ timeout: 30_000 });
+  } catch {
+    await shoot(page, ctx, 'name-not-saved');
+    throw new Error(`The app didn't take the name ${ctx.displayName} on its first-run screen: ${await saying(page)}`);
+  }
+  ctx.namedAs = ctx.displayName;
+}
+
 /** A picture of the page as it is, named for its screen. */
 async function shoot(page, ctx, name) {
   const path = `${ctx.out}/${name}.png`;
@@ -35,10 +63,9 @@ async function shoot(page, ctx, name) {
 }
 
 async function openLibrary(page, ctx) {
-  // From Your campaigns: the app's first screen, opened afresh unless the page is on it already.
-  const campaigns = page.getByRole('heading', { name: 'Your campaigns' });
-  if (!(await campaigns.isVisible())) await page.goto(ctx.home);
-  await campaigns.waitFor();
+  // From Your campaigns: the app's first screen, opened afresh unless the page is on it (or on the name screen) already.
+  if (!(await campaignsHeading(page).or(nameHeading(page)).first().isVisible())) await page.goto(ctx.home);
+  await passFirstScreen(page, ctx);
   await page.getByRole('button', { name: 'Account and device options' }).click();
   await page.getByRole('button', { name: 'Rules library' }).click();
   await page.getByRole('heading', { name: 'Rules library' }).waitFor();
@@ -92,7 +119,7 @@ async function importFile(page, ctx, shots) {
 
 async function openCampaign(page, ctx) {
   await page.goto(ctx.home);
-  await page.getByRole('heading', { name: 'Your campaigns' }).waitFor();
+  await passFirstScreen(page, ctx);
   await page.getByRole('button', { name: ctx.campaign }).first().click();
   await page.getByRole('navigation', { name: 'Campaign sections' }).waitFor();
 }
@@ -119,12 +146,14 @@ const OPEN = {
 /**
  * The bench's steps, in order: the import (with its pictures), then each other named screen. `ctx` holds where the
  * app starts (`home`), the file as Playwright takes it, the pack's name, the campaign's name, the folder for the
- * pictures and the screens; it comes back with the pictures saved and what the app said.
+ * pictures and the screens; `displayName` (BENCH_NAME when left out) is what a new account is called on the app's
+ * first-run screen. It comes back with the pictures saved, what the app said, and `namedAs`: the name given on that
+ * screen, or null when the account already had one.
  */
 export async function runBenchSteps(page, input) {
-  const ctx = { ...input, saved: [], notes: [] };
+  const ctx = { ...input, displayName: input.displayName ?? BENCH_NAME, saved: [], notes: [], namedAs: null };
   const shots = pickScreens(input.screens);
   await importFile(page, ctx, shots);
   for (const name of shots) if (OPEN[name]) await OPEN[name](page, ctx);
-  return { saved: ctx.saved, notes: ctx.notes, updated: ctx.updated };
+  return { saved: ctx.saved, notes: ctx.notes, updated: ctx.updated, namedAs: ctx.namedAs };
 }

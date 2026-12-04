@@ -1,0 +1,1 @@
+- 2026-12-03 — [packs] An entry of an article the campaign doesn't allow is left off a player's Setting rules screen; the database need not withhold it (#447 ⚑ 1) — Francis, as the driver relayed it: "leaving them off the screen is enough".

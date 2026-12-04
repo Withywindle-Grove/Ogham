@@ -457,6 +457,7 @@ export function GmCampaign({
           db={db}
           user={user}
           characterId={sheetFor}
+          flag={<SwitchedOffLines db={db} user={user} campaign={campaign} characterId={sheetFor} flags={flags} onChanged={flagged} top />}
           backLabel="Players"
           onBack={() => {
             setSheetFor(null);

@@ -105,7 +105,7 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
           </CreationStep>
         </CreationLeave>
       </Specimen>
-      <Specimen name="The Expertise step (G-208, mockup december/29 X1): 2 of 3 spent, a card with points on the wash, a long skill name, the figure stepper; the foot's line, then Decide later, Back and Next on one line (ex-4, ex-9)">
+      <Specimen name="The Expertise step (G-208, mockup december/29 X1): 2 of 3 spent, a card with points on the wash, a long skill name on its own d8 (“1-in-8”, #526), the figure stepper; the foot's line, then Decide later, Back and Next on one line (ex-4, ex-9)">
         <BookType>
           <CreationLeave onLeave={() => {}}>
             <ExpertiseStep
@@ -129,10 +129,12 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
   );
 }
 
-// An invented class's skills under expertise points (G-208): every skill starts at 1-in-6, at best 4-in-6.
+// An invented class's skills under expertise points (G-208): every skill starts at 1-in-6, at best 4-in-6; the
+// long-named one on its own d8 (`skills.dice`, cs-37), so its card reads the wider "1-in-8" (#526).
 const EXPERTISE = expertiseSetup({
   skills: {
     die: 'd6',
+    dice: { RC: 'd8' },
     names: { SW: 'Scale walls', SS: 'Spot snares', WL: 'Work locks', RC: 'Read the drowned cyphers of the Weir-kings' },
     points: { atStart: 3, perLevel: 1, base: 1, best: 4, name: 'Expertise' },
   },

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fenRules, plainRules } from './fixtures.ts';
 import { readExploration } from './modes.ts';
 import { timeUnits } from './clock.ts';
+import { skillOdds } from '../characters/skillOdds.ts';
 import {
   actorCap,
   actorsFor,
@@ -73,6 +74,15 @@ describe('cost, roll and finder (S4-8, D3)', () => {
     const listen = { chance: { skill: 'hear' }, modifiers: [] };
     const known = { ...witch, skillShown: new Map([['hear', { name: 'Hear noise', shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6' }]]) };
     expect(rollPlan(listen, known).instructions).toBe('Roll Hear noise (2-in-6), Succeeds on 5 or 6, 2 in 6');
+    expect(rollPlan(listen, known).better).toBe('high');
+  });
+
+  // Purpose: a skill on a d8 reads "1-in-8" in an activity's roll line, the figure the Player screen shows (#526; the
+  // player's activity button and the GM's request card both draw this line).
+  it('writes a d8 skill’s figure "1-in-8" in the roll line', () => {
+    const listen = { chance: { skill: 'fen' }, modifiers: [] };
+    const known = { ...witch, skillShown: new Map([['fen', { name: 'Fenlore', ...skillOdds(1, 'd8') }]]) };
+    expect(rollPlan(listen, known).instructions).toBe('Roll Fenlore (1-in-8)');
     expect(rollPlan(listen, known).better).toBe('high');
   });
 

@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { makeZip } from '../src/testing/makeZip.ts';
 import { BENCH_CAMPAIGN, BenchStop } from './bench.mjs';
-import { readArgs, readBenchFile, run } from './bench-run.mjs';
-import { pickScreens, SCREENS } from './bench-steps.mjs';
+import { browserMessage, missingBrowserMessage, readArgs, readBenchFile, run } from './bench-run.mjs';
+import { BENCH_NAME, pickScreens, SCREENS } from './bench-steps.mjs';
 
 const fixture = resolve(fileURLToPath(new URL('.', import.meta.url)), 'fixtures/m5b-creation.fixture.json');
 const MAIN = 'nplkqwzjdprpgpklatji';
@@ -50,7 +50,7 @@ function recorder() {
     runSteps: async (_page, input) => {
       calls.push('import, then open each screen');
       seen.input = input;
-      return { saved: input.screens.map((s) => `${input.out}/${s}.png`), notes: ['imported'] };
+      return { saved: input.screens.map((s) => `${input.out}/${s}.png`), notes: ['imported'], namedAs: seen.namedAs ?? null };
     },
   };
   return { calls, steps, seen };
@@ -112,6 +112,56 @@ describe('a run, in order', () => {
     const { calls, steps } = recorder();
     await expect(run({ argv: [bad, '--out', folder], env: testEnv, log: () => {}, steps })).rejects.toThrow(/bad\.pack\.json/);
     expect(calls).toEqual(['read the file']);
+  });
+});
+
+describe('the start-up message and the first-run name (#549)', () => {
+  // Purpose: the run says which browser it uses, once, before the app is served or a browser opened (WebKit by default).
+  it('names the browser before anything starts', async () => {
+    const { calls, steps } = recorder();
+    const lines = [];
+    const log = (l) => {
+      lines.push(l);
+      calls.push('say it');
+    };
+    await run({ argv: [fixture, '--out', out()], env: testEnv, log, steps });
+    expect(lines[0]).toBe(browserMessage('webkit'));
+    expect(lines[0]).toMatch(/using WebKit/);
+    expect(calls.indexOf('say it')).toBeLessThan(calls.indexOf('serve the app'));
+  });
+
+  // Purpose: with --browser chromium the message says Chromium, and how to go back to the default.
+  it('names Chromium when asked for it', async () => {
+    const { steps } = recorder();
+    const lines = [];
+    await run({ argv: [fixture, '--browser', 'chromium', '--out', out()], env: testEnv, log: (l) => lines.push(l), steps });
+    expect(lines[0]).toMatch(/using Chromium/);
+    expect(lines[0]).toMatch(/Leave out --browser/);
+  });
+
+  // Purpose: a browser that isn't installed is told in plain words with the command that installs it and the other
+  // choice; any other launch error is left as it is.
+  it('explains a browser that is not installed', () => {
+    const missing = new Error("browserType.launch: Executable doesn't exist at C:\\somewhere\\chrome.exe. Please run: npx playwright install");
+    expect(missingBrowserMessage('chromium', missing)).toMatch(/isn't installed.*npx playwright install chromium.*--browser webkit/);
+    expect(missingBrowserMessage('webkit', missing)).toMatch(/npx playwright install webkit.*--browser chromium/);
+    expect(missingBrowserMessage('webkit', new Error('the display is gone'))).toBeNull();
+  });
+
+  // Purpose: the run gives the steps the name to type on the first-run screen, and says in its summary when a new
+  // account was named; an account that had its name says nothing about it.
+  it('passes the display name on and reports a new account named', async () => {
+    const first = recorder();
+    first.seen.namedAs = BENCH_NAME;
+    const lines = [];
+    await run({ argv: [fixture, '--out', out()], env: testEnv, log: (l) => lines.push(l), steps: first.steps });
+    expect(first.seen.input.displayName).toBe('Pack bench');
+    expect(lines.join('\n')).toContain('first run: the account was asked what to call it, and is now "Pack bench"');
+
+    const again = recorder();
+    const quiet = [];
+    await run({ argv: [fixture, '--out', out()], env: testEnv, log: (l) => quiet.push(l), steps: again.steps });
+    expect(quiet.join('\n')).not.toContain('first run');
   });
 });
 

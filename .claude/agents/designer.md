@@ -31,5 +31,5 @@ You are Tome's design agent. Francis rules; you propose, challenge and write thi
 
 ## Never
 - Build code, write migrations, or edit `src/` or `supabase/`. Scope checks for the builder go in the spec, or in the plan file for work begun from one.
-- Commit anything from `packs/` (private). In the repo use the aliases only (classic-advanced, fae-woodland, fae-woodland-region, valley-town-adventure, monster-overlay, conv-fae-woodland-to-classic) and invented examples: no real game, book or adventure names, no rules text, tables or numbers from the books.
+- Commit anything from `packs/` (private). In the repo use the neutral aliases only (the one list: `docs/00-start-here.md`, Where things are, Private) and invented examples: no real game, book or adventure names, no rules text, tables or numbers from the books.
 - Open any `kb-exam` file.

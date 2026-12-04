@@ -1,17 +1,15 @@
 // The creation options table against the private packs (M5b step 0c, second test, PR F; ct-10). Local only: the packs
-// are never committed (hard rule 2), so where packs/ is missing (GitHub) this is skipped, as allClasses.test.ts is.
+// are never committed (hard rule 2), so where the newest-pack folder is missing (GitHub) this is skipped, as allClasses.test.ts is.
 // This file holds no game content: the option ids come from docs/plans/m5b-0c-creation-options.md.
 //   Every option the table lists is an option of one of the newest private packs: a renamed or dropped option shows
 //   here, so the table (and the on/off tests it points at) never goes stale silently.
 import { describe, expect, it } from 'vitest';
 import table from '../../docs/plans/m5b-0c-creation-options.md?raw';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { newestPerPack } from '../testing/realPacks.ts';
+import { readNewestPacks } from '../testing/realPacks.ts';
 
-const files = import.meta.glob<string>('../../packs/*/*.pack.json', { query: '?raw', import: 'default', eager: true });
-const candidates = import.meta.glob<string>('../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
 const optionIds = new Set(
-  newestPerPack(candidates, files).flatMap(({ raw }) => {
+  (await readNewestPacks()).flatMap(({ raw }) => {
     const read = readPackJson(raw);
     return read.ok ? read.pack.entries.filter((e) => e.kind === 'option').map((e) => e.packEntryId) : [];
   }),

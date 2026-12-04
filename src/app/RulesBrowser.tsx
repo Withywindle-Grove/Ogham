@@ -7,7 +7,9 @@ import type { Db } from '../core/supabase.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { describeEntry, hasFormula, sourceLine, type Line } from '../modules/library/describe.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
-import { entryKey, resolveStack, type StackPack } from '../modules/library/stack.ts';
+import { NOT_IN_CAMPAIGN, notInCampaignWords } from '../modules/library/partRows.ts';
+import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/stack.ts';
+import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -36,6 +38,29 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 /** An entry's place in the list: optional rules are each pack's own, so theirs includes the pack. */
 const keyOf = (entry: BrowsedEntry) => (entry.kind === 'option' ? `${entryKey(entry)}@${entry.packId ?? ''}` : entryKey(entry));
 
+/**
+ * Why an entry isn't in the campaign (sp-12; 60-5): the toolkit or adventure article it comes with, which the campaign
+ * doesn't allow. '' for an entry in play, and for one another choice switches off (an option, a pick list).
+ */
+function articleWords(entry: BrowsedEntry, stack: readonly CampaignPack[] | undefined): string {
+  if (!stack || !entry.packId || !notInCampaignWords({ packId: entry.packId, data: entry.data }, stack)) return '';
+  const article = stack.find((pack) => pack.packId === entry.packId)?.parts?.find((part) => part.id === partOf(entry.data));
+  return `It comes with ${article?.name ?? partOf(entry.data)}, which is not allowed.`;
+}
+
+/**
+ * The stack's winners as the campaign plays them (settingFrom): a copy in an article not allowed never wins over another
+ * pack's copy in play, whatever the order; it stays among the other versions, so the GM can read it. Patches and
+ * options never compete.
+ */
+function winnersOf(entries: CampaignEntry[], stack: CampaignPack[]): ResolvedEntry[] {
+  const out = new Set(entries.filter((entry) => entry.kind !== 'option' && entry.kind !== 'patch' && articleWords(entry, stack)));
+  const inPlay = new Set(entries.filter((entry) => !out.has(entry)).map(entryKey));
+  const beaten = new Map<string, string[]>();
+  for (const entry of out) if (inPlay.has(entryKey(entry))) beaten.set(entryKey(entry), [...(beaten.get(entryKey(entry)) ?? []), entry.packId]);
+  return resolveStack(entries.filter((entry) => !out.has(entry) || !inPlay.has(entryKey(entry))), stack).map((entry) => ({ ...entry, alsoIn: [...entry.alsoIn, ...(beaten.get(entryKey(entry)) ?? [])] }));
+}
+
 // Read-only: what's in setting rules, one folded group per kind ("Classes · 22"), with a search. Tap an entry
 // for its details in plain words; on a landscape tablet they show beside the list. Optional rules aren't listed
 // (they're chosen on the Campaign screen). What a player is sent is already limited by the database.
@@ -43,8 +68,10 @@ const keyOf = (entry: BrowsedEntry) => (entry.kind === 'option' ? `${entryKey(en
 // versions can be read, and the GM can make an exception for one entry (onPrefer). An entry with formulas
 // gets a level picker, and each formula shows its worked value at that level. The GM can edit an entry of the
 // kinds the editor covers: the campaign's homebrew version in place, anything else as a new homebrew version.
+//   In a campaign, an entry of an article it doesn't allow is marked "Not in this campaign" for the GM and left out of a
+// player's list (60-5, ticket #447).
 export function RulesBrowser({
-  entries,
+  entries: given,
   stack,
   gm,
   onPrefer,
@@ -60,7 +87,7 @@ export function RulesBrowser({
 }: {
   entries: BrowsedEntry[];
   /** The campaign's setting rules, top first; without it the entries are one pack's. */
-  stack?: (StackPack & { campaignHomebrew?: boolean })[];
+  stack?: CampaignPack[];
   gm: boolean;
   onPrefer?: OnPrefer;
   /** The kinds the GM can edit here (none: read only). */
@@ -90,9 +117,12 @@ export function RulesBrowser({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
 
+  // A player's list leaves out the entries of an article not allowed (60-5), before the stack is read: another pack's
+  // copy of one shows.
+  const entries = useMemo(() => (gm || !stack ? given : given.filter((entry) => !articleWords(entry, stack))), [given, stack, gm]);
   const shown = useMemo<Shown[]>(() => {
     const listed = stack
-      ? resolveStack(
+      ? winnersOf(
           entries.map((entry) => ({ ...entry, packId: entry.packId ?? '' })),
           stack,
         )
@@ -103,23 +133,25 @@ export function RulesBrowser({
   }, [entries, stack, gm, editable, ownPack]);
   const nameOf = useMemo(() => {
     const names = new Map<string, string>();
-    for (const entry of entries) if (!names.has(entry.packEntryId)) names.set(entry.packEntryId, entry.name);
+    for (const entry of given) if (!names.has(entry.packEntryId)) names.set(entry.packEntryId, entry.name);
     return (id: string) => names.get(id);
-  }, [entries]);
+  }, [given]);
   // One pack's entries without a stack (the library): its own name, short name and sources map, never "other setting rules".
   const single = !stack && pack ? pack : null;
   const singleShort = single && typeof single.extraMeta.shortName === 'string' && single.extraMeta.shortName.trim() ? single.extraMeta.shortName.trim() : (single?.name ?? null);
   const packName = (packId: string | undefined) => (single ? single.name : (stack?.find((pack) => pack.packId === packId)?.name ?? 'other setting rules'));
-  const shortName = (packId: string | undefined) => (single ? singleShort! : ((stack?.find((pack) => pack.packId === packId) as { shortName?: string } | undefined)?.shortName ?? packName(packId)));
+  const shortName = (packId: string | undefined) => (single ? singleShort! : (stack?.find((pack) => pack.packId === packId)?.shortName ?? packName(packId)));
   // A pack's sources map (07 meta.sourceTitles, G-212): its codes read as the books' titles at the foot.
   const titlesOf = (packId: string | undefined): SourceTitles =>
-    single ? readSourceTitles(single.extraMeta) : ((stack?.find((pack) => pack.packId === packId) as { sourceTitles?: SourceTitles } | undefined)?.sourceTitles ?? {});
+    single ? readSourceTitles(single.extraMeta) : (stack?.find((pack) => pack.packId === packId)?.sourceTitles ?? {});
   // A pack's stat block layout (pf-13): the stack's pack's, or the one pack's being browsed.
   const layoutOf = (packId: string | undefined): StatBlockLayout | null =>
-    stack ? ((stack.find((pack) => pack.packId === packId) as { statBlockLayout?: StatBlockLayout | null } | undefined)?.statBlockLayout ?? null) : statBlockLayout;
+    stack ? (stack.find((pack) => pack.packId === packId)?.statBlockLayout ?? null) : statBlockLayout;
   const isHomebrew = (packId: string | undefined) => ownPack || Boolean(stack?.find((pack) => pack.packId === packId)?.campaignHomebrew);
   const manyPacks = new Set(shown.map((entry) => entry.packId)).size > 1;
   const from = (entry: BrowsedEntry) => (manyPacks && entry.packId ? `From ${packName(entry.packId)}` : null);
+
+  const listLine = (entry: BrowsedEntry) => [from(entry), articleWords(entry, stack) && NOT_IN_CAMPAIGN].filter(Boolean).join('. ');
 
   const needle = query.trim().toLowerCase();
   const matching = needle ? shown.filter((entry) => entry.name.toLowerCase().includes(needle)) : shown;
@@ -138,6 +170,7 @@ export function RulesBrowser({
       titlesOf={titlesOf}
       layoutOf={layoutOf}
       from={from(chosen)}
+      notAllowed={(entry) => articleWords(entry, stack)}
       gm={gm}
       nameOf={nameOf}
       level={level}
@@ -170,7 +203,7 @@ export function RulesBrowser({
               {capital(KIND_WORDS[kind][1])}: {list.length}
             </summary>
             <ul className="rules-browser__entries">
-              {list.map((entry) => (
+              {list.map((entry) => [entry, listLine(entry)] as const).map(([entry, line]) => (
                 <li key={keyOf(entry)}>
                   <button
                     type="button"
@@ -179,7 +212,7 @@ export function RulesBrowser({
                     onClick={() => setSelected(keyOf(entry))}
                   >
                     <span>{shownEntryName(entry)}</span>
-                    {from(entry) && <span className="auth__meta">{from(entry)}</span>}
+                    {line && <span className="auth__meta">{line}</span>}
                   </button>
                 </li>
               ))}
@@ -200,6 +233,7 @@ function EntryDetail({
   titlesOf,
   layoutOf,
   from,
+  notAllowed,
   gm,
   nameOf,
   level,
@@ -221,6 +255,8 @@ function EntryDetail({
   /** A pack's stat block layout (pf-13), for a stat block. */
   layoutOf: (packId: string | undefined) => StatBlockLayout | null;
   from: string | null;
+  /** Why a version isn't in the campaign (`articleWords`); '' while it is. */
+  notAllowed: (entry: BrowsedEntry) => string;
   gm: boolean;
   nameOf: (id: string) => string | undefined;
   level: number;
@@ -246,6 +282,9 @@ function EntryDetail({
   const [problem, setProblem] = useState<string | null>(null);
   const shown = (reading && versions.find((version) => version.packId === reading)) || entry;
   const winning = shown.packId === entry.packId;
+  const whyNot = notAllowed(shown);
+  // The stack's order isn't what decides against a version the campaign doesn't allow.
+  const byOrder = !versions.some((version) => version.packId !== entry.packId && notAllowed(version));
   const formulas = hasFormula(shown);
   const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined });
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
@@ -297,6 +336,7 @@ function EntryDetail({
             : [capital(KIND_WORDS[entry.kind][0]), from].filter(Boolean).join(', ')
           : `${withTheStart(packName(shown.packId))} version, not used`}
       </p>
+      {whyNot && <p className="auth__meta">{`${NOT_IN_CAMPAIGN}. ${whyNot}`}</p>}
 
       {entry.alsoIn.length > 0 && (
         <div className="rules-browser__versions" role="group" aria-label="Other versions">
@@ -304,7 +344,7 @@ function EntryDetail({
             {winning
               ? entry.preferred
                 ? `Also in ${entry.alsoIn.map(packName).join(', ')}. ${packName(entry.packId)} wins for this one, by your choice.`
-                : `Also in ${entry.alsoIn.map(packName).join(', ')}. ${packName(entry.packId)} wins: it's higher in the stack.`
+                : `Also in ${entry.alsoIn.map(packName).join(', ')}.${byOrder ? ` ${packName(entry.packId)} wins: it's higher in the stack.` : ''}`
               : `${withTheStart(packName(entry.packId))} version is the one used.`}
           </p>
           <div className="rules-browser__version-actions">
@@ -316,7 +356,7 @@ function EntryDetail({
                 </button>
               ))}
             {gm && onPrefer && !winning && (
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void prefer(shown.packId ?? null)}>
+              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => (whyNot ? blocked.explain(NOT_IN_CAMPAIGN, whyNot) : void prefer(shown.packId ?? null))}>
                 Use this version
               </button>
             )}
@@ -342,9 +382,9 @@ function EntryDetail({
           <button type="button" className="button-secondary rules-browser__step" aria-label="Higher level" onClick={() => (level >= 99 ? blocked.explain("Can't go higher", 'Level 99 is the highest the app works out.') : onLevel(level + 1))}>
             +
           </button>
-          {blocked.sheet}
         </div>
       )}
+      {blocked.sheet}
       {editing &&
         (deleting ? (
           <div className="rules-browser__versions" role="group" aria-label={`Delete ${shown.name} from the homebrew`}>

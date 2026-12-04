@@ -1,6 +1,6 @@
 // The options audit (docs/plans/options-audit-2026-11-03.md) against the private packs: every row becomes a test of the
 // shared option reader (optionGate.ts, of-3, of-9, of-10), with each pack stacked on its bases as a campaign stacks
-// them. Local only: the packs are never committed (hard rule 2), so where packs/ is missing (GitHub) this is skipped,
+// them. Local only: the packs are never committed (hard rule 2), so where the newest-pack folder is missing (GitHub) this is skipped,
 // as creationOptions.realPacks.test.ts is. This file holds no game content: the option ids come from the audit.
 //   For each row's option and each of its choices: every entry gated by that option exists only under the choice it
 //   names; every entry's (and rules set's) byOption for that choice gives its fields, a null one removed; every sheet
@@ -11,105 +11,43 @@ import audit from '../../docs/plans/options-audit-2026-11-03.md?raw';
 import { firstSpellsPlan, firstSpellsProblem, rollRows } from '../modules/characters/firstSpells.ts';
 import { checkPrompt } from '../modules/expedition/checks.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
-import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay, entryOptionSpec, optionGate, optionSpecOn, specOptions, specParts } from '../modules/library/optionGate.ts';
 import { readOptions, readPresets } from '../modules/library/options.ts';
 import { atPath, patchesInPlay, patchMatches, readPatches } from '../modules/library/patches.ts';
-import { readPackJson, type PackKind } from '../modules/library/packFile.ts';
 import { offeredSources, presetChanges, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { isEncumbranceMode } from '../core/campaignSettings.ts';
 import { loadMethodOf, modesOfferedBy } from './loadMethod.ts';
-import { newestPerPack } from '../testing/realPacks.ts';
-import { choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
-
-const files = import.meta.glob<string>('../../packs/*/*.pack.json', { query: '?raw', import: 'default', eager: true });
-const candidates = import.meta.glob<string>('../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
+import { readStackedPacks, settingOfStack, stackOf, type StackedPack } from '../testing/realPackStacks.ts';
+import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-interface RealPack {
-  id: string;
-  label: string;
-  kind: PackKind;
-  bases: string[];
-  entries: CampaignEntry[];
-}
+const packs = await readStackedPacks();
 
-/** A pack's bases (meta.base, and meta.requires as an overlay names its base: ids, or { packId } objects). */
-const basesOf = (meta: unknown): string[] => {
-  const list = (value: unknown) => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
-  const named = isRecord(meta) ? [...list(meta.base), ...list(meta.requires)] : [];
-  return named.flatMap((b) => (typeof b === 'string' ? [b] : isRecord(b) && typeof b.packId === 'string' ? [b.packId] : []));
-};
-
-const packs: RealPack[] = newestPerPack(candidates, files).flatMap(({ id, raw }, i) => {
-  const read = readPackJson(raw);
-  if (!read.ok) return [];
-  const meta: unknown = (JSON.parse(raw) as { meta?: unknown }).meta;
-  return [{ id, label: `pack ${i + 1}`, kind: read.pack.meta.kind, bases: basesOf(meta), entries: read.pack.entries.map((e) => ({ ...e, packId: id })) }];
-});
-const byId = new Map(packs.map((p) => [p.id, p]));
-
-/** The pack with its bases under it (theirs too), as a campaign would attach them: the pack on top. */
-function stackFor(top: RealPack): RealPack[] {
-  const out: RealPack[] = [];
-  const add = (p: RealPack) => {
-    if (out.includes(p)) return;
-    out.push(p);
-    for (const id of p.bases) if (byId.has(id)) add(byId.get(id)!);
-  };
-  add(top);
-  return out;
-}
+/** The pack with the packs it needs under it, as a campaign would attach them: the pack on top. */
+const stackFor = (top: StackedPack) => stackOf(top, packs);
 
 /** The campaign's setting for that stack, with one option's choice set in the pack that has it. */
-function settingWith(stack: RealPack[], choice: { packId: string; optionId: string; choiceId: string } | null): CampaignSetting {
-  const links: CampaignPack[] = stack.map((p, i) => ({
-    id: `link-${i}`,
-    campaignId: 'audit',
-    packId: p.id,
-    name: p.label,
-    shortName: p.label,
-    version: '',
-    kind: p.kind,
-    optionChoices: choice && choice.packId === p.id ? { [choice.optionId]: choice.choiceId } : {},
-    priority: stack.length - i,
-    overrides: {},
-    campaignHomebrew: false,
-  }));
-  return settingFrom(links, stack.flatMap((p) => p.entries), {});
-}
-
-/** The campaign's setting for that stack with each pack's choices given (by pack id). */
-function settingWithChoices(stack: RealPack[], choices: Record<string, Record<string, string>>): CampaignSetting {
-  const links: CampaignPack[] = stack.map((p, i) => ({
-    id: `link-${i}`,
-    campaignId: 'audit',
-    packId: p.id,
-    name: p.label,
-    shortName: p.label,
-    version: '',
-    kind: p.kind,
-    optionChoices: choices[p.id] ?? {},
-    priority: stack.length - i,
-    overrides: {},
-    campaignHomebrew: false,
-  }));
-  return settingFrom(links, stack.flatMap((p) => p.entries), {});
-}
+const settingWith = (stack: StackedPack[], choice: { packId: string; optionId: string; choiceId: string } | null): CampaignSetting =>
+  settingOfStack(stack, choice ? { [choice.packId]: { [choice.optionId]: choice.choiceId } } : {});
 
 /** The stack's rule sources as the Rules screen builds them (of-1's extends applied), with each pack's choices. */
-const sourcesOf = (stack: RealPack[], choices: Record<string, Record<string, string>> = {}): RuleSource[] =>
+const sourcesOf = (stack: StackedPack[], choices: Record<string, Record<string, string>> = {}): RuleSource[] =>
   withExtends(stack.map((p) => ({ packId: p.id, name: p.label, shortName: p.label, kind: p.kind, rules: readOptions(p.entries), choices: choices[p.id] ?? {}, presets: readPresets(p.entries) })));
 
-/** The audit's option rows: each names one or more option ids in its first cell. */
-const rows = audit
+/** The audit's option rows: each names one or more option ids in its first cell. A struck row is an option that left the packs. */
+const auditRows = audit
   .split('\n')
   .filter((line) => /^\| `[^`]+`/.test(line))
   .map((line) => {
     const cells = line.split('|').map((c) => c.trim());
-    return { cell: cells[1]!, choice: cells[2]!, options: [...cells[1]!.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1]!.split(' · ').map((s) => s.trim())) };
+    return { choice: cells[2]!, options: [...cells[1]!.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1]!.split(' · ').map((s) => s.trim())) };
   });
+
+/** Every option of the packs the audit has no row for (one that came after it, or came back) is checked the same way. */
+const audited = new Set(auditRows.flatMap((r) => r.options));
+const unaudited = [...new Set(packs.flatMap((p) => p.entries.filter((e) => e.kind === 'option').map((e) => e.packEntryId)))].filter((id) => !audited.has(id));
+const rows = [...auditRows, { choice: 'no audit row', options: unaudited }];
 
 /** Every field of an override is in the resolved data: a null one is absent, an object's leaves are there, the rest equal. */
 function holds(resolved: unknown, override: unknown, where: string): void {
@@ -125,7 +63,7 @@ const GENERIC = new Set(['race', 'rulesSet', 'option']);
 
 describe.skipIf(packs.length === 0)('the options audit, row by row (private packs)', () => {
   it('the audit has option rows', () => {
-    expect(rows.length).toBeGreaterThan(0);
+    expect(auditRows.length).toBeGreaterThan(0);
   });
 
   for (const row of rows) {
@@ -202,7 +140,7 @@ describe.skipIf(packs.length === 0)('the options audit, across all packs (privat
       for (const p of parents.filter((x) => x.other !== undefined)) {
         const off = withParents((q) => (q === p ? q.other : q.needed[0]), { [rule.id]: rule.choices.find((c) => c.id !== rule.defaultChoice)?.id ?? rule.defaultChoice });
         expect(offered(off), `${pack.label} ${rule.id} with ${p.optionId}=${p.other}`).toBe(false);
-        expect(choicesInPlay(settingWithChoices(stack, off))[rule.id], `${rule.id} reads its default`).toBe(rule.defaultChoice);
+        expect(choicesInPlay(settingOfStack(stack, off))[rule.id], `${rule.id} reads its default`).toBe(rule.defaultChoice);
       }
       for (const p of parents) for (const needed of p.needed) expect(offered(withParents((q) => (q === p ? needed : q.needed[0]))), `${pack.label} ${rule.id} with ${p.optionId}=${needed}`).toBe(true);
     }
@@ -221,7 +159,7 @@ describe.skipIf(packs.length === 0)('the options audit, across all packs (privat
         const sources = sourcesOf(stack);
         const plan = presetChanges(sources, pack.id, preset.id, { attaching: true })!;
         const choices = Object.fromEntries(plan.changes.map((c) => [c.packId, c.next]));
-        const inPlay = choicesInPlay(settingWithChoices(stack, choices));
+        const inPlay = choicesInPlay(settingOfStack(stack, choices));
         const shown = offeredSources(sources.map((s) => ({ ...s, choices: choices[s.packId] ?? s.choices })));
         for (const rule of sources.find((s) => s.packId === pack.id)!.rules) {
           const wanted = rule.presets?.[preset.id];

@@ -33,9 +33,9 @@ export interface KnowledgeShare {
   sharedClock: number;
 }
 
-/** The campaign's shares (the GM's alone); null when they can't be read. */
+/** The campaign's shares, newest first (the GM's alone); null when they can't be read. */
 export async function loadKnowledgeShares(db: Db, campaignId: string): Promise<KnowledgeShare[] | null> {
-  const { data, error } = await db.from('knowledge_shares').select('group_number, pack_id, entry_id, section_at, shared, shared_clock').eq('campaign_id', campaignId).eq('undone', false);
+  const { data, error } = await db.from('knowledge_shares').select('group_number, pack_id, entry_id, section_at, shared, shared_clock').eq('campaign_id', campaignId).eq('undone', false).order('updated_at', { ascending: false }).order('id');
   if (error) return null;
   return (data ?? []).map((r) => ({
     group: Number(r.group_number),
@@ -47,9 +47,14 @@ export async function loadKnowledgeShares(db: Db, campaignId: string): Promise<K
   }));
 }
 
-/** The share of one section with one group, if it is shared now; null when it isn't (never shared, or taken back). */
-export function shareOf(shares: readonly KnowledgeShare[], at: { group: number; packId: string; entryId: string; sectionAt: number }): KnowledgeShare | null {
-  return shares.find((s) => s.shared && s.group === at.group && s.packId === at.packId && s.entryId === at.entryId && s.sectionAt === at.sectionAt) ?? null;
+/**
+ * The share of one section with one group, if it is shared now; null when it isn't (never shared, or taken back). A share
+ * made before an Update renamed the place is stored under an id it had (`oldIds`); where there is one under each, the
+ * newest decides, as the players' read does (20261203235000_renamed_place_reads_465.sql; hard rule 5). `shares` newest first.
+ */
+export function shareOf(shares: readonly KnowledgeShare[], at: { group: number; packId: string; entryId: string; oldIds?: readonly string[]; sectionAt: number }): KnowledgeShare | null {
+  const newest = shares.find((s) => s.group === at.group && s.packId === at.packId && (s.entryId === at.entryId || !!at.oldIds?.includes(s.entryId)) && s.sectionAt === at.sectionAt);
+  return newest?.shared ? newest : null;
 }
 
 /** The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with the group, or taken back. Logged, with Undo. */

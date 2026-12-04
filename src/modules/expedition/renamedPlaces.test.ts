@@ -61,6 +61,17 @@ describe('a stored id read through a rename', () => {
     expect(await renamedLocationId(db, 'pack-fen', 'lost-mill')).toBeUndefined();
   });
 
+  // Purpose: an old id two entries both claim names neither; an id that is still an entry's own stays that entry, though
+  // another entry lists it as old too.
+  it('names no entry for a contested old id, and an id still live stays itself', async () => {
+    const db = fenWorld([
+      { id: 'weir-lodge', replaces: ['old-weir', 'weir-house'] },
+      { id: 'weir-hall', replaces: ['old-weir'] },
+    ]);
+    expect(await renamedLocationId(db, 'pack-fen', 'old-weir')).toBeUndefined();
+    expect(await renamedLocationId(db, 'pack-fen', 'weir-house')).toBe('weir-house');
+  });
+
   // Purpose: the GM's chain from a place made under the old id is the renamed entry and the places it sits in.
   it('reads the GM’s chain from a place made under the old id', async () => {
     const chain = await loadPlaceChain(fenWorld(), 'pack-fen', 'old-mill');
