@@ -212,13 +212,21 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByRole('dialog').textContent).toContain('The Fen Lock');
   });
 
+  // Purpose (sitting C of #476, 4 Dec, ruled A; p58 Empty row): the places' section is not drawn when the only campaign
+  // with places is one another GM runs; the reader's own campaigns made none.
+  it('draws no places section when the only campaign with places is another GM’s', () => {
+    update({ places: { refreshed: [], refreshedIn: [], kept: [], others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }] } });
+    expect(screen.queryByRole('heading', { name: 'Places in your campaigns' })).toBeNull();
+    expect(screen.queryByText(/Reed Hollow is run by/)).toBeNull();
+  });
+
   // Purpose (review of #476, nit 6): two campaigns run by other GMs that share a name are both named, each its own line.
   it('names two other GMs’ campaigns that share a name, each once', () => {
     update({
       places: {
         refreshed: [],
         refreshedIn: [],
-        kept: [],
+        kept: [place()],
         others: [
           { campaignId: 'c-hollow-1', campaignName: 'Reed Hollow', gmName: 'Ada' },
           { campaignId: 'c-hollow-2', campaignName: 'Reed Hollow', gmName: 'Bram' },

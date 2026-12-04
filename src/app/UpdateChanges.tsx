@@ -149,7 +149,9 @@ function ComparePlace({ place }: { place: KeptPlaceLine }) {
 /** The places in the campaigns (58-5): how many take the book's new words, each kept place with Compare, other GMs'. */
 function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
   const [open, setOpen] = useState<'refreshed' | KeptPlaceLine | null>(null);
-  if (places.refreshed.length === 0 && places.kept.length === 0 && places.others.length === 0) return null;
+  // Drawn only when the reader's own campaigns have places to refresh or keep; another GM's alone draws nothing
+  // (sitting C of #476, ruled A; p58 Empty row).
+  if (places.refreshed.length === 0 && places.kept.length === 0) return null;
   return (
     <section className="library__update-part" aria-label="Places in your campaigns">
       <h3 className="library__section-head">Places in your campaigns</h3>
