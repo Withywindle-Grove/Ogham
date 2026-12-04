@@ -1,27 +1,23 @@
 // The expedition engine against the private setting packs, when this machine has them (they're never committed,
 // hard rule 2; on GitHub this file is skipped). This file holds no game content: it only checks that every real
-// shape reads without failing and gives sensible whole numbers. Each pack's newest build candidate is used, else
-// its own pack file.
+// shape reads without failing and gives sensible whole numbers. It reads the newest-pack folder only, never a
+// build folder (src/testing/realPacks.ts).
 import { describe, expect, it } from 'vitest';
-import { readPackJson, type PackEntry } from '../library/packFile.ts';
+import type { PackEntry } from '../library/packFile.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
-import { dateAfter, daysPerWeekOf, monthsOf, readClock, timeExtraOf, timeUnits, turnsPerHourOf, type ClockTime } from './clock.ts';
+import { dateAfter, daysPerWeekOf, monthsOf, readClock, timeExtraOf, timeUnits, toSeconds, turnsPerHourOf, type ClockTime } from './clock.ts';
 import { daylightAt, daylightOf, daylightOn } from './daylight.ts';
 import { readLightType } from './light.ts';
 import { showTimer, timerFromCondition } from './statusTimer.ts';
 import { campOf, readExploration } from './modes.ts';
-import { nextStep, nextSteps, weatherFor, type Expedition } from './procedure.ts';
+import { nextStep, nextSteps, stepSeconds, weatherFor, type Expedition } from './procedure.ts';
 import { readDungeonExit } from './dungeonExit.ts';
 import { baseArmourChoices, workOutAc } from '../characters/play.ts';
-import { newestPerPack } from '../../testing/realPacks.ts';
-
-const candidates = import.meta.glob<string>('../../../packs/*/build/*candidate-*.pack.json', { query: '?raw', import: 'default', eager: true });
+import { readStackedPacks, settingOfStack, stackOf, type StackedPack } from '../../testing/realPackStacks.ts';
 
 /** Setting packs (with rules sets) to check, named setting pack 1, 2… in the stable order of their meta.id, never by folder or file. */
-const settingPacks: { label: string; entries: PackEntry[] }[] = newestPerPack(candidates)
-  .map(({ raw }) => readPackJson(raw))
-  .flatMap((read) => (read.ok && read.pack.entries.some((e) => e.kind === 'rulesSet') ? [read.pack.entries] : []))
-  .map((entries, i) => ({ label: `setting pack ${i + 1}`, entries }));
+const packs = await readStackedPacks();
+const settingPacks: StackedPack[] = packs.filter((p) => p.entries.some((e) => e.kind === 'rulesSet')).map((p, i) => ({ ...p, label: `setting pack ${i + 1}` }));
 
 const rulesOf = (entries: PackEntry[]) => entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -133,8 +129,11 @@ describe.skipIf(settingPacks.length === 0)('the procedure with the private setti
       for (const mode of exploration.modes.filter((m) => m.pace === 'day')) {
         for (const season of exploration.seasons) {
           const situation = { season: season.id, choices };
-          expect(weatherFor({ rules: exploration, mode, situation }), mode.id).not.toBeNull();
-          const weather = nextStep({ rules: exploration, mode, units, startedAt: 0, now: 0, situation })!.prompts.find((p) => p.kind === 'weather');
+          const block = weatherFor({ rules: exploration, mode, situation });
+          expect(block, mode.id).not.toBeNull();
+          // Over one whole `rollEvery` (a day): a town mode's step is only a part of the day, so its first step asks for none.
+          const steps = Math.ceil(toSeconds(block!.rollEvery, units)! / stepSeconds(mode, units)!);
+          const weather = nextSteps({ rules: exploration, mode, units, startedAt: 0, now: 0, situation }, steps)!.prompts.find((p) => p.kind === 'weather');
           expect(weather && weather.kind === 'weather' && weather.tableId, `${mode.id}/${season.id}`).toBeTruthy();
         }
       }
@@ -177,8 +176,11 @@ describe.skipIf(settingPacks.length === 0)('the procedure with the private setti
 });
 
 describe.skipIf(settingPacks.length === 0)('magic armour with the private setting packs', () => {
-  for (const { label, entries } of settingPacks) {
-    const rules = rulesOf(entries);
+  for (const top of settingPacks) {
+    const { label, entries } = top;
+    // The base armour may be in a pack this one needs, so it is looked up in the campaign's whole setting.
+    const setting = settingOfStack(stackOf(top, packs));
+    const rules = setting.rulesSets;
     const items = entries.filter((e) => e.kind === 'item');
 
     it(`${label}: magic armour with a base to choose asks for it, then gives a whole-number AC for every choice`, () => {
@@ -189,7 +191,7 @@ describe.skipIf(settingPacks.length === 0)('magic armour with the private settin
         const none = workOutAc({ rulesSets: rules, chosenStyle: null, worn: [worn], filled: {}, abilityName: (k) => k, seesHidden: true });
         expect(none.chooseBase, item.packEntryId).toBeDefined();
         for (const id of choices) {
-          const base = items.find((e) => e.packEntryId === id);
+          const base = setting.items.find((e) => e.packEntryId === id);
           expect(base, `${item.packEntryId} → ${id}`).toBeDefined();
           const ac = workOutAc({ rulesSets: rules, chosenStyle: null, worn: [{ ...worn, chosenBase: { id, name: base!.name, armour: base!.data.armour } }], filled: {}, abilityName: (k) => k, seesHidden: true });
           expect(Number.isInteger(ac.value), `${item.packEntryId} → ${id}`).toBe(true);

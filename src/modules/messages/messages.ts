@@ -6,6 +6,8 @@
 // the two parties' devices receive a message or its file: the database and the bucket's rules say so. Send has
 // Undo (6 s, the toast): a reversing event marks the message undone.
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { taggedDb } from '../../core/eventTags.ts';
+import { typeRefused, typeRefusedWords } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 
 /** The longest message the database takes. */
@@ -144,6 +146,8 @@ export interface Draft {
 
 /** A failed upload whose send couldn't be taken back: the message stands, without its picture. */
 const NOT_TAKEN_BACK = "The message went without its picture: it couldn't be uploaded. Check your connection and send the picture again.";
+/** The same, when the upload failed because the bucket doesn't take the picture's type. */
+const TYPE_NOT_TAKEN_BACK = "The message went without its picture: that type of picture can't be sent. Try a JPEG or PNG.";
 
 /** This send's own line, found by the send's request id (as giveEventId does), for taking it back. */
 export async function sendEventId(db: Db, campaignId: string, requestId: string): Promise<string | null> {
@@ -194,9 +198,11 @@ export const sendMessages = defineCommand({
           .upload(attachmentPath(message.campaignId, message.id), attachment.blob, { upsert: false, contentType: attachment.blob.type || 'image/jpeg' });
         if (upload.error) {
           // Take this send back (the same reversing event as Undo), so no message points at a picture that never
-          // came. Found by its own request id: never another message sent meanwhile (from another tab).
+          // came. Found by its own request id: never another message sent meanwhile (from another tab). The undo goes
+          // under a request id of its own, as Undo's does: under the send's, the database refuses it.
           const eventId = meta ? await sendEventId(db, input.campaignId, meta.requestId) : null;
-          const takenBack = eventId ? !(await db.rpc('undo_request_said', { event_id: eventId })).error : false;
+          const takenBack = eventId ? !(await taggedDb(db, { type: 'event.undo', level: 'simple' }).rpc('undo_request_said', { event_id: eventId })).error : false;
+          if (typeRefused(upload.error)) return failed(takenBack ? typeRefusedWords('sent') : TYPE_NOT_TAKEN_BACK);
           return failed(takenBack ? "Couldn't upload the picture. Check your connection and try again." : NOT_TAKEN_BACK);
         }
       }

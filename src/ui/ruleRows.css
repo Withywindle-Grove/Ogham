@@ -141,7 +141,7 @@
   }
 }
 
-/* The current choice as a button (tf-3): its name, "1 of N" and ▾; long names wrap inside it. On a phone the
+/* The current choice as a button (tf-3): its name, "2 of 3" and ▾; long names wrap inside it. On a phone the
    control goes under the text, full width. */
 .rule-row__value {
   display: flex;

@@ -5,10 +5,14 @@
 //   1. A purse is read by its owner and the GM; another player and an outsider read nothing of it.
 //   2. The Party stash's coin is read by every member, and by nobody outside the campaign.
 //   3. A Down or dead character's purse opens to the other players and closes again when the character recovers.
+//      Its Down mark reads a chosen optional rule through the rule's rename, as the database does (#470), and with no
+//      choice stored the rule's default (#486).
 //   4. A hireling's purse is read by its employer; the GM doesn't read the purse of another person's draft.
 //   5. Nobody writes a purse from a device.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
+import { OPTION_DEFAULT_CASES } from './optionDefaultCases.ts';
+import { RENAMED_CHOICE_CASES } from './renamedChoiceCases.ts';
 
 type Row = Record<string, unknown>;
 type Answer = { data: Row[] | null; error: { message: string; code?: string } | null };
@@ -103,6 +107,31 @@ describe('a Down or dead character', () => {
     expect(await coinsOf(sam, moss)).toBeNull();
     actor(moss).hp_current = -3;
     expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
+  });
+
+  it.each(RENAMED_CHOICE_CASES)('reads the Down mark through a renamed optional rule: $name', async ({ replaces, others = [], choices, reads }) => {
+    attachRules({ death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } }, 'lamp-oil=off': { death: { at: -6 } } } }, choices);
+    for (const o of [{ id: 'lamp-oil', replaces }, ...others]) {
+      world.tables.library_entries.push({ id: `entry-${o.id}`, pack_id: 'pack-fen', kind: 'option', pack_entry_id: o.id, name: o.id, data: o });
+    }
+    // The mark itself, so that a choice of "off" reads otherwise than no choice: shut a point above it, open at it.
+    const mark = reads === 'on' ? -3 : reads === 'off' ? -6 : 0;
+    actor(moss).hp_current = mark + 1;
+    expect(await coinsOf(sam, moss)).toBeNull();
+    actor(moss).hp_current = mark;
+    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
+  });
+
+  it.each(OPTION_DEFAULT_CASES)("reads the Down mark with an optional rule's default: $name", async ({ packs, rulesIn = 0, on }) => {
+    packs.forEach(({ option, choices = {} }, i) => {
+      const pack_id = `pack-fen-${i}`;
+      world.tables.packs.push({ id: pack_id, owner_user_id: gm, name: `Fen sample ${i}`, kind: 'setting', campaign_id: null });
+      world.tables.campaign_packs.push({ id: `link-fen-${i}`, campaign_id: campaign, pack_id, priority: i, option_choices: choices });
+      if (i === rulesIn) world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id, kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } } } } });
+      if (option) world.tables.library_entries.push({ id: `entry-oil-${i}`, pack_id, kind: 'option', pack_entry_id: 'lamp-oil', name: 'Lamp oil', data: { replaces: ['lantern-oil'], ...option } });
+    });
+    actor(moss).hp_current = -1;
+    expect(await coinsOf(sam, moss)).toEqual(on ? null : { gp: 3 });
   });
 
   it('a dead character is open to the others; an archived one is not', async () => {

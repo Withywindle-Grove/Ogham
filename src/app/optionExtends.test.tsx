@@ -82,6 +82,6 @@ describe('Rules for this campaign: an option another pack extends (of-1)', () =>
     await waitFor(() => expect(world.tables.campaign_packs.find((l) => l.id === 'link-fen')?.option_choices).toEqual({ carrying: 'slot' }));
     expect(world.tables.campaign_packs.find((l) => l.id === 'link-reed')?.option_choices).toEqual({});
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(1);
-    expect(await rules.findByRole('button', { name: 'Carrying: Reed slots, Reed zine, 1 of 3. Change' })).toBeTruthy();
+    expect(await rules.findByRole('button', { name: 'Carrying: Reed slots, Reed zine, 3 of 3. Change' })).toBeTruthy();
   });
 });

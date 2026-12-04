@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { changeRule, type Choices, type OptionalRule } from '../modules/library/options.ts';
+import { ownChoice } from '../modules/library/renamedChoices.ts';
 import './OptionalRules.css';
 
 // Optional rules, as in the design: each rule's choices as buttons (the default marked), and "Use all defaults".
@@ -30,13 +31,14 @@ export function OptionalRules({
   // A "warn" rule's new choice waiting for "Change it"; rules already confirmed don't ask again.
   const [asking, setAsking] = useState<{ optionId: string; choiceId: string } | null>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
-  const changed = options.filter((o) => (choices[o.id] ?? o.defaultChoice) !== o.defaultChoice).length;
+  const currentOf = (o: OptionalRule) => ownChoice(choices, o.id) ?? o.defaultChoice;
+  const changed = options.filter((o) => currentOf(o) !== o.defaultChoice).length;
   const defaults = Object.fromEntries(
-    options.map((o) => [o.id, !attaching && o.changeLater === 'lock' ? (choices[o.id] ?? o.defaultChoice) : o.defaultChoice]),
+    options.map((o) => [o.id, !attaching && o.changeLater === 'lock' ? currentOf(o) : o.defaultChoice]),
   );
   const warnedByDefaults = attaching
     ? []
-    : options.filter((o) => o.changeLater === 'warn' && !confirmed.includes(o.id) && (choices[o.id] ?? o.defaultChoice) !== o.defaultChoice);
+    : options.filter((o) => o.changeLater === 'warn' && !confirmed.includes(o.id) && currentOf(o) !== o.defaultChoice);
 
   return (
     <div className="optional-rules">
@@ -66,7 +68,7 @@ export function OptionalRules({
         </Ask>
       )}
       {options.map((option) => {
-        const current = choices[option.id] ?? option.defaultChoice;
+        const current = currentOf(option);
         const locked = !attaching && option.changeLater === 'lock';
         const choose = (choiceId: string) => {
           const result = changeRule(options, { ...defaults, ...choices }, option.id, choiceId, { attaching });

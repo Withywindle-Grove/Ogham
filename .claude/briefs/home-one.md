@@ -10,7 +10,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 Every reply to the driver goes by peer SendMessage, under 80 words.
 
 ## Job 1: the main database
-- Francis runs the push to the main project himself (`npm run db:push`, from the standing push folder); the settings deny every `supabase db push --linked` to Claude.
+- Francis runs the push to the main project himself (`npm run db:push`, from the standing push folder); Claude may run it only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes; every other mode is blocked (`docs/testing.md`, Backups).
 - Before a push: `npm run db:backup`, then `npm run db:dry-run`; report both.
 - After a push: `npm run db:types`, then `npx supabase db advisors --linked`; report.
 - A migration applied anywhere stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.

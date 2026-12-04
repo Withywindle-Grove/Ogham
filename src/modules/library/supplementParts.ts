@@ -6,6 +6,7 @@
 // pack without `parts` reads as before. Pure; read alike by the importer and the checker (through packFile.ts).
 
 import { ID } from './entryId.ts';
+import type { RuleSource } from './ruleGroups.ts';
 
 export type PartKind = 'rules' | 'toolkit' | 'adventure';
 export const PART_KINDS: readonly PartKind[] = ['rules', 'toolkit', 'adventure'];
@@ -183,9 +184,29 @@ export function partOff(data: Record<string, unknown>, gate: PartGate | undefine
 
 /** The ids of the parts that start allowed when the pack is attached: a setting's toolkit parts marked `startsOn` (A-D1);
  * none in a pack of another kind, whose parts start off (sp-3; review finding 5). `packKind` is the pack's `meta.kind`.
- * Loop 7 spec C writes them as the campaign's starting allowed list (docs/specs/supplement-switches.md). */
+ * Read by the campaign's allowed state (campaignAllowed.ts `allowedParts`), which allows them until "off" is stored. */
 export const startingParts = (parts: readonly SupplementPart[], packKind: string): string[] =>
   packKind === 'setting' ? parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id) : [];
+
+/**
+ * Whether a pack is the setting itself, not an add-on to one: of kind `setting` and needing no other pack (no
+ * `meta.requires`). Only the setting itself is headed "The setting."; an add-on
+ * reads "Written for <setting>." (Q3 of the sitting of 4 December: "the app tells an add-on by the pack it needs").
+ */
+export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && (source.supplement?.requires?.length ?? 0) === 0;
+
+/**
+ * Whether a pack is written for no other: the setting itself, and not a pack that names its setting by `prefers` alone
+ * (sp-9). Only such a pack starts its own pick lists allowed and names a pick-one's first choice; a `prefers`-only pack
+ * headed "The setting." by Q3 still starts its lists off, as a supplement's (sp-3; ruled "Keep as add-on", 4 December).
+ */
+export const writtenForNone = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => isSetting(source) && !source.supplement?.writtenFor;
+
+/**
+ * Whether a pack draws in its book's chapters (settingChapters.ts): any pack of kind `setting` with parts, the setting
+ * itself or an add-on to it (Q3 of the sitting of 4 December); a supplement of another kind keeps page 56's group.
+ */
+export const inChapters = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && (source.supplement?.parts.length ?? 0) > 0;
 
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an

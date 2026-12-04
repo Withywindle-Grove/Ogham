@@ -40,7 +40,8 @@ const mireRules = (version: string, items: Record<string, unknown>[], name = 'Mi
 // Purpose: an Update run from a campaign's Setting rules shows the toast "<pack> was updated." with Undo, and a tap on
 // Undo puts the pack back as it was: its version, the entry it changed, the entry it dropped (a character's, so kept,
 // marked removed, its hidden note kept apart) back as before, and the entry it added gone. (That both are logged is the
-// database's: supabase/tests/supplement-317-undo-update.test.ts.)
+// database's: supabase/tests/supplement-317-undo-update.test.ts.) The Undo names the Update it undoes, so the places
+// made from the pack get their old words back from its events.
 it("an Update from Setting rules offers Undo, and Undo puts the pack and its kept entries back as before", async () => {
   const { world, entries } = await opened();
   const before = entries();
@@ -52,9 +53,13 @@ it("an Update from Setting rules offers Undo, and Undo puts the pack and its kep
   const toast = await screen.findByText('Mire Rules was updated.');
   expect(toast).toBeTruthy();
 
+  const sent = vi.spyOn(world.db, 'rpc');
   await tap.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
   expect(entries()).toEqual(before);
+  // The Undo names the Update it undoes (#382, review of #476): the places' old words come back from its events, not
+  // from a refresh run backwards.
+  expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
   // The dropped entry's hidden note came back with it, kept apart as before.
   const bell = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-bell');
   expect(JSON.stringify(bell?.data)).not.toContain(SECRET);

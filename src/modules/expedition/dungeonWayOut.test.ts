@@ -229,6 +229,18 @@ describe('the GM’s read', () => {
     expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['moor-road'] });
   });
 
+  // Purpose (#546): the same where the route still names both its ends by their old ids: the way out is found, and the
+  // place outside is named by the id it has now.
+  it('reads AT where the route still names the renamed places by their old ids', async () => {
+    const t = await chapelWorld('porch');
+    for (const [old, now] of [['porch', 'chapel-porch'], ['moor-road', 'high-road']] as const) {
+      const entry = t.world.tables.library_entries.find((e) => e.kind === 'location' && e.pack_entry_id === old)!;
+      entry.pack_entry_id = now;
+      entry.data = { ...(entry.data as Record<string, unknown>), id: now, replaces: [old] };
+    }
+    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['high-road'] });
+  });
+
   // Purpose: at the ossuary, whose shown route leads to the vestry beside it and whose only way out is a hidden
   // shaft, the read says NOT, and names nothing of the shaft.
   it('reads NOT at a pack place whose only way out is hidden', async () => {

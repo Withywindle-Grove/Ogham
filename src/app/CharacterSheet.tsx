@@ -443,7 +443,10 @@ export function CharacterSheet({
   host,
   onEdited,
   pins,
+  flag,
 }: {
+  /** Only the GM's View sheet passes it (#450; frame 60-8): the switched-off pieces' Warning lines, over the sheet. */
+  flag?: ReactNode;
   /** On the Player tab (hosted): the pins, for the foot's rows and a pinned one's pop-up (row P3). */
   pins?: SheetPins;
   db: Db;
@@ -915,6 +918,7 @@ export function CharacterSheet({
           {editButton}
         </div>
       )}
+      {flag}
 
       {status}
 

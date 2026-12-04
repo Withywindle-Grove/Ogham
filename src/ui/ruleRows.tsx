@@ -4,10 +4,12 @@
 //   RuleRow: name · what it does (the pack's words) · source and page · when it can change, in words · "changed (the
 //     book: …)" at once when it isn't the default (tf-2); a two-state rule (on/off, yes/no: `switchChoices`) as the
 //     bare Switch (sp-14, tg-1) and up to 3 short choices as a segmented control, the description behind ⓘ (tf-3);
-//     otherwise the current choice as a button with "1 of N" and ▾ opening a sheet;
+//     otherwise the current choice as a button with its place among them ("2 of 3") and ▾ opening a sheet;
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
+//     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx); run by
+//     hand, "The app cannot play it yet. Run by hand ›" (57-3).
 //   RuleChoiceSheet: a rule's choices in a sheet, the book's default marked in words, each choice's notes; on a rule
 //     another pack extends (of-1), the choices under each pack's name, as the RuleKeyCard.
 //   RuleSourceGroup: one source folded, "Fen Rules, Advanced · 23 rules · 2 changed"; opened, every rule, the changed
@@ -37,6 +39,7 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
+import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
 import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
@@ -44,18 +47,7 @@ import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
 
-export interface RuleChoice {
-  id: string;
-  name: string;
-  notes?: string;
-  /** The pack's short label (`choices[].short`, about 14 letters; tf-3). */
-  short?: string;
-  /** The pack it comes from, on a rule another pack extends (of-1): the choices are labelled with it. */
-  pack?: string;
-}
-
-/** A rule's choices from more than one pack (of-1, `extends`): shown under each pack's name, never as segments. */
-export const fromSeveralPacks = (choices: readonly RuleChoice[]): boolean => new Set(choices.map((c) => c.pack ?? '')).size > 1;
+export { fromSeveralPacks, switchChoices, type RuleChoice };
 
 /** The choices by pack, in order: one part per pack (one part with no label for a rule no pack extends). */
 export function choicesByPack(choices: readonly RuleChoice[]): { pack: string; choices: RuleChoice[] }[] {
@@ -80,22 +72,6 @@ export function segmentLabels(choices: readonly RuleChoice[]): string[] | null {
   if (choices.length < 2 || choices.length > 3 || fromSeveralPacks(choices)) return null;
   const labels = choices.map((c) => c.short ?? (c.name.length <= SHORT_LABEL ? c.name : ''));
   return labels.every((l) => l !== '' && l.length <= SHORT_LABEL) ? labels : null;
-}
-
-const ON_WORDS = new Set(['on', 'yes']);
-const OFF_WORDS = new Set(['off', 'no']);
-
-/**
- * A two-state rule's choices (sp-14, C-2 A ruled at sitting B, 2026-11-30): exactly two choices from one pack, one
- * reading on and the other off by its id or its name (on/off, yes/no, in either order); null otherwise, so two named
- * ways ("Ascending", "Descending") and three choices or more keep their segments or ▾ button.
- */
-export function switchChoices(choices: readonly RuleChoice[]): { on: string; off: string } | null {
-  if (choices.length !== 2 || fromSeveralPacks(choices)) return null;
-  const reads = (c: RuleChoice, words: Set<string>) => words.has(c.id.trim().toLowerCase()) || words.has(c.name.trim().toLowerCase());
-  const on = choices.filter((c) => reads(c, ON_WORDS) && !reads(c, OFF_WORDS));
-  const off = choices.filter((c) => reads(c, OFF_WORDS) && !reads(c, ON_WORDS));
-  return on.length === 1 && off.length === 1 ? { on: on[0]!.id, off: off[0]!.id } : null;
 }
 
 /** A rule's choices in a sheet (lr-6, the › of a multi-choice rule): tap one to choose it; the sheet closes. */
@@ -165,6 +141,8 @@ export const MANUAL_WORDS = "Run by hand, the app doesn't apply this yet";
 /** On the row (fl-1, 2026-11-05): "Run by hand ›" the link to its rules, then the words beside it as plain quiet text. */
 export const MANUAL_LINK = 'Run by hand ›';
 export const MANUAL_NOTE = "the app doesn't apply this yet";
+/** In a setting's chapter the words come first and the link last (57-3). */
+export const MANUAL_CHAPTER_NOTE = 'The app cannot play it yet.';
 
 /** One optional rule (lr-6; tf-2, tf-3). */
 export function RuleRow({
@@ -179,6 +157,8 @@ export function RuleRow({
   blocked,
   onBlocked,
   manual = false,
+  chapter,
+  pageAndWhen,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -196,6 +176,13 @@ export function RuleRow({
   onBlocked?: (why: string) => void;
   /** The app doesn't apply this option yet (`manual: true`, ex-7): the row says so, and the line opens its rules. */
   manual?: boolean;
+  /**
+   * In a setting's chapter (mockup december/57, approved 2026-11-30): `source` is the row's whole line ('' draws none, C7), with no
+   * "changed" words; its ⓘ always says what it does and the book's default; on a phone a pick-one is the ▾ button.
+   */
+  chapter?: 'tablet' | 'phone';
+  /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
+  pageAndWhen?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
@@ -208,17 +195,17 @@ export function RuleRow({
   const fromOther = currentChoice?.pack && fromSeveralPacks(choices) && currentChoice.pack !== choices[0]?.pack ? currentChoice.pack : '';
   const currentName = currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
-  const changed = !decided && current !== defaultChoice;
+  const changed = !decided && !chapter && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
   const pair = decided ? null : switchChoices(choices);
-  const labels = decided || pair ? null : segmentLabels(choices);
+  const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
   else if (pair) control = <Switch bare label={name} on={current === pair.on} onChange={(on) => choose(on ? pair.on : pair.off)} />;
   else if (labels) {
-    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} />;
+    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
   } else if (choices.length > 1) {
-    const at = `1 of ${choices.length}`;
+    const at = `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}`;
     control = (
       <button
         type="button"
@@ -235,8 +222,8 @@ export function RuleRow({
     );
   }
   // On a segmented or switch row the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
-  const compact = Boolean(labels || pair);
-  const aboutBehindInfo = compact && Boolean(about || choices.some((c) => c.notes));
+  const compact = Boolean(labels || pair || chapter);
+  const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
   return (
     <div className="rule-row" role="group" aria-label={name}>
       <div className="rule-row__text">
@@ -245,22 +232,25 @@ export function RuleRow({
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {about && !compact && <span className="rule-row__about">{about}</span>}
-        <span className="rule-row__source">
-          {source}
-          {changed && (
-            <>
-              {', '}
-              <b className="rule-row__changed">changed</b> (the book: {bookName})
-            </>
-          )}
-        </span>
+        {(source || changed) && (
+          <span className="rule-row__source">
+            {source}
+            {changed && (
+              <>
+                {', '}
+                <b className="rule-row__changed">changed</b> (the book: {bookName})
+              </>
+            )}
+          </span>
+        )}
         {manual && (
           // Only "Run by hand ›" is a link (fl-1: underlined text goes somewhere); the rest is plain quiet text.
           <span className="rule-row__manual-line">
+            {chapter && <span className="rule-row__manual-note">{`${MANUAL_CHAPTER_NOTE} `}</span>}
             <button type="button" className="button-quiet rule-row__manual" aria-haspopup="dialog" onClick={() => setInfo(true)}>
               Run by hand ›
             </button>
-            <span className="rule-row__manual-note">{`, ${MANUAL_NOTE}`}</span>
+            {!chapter && <span className="rule-row__manual-note">{`, ${MANUAL_NOTE}`}</span>}
           </span>
         )}
       </div>
@@ -276,6 +266,7 @@ export function RuleRow({
             </p>
           )}
           {about && <p className="rule-sheet__about">{about}</p>}
+          {chapter && pageAndWhen && <p className="rule-sheet__about">{pageAndWhen}</p>}
           <ul className="rule-sheet__notes">
             {choices.map((c) => (
               <li key={c.id}>
@@ -543,7 +534,7 @@ export function SupplementGroup({
  * they were while that fold stays open. An allowed adventure's own rules sit under its row, one step further in, each
  * "From <adventure>" (sp-13, 56-3); switched off, they hide with it.
  */
-function PartRows({
+export function PartRows({
   rows,
   onAllow,
   users,
@@ -615,6 +606,8 @@ export type PickChange = (memberIds: readonly string[], allowed: boolean) => boo
  * (`PickListSheet`). Its members save at once through `onChange`; closing the pop-up shows one toast for the visit's
  * net change ("Allowed 3 kin-classes.", `pickVisitWords`), its Undo putting each member back (`onUndo`, else two
  * `onChange`s). Blocked (a retired campaign), a tap says why and opens nothing.
+ *   In a setting's chapters (page 62, 62-1 and 62-3, approved 2026-12-04) it says what it changes under its name
+ * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, critique finding 2 of page 62).
  */
 export function PickListRow({
   name,
@@ -623,9 +616,18 @@ export function PickListRow({
   onUndo,
   blocked,
   onBlocked,
+  line,
+  about,
+  nobody,
 }: {
   name: string;
   members: readonly PickMember[];
+  /** Under its name, as an optional rule's: "Changes Classes and levels". */
+  line?: string;
+  /** Its ⓘ's words, after its name; no ⓘ without them (page 56's rows have none). */
+  about?: string;
+  /** A Warning line under its line while none of it is allowed: "No class is allowed: nobody can make a character." (62-4). */
+  nobody?: string;
   onChange: PickChange;
   /** The visit's Undo as one change: the members allowed since it opened go off, those switched off come back. */
   onUndo?: (visit: { added: string[]; removed: string[] }) => void;
@@ -634,13 +636,23 @@ export function PickListRow({
 }) {
   const toast = useToast();
   const [open, setOpen] = useState<string[] | null>(null);
+  const [info, setInfo] = useState(false);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
   // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
   const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
     <div className="rule-row rule-pick" role="group" aria-label={name}>
       <div className="rule-row__text">
-        <span className="rule-row__name">{name}</span>
+        <span className="rule-row__name">
+          {name}
+          {about && <InfoButton label={name} onOpen={() => setInfo(true)} />}
+        </span>
+        {line && <span className="rule-row__source">{line}</span>}
+        {nobody && (
+          <span className="rule-row__used">
+            <WarningLine>{nobody}</WarningLine>
+          </span>
+        )}
         {offAndUsed.map((m) => (
           <span key={m.id} className="rule-row__used">
             <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
@@ -661,6 +673,11 @@ export function PickListRow({
           </span>
         </button>
       </div>
+      {info && about && (
+        <Dialog label={name} onClose={() => setInfo(false)}>
+          <p className="rule-sheet__about">{about}</p>
+        </Dialog>
+      )}
       {open && (
         <PickListSheet
           name={name}

@@ -91,7 +91,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **A pull request that adds a lint rule:** before it merges, run the new lint on every open integration branch. A branch with hits gets a fresh worker, who fixes them on that branch first.
 
 ## Database
-The migration rules are in `CLAUDE.md`, Database changes. The settings deny every `supabase db push --linked` to Claude, so Francis runs the main push himself:
+The migration rules are in `CLAUDE.md`, Database changes. Claude may run `npm run db:push` only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes (`docs/testing.md`, Backups); in any other mode it is blocked, so Francis runs the main push himself:
 - **Where:** the standing push folder on his PC, a worktree of `origin/main` linked to the main project. Before each push: `git fetch origin`, then `git checkout --detach origin/main`; then `npm run db:push`.
 - **Before:** Home One takes the backup (`npm run db:backup`) and the dry run (`npm run db:dry-run`). The dry run lists only the files you announced.
 - **After:** Home One runs `npm run db:types` and the advisors (`npx supabase db advisors --linked`).

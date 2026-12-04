@@ -6,8 +6,8 @@
 // The order comes from each pack's `meta.requires`, never from file names (story 19). A need is met by another file of
 // the run (which then goes first) or by the library; a pack's old ids (`meta.replaces`) answer for it (07, Update's
 // table). Packs that need nothing of each other run setting, adventure, homebrew, then by name, so the files' order
-// never decides. A cycle, a missing need, an unreadable file, two files of one pack and a file two library packs
-// answer to are each named and skipped; a pack that needs a skipped one is skipped too. The rest run.
+// never decides. A cycle, a missing need, an unreadable file, a file with no `meta.id`, two files of one pack and a
+// file two library packs answer to are each named and skipped; a pack that needs a skipped one is skipped too. The rest run.
 //
 // The run saves each pack by the same command as a single Update (or Import, for a pack not in the library), in
 // order, and stops at the first failure with what was done (what is saved stays: each save is whole on its own).
@@ -67,10 +67,14 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   const read = files.flatMap((f, at) => (f.read.ok ? [{ at, file: f.file, pack: f.read.pack }] : []));
   const nameOf = (at: number) => files[at]!.read.ok ? (files[at]!.read as { pack: ReadPack }).pack.meta.name : null;
 
+  // A file with no `meta.id` can't say which pack it is: it is skipped, never imported as new nor matched by name (#464).
+  for (const r of read) if (!writtenMetaId(r.pack.meta.extra)) skipped.set(r.at, "It has no pack id, so it can't say which pack it is.");
+
   // Two files of one pack (one id they both answer to: a `meta.id`, or an old id one's `meta.replaces` names): neither
   // file's order may pick, so both are skipped.
   const byId = new Map<string, number[]>();
   for (const r of read) {
+    if (skipped.has(r.at)) continue;
     for (const id of new Set(answersTo(r.pack.meta.extra))) byId.set(id, [...(byId.get(id) ?? []), r.at]);
   }
   for (const ats of byId.values()) {
@@ -203,7 +207,7 @@ export async function runUpdateAll(
       ? await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack })
       : await runCommand(registry, db, user, importPack, { pack });
     if (!saved.ok) return { done, failed: { file: planned.file, name: pack.meta.name, message: saved.message }, ended: false };
-    done.push({ file: planned.file, name: pack.meta.name, packId: target ? target.id : saved.value, updated: target !== null });
+    done.push({ file: planned.file, name: pack.meta.name, packId: typeof saved.value === 'string' ? saved.value : saved.value.packId, updated: target !== null });
   }
   return { done, failed: null, ended: false };
 }

@@ -49,7 +49,7 @@ The database shards ask for `["self-hosted","grimoire","db"]` in the same way.
 
 ## Browsers and the Playwright image
 
-Nothing changes here. The picture shards already run in `mcr.microsoft.com/playwright:v1.64.0-noble` (#540). Docker on the PC pulls the same image once (about 1 GB) and reuses it, so the pictures are drawn exactly as on GitHub. No browser is installed on the PC itself.
+Nothing changes here. The picture shards already run in `mcr.microsoft.com/playwright:v1.65.1-noble` (#540; v1.65.1 since #473). Docker on the PC pulls the same image once (about 1 GB) and reuses it, so the pictures are drawn exactly as on GitHub. No browser is installed on the PC itself.
 
 ## Security (a private repository)
 

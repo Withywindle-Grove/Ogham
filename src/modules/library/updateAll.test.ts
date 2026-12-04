@@ -160,10 +160,35 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     ]);
   });
 
-  // Purpose: a file without a `meta.id` can't be paired, so it is marked new (nothing is matched by name).
-  it('marks a file without a meta.id as new', () => {
+  // Purpose: a file without a `meta.id` can't say which pack it is, so among two good files it is named and skipped,
+  // never imported as a new pack nor matched by its name, and the good ones still run (#464; #319 ⚑ 1, sitting C).
+  it('skips a file without a meta.id and names it', () => {
     const plain = pack('The Fen Rules', 'setting');
-    expect(planUpdateAll([file('setting.json', plain)], [inLibrary('lib-fen', 'The Fen Rules', { id: 'fen-rules' })]).run[0]!.target).toBeNull();
+    const plan = planUpdateAll([file('zine.json', zine), file('plain.json', plain), file('setting.json', setting)], [inLibrary('lib-fen', 'The Fen Rules', { id: 'fen-rules' })]);
+    expect(order(plan.run)).toEqual(['The Fen Rules', 'The Reed Zine']);
+    expect(plan.run[0]!.file).toBe('setting.json');
+    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules', reason: "It has no pack id, so it can't say which pack it is." }]);
+  });
+
+  // Purpose: a file with old ids (`meta.replaces`) but no `meta.id` of its own is skipped too: it still can't say which
+  // pack it is now, and a need for its old id is said to be skipped rather than met.
+  it('skips a file with old ids but no meta.id', () => {
+    const plain = pack('The Fen Rules', 'setting', { replaces: ['fen-rules'] });
+    const plan = planUpdateAll([file('plain.json', plain), file('zine.json', zine)], []);
+    expect(plan.run).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { file: 'plain.json', name: 'The Fen Rules', reason: "It has no pack id, so it can't say which pack it is." },
+      { file: 'zine.json', name: 'The Reed Zine', reason: 'It needs The Fen Rules, which is skipped.' },
+    ]);
+  });
+
+  // Purpose: a skipped no-id file's old ids no longer make a good file count as the same pack: beside a file with
+  // `id: 'fen-rules'`, a file with no id and `replaces: ['fen-rules']` is skipped alone, and the good one runs (#464).
+  it("lets a good file run beside a no-id file whose old ids name it", () => {
+    const plain = pack('The Fen Rules (draft)', 'setting', { replaces: ['fen-rules'] });
+    const plan = planUpdateAll([file('plain.json', plain), file('setting.json', setting)], []);
+    expect(plan.run.map((p) => p.file)).toEqual(['setting.json']);
+    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules (draft)', reason: "It has no pack id, so it can't say which pack it is." }]);
   });
 
   // Purpose: a file that two library packs both answer to is named and skipped, never paired by a guess.

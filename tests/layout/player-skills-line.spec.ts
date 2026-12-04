@@ -6,6 +6,8 @@
 //   A skill rolled the target or higher reads "N+ on", the die's glyph, "dN" on one line, the glyph between the words;
 //   a long skill name wraps beside its figure and the figure never wraps; the pack's other styles ("2-in-6", "35%")
 //   keep the glyph before the figure.
+//   A skill on another die reads "1-in-N" (#526): a long-named d8 skill "1-in-8", its glyph before the figure, the
+//   name wrapping beside it on a phone and the figure on one line; a d10 skill "2-in-10".
 //   The full sheet's own page shows the same line and figures.
 //   No text under 14 px, no sideways scroll, every row a 44 px target and no serious accessibility problem in Skills.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -20,6 +22,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const LINE = 'Roll d6: target or higher succeeds.';
 const LONG = 'Finding the way through fen and reed-bed';
+const LONG_D8 = 'Reading the eel-runs under the black water at night';
 
 async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&p1=skills');
@@ -86,6 +89,9 @@ async function checkSkills(page: Page, width: number) {
   if (width < 600) expect(long.row.height).toBeGreaterThan(long.value.height * 1.5);
   await checkRow(skills, /^Forage 2-in-6: where it comes from$/, ['2-in-6'], 0, width);
   await checkRow(skills, /^Climb 35%: where it comes from$/, ['35%'], 0, width);
+  const d8 = await checkRow(skills, new RegExp(`^${LONG_D8} 1-in-8: where it comes from$`), ['1-in-8'], 0, width);
+  if (width < 600) expect(d8.row.height).toBeGreaterThan(d8.value.height * 1.5);
+  await checkRow(skills, /^Cut reed 2-in-10: where it comes from$/, ['2-in-10'], 0, width);
   return skills;
 }
 
@@ -97,7 +103,8 @@ for (const scheme of SCHEMES) {
       test(`the heading's line and "N+ on d6" (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page);
-        await checkSkills(page, size.width);
+        const skills = await checkSkills(page, size.width);
+        await skills.screenshot({ path: `test-results/layout-screens/526-skills-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
         expect(await accessibilityProblems(page, 'section[aria-label="Skills"]')).toEqual([]);

@@ -75,16 +75,53 @@ describe('the preview of an update', () => {
     expect(made.preview.diff.removed.map((e) => e.name)).toEqual(['Lantern']);
   });
 
+  // Purpose (review of #476, Important 2 and the driver's note a): the preview reads the places as the Update does. A
+  // retired campaign's place is neither counted nor named; a place whose entry an earlier version removed (the library
+  // kept it, marked removed) and the new file brings back is listed as taking the book's new words.
+  it('reads the places as the Update does: a retired campaign’s left out, an entry brought back listed', async () => {
+    const lockData = (text: string) => ({ id: 'fen-lock', name: 'The Fen Lock', playerView: { text } });
+    const millData = (text: string) => ({ id: 'sunken-mill', name: 'The Sunken Mill', playerView: { text } });
+    const marsh = world.addCampaign('The Marsh Road', gm);
+    const winter = world.addCampaign('Winter at Reedholm', gm);
+    const campaign = world.tables.campaigns.find((c) => c.id === winter);
+    if (campaign) campaign.retired_at = '2026-11-30T12:00:00Z';
+    for (const c of [marsh, winter]) world.tables.campaign_packs.push({ id: `link-${c}`, campaign_id: c, pack_id: 'pack-fen', pack_name: 'Fen Gear', option_choices: {}, overrides: {}, priority: 1 });
+    world.tables.library_entries.push(
+      { id: 'e-mill', pack_id: 'pack-fen', kind: 'location', pack_entry_id: 'sunken-mill', name: 'The Sunken Mill', data: millData('A tall mill.'), removed: false },
+      { id: 'e-lock', pack_id: 'pack-fen', kind: 'location', pack_entry_id: 'fen-lock', name: 'The Fen Lock', data: lockData('A stone lock.'), removed: true },
+    );
+    const store = (campaignId: string, id: string, entryId: string, data: Record<string, unknown>) => {
+      const name = String(data.name);
+      world.tables.places.push({ id, campaign_id: campaignId, name, players_name: '', description: '', pack_id: 'pack-fen', pack_entry_id: entryId, undone: false, version: 1 });
+      world.tables.place_notes.push({ id, campaign_id: campaignId, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1 });
+      const body = String((data.playerView as { text: string }).text);
+      world.tables.place_pieces.push({ id: `${id}-piece`, campaign_id: campaignId, place_id: id, kind: 'description', body, lead: '', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, version: 1, created_at: '2026-12-01T10:00:00Z' });
+    };
+    store(marsh, 'place-mill', 'sunken-mill', millData('A tall mill.'));
+    store(marsh, 'place-lock', 'fen-lock', lockData('A stone lock.'));
+    store(winter, 'place-winter-mill', 'sunken-mill', millData('A tall mill.'));
+    const file = JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fen Gear', version: '2' }, locations: [millData('A tall mill on stilts.'), lockData('A stone lock, its gates rusted.')] });
+    const read = await readChosenPack(chosen([new File([file], 'fen-gear.json')]).event);
+    if (!read?.ok) throw new Error('the file should read');
+    const made = await updatePreview(world.db, target(), read.pack);
+    if (!made.ok || made.preview.mode !== 'update') throw new Error('the preview should load');
+    expect(made.preview.places?.refreshed).toEqual([
+      { placeId: 'place-lock', name: 'The Fen Lock', campaignName: 'The Marsh Road' },
+      { placeId: 'place-mill', name: 'The Sunken Mill', campaignName: 'The Marsh Road' },
+    ]);
+    expect(made.preview.places?.refreshedIn).toEqual(['The Marsh Road']);
+    expect(made.preview.places?.kept).toEqual([]);
+  });
+
   it("says so in plain words when the library can't be read", async () => {
     const read = await readChosenPack(chosen([new File([fenGear], 'fen-gear.json')]).event);
     if (!read?.ok) throw new Error('the file should read');
     // The connection drops while the library is read.
     // Each read fails, whether it is ranged (the entries) or read whole (the campaigns using the pack, #318).
     const dropped = { data: null, error: { message: 'offline' } };
-    const failing = {
-      ...world.db,
-      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ range: async () => dropped }), then: (done: (value: typeof dropped) => unknown) => Promise.resolve(dropped).then(done) }) }) }),
-    };
+    const chain: Record<string, unknown> = { range: async () => dropped, then: (done: (value: typeof dropped) => unknown) => Promise.resolve(dropped).then(done) };
+    for (const step of ['select', 'eq', 'in', 'order']) chain[step] = () => chain;
+    const failing = { ...world.db, from: () => chain };
     expect(await updatePreview(failing as unknown as typeof world.db, target(), read.pack)).toEqual({ ok: false, message: "Couldn't load what's in your library now. Try again." });
   });
 });

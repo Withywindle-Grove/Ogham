@@ -1,66 +1,83 @@
-// Ticket #471 (spec supplement-import, sitting C): with no choice stored for the weather's optional rule, the database
-// uses the option's own default, as the app does (supabase/migrations/20261203200000_weather_default_471.sql). TEST
-// project only (CI: a local Supabase); invented content. The setting's day weather runs only with "lamp-oil:on"; a player
-// can enter the weather only where the database reads that choice. Each case also reads the app's own answer.
-//   Purpose:
-//   * a campaign with nothing stored gets the option's default, the same as the app: on by default, off by default;
-//   * a stored choice wins over the default, also one stored under an old id the option replaces;
-//   * an option with no default stays off, as before, even with "on" as its first choice; so does one that extends another.
+// Tickets #471 and #486 (spec supplement-import, sitting C): with no choice stored for an optional rule, the database uses
+// the option's own default, as the app does (supabase/migrations/20261203200000_weather_default_471.sql,
+// 20261203230000_by_option_default_486.sql). TEST project only (CI: a local Supabase); invented content. The setting's day
+// weather runs only with "lamp-oil" on; a player can enter the weather only where the database reads that choice.
+//   Purpose: the database reads an option's default exactly as the app does, case by case from one table
+//   (src/testing/optionDefaultCases.ts), each case asking the app too:
+//   * where the weather itself names the option it needs (#471);
+//   * where the option switches the weather on in the rules set, through its `byOption` (#486).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { choicesInPlay, loadCampaignSetting } from '../../src/app/campaignSetting.ts';
+import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from '../../src/app/campaignSetting.ts';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { optionOn } from '../../src/modules/expedition/modes.ts';
 import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { OPTION_DEFAULT_CASES, type OptionDefaultCase } from '../../src/testing/optionDefaultCases.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 let world: World;
 const registry = createAppRegistry();
-const packs = { on: '', off: '', none: '', extending: '' };
+const made: string[] = [];
 const NOT_ROLLED = "The weather isn't rolled on this expedition.";
 const SPEC = 'lamp-oil:on';
+const weather = { tables: { any: 'fen-sky' } };
 
-async function makePack(name: string, option: { default?: string; extends?: string }): Promise<string> {
-  const id = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name }).select('id').single()).id as string;
-  must(
-    await world.admin
-      .from('library_entries')
-      .insert([
-        { pack_id: id, kind: 'rulesSet', pack_entry_id: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', name: 'Fen oil', weather: { tables: { any: 'fen-sky' }, onlyWithOption: SPEC } } },
-        { pack_id: id, kind: 'table', pack_entry_id: 'fen-sky', name: 'Fen sky', data: { id: 'fen-sky', name: 'Fen sky', die: 'd6', rows: [{ min: 1, max: 6, result: 'Drizzle' }] } },
-        {
-          pack_id: id,
-          kind: 'option',
-          pack_entry_id: 'lamp-oil',
-          name: 'Lamp oil',
-          data: { id: 'lamp-oil', name: 'Lamp oil', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }], replaces: ['lantern-oil'], ...option },
-        },
-      ])
-      .select('id'),
-  );
-  return id;
-}
+/** The two ways a setting's weather hangs on the option: the rules set's fields, and whether the app has the weather on. */
+const WAYS: { way: string; rules: Record<string, unknown>; appOn: (setting: CampaignSetting) => boolean }[] = [
+  { way: 'the weather names the option (#471)', rules: { weather: { ...weather, onlyWithOption: SPEC } }, appOn: (setting) => optionOn(SPEC, choicesInPlay(setting)) },
+  { way: "the rules set's byOption switches the weather on (#486)", rules: { byOption: { 'lamp-oil=on': { weather } } }, appOn: (setting) => setting.rulesSets.some((r) => r.weather !== undefined) },
+];
 
 beforeAll(async () => {
   world = await buildWorld();
-  packs.on = await makePack('Fen oil, on by default', { default: 'on' });
-  packs.off = await makePack('Fen oil, off by default', { default: 'off' });
-  packs.none = await makePack('Fen oil, no default', {});
-  packs.extending = await makePack('Fen oil, a zine’s', { default: 'on', extends: 'reed-oil' });
 }, 300_000);
 
 afterAll(async () => {
-  for (const id of Object.values(packs)) if (id) await world.admin.from('packs').delete().eq('id', id);
+  for (const id of made) await world.admin.from('packs').delete().eq('id', id);
   await tearDownWorld(world);
 }, 60_000);
 
+/** The case's packs, the entry ids of their options in the case's order, one of them with the rules set. */
+async function makePacks(packs: OptionDefaultCase['packs'], rulesIn: number, rules: Record<string, unknown>): Promise<string[]> {
+  const entryIds = packs.map(() => crypto.randomUUID() as string).sort();
+  const ids: string[] = [];
+  for (const [i, { option }] of packs.entries()) {
+    const id = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: `Fen oil ${i + 1}` }).select('id').single()).id as string;
+    made.push(id);
+    ids.push(id);
+    const entries = [
+      ...(i === rulesIn
+        ? [
+            { id: crypto.randomUUID() as string, pack_id: id, kind: 'rulesSet', pack_entry_id: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', name: 'Fen oil', ...rules } },
+            { id: crypto.randomUUID() as string, pack_id: id, kind: 'table', pack_entry_id: 'fen-sky', name: 'Fen sky', data: { id: 'fen-sky', name: 'Fen sky', die: 'd6', rows: [{ min: 1, max: 6, result: 'Drizzle' }] } },
+          ]
+        : []),
+      ...(option
+        ? [
+            {
+              id: entryIds[i]!,
+              pack_id: id,
+              kind: 'option',
+              pack_entry_id: 'lamp-oil',
+              name: 'Lamp oil',
+              data: { id: 'lamp-oil', name: 'Lamp oil', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }], replaces: ['lantern-oil'], ...option },
+            },
+          ]
+        : []),
+    ];
+    if (entries.length > 0) must(await world.admin.from('library_entries').insert(entries).select('id'));
+  }
+  return ids;
+}
+
 /**
- * A fresh campaign on the pack with these stored choices, players rolling the weather, a Wilderness trip at 0: what
- * player A's try at the first weather gives (its start, or the refusal), and whether the app has the weather on.
+ * A fresh campaign on the case's packs with their stored choices, players rolling the weather, a Wilderness trip at 0:
+ * what player A's try at the first weather gives (its start, or the refusal), and whether the app has the weather on.
  */
-async function enter(packId: string, choices: Record<string, string>): Promise<{ database: number | string; appOn: boolean }> {
+async function enter({ packs, rulesIn = 0 }: OptionDefaultCase, { rules, appOn }: (typeof WAYS)[number]): Promise<{ database: number | string; appOn: boolean }> {
+  const ids = await makePacks(packs, rulesIn, rules);
   const campaignId = must(await world.admin.from('campaigns').insert({ name: 'The Lamp Road', created_by: world.gm.id, settings: { weatherRolledBy: 'players' } }).select('id').single()).id as string;
   must(
     await world.admin
@@ -71,36 +88,16 @@ async function enter(packId: string, choices: Record<string, string>): Promise<{
       ])
       .select(),
   );
-  must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, option_choices: choices, priority: 1 }).select());
+  must(await world.admin.from('campaign_packs').insert(packs.map((p, i) => ({ campaign_id: campaignId, pack_id: ids[i]!, option_choices: p.choices ?? {}, priority: i + 1 }))).select());
   const expeditionId = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'wilderness' }).select('id').single()).id as string;
   const setting = await loadCampaignSetting(world.gm.db as unknown as Db, world.gm.id, campaignId);
   const db = world.playerA.db as unknown as Db;
   const done = await runCommand(registry, db, (await loadCurrentUser(db)) as CurrentUser, enterWeather, { campaignId, expeditionId, period: 0, startsAt: 0, tableId: 'fen-sky', roll: '2', rolledBy: 'players' as const });
-  return { database: done.ok ? done.value.startsAt : done.message, appOn: optionOn(SPEC, choicesInPlay(setting!)) };
+  return { database: done.ok ? done.value.startsAt : done.message, appOn: appOn(setting!) };
 }
-const ON = { database: 0, appOn: true };
-const OFF = { database: NOT_ROLLED, appOn: false };
 
-describe("the weather's optional rule with nothing stored uses the option's default (#471)", () => {
-  it("nothing stored, on by default: the weather is rolled, as in the app", async () => {
-    expect(await enter(packs.on, {})).toEqual(ON);
-  });
-
-  it('nothing stored, off by default: no weather, as in the app', async () => {
-    expect(await enter(packs.off, {})).toEqual(OFF);
-  });
-
-  it('a stored choice wins over the default, both ways', async () => {
-    expect(await enter(packs.on, { 'lamp-oil': 'off' })).toEqual(OFF);
-    expect(await enter(packs.off, { 'lamp-oil': 'on' })).toEqual(ON);
-  });
-
-  it('a choice stored under an old id wins over the default too', async () => {
-    expect(await enter(packs.on, { 'lantern-oil': 'off' })).toEqual(OFF);
-  });
-
-  it('an option with no default stays off, as before, and so does one that extends another', async () => {
-    expect(await enter(packs.none, {})).toEqual(OFF);
-    expect(await enter(packs.extending, {})).toEqual(OFF);
+describe.each(WAYS)("an optional rule with nothing stored uses the option's default: $way", (way) => {
+  it.each(OPTION_DEFAULT_CASES)('$name', async (c) => {
+    expect(await enter(c, way)).toEqual(c.on ? { database: 0, appOn: true } : { database: NOT_ROLLED, appOn: false });
   });
 });

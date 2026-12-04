@@ -119,7 +119,7 @@ describe('two packs with a part of the same id (R8)', () => {
       after: (e.after as Record<string, unknown> | null) ?? null,
       createdAt: String(e.created_at),
     }));
-    expect(switchedOffAt(log, links.reed, partKey('adventure'))).toBeNull();
-    expect(switchedOffAt(log, links.salt, partKey('adventure'))).not.toBeNull();
+    expect(switchedOffAt(log, links.reed, partKey('adventure'), await link('reed'))).toBeNull();
+    expect(switchedOffAt(log, links.salt, partKey('adventure'), await link('salt'))).not.toBeNull();
   });
 });

@@ -4,6 +4,7 @@
 //   * after an Update, the toast says it was updated and offers Undo;
 //   * a tap on Undo puts the pack back as it was before the Update: its version, and its entries (one the Update
 //     changed, one it removed, one it added), the hidden field of the removed one included;
+//   * the Undo names the Update it undoes, so the places that Update refreshed get their old words back (#382);
 //   * the library's list reads again after the Undo.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -67,8 +68,10 @@ describe("an Update's Undo (#317)", () => {
     expect(await screen.findByText('Sedge Almanac was updated.')).toBeTruthy();
     expect(entries()).toEqual(['eel-trap: Eel trap', 'marsh-folk: Marsh folk', 'rope: Rope, tarred']);
 
+    const sent = vi.spyOn(world.db, 'rpc');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
+    expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
     expect(entries()).toEqual(asImported);
     expect(asImported).toEqual(['bog-bell: Bog bell', 'marsh-folk: Marsh folk', 'rope: Rope']);
     // The removed entry's hidden note came back with it, kept apart as before.
