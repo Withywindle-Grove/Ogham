@@ -1,7 +1,8 @@
-// One table of cases for an optional rule's choice with its default (tickets #471 and #486; cs-36), shared by the
-// readers' tests so they cannot drift: the app and the database, for weather that names the option itself and for a rules
-// set the option switches on (supabase/tests/weather-default-471.test.ts), and the fake database's Down mark
-// (src/testing/fakeDb.purses.test.ts). In each, "lamp-oil" has the choices on and off, and was "lantern-oil" before.
+// One table of cases for an optional rule's choice with its default (tickets #471, #486 and #529; cs-36), shared by the
+// readers' tests so they cannot drift: the app and the database, for weather that names the option itself, for a rules
+// set the option switches on and for the load tiers (supabase/tests/weather-default-471.test.ts); the app's load tiers
+// alone (src/app/optionDefaultLoad.test.ts); and the fake database's Down mark (src/testing/fakeDb.purses.test.ts). In
+// each, "lamp-oil" has the choices on and off, and was "lantern-oil" before.
 
 /** One of the campaign's packs: its own "lamp-oil" (absent: it has none), and the choices stored on its link. */
 export interface OptionDefaultPack {
@@ -37,4 +38,5 @@ export const OPTION_DEFAULT_CASES: OptionDefaultCase[] = [
   { name: "another pack's option: its default counts", packs: [{}, { option: { default: 'on' } }], on: true },
   { name: "another pack's option: the choice stored there wins over its default, off", packs: [{}, { option: { default: 'on' }, choices: { 'lamp-oil': 'off' } }], on: false },
   { name: "another pack's option: the choice stored there wins over its default, on", packs: [{}, { option: { default: 'off' }, choices: { 'lamp-oil': 'on' } }], on: true },
+  { name: "another pack's option: a choice stored there under an old id wins over its default too", packs: [{}, { option: { default: 'off' }, choices: { 'lantern-oil': 'on' } }], on: true },
 ];
