@@ -62,28 +62,32 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
           <input id={findId} className="field__input" type="search" autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}
-      {lists.map((list) => (
-        <section key={list.label} aria-label={heads ? list.label : undefined}>
-          {heads && <p className="label">{list.label}</p>}
-          <ul className="library__count-list library__kind-list">
-            {list.label === 'Renamed'
-              ? renamed
-                  .filter((r) => wanted(r.to.name) || wanted(r.from.name))
-                  .map((r) => {
-                    const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
-                    return (
-                      <li key={`${r.to.kind}/${r.to.packEntryId}`}>
-                        <strong>{r.to.name}</strong>
-                        {line && <span className="library__kind-was">{line}</span>}
-                      </li>
-                    );
-                  })
-              : list.names
-                  .filter(wanted)
-                  .map((name, i) => <li key={`${i}-${name}`}>{name}</li>)}
-          </ul>
-        </section>
-      ))}
+      {lists.map((list) => {
+        const rows =
+          list.label === 'Renamed'
+            ? renamed
+                .filter((r) => wanted(r.to.name) || wanted(r.from.name))
+                .map((r) => {
+                  const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
+                  return (
+                    <li key={`${r.to.kind}/${r.to.packEntryId}`}>
+                      <strong>{r.to.name}</strong>
+                      {line && <span className="library__kind-was">{line}</span>}
+                    </li>
+                  );
+                })
+            : list.names.filter(wanted).map((name, i) => <li key={`${i}-${name}`}>{name}</li>);
+        return (
+          <section key={list.label} aria-label={heads ? list.label : undefined}>
+            {heads && <p className="label">{list.label}</p>}
+            {/* Keyed by its rows, so a find that changes them swaps the list whole. Taken out one by one, Safari counts
+                the bullets left again after each: 16 s for 9,999 (#476). */}
+            <ul key={rows.map((row) => row.key).join('\n')} className="library__count-list library__kind-list">
+              {rows}
+            </ul>
+          </section>
+        );
+      })}
     </>
   );
 }

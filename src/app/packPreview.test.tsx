@@ -165,6 +165,23 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByRole('button', { name: 'Items, 9,999 reworded' })).toBeTruthy();
   });
 
+  // Purpose (#476): a find that changes a long list's rows swaps the list whole, never row by row: Safari counts every
+  // bullet left again after each row taken out, 16 s for 9,999. One that changes no row leaves the list as it is.
+  it('swaps a kind’s list whole when the find changes its rows, and keeps it when it changes none', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ kind: 'item' as const, packEntryId: `reed-${i}`, name: `Reed token ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], many), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 200 new' }));
+    const list = () => screen.getByRole('dialog').querySelector('ul')!;
+    const find = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Find an item' }), { target: { value } });
+    const whole = list();
+    find('reed');
+    expect(list()).toBe(whole);
+    find('token 199');
+    expect(whole.isConnected).toBe(false);
+    expect(whole.children).toHaveLength(200);
+    expect([...list().children].map((row) => row.textContent)).toEqual(['Reed token 199']);
+  });
+
   const place = (over: Partial<KeptPlaceLine> = {}): KeptPlaceLine => ({
     placeId: 'place-mill',
     name: 'The Sunken Mill',

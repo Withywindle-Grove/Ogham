@@ -20,10 +20,10 @@ const newer = JSON.stringify({
 
 /**
  * The gaps, in px, between `target` and every other visible tap target on the page (the nearest first). The toast
- * floats over a long page: only the part of a target it leaves uncovered can be tapped, so that part is measured (a
- * target half under the toast is measured from the toast's edge), and a target it covers whole isn't counted. Where
- * the page stops depends on how tall the preview was (#476: the grouped preview leaves it at its bottom, with
- * "Import a file" half under the toast).
+ * floats over a long page: only the part of a target it leaves uncovered can be tapped, so every strip left around the
+ * toast is measured (a target half under the toast, from the toast's edge), and a target it covers whole isn't counted.
+ * A target drawn over the toast is measured whole. Where the page stops depends on how tall the preview was (#476: the
+ * grouped preview leaves it at its bottom, "Import a file" half under the toast and 0.6 px wider than it at the right).
  */
 async function gapsAround(target: Locator): Promise<number[]> {
   return target.evaluate((el) => {
@@ -32,17 +32,24 @@ async function gapsAround(target: Locator): Promise<number[]> {
     const gaps: number[] = [];
     for (const other of document.querySelectorAll('button, a[href], [role=button], input, select, textarea, label[for]')) {
       if (other === el || other.contains(el) || el.contains(other)) continue;
-      const r = other.getBoundingClientRect();
-      const o = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      // The toast spans the target's width: the rows it covers can't be tapped.
-      if (!other.closest('.toast') && toast.left <= o.left && toast.right >= o.right) {
-        if (o.top >= toast.top && o.top < toast.bottom) o.top = Math.min(o.bottom, toast.bottom);
-        if (o.bottom > toast.top && o.bottom <= toast.bottom) o.bottom = Math.max(o.top, toast.top);
+      const { left, right, top, bottom, width, height } = other.getBoundingClientRect();
+      if (width <= 2 || height <= 2) continue;
+      const whole = { left, right, top, bottom };
+      // Where the toast and the target cross, and whether the toast is the one on top there.
+      const over = { left: Math.max(left, toast.left), right: Math.min(right, toast.right), top: Math.max(top, toast.top), bottom: Math.min(bottom, toast.bottom) };
+      const covered =
+        !other.closest('.toast') &&
+        over.left < over.right &&
+        over.top < over.bottom &&
+        document.elementFromPoint((over.left + over.right) / 2, (over.top + over.bottom) / 2)?.closest('.toast');
+      const parts = covered
+        ? [{ ...whole, bottom: over.top }, { ...whole, top: over.bottom }, { ...whole, right: over.left }, { ...whole, left: over.right }].filter((o) => o.left < o.right && o.top < o.bottom)
+        : [whole];
+      for (const o of parts) {
+        const dx = Math.max(o.left - box.right, box.left - o.right, 0);
+        const dy = Math.max(o.top - box.bottom, box.top - o.bottom, 0);
+        gaps.push(Math.max(dx, dy));
       }
-      if (o.right - o.left <= 2 || o.bottom - o.top <= 2) continue;
-      const dx = Math.max(o.left - box.right, box.left - o.right, 0);
-      const dy = Math.max(o.top - box.bottom, box.top - o.bottom, 0);
-      gaps.push(Math.max(dx, dy));
     }
     return gaps.sort((a, b) => a - b);
   });
