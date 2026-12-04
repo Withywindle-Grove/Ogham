@@ -12,7 +12,7 @@
 //   re-run never judges an older attempt's pictures.
 // - After the copy, git status must show exactly the accepted pictures modified: an untracked file, another modified
 //   file or no accepted picture at all stops the commit.
-// - With no --count the judge reads all six layout shards, so a missing sixth shard's report refuses the redraws
+// - With no --count the judge reads all twelve layout shards, so a missing twelfth shard's report refuses the redraws
 //   (ci-layout-shards-6).
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -175,7 +175,7 @@ describe('one announcing line (sb4-10)', () => {
   // the environment (a text over ~128 KB there fails the job before any check, #281).
   it('runs in check.yml on every pull request, in the changes job', () => {
     const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
-    const changes = workflow.slice(workflow.indexOf('\n  changes:\n'), workflow.indexOf('\n  check:\n'));
+    const changes = workflow.slice(workflow.indexOf('\n  changes:\n'), workflow.indexOf('\n  check-part:\n'));
     const step = changes.slice(changes.indexOf('- name: One gallery line'));
     expect(changes.indexOf('- name: One gallery line')).toBeGreaterThan(changes.indexOf('- id: plan'));
     expect(step).toContain("if: github.event_name == 'pull_request'");
@@ -372,9 +372,9 @@ describe('which run attempt drew each report', () => {
     expect(readFileSync(path.join(baselines, 'phone-light-atoms.png'), 'utf8')).toBe('new');
   });
 
-  // Purpose: with no --count the judge reads all six layout shards (ci-layout-shards-6), so a run whose sixth shard
-  // kept no report is refused and nothing is copied; once the sixth is there, the same run is accepted.
-  it('reads six shards when --count is not given, and refuses when the sixth kept no report', () => {
+  // Purpose: with no --count the judge reads all twelve layout shards (ci-layout-shards-6), so a run whose twelfth shard
+  // kept no report is refused and nothing is copied; once the twelfth is there, the same run is accepted.
+  it('reads twelve shards when --count is not given, and refuses when the twelfth kept no report', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'redraws-'));
     const baselines = path.join(dir, 'baselines');
     mkdirSync(baselines);
@@ -383,7 +383,7 @@ describe('which run attempt drew each report', () => {
     mkdirSync(kept, { recursive: true });
     writeFileSync(path.join(kept, 'phone-light-atoms-actual.png'), 'new');
     writeFileSync(path.join(dir, 'shards', '1', 'layout-report.json'), JSON.stringify(differs));
-    for (const n of [2, 3, 4, 5]) {
+    for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
       mkdirSync(path.join(dir, 'shards', String(n)), { recursive: true });
       writeFileSync(path.join(dir, 'shards', String(n), 'layout-report.json'), JSON.stringify(passing));
     }
@@ -392,10 +392,10 @@ describe('which run attempt drew each report', () => {
     const args = ['--body', body, '--shards', path.join(dir, 'shards'), '--baselines', baselines, '--write', ...THIS_RUN];
     const missing = run(args);
     expect(missing.verdict).toBe('refuse');
-    expect(missing.problems).toEqual([expect.stringMatching(/^shard 6: no report/)]);
+    expect(missing.problems).toEqual([expect.stringMatching(/^shard 12: no report/)]);
     expect(readFileSync(path.join(baselines, 'phone-light-atoms.png'), 'utf8')).toBe('old');
-    mkdirSync(path.join(dir, 'shards', '6'), { recursive: true });
-    writeFileSync(path.join(dir, 'shards', '6', 'layout-report.json'), JSON.stringify(passing));
+    mkdirSync(path.join(dir, 'shards', '12'), { recursive: true });
+    writeFileSync(path.join(dir, 'shards', '12', 'layout-report.json'), JSON.stringify(passing));
     expect(run(args).verdict).toBe('accept');
     expect(readFileSync(path.join(baselines, 'phone-light-atoms.png'), 'utf8')).toBe('new');
   });
@@ -536,7 +536,7 @@ describe('the redrawn files', () => {
 // - Its checkout keeps no token, its judge is the base's ci-redraws.mjs (the head's only while the base has none), and
 //   the judge is told this run's attempt and commit.
 // - The layout shards keep a JSON report with their screenshots, which is what the job reads.
-// - It fetches and judges exactly the shards the layout-shard matrix runs (six since ci-layout-shards-6), no fewer.
+// - It fetches and judges exactly the shards the layout-shard matrix runs (twelve since 2026-12-04), no fewer.
 // - Triage stays quiet when the redraw replaced the commit.
 describe('the redraw job in check.yml', () => {
   const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
@@ -553,7 +553,7 @@ describe('the redraw job in check.yml', () => {
 
   it('commits only the announced pictures on the checked commit, and carries the checks only after the push', () => {
     expect(job).toContain('ref: ${{ github.event.pull_request.head.sha }}');
-    expect(job).toContain('--count 6 --baselines tests/layout/gallery-baselines --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" \\\n            --write');
+    expect(job).toContain('--count 12 --baselines tests/layout/gallery-baselines --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" \\\n            --write');
     expect(job).toContain("if: steps.judge.outputs.verdict == 'accept'");
     const verify = job.indexOf('--verify-status --pictures "$PICTURES" --baselines tests/layout/gallery-baselines');
     expect(verify).toBeGreaterThan(-1);
@@ -595,7 +595,7 @@ describe('the redraw job in check.yml', () => {
   it('fetches and judges exactly the shards the layout-shard matrix runs', () => {
     const shardJob = workflow.slice(workflow.indexOf('\n  layout-shard:\n'), workflow.indexOf('\n  layout:\n'));
     const matrix = shardJob.match(/\n {8}shard: \[([\d, ]+)\]\n/)[1].split(',').map((n) => Number(n.trim()));
-    expect(matrix).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(matrix).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(shardJob).toContain(`--shard=\${{ matrix.shard }}/${matrix.length}`);
     expect(shardJob).toContain(`name: layout shard \${{ matrix.shard }}/${matrix.length}\n`);
     const fetched = job.match(/\n {10}for n in ([\d ]+); do\n {12}gh run download/)[1].split(' ').map(Number);

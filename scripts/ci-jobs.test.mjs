@@ -1,7 +1,9 @@
 // Tests for scripts/ci-jobs.mjs: what each job of the GitHub check does on a run (the picture check waits for the
 // "ready" label; adding a label doesn't redo checks that already passed for the same commit).
-import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFER_BY_DAY, inputFromEnv, planJobs } from './ci-jobs.mjs';
@@ -372,19 +374,48 @@ describe('the workflow uses the plan', () => {
 
   // The three required jobs run even if the changes job fails, so a broken plan can't show up as a skipped (green) check.
   it('keeps the required jobs from being skipped when the changes job fails', () => {
-    expect(workflow).toMatch(/\n {2}check:\n {4}needs: \[pick, changes\]\n {4}if: \$\{\{ !cancelled\(\) \}\}/);
+    expect(workflow).toMatch(/\n {2}check:\n {4}needs: \[pick, changes, check-part\]\n {4}if: \$\{\{ !cancelled\(\) \}\}/);
     expect(workflow).toMatch(/\n {2}layout:\n {4}needs: \[pick, changes, layout-shard\]\n {4}if: \$\{\{ !cancelled\(\) \}\}/);
   });
 
-  // The picture check runs in six shards (three from 2026-11-05, six since ci-layout-shards-6, 2026-11-21); the job
-  // named exactly "layout" stays the required check and passes only when the plan says skip or reuse, or all six
+  // Purpose: the four parts of check are the whole of `npm run check`: its static step, and every shard of the tests.
+  it('splits check into its static step and every test shard', () => {
+    const parts = workflow.slice(workflow.indexOf('\n  check-part:\n'), workflow.indexOf('\n  check:\n'));
+    expect(parts).toContain("if: needs.changes.outputs.check_plan == 'run' && needs.changes.outputs.kind == 'code'");
+    expect([...parts.matchAll(/ run: (npm (?:run|test).+)$/gm)].map((m) => m[1])).toEqual([
+      'npm run check:static',
+      ...[1, 2, 3].map((n) => `npm test -- --shard=${n}/3 && node scripts/slow-tests.mjs`),
+    ]);
+    expect(parts).toContain('part: [static, tests 1/3, tests 2/3, tests 3/3]');
+  });
+
+  // Purpose: the required check is green only when every part passed, a docs-only change has no parts, or the plan says
+  // no work is needed; everything else is red. The step's own script runs here (bash: not on Windows).
+  it.skipIf(process.platform === 'win32')('turns check red unless every part passed', () => {
+    const check = workflow.slice(workflow.indexOf('\n  check:\n'), workflow.indexOf('\n  database-shard:\n'));
+    const step = check.match(/- name: Follow the plan\n[\s\S]*? run: \|\n((?: {10}.*\n)+)/)[1].replace(/^ {10}/gm, '');
+    const summary = join(mkdtempSync(join(tmpdir(), 'check-sum-')), 'summary.md');
+    const green = (CHANGES, PLAN, KIND, PARTS) =>
+      spawnSync('bash', ['-e', '-c', step], { env: { ...process.env, CHANGES, PLAN, KIND, PARTS, GITHUB_STEP_SUMMARY: summary } }).status === 0;
+    expect(green('success', 'run', 'code', 'success')).toBe(true);
+    for (const parts of ['failure', 'cancelled', 'skipped', '']) expect(green('success', 'run', 'code', parts), parts).toBe(false);
+    expect(green('success', 'run', '', 'skipped')).toBe(false);
+    expect(green('success', 'run', 'docs', 'skipped')).toBe(true);
+    expect(green('success', 'reuse', 'code', 'skipped')).toBe(true);
+    expect(green('success', 'deferred', 'code', 'skipped')).toBe(true);
+    expect(green('success', '', 'code', 'success')).toBe(false);
+    expect(green('failure', 'run', 'code', 'success')).toBe(false);
+  });
+
+  // The picture check runs in twelve shards (three from 2026-11-05, six from 2026-11-21, twelve since 2026-12-04); the job
+  // named exactly "layout" stays the required check and passes only when the plan says skip or reuse, or all twelve
   // shards passed.
-  it('runs layout in six shards and sums them up in the required layout job', () => {
+  it('runs layout in twelve shards and sums them up in the required layout job', () => {
     expect(workflow).toMatch(/\n {2}layout-shard:\n {4}needs: \[pick, changes\]\n {4}if: needs\.changes\.outputs\.layout_plan == 'run'/);
-    expect(workflow).toContain('name: layout shard ${{ matrix.shard }}/6');
-    expect(workflow).toContain('shard: [1, 2, 3, 4, 5, 6]');
-    expect(workflow).toContain('npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/6');
-    expect(workflow).toContain('All six layout shards passed.');
+    expect(workflow).toContain('name: layout shard ${{ matrix.shard }}/12');
+    expect(workflow).toContain('shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]');
+    expect(workflow).toContain('npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12');
+    expect(workflow).toContain('All twelve layout shards passed.');
     // The database shards stay at three.
     expect(workflow).toContain('npm run test:db -- --shard=${{ matrix.shard }}/3');
     expect(workflow).toContain('SHARDS: ${{ needs.layout-shard.result }}');

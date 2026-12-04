@@ -12,7 +12,7 @@
 #   CI extras) skip database.
 # - A newer push to the same pull request cancels the older run; on main, a newer merge drops the older main runs
 #   (2026-11-19), and only the newest commit goes live.
-# - The picture check (layout, six shards) runs on a pull request only once it has the
+# - The picture check (layout, twelve shards) runs on a pull request only once it has the
 #   "ready" label (ruled 2026-11-05). Without it, layout fails in seconds with a message, so the merge waits for the label. Adding the
 #   label starts a run that redoes only what hasn't passed for this commit (scripts/ci-jobs.mjs decides). A run
 #   started by a label waits for the running one instead of cancelling it, so it can reuse that run's passes.
@@ -240,9 +240,42 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pull-request-text.md"
           node scripts/ci-redraws.mjs --one-line --body "$RUNNER_TEMP/pull-request-text.md"
 
-  # A required check. It runs even when the changes job failed, and then goes red: a skipped job would count as a pass.
-  check:
+  # The full check of a code change, in four parts side by side, each on its own machine (2026-12-04): types, lint, build
+  # and the small checks together (npm run check:static), and the unit tests in three shards (Vitest splits the test files).
+  # Together they are exactly what `npm run check` runs on one machine.
+  check-part:
     needs: [pick, changes]
+    if: needs.changes.outputs.check_plan == 'run' && needs.changes.outputs.kind == 'code'
+    name: check part ${{ matrix.part }}
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 30
+    strategy:
+      # All four finish even when one fails, so one run shows every fault.
+      fail-fast: false
+      matrix:
+        part: [static, tests 1/3, tests 2/3, tests 3/3]
+        include:
+          - part: static
+            run: npm run check:static
+          - part: tests 1/3
+            run: npm test -- --shard=1/3 && node scripts/slow-tests.mjs
+          - part: tests 2/3
+            run: npm test -- --shard=2/3 && node scripts/slow-tests.mjs
+          - part: tests 3/3
+            run: npm test -- --shard=3/3 && node scripts/slow-tests.mjs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.run }}
+
+  # A required check: it sums up the parts above, and does a docs-only change's one check itself. It runs even when the
+  # changes job failed, and then goes red: a skipped job would count as a pass.
+  check:
+    needs: [pick, changes, check-part]
     if: ${{ !cancelled() }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     # A group of its own, so check runs at once (cq-1b, Francis 2026-11-18).
@@ -257,36 +290,32 @@ jobs:
       - name: Follow the plan
         env:
           CHANGES: ${{ needs.changes.result }}
+          PARTS: ${{ needs.check-part.result }}
         run: |
           if [ "$CHANGES" != "success" ]; then
             echo "::error::The changes job didn't succeed ($CHANGES), so this run can't say what to check."
             exit 1
           fi
           case "$PLAN" in
-            run) ;;
+            run)
+              # Only a docs-only change has no parts; anything else needs all four green.
+              if [ "$KIND" != "docs" ] && [ "$PARTS" != "success" ]; then
+                echo "::error::A part of the check didn't pass ($PARTS). Open the red 'check part' job for the fault."
+                exit 1
+              fi ;;
             reuse) echo "A label was added; the check already passed for this commit, so it isn't run again." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             deferred) echo "Deferred to the night run (cq-3): the local check covers this by day." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             *)
               echo "::error::Unknown check plan '$PLAN' from the changes job."
               exit 1 ;;
           esac
-      # Only "run" does the work: reuse and deferred report success from the step above.
-      - if: env.PLAN == 'run'
+      # A docs-only change's own check: it needs only Node itself, so no packages are installed.
+      - if: env.PLAN == 'run' && env.KIND == 'docs'
         uses: actions/checkout@v7
-      # The docs check needs only Node itself, so a docs-only change skips the package cache and installing them.
-      - if: env.PLAN == 'run' && env.KIND == 'code'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
       - if: env.PLAN == 'run' && env.KIND == 'docs'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - if: env.PLAN == 'run' && env.KIND == 'code'
-        run: npm ci
-      - if: env.PLAN == 'run' && env.KIND == 'code'
-        run: npm run check
       - if: env.PLAN == 'run' && env.KIND == 'docs'
         run: npm run docs:check
 
@@ -430,9 +459,10 @@ jobs:
           echo "All three database shards passed." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Layout checks in a real browser (WebKit) at phone and tablet widths, against the stand-in database.
-  # Six shards (three from 2026-11-05, Francis: "let's try it"; six since ci-layout-shards-6, 2026-11-21, because on
+  # Twelve shards (three from 2026-11-05, Francis: "let's try it"; twelve since 2026-12-04, when the slowest of six took 22
+  # minutes; six from ci-layout-shards-6, 2026-11-21, because on
   # GitHub's machines a shard of three took 25 to 45 minutes and gallery tests timed out at 120 s, run 44878408726):
-  # Playwright splits the tests six ways (--shard=N/6), each shard on its own runner with its own dev server. They run only when layout_plan is run;
+  # Playwright splits the tests twelve ways (--shard=N/12), each shard on its own runner with its own dev server. They run only when layout_plan is run;
   # each keeps its gallery pictures and its screenshots under its own name (gallery-baselines-N, layout-screens-N),
   # since an artifact name can be used once per run.
   # The shards run inside Playwright's own ready-made image (2026-11-06): WebKit and its system libraries and fonts
@@ -443,7 +473,7 @@ jobs:
   layout-shard:
     needs: [pick, changes]
     if: needs.changes.outputs.layout_plan == 'run'
-    name: layout shard ${{ matrix.shard }}/6
+    name: layout shard ${{ matrix.shard }}/12
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
@@ -455,10 +485,10 @@ jobs:
       cancel-in-progress: false
       queue: max
     strategy:
-      # All six finish even when one fails, so one run shows every failing check.
+      # All twelve finish even when one fails, so one run shows every failing check.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -468,7 +498,7 @@ jobs:
       - run: npm ci
       # Missing gallery pictures are made, not failed: they're kept below for Claude Code to commit once approved.
       # PR_BASE: a pull request into a held stack (any base but main) skips the gallery's picture comparison (ci-held-gallery).
-      - run: npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/6
+      - run: npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12
         env:
           PR_BASE: ${{ github.base_ref }}
       - name: Keep the gallery pictures
@@ -509,7 +539,7 @@ jobs:
   # The required "layout" check (the main branch's rules name it; ruled 2026-11-05: on a pull request it runs only
   # once it has the "ready" label). layout_plan:
   # run: a screen could have changed and, on a pull request, the ready label is on (a run by hand and the night run:
-  # always): green only when all six shards passed;
+  # always): green only when all twelve shards passed;
   # night: a push to main (a merge) that could change a screen: no shards, green with a note; the night run (07:00 UTC)
   # checks main's pictures (2026-11-19, Francis: "a nightly picture check sounds best can you implement that?");
   # skip: no screen file changed, so the job reports success without the work, label or not;
@@ -537,10 +567,10 @@ jobs:
           case "$PLAN" in
             run)
               if [ "$SHARDS" != "success" ]; then
-                echo "::error::A layout shard didn't pass ($SHARDS). Open the red 'layout shard N/6' job for the failing check."
+                echo "::error::A layout shard didn't pass ($SHARDS). Open the red 'layout shard N/12' job for the failing check."
                 exit 1
               fi
-              echo "All six layout shards passed." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+              echo "All twelve layout shards passed." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             skip) echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             reuse) echo "A label was added; layout already passed for this commit, so it isn't run again." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             deferred) echo "Deferred to the night run (cq-3): the pictures and browser checks run at 07:00 UTC." | tee -a "$GITHUB_STEP_SUMMARY" ;;
@@ -624,7 +654,7 @@ jobs:
   # Announced redraws (ci-announced-redraws, Francis 2026-11-20: "do the second saving too - write them both so they
   # persist past this session"). A pull request that changes gallery pictures on purpose names them in its text, on
   # one line: "Gallery pictures expected to change: phone-light-atoms.png, tablet-dark-atoms.png". When the picture
-  # check fails, check and database passed, and scripts/ci-redraws.mjs finds that every failure in all six shards is
+  # check fails, check and database passed, and scripts/ci-redraws.mjs finds that every failure in all twelve shards is
   # a difference in an announced picture, this job commits those pictures' 1x -actual.png (the very bytes the shards
   # compared) over their approved pictures on the pull request's branch, as a commit on top of the one this run
   # checked that changes nothing else. A push with the run's own token starts no workflow, so this job then reports
@@ -680,7 +710,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for n in 1 2 3 4 5 6; do
+          for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
             gh run download "$GITHUB_RUN_ID" --name "layout-screens-$n" --dir "$RUNNER_TEMP/shards/$n" \
               || echo "::warning::Couldn't fetch layout-screens-$n; nothing is redrawn."
           done
@@ -695,7 +725,7 @@ jobs:
           set -o pipefail
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pull-request-text.md"
           node "$RUNNER_TEMP/judge/ci-redraws.mjs" --body "$RUNNER_TEMP/pull-request-text.md" --shards "$RUNNER_TEMP/shards" \
-            --count 6 --baselines tests/layout/gallery-baselines --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" \
+            --count 12 --baselines tests/layout/gallery-baselines --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" \
             --write | tee -a "$GITHUB_STEP_SUMMARY"
       # The copy may change only the announced pictures' files, each already an approved picture: nothing else
       # modified, nothing untracked (ci-redraws.mjs --verify-status, tested in scripts/ci-redraws.test.mjs).
