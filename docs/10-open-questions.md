@@ -22,6 +22,12 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 **Architecture pass 1** (`design/rulings/arch-pass-1-2026-11-28.md`)
 - ⚑ **The toast's words when Undo could not check** (arch1-2, Francis, 2026-11-28: "A"). Today a failed read shows "Nothing to undo.", which is false. After the undo module is built, the screens can tell the two apart. Which words? `06`'s pattern for a failed read is "Couldn't load the pack. Check your connection and try again."; one screen already says "Couldn't undo that. Check your connection and try again." For the next design sitting; then one small ticket.
 
+**The design sitting of 4 December** (`design/rulings/design-sitting-2026-12-04.md`, Left open)
+- ⚑ **What makes a part "a players' part"** (ds4-Fd, Francis, 2026-12-04: "F-d to c", a table in a players' part is readable unless marked GM-only). A part's `kind` is `rules`, `toolkit` or `adventure`; nothing says "players'". Lean: a table in a `rules` part, unless it says `"gmOnly": true`; a table in a toolkit or adventure part, or in no part, stays the GM's. Also to say: a rumours table, and a table in a section marked GM-only. Needed before the ticket is built (it changes who reads what, in the database).
+- ⚑ **Two Warning rows one over the other touch** (frame 62-6, and 60-8's rows as built on the sheet): 8 px between them, or an exception like two fold lines stacked? Phone frame 62-6 is not approved until it is said.
+- ⚑ **Creation's two-sided switch** (a name table's parts, ds-1d: joined, no tick): does it take the ✓ and the 8 px of ds4-5 and ds4-6, or stay as it is? Not drawn on page 62; left as it is until asked.
+- **#540 needs its own design sitting and spec** (ds4-10, ds4-10b: a rules area a campaign can switch off or replace with another pack's). To carry in: how entries that are not options name their rules area.
+
 **Later**
 - ⚑ **After 5 December: a save's general rule in blocks** (sc5b-3, Francis, 2026-11-30; ⚑ 1 of #271). The save notes (`specs/town-rest.md`, piece M) ship without it; `saveRule` as pf-18 blocks (`07`, "Rule text set out like the book") waits for after 5 December.
 - **After 5 December: drop page references into a GM's book from what players read** (tri-1, Francis, 2026-11-30: "A"; mc-72, pf-15). Today a shown piece's "p. N" reaches players whichever book it points into. Size it with pf-15's app side (a pack saying whose book is whose); likely in the database's reads, a migration. Before first play, the pack's player text is searched for page numbers by hand (pack work, Francis).
