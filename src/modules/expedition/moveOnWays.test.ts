@@ -267,7 +267,7 @@ describe('the GM’s read', () => {
     t.visit('visit-z-cave', 'place-cave', 1, true);
     const route: Route = { id: 'jetty-loft', from: 'jetty', to: 'loft', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }], opensAfter: 'cave' };
     const closed: Route = { ...route, id: 'jetty-attic', opensAfter: 'tower' };
-    const open = await openRoutes(capped(t.world.db as unknown as Db), t.campaign, 'pack-mere', [{ route }, { route: closed }]);
+    const open = await openRoutes(capped(t.world.db as unknown as Db), t.campaign, 'pack-mere', [{ route }, { route: closed }], new Map());
     expect(open?.map((r) => r.route.id)).toEqual(['jetty-loft']);
   });
 

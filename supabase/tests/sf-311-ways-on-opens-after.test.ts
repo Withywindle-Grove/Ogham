@@ -10,6 +10,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { openRoutes } from '../../src/modules/expedition/moveOnWays.ts';
+import { loadRenames } from '../../src/modules/expedition/renamedPlaces.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
@@ -80,7 +81,8 @@ describe('a route that opens after a visit, on the players’ read (#311; F5, G-
       const read = e.packId === reed && e.kind === 'route' ? readRoute(e.packEntryId, e.data) : null;
       return read ? [{ route: read }] : [];
     });
-    return ((await openRoutes(asDb(world.gm), campaign, reed, routes)) ?? []).map((r) => r.route.id).sort();
+    const renames = (await loadRenames(asDb(world.gm), reed)) ?? new Map<string, string>();
+    return ((await openRoutes(asDb(world.gm), campaign, reed, routes, renames)) ?? []).map((r) => r.route.id).sort();
   };
   const rowIdOf = async (kind: string, entryId: string) =>
     must(await world.admin.from('library_entries').select('id').eq('pack_id', reed).eq('kind', kind).eq('pack_entry_id', entryId).single()).id as string;

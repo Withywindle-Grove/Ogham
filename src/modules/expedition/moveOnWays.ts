@@ -55,7 +55,7 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
  * `campaign_ways_on`, gates by the same rule (20261203235500_renamed_route_ends_465.sql): the id a route waits for and the
  * id a place was made with are each read through the pack's renames (`loadRenames`).
  */
-export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string> = new Map()): Promise<T[] | null> {
+export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string>): Promise<T[] | null> {
   // Turned round (review R3 of spec A): from the few places routes wait for, to their visits, never every visit of the
   // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
   const now = (id: string) => renames.get(id) ?? id;
