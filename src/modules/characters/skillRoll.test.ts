@@ -38,14 +38,16 @@ describe("the skill's row and its pop-up read the same value the same way (tfs-1
   // Purpose: skillOdds writes the row ("2-in-6", "5+", "35%") and skillRoll the pop-up's top line; run over the same
   // inputs, a skill the row writes "N in 6" pops up "Succeeds on a (7 − N)+", one the row writes "T+" pops up
   // "Succeeds on a T+", and anything else keeps today's words, so the two can never disagree (a "D6" in capitals
-  // included: the row doesn't read it as a d6, so neither does the pop-up).
+  // included: both read it as a d6; a skill on another die, "1-in-8", pops up as it reads, #526).
   const cases: { value: string | number; die?: string; rollMode?: string; shown: string; top: string }[] = [
     { value: 2, die: 'd6', shown: '2-in-6', top: 'Succeeds on a 5+, roll 1d6' },
     { value: 1, die: 'd6', shown: '1-in-6', top: 'Succeeds on a 6+, roll 1d6' },
     { value: 6, die: 'd6', shown: '6-in-6', top: 'Succeeds on a 1+, roll 1d6' },
     { value: '3-in-6', shown: '3-in-6', top: 'Succeeds on a 4+, roll 1d6' },
     { value: 2, die: ' d6 ', shown: '2-in-6', top: 'Succeeds on a 5+, roll 1d6' },
-    { value: 2, die: 'D6', shown: '2', top: '2, as your setting gives it.' },
+    { value: 2, die: 'D6', shown: '2-in-6', top: 'Succeeds on a 5+, roll 1d6' },
+    { value: 1, die: 'd8', shown: '1-in-8', top: '1-in-8, as your setting gives it.' },
+    { value: 9, die: 'd8', shown: '9', top: '9, as your setting gives it.' },
     { value: 5, die: 'd6', rollMode: 'equal-or-over', shown: '5+', top: 'Succeeds on a 5+, roll 1d6' },
     { value: 14, die: 'd20', rollMode: 'equal-or-over', shown: '14+', top: 'Succeeds on a 14+, roll 1d20' },
     { value: '5+', die: 'd8', shown: '5+', top: 'Succeeds on a 5+, roll 1d8' },
