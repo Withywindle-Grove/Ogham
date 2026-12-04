@@ -78,7 +78,7 @@ describe('pictures from a run', () => {
     const result = go('--run', '123', 'phone-light-atoms.png');
     expect(result.ok).toBe(true);
     expect(readFileSync(path.join(baselines, 'phone-light-atoms.png')).equals(drawn)).toBe(true);
-    expect(did.downloads).toEqual([1, 2, 3, 4, 5, 6].map((n) => `123 gallery-baselines-${n}`));
+    expect(did.downloads).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `123 gallery-baselines-${n}`));
     expect(did.fetched).toEqual(['origin/main']);
     expect(did.staged).toEqual([path.join(baselines, 'phone-light-atoms.png')]);
     expect(did.commits).toEqual([

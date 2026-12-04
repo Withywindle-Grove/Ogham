@@ -1,5 +1,5 @@
 // Gallery pictures from a run (scene-pack #215, piece O; retro 5 of loop 2, where a worker committed main's old
-// pictures in place of the run's). From a CI run's id, fetches its gallery-baselines-1 to -6 artifacts (one per layout
+// pictures in place of the run's). From a CI run's id, fetches its gallery-baselines-1 to -12 artifacts (one per layout
 // shard; each holds the whole tests/layout/gallery-baselines/ folder as its shard left it, with the pictures it drew),
 // copies the named pictures over tests/layout/gallery-baselines/, stages them, and commits them through the check slot.
 //
@@ -23,7 +23,7 @@ import { PICTURE } from './ci-redraws.mjs';
 const GALLERY = 'tests/layout/gallery-baselines';
 
 /** The layout shards, one gallery-baselines-N artifact each (check.yml, layout-shard). */
-const SHARDS = 6;
+const SHARDS = 12;
 
 const USAGE =
   'Usage: node scripts/gallery-from-run.mjs --run <run id> <name.png> [<name.png> …] [--base origin/main] [--no-commit] [--message "<text>"]';
