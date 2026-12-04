@@ -6356,7 +6356,7 @@ const LOGGED = [
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
  * rules set that says it (the homebrew, then the highest priority), its options applied (private.campaign_rules_sets,
- * 20261203230000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
+ * 20261203233000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
  * the id, by entry id: the choice stored there, then its default. Null when none says.
  */
 function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | null {

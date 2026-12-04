@@ -1,6 +1,6 @@
-// One table of cases for a campaign's rule choice read through a renamed option (ticket #470; cs-36), shared by the
-// three readers' tests so they cannot drift: the app's choicesReadThrough (src/modules/library/renamedChoices.test.ts),
-// the database's private.campaign_rules_sets (supabase/tests/rules-rename-470.test.ts) and the fake database's Down mark
+// One table of cases for a campaign's rule choice read through a renamed option (tickets #470 and #482; cs-36), shared by
+// the readers' tests so they cannot drift: the app's choicesReadThrough (src/modules/library/renamedChoices.test.ts), the
+// database's rules sets and load tiers (supabase/tests/rules-rename-470.test.ts) and the fake database's Down mark
 // (src/testing/fakeDb.purses.test.ts). In each, the pack's option "lamp-oil" lists `replaces`, beside the `others`.
 
 /** One case: the old ids lamp-oil lists, the pack's other options, the stored choices, and lamp-oil's choice as read. */

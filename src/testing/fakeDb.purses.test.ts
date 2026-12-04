@@ -110,12 +110,16 @@ describe('a Down or dead character', () => {
   });
 
   it.each(RENAMED_CHOICE_CASES)('reads the Down mark through a renamed optional rule: $name', async ({ replaces, others = [], choices, reads }) => {
-    attachRules({ death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } } } }, choices);
+    attachRules({ death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } }, 'lamp-oil=off': { death: { at: -6 } } } }, choices);
     for (const o of [{ id: 'lamp-oil', replaces }, ...others]) {
       world.tables.library_entries.push({ id: `entry-${o.id}`, pack_id: 'pack-fen', kind: 'option', pack_entry_id: o.id, name: o.id, data: o });
     }
-    actor(moss).hp_current = -1;
-    expect(await coinsOf(sam, moss)).toEqual(reads === 'on' ? null : { gp: 3 });
+    // The mark itself, so that a choice of "off" reads otherwise than no choice: shut a point above it, open at it.
+    const mark = reads === 'on' ? -3 : reads === 'off' ? -6 : 0;
+    actor(moss).hp_current = mark + 1;
+    expect(await coinsOf(sam, moss)).toBeNull();
+    actor(moss).hp_current = mark;
+    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
   });
 
   it.each(OPTION_DEFAULT_CASES)("reads the Down mark with an optional rule's default: $name", async ({ packs, rulesIn = 0, on }) => {
