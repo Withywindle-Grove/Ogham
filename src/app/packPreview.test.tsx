@@ -5,13 +5,16 @@
 //   * a rules or overlay pack's `locations` (07 G-58) are listed as text, with nothing said about them being left out;
 //   * a pack's top-level `gmReference` (07 G-55) is counted as GM reference panels, not called an unknown part;
 //   * an id renamed by `replaces` that another attached pack still names is a line under "Good to know" (#343);
-//   * an Update names the characters it changes, then its counts (0 left out), and its button says the campaigns (56-5, #318).
+//   * an Update names the characters it changes, and its button says the campaigns (56-5, #318);
+//   * then what changed, one row a kind with its counts (a kind with nothing changed left out), a kind over 50 with a
+//     find field, the places refreshed and kept with Compare, and why it changed, three then a fold (58-4 to 58-6, #384).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NamingPack } from '../modules/library/renamedStillNamed.ts';
 import type { LibraryPack } from '../modules/library/library.ts';
 import { comparePacks, readPackJson } from '../modules/library/packFile.ts';
-import { PackPreview } from './PackPreview.tsx';
+import type { KeptPlaceLine } from '../modules/expedition/updatePlaces.ts';
+import { PackPreview, type Preview } from './PackPreview.tsx';
 
 afterEach(cleanup);
 
@@ -118,8 +121,9 @@ describe('the Update preview (frame 56-5, #318)', () => {
     { characterId: 'a-wren', name: 'Wren', campaignName: 'The Marsh Road', changes: ['Her kindred Ash-kin is now called Ash-born. She keeps it.'] },
     { characterId: 'a-pell', name: 'Pell', campaignName: 'Winter at Reedholm', changes: ['His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off.'] },
   ];
-  const update = (over: { changes?: typeof changes; campaigns?: number } = {}) =>
-    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(before, read.pack.entries), changes: over.changes ?? changes, campaigns: over.campaigns ?? 3 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+  type Extra = Partial<Pick<Extract<Preview, { mode: 'update' }>, 'renamedUsers' | 'places' | 'changelog'>>;
+  const update = (over: { changes?: typeof changes; campaigns?: number } & Extra = {}) =>
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(before, read.pack.entries), changes: over.changes ?? changes, campaigns: over.campaigns ?? 3, ...(over.renamedUsers ? { renamedUsers: over.renamedUsers } : {}), ...(over.places ? { places: over.places } : {}), ...(over.changelog ? { changelog: over.changelog } : {}) }} busy={false} onSave={() => {}} onCancel={() => {}} />);
 
   // Purpose: each changed character is named with their campaign and their sentence, under "2 characters it changes".
   it('names who it changes, with their campaigns and sentences', () => {
@@ -131,15 +135,143 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByText('His spell Mud step is no longer in The Reed Zine. It stays on his sheet, marked Off.')).toBeTruthy();
   });
 
-  // Purpose: a count of 0 isn't drawn (nothing new or changed here), and a count's row opens its list.
-  it('leaves out a count of 0 and opens a count’s list', () => {
-    update();
-    expect(screen.getByRole('button', { name: 'Renamed: 1' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Removed: 1' })).toBeTruthy();
-    expect(screen.queryByText(/^New:/)).toBeNull();
-    expect(screen.queryByText(/^Changed:/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Removed: 1' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Mud step');
+  // Purpose (58-4, #384): under the names, What changed has one row a kind with its counts, a kind with nothing
+  // changed left out; a row opens its list, a rename with its old name and who uses it.
+  it('groups what changed by kind, leaves out a kind with nothing changed, and opens a kind’s list', () => {
+    update({ renamedUsers: new Map([['race/ash-born', ['Wren']]]) });
+    const head = screen.getByRole('heading', { name: 'What changed' });
+    expect(screen.getByRole('heading', { name: '2 characters it changes' }).compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Races, 1 renamed' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Spells, 1 removed' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Items/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Races, 1 renamed' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Ash-born');
+    expect(dialog.textContent).toContain('was Ash-kin. Wren uses it.');
+    // One list alone has no find field (a kind of 50 or fewer) and no head of its own.
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  // Purpose (58-4, critique 3): a kind of more than 50 has a find field; typing narrows its list; 9,999 fits its words.
+  it('gives a kind over 50 a find field that narrows its list, and writes large counts with a comma', () => {
+    const many = Array.from({ length: 51 }, (_, i) => ({ kind: 'item' as const, packEntryId: `reed-${i}`, name: `Reed token ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], many), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 51 new' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find an item' }), { target: { value: 'token 50' } });
+    expect(screen.getByRole('dialog').querySelectorAll('li')).toHaveLength(1);
+    cleanup();
+    const lots = Array.from({ length: 9999 }, (_, i) => ({ kind: 'item' as const, packEntryId: `r-${i}`, name: `R ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(lots, lots.map((e) => ({ ...e, data: { v: 2 } }))), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Items, 9,999 reworded' })).toBeTruthy();
+  });
+
+  // Purpose (#476): a find that changes a long list's rows swaps the list whole, never row by row: Safari counts every
+  // bullet left again after each row taken out, 16 s for 9,999. One that changes no row leaves the list as it is.
+  it('swaps a kind’s list whole when the find changes its rows, and keeps it when it changes none', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ kind: 'item' as const, packEntryId: `reed-${i}`, name: `Reed token ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], many), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 200 new' }));
+    const list = () => screen.getByRole('dialog').querySelector('ul')!;
+    const find = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Find an item' }), { target: { value } });
+    const whole = list();
+    find('reed');
+    expect(list()).toBe(whole);
+    find('token 199');
+    expect(whole.isConnected).toBe(false);
+    expect(whole.children).toHaveLength(200);
+    expect([...list().children].map((row) => row.textContent)).toEqual(['Reed token 199']);
+  });
+
+  const place = (over: Partial<KeptPlaceLine> = {}): KeptPlaceLine => ({
+    placeId: 'place-mill',
+    name: 'The Sunken Mill',
+    campaignName: 'The Marsh Road',
+    shownKept: 0,
+    compare: [{ label: 'What the players see', mine: 'A tall mill, its wheel still.', book: [{ text: 'A tall mill ', changed: false }, { text: 'on stilts.', changed: true }] }],
+    ...over,
+  });
+
+  // Purpose (58-5, A-I2, p58-10): the places' section says how many take the book's new words and where, names each
+  // kept place with "Book’s words changed." and Compare, the parts players saw, and a campaign another GM runs.
+  it('lists the places refreshed and kept, and a campaign another GM runs', () => {
+    update({
+      places: {
+        refreshed: [{ placeId: 'place-lock', name: 'The Fen Lock', campaignName: 'The Marsh Road' }],
+        refreshedIn: ['The Marsh Road'],
+        kept: [place(), place({ placeId: 'place-shed', name: '4. The Customs Shed', campaignName: 'Winter at Reedholm', shownKept: 2 })],
+        others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }],
+      },
+    });
+    expect(screen.getByRole('heading', { name: 'Places in your campaigns' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '1 takes the book’s new words, In The Marsh Road' })).toBeTruthy();
+    expect(screen.getByText('2 keep your words')).toBeTruthy();
+    expect(screen.getByText('The Marsh Road. Book’s words changed.')).toBeTruthy();
+    expect(screen.getByText('Winter at Reedholm. Book’s words changed. 2 parts players saw kept.')).toBeTruthy();
+    expect(screen.getByText('Reed Hollow is run by Ada: its places stay as they are.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '1 takes the book’s new words, In The Marsh Road' }));
+    expect(screen.getByRole('dialog').textContent).toContain('The Fen Lock');
+  });
+
+  // Purpose (sitting C of #476, 4 Dec, ruled A; p58 Empty row): the places' section is not drawn when the only campaign
+  // with places is one another GM runs; the reader's own campaigns made none.
+  it('draws no places section when the only campaign with places is another GM’s', () => {
+    update({ places: { refreshed: [], refreshedIn: [], kept: [], others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }] } });
+    expect(screen.queryByRole('heading', { name: 'Places in your campaigns' })).toBeNull();
+    expect(screen.queryByText(/Reed Hollow is run by/)).toBeNull();
+  });
+
+  // Purpose (review of #476, nit 6): two campaigns run by other GMs that share a name are both named, each its own line.
+  it('names two other GMs’ campaigns that share a name, each once', () => {
+    update({
+      places: {
+        refreshed: [],
+        refreshedIn: [],
+        kept: [place()],
+        others: [
+          { campaignId: 'c-hollow-1', campaignName: 'Reed Hollow', gmName: 'Ada' },
+          { campaignId: 'c-hollow-2', campaignName: 'Reed Hollow', gmName: 'Bram' },
+        ],
+      },
+    });
+    expect(screen.getByText('Reed Hollow is run by Ada: its places stay as they are.')).toBeTruthy();
+    expect(screen.getByText('Reed Hollow is run by Bram: its places stay as they are.')).toBeTruthy();
+  });
+
+  // Purpose (#384's picture, driver's note b): a kind's list sorts the numbers in names as numbers, "2" before "10".
+  it('sorts the numbers in a kind’s names as numbers', () => {
+    const rooms = [10, 2, 1].map((n) => ({ kind: 'item' as const, packEntryId: `room-${n}`, name: `Room ${n}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks([], rooms), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 3 new' }));
+    expect([...screen.getByRole('dialog').querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Room 1', 'Room 2', 'Room 10']);
+  });
+
+  // Purpose (58-6, critique 4): Compare shows the GM's words beside the book's, the book's changed words underlined and
+  // said to a screen reader.
+  it('opens Compare with the GM’s words beside the book’s, the changes underlined', () => {
+    update({ places: { refreshed: [], refreshedIn: [], kept: [place()], others: [] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare The Sunken Mill, The Marsh Road' }));
+    const dialog = screen.getByRole('dialog', { name: 'The Sunken Mill' });
+    expect(dialog.textContent).toContain('A tall mill, its wheel still.');
+    expect(dialog.querySelector('u')?.textContent).toBe('on stilts.');
+    expect(dialog.textContent).toContain('changed: on stilts., end of change');
+  });
+
+  // Purpose (58-5, p58-12): why it changed shows three notes by date, newest first, the rest folded with their count.
+  it('shows why it changed, three notes then a fold', () => {
+    const note = (day: number) => ({ version: String(day), date: `2026-11-${String(day).padStart(2, '0')}`, text: `Note of the ${day}th.` });
+    update({ changelog: [28, 20, 12, 10, 6, 4, 2].map(note) });
+    expect(screen.getByRole('heading', { name: 'Why it changed' })).toBeTruthy();
+    expect(screen.getByText('28 November')).toBeTruthy();
+    expect(screen.getByText('Note of the 12th.')).toBeTruthy();
+    expect(screen.getByText('4 more')).toBeTruthy();
+    expect(screen.getByText('2 to 10 November')).toBeTruthy();
+  });
+
+  // Purpose (58's Empty state): no places made from the pack and no changelog draw no section at all.
+  it('draws no places or why section when there are none', () => {
+    update({ places: { refreshed: [], refreshedIn: [], kept: [], others: [] }, changelog: [] });
+    expect(screen.queryByRole('heading', { name: 'Places in your campaigns' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Why it changed' })).toBeNull();
   });
 
   // Purpose: with no character touched, no list and no "characters it changes" line are drawn.

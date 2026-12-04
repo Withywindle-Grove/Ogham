@@ -14,6 +14,10 @@ describe('mayUndo', () => {
     expect(mayUndo('notes.delete', [removed('a')])).toBe(false);
   });
 
+  it("an Update's log line offers no Undo of its own, the places it refreshed included (#382): the toast's Undo is the Update's", () => {
+    expect(mayUndo('library.update', [change('place'), made('link')])).toBe(false);
+  });
+
   it('a drop, a whole gift outside the party and a declined one-off can be undone', () => {
     expect(mayUndo('inventory.remove', [removed('a')])).toBe(true);
     expect(mayUndo('inventory.decline', [removed('a')])).toBe(true);
