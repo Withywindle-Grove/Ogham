@@ -8,9 +8,8 @@
 // Prints what it holds (counts per kind, the same the app's import preview shows), anything left out and why,
 // and entries the in-app editor would refuse to save as they are. Reads the app's own code (Node runs
 // TypeScript directly), so the answer is the app's answer. Never sends the file anywhere.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes } from './pack-descriptions.mjs';
@@ -50,29 +49,9 @@ import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts'
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
 import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
+import { CHECKOUT, packPaths } from './pack-paths.mjs';
 
-// Several files are checked one after another, then together as a library (M5b step 0d.5):
-//   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
-const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// npm runs a script in the checkout; INIT_CWD is where the command was typed, so a path is read from there (T2).
-const typedIn = process.env.npm_lifecycle_event === 'pack:check' && process.env.INIT_CWD ? process.env.INIT_CWD : process.cwd();
-/** A pack file in a folder: "<name>.pack.json", "<name>.pack.md" or a bundle ".zip"; notes and other files are passed over. */
-const PACK_FILE = /(\.pack\.(json|md|markdown)|\.zip)$/i;
-/** Each path given (`path` to read, `shown` as typed), a folder giving its pack files in name order. */
-function packPaths(given) {
-  return given.flatMap((arg) => {
-    const path = resolve(typedIn, arg);
-    let stat = null;
-    try {
-      stat = statSync(path);
-    } catch {
-      return [{ path, shown: arg, missing: true }];
-    }
-    if (!stat.isDirectory()) return [{ path, shown: arg }];
-    const inside = readdirSync(path).filter((name) => PACK_FILE.test(name)).sort();
-    return inside.length > 0 ? inside.map((name) => ({ path: join(path, name), shown: join(arg, name) })) : [{ path, shown: arg, empty: true }];
-  });
-}
+// Several files are checked one after another, then together as a library (M5b step 0d.5); the paths: pack-paths.mjs.
 console.log(`Checking with the checkout at ${CHECKOUT}`);
 // `--stack` (T4): the paths are a stack, lowest first; the stack's own checks follow the together checks.
 const stacked = process.argv.includes('--stack');
