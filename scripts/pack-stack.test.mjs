@@ -2,7 +2,7 @@
 // "The checker"). Three invented packs: a setting, a zine that requires it, an overlay that
 // requires the zine (scripts/fixtures/stack-*.fixture.json). Every name is made up.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,9 +79,14 @@ describe('references across a stack (T5)', () => {
   // among the references resolved in another pack.
   it('prints the not-gated warning from pack:check --stack', () => {
     const dir = mkdtempSync(join(tmpdir(), 'not-gated-'));
-    writeFileSync(join(dir, '2-bog.pack.json'), JSON.stringify(unrequiring().file));
-    const files = [join(FIXTURES, 'stack-2-mire-zine.fixture.json'), join(dir, '2-bog.pack.json')];
-    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    let out;
+    try {
+      writeFileSync(join(dir, '2-bog.pack.json'), JSON.stringify(unrequiring().file));
+      const files = [join(FIXTURES, 'stack-2-mire-zine.fixture.json'), join(dir, '2-bog.pack.json')];
+      out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     expect(out.stdout).toContain(`Pick-many members another pack's group doesn't gate (1):\n  - Warning: ${NOT_GATED}`);
     expect(out.stdout).not.toContain('Invented bog overlay (#306) → Invented mire zine (#306)');
   });

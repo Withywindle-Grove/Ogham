@@ -69,7 +69,7 @@ const zine = (extra = {}) => ({
     { id: 'mz-ring-01', name: 'Ring of the Fen Mother', category: 'ring' }, // S5: the code first
     { id: 'ring-02', name: 'Ring of Bog Sight', category: 'ring' }, // the plain pattern
     // T7: ac with a condition; usableBy.
-    { id: 'reed-coat', name: 'Reed coat', category: 'armour', slot: 'armour', armour: { ac: { value: 7, when: 'dry' }, type: 'light' }, usableBy: ['rune-cutter'] },
+    { id: 'reed-coat', name: 'Reed coat', category: 'armour', slot: 'armour', armour: { ac: { value: 7, when: [{ value: 6, when: 'worn wet' }] }, type: 'light' }, usableBy: ['rune-cutter'] },
     { id: 'eel-cloak', name: 'Eel cloak', category: 'gear', slot: 'worn', wornKind: 'cloak' }, // T12
     { id: 'reed-quiver', name: 'Reed quiver', category: 'gear', container: { capacityCount: 20, holds: ['arrow'] } }, // T13
   ],
@@ -109,7 +109,23 @@ describe('the new fields of the format table', () => {
     expect(notes).toContain('  - traitLists: "fen-knacks": forClasses should be a list of class ids.');
     expect(notes).toContain('  - classes: "rune-cutter", ability "Steady hand": grantsTempHp.byLevel row 3: level should be a whole number of 1 or more.');
     expect(notes).toContain('  - classes: "rune-cutter", ability "Steady hand": grantsTempHp.byLevel row 3 needs dice or a formula (one of them).');
-    expect(notes).toContain('  - items: "reed-coat": armour.ac should be a whole number or { value, when }: a whole number and the words for when it holds.');
+    expect(notes).toContain('  - items: "reed-coat": armour.ac should be a whole number or { value, when: [{ value, when }] }: whole numbers, and the words for when each holds.');
+  });
+
+  // Purpose: 07's own example of a situational AC (ZS-T7) passes with no note, on ac and on aac alike, and a `when`
+  // written as words (not a list), an empty list, or a row with no number is noted on either key.
+  it("reads armour.ac and aac in 07's situational shape", () => {
+    const example = { value: 7, when: [{ value: 6, when: 'worn by its maker' }] };
+    const pack = zine();
+    pack.items[2].armour = { ac: example, aac: { value: 12, when: [{ value: 13, when: 'worn by its maker' }] }, type: 'light' };
+    expect(notesOf(check(pack))).toEqual([]);
+    const bad = zine();
+    bad.items[2].armour = { ac: { value: 7, when: 'dry' }, aac: { value: 12, when: [] }, type: 'light' };
+    bad.items[3] = { ...bad.items[3], slot: 'armour', category: 'armour', armour: { aac: { value: 12, when: [{ when: 'wet' }] } } };
+    const notes = notesOf(check(bad));
+    expect(notes).toContain('  - items: "reed-coat": armour.ac should be a whole number or { value, when: [{ value, when }] }: whole numbers, and the words for when each holds.');
+    expect(notes).toContain('  - items: "reed-coat": armour.aac should be a whole number or { value, when: [{ value, when }] }: whole numbers, and the words for when each holds.');
+    expect(notes).toContain('  - items: "eel-cloak": armour.aac should be a whole number or { value, when: [{ value, when }] }: whole numbers, and the words for when each holds.');
   });
 });
 
@@ -165,7 +181,7 @@ describe('an entry behind two gates (ZS-T14)', () => {
 
 describe('a patch into a list (ZS-T1)', () => {
   const patch = (change) => ({ patches: [{ byOption: 'casting=runes', match: { kind: 'class', ids: ['fen-warden'] }, change }] });
-  const forms = { 'abilities[name=Read old script].fromLevel': 1, 'abilities[id=glow-02].uses.count': 2, spells: { append: 'spark' }, 'armourAllowed.types': { remove: 'heavy' } };
+  const forms = { 'abilities[name=Read old script].fromLevel': 1, 'abilities[id=glow-02].uses.count': 2, spells: { append: 'spark' }, 'armourAllowed.types': { remove: ['heavy', 'medium'] } };
   const casting = { kind: 'option', packEntryId: 'casting', data: { choices: [{ id: 'plain' }, { id: 'runes' }] } };
   const base = { name: 'Fen setting', entries: [casting, { kind: 'class', packEntryId: 'fen-warden', data: { name: 'Fen warden', abilities: [{ name: 'Read old script', fromLevel: 4 }], spells: ['glow'], armourAllowed: { types: ['light', 'heavy'] } } }], file: {} };
   const both = (change) => [base, { name: 'Mire zine', entries: [], file: patch(change) }];
@@ -185,7 +201,20 @@ describe('a patch into a list (ZS-T1)', () => {
       'patches #1 on fen-warden: sets abilities.fromLevel (the "abilities" member with name "Read old script").',
       'patches #1 on fen-warden: sets abilities.uses.count (the "abilities" member with id "glow-02").',
       'patches #1 on fen-warden: appends "spark" to spells.',
+      'patches #1 on fen-warden: removes "heavy", "medium" from armourAllowed.types.',
+    ]);
+  });
+
+  // Purpose: a remove written as 07 writes it, a list, may name its members by id, name or value, words or numbers;
+  // a single word or number still reads as a list of one.
+  it('reads a remove as a list, or one word or number', () => {
+    const removes = { spells: { remove: ['glow-02', 'Read old script'] }, 'armourAllowed.types': { remove: 'heavy' }, levels: { remove: [3, 7] }, titles: { remove: 4 } };
+    expect(listFormNotes(patch(removes))).toEqual([]);
+    expect(listFormLines(patch(removes))).toEqual([
+      'patches #1 on fen-warden: removes "glow-02", "Read old script" from spells.',
       'patches #1 on fen-warden: removes "heavy" from armourAllowed.types.',
+      'patches #1 on fen-warden: removes 3, 7 from levels.',
+      'patches #1 on fen-warden: removes 4 from titles.',
     ]);
   });
 
@@ -196,14 +225,17 @@ describe('a patch into a list (ZS-T1)', () => {
   });
 
   // Purpose: a malformed form is noted: a bracket that isn't [id=…] or [name=…], a member reached by a delta, an
-  // append and a remove together, an append with nothing to add, a remove naming nothing.
+  // append and a remove together, an append with nothing to add, a remove naming nothing (an empty list, a list holding
+  // something other than words or numbers, a block).
   it('notes a malformed one', () => {
-    expect(listFormNotes(patch({ 'abilities[level=4].note': 'x', 'abilities[name=Read old script].fromLevel': { delta: -1 }, spells: { append: 'a', remove: 'b' }, titles: { append: null }, 'armourAllowed.types': { remove: ['heavy'] } }))).toEqual([
+    expect(listFormNotes(patch({ 'abilities[level=4].note': 'x', 'abilities[name=Read old script].fromLevel': { delta: -1 }, spells: { append: 'a', remove: 'b' }, titles: { append: null }, 'armourAllowed.types': { remove: [] }, levels: { remove: [['heavy']] }, perks: { remove: { id: 'x' } } }))).toEqual([
       'patches #1: change "abilities[level=4].note": "abilities[level=4]" should name a list member as <list>[id=<id>] or <list>[name=<name>] (ZS-T1).',
       'patches #1: change "abilities[name=Read old script].fromLevel": a list member is reached by a set, an append or a remove only, not by a delta (ZS-T1).',
       'patches #1: change "spells": has both append and remove; keep one (or write two patches).',
       'patches #1: change "titles": append needs the value to add to the list.',
-      'patches #1: change "armourAllowed.types": remove should name what it takes out of the list: an id, a name or a word.',
+      'patches #1: change "armourAllowed.types": remove should list what it takes out: ["<id>", …], each an id, a name, a word or a number.',
+      'patches #1: change "levels": remove should list what it takes out: ["<id>", …], each an id, a name, a word or a number.',
+      'patches #1: change "perks": remove should list what it takes out: ["<id>", …], each an id, a name, a word or a number.',
     ]);
     expect(listFormLines(patch({ 'abilities[level=4].note': 'x' }))).toEqual([]);
   });

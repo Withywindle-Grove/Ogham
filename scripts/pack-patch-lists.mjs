@@ -1,7 +1,7 @@
 // A patch into a list (ZS-T1, ruled by the driver 2026-12-04; docs/specs/zine-rebuild.md, the format table): a path
 // may name one member of a list by `id` or `name` (`abilities[name=Read old script].fromLevel`), set only; a change's
-// value `{ "append": <value> }` adds to a list of the matched entry and `{ "remove": <id, name or word> }` takes one
-// out. These forms replace "a patch never sets into a list" (of-14) for themselves only.
+// value `{ "append": <value> }` adds to a list of the matched entry and `{ "remove": [ … ] }` takes members out, each
+// named by its id, else its name, else its value (07 ZS-T1; a single word or number is read as a list of one). These forms replace "a patch never sets into a list" (of-14) for themselves only.
 //   pathSteps / plainPath: a path's steps, a dot inside brackets kept in its step; the path with each member step
 //     written as its list alone, for the checks every path gets (a forbidden or empty step, pf-19).
 //   isListForm: whether a change is one of these forms (a member path, or an append or remove).
@@ -14,6 +14,10 @@
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const isWordOrNumber = (value) => isText(value) || (typeof value === 'number' && Number.isFinite(value));
+
+/** What a remove names: a non-empty list of words or numbers, or one word or number; null when it is neither. */
+const removed = (value) => (isWordOrNumber(value) ? [value] : Array.isArray(value) && value.length > 0 && value.every(isWordOrNumber) ? value : null);
 
 /** A member step: `<list>[id=<id>]` or `<list>[name=<name>]`. */
 const MEMBER = /^([^[\]]+)\[(id|name)=([^\]]+)\]$/;
@@ -75,7 +79,7 @@ export function listFormNotes(file) {
       if ('append' in value && 'remove' in value) notes.push(`${where}: has both append and remove; keep one (or write two patches).`);
       if (others.length > 0) notes.push(`${where}: ${'append' in value ? 'append' : 'remove'} stands alone; ${others.join(', ')} beside it isn't read.`);
       if ('append' in value && (value.append === null || value.append === undefined)) notes.push(`${where}: append needs the value to add to the list.`);
-      if ('remove' in value && !(isText(value.remove) || typeof value.remove === 'number')) notes.push(`${where}: remove should name what it takes out of the list: an id, a name or a word.`);
+      if ('remove' in value && !removed(value.remove)) notes.push(`${where}: remove should list what it takes out: ["<id>", …], each an id, a name, a word or a number.`);
     }
   });
   return notes;
@@ -96,7 +100,7 @@ export function listFormLines(file) {
       if (steps.some((s) => hasBracket(s) && !memberStep(s))) continue;
       const members = steps.map(memberStep).filter(Boolean).map((m) => `the "${m.list}" member with ${m.key} "${m.value}"`);
       const reach = members.length > 0 ? ` (${members.join(', then ')})` : '';
-      const what = isListOp(value) ? ('append' in value ? `appends ${shown(value.append)} to ${plainPath(path)}` : `removes ${shown(value.remove)} from ${plainPath(path)}`) : `sets ${plainPath(path)}`;
+      const what = isListOp(value) ? ('append' in value ? `appends ${shown(value.append)} to ${plainPath(path)}` : `removes ${removed(value.remove)?.map(shown).join(', ') ?? shown(value.remove)} from ${plainPath(path)}`) : `sets ${plainPath(path)}`;
       lines.push(`patches #${i + 1}${ids}: ${what}${reach}.`);
     }
   });

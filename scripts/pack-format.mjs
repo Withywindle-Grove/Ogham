@@ -596,9 +596,15 @@ function classFieldNotes(where, entry, file) {
 
 const ARMOUR_SHAPE = `a whole number (the base AC) or a block { ${list(ARMOUR_KEYS)} }`;
 
+/** An armour figure written { value, when: [{ value, when }] } (ZS-T7): whole numbers, a non-empty list, words for each. */
+const isSituationalArmour = (figure) =>
+  isObject(figure) && isWhole(figure.value) && Array.isArray(figure.when) && figure.when.length > 0 && figure.when.every((row) => isObject(row) && isWhole(row.value) && isText(row.when));
+
 /** An armour item a magic armour's base can be: worn in the armour slot, giving its own AC (not another choice). */
 const isBaseArmour = (item) =>
-  item.slot === 'armour' && (isWhole(item.armour) || (isObject(item.armour) && item.armour.baseArmour === undefined && ['base', 'ac', 'aac'].some((k) => isWhole(item.armour[k]))));
+  item.slot === 'armour' &&
+  (isWhole(item.armour) ||
+    (isObject(item.armour) && item.armour.baseArmour === undefined && ['base', 'ac', 'aac'].some((k) => isWhole(item.armour[k]) || (k !== 'base' && isSituationalArmour(item.armour[k])))));
 
 /**
  * An item's `armour` block (ruled 2026-10-29): a whole number (the base), or { base?, ac?, aac?, acBonus?, type?,
@@ -618,12 +624,15 @@ function armourNotes(where, armour, itemsById) {
     const instead = key === 'ascending' ? ' (write aac)' : key === 'descending' ? ' (write ac)' : '';
     notes.push(`${where}: armour.${key} isn't read${instead}; the block takes ${list(ARMOUR_KEYS)}.`);
   }
-  // `ac` may be { value, when } (ZS-T7): the AC while a condition holds, in words.
-  const acWhen = isObject(armour.ac);
-  for (const key of ARMOUR_KEYS.filter((k) => !ARMOUR_NOT_NUMBERS.includes(k) && armour[k] !== undefined && !(k === 'ac' && acWhen) && !isWhole(armour[k]))) {
+  // `ac` and `aac` may take the stat blocks' situational shape (ZS-T7, 07 "Gear rules by the user"):
+  // { value, when: [{ value, when }] }, a whole number, then each other figure with the words for when it holds.
+  const situational = (k) => (k === 'ac' || k === 'aac') && isObject(armour[k]);
+  for (const key of ARMOUR_KEYS.filter((k) => !ARMOUR_NOT_NUMBERS.includes(k) && armour[k] !== undefined && !situational(k) && !isWhole(armour[k]))) {
     notes.push(`${where}: armour.${key} should be a whole number.`);
   }
-  if (acWhen && !(isWhole(armour.ac.value) && isText(armour.ac.when))) notes.push(`${where}: armour.ac should be a whole number or { value, when }: a whole number and the words for when it holds.`);
+  for (const key of ['ac', 'aac'].filter((k) => situational(k) && !isSituationalArmour(armour[k]))) {
+    notes.push(`${where}: armour.${key} should be a whole number or { value, when: [{ value, when }] }: whole numbers, and the words for when each holds.`);
+  }
   // An armour.vs row with no `against` (A-D17).
   const vs = Array.isArray(armour.vs) ? armour.vs : [];
   vs.forEach((row, i) => {
