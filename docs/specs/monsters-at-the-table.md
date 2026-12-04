@@ -1,9 +1,9 @@
 ---
-status: written 2026-12-04 (Francis typed `/to-spec` in the driver's session). Waits for its tickets and sitting B. No ticket is handed to a builder before Francis decides (work order of 4 Dec, step 4: "Pause and decide before build")
+status: written 2026-12-04 (Francis typed `/to-spec` in the driver's session). Tickets #577 to #582 (sub-issues of #576), filed on Francis's "Yes" to the breakdown. Sitting B answered 2026-12-04: ⚑ 1, 2, 3 and 5 "Yes"; ⚑ 4 and 6 stand as written. No ticket is handed to a builder before Francis decides (work order of 4 Dec, step 4: "Pause and decide before build")
 loop: design area 1 (page 63), the first of the four areas Francis picked on 4 Dec
 rulings: docs/design/rulings/design-63-monsters-at-the-table.md (m63-1 to m63-10); the pack rulings S5-F1 A (hit points: dice and average) and S6-F1 A (a row naming a family: the GM taps one), both 2026-12-04, quoted in the intent
 intents: docs/intents/monsters-at-the-table.md
-mockups: december/63-monsters-at-the-table.html. Tablet frames 63-2, 63-5 (Q) and 63-6 approved by Francis 2026-12-04 as drawn. 63-1, 63-3 and 63-4 approved 2026-12-04 as first drawn, then redrawn (m63-6, m63-8); 63-1 (B), 63-3, 63-4, 63-10 and the new 63-11 were sent to Francis at 12:31 UTC on 2026-12-04, and he typed `/to-spec` after them: ⚑ 1 confirms this at sitting B. Phone frames 63-7 to 63-9 are Claude's (ruled 2026-12-03) and wait for the impeccable audit (⚑ 3)
+mockups: december/63-monsters-at-the-table.html. Tablet frames 63-2, 63-5 (Q) and 63-6 approved by Francis 2026-12-04 as drawn. 63-1, 63-3 and 63-4 approved 2026-12-04 as first drawn, then redrawn (m63-6, m63-8); 63-1 (B), 63-3, 63-4, 63-10 and the new 63-11 approved by Francis at sitting B, 2026-12-04 (⚑ 1). Phone frames 63-7 to 63-9 approved by Claude 2026-12-04 after the impeccable audit and four fixes (ruled 2026-12-03: phone layouts are Claude's; m63-12)
 order: if time runs short, cut piece E (the foes on the card) last but one, and never cut A without B
 ---
 
@@ -147,12 +147,12 @@ A picked choice turns `choose` into `dice` (count × die + add, its average roun
 
 ## Further Notes
 
-**For sitting B (⚑):**
-1. **The redrawn frames.** 63-1 (B), 63-3, 63-4, 63-10 and 63-11 were sent to Francis on 2026-12-04 at 12:31 UTC, and he typed `/to-spec` after. This spec takes them as approved; he confirms or corrects.
-2. **What "Change…" does on each tap** (63-11): another kind picks it and closes the pop-up; another row picks that row and clears the kind. Drawn, not ruled.
-3. **The phone frames** (63-7 to 63-9) are Claude's to approve after the impeccable audit, which the designer's session could not run. The driver runs it (`impeccable audit`) before tickets name those frames.
+**For sitting B (⚑), answered 2026-12-04:**
+1. **The redrawn frames.** 63-1 (B), 63-3, 63-4, 63-10 and 63-11 were sent to Francis on 2026-12-04 at 12:31 UTC, and he typed `/to-spec` after. Ruled: approved ("Yes"; m63-11).
+2. **What "Change…" does on each tap** (63-11): another kind picks it and closes the pop-up; another row picks that row and clears the kind. Ruled as drawn ("Yes"; m63-11).
+3. **The phone frames** (63-7 to 63-9) are Claude's to approve after the impeccable audit, which the designer's session could not run. Ruled "Yes": the audit ran on 2026-12-04; its four findings were fixed on the phone frames only, and Claude approved them (m63-12).
 4. **The field names** `statBlockOneOf` (S6-F1's own lean), `hitDiceChoices` and `monsterHitDie` are technical: Claude's, unless Francis wants other words.
-5. **The push order.** Piece D's migration comes after the two migrations of #565 and #566, which wait for Francis's push. Run `npm run migrations:pending` before sitting B.
+5. **The push order.** Piece D's migration comes after the two migrations of #565 and #566, which wait for Francis's push. Ruled "Yes".
 6. **Contrast** was not measured again after the redraw (the designer's report). The builder of B and C measures it on the built screen.
 
 **The pause.** Francis's work order of 4 December puts "Pause and decide before build" after the zine and adventure imports and the gap review. The tickets may be written; none is handed to a builder before he decides.
