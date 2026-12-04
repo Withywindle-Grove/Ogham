@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-04 by /to-spec; sitting B next
+status: sitting B done 2026-12-04 (test seams: as described); tickets #583 (#585 to #588)
 loop: 9, one spec
 rulings: the zine survey's doubts, ruled with Francis on 2026-12-04 (ZS-S1 to S9, ZS-F1 to F21) and by the driver (ZS-T1 to T14, technical); the private survey and answers files sit beside the pack in Drive; the doubt file is in the private notes
 intents: Francis's work order of 2026-12-04, step 1 "Zine pack import" ("1. Full build 2. Every build needs spec")
@@ -16,7 +16,7 @@ Loop 9. The zine pack (`zine-compendium`, built before the format could hold a s
 1. The Pack Creator builds the zine in seven stages, one per issue, issue 7 included (it was never built). Each stage is checked like the setting's were.
 2. The issues' five short adventures become adventure parts inside the zine, each off until the GM allows it. The four old adventure packs are not rebuilt.
 3. Each article is its own part. Its buyable things (gear, poisons, brews) sit under the article's own option; its creatures, tables and advice sit in a GM toolkit part. So an article has at most two switches.
-4. The zine's classes, kindreds and kindred classes are meant to show in the setting's own lists. The app can't do that yet (⚑ 1 below).
+4. The zine's classes, kindreds and kindred classes are meant to show in the setting's own lists. Until the app can (high priority at step 4), they sit in the zine's own three lists.
 5. Hidden items take ids with the zine's code first, so they never replace a setting item.
 6. Where you said "the app does it", the pack carries the data now and the rule shows as words with its reference on the player tab; the app work goes on the one app-gaps list for step 4.
 7. Before the build: one docs ticket writes the new format lines, two tickets teach the pack checker the new shapes, one docs ticket writes the app-gaps rows. Nothing in the app changes.
@@ -57,7 +57,7 @@ The format and the checker learn the ruled shapes first (tickets 1 to 3). Then t
 
 ## Implementation Decisions
 
-**The private build** (the Pack Creator; not in the repository): seven stages, one per issue, 0.1.0 to 0.7.0, on `classic-advanced-2` 0.7.1; the skill's checks per stage; the hand-over into Drive import. The private id is Francis's own slug; the repository names it `zine-compendium-2`. Its `meta.code` stays the old one; `meta.kind` `homebrew` (ZS-S7); `requires` and `prefers` name `classic-advanced-2`; a `meta.changelog` from 0.1.0.
+**The private build** (the Pack Creator; not in the repository): seven stages, one per issue, 0.1.0 to 0.7.0, on `classic-advanced-2` 0.7.1; the skill's checks per stage; the hand-over into Drive import. The private id is Francis's own slug; the repository names it `zine-collection`. Its `meta.code` stays the old one; `meta.kind` `homebrew` (ZS-S7); `requires` and `prefers` name `classic-advanced-2`; a `meta.changelog` from 0.1.0.
 
 **Parts and gates** (ZS-S8 B, ZS-S9 B, ZS-T14 A): one part per article (about 60), plus five `adventure` parts (ZS-S3 B). One gate per entry, by what it is: an article's buyable things in a `rules` part under the article's own option (an article that prints none gets one; not an adventure part, which sp-13 gates); its creatures, GM tables and advice in a `toolkit` part of the article's group; classes and kindreds by the pick list only; an adventure part's entries by its own rules (sp-13).
 
@@ -87,9 +87,9 @@ ZS-T6 needs no line (`charges` on the cell works today).
 - Ticket 2 (one pack): the code-first hidden id passes the neutral-id check; an entry behind two gates (a `toolkit` or `adventure` part and an `option`) is noted; a patch path naming a list member, and `append` / `remove`, pass the path check; F5's `atLevels` is read.
 - Ticket 3 (a stack): a `group` naming a required pack's group resolves through `requires`; a `byOption` naming a required pack's option resolves, and an unknown one is noted; a patch's list member that matches nothing in the required pack is named; a choice's `requires` that names no choice is noted.
 
-**The rows in 11** (ticket 4): one row per app gap in the survey's "App gaps" section (30 rows: ZS-F1 to F21 as ruled, and the technical leans T3, T4, T7 to T13 for what the app must read), plus one row each for the two app readings this spec needs (S4's cross-pack group in the pick lists; T1's patch into a list in the stack). Neutral words, no page, roll or rules text; "Seen in": `zine-compendium-2`. Where a row joins an existing one (G-29, G-50, G-106, G-156, G-173, G-176, G-177, G-25, G-207), the pack joins its "Seen in" instead of a new row.
+**The rows in 11** (ticket 4): one row per app gap in the survey's "App gaps" section (30 rows: ZS-F1 to F21 as ruled, and the technical leans T3, T4, T7 to T13 for what the app must read), plus one row each for the two app readings this spec needs (S4's cross-pack group in the pick lists; T1's patch into a list in the stack), both marked high priority for step 4 (sitting B). Neutral words, no page, roll or rules text; "Seen in": `zine-collection`. Where a row joins an existing one (G-29, G-50, G-106, G-156, G-173, G-176, G-177, G-25, G-207), the pack joins its "Seen in" instead of a new row.
 
-**Other docs:** `docs/00-start-here.md` gains `zine-compendium-2` in the neutral id list; `docs/09-new/zine-rebuild.md` one line per ruling (S1 to S9, F1 to F21, T1 to T14), neutral words; `docs/pack-checker.md` one line per new check.
+**Other docs:** `docs/00-start-here.md` gains `zine-collection` in the neutral id list; `docs/09-new/zine-rebuild.md` one line per ruling (S1 to S9, F1 to F21, T1 to T14), neutral words; `docs/pack-checker.md` one line per new check.
 
 **Not changed:** the importer, the stack's patch applier, the pick lists and every screen. The app reading any new field is step 4's.
 
@@ -113,10 +113,10 @@ ZS-T6 needs no line (`charges` on the cell works today).
 
 ## Further Notes
 
-**⚑ for sitting B**
-1. **Until the app reads S4's cross-pack group,** a zine class naming the setting's list is in no list the app shows. Options: A (lean) build with the zine's own pick-many groups now, one for each of the three kinds, and move them to the setting's lists by a scripted pass when the app reads them; B build to S4 now and accept the 33 classes and kindreds missing from creation until step 4's build.
-2. **Until the app applies T1's patch into a list,** the 7 changes to setting entries are words (the survey's lean). Confirm.
-3. **The repository alias** `zine-compendium-2` for Francis's slug. Confirm.
+**Ruled at sitting B (Francis, 2026-12-04)**
+1. **Until the app reads S4's cross-pack group:** "Setting's lists at step 4, mark as high priority". The build uses the zine's own pick-many groups, one for each of the three kinds; a scripted pass moves them to the setting's lists when the app reads them. The app reading is a high-priority row for step 4.
+2. **T1's patch into a list:** "mark as high priority for step 4". The 7 changes are words until the app applies them; the app reading is a high-priority row for step 4.
+3. **The repository alias:** "zine-collection".
 
 **Assumptions (each could become a doubt):**
 1. The survey's counts hold: 7 issues, about 60 articles, 832 plan lines, 5 adventure parts.
