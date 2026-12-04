@@ -4,7 +4,9 @@
 //   * an invented bundle (a pack and its pictures in one .zip) imports through the app's own "Import a file";
 //   * a picture is saved for each named screen, in the bench's order, and nothing else (a picture that can't be
 //     saved fails the step);
-//   * the same file a second time goes in as an Update of the pack already there, not a second copy.
+//   * the same file a second time goes in as an Update of the pack already there, not a second copy;
+//   * a NEW account, who is asked "What should we call you?" first, is passed through that screen by the bench (#549),
+//     and an account that already has its name goes straight on without being asked.
 // The pictures land in test-results/bench-layout/ (not committed; not gallery pictures).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -53,4 +55,21 @@ test('a pack already there is updated, and only the named screens are pictured',
   const again = await runBenchSteps(page, { home: '/layout.html?as=gm', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out, screens: ['preview'] });
   expect(again.updated).toBe(true);
   expect(again.saved).toEqual([`${out}/preview.png`]);
+});
+
+// Purpose: a new account, stopped at "What should we call you?", gets its display name typed in and goes on to the
+// Rules library with no help (#549). The layout page's signed-out start, with the stand-in's accepted code, makes one.
+test('a new account is passed through the name screen', async ({ page }) => {
+  const out = 'test-results/bench-layout/new-account';
+  const result = await runBenchSteps(page, { home: '/layout.html?code=246810&email=bench@example.invalid', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out, screens: ['library'] });
+  expect(result.namedAs).toBe('Pack bench');
+  expect(result.updated).toBe(false);
+  expect(result.saved).toEqual([`${out}/library.png`]);
+  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toHaveCount(0);
+});
+
+// Purpose: an account that already has its name is never asked: the bench goes straight on and reports no name given.
+test('an account with its name goes straight on', async ({ page }) => {
+  const result = await runBenchSteps(page, { home: '/layout.html?as=gm', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out: 'test-results/bench-layout/named', screens: ['library'] });
+  expect(result.namedAs).toBeNull();
 });
