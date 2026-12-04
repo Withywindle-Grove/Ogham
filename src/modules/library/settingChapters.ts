@@ -82,6 +82,12 @@ export interface PickRow {
   of: PickOf;
   members: number;
   allowed: number;
+  /**
+   * "No class is allowed: nobody can make a character." while the setting itself allows none of its list, '' otherwise:
+   * nothing allowed stays allowed, and the row says what it means (ds4-words, critique finding 5 of page 62, frame 62-4).
+   * An add-on's list starts off (sp-3), so its none allowed says nothing.
+   */
+  nobody: string;
 }
 
 export type SettingRow = CoreRow | ChoiceRow | ToolkitRow | ChoiceFold | PickRow;
@@ -165,6 +171,9 @@ function noChoicesWords(coreRules: number, toolkits: readonly ToolkitRow[]): str
   return `This setting has no optional rules.${said ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)}.` : ''}`;
 }
 
+/** What a pick list's row says while none of it is allowed (ds4-words, 62-4). */
+export const nobodyWords = (of: PickOf) => `No ${MEMBER_WORDS[of][0]} is allowed: nobody can make a character.`;
+
 /** A setting as its rows read it: its parts, its choices in play, and what each option is to them. */
 function settingReader(settled: readonly RuleSource[], source: RuleSource & { supplement: SupplementSource }, setUp: boolean) {
   const { parts, groups = [], entries, formatVersion } = source.supplement;
@@ -175,7 +184,9 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     if (group.mode !== 'pickMany' || !group.of) return [];
     const members = groupMembers(group.id, entries, groups);
     const core = parts.find((p) => p.kind === 'rules' && members.some((m) => partOf(m.data) === p.id));
-    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: members.length, allowed: members.filter((m) => allows(m.packEntryId)).length };
+    const inList = members.filter((m) => allows(m.packEntryId)).length;
+    const nobody = inList === 0 && members.length > 0 && isSetting(source) ? nobodyWords(group.of) : '';
+    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: members.length, allowed: inList, nobody };
     return [{ row, core }];
   });
   const starting = startingParts(parts, source.kind);

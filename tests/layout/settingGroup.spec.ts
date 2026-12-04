@@ -13,6 +13,8 @@
 //   it limits, its button "9 of 12 allowed ▾" and its ⓘ; the Adventures fold comes after the last chapter, an
 //   adventure's own rule one indent in, at its row's edge; an add-on is headed "Written for <setting>."; a chapter's line
 //   stays one line at 375 px ("3 off"); 0 of 999 with a 70-letter name fits. Pictures named pick-lists-*.
+//   62-4, nothing allowed (ds4-words): the setting's own list with none allowed says "No class is allowed: nobody can make a
+//   character." under its line, whole, inside the row, and 8 px from every target. Pictures named nothing-allowed-*.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -20,7 +22,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 const LONG = 'Lantern Wardens may keep a second lantern lit while wading through deep or fast water';
 
 /** The Rules tab, the named setting's chapters opened. */
-async function openSetting(page: Page, title: string, chapters: readonly string[], state: '1' | 'off' = '1') {
+async function openSetting(page: Page, title: string, chapters: readonly string[], state: '1' | 'off' | 'none' = '1') {
   await page.goto(`/layout.html?as=gm&setting=${state}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
@@ -282,6 +284,27 @@ for (const size of [
         await expect(list.getByRole('button', { name: /: 0 of 999 allowed\. Change$/ })).toBeVisible();
         await check(page, group, size.width);
         await picture(page, group, 'pick-lists-62-4', scheme);
+      });
+
+      test('62-4: nothing allowed in the setting’s own list', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Player characters'], 'none');
+        const list = group.getByRole('group', { name: 'Allowed classes', exact: true });
+        // 0 of 11: the layout page's other packs also have a Lantern Warden, which the list leaves to them while it is off here.
+        await expect(list.getByRole('button', { name: /^Allowed classes: 0 of \d+ allowed\. Change$/ })).toBeVisible();
+        const words = list.getByText('No class is allowed: nobody can make a character.', { exact: true });
+        await expect(words).toBeVisible();
+        const m = await words.evaluate((el) => {
+          const line = el.closest('.warning-line, .rule-row__used')!.getBoundingClientRect();
+          const row = el.closest('.rule-row')!.getBoundingClientRect();
+          const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom, 0);
+          const targets = [...el.closest('.supplement__rows')!.querySelectorAll('button, [role="switch"]')].map((t) => ({ name: t.getAttribute('aria-label') ?? t.textContent ?? '', gap: gap(line, t.getBoundingClientRect()) }));
+          return { inside: line.left >= row.left - 1 && line.right <= row.right + 1, cut: el.scrollWidth > el.clientWidth + 1, near: targets.filter((t) => t.gap < 8).map((t) => `${t.name} ${t.gap.toFixed(1)}`) };
+        });
+        expect(m.inside, 'the line inside its row').toBe(true);
+        expect(m.cut, 'the line whole').toBe(false);
+        expect(m.near, 'the line 8 px from every target').toEqual([]);
+        await check(page, group, size.width);
+        await picture(page, group.getByRole('group', { name: 'Player characters', exact: true }), 'nothing-allowed', scheme);
       });
 
       test('57-5: a toolkit off and in use; a rule run by hand', async ({ page }) => {

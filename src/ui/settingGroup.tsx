@@ -8,7 +8,7 @@
 //   CoreRuleRow: a core rule, "Always on" in words where a switch would sit; only its ⓘ can be tapped (lb-11).
 //   ToolkitRow: a GM toolkit part, the bare Switch beside its ⓘ (C6). Off and in use, it says so as any article (#328).
 //   A pick list: the built `PickListRow` under the core rule it limits, its line and its ⓘ (page 62, 62-1 and 62-3,
-//     approved 2026-12-04; critique finding 2). The Adventures: one fold after the last chapter, the built `PartRows`
+//     approved 2026-12-04; critique finding 2); with none of it allowed, the tree's Warning line (62-4, ds4-words). The Adventures: one fold after the last chapter, the built `PartRows`
 //     as a supplement draws them, an adventure's own rules one indent in, at its row's edge (critique finding 6).
 import { useId, useState, type ReactNode } from 'react';
 import { usedByWords } from '../modules/library/pieceUsers.ts';
@@ -137,7 +137,7 @@ export function SettingGroup({
         return ruleRow(row);
       case 'pick': {
         const list = pickList?.(row);
-        return list && <PickListRow key={`pick:${row.group.id}`} name={row.group.name} line={row.line} about={PICK_OFF_WORDS} {...list} />;
+        return list && <PickListRow key={`pick:${row.group.id}`} name={row.group.name} line={row.line} about={PICK_OFF_WORDS} nobody={row.nobody} {...list} />;
       }
       case 'fold': {
         const key = `${chapter}/${row.key}`;

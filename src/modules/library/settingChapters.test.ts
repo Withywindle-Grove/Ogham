@@ -243,6 +243,21 @@ describe('a pick list and the adventures in the chapters (page 62, approved 2026
     expect(chapters({}, false, FEN).adventures).toBeNull();
   });
 
+  // Purpose: when the GM allows nothing in a list it stays allowed, and the row says what that means, with the list's
+  // own noun (ds4-words, critique finding 5 of page 62, frame 62-4); 1 of N allowed says nothing.
+  it('says nobody can make a character when nothing in a list is allowed', () => {
+    const allOff = Object.fromEntries([...CLASSES.map((name) => name.toLowerCase().replace(/ /g, '-')), ...many(10, 'kin', '').map((r) => r.id)].map((id) => [`$pick:${id}`, 'off']));
+    const pickRows = (tree: SettingTree) => tree.chapters.flatMap((c) => c.rows).filter((r) => r.kind === 'pick');
+    expect(pickRows(chapters(allOff, false, WITH_LISTS)).map((r) => [r.group.name, r.nobody])).toEqual([
+      ['Allowed classes', 'No class is allowed: nobody can make a character.'],
+      ['Allowed kindreds', 'No kindred is allowed: nobody can make a character.'],
+    ]);
+    // On set-up the same.
+    expect(pickRows(chapters(allOff, true, WITH_LISTS)).map((r) => r.nobody)).toEqual(['No class is allowed: nobody can make a character.', 'No kindred is allowed: nobody can make a character.']);
+    const oneOn = { ...allOff, '$pick:reed-witch': 'on', '$pick:kin-4': 'on' };
+    expect(pickRows(chapters(oneOn, false, WITH_LISTS)).map((r) => [`${r.allowed} of ${r.members}`, r.nobody])).toEqual([['1 of 3', ''], ['1 of 10', '']]);
+  });
+
   // Purpose: a setting with no choices but a pick list shows the list between its one line and its toolkit (62-4).
   it('shows a pick list in a setting with no choices', () => {
     const tree = chapters({}, false, { ...WITH_LISTS, options: [] });
@@ -275,6 +290,9 @@ describe('an add-on in chapters (Q3 of the sitting of 4 December)', () => {
   it('starts its pick lists off', () => {
     const pack = { ...FEN, groups: [...FEN.groups, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }], races: many(10, 'kin', 'kindred-traits').map((r) => ({ ...r, group: 'allowed-kin' })) };
     expect(chapter(addOn({}, pack), 'Kindreds')).toContain('Allowed kindreds | Changes Kindreds and their traits | 0 of 10 allowed');
+    // Off until allowed is not "nobody can make a character": the setting's own kindreds still are.
+    const list = addOn({}, pack).chapters.flatMap((c) => c.rows).find((r) => r.kind === 'pick');
+    expect(list).toMatchObject({ allowed: 0, nobody: '' });
   });
 });
 

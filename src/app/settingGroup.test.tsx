@@ -318,6 +318,25 @@ describe('the Rules tab: a pick list and the adventures in the chapters (62-1)',
     expect(await screen.findByText('Off: nobody new can pick it. A character who has it keeps it, and you are told.')).toBeTruthy();
   });
 
+  // Purpose: with nothing in a list allowed the row stays as it is and says what that means (ds4-words, frame 62-4);
+  // with one allowed it says nothing.
+  it('says nobody can make a character while no kindred is allowed', async () => {
+    withLists({ '$pick:ash-kin': 'off', '$pick:fen-folk': 'off' });
+    const { user, setting } = await openRules('Fen Rules');
+    await user.click(setting.getByRole('button', { name: 'Kindreds, 1 choice, none on; 2 kindreds off' }));
+    const list = within(setting.getByRole('group', { name: 'Allowed kindreds' }));
+    expect(list.getByRole('button', { name: 'Allowed kindreds: 0 of 2 allowed. Change' })).toBeTruthy();
+    expect(list.getByText('No kindred is allowed: nobody can make a character.')).toBeTruthy();
+  });
+
+  // Purpose: one of two allowed is no warning (ds4-words).
+  it('says nothing of the kind while one kindred is allowed', async () => {
+    withLists({ '$pick:ash-kin': 'off' });
+    const { user, setting } = await openRules('Fen Rules');
+    await user.click(setting.getByRole('button', { name: 'Kindreds, 1 choice, none on; 1 kindred off' }));
+    expect(setting.queryByText(/nobody can make a character/)).toBeNull();
+  });
+
   // Purpose: the setting's adventure is in one Adventures fold after the chapters, off until allowed; allowing it saves
   // at once with Undo and brings its own rule under it, on (sp-4), exactly as a supplement's.
   it('allows an adventure from the Adventures fold', async () => {

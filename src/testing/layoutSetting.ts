@@ -1,6 +1,7 @@
 // A setting in the book's chapters (docs/specs/setting-switches.md, #378; mockup december/57), for the layout page only,
 // with ?setting=1 (or ?setting=off: its Magic toolkit and the second setting's switched off; or ?setting=setup: its
-// first chapter's choices are 57-3's, for New campaign's step 3, #379). Two settings attached to the
+// first chapter's choices are 57-3's, for New campaign's step 3, #379; or ?setting=none: every one of Advanced's own
+// classes off, for 62-4's "No class is allowed: nobody can make a character.", ds4-words). Two settings attached to the
 // campaign, invented, with messy data:
 //   "Fen Rules, Advanced": 57-1's Adventuring chapter (an 85-letter rule, a fold of eight), 57-2's Kindreds chapter with a
 //     follow-up, a rule the app cannot play, and 57-4's Magic chapter of twenty, one core rule with a long name; and what
@@ -33,6 +34,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   };
   const off = state === 'off';
   const setUp = state === 'setup';
+  const none = state === 'none';
   let rows = 0;
   // The rows' ids keep the file's order: the app reads entries by id.
   const entry = (pack: string, kind: string, id: string, data: Record<string, unknown>) =>
@@ -77,7 +79,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
     '$part:hoards': 'on',
     '$part:river': 'on',
     'rising-water': 'on',
-    ...Object.fromEntries(['reed-witch', 'eel-catcher', 'mud-friar'].map((id) => [`$pick:${id}`, 'off'])),
+    ...Object.fromEntries((none ? CLASSES.map((name) => name.toLowerCase().replace(/ /g, '-')) : ['reed-witch', 'eel-catcher', 'mud-friar']).map((id) => [`$pick:${id}`, 'off'])),
     ...Object.fromEntries(['kindreds-1-race-3', 'kindreds-1-race-4'].map((id) => [`$pick:${id}`, 'off'])),
     ...(off ? { '$part:spells': 'off' } : {}),
   }, 4);

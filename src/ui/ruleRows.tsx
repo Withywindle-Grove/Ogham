@@ -618,6 +618,7 @@ export function PickListRow({
   onBlocked,
   line,
   about,
+  nobody,
 }: {
   name: string;
   members: readonly PickMember[];
@@ -625,6 +626,8 @@ export function PickListRow({
   line?: string;
   /** Its ⓘ's words, after its name; no ⓘ without them (page 56's rows have none). */
   about?: string;
+  /** A Warning line under its line while none of it is allowed: "No class is allowed: nobody can make a character." (62-4). */
+  nobody?: string;
   onChange: PickChange;
   /** The visit's Undo as one change: the members allowed since it opened go off, those switched off come back. */
   onUndo?: (visit: { added: string[]; removed: string[] }) => void;
@@ -645,6 +648,11 @@ export function PickListRow({
           {about && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {line && <span className="rule-row__source">{line}</span>}
+        {nobody && (
+          <span className="rule-row__used">
+            <WarningLine>{nobody}</WarningLine>
+          </span>
+        )}
         {offAndUsed.map((m) => (
           <span key={m.id} className="rule-row__used">
             <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
