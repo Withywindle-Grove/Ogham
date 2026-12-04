@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 62, the design sitting of 4 December (pick lists and adventures in chapters; the ✓ segment; the approval card's Warning line; the toast at a page's end). Not yet approved</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-short:520px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:calc(var(--tap) * 4); --foot-h:calc(var(--tap) + var(--space-2) * 2); }
+  .ph.fix { height:var(--device-phone-short); }
+  .cut { width:var(--device-cut-w); }
+  .cut.fix { height:var(--device-phone-short); }
+  .hasfoot { padding-bottom:var(--foot-h); }
+  .bar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .ph .bar { grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); padding:0 var(--space-2); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; }
+  .body { padding:var(--space-4) var(--space-5); }
+  .ph .body { padding:var(--space-3) var(--space-4); }
+  .col { max-width:var(--device-cut-w); margin:0 auto; }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .h2 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); line-height:1.2; margin:0 0 var(--space-1); }
+  .guide { margin:0 0 var(--space-4); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  .src { border-top:3px double var(--rule); margin-top:var(--space-3); padding-top:var(--space-2); }
+  .shead { padding:var(--space-1) 0 var(--space-2); }
+  .shead .name { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); font-variant:small-caps; overflow-wrap:anywhere; }
+  .fold { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:baseline; padding:var(--space-2) 0; box-sizing:border-box; min-height:calc(var(--tap) + var(--space-1)); border-bottom:var(--line-hair) dotted var(--rule); }
+  .fold b { font-family:var(--font-heading); font-size:var(--text-20); font-variant:small-caps; font-weight:var(--weight-heading); }
+  .fold .c { font-size:var(--text-14); color:var(--muted); }
+  .fold.l2 { min-height:var(--tap); }
+  .fold.l2 b { font-size:var(--text-16); font-variant:normal; font-family:var(--font-body); font-weight:var(--weight-bold); }
+  .ind { margin-left:var(--space-5); }
+  .chev { color:var(--muted); }
+  /* a rule row (RuleRow): name, then its ⓘ, as built */
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .row.stack { grid-template-columns:minmax(0,1fr); }
+  .row.stack .right { justify-content:flex-start; }
+  .row .n { font-weight:var(--weight-bold); overflow-wrap:anywhere; display:flex; align-items:center; gap:var(--space-1); }
+  .row .m { font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .row .right { display:flex; align-items:center; gap:var(--space-2); }
+  .seg { display:inline-flex; }
+  .seg span { min-height:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:var(--line-control) solid var(--control); background:var(--sheet); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .seg span + span { margin-left:calc(var(--line-control) * -1); }
+  .seg span:first-child { border-radius:var(--radius) 0 0 var(--radius); } .seg span:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+  .seg span.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); position:relative; z-index:1; }
+  /* the built ButtonRow: its buttons 8 px apart */
+  .seg.apart { gap:var(--space-2); }
+  .seg.apart span, .seg.apart span:first-child, .seg.apart span:last-child { border-radius:var(--radius); margin-left:0; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn small { font-weight:normal; font-size:var(--text-14); color:var(--muted); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.full { width:100%; justify-content:space-between; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; margin:calc(var(--space-2) * -1) 0; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .sw { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap); flex:none; }
+  .tr { position:relative; display:block; box-sizing:border-box; width:calc(var(--space-7) + var(--space-1)); height:calc(var(--space-5) + var(--space-1)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--sheet); }
+  .th { position:absolute; top:50%; left:var(--line-control); transform:translateY(-50%); box-sizing:border-box; width:calc(var(--space-5) - var(--line-selected)); height:calc(var(--space-5) - var(--line-selected)); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); box-shadow:var(--shadow-button); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); line-height:1; color:var(--ink); }
+  [aria-checked="true"] > .tr, [aria-checked="true"] .right > .tr { border:var(--line-selected) solid var(--selected-edge); background:var(--selected); box-shadow:0 0 var(--space-2) var(--line-hair) color-mix(in srgb, var(--light-glow) 60%, transparent); }
+  [aria-checked="true"] > .tr > .th, [aria-checked="true"] .right > .tr > .th { left:calc(100% - var(--space-5) + var(--line-selected) - var(--line-hair)); border-color:var(--selected-edge); background:var(--sheet); }
+  .warnl { display:flex; gap:var(--space-2); align-items:center; color:var(--warning); font-weight:var(--weight-bold); margin-top:var(--space-1); overflow-wrap:anywhere; }
+  .warnl svg { flex:none; }
+  .warnrow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .warnrow .warnl { margin:0; }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:center; box-sizing:border-box; height:var(--foot-h); padding:0 var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .ph .foot { padding:0 var(--space-4); display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); }
+  .ph .foot.tabs { grid-template-columns:repeat(5, 1fr); gap:0; padding:0; text-align:center; font-size:var(--text-14); color:var(--muted); }
+  .foot.tabs b { color:var(--ink); }
+  .scrolled { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-1); }
+  .always { font-size:var(--text-14); color:var(--muted); white-space:nowrap; min-height:var(--tap); display:inline-flex; align-items:center; }
+  .empty { padding:var(--space-3) 0; margin:0; }
+  /* the toast in its dress (tr-1), and the page-coloured band under it on a phone (tr-18) */
+  .toast { position:absolute; left:var(--space-4); right:var(--space-4); bottom:calc(var(--foot-h) + var(--space-3)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; overflow:hidden; z-index:6; }
+  .toast.top { bottom:auto; top:calc(var(--tap) + var(--space-3) + var(--space-3)); }
+  .cut .toast { left:50%; right:auto; transform:translateX(-50%); bottom:var(--space-4); min-width:calc(var(--tap) * 5); }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  .toast .drain { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); width:55%; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--page) 65%, var(--ink)); }
+  .band { position:absolute; left:0; right:0; bottom:var(--foot-h); height:calc(var(--space-3) + var(--radius-sheet)); background:var(--page); z-index:5; }
+  /* a page's end drawn against the tab bar: the rows stand on the bar, or on the room left for the toast */
+  .end { position:absolute; left:0; right:0; bottom:var(--foot-h); padding:0 var(--space-4); }
+  .cut .end { bottom:0; padding:0 var(--space-5); }
+  .end.today { padding-bottom:var(--space-7); }
+  .room { height:calc(var(--space-8) - var(--space-1) + var(--space-3) + var(--space-3)); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); color:var(--muted); }
+  .packrow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); border-top:var(--line-hair) dotted var(--rule); }
+  .packrow b { display:block; overflow-wrap:anywhere; }
+  /* the GM's approval card (`.gm__approval`): a card on the sheet colour */
+  .pc { padding:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--sheet); margin-bottom:var(--space-2); }
+  .pc .top { display:grid; grid-template-columns:calc(var(--space-7) + var(--space-2)) minmax(0,1fr); gap:var(--space-3); align-items:center; }
+  .av { width:calc(var(--space-7) + var(--space-2)); height:calc(var(--space-7) + var(--space-2)); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .pc .n { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .pc .asmade { border:var(--line-hair) dotted var(--rule); border-radius:var(--radius); padding:var(--space-2) var(--space-3); margin:var(--space-3) 0; font-size:var(--text-14); color:var(--muted); }
+  .acts { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; margin:var(--space-3) 0 0; }
+  .grey { filter:grayscale(1); }
+  .tagl { font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 0; font-weight:var(--weight-bold); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names and numbers only. "Fen Rules, Advanced" stands for the setting (classic-advanced), "Fen Rules, Basic" for a
+// setting with no optional rules. Chapters, rules, classes, kindreds, adventures and characters are made up for this page.
+const warnSvg = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 17.5v.5" stroke="currentColor" stroke-width="2"/></svg>`;
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const track = (on) => `<span class="tr"><span class="th">${on ? '✓' : '✕'}</span></span>`;
+const bare = (on, l) => `<span class="sw" role="switch" aria-checked="${on}" aria-label="${l}">${track(on)}</span>`;
+const fold = (open, name, count, lvl = 1) => `<div class="fold${lvl === 2 ? ' l2' : ''}" role="button" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span><span><b>${name}</b>${count ? `<span class="c">, ${count}</span>` : ''}</span></div>`;
+// the segments: joined or 8 px apart, with or without the ✓ (frame 62-5 draws all four)
+const seg = (opts, on, { tick = true, apart = false } = {}) => `<span class="seg${apart ? ' apart' : ''}" role="group">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}" role="button" aria-pressed="${i === on}">${i === on && tick ? '✓ ' : ''}${o}</span>`).join('')}</span>`;
+const warn = (w) => `<div class="warnl">${warnSvg}<span>${w}</span></div>`;
+const names = (name, meta, extra = '', i = true) => `<div><div class="n"><span>${name}</span>${i ? info(name) : ''}</div>${meta ? `<div class="m">${meta}</div>` : ''}${extra}</div>`;
+const rule = (name, meta, on) => `<div class="row">${names(name, meta)}<div class="right">${bare(on, name)}</div></div>`;
+const core = (name, meta = 'Core rule') => `<div class="row">${names(name, meta)}<div class="right"><span class="always">Always on</span></div></div>`;
+// a pick-one: the chapters' segments as #459 built them (8 px apart, ✓ on the chosen one); a ▾ button under the words on a phone
+const pick = (name, meta, opts, on, ph) => ph
+  ? `<div class="row stack">${names(name, meta)}<div class="right"><span class="btn full" role="button"><span>${opts[on]} <small>${on + 1} of ${opts.length}</small></span> ▾</span></div></div>`
+  : `<div class="row">${names(name, meta)}<div class="right">${seg(opts, on, { apart: true })}</div></div>`;
+const kit = (name, meta, on) => `<div class="row">${names(name, meta)}<div class="right">${bare(on, name)}</div></div>`;
+// a pick list (pick many): its name, what it limits, the built button "N of M allowed ▾" that opens the built pick-list pop-up;
+// under the words on a phone, at the row's right on a tablet. A member off and in use: the Warning line, at most two (60-7).
+const list = (name, meta, n, of, ph, extra = '') => `<div class="row${ph ? ' stack' : ''}">${names(name, meta, extra, false)}<div class="right"><span class="btn${ph ? ' full' : ''}" role="button"><span>${n} of ${of} allowed</span> ▾</span></div></div>`;
+// an adventure: the whole row is the Switch (ds-1c), as a supplement's adventure (56-3, 60-4)
+const adv = (name, meta, on) => `<div class="row" role="switch" aria-checked="${on}"><div><div class="n">${name}</div><div class="m">${meta}</div></div><div class="right">${track(on)}</div></div>`;
+const bar = (left, title) => `<div class="bar"><span>${left}</span><span class="t">${title}</span><span></span></div>`;
+const toast = (words, cls = '') => `<div class="toast ${cls}" role="status"><span>${words}</span><span class="u" role="button">Undo</span><span class="drain" aria-hidden="true"></span></div>`;
+const SET = 'Fen Rules, Advanced';
+const RIVER = 'Up the Slow River';
+const LONGADV = 'The Drowned Abbey of Saint Ulla-under-the-Reeds and the Salt Road that leads away from it';
+const head = (line, name = SET) => `<div class="shead"><div class="name">${name}</div><div class="small">${line}</div></div>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const RULES = (ph) => bar(`<span class="back">${ph ? '‹' : '‹ Campaign'}</span>`, 'Rules for this campaign');
+
+// ---- 62-1: the Rules tab, tablet: a pick list in its chapter, the Adventures after the last chapter ----
+const advOpen = (ph) => `${fold(true, 'Adventures', '2, 1 allowed')}
+  <div class="ind">
+    ${adv(RIVER, '1 region, 1 hex map, 14 locations', true)}
+    <div class="ind">${rule('Rising water', 'From ' + RIVER, true)}</div>
+    ${adv(LONGADV, '1 area, 17 locations', false)}
+  </div>`;
+const f1 = dev('tab', '62-1-rules-tablet', `${RULES(false)}<div class="body"><div class="col">
+  <div class="src">${head('The setting. 41 choices, 6 on.')}
+  ${fold(true, 'Player characters', '5 choices, 2 on; 3 classes off')}
+  <div class="ind">
+    ${core('Classes and levels', 'Core rule. 12 classes')}
+    ${list('Allowed classes', 'Changes Classes and levels', 9, 12, false, warn('Reed-witch is off and used by 2 characters'))}
+    ${core('Making a character')}
+    ${pick('Making characters', 'Pick one', ['Quick', 'Standard', 'In order'], 1, false)}
+  </div>
+  ${fold(false, 'Kindreds', '2 choices, none on')}
+  ${fold(false, 'Adventuring', '9 choices, 3 on')}
+  ${fold(false, 'Magic', '4 choices, none on; GM toolkit off')}
+  <p class="scrolled" style="margin-top:var(--space-2)">Four more chapters stand here, folded. After the last one:</p>
+  ${advOpen(false)}
+  </div></div></div>`);
+
+// ---- 62-2: the same on a phone ----
+const f2 = dev('ph', '62-2-rules-375', `${RULES(true)}<div class="body">
+  <div class="src">${head('The setting. 41 choices, 6 on.')}
+  ${fold(false, 'Player characters', '5 choices, 2 on; 3 classes off')}
+  ${fold(true, 'Kindreds', '2 choices, none on; 2 kindreds off')}
+  <div class="ind">
+    ${core('Kindreds and their traits', 'Core rule. 10 kindreds')}
+    ${list('Allowed kindreds', 'Changes Kindreds and their traits', 8, 10, true, warn('Ash-kin is off and used by 2 characters') + warn('Toad-kin is off and used by 999 characters'))}
+    ${rule('Open every class to every kindred', '1 more choice when on', false)}
+  </div>
+  ${fold(false, 'Magic', '4 choices, none on; GM toolkit off')}
+  <p class="scrolled" style="margin-top:var(--space-2)">Five more chapters, folded, then:</p>
+  ${advOpen(true)}
+  </div></div>`);
+
+// ---- 62-3: set-up step 3 ----
+const setupTop = (ph) => `<p class="counter">Step 3 of 3</p><p class="h2">Optional rules</p>
+  <p class="guide">${ph ? 'Pick the rules your table plays. Core rules are always on.' : `Pick the rules your table plays. ${SET}’s core rules are always on; read them later on the Rules tab.`}</p>`;
+const setupFoot = `<div class="foot"><span class="btn">Back</span><span class="btn pri">Create campaign</span></div>`;
+const f3 = dev('cut hasfoot', '62-3-setup-tablet', `<div class="body">${setupTop(false)}
+  ${fold(false, 'App', '9 settings, none changed')}
+  <div class="src">${head('41 choices, 6 on as the book suggests')}
+  ${fold(true, 'Player characters', '5 choices, 2 on')}
+  <div class="ind">
+    ${list('Allowed classes', 'All 12 are allowed until you say otherwise', 12, 12, false)}
+    ${pick('Making characters', 'Pick one', ['Quick', 'Standard', 'In order'], 1, false)}
+    ${rule('Armour counts up', '', true)}
+    ${rule('Weapon training', '', false)}
+  </div>
+  ${fold(false, 'Kindreds', '2 choices, none on')}
+  <p class="scrolled" style="margin-top:var(--space-2)">Six more chapters, folded, then:</p>
+  ${fold(true, 'Adventures', '2, none allowed')}
+  <div class="ind">
+    ${adv(RIVER, '1 region, 1 hex map, 14 locations', false)}
+    ${adv(LONGADV, '1 area, 17 locations', false)}
+  </div>
+  </div></div>${setupFoot}`);
+const f3p = dev('ph hasfoot', '62-3-setup-375', `<div class="body">${setupTop(true)}
+  <div class="src">${head('41 choices, 6 on as the book suggests')}
+  ${fold(true, 'Player characters', '5 choices, 2 on')}
+  <div class="ind">
+    ${list('Allowed classes', 'All 12 are allowed until you say otherwise', 12, 12, true)}
+    ${pick('Making characters', 'Pick one', ['Quick', 'Standard', 'In order'], 1, true)}
+    ${rule('Armour counts up', '', true)}
+  </div>
+  <p class="scrolled" style="margin-top:var(--space-2)">Seven more chapters, folded, then:</p>
+  ${fold(false, 'Adventures', '2, none allowed')}
+  </div></div>${setupFoot}`);
+
+// ---- 62-4: states, and the other place for a pick list ----
+const f4a = dev('ph', '62-4-states-375', `${RULES(true)}<div class="body"><div class="src">
+  ${fold(true, 'Player characters', '5 choices, 2 on; 999 classes off')}
+  <div class="ind">
+    ${list('Allowed classes of the Lantern Wardens’ long roll, kept since the first flood', 'Changes Classes and levels', 0, 999, true, warn('No class is allowed: nobody can make a character'))}
+  </div>
+  ${fold(false, 'Adventures', '1, none allowed')}
+  </div></div>`);
+const f4b = dev('ph', '62-4-nochoices-375', `${RULES(true)}<div class="body"><div class="src">
+  ${head('The setting. No choices.', 'Fen Rules, Basic')}
+  <p class="empty">This setting has no optional rules. Its 38 core rules are always on, and its GM toolkit is on.</p>
+  ${list('Allowed classes', '', 7, 7, true)}
+  ${kit('Monsters, treasure and tables', 'GM toolkit, on from the start. 214 creatures, 999 items', true)}
+  </div></div>`);
+const f4c = dev('cut', '62-4-other-tablet', `${RULES(false)}<div class="body"><div class="src">
+  ${head('The setting. 41 choices, 6 on.')}
+  ${fold(true, 'Who can be played', '9 of 12 classes, 8 of 10 kindreds', 2)}
+  <div class="ind">
+    ${list('Allowed classes', '', 9, 12, false, warn('Reed-witch is off and used by 2 characters'))}
+    ${list('Allowed kindreds', '', 8, 10, false)}
+  </div>
+  ${fold(false, 'Player characters', '5 choices, 2 on')}
+  ${fold(false, 'Kindreds', '2 choices, none on')}
+  </div></div>`);
+
+// ---- 62-5: the chosen segment, four ways; the ▾ row, two ways ----
+const WAYS = [
+  ['A. Joined, with ✓ (pages 56, 57 and 60-2 draw this)', { tick: true, apart: false }],
+  ['B. 8 px apart, with ✓ (built in a setting’s chapters, #459)', { tick: true, apart: true }],
+  ['C. 8 px apart, no ✓ (built everywhere else)', { tick: false, apart: true }],
+  ['D. Joined, no ✓ (06 as written, ds-1d)', { tick: false, apart: false }],
+];
+const segRow = (o, ph) => `<div class="row${ph ? ' stack' : ''}">${names('Fog', 'p. 9')}<div class="right">${seg(['Light', 'Thick'], 0, o)}</div></div>`;
+const f5 = dev('cut', '62-5-segment-tablet', `<div class="body">${WAYS.map(([l, o]) => `<p class="tagl">${l}</p>${segRow(o, false)}`).join('')}
+  <p class="tagl">Three ways, the longest allowed (14 letters), joined with ✓</p>
+  <div class="row">${names('Making characters', 'Pick one')}<div class="right">${seg(['Quick', 'Standard', 'Rolled in turn'], 1)}</div></div></div>`);
+const f5g = dev('cut', '62-5-segment-grey', `<div class="body grey">${WAYS.map(([l, o]) => `<p class="tagl">${l.slice(0, 2)}</p>${segRow(o, false)}`).join('')}</div>`);
+const pickOld = `<div class="row stack"><div><div class="n"><span>Night watch</span></div><div class="m">How many keep watch.</div><div class="m">p. 11. Can’t change once added</div></div><div class="right"><span class="btn full" role="button"><span>Two watches <small>2 of 4</small></span> ▾</span></div></div>`;
+const pickNew = `<div class="row stack"><div><div class="n"><span>Night watch</span></div><div class="m">How many keep watch. p. 11. Can’t change once added</div></div><div class="right"><span class="btn" role="button">Two watches <small>2 of 4</small> ▾</span></div></div>`;
+const pickMix = `<div class="row stack"><div><div class="n"><span>Night watch</span></div><div class="m">How many keep watch. p. 11. Can’t change once added</div></div><div class="right"><span class="btn full" role="button"><span>Two watches <small>2 of 4</small></span> ▾</span></div></div>`;
+const f5p1 = dev('ph', '62-5-phone-06', `<div class="body"><p class="tagl">As 06 says and as built, with the ✓ added</p>${segRow({ tick: true, apart: true }, true)}${pickOld}</div>`);
+const f5p2 = dev('ph', '62-5-phone-602', `<div class="body"><p class="tagl">As frame 60-2 draws it</p>${segRow({ tick: true, apart: false }, false)}${pickNew}</div>`);
+const f5p3 = dev('ph', '62-5-phone-lean', `<div class="body"><p class="tagl">The lean: 06’s places, one line of words</p>${segRow({ tick: true, apart: true }, true)}${pickMix}</div>`);
+
+// ---- 62-6 (#537): the Warning line on the approval card ----
+const warnrow = (w) => `<div class="warnrow" role="button">${warn(w)}<span class="chev">›</span></div>`;
+const card = (name, initials, from, rows, made) => `<div class="pc">
+  <div class="top"><span class="av">${initials}</span><span class="n">New character waiting: ${name}</span></div>
+  <p class="small" style="margin:var(--space-2) 0 var(--space-1)">${from}</p>
+  ${rows.map(warnrow).join('')}
+  <div class="asmade">“${name}, as made”: the review cards as built, from here down (${made}).</div>
+  <div class="acts"><span class="btn">Approve</span><span class="btn">Send back</span><span class="btn">Ask for a different level</span></div></div>`;
+const LONGPC = 'Wren Ashgrove-Underhill of the Cinder Roads';
+const players = (ph) => `${bar(`<span class="back">${ph ? '‹' : '‹ Campaign'}</span>`, 'Players')}<div class="body"><p class="h2">Waiting for approval</p>
+  ${card('Pell', 'P', 'From Sam, sent today', ['Uses Ash-kin, off in this campaign', 'Uses Reed-witch, off in this campaign'], 'Ash-kin Reed-witch, level 1')}
+  ${card(LONGPC, 'W', 'From Aoife Ní Bhraonáin-Castellanos, sent 2 Dec', ['Uses Ash-kin, off in this campaign'], 'Ash-kin Lantern Warden, level 1')}
+  ${card('Tam', 'T', 'From Jo, sent today', [], 'Moss-kin Lantern Warden, level 1')}</div>`;
+const f6 = dev('cut', '62-6-approval-tablet', players(false));
+const f6p = dev('ph', '62-6-approval-375', players(true));
+const f6s = dev('ph', '62-6-sheet-375', `${bar('<span class="back">‹</span>', 'Pell')}<div class="body">
+  ${warnrow('Uses Ash-kin, off in this campaign')}${warnrow('Uses Reed-witch, off in this campaign')}
+  <p class="scrolled" style="margin-top:var(--space-3)">Frame 60-8, for comparison: the same rows at the top of the full sheet, as approved for a sent-back or draft character.</p></div>`);
+
+// ---- 62-7 (#539): the Undo toast at a phone page's end ----
+const prow = (n, m, b = 'Update') => `<div class="packrow"><span><b>${n}</b><span class="small">${m}</span></span><span class="btn">${b}</span></div>`;
+const PACKS = prow(SET, 'Version 3, up to date', 'Remove…') + prow('The Reed Zine, issues 1 to 7', 'Version 2. Version 3 is in your library') + prow('Salt Marsh Almanac', 'Version 1. Version 2 is in your library');
+const tabs = `<div class="foot tabs"><span>Scene</span><span>Party</span><span>Log</span><span><b>Rules</b></span><span>More</span></div>`;
+const SR = bar('<span class="back">‹</span>', 'Setting rules');
+const TOAST = 'Updated The Reed Zine.';
+const f7today = dev('ph fix', '62-7-today-375', `${SR}<div class="end today">${PACKS}</div>${toast(TOAST)}${tabs}`);
+const f7band = dev('ph fix', '62-7-today-band-375', `${SR}<div class="end today">${PACKS}</div><div class="band"></div>${toast(TOAST)}${tabs}`);
+const f7room = dev('ph fix', '62-7-room-375', `${SR}<div class="end">${PACKS}<div class="room"></div></div><div class="band"></div>${toast(TOAST)}${tabs}`);
+const f7rest = dev('ph fix', '62-7-room-rest-375', `${SR}<div class="end">${PACKS}<div class="room">The page ends here</div></div>${tabs}`);
+const f7top = dev('ph fix', '62-7-top-375', `${SR}<div class="end today">${PACKS}</div>${toast(TOAST, 'top')}${tabs}`);
+const f7tab = dev('cut fix', '62-7-room-tablet', `${bar('<span class="back">‹ Campaign</span>', 'Setting rules')}<div class="end">${PACKS}<div class="room"></div></div>${toast(TOAST)}`);
+
+// ---- 62-8 (#459's last ⚑): a setting with no choices, on set-up ----
+const noChoice = (ph) => `<div class="body">${setupTop(ph)}
+  <div class="src">${head('The setting. No choices.', 'Fen Rules, Basic')}
+  <p class="empty">This setting has no optional rules. Its 38 core rules are always on, and its GM toolkit is on.</p>
+  ${kit('Monsters, treasure and tables', 'GM toolkit, on from the start. 214 creatures, 999 items', true)}
+  </div></div>${setupFoot}`;
+const f8 = dev('cut hasfoot', '62-8-nochoices-setup-tablet', noChoice(false));
+const f8p = dev('ph hasfoot', '62-8-nochoices-setup-375', noChoice(true));
+
+const pair = (fn, labelL = 'Light', labelD = 'Dark') => `<div class="pair"><div><p>${labelL}</p>${fn('light')}</div><div><p>${labelD}</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+
+document.getElementById('out').innerHTML = `
+<h1>Page 62: the design sitting of 4 December</h1>
+<p class="note"><b>Not yet approved.</b> Drawn 2026-12-04 from a brief, for Francis at tonight’s sitting. Five things that need a drawing before he rules: where a pick list and an adventure sit in a setting’s chapters (#459, urgent: it blocks the pull request), the chosen segment’s ✓ (#511 against frame 60-2), the Warning line on the approval card (#537), the Undo toast at a phone page’s end (#539), and a setting with no choices on set-up (#459’s last ${F}). Built on pages 56, 57 and 60 (approved) and on the rule rows as built: the ⓘ after the name, the built words. <b>The tablet frames are Francis’s to approve; the phone frames are Claude’s</b> (ruled 2026-12-03), drawn here so the whole is seen. Every name and number is invented. The questions, with the leans, are in the table after the frames; the critique’s findings are numbered after it.</p>
+
+<h1>1. A pick list and an adventure in a setting’s chapters (#459)</h1>
+${frame('62-1', '<b>The Rules tab, tablet held sideways.</b> Drawn (the lean): a <b>pick list</b> is a row in the chapter of the core rule it limits, right under that rule, saying “Changes Classes and levels” as an optional rule does. Its control is the built button, “9 of 12 allowed ▾”, opening the built pick-list pop-up (56-3); nothing new is built for it. It is not counted among the “choices” (it is never on or off); the chapter’s line names it only when something is off, “3 classes off”, as it does for a toolkit (57’s C5). A class off and in use says so on the row (60-7’s lines, at most two). <b>Adventures</b> are not a chapter of the book: they are one fold after the last chapter, “Adventures, 2, 1 allowed”, each a whole-row Switch, its own rules under it once allowed, exactly as a supplement’s (56-3, 60-4). The 85-letter adventure name wraps.', pair(f1))}
+${frame('62-2', '<b>The same on a phone (Claude’s to approve).</b> The pick list’s button goes under the words, full width, as every ▾ button does at 375 px (06). Two members off and in use: two lines; 999 characters.', pair(f2))}
+${frame('62-3', '<b>Set-up step 3.</b> Core rules are not listed (57-3), so the pick list’s line cannot say “Changes …”: it says “All 12 are allowed until you say otherwise”, and the chapter’s line says nothing of it while nothing is off. The Adventures fold comes after the last chapter, none allowed (sp-4: off until allowed). First pair: tablet (cut, 760), the chapters between cut from the drawing. Second pair: phone. “Step 3 of 3” and Create campaign as built.', pair(f3, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f3p, 'Light, phone', 'Dark, phone'))}
+${frame('62-4', '<b>States, and the other place.</b> First pair: nothing allowed out of 999, with a long list name; the row says what that means (new words, for Francis: “No class is allowed: nobody can make a character”). Second pair: a setting with <b>no optional rules</b> but a pick list: the pick list sits between the one line and the toolkit (a setting with no choices has no chapter folds, 57-4). Third pair, <b>the other option, not the lean</b>: both pick lists gathered in one fold at the top, “Who can be played”, outside the book’s chapters.', pair(f4a, 'Light, 0 of 999', 'Dark, 0 of 999') + gap + pair(f4b, 'Light, no choices', 'Dark, no choices') + gap + pair(f4c, 'Light, the other place', 'Dark, the other place'))}
+
+<h1>2. The chosen segment (#511, frame 60-2)</h1>
+${frame('62-5', '<b>Two named ways, drawn four ways</b> on a tablet row: A as pages 56, 57 and 60-2 draw it; B as #459 built it in a setting’s chapters; C as built everywhere else; D as 06 words the two-sided switch (ds-1d: “no tick”). Then three ways at the 14-letter limit. Second pair: the same four in grey, for Francis to judge: without the ✓ the chosen side differs by a wash of 1.21 / 1.26 against the sheet and an edge half a pixel thicker (2 px against 1.5 px). Third row of pictures, <b>phone</b>: as 06 says and as built (the control under the words, the ▾ button full width, the description on a line of its own); as 60-2 draws it (segments at the right, a compact ▾ button, description and page on one line); and the lean (06’s places, 60-2’s one line of words).', pair(f5, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f5g, 'Light, grey', 'Dark, grey') + gap + pair(f5p1, 'Light, as 06', 'Dark, as 06') + gap + pair(f5p2, 'Light, as 60-2', 'Dark, as 60-2') + gap + pair(f5p3, 'Light, the lean', 'Dark, the lean'))}
+
+<h1>3. The Warning line on the approval card (#537)</h1>
+${frame('62-6', '<b>The GM’s Players page, Waiting for approval.</b> Ruled 2026-12-03: the card carries the line. Drawn: frame 60-8’s row, unchanged (the Warning sign, “Uses Ash-kin, off in this campaign”, the chevron; 44 px; a tap opens the same pop-up, “Turn Ash-kin back on”), placed under “From Sam, sent today” and above the review, so it is the first thing read and Approve is never reached without passing it. One row a piece; a card with nothing off has none. Approve stays plain and is not blocked: the GM’s call. Long names wrap. First pair: tablet (cut). Second pair: phone, then 60-8’s sheet rows for comparison.', pair(f6, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f6p, 'Light, phone', 'Dark, phone') + gap + pair(f6s, 'Light, 60-8 for comparison', 'Dark, 60-8 for comparison'))}
+
+<h1>4. The Undo toast at a phone page’s end (#539)</h1>
+${frame('62-7', '<b>Setting rules, scrolled to its end, a toast showing.</b> First pair, <b>today</b> (drawn from the issue’s words and the toast’s ruled dress, not from a picture of the app): the toast covers the lower half of the last row’s button while it shows. Second pair, today once the ruled band is built (tr-18, plan dec-17): the row behind is no longer cut in the gap, but the button is still half under the toast. Third pair, <b>A, the lean: every page ends with room for the toast</b> (its height and the 12 px above and below it, 84 px), so at a page’s end the last row stands clear of it; nothing moves when a toast comes or goes. Fourth pair: the same page’s end with no toast, the room empty (the words “The page ends here” are the drawing’s label, not on the screen). Fifth pair, <b>B: the toast at the top</b> on a phone, under the top bar: it covers the page’s first rows instead, and Undo is far from the thumb. Sixth pair: A on a tablet (cut): from 600 px the toast is as wide as its words and centred, and the room keeps the last row clear of it too. Not drawn: C, room added only while a toast shows (the page jumps up 84 px under the finger, and back).', pair(f7today, 'Light, today', 'Dark, today') + gap + pair(f7band, 'Light, today with the band', 'Dark, today with the band') + gap + pair(f7room, 'Light, A: room at the end', 'Dark, A: room at the end') + gap + pair(f7rest, 'Light, A: no toast', 'Dark, A: no toast') + gap + pair(f7top, 'Light, B: at the top', 'Dark, B: at the top') + gap + pair(f7tab, 'Light, A on a tablet (cut)', 'Dark, A on a tablet (cut)'))}
+
+<h1>5. A setting with no choices, on set-up (#459’s last ${F})</h1>
+${frame('62-8', '<b>Set-up step 3, a setting with no optional rules.</b> Page 57 draws this on the Rules tab only (57-4). Built on set-up, and drawn here: the Rules tab’s words unchanged, “The setting. No choices.”, the one line, then its toolkit. Tablet (cut) and phone.', pair(f8, 'Light, tablet (cut)', 'Dark, tablet (cut)') + gap + pair(f8p, 'Light, phone', 'Dark, phone'))}
+
+<h1>The questions these frames carry (the full list of the sitting is the driver’s)</h1>
+<table class="sc">
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th></tr>
+<tr><td>1</td><td>62-1 to 62-4</td><td>Where does a pick list sit in a setting’s chapters?</td><td>In the chapter of the core rule it limits, right under it; on set-up too. The other place: 62-4’s third pair.</td></tr>
+<tr><td>2</td><td>62-1 to 62-3</td><td>Where does a setting’s own adventure sit?</td><td>One Adventures fold after the last chapter, off until allowed, as a supplement’s; on set-up too.</td></tr>
+<tr><td>3</td><td>62-5</td><td>The chosen segment: A, B, C or D, and on which screens?</td><td>The ✓ on every screen that draws a rule row (A or B, never C or D), 06’s ds-1d reworded. Joined or apart is its own question: the lean is B, 8 px apart as built (critique 8); A is what pages 56, 57 and 60-2 draw.</td></tr>
+<tr><td>4</td><td>62-5, phone</td><td>The ▾ row on a phone (Claude’s to approve; shown for a yes).</td><td>06’s places (full-width ▾ button under the words), description and page on one line.</td></tr>
+<tr><td>5</td><td>62-6</td><td>The approval card’s Warning line: approve as drawn?</td><td>60-8’s row, above the review.</td></tr>
+<tr><td>6</td><td>62-7</td><td>The toast at a page’s end: A, B or C?</td><td>A: every page ends with room for the toast.</td></tr>
+<tr><td>7</td><td>62-8</td><td>No choices on set-up: the Rules tab’s words?</td><td>Yes, as built.</td></tr>
+</table>
+
+<h1>Critique (impeccable critique, followed by hand by the drawer; no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th></tr>
+<tr><td>1</td><td>Score 27 of 40 (status 3, language 3, control 3, consistency 3, error prevention 2, recognition 3, flexibility 2, minimalism 3, recovery 3, help 2). Walked as: a first-time GM on set-up, a GM changing rules mid-campaign on a tablet, the same GM on a phone between sessions.</td><td>For reading.</td></tr>
+<tr><td>2</td><td><b>The pick list’s row has no ⓘ</b> (62-1 to 62-4) where every row round it has one. Nothing says what “off” does to a character already made.</td><td>Give it the ⓘ: “Off: nobody new can pick it. A character who has it keeps it, and you are told.” Not drawn.</td></tr>
+<tr><td>3</td><td><b>Set-up’s line “All 12 are allowed until you say otherwise”</b> (62-3) repeats the button under it, “12 of 12 allowed”.</td><td>No line while everything is allowed (57’s C7: a row says nothing when it has nothing to say).</td></tr>
+<tr><td>4</td><td><b>The chapter line grows</b>: “5 choices, 2 on; 3 classes off” wraps to two lines at 375 px (62-2), and a chapter with a toolkit off as well would carry three clauses.</td><td>Accept the wrap (it is only there when something is off), or say “3 off” on a phone.</td></tr>
+<tr><td>5</td><td><b>Nothing allowed</b> (62-4): the app lets the GM switch every class off, and the line that warns, “No class is allowed: nobody can make a character”, is new words no ruling has.</td><td>Keep it allowed, with the line (Undo over confirm); Francis rules the words.</td></tr>
+<tr><td>6</td><td><b>An adventure’s own rule sits two indents deep</b> (62-1, 62-2), against 57’s C4 (one indent). It is drawn as 56-3 and 60-4 have it for a supplement.</td><td>Drop the inner indent in a setting’s chapters; “From Up the Slow River” already says whose it is.</td></tr>
+<tr><td>7</td><td><b>On set-up the Adventures fold is last</b>, after eight folded chapters (62-3): a first-time GM taps Create campaign without seeing it (57’s C8 again).</td><td>Safe as it is (off until allowed, and on the Rules tab later). Or the head says it: “41 choices, 6 on as the book suggests; 2 adventures”.</td></tr>
+<tr><td>8</td><td><b>Joined segments (A, D) give up the 8 px between targets</b> (62-5): a finger that slips lands on the other choice. One tap puts it back, and 06 already calls the joined pair one control.</td><td>The lean is B: it keeps the gap, is already built, and still carries the ✓. A reads as one control and is what three approved pages draw. Francis’s trade.</td></tr>
+<tr><td>9</td><td><b>The approval card’s Warning rows are at the top and Approve at the bottom</b> (62-6): after a long review the rows are off the screen when Approve is tapped.</td><td>Keep the rows at the top, and have Approve’s toast say it: “Approved Pell. Uses Ash-kin, off in this campaign.” Not drawn.</td></tr>
+<tr><td>10</td><td><b>Room at every page’s end</b> (62-7, A) cures only the page’s end: mid-page a row is still under the toast while it shows, where the GM can scroll.</td><td>Accept: the complaint was the page’s end, where no scrolling helps.</td></tr>
+<tr><td>11</td><td><b>“No choices” is said twice on set-up</b> (62-8): the head, then “This setting has no optional rules”; and “its 38 core rules are always on” repeats the guide line above.</td><td>As built it costs nothing. A shorter set-up line: “No optional rules. Its GM toolkit is on.”</td></tr>
+<tr><td>12</td><td><b>Hierarchy on the approval card at 375 px</b>: three cards of three plain buttons each, “Ask for a different level” alone on a second row. As built; not this page’s to change.</td><td>None here.</td></tr>
+</table>
+
+<h1>Self-review (designer.md checklist)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: a chapter’s line says when a class or kindred is off; the Adventures fold counts what is allowed. Language: “allowed”, “off”, the book’s chapter names; no ids, no “pick-many”. Control: every switch and pick saves and is undone as built. Consistency: built parts only (the pick-list button and pop-up, the whole-row Switch, the Warning line, 60-8’s row, the toast’s dress); the two inconsistencies found are critique 2 and 6. Error prevention: critique 5. Help: critique 2.</td></tr>
+<tr><td>Every state</td><td>Drawn: nothing off, some off, off and in use (one line, two lines), nothing allowed, no optional rules with a pick list, no adventure allowed, one allowed with its rule, a card with two pieces off, one and none, a toast showing and not. Not drawn: loading, error, offline (as built for these screens); the pick-list pop-up (built, 56-3); a setting with adventures and no chapters.</td></tr>
+<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>The Warning line 7.15 / 13.03 on the page, 7.48 / 11.86 on a card; muted words on a card 7.13 / 7.54; the toast’s words 17.11 / 15.87; ink on the chosen segment 14.78 / 11.45; the chosen segment’s edge 10.43 / 5.84 and a plain segment’s edge 3.75 / 3.30 against the sheet; the Selected wash alone 1.21 / 1.26, so it never carries the choice by itself (62-5’s grey pair).</td></tr>
+<tr><td>44 px, 8 px between</td><td>Measured on this page in a browser (Chromium): every drawn button, switch, ⓘ, fold and Warning row is at least 44 px both ways. 8 px between: by eye, yes everywhere except the joined segments (A, D), which is the question (critique 8).</td></tr>
+<tr><td>375 px</td><td>Every phone frame is 375 px wide; measured, nothing runs past the screen’s edge. The chapter line wraps to two lines when something is off (critique 4).</td></tr>
+<tr><td>Messy data</td><td>An 85-letter adventure name, a 70-letter list name, a 43-letter character name and a long player name, 0 of 999, 999 characters, 999 items.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No disabled control; nothing allowed is still tappable and warns; no confirm; one accent on set-up (Create campaign), none on the Rules tab, Players or Setting rules.</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Checked as above. <b>Not done: impeccable audit and Hallmark</b> on the phone frames; they are owed before Claude approves them, and no phone frame here is approved yet.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; text size Large; the page’s own fonts (the pictures use the system’s fallbacks); WebKit; the built screens side by side (the “today” frames are drawn from the code and the issues’ words); how much room the built pages already leave at their end.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
