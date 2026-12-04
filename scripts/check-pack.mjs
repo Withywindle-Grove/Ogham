@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
-import { conditionLookNotes, conditionNoteNotes } from './pack-descriptions.mjs';
+import { conditionLookNotes, conditionNoteNotes, tablesWithoutDescription } from './pack-descriptions.mjs';
 import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherErrors, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
@@ -178,6 +178,10 @@ async function checkOne(path) {
     console.log(
       `\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`,
     );
+
+  // Tables with no description (07, G-44; #592): a list, so the Pack Creator fills each; the GM's list shows a bare name.
+  const bare = tablesWithoutDescription(file);
+  if (bare.length > 0) console.log(`\nTables with no description; the GM's list shows a bare name (${bare.length}):\n${bare.map((m) => `  - ${m}`).join('\n')}`);
 
   // Patches into a list (ZS-T1): a list, not a fault; the app doesn't apply them yet (spec zine-rebuild, Further Notes 2).
   const listForms = listFormLines(file);
