@@ -56,7 +56,7 @@ const keep = () => ({
   npcs: [
     // AS-T4: a held line as a treasure entry; AS-T3: a common charm two people hold.
     { id: 'rk-pell', name: 'Pell', part: 'rk-harbour', holds: [{ itemRef: 'fen-rules:reed-charm' }, { text: 'A purse of tarnished coins', value: { heron: 12 } }] },
-    { id: 'rk-hild', name: 'Hild', part: 'rk-harbour', count: 'about a dozen', holds: [{ itemRef: 'fen-rules:reed-charm' }] },
+    { id: 'rk-hild', name: 'Hild', part: 'rk-harbour', holds: [{ itemRef: 'fen-rules:reed-charm' }] },
   ],
   locations: [
     {
@@ -66,8 +66,8 @@ const keep = () => ({
       playerView: { text: 'Wet planks.', people: [{ npcId: 'rk-pell' }, { npcId: 'rk-hild' }] },
       // AS-F1: a place's own checks, beside the area's.
       checks: [
-        { every: 'turn', chance: { die: 'd6', on: [1] }, name: 'Gulls', onHit: { tableId: 'rk-quay-events' } },
-        { every: 'hour', chance: { die: 'd6', on: [1, 2] }, name: 'Water', onHit: { note: 'The tide turns.' } },
+        { every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] }, name: 'Gulls', onHit: { tableId: 'rk-quay-events' } },
+        { every: { value: 1, unit: 'hour' }, chance: { die: 'd6', on: [1, 2] }, name: 'Water', onHit: { note: 'The tide turns.' } },
       ],
     },
   ],
@@ -142,7 +142,7 @@ describe("the island keep's shapes, a stack", () => {
     const pack = keep();
     pack.items.push({ id: 'rk-tide-lamp', name: 'Tide lamp', category: 'lamp', part: 'rk-harbour' });
     expect(undefinedCategoryNotes([at(setting()), at(pack)])).toEqual([
-      'Reed keep, items: "rk-tide-lamp": category "lamp" isn\'t defined by any pack of this stack (a rules set\'s itemCategories), so the app shows the bare id and reads no unidentified mark from it.',
+      'Reed keep, items: "rk-tide-lamp": category "lamp" isn\'t defined by any pack of this stack (a rules set\'s itemCategories), so the app shows a tidied id and reads no unidentified mark from it.',
     ]);
   });
 
@@ -157,6 +157,29 @@ describe("the island keep's shapes, a stack", () => {
     expect(toolkitRefNotes([at(rules), at(pack)])).toEqual([
       'Reed keep: npcs: "rk-hild": holds line 2 names "fen-rules:gull-feather", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
       'Reed keep: locations: "rk-quay", contents.0.statBlockRef names "fen-rules:gull-swarm", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
+    ]);
+  });
+
+  // Purpose: item categories are optional (07), so a stack where no pack lists any says nothing of an item's category.
+  it('says nothing of categories when no pack of the stack lists any', () => {
+    const rules = setting();
+    delete rules.rulesSets[0].itemCategories;
+    const pack = keep();
+    pack.items.push({ id: 'rk-tide-lamp', name: 'Tide lamp', category: 'lamp', part: 'rk-harbour' });
+    expect(undefinedCategoryNotes([at(rules), at(pack)])).toEqual([]);
+  });
+
+  // Purpose: a "<pack>:<id>" value is looked for in the list its field names, so where another pack has an item and a
+  // stat block with the same id, a statBlockRef finds the stat block (in the toolkit, noted) and an itemRef the item
+  // (in the rules part, not noted).
+  it("reads a reference's kind from its field when two kinds share an id", () => {
+    const rules = setting();
+    rules.items.push({ id: 'heron-call', name: 'Heron call', category: 'gear', part: 'rules' });
+    rules.statBlocks.push({ id: 'heron-call', name: 'Heron call', description: 'A grey shape that answers', part: 'gm-kit' });
+    const pack = keep();
+    pack.locations[0].contents = [{ name: 'Something on the mud', statBlockRef: 'fen-rules:heron-call' }, { name: 'A whistle', itemRef: 'fen-rules:heron-call' }];
+    expect(toolkitRefNotes([at(rules), at(pack)])).toEqual([
+      'Reed keep: locations: "rk-quay", contents.0.statBlockRef names "fen-rules:heron-call", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
     ]);
   });
 

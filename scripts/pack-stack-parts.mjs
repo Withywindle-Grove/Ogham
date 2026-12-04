@@ -1,12 +1,14 @@
 // Two broken names only a stack shows (spec island-keep-rebuild, "Pack checker", survey notes 1 and 2; ticket #592):
 //   undefinedCategoryNotes  an item whose `category` no pack of the stack defines (no rules set's `itemCategories` has
-//                           it): the app shows the bare id, and reads no `unidentified` mark from it, so a thing meant
-//                           to start hidden would not.
+//                           it): the app shows a tidied id, and reads no `unidentified` mark from it, so a thing meant
+//                           to start hidden would not. Item categories are optional (07): a stack where no pack lists
+//                           any gets no note.
 //   toolkitRefNotes         a reference from one pack into another pack's `toolkit` part: the GM can switch that part
 //                           off, and the reference then names nothing. (A pack's own toolkit is lb-14's note.)
 // A reference is read two ways: the one walk's (packReferences, A-D10) that this pack doesn't hold and another does,
 // and any value written "<pack id>:<id>" naming a pack of the stack (a statBlockRef, itemRef, tableRef, classRef, a
-// premade's itemRefs; ZS-T9, 07 §13), wherever it sits, as the stack's byOption check reads keys (pack-stack-names.mjs).
+// premade's itemRefs; ZS-T9, 07 §13), wherever it sits, as the stack's byOption check reads keys (pack-stack-names.mjs);
+// its kind is read from its field's name (FIELD_PART), and only a value under another key is looked for in every list.
 // Notes only: the exit code stays. Used by scripts/pack-stack-report.mjs; tested in scripts/pack-keep-shapes.test.mjs.
 import { PACK_PARTS } from '../src/modules/library/packFile.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
@@ -19,16 +21,19 @@ const listOf = (file, part) => (isObject(file) && Array.isArray(file[part]) ? fi
 const label = (entry) => (isText(entry.id) ? entry.id.trim() : isText(entry.name) ? entry.name.trim() : '(no id)');
 /** The file part each kind the one walk names lives in (PACK_PARTS read the other way). */
 const PART_OF_KIND = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
+/** The file part a "<pack id>:<id>" value names, by the field it sits in (07 §13). */
+const FIELD_PART = new Map([['statBlockRef', 'statBlocks'], ['itemRef', 'items'], ['itemRefs', 'items'], ['tableRef', 'tables'], ['classRef', 'classes'], ['spellRef', 'spells']]);
 
 /** Survey note 1: each item whose category no pack of the stack defines. packs: [{ name, file }], lowest first. */
 export function undefinedCategoryNotes(packs) {
   const defined = new Set(
     packs.flatMap((p) => listOf(p.file, 'rulesSets').flatMap((rules) => listOf(rules, 'itemCategories').map((c) => c.id).filter(isText).map((id) => id.trim()))),
   );
+  if (defined.size === 0) return [];
   return packs.flatMap((p) =>
     listOf(p.file, 'items')
       .filter((item) => isText(item.category) && !defined.has(item.category.trim()))
-      .map((item) => `${p.name}, items: "${label(item)}": category "${item.category.trim()}" isn't defined by any pack of this stack (a rules set's itemCategories), so the app shows the bare id and reads no unidentified mark from it.`),
+      .map((item) => `${p.name}, items: "${label(item)}": category "${item.category.trim()}" isn't defined by any pack of this stack (a rules set's itemCategories), so the app shows a tidied id and reads no unidentified mark from it.`),
   );
 }
 
@@ -38,7 +43,8 @@ function colonValues(file, packIds) {
   const walk = (value, head, steps) => {
     if (typeof value === 'string') {
       const match = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(value.trim());
-      if (match && packIds.has(match[1])) found.push({ at: steps.length > 2 ? `${head}, ${steps.slice(2).join('.')}` : head, path: steps.join('.'), pack: match[1], id: match[2] });
+      const field = steps.findLast((step) => typeof step === 'string');
+      if (match && packIds.has(match[1])) found.push({ at: steps.length > 2 ? `${head}, ${steps.slice(2).join('.')}` : head, path: steps.join('.'), pack: match[1], id: match[2], part: FIELD_PART.get(field) });
     } else if (Array.isArray(value)) value.forEach((v, i) => walk(v, head, [...steps, i]));
     else if (isObject(value)) for (const [key, v] of Object.entries(value)) walk(v, head, [...steps, key]);
   };
