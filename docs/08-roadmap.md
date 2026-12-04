@@ -44,7 +44,7 @@
 | Table test 1 | Whole group plays one real session with the app, after M8b; the session runs the chosen published adventure from its private pack; plan in docs/table-test-1.md. Prep: revisit the site address (rename on Vercel, a subdomain, or a bought domain) before players install the app | Sat Jan 23, 2027 | Passes the criteria in docs/table-test-1.md |
 | — | R1 complete: two real play-test sessions (from table test 1), feedback, R2 priorities | Jan 31, 2027 | Group prefers it to the old method |
 
-**Also in R1 (skill only, no app change):** **Homebrew from a request** (scope added 2026-10-30): the `content-pack-converter` skill also makes small homebrew packs from a GM's plain request, asking the follow-up questions that matter, for the many small changes made between sessions (`skills/content-pack-converter/PLAYBOOK.md`, §10). The in-app guided version stays in R2 (Guided pack conversion).
+**Also in R1 (skill only, no app change):** **Homebrew from a request** (scope added 2026-10-30): the pack creation skill also makes small homebrew packs from a GM's plain request, asking the follow-up questions that matter, for the many small changes made between sessions ([`.claude/skills/pack-creation/SKILL.md`](../.claude/skills/pack-creation/SKILL.md#1-intake), Intake, Other sources). The in-app guided version stays in R2 (Guided pack conversion).
 
 **Owed: the fight screens (Francis, sitting C of loop 7 spec A, 2026-12-01, B1).** The fight engine (`src/modules/fight`) is built and tested in M6, and no screen runs it. Wiring it to a screen (the death panel, morale checks, natural-roll lines, spell disruption, We run, acts-last order) is owed; it is not scheduled, and a mockup comes first (`11` G-243; `07`, Encounters and fights).
 

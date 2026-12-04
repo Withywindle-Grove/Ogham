@@ -1,10 +1,20 @@
-// Tests for the Claude Code hook that stops a typed database push (scripts/guard-db-push.mjs).
+// Tests for the Claude Code hook that stops a database push (scripts/guard-db-push.mjs). The push to main goes through
+// only in manual mode (Claude Code's `default` permission mode, where Francis approves each command), typed on its own as
+// `npm run db:push`, after a full backup of main in the last 30 minutes (Francis, 4 Dec 2026).
 import { describe, expect, it } from 'vitest';
-import { decide, MESSAGE } from './guard-db-push.mjs';
+import { decide, freshBackup, MESSAGE, NO_BACKUP, NOT_ALONE, wrongMode } from './guard-db-push.mjs';
 
-const typed = (command) => decide({ tool_name: 'Bash', tool_input: { command } });
+const NOW = new Date('2026-12-04T01:30:00Z');
+/** The two files `npm run db:backup` writes for one backup, named by its UTC start time. */
+const backupAt = (stamp) => [`main-${stamp}-structure.sql`, `main-${stamp}-data.sql`];
+const FRESH = backupAt('20261204-0110');
+
+const run = (command, permission_mode, files = FRESH) =>
+  decide({ tool_name: 'Bash', tool_input: { command }, permission_mode, cwd: '/repo' }, { listBackups: () => files, now: NOW });
+const typed = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { listBackups: () => FRESH, now: NOW });
 
 describe('the database push guard', () => {
+  // Purpose: every spelling of a push is still caught when the call carries no permission mode (as before this change).
   it.each([
     'supabase db push',
     'npx supabase db push',
@@ -32,6 +42,7 @@ describe('the database push guard', () => {
     expect(typed(command)).toBe(MESSAGE);
   });
 
+  // Purpose: commands that only name a push, the test project's push and the dry run still go through in any mode.
   it.each([
     'npm run db:push:test',
     'npm run db:push:test -- --yes',
@@ -45,10 +56,87 @@ describe('the database push guard', () => {
     'npm test # not npx supabase db push',
   ])('lets %s through', (command) => {
     expect(typed(command)).toBeNull();
+    expect(run(command, 'auto')).toBeNull();
+    expect(run(command, 'default', [])).toBeNull();
   });
 
+  // Purpose: a tool call with no command is not the guard's business.
   it('lets a call without a command through', () => {
     expect(decide({})).toBeNull();
     expect(decide({ tool_input: { file_path: 'a' } })).toBeNull();
+  });
+});
+
+describe('the push to main in manual mode', () => {
+  // Purpose: in manual mode, with a full backup from the last 30 minutes, Francis gets to approve the push himself.
+  it.each(['npm run db:push', 'npm.cmd run db:push', 'npm run db:push -- --include-all'])(
+    'lets %s through in default mode after a fresh backup',
+    (command) => {
+      expect(run(command, 'default')).toBeNull();
+    },
+  );
+
+  // Purpose: no other mode can push to main, even with a fresh backup, and the message names the mode.
+  it.each(['auto', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk', 'someNewMode'])('blocks it in %s mode', (mode) => {
+    expect(run('npm run db:push', mode)).toBe(wrongMode(mode));
+    expect(wrongMode(mode)).toContain(`"${mode}"`);
+  });
+
+  // Purpose: a call whose permission mode is missing or not a word is treated as not manual, so it is blocked.
+  it.each([undefined, null, '', 7])('blocks it when the mode is %s', (mode) => {
+    expect(run('npm run db:push', mode)).toBe(MESSAGE);
+  });
+
+  // Purpose: in manual mode a push without a backup from the last 30 minutes is blocked, and says to back up first.
+  it.each([
+    ['no backup at all', []],
+    ['a stale backup', backupAt('20261204-0059')],
+    ['half a backup (structure only)', [`main-20261204-0110-structure.sql`]],
+    ['half a backup (data only)', [`main-20261204-0110-data.sql`]],
+  ])('blocks it with %s', (_label, files) => {
+    expect(run('npm run db:push', 'default', files)).toBe(NO_BACKUP);
+    expect(NO_BACKUP).toContain('npm run db:backup');
+  });
+
+  // Purpose: in manual mode only the npm script, typed on its own, may push: never the raw CLI or a push inside a longer line.
+  it.each([
+    'npx supabase db push --linked',
+    'npx --yes supabase db push',
+    'npx supabase db push --db-url postgres://x',
+    'npm run db:push -- --db-url postgres://x',
+    'npm run db:backup && npm run db:push',
+    'cd x && npm run db:push',
+    'SUPABASE_PROJECT_ID=x npm run db:push',
+    "bash -c 'npm run db:push'",
+    'npm run-script db:push',
+    'npm exec supabase -- db push',
+  ])('blocks %s', (command) => {
+    expect(run(command, 'default')).toBe(NOT_ALONE);
+  });
+});
+
+describe('the backup freshness check', () => {
+  // Purpose: a backup counts only when both its files are there and it started at most 30 minutes ago.
+  it('finds the newest full backup in the last 30 minutes', () => {
+    expect(freshBackup(backupAt('20261204-0100'), NOW)).toBe('20261204-0100');
+    expect(freshBackup(backupAt('20261204-0059'), NOW)).toBeNull();
+    expect(freshBackup([...backupAt('20261204-0105'), ...backupAt('20261204-0120')], NOW)).toBe('20261204-0120');
+    expect(freshBackup(['main-20261204-0120-structure.sql', ...backupAt('20261203-2300')], NOW)).toBeNull();
+  });
+
+  // Purpose: a backup stamped across midnight is read as a real date, not as digits.
+  it('reads a stamp from the day before', () => {
+    expect(freshBackup(backupAt('20261203-2345'), new Date('2026-12-04T00:10:00Z'))).toBe('20261203-2345');
+  });
+
+  // Purpose: a file stamped in the future (a wrong clock, or a name typed by hand) is not a backup.
+  it('ignores a stamp more than a minute ahead of now', () => {
+    expect(freshBackup(backupAt('20261204-0140'), NOW)).toBeNull();
+  });
+
+  // Purpose: other files in the folder, and names that only look like a backup, are not counted.
+  it('ignores files that are not a backup', () => {
+    expect(freshBackup(['notes.txt', 'test-20261204-0120-structure.sql', 'main-20261204-0120-data.sql.bak'], NOW)).toBeNull();
+    expect(freshBackup(backupAt('20261399-0120'), NOW)).toBeNull();
   });
 });

@@ -20,9 +20,8 @@ import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
-import { allRows } from '../library/allRows.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
-import { renamedLocationId } from './renamedPlaces.ts';
+import { readPackLocations, renamedLocationId, type PackLocationReads } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
@@ -415,9 +414,10 @@ export async function loadRuleSwitches(db: Db, campaignId: string): Promise<Rule
 
 /**
  * The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits
- * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2).
+ * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2). `oldIdsReads` is the load's
+ * own, where it loads more than one chain.
  */
-export async function loadPlaceChain(db: Db, packId: string, entryId: string): Promise<ChainEntry[] | null> {
+export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: PackLocationReads = new Map()): Promise<ChainEntry[] | null> {
   const versions = await loadFormatVersions(db, [packId]);
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
@@ -429,7 +429,7 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string): P
     if (read.error) return null;
     if (!read.data) {
       // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
-      const renamed = await renamedLocationId(db, packId, next);
+      const renamed = await renamedLocationId(db, packId, next, oldIdsReads);
       if (renamed === null) return null;
       if (!renamed || chain.some((c) => c.entryId === renamed)) break;
       read = await location(renamed);
@@ -444,10 +444,9 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string): P
   // The old ids each place now goes by, judged across the whole pack as the players' reads judge them (ticket #469): a
   // place outside the chain may still have an old id, or claim it too. Read only when a place of the chain lists one.
   if (chain.some((c) => Array.isArray(c.data.replaces))) {
-    const rows = await allRows((from, to) => db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to));
-    if (!rows) return null;
-    const byEntry = oldIdsByEntry(rows.map((r) => ({ kind: 'location', packEntryId: String(r.pack_entry_id), data: r.replaces === undefined || r.replaces === null ? {} : { replaces: r.replaces } })));
-    for (const c of chain) c.oldIds = byEntry.get(`location/${c.entryId}`) ?? [];
+    const locations = await readPackLocations(db, packId, oldIdsReads);
+    if (!locations) return null;
+    for (const c of chain) c.oldIds = locations.byEntry.get(`location/${c.entryId}`) ?? [];
   }
   return chain;
 }

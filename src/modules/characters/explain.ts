@@ -5,7 +5,7 @@ import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
-import { classSkillScale } from '../library/skillChance.ts';
+import { classSkillScale, plainSides } from '../library/skillChance.ts';
 import { hpModifierOf } from './guidance.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
@@ -210,11 +210,10 @@ export function skillRoll(value: Value | undefined, die: unknown, rollMode?: unk
   const sides = rollDie(die);
   const on = (target: number, of: RollSides | null): SkillRoll | null => (of !== null && Number.isInteger(target) && target >= 1 && target <= of ? { target, sides: of } : null);
   if (rollMode === 'equal-or-over' && typeof value === 'number') return on(value, sides);
-  // A d6 skill is decided by skillOdds' own test (the die written "d6", trimmed), so the row's "2-in-6" and the
+  // A d6 skill is decided by skillOdds' own test (plainSides: "d6" or "D6", trimmed), so the row's "2-in-6" and the
   // pop-up's "Succeeds on a 5+" never disagree.
-  const dieText = typeof die === 'string' ? die.trim() : '';
   const inSix = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*6$/i.exec(value) : null;
-  const d6 = dieText === 'd6' && typeof value === 'number' ? value : inSix ? Number(inSix[1]) : null;
+  const d6 = plainSides(die) === 6 && typeof value === 'number' ? value : inSix ? Number(inSix[1]) : null;
   if (d6 !== null) return d6 >= 1 && d6 <= 6 ? on(7 - d6, 6) : null;
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value.trim()) : null;
   return plus ? on(Number(plus[1]), sides) : null;

@@ -1,9 +1,9 @@
 // npm run pack:check's list of a printed sheet's fields with no home (sheetFields, ruled 2026-11-04,
 // docs/design/rulings/m5b-sheet-review-2026-11-04.md sr-10; docs/plans/m5b-sheet.md, build order 6). Every name is invented.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, ungatedHomes } from './pack-sheet-fields.mjs';
+import { readNewestPacks } from '../src/testing/realPacks.ts';
 
 const layout = (keys) => ({ kind: 'fieldTemplate', packEntryId: 'moor-sheet', data: { fields: keys.map((key) => ({ key, label: key })) } });
 const lanterns = { kind: 'option', packEntryId: 'moor-lanterns', data: { choices: [{ id: 'off' }, { id: 'on' }] } };
@@ -143,11 +143,11 @@ describe('the real packs', () => {
   // Purpose: in the private packs (read in place, never copied), every home a printed field names exists: a figure,
   // the Pack tab or a layout key (an overlay's, across every pack there); fields with no home at all are the pack
   // session's list (coins wait for M7b) and aren't a fault here. Skipped where the packs aren't on this computer.
-  it('every home a real pack names exists', ({ skip }) => {
-    const here = process.cwd().replace(/\\/g, '/');
-    const dir = [process.env.PACKS_DIR, `${here}/packs/_current`, `${here}/../../../packs/_current`].find((d) => !!d && existsSync(d));
-    if (!dir) return skip();
-    const files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => ({ f, file: JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) }));
+  it('every home a real pack names exists', async ({ skip }) => {
+    // The newest-pack folder only, never a build folder (src/testing/realPacks.ts, #490).
+    const packs = await readNewestPacks();
+    if (packs.length === 0) return skip();
+    const files = packs.map(({ path, raw }) => ({ f: path.slice(path.lastIndexOf('/') + 1), file: JSON.parse(raw) }));
     const asEntries = (file) => (Array.isArray(file.fieldTemplates) ? file.fieldTemplates : []).map((t) => ({ kind: 'fieldTemplate', packEntryId: t.id, data: t }));
     const everyKey = layoutKeys(files.flatMap(({ file }) => asEntries(file)));
     const withFields = files.filter(({ file }) => file.sheetFields !== undefined);

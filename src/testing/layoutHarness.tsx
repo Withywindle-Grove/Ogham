@@ -316,7 +316,10 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
   // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
   // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
-  const flag = new URLSearchParams(window.location.search).get('flag') === '1';
+  // &flag=2 (#450; 60-8): the same, and Moss is of a kindred that is off too, a second piece.
+  const flagged = new URLSearchParams(window.location.search).get('flag');
+  const flag = flagged === '1' || flagged === '2';
+  if (flagged === '2') world.tables.actors.find((a) => a.id === moss)!.race_ref = 'kindred-001';
   if (inUse || flag) {
     for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
     world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
@@ -1722,8 +1725,8 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // most (movement and load, dec-13 C10); ?p1=modes: a bow with its quiver, a long-named axe with its grip and a wand
 // with charges pinned to At hand (the stacked buttons, dec-13 C6); ?p1=weapon: a long-named weapon in hand, melee and
 // missile, with a Grip (C14); ?p1=bare: nothing at hand, 0 hit points, a long title; ?p1=packless: no pack, 999 of 999
-// (the screen's states, C11); ?p1=skills: a roll for skills and three more skills (rows C13, C14 of plan
-// test-feedback-2026-11-19); ?p1=finish: the languages left for "To finish" and a change waiting for the GM, two notices
+// (the screen's states, C11); ?p1=skills: a roll for skills and five more skills (rows C13, C14 of plan
+// test-feedback-2026-11-19; #526's "1-in-8" and "2-in-10"); ?p1=finish: the languages left for "To finish" and a change waiting for the GM, two notices
 // in the notices box (row C1); ?p1=pins: an ability and a trait pinned, a row and a block in the right column's list
 // (row P3 of plan test-feedback-2026-11-19; page 28); ?p1=unlit|several|burnt|burntnone|longlight: the light's states
 // (plan light-tap, page 35); ?p1=armour: the load in armour mode, carrying treasure (pss-12).

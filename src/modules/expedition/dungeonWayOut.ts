@@ -20,8 +20,8 @@ import type { Db } from '../../core/supabase.ts';
 import { withHiddenFields } from '../library/library.ts';
 import { readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
-import { loadRenames } from './renamedPlaces.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
+import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { isArea } from './placeTree.ts';
 
 /** Whether the party is at a way out of the dungeon, as far as the pack says. */
@@ -105,10 +105,11 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   if (!place.data.pack_id || !place.data.pack_entry_id) return { kind: 'cantTell', why: 'handMade' };
   const packId = String(place.data.pack_id);
   const madeAs = String(place.data.pack_entry_id);
+  const oldIdsReads: PackLocationReads = new Map();
   const [here, routeRows, renames] = await Promise.all([
-    loadPlaceChain(db, packId, madeAs),
+    loadPlaceChain(db, packId, madeAs, oldIdsReads),
     db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
-    loadRenames(db, packId),
+    loadRenames(db, packId, oldIdsReads),
   ]);
   if (!here || routeRows.error || !renames) return null;
   // The entry's id now: the chain reads a place made before a rename through its `replaces` (#315 part c).
@@ -133,7 +134,7 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   if (!routes) return null;
   const ways = waysFrom(routes, hereEntry, madeAs, renames);
   const farIds = [...new Set([...(here[0] ? exitsOf(here[0].data).to : []), ...ways.map((w) => w.farEnd)])];
-  const [hereShown, ...farChains] = await Promise.all([shownToGroup(db, campaignId, String(first.place_id), Number(first.group_number)), ...farIds.map((id) => loadPlaceChain(db, packId, id))]);
+  const [hereShown, ...farChains] = await Promise.all([shownToGroup(db, campaignId, String(first.place_id), Number(first.group_number)), ...farIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (hereShown === null || farChains.some((c) => c === null)) return null;
   // campaign_ways_on's test: something of here shown to the group, and the link's `hidden` plainly false or absent.
   const plainlyShown = new Set(whole.filter((r) => r.data.hidden === undefined || r.data.hidden === false).map((r) => r.entryId));

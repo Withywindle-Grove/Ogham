@@ -10,12 +10,13 @@ const script = fileURLToPath(new URL('./docs-only.mjs', import.meta.url));
 
 describe('is this change docs-only?', () => {
   // A change made only of docs, top-level Markdown and the agents' Markdown files skips the app check.
-  it('says yes for docs, top-level Markdown, .claude Markdown and skills Markdown', () => {
+  it('says yes for docs, top-level Markdown and .claude Markdown (the skills among it)', () => {
     expect(isDocsOnly(['docs/09-decisions-log.md'])).toBe(true);
     expect(isDocsOnly(['docs/design/mockups/some-screen.png', 'docs/status/2026-11-05-x.md'])).toBe(true);
     expect(isDocsOnly(['README.md', 'CLAUDE.md', 'REVIEW.md', 'CHANGELOG.md'])).toBe(true);
     expect(isDocsOnly(['.claude/README.md', '.claude/agents/builder.md', '.claude/skills/design-session/SKILL.md'])).toBe(true);
-    expect(isDocsOnly(['skills/pack-reader/SKILL.md'])).toBe(true);
+    expect(isDocsOnly(['.claude/skills/pack-creation/roles/reviewer.md'])).toBe(true);
+    expect(isDocsOnly(['.claude/skills/pack-creation/SKILL.md'])).toBe(true);
   });
 
   // One code, config or CI file anywhere in the change means the full check.
@@ -34,7 +35,8 @@ describe('is this change docs-only?', () => {
     'tsconfig.json',
     '.nvmrc',
     '.claude/settings.json',
-    'skills/content-pack-converter/scripts/crop.py',
+    '.claude/skills/pack-creation/scripts/crop.py',
+    'skills/old-tool/SKILL.md', // the old top-level skills/ folder is gone, and its Markdown no longer counts as docs
     'index.html',
   ])('says no when the change also holds %s', (path) => {
     expect(isDocsOnly(['docs/09-decisions-log.md', path])).toBe(false);

@@ -128,4 +128,10 @@ describe('presets (A8)', () => {
     // Nothing to change: no changes, no moves.
     expect(presetChanges([fen({ songs: 'on', carry: 'coin', oaths: 'on' })], 'fen', 'first', { attaching: false })!.moves).toEqual([]);
   });
+
+  // Purpose: a preset whose id is a name every object inherits leaves the rules that don't name it as they are (#499).
+  it('leaves a rule alone when the preset "constructor" isn\'t one of its own', () => {
+    const source: RuleSource = { ...fen({ songs: 'on' }), presets: [{ id: 'constructor', name: 'Builder night', notes: '' }] };
+    expect(presetChanges([source], 'fen', 'constructor', { attaching: false })).toMatchObject({ changes: [], moves: [], kept: [] });
+  });
 });

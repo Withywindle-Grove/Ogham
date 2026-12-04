@@ -6,9 +6,9 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { ExpertiseStep, doneWords, expertiseHeading, expertiseHint, expertiseReviewLine, expertiseSetup, pointsLine, type ExpertiseSetup } from './ExpertiseStep.tsx';
+import { ExpertiseStep, baseAndBest, doneWords, expertiseHeading, expertiseHint, expertiseReviewLine, expertiseSetup, pointsLine, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import type { Expertise } from '../modules/characters/expertise.ts';
-import type { Skill } from '../modules/characters/play.ts';
+import { skillsOf, type Skill } from '../modules/characters/play.ts';
 import { SkillSheet } from './FigureSheets.tsx';
 
 afterEach(() => cleanup());
@@ -75,6 +75,81 @@ describe('the step’s words', () => {
     expect(pointsLine(1, 1)).toBe('1 point');
     expect(expertiseHeading(4, 1, 2, true)).toBe('1 new point, for level 2');
     expect(expertiseHeading(3, 3, 1, false)).toBe('Spend 3 points');
+  });
+});
+
+describe('a skill with its own die (#344; `skills.dice`, 07 classes)', () => {
+  const warden = {
+    id: 'lantern-warden',
+    name: 'Lantern Warden',
+    skills: { die: 'd6', dice: { FL: 'd8' }, names: { TW: 'Trim wicks', FL: 'Fenlore', HL: 'Hold the line' }, points: { atStart: 3, perLevel: 1, base: 1, best: 4, name: 'Expertise' } },
+  };
+  // A percentage class whose first skill is on a d6: the figures tell the two dice apart.
+  const diver = {
+    id: 'weir-diver',
+    name: 'Weir Diver',
+    skills: { die: '%', dice: { SL: 'd6' }, names: { SL: 'Slip', CL: 'Climb' }, points: { atStart: 2, perLevel: 1, base: 2, best: 5, name: 'Expertise' } },
+  };
+  const dice = (setup: ExpertiseSetup) => Object.fromEntries(setup.skills.map((s) => [s.name, s.die]));
+
+  // Purpose: a skill the class gives its own die is read on that die, and the class's other skills on the class's.
+  it('reads Fenlore on its d8 and the others on the class’s d6', () => {
+    expect(dice(setupOf(warden))).toEqual({ 'Trim wicks': 'd6', Fenlore: 'd8', 'Hold the line': 'd6' });
+  });
+
+  // Purpose: a class with no `skills.dice` reads every skill on the class's die, as before.
+  it('reads every skill on the class’s die when the class gives none its own', () => {
+    expect(new Set(Object.values(dice(setupOf(prowler))))).toEqual(new Set(['d6']));
+  });
+
+  // Purpose: a rules set's skill keeps its own die, else the class's, whatever `skills.dice` says, as on the sheet.
+  it('leaves a rules set’s skill on the rules set’s die', () => {
+    expect(dice(expertiseSetup(warden, [{ skills: [{ id: 'FL', name: 'Fenlore', die: 'd10' }, { id: 'TW', name: 'Trim wicks' }] }])!)).toEqual({ 'Trim wicks': 'd6', Fenlore: 'd10', 'Hold the line': 'd6' });
+  });
+
+  // Purpose: a skill on a d8 reads "1-in-8" on its card, beside the class's d6 skills' "1-in-6" (#526).
+  it('writes the d8 skill’s figure "1-in-8"', () => {
+    step({ setup: setupOf(warden), chosen: {} });
+    expect(within(card('Fenlore')).getByText('1-in-8')).toBeTruthy();
+    expect(within(card('Trim wicks')).getByText('1-in-6')).toBeTruthy();
+  });
+
+  // Purpose: a card writes the skill's figure as the Player screen writes the same skill, each on its own die.
+  it('writes each card’s figure as the Player screen does', () => {
+    for (const klass of [diver, warden]) {
+      const setup = setupOf(klass);
+      step({ setup, chosen: {} });
+      const rows = skillsOf(Object.fromEntries(setup.skills.map((s) => [`skills.${s.code}`, setup.rule.base])), klass);
+      expect(rows).toHaveLength(setup.skills.length);
+      for (const row of rows) expect(within(card(row.name)).getByText(row.shown)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  // Purpose: one d6 skill in a percentage class reads "2-in-6" beside "2%", while the line on every skill stays in the
+  // class's die, though the d6 skill is listed first.
+  it('keeps the class’s line in the class’s die with the own-die skill listed first', () => {
+    step({ setup: setupOf(diver) });
+    expect(within(card('Slip')).getByText('2-in-6')).toBeTruthy();
+    expect(within(card('Climb')).getByText('2%')).toBeTruthy();
+    expect(screen.getByText('Every skill starts at 2%; at best 5%.')).toBeTruthy();
+    expect(baseAndBest(setupOf(diver))).toEqual({ base: '2%', best: '5%' });
+  });
+
+  // Purpose: a rules set's skill on its own die, listed first, doesn't put that die in the class's line either; a class
+  // that names no die still takes the rules set's.
+  it('keeps the class’s line in the class’s die with a rules set’s skill listed first', () => {
+    const rules = [{ skills: [{ id: 'SL', name: 'Slip', die: 'd6' }] }];
+    expect(baseAndBest(expertiseSetup(diver, rules)!)).toEqual({ base: '2%', best: '5%' });
+    expect(baseAndBest(expertiseSetup({ ...diver, skills: { ...diver.skills, die: undefined } }, rules)!)).toEqual({ base: '2-in-6', best: '5-in-6' });
+  });
+
+  // Purpose: the opened skill's line is about that one skill, so it reads that skill's figures.
+  it('writes the opened skill’s line in that skill’s die', async () => {
+    const user = userEvent.setup();
+    step({ setup: setupOf(diver) });
+    await user.click(screen.getByRole('button', { name: 'Slip' }));
+    expect(await screen.findByText('Now 2-in-6. Starts at 2-in-6, at best 5-in-6.')).toBeTruthy();
   });
 });
 

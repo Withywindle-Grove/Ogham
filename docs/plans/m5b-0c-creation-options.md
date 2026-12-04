@@ -19,13 +19,13 @@ The list starts from the pack session's table in the plan ("Creation options by 
 | O4 | classic-advanced | `weapon-proficiency` (on-specialisation) | the step, its "specialisation on" count line, a second Pick marking Specialised ✓✓ | `weaponProficiency.specialisation.option` written `…=on-specialisation`: a third choice of the same option | `fen-weapon-drill` (on-drill-master) | tested; was broken twice (see Departures, PR F item 1) |
 | O5 | classic-advanced | `restricted-weapons` | the folded "Not your class's weapons" group | `weaponProficiency.restrictedWeapons.option` | `fen-odd-weapons` | tested (added: not in the pack session's list) |
 | O6 | classic-advanced, fae-woodland | `reroll-low-hp` | Who they are's Roll again callout | `rulesSets[].hitPoints.reroll.option` | `fen-second-wind` | tested |
-| O7 | classic-advanced | `cantrips` | the cantrip picks on First spells | `classes[].spellcasting.known.option` | `fen-small-charms` (on the Fen Cantor) | tested |
+| O7 | classic-advanced | `zc-i5-opt-cantrips` (the zine overlay's; the base's own `cantrips` option is gone) | the cantrip picks on First spells | `classes[].spellcasting.known.option` | `fen-small-charms` (on the Fen Cantor) | tested |
 | O8 | classic-advanced | `spell-books` (advanced) | nothing at creation | `classes[].spellcasting.scrollCopy.onlyWithOption` (copying spells from scrolls happens in play); a table names bare `spell-books`, whose choices are standard and advanced, so it is never live | — | can't model: nothing at creation reads it; the table's `option` wants `spell-books=advanced` (pack) |
-| O9 | classic-advanced | `age-lifespan` | a starting age | none | — | can't model: no data, and age isn't a creation field (a design and a 07 field first) |
+| ~~O9~~ | ~~classic-advanced~~ | ~~`age-lifespan`~~ | struck 2026-12-03: the option left the pack (fi-6, `design/rulings/m5b-pack-review-area-4-2026-11-04.md`); its place among the checked rows: O30 |||||
 | O10 | classic-advanced | `multiple-classes` | two or three classes | none | — | can't model: creation makes one class; multi-class creation isn't designed |
 | O11 | classic-advanced | `race-limits` (lifted) | a race's class and level caps | `races[].optionalAbilities.whenOption` (a race's optional abilities) | — | can't model: `optionalAbilities` isn't a field the app reads, and the caps aren't tied to the choice |
 | O12 | classic-advanced | `demihuman-priests` (npc-only) | priest classes open to non-human races | none | — | can't model: no data (an `option` on a class's open races would be a 07 field) |
-| O13 | classic-advanced | `advanced-hit-dice` | the hit die rolled | none | — | can't model: the hit die comes from the class's progression; the alternative isn't data |
+| ~~O13~~ | ~~classic-advanced~~ | ~~`advanced-hit-dice`~~ | struck 2026-12-03: the option left the pack (fi-6, `design/rulings/m5b-pack-review-area-4-2026-11-04.md`); its place among the checked rows: O31 |||||
 | ~~O14~~ | ~~classic-advanced~~ | ~~`no-alignment-languages`~~ | struck 2026-11-03 (`design/rulings/m5b-builder-questions-2-2026-11-03.md` bq2-4): the option was dropped (rc-5) |||||
 | O15 | fae-woodland | `kindred-classes` | the kindred-as-class classes | `classes[].option: "kindred-classes=on"` | `fen-kin-callings` | tested |
 | O16 | fae-woodland | `buy-equipment` (on) | the shop and the starting money on Gear | `rulesSets[].byOption["buy-equipment=on"]` | `fen-market` (`byOption["fen-market=off"]`, the same shape from the other side) | tested |
@@ -42,3 +42,5 @@ The list starts from the pack session's table in the plan ("Creation options by 
 | O27 | zine overlay | `zc-i1-opt-d6-thief-skills` | thief skills on a d6 | none | — | can't model: thief skills aren't shown at creation |
 | O28 | zine overlay | `zc-i5-opt-level-0-demihumans` | level 0 for non-humans | none | — | can't model: follows O24 |
 | O29 | zine overlay | `zc-i5-opt-read-magic-cantrip` | a read-magic cantrip | none | — | can't model: no data |
+| O30 | homebrew tables | `hb-opt-body-figures` | the age, height and weight a kindred starts from | `patches[].byOption` on races | — | can't model: the fixture has no patches; `optionsAudit.realPacks.test.ts` (of-13) checks them on the packs |
+| O31 | zine overlay | `zc-opt-expanded-cleric-creation` | the patrons some classes pick from, and their garb | `patrons[].option` and `items[].option` | — | can't model: the fixture has no patrons; `optionsAudit.realPacks.test.ts` checks on the packs that each exists only with the option on |

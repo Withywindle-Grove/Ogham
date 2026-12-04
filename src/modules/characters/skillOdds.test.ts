@@ -58,3 +58,40 @@ describe('an ability’s roll as the skill row’s figure (plf-8; page 53, frame
     expect(abilityRollFigure({ die: 'd6', target: 5, rollMode: 'equal-or-over' })).toEqual({ words: '5+ on d6', sides: 6, markAt: 6, said: '5 or more on d6' });
   });
 });
+
+describe('a skill on any die reads "1-in-N" (#526; ruled 2026-12-03)', () => {
+  // Purpose: a skill on a d6 still reads "2-in-6", with its odds, as before.
+  it('reads a d6 skill "2-in-6"', () => {
+    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6' });
+  });
+  // Purpose: a skill on a d8 reads "1-in-8", not a bare "1".
+  it('reads a d8 skill "1-in-8"', () => {
+    expect(skillOdds(1, 'd8').shown).toBe('1-in-8');
+    expect(skillOdds(1, ' D8 ').shown).toBe('1-in-8');
+  });
+  // Purpose: a skill on a d10 reads "2-in-10", N the die's sides.
+  it('reads a d10 skill "2-in-10"', () => {
+    expect(skillOdds(2, 'd10').shown).toBe('2-in-10');
+    expect(skillOdds(3, 'd12').shown).toBe('3-in-12');
+  });
+  // Purpose: a percentage skill still reads "35%", never "35-in-100".
+  it('keeps a percentage skill "35%"', () => {
+    expect(skillOdds(35, '%').shown).toBe('35%');
+    expect(skillOdds(35, 'd%').shown).toBe('35%');
+  });
+  // Purpose: a skill on a d100 reads as a percentage, "35%", as the ruling keeps percentages (review of #542, nit 4).
+  it('reads a d100 skill "35%", not "35-in-100"', () => {
+    expect(skillOdds(35, 'd100')).toEqual({ shown: '35%', odds: 'Succeeds on 35 or less on d100, 35 in 100' });
+    expect(skillOdds(35, 'D100').shown).toBe('35%');
+  });
+  // Purpose: a target skill on a die written "D6" keeps its odds in words, as one on "d6" does (review of #542, nit 3).
+  it('gives a target skill on "D6" its odds, as on "d6"', () => {
+    expect(skillOdds(5, 'D6', 'equal-or-over')).toEqual({ shown: '5+', odds: 'Succeeds on 5 or more, 2 in 6' });
+    expect(skillOdds(5, 'd6', 'equal-or-over')).toEqual(skillOdds(5, 'D6', 'equal-or-over'));
+  });
+  // Purpose: a number past the die's sides, or on no die, is left as the pack gives it rather than read as a chance.
+  it('leaves a number the die cannot hold as it is', () => {
+    expect(skillOdds(9, 'd8').shown).toBe('9');
+    expect(skillOdds(3, undefined).shown).toBe('3');
+  });
+});

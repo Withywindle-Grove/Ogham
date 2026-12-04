@@ -1,8 +1,10 @@
 // The pack checker's checks for the GM reference panels (`gmReference` on a rules set; ruled 2026-11-01, M5 gate B4,
 // G-45; docs/07): 07 says pack:check warns when a panel has no entries or an entry has no text. It also says when
 // the field isn't a list of panels, or a panel has no title (the screen would leave it out). Nothing here blocks
-// an import: the app leaves such panels and entries out. A panel's `gmOnly` (ruled by Francis 2026-11-07: `false` opens
-// the panel to the players) must be true or false; anything else is warned about, and the panel stays the GM's.
+// an import: the app leaves such panels and entries out. A panel's `gmOnly` must be true or false; anything else is
+// warned about, and the panel stays the GM's. The format's default (7c-18, 2026-12-03, replacing 2026-11-07's): a panel
+// is player-readable unless it carries `"gmOnly": true`. Nothing here reads that default, and the app opens no panel to
+// players yet (11 G-247), so every panel stays the GM's today.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-reference.test.mjs with invented packs.
 

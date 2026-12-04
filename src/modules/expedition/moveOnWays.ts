@@ -14,7 +14,7 @@ import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
-import { loadRenames } from './renamedPlaces.ts';
+import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -257,12 +257,13 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
+  const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
 
   const [routeRows, firstHere, renames] = await Promise.all([
     db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
     hereLocation(madeAs),
-    loadRenames(db, packId),
+    loadRenames(db, packId, oldIdsReads),
   ]);
   let hereRow = firstHere;
   if (routeRows.error || hereRow.error || !renames) return null;
@@ -360,7 +361,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id))]);
+  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (!switches || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
