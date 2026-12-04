@@ -1,22 +1,20 @@
 // The M4b gate's automated check (docs/08, M4b): every class in each private setting pack makes a legal 1st-level
 // character through guided creation's own rules (creation.ts, fills.ts). The packs are private and never committed
 // (hard rule 2), so on a machine without them (GitHub's) this test is skipped; this file holds no game content.
+//   Each pack is read as a campaign has it, with the packs it needs under it (src/testing/realPackStacks.ts): an
+// overlay's classes lean on its base's creation methods, races and fills.
 //   For each class: a creation method that offers it; a race the method allows (or none) that allows the class;
 //   scores that meet the race's and class's requirements; then the class is offered (not greyed), and the setting's
 //   fills give it values at level 1 (its hit dice, and saves when its progression has them).
 import { describe, expect, it } from 'vitest';
 import { fillsAtCreation } from '../library/fills.ts';
-import { readPackJson, type PackEntry } from '../library/packFile.ts';
-import { resolveRules } from '../library/options.ts';
-import { readNewestPacks } from '../../testing/realPacks.ts';
+import { entriesInPlay } from '../library/optionGate.ts';
+import { readStackedPacks, settingOfStack, stackOf } from '../../testing/realPackStacks.ts';
 import { primeXpBonus } from './creationSteps.ts';
-import { abilityKeys, classesFor, creationMethods, defaultRace, methodsToPick, raceStep, withRace, type CreationMethod } from './creation.ts';
+import { abilityKeys, classesFor, creationMethods, defaultRace, methodsToPick, offeredToKindred, raceStep, withRace, type CreationMethod } from './creation.ts';
 
-// The packs of the newest-pack folder, one per meta.id (never a build folder; told apart by meta.id, never by file name).
-const packs = (await readNewestPacks())
-  .map(({ raw }) => ({ read: readPackJson(raw) }))
-  .filter((p) => p.read.ok && p.read.pack.entries.some((e) => e.kind === 'class'))
-  .map((p, i) => ({ ...p, label: `pack ${i + 1}` }));
+const all = await readStackedPacks();
+const packs = all.filter((p) => p.entries.some((e) => e.kind === 'class'));
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -31,22 +29,18 @@ function scoresFor(keys: string[], ...requirements: unknown[]): Record<string, n
 }
 
 describe.skipIf(packs.length === 0)('the M4b gate: every class makes a legal 1st-level character (private packs)', () => {
-  // The default race (ruled 2026-10-26) can come from another pack in the campaign's stack, as a conversion pack
-  // sits on its setting's: every private pack's rules sets, read together.
-  const allRules = packs.flatMap(({ read }) => (read.ok ? read.pack.entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data) : []));
-  for (const { label, read } of packs) {
-    if (!read.ok) continue;
-    const entries: PackEntry[] = read.pack.entries;
-    const options = entries.filter((e) => e.kind === 'option');
+  for (const top of packs) {
+    const { label: pack, entries } = top;
+    const setting = settingOfStack(stackOf(top, all));
+    const options = setting.all.filter((e) => e.kind === 'option');
     const methods = creationMethods(options, () => undefined);
     // Every method a player could end up using: the campaign's choice, or each one it lets players pick.
     const allMethods: (CreationMethod | null)[] = methods ? [...new Set([...methods.all.filter((m) => m.methods.length === 0), ...methodsToPick(methods)])] : [null];
-    const races = entries.filter((e) => e.kind === 'race');
+    const races = entriesInPlay(setting.all).filter((e) => e.kind === 'race');
     const classes = entries.filter((e) => e.kind === 'class');
-    const hooks = entries.filter((e) => e.kind === 'hook').map((e) => e.data);
-    const rulesSets = entries.filter((e) => e.kind === 'rulesSet').map((e) => resolveRules(e.data, {}));
+    const hooks = setting.all.filter((e) => e.kind === 'hook').map((e) => e.data);
+    const { rulesSets } = setting;
     const keys = abilityKeys(rulesSets);
-    const pack = label;
 
     it(`${pack}: has classes to check`, () => {
       expect(classes.length).toBeGreaterThan(0);
@@ -57,9 +51,8 @@ describe.skipIf(packs.length === 0)('the M4b gate: every class makes a legal 1st
     it(`${pack}: a class with primeXp shows an XP modifier at creation (rc-1)`, () => {
       const withPrimeXp = classes.filter((c) => c.data.primeXp !== undefined);
       if (withPrimeXp.length === 0) return;
-      const stack = [...allRules.map((r) => resolveRules(r, {})), ...rulesSets];
       const thirteens = Object.fromEntries([...keys, ...withPrimeXp.flatMap((c) => (Array.isArray(c.data.primeRequisites) ? c.data.primeRequisites.map(String) : []))].map((k) => [k, 13]));
-      const modifiers = withPrimeXp.map((c) => primeXpBonus({ packEntryId: c.packEntryId, name: c.name, data: c.data }, stack, thirteens));
+      const modifiers = withPrimeXp.map((c) => primeXpBonus({ packEntryId: c.packEntryId, name: c.name, data: c.data }, rulesSets, thirteens));
       expect(modifiers.some((m) => m !== null), `no class in ${pack} gives a prime XP modifier`).toBe(true);
     });
 
@@ -67,14 +60,14 @@ describe.skipIf(packs.length === 0)('the M4b gate: every class makes a legal 1st
       it(`${pack}: class ${klass.packEntryId}`, () => {
         // A method that offers the class (its creationMethods), with a race it allows when the method wants one.
         const tries = allMethods.flatMap((method) => {
-          const usual = defaultRace(allRules, races);
+          const usual = defaultRace(rulesSets, races);
           const mode = raceStep(method, races, usual !== null);
           const candidates = mode === 'none' ? [null] : mode === 'optional' ? [usual, ...races] : races;
           return candidates.map((race) => ({ method, race }));
         });
         const legal = tries.find(({ method, race }) => {
           const rolled = scoresFor(keys, race?.data.requirements, klass.data.requirements);
-          const offered = classesFor([klass], method, race, withRace(rolled, race));
+          const offered = classesFor([klass].filter((c) => offeredToKindred(c, race)), method, race, withRace(rolled, race));
           return offered.length === 1 && offered[0]!.reason === null;
         });
         expect(legal, `no method and race offer ${klass.packEntryId} with scores meeting its requirements`).toBeDefined();
