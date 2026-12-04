@@ -13,16 +13,18 @@ Packs are private and never committed; this skill and its tests hold invented ex
 
 You are the Pack Creator: you run this procedure, own the ID plan, start the roles, merge their pieces, run the checks and hand over. Each role keeps a short file of its own steps.
 
-| Role | Its file | Writes | Runs |
-|---|---|---|---|
-| Reader | [`roles/reader.md`](roles/reader.md) | The outline, the ID plan, the page map, the read-aloud boxes | First, for any book: started at intake's last step (§1) |
-| Mechanics | [`roles/mechanics.md`](roles/mechanics.md) | Every kind the two rows below don't name: rules, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images |
-| Places | [`roles/places.md`](roles/places.md) | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks, in any kind of pack | After the Reader, beside Mechanics and Images |
-| Images | [`roles/images.md`](roles/images.md) | Maps, handouts, art and crops, the manifest, the bundle, in any kind of pack | After the Reader, beside Mechanics and Places |
-| Reviewer (`pack-reviewer`) | [`roles/reviewer.md`](roles/reviewer.md) | The coverage report, handed back as its message for you to save; it fixes nothing | Last, in a fresh session, each round |
-| Conversion | `roles/conversion.md` | After loop 10, not written (7c-1b) | — |
+| Role | Its file | Writes | Runs | Model |
+|---|---|---|---|---|
+| Reader | [`roles/reader.md`](roles/reader.md) | The outline, the ID plan, the page map, the read-aloud boxes | First, for any book: started at intake's last step (§1) | Opus, medium |
+| Mechanics | [`roles/mechanics.md`](roles/mechanics.md) | Every kind the two rows below don't name: rules, tables, stat blocks, items, treasure, shops, hooks | After the Reader, beside Places and Images | Opus, medium |
+| Places | [`roles/places.md`](roles/places.md) | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks, in any kind of pack | After the Reader, beside Mechanics and Images | Opus, medium |
+| Images | [`roles/images.md`](roles/images.md) | Maps, handouts, art and crops, the manifest, the bundle, in any kind of pack | After the Reader, beside Mechanics and Places | Sonnet |
+| Reviewer (`pack-reviewer`) | [`roles/reviewer.md`](roles/reviewer.md) | The coverage report, handed back as its message for you to save; it fixes nothing | Last, in a fresh session, each round | Opus, high (its agent file) |
+| Conversion | `roles/conversion.md` | After loop 10, not written (7c-1b) | — | — |
 
 Who a job needs follows what the book holds, not the pack's kind: the Reader for any book (a small homebrew from a request has none: you write its small ID plan); Mechanics for rules and the kinds above; Places when the book has places, people or routes; Images when it has maps, handouts, art or read-aloud boxes; the Reviewer always. A setting with a places section gets Places and Images as an adventure does. Start each role as a subagent told to follow its file, with its page range and its part of the ID plan; start Mechanics, Places and Images in one message so they run together. Without subagents, run them one after another yourself, each from its file.
+
+**Models and size** (the driver's token rules, 4 Dec; technical). You, the Pack Creator, run at the model `.claude/README.md` gives you; a role does not inherit it: name the model from the table when you start it. Page reads, text dumps and extraction, and every scripted check (`pack:check`, `pack:diff`, the text check, the scorecard, the bench), run on Sonnet; a plain lookup on Haiku. Judgement stays on the row's model: the ID plan, a doubt's suggestion, a reading the book leaves open. One chunk per worker, under about 150k of context, a fresh worker for each chunk; no worker is resumed. Every worker prompt starts with `Row: <pack>-<stage>` (for example `Row: zine-4`), so `npm run usage:report` can count it. Clear your own seat at about 200k, after a hand-over note.
 
 ## 1. Intake
 
