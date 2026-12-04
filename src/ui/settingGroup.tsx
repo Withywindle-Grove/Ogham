@@ -2,7 +2,8 @@
 // december/57, frames 57-1 to 57-5, approved 2026-11-30), on the Rules tab and set-up step 3: the book's chapters, drawn from `settingChapters`' tree. Every
 // word, line and count is the tree's; nothing is worked out here.
 //   SettingGroup: the setting's name as a heading with its head line, the pack's presets, then a fold per chapter. In a
-//     chapter every row sits one indent in, a fold of several optional rules too (one indent at most, C4). A setting with
+//     chapter every row sits one indent in; a fold of several optional rules has its own rows a step further, under its
+//     name, so the rows after it read as outside it (sitting C of #459). A setting with
 //     no choices says so in one line, its toolkit's row under it.
 //   CoreRuleRow: a core rule, "Always on" in words where a switch would sit; only its ⓘ can be tapped (lb-11).
 //   ToolkitRow: a GM toolkit part, the bare Switch beside its ⓘ (C6). Off and in use, it says so as any article (#328).

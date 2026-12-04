@@ -42,7 +42,7 @@ import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
-import { settingChapters } from '../modules/library/settingChapters.ts';
+import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
@@ -478,6 +478,7 @@ export function RulesForCampaign({
       decided={decidedAbove(clashes, source.packId, option)}
       manual={option.manual}
       chapter={own.chapter}
+      pageAndWhen={pageAndWhen(option)}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}

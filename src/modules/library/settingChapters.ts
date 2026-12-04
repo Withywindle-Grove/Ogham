@@ -12,10 +12,19 @@ import type { OptionalRule } from './options.ts';
 import type { EntryKind } from './packFile.ts';
 import { partHolds } from './partRows.ts';
 import { switchChoices } from './ruleChoices.ts';
-import { choiceOf, ruleOffered, settleRequires, type RuleSource } from './ruleGroups.ts';
+import { choiceOf, ruleOffered, settleRequires, WHEN_WORDS, type RuleSource } from './ruleGroups.ts';
 import { groupOf, groupTree, type GroupNode } from './supplementGroups.ts';
 import type { SupplementSource } from './supplementList.ts';
 import { partOf, startingParts, type SupplementPart } from './supplementParts.ts';
+
+/**
+ * A rule's page and when it can change, as its row said them before page 57, for its ⓘ in a chapter (sitting C of
+ * #459): "p. 12. Can't change once the campaign starts.", or "Can change at any time." with no page.
+ */
+export function pageAndWhen(rule: Pick<OptionalRule, 'source' | 'changeLater'>): string {
+  const when = WHEN_WORDS[rule.changeLater];
+  return `${[rule.source, `${when.charAt(0).toUpperCase()}${when.slice(1)}`].filter(Boolean).join('. ')}.`;
+}
 
 /** A core rule: always on, with no control (lb-11). */
 export interface CoreRow {

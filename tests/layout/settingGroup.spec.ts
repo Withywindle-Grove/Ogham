@@ -64,7 +64,8 @@ async function check(page: Page, group: Locator, width: number) {
       boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && !(t.row && t.row === o.row) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`),
     );
     const left = root.getBoundingClientRect().left;
-    const indents = [...root.querySelectorAll('.supplement__kind .rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - left));
+    // A fold's own rows step in under its name, so the rows after it read as outside it (sitting C of #459).
+    const indents = [...root.querySelectorAll('.supplement__kind .rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - left) - (row.closest('.supplement__topic') ? 24 : 0));
     const cut = [...root.querySelectorAll('.rule-row *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 2 && getComputedStyle(el).display !== 'inline').map((el) => el.textContent);
     return { small, close, indents: [...new Set(indents)], cut, right: Math.max(...boxes.map((t) => t.box.right)) };
   });
@@ -174,6 +175,40 @@ for (const size of [
         await expect(group.getByText('GM toolkit, on. 3 tables')).toBeVisible();
         await check(page, group, size.width);
         await picture(page, group, 'flags', scheme);
+      });
+
+      test('sitting C: the rows after an open fold sit outside it', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Player characters']);
+        const chapter = group.getByRole('group', { name: 'Player characters', exact: true });
+        await expect(chapter.getByText('Always on')).toBeVisible();
+        await chapter.getByRole('button', { name: /^Making characters, / }).click();
+        const m = await chapter.evaluate((root) => {
+          const fold = root.querySelector('.supplement__topic')!;
+          const name = fold.querySelector('.campaign-rules__name')!.getBoundingClientRect().left;
+          const inside = [...fold.querySelectorAll('.rule-row')].map((row) => row.getBoundingClientRect().left);
+          const after = [...root.querySelectorAll('.supplement__rows > .rule-row')].filter((row) => fold.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).map((row) => row.getBoundingClientRect().left);
+          return { name, fold: fold.getBoundingClientRect().left, inside: [...new Set(inside)], after: [...new Set(after)] };
+        });
+        expect(m.after.length, 'a row follows the fold').toBeGreaterThan(0);
+        expect(m.inside, 'the fold’s rows under its name').toEqual([m.name]);
+        expect(m.after, 'the rows after it at the fold line’s edge, not the fold’s rows’').toEqual([m.fold]);
+        await check(page, group, size.width);
+        await picture(page, chapter, 'sitting-c-fold', scheme);
+      });
+
+      test('sitting C: a rule’s ⓘ says its page and when it can change', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
+        // The row stays one line, as page 57 draws it: its page and when it can change wait behind the ⓘ.
+        const row = group.getByRole('group', { name: 'The long road back', exact: true });
+        await expect(row.getByText(/p\. 6/)).toHaveCount(0);
+        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(73);
+        await row.getByRole('button', { name: 'About The long road back' }).click();
+        const about = page.getByRole('dialog', { name: 'The long road back' });
+        await expect(about.getByText("p. 6. Can't change once the campaign starts.")).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.evaluate(() => document.fonts.ready);
+        await about.screenshot({ path: `test-results/layout-screens/sitting-c-info-built-${size.width}-${scheme}.png` });
       });
 
       test('57-5: a toolkit off and in use; a rule run by hand', async ({ page }) => {

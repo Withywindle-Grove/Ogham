@@ -136,6 +136,19 @@ describe("the Rules tab: a setting's chapters (57-1)", () => {
     expect(about.getByText(/the book's default/).parentElement!.textContent).toBe("Off, the book's default");
   });
 
+  // Purpose: an optional rule's ⓘ also says its page in the book and when it can change, in the words its row used before
+  // page 57; the row itself stays one line (sitting C of #459).
+  it('says the page and when a rule can change behind its ⓘ, not on its row', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    expect(setting.queryByText(/p\. 14/)).toBeNull();
+    await user.click(setting.getByRole('button', { name: 'About The long road back' }));
+    expect(within(screen.getByRole('dialog', { name: 'The long road back' })).getByText('p. 14. Can change at any time.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(setting.getByRole('button', { name: 'About Carrying' }));
+    expect(within(screen.getByRole('dialog', { name: 'Carrying' })).getByText('Can change at any time.')).toBeTruthy();
+  });
+
   // Purpose: a rule the app cannot play keeps its Switch and its "Run by hand ›" link (C9).
   it('keeps the Switch and “Run by hand ›” on a rule the app cannot play', async () => {
     fenRules();
@@ -346,6 +359,28 @@ describe("set-up step 3: a setting's chapters (57-3)", () => {
     await user.click(tab.getByRole('button', { name: 'Kindreds, 2 choices, none on' }));
     await user.click(tab.getByRole('switch', { name: 'Open every calling to every kindred' }));
     expect(await tab.findByRole('switch', { name: 'Humans gain a knack', checked: true })).toBeTruthy();
+  });
+
+  // Purpose: on set-up too a rule's ⓘ says its page and when it can change; a rule that locks says it can't once the
+  // campaign starts (sitting C of #459).
+  it('says the page and when a rule can change behind its ⓘ', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'long-road')!.data = { ...(world.tables.library_entries.find((e) => e.pack_entry_id === 'long-road')!.data as object), changeLater: 'lock' };
+    const { user, setting } = await toSetUp('Fen Rules, Advanced');
+    await user.click(setting.getByRole('button', { name: 'About The long road back' }));
+    expect(within(screen.getByRole('dialog', { name: 'The long road back' })).getByText("p. 14. Can't change once the campaign starts.")).toBeTruthy();
+  });
+
+  // Purpose: Reset to the books' defaults on set-up puts the rules back and leaves a GM toolkit as the GM switched it, as
+  // the Rules tab's Reset does (sitting C of #459).
+  it('leaves a toolkit as it is on Reset to the books’ defaults', async () => {
+    fenRules({}, 'Fen Rules, Advanced');
+    const { user, setting } = await toSetUp('Fen Rules, Advanced');
+    await user.click(setting.getByRole('switch', { name: 'The long road back' }));
+    await user.click(setting.getByRole('switch', { name: 'Advice for the party', checked: true }));
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    expect(setting.getByRole('switch', { name: 'The long road back', checked: false })).toBeTruthy();
+    expect(setting.getByRole('switch', { name: 'Advice for the party', checked: false })).toBeTruthy();
   });
 
   // Purpose: Reset to the books' defaults here too forgets a choice kept for a hidden follow-up, even when nothing else is changed.

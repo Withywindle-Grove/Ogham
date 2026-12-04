@@ -25,7 +25,7 @@ import {
   type RuleGroupPicks,
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
-import { settingChapters } from '../modules/library/settingChapters.ts';
+import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { CreationStep } from '../ui/creation.tsx';
 import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
 import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
@@ -137,6 +137,7 @@ export function SetupRulesStep({
       decided={decidedAbove(clashes, source.packId, rule)}
       manual={rule.manual}
       chapter={own.chapter}
+      pageAndWhen={pageAndWhen(rule)}
       onChoose={(choiceId) => choose(source, rule.id, choiceId)}
     />
   );

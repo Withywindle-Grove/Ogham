@@ -21,7 +21,7 @@ import { missingBases, missingWords, withExtends, type RuleSource } from '../mod
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
-import { withKeptBack, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
@@ -194,7 +194,10 @@ export function NewCampaign({
     go(2);
   }
 
-  /** Reset to the books' defaults (lr-6): every pack's rules and the Encumbrance row; Undo puts the choices back. */
+  /**
+   * Reset to the books' defaults (lr-6): every pack's rules and the Encumbrance row; its toolkits, articles and pick lists
+   * stay as set, as on the Rules tab (sitting C of #459). Undo puts the choices back.
+   */
   function resetRules() {
     const before = { choices, encumbrance, groupPicks };
     const reset = Object.fromEntries(picked.map((id) => [id, defaultChoices(readOptions(entries[id] ?? []))]));
@@ -206,7 +209,7 @@ export function NewCampaign({
         return Object.entries(reset[id] ?? {}).every(([rule, choice]) => (now[rule] ?? choice) === choice);
       });
     if (same) return toast({ text: "Every rule is already at the books' defaults." });
-    setChoices((all) => ({ ...all, ...reset }));
+    setChoices((all) => ({ ...all, ...Object.fromEntries(Object.entries(reset).map(([id, rules]) => [id, withRulesAtDefaults(all[id] ?? {}, rules)])) }));
     setEncumbrance(null);
     setGroupPicks({});
     toast({

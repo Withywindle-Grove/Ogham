@@ -158,6 +158,7 @@ export function RuleRow({
   onBlocked,
   manual = false,
   chapter,
+  pageAndWhen,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -180,6 +181,8 @@ export function RuleRow({
    * "changed" words; its ⓘ always says what it does and the book's default; on a phone a pick-one is the ▾ button.
    */
   chapter?: 'tablet' | 'phone';
+  /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
+  pageAndWhen?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
@@ -263,6 +266,7 @@ export function RuleRow({
             </p>
           )}
           {about && <p className="rule-sheet__about">{about}</p>}
+          {chapter && pageAndWhen && <p className="rule-sheet__about">{pageAndWhen}</p>}
           <ul className="rule-sheet__notes">
             {choices.map((c) => (
               <li key={c.id}>

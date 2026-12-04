@@ -5,6 +5,7 @@
 //   "Fen Rules, Advanced": 57-1's Adventuring chapter (an 85-letter rule, a fold of eight), 57-2's Kindreds chapter with a
 //     follow-up, a rule the app cannot play, and 57-4's Magic chapter of twenty, one core rule with a long name; and what
 //     page 57 does not draw (#377's flags): a fold named as its core rule, a chapter of pick-ones, one with no choices;
+//     one rule with a page that can't change once the campaign starts, for its ⓘ (sitting C of #459);
 //   "Fen Rules, Basic": no choices, 38 core rules, 999 items in its toolkit (57-4). Wren carries one of them.
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -68,7 +69,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   rule('human-knack', 'Humans gain a knack', { group: 'kindreds', requires: { 'open-callings': 'on' } });
   rule('armour-weight', 'Armour weight', { group: 'equipment', default: 'light', choices: [{ id: 'light', name: 'Light' }, { id: 'detailed', name: 'Detailed' }] });
   rule('carrying', 'Carrying', { part: 'adventuring-1', default: 'light', choices: [{ id: 'light', name: 'Light' }, { id: 'detailed', name: 'Detailed' }] });
-  rule('long-road', 'The long road back', { part: 'wounds' });
+  rule('long-road', 'The long road back', { part: 'wounds', source: 'p. 6', changeLater: 'lock' });
   for (const [id, name, on] of [
     ['two-weapons', 'Two weapons at once', true], ['second-lantern', LONG, true], ['charging', 'Charging in', false], ['mud', 'Fighting in mud', false],
     ['reeds', 'Fighting in reeds', false], ['boat-fights', 'Fighting from a boat', false], ['nets', 'Nets and lines', false], ['mercy', 'Asking for mercy', false],

@@ -45,6 +45,15 @@ export const keepingHidden = (chosen: Choices, settled: Choices): Choices => ({
 export const withoutKept = (choices: Choices, ruleIds: readonly string[]): Record<string, string> =>
   Object.fromEntries(Object.entries(choices).filter(([key]) => !ruleIds.some((id) => keptKey(id) === key)));
 
+/**
+ * Reset to the books' defaults on set-up (sitting C of #459): the rules at `defaults`, every toolkit, article and pick list
+ * as stored, as the Rules tab's Reset leaves them; a choice kept for a hidden follow-up is a rule's, so it goes.
+ */
+export const withRulesAtDefaults = (choices: Choices, defaults: Choices): Choices => ({
+  ...Object.fromEntries(Object.entries(choices).filter(([key]) => key.startsWith(PART_KEY) || key.startsWith(PICK_KEY))),
+  ...defaults,
+});
+
 const idsUnder = (choices: Choices, prefix: string) =>
   Object.entries(choices).flatMap(([key, value]) => (key.startsWith(prefix) && value === 'on' ? [key.slice(prefix.length)] : []));
 

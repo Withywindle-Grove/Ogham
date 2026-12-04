@@ -23,6 +23,12 @@
   padding-block: var(--space-2);
 }
 
+/* A fold's own rows step in under its name (its chevron's column and gap), so the rows after an open fold, at the fold
+   line's edge, read as outside it (sitting C of #459). */
+.setting-group .supplement__topic > .rule-row {
+  margin-inline-start: calc(var(--space-4) + var(--space-2));
+}
+
 .setting-group .campaign-rules__toggle + *,
 .setting-group .supplement__topic + .rule-row {
   margin-block-start: var(--space-2);

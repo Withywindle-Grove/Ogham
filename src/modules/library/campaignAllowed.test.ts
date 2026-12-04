@@ -22,6 +22,7 @@ import {
   withMoved,
   withoutKept,
   withPicks,
+  withRulesAtDefaults,
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
@@ -271,5 +272,21 @@ describe('a supplement’s copy kept out never wins the stack (sp-8)', () => {
     const lurker = (await loaded()).all.find((e) => e.kind === 'statBlock' && e.packEntryId === 'bog-lurker')!;
     expect(lurker.packId).toBe('pack-fen');
     expect(lurker.optionOff).toBeUndefined();
+  });
+});
+
+describe("set-up's Reset to the books' defaults (sitting C of #459)", () => {
+  // Purpose: Reset on set-up puts every rule back at its default and leaves every toolkit, article and pick list as the
+  // GM set it, as the Rules tab's Reset does; a choice kept for a hidden follow-up goes with the rules.
+  it('touches rules only', () => {
+    const now = { 'long-road': 'on', carrying: 'detailed', [partKey('advice')]: 'off', [partKey('barrow-article')]: 'on', [pickKey('ash-kin')]: 'on', '$kept:human-knack': 'on' };
+    expect(withRulesAtDefaults(now, { 'long-road': 'off', carrying: 'light', 'human-knack': 'off' })).toEqual({
+      'long-road': 'off',
+      carrying: 'light',
+      'human-knack': 'off',
+      [partKey('advice')]: 'off',
+      [partKey('barrow-article')]: 'on',
+      [pickKey('ash-kin')]: 'on',
+    });
   });
 });
