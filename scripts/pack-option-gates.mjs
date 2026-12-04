@@ -14,6 +14,7 @@ import { PACK_PARTS, PLAYER_FACING } from '../src/modules/library/packFile.ts';
 import { adjustDice, atPath } from '../src/modules/library/patches.ts';
 import { hiddenByKind, planSet, withSet } from '../src/modules/library/patchPath.ts';
 import { isListForm, plainPath } from './pack-patch-lists.mjs';
+import { crossPart } from './pack-stack-names.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -40,9 +41,12 @@ function partNote(where, part, known, library) {
   return `${where} names choice "${part.choice}", which isn't one of option "${part.option}"'s choices (${[...choices].join(', ')}).`;
 }
 
-/** The notes on one `byOption` key: written "<option>=<choice>" (several comma-separated), each choice known. */
+/** The notes on one `byOption` key: written "<option>=<choice>" (several comma-separated), each choice known. A part
+ * written "<pack id>:<option id>=<choice>" names a required pack's option (ZS-T3): the stack's check (pack-stack-names.mjs). */
 function keyNotes(where, key, known, library) {
-  const parts = specParts(key);
+  const own = key.split(',').filter((part) => !crossPart(part)).join(',');
+  if (own.trim() === '' && key.trim() !== '' && !key.split(',').some((p) => !p.trim())) return [];
+  const parts = specParts(own);
   if (parts.length === 0 || parts.some((p) => !p.choice) || key.split(',').some((p) => !p.trim())) {
     return [`${where} "${key}" should be written "<option>=<choice>", several comma-separated ("<option>=<a>,<option>=<b>").`];
   }

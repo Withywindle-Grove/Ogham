@@ -2,7 +2,8 @@
 // "The checker"). Three invented packs: a setting, a zine that requires it, an overlay that
 // requires the zine (scripts/fixtures/stack-*.fixture.json). Every name is made up.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,14 @@ const packOf = (file) => ({
 const setting = () => packOf(read('1-fen-setting.pack.json'));
 const zine = () => packOf(read('2-mire-zine.pack.json'));
 const overlay = () => packOf(read('3-bog-overlay.pack.json'));
+/** The overlay without its `meta.requires`: a pack whose class names a group of a pack it doesn't require. */
+const unrequiring = () => {
+  const pack = overlay();
+  pack.file = { ...pack.file, meta: { ...pack.file.meta, requires: undefined } };
+  return pack;
+};
+const THROUGH_REQUIRES =
+  'Invented bog overlay (#306), classes: "peat-cutter": group: names "kin-classes", a pick many of classes in Invented mire zine (#306), which it requires (ZS-S4); the app\'s pick lists don\'t read another pack\'s group yet, so this class is offered ungated until they do (11, step 4).';
 const NOT_GATED =
   'Invented bog overlay (#306), classes: "peat-cutter": group: names "kin-classes", a pick many of classes in Invented mire zine (#306): a campaign gates a group\'s members in its own pack only, so this class is not gated and stays offered whatever is picked there.';
 
@@ -53,7 +62,7 @@ describe('references across a stack (T5)', () => {
   // item 20): the checker warns so, naming the class, the group and the pack that has it, instead of counting it as
   // resolved; a class naming its own pack's group, or a group found nowhere, gets no such warning.
   it("warns that a class naming another pack's pick-many group is not gated", () => {
-    const { across, notGated } = stackReferences([zine(), overlay()]);
+    const { across, notGated } = stackReferences([zine(), unrequiring()]);
     expect(notGated).toEqual([NOT_GATED]);
     expect(across.some((n) => n.startsWith('Invented bog overlay (#306) → Invented mire zine (#306)'))).toBe(false);
     const own = overlay();
@@ -69,10 +78,26 @@ describe('references across a stack (T5)', () => {
   // Purpose: the command prints the not-gated warning under its own heading, as a warning, and no longer lists the class
   // among the references resolved in another pack.
   it('prints the not-gated warning from pack:check --stack', () => {
-    const files = ['stack-2-mire-zine', 'stack-3-bog-overlay'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+    const dir = mkdtempSync(join(tmpdir(), 'not-gated-'));
+    writeFileSync(join(dir, '2-bog.pack.json'), JSON.stringify(unrequiring().file));
+    const files = [join(FIXTURES, 'stack-2-mire-zine.fixture.json'), join(dir, '2-bog.pack.json')];
     const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
     expect(out.stdout).toContain(`Pick-many members another pack's group doesn't gate (1):\n  - Warning: ${NOT_GATED}`);
     expect(out.stdout).not.toContain('Invented bog overlay (#306) → Invented mire zine (#306)');
+  });
+
+  // Purpose: a class naming a pick-many group of a pack its own pack requires resolves through requires (ZS-S4, #587):
+  // it is listed, not warned or named as missing, and the line says the pick lists don't read it yet; the command
+  // prints it under its own heading.
+  it('lists a class naming a required pack\'s pick-many group as read through requires', () => {
+    const { missing, notGated, throughRequires } = stackReferences([zine(), overlay()]);
+    expect(notGated).toEqual([]);
+    expect(missing.filter((n) => n.includes('kin-classes'))).toEqual([]);
+    expect(throughRequires).toEqual([THROUGH_REQUIRES]);
+    const files = ['stack-2-mire-zine', 'stack-3-bog-overlay'].map((name) => join(FIXTURES, `${name}.fixture.json`));
+    const out = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', ...files], { cwd: CHECKOUT, encoding: 'utf8' });
+    expect(out.stdout).toContain(`Pick-many groups named through requires, which the pick lists read later (1):\n  - ${THROUGH_REQUIRES}`);
+    expect(out.stdout).not.toContain("Pick-many members another pack's group doesn't gate");
   });
 });
 

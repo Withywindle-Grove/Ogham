@@ -7,7 +7,8 @@
 //                              startingItems, pick-many groups, patches' match.ids, holds lines, spell lists), each
 //                              resolved in its own pack, then across the stack (an old id another pack replaces counts
 //                              there); the ones found only across are counted, the ones found nowhere named, and a
-//                              pick-many member whose group is another pack's is a not-gated warning (#451). (Uncommon
+//                              pick-many member whose group is another pack's is a not-gated warning (#451), one of a
+//                              pack it requires is listed as read through requires (ZS-S4, #587). (Uncommon
 //                              spells' lists and option gates across packs are the together checks' own.)
 //   oldIdUses       (A-D11)   each other pack's use of an id an entry `replaces`: a reference (a warning) or words (a note)
 //   pinnedCopyNotes      (T7)  an entry `pinnedFrom` a pack in the stack, compared field by field with its source there
@@ -31,7 +32,8 @@ const idOf = (entry) => (isText(entry.id) ? entry.id.trim() : '');
 const label = (entry) => idOf(entry) || (isText(entry.name) ? entry.name.trim() : '(no id)');
 /** A pack's id in the stack: its meta.id, else its name. packs: [{ name, entries, file }] in stack order, lowest first. */
 export const packIdOf = (pack) => (isText(pack.file?.meta?.id) ? pack.file.meta.id.trim() : pack.name);
-const requiresOf = (file) => (Array.isArray(file?.meta?.requires) ? file.meta.requires.map((r) => (typeof r === 'string' ? r : r?.packId)).filter(isText).map((r) => r.trim()) : []);
+/** The pack ids a file's `meta.requires` names (`[{ packId }]` or ids). */
+export const requiresOf = (file) => (Array.isArray(file?.meta?.requires) ? file.meta.requires.map((r) => (typeof r === 'string' ? r : r?.packId)).filter(isText).map((r) => r.trim()) : []);
 
 /** T4: each `meta.requires` that isn't in the stack, or comes after the pack needing it (a campaign attaches it first). */
 export function stackOrderNotes(packs) {
@@ -84,6 +86,8 @@ const renamesOf = (packs) => packs.map((p) => replacedBy(p.entries ?? []));
  * stack, named. A class or kindred naming a group its own pack has (of any mode) is its own pack's business. `notGated`
  * (#451, sitting C of supplement-switches, item 20): a class or kindred naming another pack's pick-many group, a warning
  * in place of the count; it stays ungated, since a campaign gates a group's members in its own pack only (gateOf).
+ * `throughRequires` (ZS-S4, #587): a class or kindred naming a pick-many group of a pack its own `requires` names; the
+ * format allows it, so it is listed, not warned, and the line says the pick lists don't read it yet.
  */
 export function stackReferences(packs) {
   const offers = packs.map((p) => offeredBy(p.file));
@@ -91,6 +95,7 @@ export function stackReferences(packs) {
   const across = new Map();
   const missing = [];
   const notGated = [];
+  const throughRequires = [];
   packs.forEach((pack, i) => {
     for (const ref of packReferences(pack.file)) {
       const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
@@ -99,6 +104,14 @@ export function stackReferences(packs) {
       if (other === -1) other = packs.findIndex((_, j) => j !== i && renames[j].has(`${ref.kind}/${ref.id}`));
       if (other === -1) {
         missing.push(`${pack.name}, ${ref.at}: names "${ref.id}", which is ${kindWords(ref)} in no pack of this stack.`);
+        continue;
+      }
+      // ZS-S4: a group of a pack this one requires resolves through `requires`; listed, since the pick lists don't read it yet.
+      const required = ref.groupOf ? packs.findIndex((p, j) => j !== i && requiresOf(pack.file).includes(packIdOf(p)) && offersRef(offers[j], ref, false)) : -1;
+      if (required !== -1) {
+        throughRequires.push(
+          `${pack.name}, ${ref.at}: names "${ref.id}", ${kindWords(ref)} in ${packs[required].name}, which it requires (ZS-S4); the app's pick lists don't read another pack's group yet, so this ${ref.groupOf === 'races' ? 'kindred' : 'class'} is offered ungated until they do (11, step 4).`,
+        );
         continue;
       }
       if (ref.groupOf && offersRef(offers[other], ref, false)) {
@@ -111,7 +124,7 @@ export function stackReferences(packs) {
       across.set(key, (across.get(key) ?? 0) + 1);
     }
   });
-  return { across: [...across].map(([pair, n]) => `${pair}: ${n}`), missing, notGated };
+  return { across: [...across].map(([pair, n]) => `${pair}: ${n}`), missing, notGated, throughRequires };
 }
 
 /** #340: each part id that two or more packs of the stack both have. Notes only: a part is keyed by its pack and its id, so they switch apart. */

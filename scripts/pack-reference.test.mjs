@@ -25,6 +25,15 @@ describe('the gmReference checks', () => {
     ]);
   });
 
+  // Purpose: an entry whose text is the book's blocks ({ blocks }, which the GM reference reads as words) has text; an
+  // empty blocks list or a bare list has none (#587, from both zine pack builds).
+  it('reads an entry whose text is in blocks as having text', () => {
+    const tides = (text) => gmReferenceNotes(rules([{ id: 'tides', title: 'Tides', entries: [{ heading: 'High water', text }] }]));
+    expect(tides({ blocks: [{ p: 'The causeway floods at dusk.' }] })).toEqual([]);
+    expect(tides({ blocks: [] })).toEqual(['rulesSets: "fen-rules": gmReference, panel "Tides", entry "High water" has no text.']);
+    expect(tides([{ p: 'Words.' }])).toEqual(['rulesSets: "fen-rules": gmReference, panel "Tides", entry "High water" has no text.']);
+  });
+
   it('says when the field is not a list, or a panel has no title', () => {
     expect(gmReferenceNotes(rules({ title: 'One panel' }))).toEqual(['rulesSets: "fen-rules": gmReference should be a list of panels, each { id, title, entries }.']);
     expect(gmReferenceNotes(rules([{ id: 'untitled', entries: [{ text: 'Words.' }] }]))).toEqual(['rulesSets: "fen-rules": gmReference, panel "untitled" has no title; it won\'t show.']);

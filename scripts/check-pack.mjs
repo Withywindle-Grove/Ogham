@@ -50,6 +50,7 @@ import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expe
 import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
 import { CHECKOUT, packPaths } from './pack-paths.mjs';
+import { crossPart } from './pack-stack-names.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5); the paths: pack-paths.mjs.
 console.log(`Checking with the checkout at ${CHECKOUT}`);
@@ -307,9 +308,8 @@ if (packs.length > 1) {
   const alone = new Set(packs.flatMap((p) => classReachNotes(p.entries)));
   const all = packs.flatMap((p) => p.entries);
   // A race's byOption naming an option (cs-5): checked alone an overlay names its base's, so only here is a missing one a note.
-  const unknownOptions = raceOptionNotes(all, true).filter((n) =>
-    n.includes("isn't in any of these packs"),
-  );
+  // A key naming a required pack's option, "<pack id>:<option id>=<choice>" (ZS-T3), is the stack's check (pack-stack-names.mjs).
+  const unknownOptions = raceOptionNotes(all, true).filter((n) => n.includes("isn't in any of these packs") && !/byOption "([^"]*)"/.exec(n)?.[1].split(',').every(crossPart));
   // Option gates against every pack's options (of-12), and overlay patches against every pack's entries (of-13).
   const gatesAlone = new Set(packs.flatMap((p) => optionGateNotes(p.entries)));
   const gates = optionGateNotes(all, true).filter((n) => !gatesAlone.has(n));

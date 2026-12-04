@@ -8,6 +8,7 @@
 import { APP_MODE_PREFIX } from '../src/modules/expedition/modes.ts';
 import { ROUTE_UNITS } from '../src/modules/library/routes.ts';
 import { PLACE_TYPES, isArea, placeTypeOf } from '../src/modules/expedition/placeTree.ts';
+import { isPanelText } from './pack-reference.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -690,7 +691,7 @@ function barrierNotes(where, barrier, places, requires) {
   return notes;
 }
 
-/** GM reference panels at the pack's top level (G-55): the same shape as on a rules set. */
+/** GM reference panels at the pack's top level (G-55): the same shape and checks as on a rules set (pack-reference.mjs). */
 function topPanelNotes(file) {
   if (file.gmReference === undefined) return [];
   if (!Array.isArray(file.gmReference)) return ['gmReference at the top level should be a list of panels [{ id, title, entries: [{ heading, text, tableId? }] }].'];
@@ -702,9 +703,11 @@ function topPanelNotes(file) {
       notes.push(`${where} needs an id and a title.`);
       continue;
     }
+    // As on a rules set (pack-reference.mjs): gmOnly true or false, and an entry's text in words or in blocks (pf-18).
+    if (panel.gmOnly !== undefined && typeof panel.gmOnly !== 'boolean') notes.push(`${where}: gmOnly should be true or false; it stays the GM's.`);
     if (!Array.isArray(panel.entries) || panel.entries.length === 0) notes.push(`${where} has no entries.`);
     else for (const entry of panel.entries) {
-      if (!isObject(entry) || !isText(entry.heading) || !isText(entry.text)) notes.push(`${where}: each entry needs a heading and text.`);
+      if (!isObject(entry) || !isText(entry.heading) || !isPanelText(entry.text)) notes.push(`${where}: each entry needs a heading and text.`);
       else if (entry.tableId !== undefined && !(isText(entry.tableId) && tables.has(entry.tableId))) notes.push(`${where}, "${entry.heading}": tableId isn't a table in this pack.`);
     }
   }

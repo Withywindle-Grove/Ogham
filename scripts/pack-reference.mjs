@@ -10,6 +10,8 @@
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
+/** A panel entry's text: words, or the book's blocks `{ blocks: [ … ] }` (pf-18; the GM reference reads them as words). */
+export const isPanelText = (text) => isText(text) || (isObject(text) && Array.isArray(text.blocks) && text.blocks.length > 0);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 
 /** Every rules set's gmReference panels. Never throws on odd input. */
@@ -32,7 +34,7 @@ export function gmReferenceNotes(file) {
       if (entries.length === 0) return notes.push(`${where}, panel ${name} has no entries; it won't show.`);
       entries.forEach((entry, e) => {
         const which = isObject(entry) && isText(entry.heading) ? `"${entry.heading.trim()}"` : `#${e + 1}`;
-        if (!isObject(entry) || !isText(entry.text)) notes.push(`${where}, panel ${name}, entry ${which} has no text.`);
+        if (!isObject(entry) || !isPanelText(entry.text)) notes.push(`${where}, panel ${name}, entry ${which} has no text.`);
       });
     });
   }
