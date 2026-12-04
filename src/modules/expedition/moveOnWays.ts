@@ -13,8 +13,8 @@ import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type Route
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
-import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type OldIdsReads, type RuleSwitch } from './placeRules.ts';
-import { renamedLocationId, renamesIn } from './renamedPlaces.ts';
+import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
+import { renamedLocationId, renamesIn, type PackLocationReads } from './renamedPlaces.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -250,13 +250,14 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
   let hereEntry = String(herePlace.data.pack_entry_id);
+  const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
 
   const [routeRows, firstHere] = await Promise.all([db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'), hereLocation(hereEntry)]);
   let hereRow = firstHere;
   if (routeRows.error || hereRow.error) return null;
   if (!hereRow.data) {
-    const renamed = await renamedLocationId(db, packId, hereEntry);
+    const renamed = await renamedLocationId(db, packId, hereEntry, oldIdsReads);
     if (renamed === null) return null;
     if (renamed) {
       hereEntry = renamed;
@@ -351,7 +352,6 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const oldIdsReads: OldIdsReads = new Map();
   const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (!switches || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));

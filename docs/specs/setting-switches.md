@@ -3,7 +3,7 @@ status: written by the designer from Francis's `/to-spec` of 2026-12-01 (loop 7b
 loop: 7b, spec C of five (lb-9): A `docs/specs/setting-format.md`; B `docs/specs/adventure-format.md`; C the setting's switches; D `docs/specs/update-at-scale.md`; E `docs/specs/place-words.md`
 rulings: docs/design/rulings/loop7b-setting-and-adventure-packs-2026-11-30.md (lb-2, lb-3, lb-11, lb-12, lb-13, lb-14, lb-15, lb-16, lb-25). Loop 7's switches (`docs/specs/supplement-switches.md`: sp-2, sp-10, sp-14, sp-15, C-1 A, C-2 A, C-3), the Optional rules list as built (lr-6, lr-7, tf-1 to tf-5, rc-fold, A1, bq3-13, ex-7, fl-1), the Switch (ds-1c, tg-1)
 intents: docs/intents/2026-11-30-setting-and-adventure-packs.md (accepted 2026-11-30)
-mockups: december/57-the-settings-switches.html, frames 57-1 to 57-5 (approved 2026-11-30, Francis: "Yes"). Page 56 (approved 2026-11-30) stays the supplement's
+mockups: december/57-the-settings-switches.html, frames 57-1 to 57-5 (approved 2026-11-30, Francis: "Yes"). Page 56 (approved 2026-11-30) stays the supplement's. For pick lists and adventures in a setting's chapters: december/62-design-sitting-4-december.html, frames 62-1 and 62-3 (tablet; approved 2026-12-04, Francis: "A", approved as drawn), read with the section "Ruled at the design sitting of 4 December 2026"
 order: after loop 7 spec C (`supplement-switches`) and 7b-A (`setting-format`) merge to `main`: it extends C's source group and allowed state, and reads A's `startsOn` and its core-and-toolkit split
 estimate: 6 / 8 / 12 builder turns, low / likely / high, before review rounds (sitting A's "3 to 5 tickets"; 4 expected)
 ---
@@ -153,3 +153,38 @@ A good test checks what the GM sees and what a tap does: a row's words, a chapte
 | `settingChapters`, `choiceCounts`, the core rule row | not found: new in this spec |
 
 **Ruled at sitting B (Francis, 2026-12-01, "Go with your leans"):** C-1 7b-A (`setting-format`) wins where the two read a core rule differently; this spec's words follow. C-2 A (each core rule in the `parts` order, then the options and second-level groups that name it, then anything naming no core rule in file order). C-3 A (a pick-one is a choice, never counted as on; a chapter whose only choices are pick-ones names the chosen way).
+
+## Ruled at the design sitting of 4 December 2026
+
+`docs/design/rulings/design-sitting-2026-12-04.md` (ds4-1 to ds4-7, ds4-crit, ds4-words). Mockup: `december/62-design-sitting-4-december.html`, frames 62-1 and 62-3 (tablet), approved 2026-12-04 by Francis. Phone: 62-3, 62-4, 62-5's lean and 62-8 approved by Claude the same day; 62-2 is not (the rulings file says what fails), so the phone's Rules tab follows these lines and the built parts' own 8 px. Where a line here and an earlier line of this spec differ, this one holds.
+
+**A pick list in a setting's chapters** (ds4-1, 62-1, 62-3).
+- A pick list ("Allowed classes", "Allowed kindreds") is a row in the chapter of the core rule it limits, right under that rule, on the Rules tab and on set-up step 3.
+- Its control is the built button, "9 of 12 allowed ▾", opening the built pick-list pop-up (page 56). Nothing new is built for it. On a phone the button is full width under the words.
+- On the Rules tab its line says "Changes <core rule>", as an optional rule does. On set-up core rules are not listed, so it has no such line.
+- **No line while everything is allowed** (finding 3): set-up does not say "All 12 are allowed until you say otherwise"; the button says it.
+- **It has an ⓘ** (finding 2), as every row round it: "Off: nobody new can pick it. A character who has it keeps it, and you are told."
+- It is not counted among a chapter's choices (it is never on or off). The chapter's line names it only when something is off: **"3 classes off"**, after the counts ("5 choices, 2 on; 3 classes off"); **on a phone "3 off"** (finding 4, ds4-words).
+- A member off and in use says so on the row: the built Warning lines, "Reed-witch is off and used by 2 characters", as on a supplement's pick list.
+- Nothing allowed stays possible, with no confirm (Undo over confirm): the row carries the Warning line **"No class is allowed: nobody can make a character."** (ds4-words; finding 5).
+- A setting with no optional rules and a pick list: the pick list sits between the one line and the toolkit's row (62-4).
+
+**A setting's own adventures** (ds4-2, 62-1, 62-3).
+- One "Adventures" fold after the last chapter, with its count ("Adventures, 2, 1 allowed"), on the Rules tab and on set-up. Each adventure is a whole-row Switch, off until allowed, exactly as a supplement's (page 56, frame 56-3; 60-4).
+- An allowed adventure's own rules sit under its row, **one indent in, not two** (finding 6), each saying "From <adventure>".
+- On set-up the fold is last and nothing else says it is there (finding 7: as drawn).
+
+**Which packs show in chapters** (ds4-3).
+- Any pack split into chapters shows in chapters.
+- Only the pack that needs no other pack is headed "The setting.". An add-on reads "Written for <setting>.", and its author adds nothing for that: the app tells an add-on by the pack it needs.
+- ⚑ The designer reads "the pack it needs" as the pack's `requires` (the rulings file, Assumption 1). #459 as built tells a setting by its kind, its parts and no `meta.prefers`: the builder lists the difference in its `pr-text.md` if the brief said otherwise.
+
+**A setting with no choices on set-up step 3** (ds4-4, 62-8). As built: the Rules tab's words, "The setting. No choices.", the one line, then its toolkit. "No choices" said twice stays (finding 11).
+
+**The chosen way** (ds4-5, ds4-6, 62-5 row B). A pick-one's segments are 8 px apart, as built, never joined; the chosen one carries ✓ before its name. This holds on every screen that draws a rule row, not only in a setting's chapters: the build outside this spec is its own ticket (`docs/specs/design-sitting-2026-12-04-ticket-drafts.md`). Pages 56 and 57 draw the segments joined: the ruling wins over those pictures.
+
+**The ▾ row on a phone** (ds4-7, 62-5's lean). The ▾ button full width under the words; the description and the page on one line.
+
+**Scope checks for the builder,** added: a pick list or an adventure anywhere but the places above; any new control for a pick list; the pick-list pop-up changed; a confirm before the last class is switched off.
+
+**Testing, added.** Unit: a pick list's row in its chapter under its core rule, on both screens; no line on set-up while all are allowed; "3 classes off" on a chapter's line and nothing while none is off; the nothing-allowed Warning line; the Adventures fold after the last chapter, an adventure off until allowed, its own rule at one indent; an add-on in chapters headed "Written for <setting>.". Layout, at 1180 × 820 and 375, light and dark: 62-1 and 62-3; at 375 the chapter line reads "3 off"; every target 44 px and 8 px from every other (two fold lines stacked excepted), which the phone drawing 62-2 does not show.

@@ -84,7 +84,7 @@ Loop 7 of the build loop, spec B. It makes an Update safe to run on a pack that 
 - Counts as 56-5: Renamed, Removed, New, Changed, each a row with ›, opening its list; a zero count is not drawn. One accent button, "Update in N campaigns" ("Update" when N is 0). Built in the existing preview (`PackPreview`), replacing its "added / changed" lines for the update mode.
 
 **Update all from a folder (B4; data and logic; its screen waits for the follow-up page, B-3 A).**
-- A pure function orders a set of read packs by `requires` (a cycle or a missing need is named and that pack skipped) and pairs each with its library pack (by `meta.id` and `meta.replaces`) or marks it new.
+- A pure function orders a set of read packs by `requires` (a cycle or a missing need is named and that pack skipped) and pairs each with its library pack (by `meta.id` and `meta.replaces`) or marks it new when it has an id the library lacks; a file with no `meta.id` is skipped and named (#464, built in #498).
 - Each pack's update runs the same command as a single Update, in order, stopping at the first failure with what was done said.
 - The run (page 58, p58-2, p58-3): no Skip; ✕ ends the run and what is saved stays; at the end one toast with one Undo for the whole run, each file's Undo (B-2 A) in reverse.
 - The built Import button's label becomes "Import files" with this ticket (page 58, approved 2026-12-02).
