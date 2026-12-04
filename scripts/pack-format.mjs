@@ -164,6 +164,9 @@ function traitListNotes(file) {
     // of-7 (G-120): a list rolled more than once may say its results must differ.
     if (raw.distinct !== undefined && typeof raw.distinct !== 'boolean') notes.push(`${where}: distinct should be true or false (true: rolled more than once, the results differ).`);
     // pf-16 (ruled 2026-11-13): how many times a character rolls or picks on the list at creation; absent is 1.
+    // ZS-F5: picks at set levels, `atLevels` (whole numbers of 1 or more, rising) with `forClasses` (class ids).
+    if (raw.atLevels !== undefined && !(Array.isArray(raw.atLevels) && raw.atLevels.length > 0 && raw.atLevels.every((l, i) => Number.isInteger(l) && l >= 1 && (i === 0 || l > raw.atLevels[i - 1])))) notes.push(`${where}: atLevels should be a list of levels, whole numbers of 1 or more, rising ([1, 5, 10]).`);
+    if (raw.forClasses !== undefined && !(Array.isArray(raw.forClasses) && raw.forClasses.length > 0 && raw.forClasses.every(isText))) notes.push(`${where}: forClasses should be a list of class ids.`);
     if (raw.rolls !== undefined && !(Number.isInteger(raw.rolls) && raw.rolls >= 1)) notes.push(`${where}: rolls should be a whole number of 1 or more (how many times a character rolls or picks on the list), not ${JSON.stringify(raw.rolls)}.`);
     if (!Array.isArray(raw.entries) || raw.entries.length === 0) {
       notes.push(`${where} has no entries.`);
@@ -615,9 +618,12 @@ function armourNotes(where, armour, itemsById) {
     const instead = key === 'ascending' ? ' (write aac)' : key === 'descending' ? ' (write ac)' : '';
     notes.push(`${where}: armour.${key} isn't read${instead}; the block takes ${list(ARMOUR_KEYS)}.`);
   }
-  for (const key of ARMOUR_KEYS.filter((k) => !ARMOUR_NOT_NUMBERS.includes(k) && armour[k] !== undefined && !isWhole(armour[k]))) {
+  // `ac` may be { value, when } (ZS-T7): the AC while a condition holds, in words.
+  const acWhen = isObject(armour.ac);
+  for (const key of ARMOUR_KEYS.filter((k) => !ARMOUR_NOT_NUMBERS.includes(k) && armour[k] !== undefined && !(k === 'ac' && acWhen) && !isWhole(armour[k]))) {
     notes.push(`${where}: armour.${key} should be a whole number.`);
   }
+  if (acWhen && !(isWhole(armour.ac.value) && isText(armour.ac.when))) notes.push(`${where}: armour.ac should be a whole number or { value, when }: a whole number and the words for when it holds.`);
   // An armour.vs row with no `against` (A-D17).
   const vs = Array.isArray(armour.vs) ? armour.vs : [];
   vs.forEach((row, i) => {

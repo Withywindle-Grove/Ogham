@@ -13,6 +13,7 @@ import { entryOptionSpec, specParts } from '../src/modules/library/optionGate.ts
 import { PACK_PARTS, PLAYER_FACING } from '../src/modules/library/packFile.ts';
 import { adjustDice, atPath } from '../src/modules/library/patches.ts';
 import { hiddenByKind, planSet, withSet } from '../src/modules/library/patchPath.ts';
+import { isListForm, plainPath } from './pack-patch-lists.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -192,11 +193,12 @@ export function patchPathErrors(file) {
     if (!isObject(patch) || !isObject(patch.change)) return;
     const kind = isObject(patch.match) && isText(patch.match.kind) ? patch.match.kind.trim() : '';
     for (const path of Object.keys(patch.change)) {
-      const plan = planSet({}, path.trim());
+      // A list member's step (ZS-T1) is checked as its list's name: `abilities[name=…]` as `abilities`.
+      const plan = planSet({}, plainPath(path.trim()));
       if (plan.kind === 'refused' && (plan.reason === 'forbidden' || plan.reason === 'empty')) errors.push(`${patchLabel(i)}: change "${path}" is refused: ${plan.text}.`);
       // A field the match's kind hides by name, by any operation (pf-19a, widened): the kind and the first step suffice.
       else {
-        const hidden = kind ? hiddenByKind(kind, path.trim()) : null;
+        const hidden = kind ? hiddenByKind(kind, plainPath(path.trim())) : null;
         if (hidden) errors.push(`${patchLabel(i)}: change "${path}" is refused: ${hidden.text}.`);
       }
     }
@@ -223,7 +225,8 @@ function planPatchSets(patch, found) {
   for (const entry of found) {
     let data = isObject(entry.data) ? entry.data : {};
     for (const [raw, value] of Object.entries(patch.change)) {
-      if (!isSet(value)) continue;
+      // A patch into a list (ZS-T1) is no plain set: whether its member is there is the stack's check (#587).
+      if (!isSet(value) || isListForm(raw, value)) continue;
       const path = raw.trim();
       const plan = planSet(data, path, entry.kind, value);
       if (!plans.has(path)) plans.set(path, new Map());
@@ -255,6 +258,8 @@ export function patchLibraryErrors(packs) {
           const plan = plans[0];
           // Said by patchPathErrors, from the one file: a forbidden or empty step, a field the kind hides by name.
           if (plan.reason === 'forbidden' || plan.reason === 'empty' || plan.reason === 'hidden') continue;
+          // A section that holds a list, set whole where the entry lacks it, is ZS-T1's (a note, patchLibraryNotes).
+          if (plan.reason === 'list' && sectionHoldingList(patch, path)) continue;
           errors.push(`${pack.name}: ${patchLabel(i)}: change "${path}" is refused on ${id}: ${plan.text}.`);
         }
       }
@@ -262,6 +267,9 @@ export function patchLibraryErrors(packs) {
   }
   return errors;
 }
+
+/** Whether a patch's set at `path` is a group of fields (a section), not a list itself (ZS-T1: it may hold lists). */
+const sectionHoldingList = (patch, path) => isObject(Object.entries(patch.change).find(([raw]) => raw.trim() === path)?.[1]);
 
 /** A rules set's sections players never read (07; G-45): a patch changing one reaches only the GM. */
 const RULES_SET_GM_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
@@ -311,18 +319,23 @@ export function patchLibraryNotes(packs) {
           // A set value makes a path the entry lacks (pf-19): listed here, so a slip of the pen shows; a set that can't
           // be made is an error (patchLibraryErrors). Every other change on a missing path still changes nothing, unless
           // a set makes it.
-          if (isSet(value)) {
+          if (isListForm(path, value)) {
+            // A patch into a list (ZS-T1): listed from the file alone (pack-patch-lists.mjs); its member is the stack's (#587).
+          } else if (isSet(value)) {
             const making = [...(planned.get(path.trim()) ?? new Map())].filter(([, plans]) => plans.some((p) => p.kind === 'create')).map(([id]) => id);
             // A group of fields is a section added (F3, ticket #305): named as such, a note, never a refusal.
             const section = isObject(value) ? 'adds a section' : 'sets a path';
             if (making.length > 0) notes.push(`${where}: change "${path}": ${making.join(', ')}: ${section} the entry doesn't have: ${path.trim()}.`);
+            // A section holding a list (ZS-T1): no error, but the app doesn't make it yet, so it is words meanwhile.
+            const listed = isObject(value) ? [...(planned.get(path.trim()) ?? new Map())].filter(([, plans]) => plans.every((p) => p.reason === 'list')).map(([id]) => id) : [];
+            if (listed.length > 0) notes.push(`${where}: change "${path}": ${listed.join(', ')}: adds a section holding a list the entry doesn't have: ${path.trim()}; the app doesn't apply it yet, so keep it as words too (ZS-T1).`);
           } else if (lacking.length === new Set(found.map((e) => e.packEntryId)).size) notes.push(`${where}: change "${path}": none of the ${found.length === 1 ? 'entry' : `${found.length} entries`} it matches has that field, so it changes nothing.`);
           else if (lacking.length > 0) notes.push(`${where}: change "${path}": ${lacking.join(', ')} ${lacking.length === 1 ? 'has' : 'have'} no such field, so nothing changes there.`);
           const isDelta = isObject(value) && ('delta' in value || 'times' in value);
           const odd = isDelta ? found.filter((e) => atPath(e.data, path).found && typeof atPath(e.data, path).value !== 'number' && !('delta' in value && typeof atPath(e.data, path).value === 'string' && adjustDice(atPath(e.data, path).value, 0) !== null)).map((e) => e.packEntryId) : [];
           if (odd.length > 0) notes.push(`${where}: change "${path}": ${'delta' in value ? 'delta' : 'times'} needs a number${'delta' in value ? ' or dice' : ''}, which ${odd.join(', ')} ${odd.length === 1 ? "doesn't" : "don't"} have there, so nothing changes there.`);
           // A field a matched entry keeps GM-only: the patch would tell players it's there, so it reaches only the GM.
-          const head = path.trim().split('.')[0].trim();
+          const head = plainPath(path.trim()).split('.')[0].trim();
           const keeping = [...new Set(found.filter((e) => gmOnlyFieldsOf(e).includes(head)).map((e) => e.packEntryId))];
           if (keeping.length > 0) notes.push(`${where}: change "${path}": ${keeping.join(', ')} ${keeping.length === 1 ? 'keeps' : 'keep'} "${head}" for the GM (gmOnly), so this patch reaches only the GM.`);
         }

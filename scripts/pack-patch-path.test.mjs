@@ -45,11 +45,14 @@ describe('a set that adds a section (F3, ticket #305)', () => {
     expect(patchLibraryErrors(both({ usual: { age: { base: 20 } } }))).toEqual([]);
   });
 
-  // Purpose: a set that would make a list, as its value or inside a new section, is refused as an error.
-  it('errs on a set that would make a list', () => {
+  // Purpose: a set whose value is a list on a path the entry lacks is refused as an error; a new section holding a list
+  // is no error since ZS-T1 (spec zine-rebuild), but a note that the app doesn't apply it yet.
+  it('errs on a set that makes a list, and notes a section holding one (ZS-T1)', () => {
     expect(patchLibraryErrors(both({ titles: ['Pup'], usual: { ages: [20, 40] } }))).toEqual([
       'Mire zine: patches #1: change "titles" is refused on reed-coat: the value set at "titles" holds a list, and a patch never makes a list; set the list in the pack that owns the entry.',
-      'Mire zine: patches #1: change "usual" is refused on reed-coat: the value set at "usual" holds a list, and a patch never makes a list; set the list in the pack that owns the entry.',
+    ]);
+    expect(patchLibraryNotes(both({ usual: { ages: [20, 40] } }))).toEqual([
+      'Mire zine: patches #1: change "usual": reed-coat: adds a section holding a list the entry doesn\'t have: usual; the app doesn\'t apply it yet, so keep it as words too (ZS-T1).',
     ]);
   });
 

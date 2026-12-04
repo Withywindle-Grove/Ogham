@@ -48,6 +48,8 @@ import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
+import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
+import { twoGateNotes } from './pack-part-gates.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5):
 //   npm run pack:check -- packs/a/a.pack.json packs/b/b.pack.json
@@ -168,6 +170,8 @@ async function checkOne(path) {
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
+  // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -194,6 +198,10 @@ async function checkOne(path) {
     console.log(
       `\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`,
     );
+
+  // Patches into a list (ZS-T1): a list, not a fault; the app doesn't apply them yet (spec zine-rebuild, Further Notes 2).
+  const listForms = listFormLines(file);
+  if (listForms.length > 0) console.log(`\nPatches into a list, which the app doesn't apply yet; keep each as words too until it does (${listForms.length}):\n${listForms.map((m) => `  - ${m}`).join('\n')}`);
 
   // Abilities an option switches (F2, plf-11): a list, not a fault, so a gate on the wrong ability shows.
   const switched = abilityOptionList(entries);
