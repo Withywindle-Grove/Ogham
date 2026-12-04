@@ -1,14 +1,80 @@
 // Claude Code hook (.claude/settings.json, PreToolUse on Bash and PowerShell): blocks a typed `supabase db push`, to any
-// target, and `npm run db:push`. The push to the main database is Francis's. `npm run db:push:test` and
-// `npm run db:dry-run` start the CLI from node, so they go through. It reads words, not text: a search or a commit
-// message with "db push" inside quotes is one word, and is no push. It stops a mistake; it is not a lock.
-// Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
+// target, and `npm run db:push`, with one exception (Francis, 4 Dec 2026): in manual mode (Claude Code's `default`
+// permission mode, where Francis approves each command at a prompt), `npm run db:push` typed on its own goes through
+// when a full backup of the main project (`npm run db:backup`) started in the last 30 minutes is in `backups/`.
+// `npm run db:push:test` and `npm run db:dry-run` start the CLI from node, so they go through. It reads words, not text:
+// a search or a commit message with "db push" inside quotes is one word, and is no push. It stops a mistake; it is not a lock.
+// Claude Code passes the tool call as JSON on stdin (its `permission_mode` and `cwd` included); exit code 2 blocks it and
+// shows the message on stderr.
 import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
 
+/** The block message when the call carries no permission mode Claude Code names. */
 export const MESSAGE =
-  'Blocked: Claude never types a database push. The test project: `npm run db:push:test`. ' +
-  'A list of what main lacks: `npm run db:dry-run`. The push to main is Francis\'s (CLAUDE.md, Database changes).';
+  'Blocked: Claude pushes to the main database only in manual mode, where Francis approves the command, and this ' +
+  'call does not say its mode. The test project: `npm run db:push:test`. A list of what main lacks: ' +
+  '`npm run db:dry-run` (CLAUDE.md, Database changes).';
+
+/** The block message in a mode other than manual. */
+export const wrongMode = (mode) =>
+  `Blocked: Claude pushes to the main database only in manual mode, where Francis approves the command; this session is ` +
+  `in "${mode}" mode. Ask Francis to switch to manual mode (shift+tab) and try again (CLAUDE.md, Database changes).`;
+
+/** The block message for a push in manual mode that is not `npm run db:push` on its own. */
+export const NOT_ALONE =
+  'Blocked: the push to main is typed on its own as `npm run db:push` (or `npm run db:push -- --include-all`), so ' +
+  'Francis sees exactly what he approves: no raw `supabase db push`, no other arguments, nothing before or after it.';
+
+/** The block message for a push in manual mode without a recent backup. */
+export const NO_BACKUP =
+  'Blocked: no full backup of the main project from the last 30 minutes in backups/. Run `npm run db:backup` first ' +
+  '(docs/testing.md, Backups).';
+
+/** How long a backup counts as fresh. */
+const FRESH_MINUTES = 30;
+
+/** A backup's file name, as db-backup.mjs writes it: main-<UTC yyyymmdd-hhmm>-<structure|data>.sql. */
+const BACKUP_FILE = /^main-(\d{8}-\d{4})-(structure|data)\.sql$/;
+
+/** The time a stamp (yyyymmdd-hhmm, UTC) names, or null when it is no real time. */
+function stampTime(stamp) {
+  const [y, mo, d, h, mi] = [stamp.slice(0, 4), stamp.slice(4, 6), stamp.slice(6, 8), stamp.slice(9, 11), stamp.slice(11, 13)].map(Number);
+  const time = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  return time.getUTCMonth() === mo - 1 && time.getUTCDate() === d && time.getUTCHours() === h && time.getUTCMinutes() === mi ? time : null;
+}
+
+/**
+ * The stamp of the newest full backup (both its structure and its data file) started at most 30 minutes before `now`,
+ * from the file names in backups/, or null when there is none. A stamp more than a minute ahead of `now` doesn't count.
+ */
+export function freshBackup(fileNames, now) {
+  const parts = new Map();
+  for (const name of fileNames) {
+    const match = BACKUP_FILE.exec(name);
+    if (match) parts.set(match[1], (parts.get(match[1]) ?? new Set()).add(match[2]));
+  }
+  let newest = null;
+  for (const [stamp, kinds] of parts) {
+    const time = stampTime(stamp);
+    if (!time || kinds.size < 2) continue;
+    const age = now.getTime() - time.getTime();
+    if (age > FRESH_MINUTES * 60_000 || age < -60_000) continue;
+    if (newest === null || stamp > newest) newest = stamp;
+  }
+  return newest;
+}
+
+/** The folder npm runs the push from (the nearest one up from `cwd` with a package.json), then its backups/ folder's file names. */
+function listBackups(cwd) {
+  let folder = resolve(cwd || process.cwd());
+  while (!existsSync(join(folder, 'package.json')) && dirname(folder) !== folder) folder = dirname(folder);
+  try {
+    return readdirSync(join(folder, 'backups'));
+  } catch {
+    return [];
+  }
+}
 
 /** Programs that run a quoted text as a command. */
 const SHELL = /^(?:bash|sh|zsh|powershell|pwsh|cmd|eval|iex|invoke-expression|start-process)$/;
@@ -65,10 +131,28 @@ export function pushes(text) {
   });
 }
 
-/** The block message, or null to let the call through. */
-export function decide(input) {
+/** True when the line is `npm run db:push` alone, with no arguments but `-- --include-all`. */
+function scriptPushAlone(text) {
+  const found = commands(text);
+  if (found.length !== 1) return false;
+  const [npm, run, script, ...rest] = found[0];
+  if (!/^npm(?:\.cmd)?$/i.test(npm ?? '') || run !== 'run' || script !== 'db:push') return false;
+  return rest.length === 0 || (rest.length === 2 && rest[0] === '--' && rest[1] === '--include-all');
+}
+
+/**
+ * The block message, or null to let the call through. `env` is for the tests: `listBackups(cwd)` gives the file names
+ * in backups/, `now` the time.
+ */
+export function decide(input, env = {}) {
   const command = input?.tool_input?.command;
-  return typeof command === 'string' && pushes(command) ? MESSAGE : null;
+  if (typeof command !== 'string' || !pushes(command)) return null;
+  const mode = input?.permission_mode;
+  if (typeof mode !== 'string' || mode === '') return MESSAGE;
+  if (mode !== 'default') return wrongMode(mode);
+  if (!scriptPushAlone(command)) return NOT_ALONE;
+  const files = (env.listBackups ?? listBackups)(input?.cwd);
+  return freshBackup(files, env.now ?? new Date()) ? null : NO_BACKUP;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
