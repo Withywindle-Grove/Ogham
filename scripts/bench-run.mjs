@@ -10,7 +10,7 @@ import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPackJson } from '../src/modules/library/packFile.ts';
 import { allowedRequest, BENCH_CAMPAIGN, BenchStop, checkBenchProject, loadBenchEnv, readBenchAccount, sessionKeyFor, signInBench } from './bench.mjs';
-import { BENCH_NAME, pickScreens, runBenchSteps } from './bench-steps.mjs';
+import { pickScreens, runBenchSteps } from './bench-steps.mjs';
 import { readPackOrBundle } from './pack-bundle.mjs';
 
 const stop = (message) => {
@@ -21,16 +21,27 @@ const stop = (message) => {
 export const BENCH_VIEWPORT = { width: 1180, height: 820 };
 
 /** The browsers the bench can drive, as the start-up message names them. */
-export const BROWSER_NAMES = { webkit: "WebKit (Safari's engine, as on an iPad)", chromium: 'Chromium (as in Chrome and Edge)' };
+const BROWSER_NAMES = { webkit: "WebKit (Safari's engine, as on an iPad)", chromium: 'Chromium (as in Chrome and Edge)' };
 
 /** The start-up message: which browser this run uses, and how to use the other. */
 export const browserMessage = (kind) => `Pack bench: using ${BROWSER_NAMES[kind]}. ${kind === 'webkit' ? 'Add --browser chromium for Chromium.' : 'Leave out --browser for WebKit.'}`;
 
 /** What to tell the person when the browser isn't installed on this computer, else null (the error is told as it is). */
 export function missingBrowserMessage(kind, error) {
-  if (!/Executable doesn't exist|npx playwright install/i.test(String(error?.message ?? error))) return null;
+  if (!/Executable doesn't exist/i.test(String(error?.message ?? error))) return null;
   const other = kind === 'webkit' ? 'chromium' : 'webkit';
   return `${BROWSER_NAMES[kind]} isn't installed on this computer. Install it with: npx playwright install ${kind} (or try --browser ${other}).`;
+}
+
+/** Launches the browser, or stops with the install command when it isn't on this computer (`type` is Playwright's). */
+export async function launchBrowser(kind, type) {
+  try {
+    return await type.launch();
+  } catch (error) {
+    const problem = missingBrowserMessage(kind, error);
+    if (problem) stop(problem);
+    throw error;
+  }
 }
 
 /** The file to try, its pack's name read as the app reads it, and the bytes as Playwright gives them to the page. */
@@ -90,14 +101,7 @@ async function startApp(project) {
  */
 async function openBrowser(kind, project, session) {
   const playwright = await import('@playwright/test');
-  let browser;
-  try {
-    browser = await playwright[kind].launch();
-  } catch (error) {
-    const problem = missingBrowserMessage(kind, error);
-    if (problem) stop(problem);
-    throw error;
-  }
+  const browser = await launchBrowser(kind, playwright[kind]);
   const context = await browser.newContext({ viewport: BENCH_VIEWPORT });
   const refused = [];
   const notAllowed = (url) => !allowedRequest(url.href, project.url);
@@ -135,7 +139,7 @@ export async function run({ argv, env, log = console.log, steps = benchRunSteps 
   try {
     const browser = await steps.openBrowser(args.browser, project, session);
     try {
-      const result = await steps.runSteps(browser.page, { home: app.url, file: file.file, packName: file.packName, campaign: BENCH_CAMPAIGN, displayName: BENCH_NAME, out, screens: args.screens });
+      const result = await steps.runSteps(browser.page, { home: app.url, file: file.file, packName: file.packName, campaign: BENCH_CAMPAIGN, out, screens: args.screens });
       if (browser.refused.length > 0) stop(`The app tried to reach another project, refused: ${[...new Set(browser.refused.map((u) => new URL(u).host))].join(', ')}`);
       log('');
       log(`Pack bench: ${file.packName}${file.bundle ? ' (a bundle)' : ''}`);

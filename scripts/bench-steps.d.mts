@@ -23,8 +23,6 @@ export interface BenchInput {
   /** The folder the pictures are saved in. */
   out: string;
   screens?: string[];
-  /** What a new account is called on the first-run screen (BENCH_NAME when left out). */
-  displayName?: string;
 }
 
 export function runBenchSteps(page: Page, input: BenchInput): Promise<{ saved: string[]; notes: string[]; updated: boolean; namedAs: string | null }>;

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { makeZip } from '../src/testing/makeZip.ts';
 import { BENCH_CAMPAIGN, BenchStop } from './bench.mjs';
-import { browserMessage, missingBrowserMessage, readArgs, readBenchFile, run } from './bench-run.mjs';
+import { browserMessage, launchBrowser, missingBrowserMessage, readArgs, readBenchFile, run } from './bench-run.mjs';
 import { BENCH_NAME, pickScreens, SCREENS } from './bench-steps.mjs';
 
 const fixture = resolve(fileURLToPath(new URL('.', import.meta.url)), 'fixtures/m5b-creation.fixture.json');
@@ -146,16 +146,27 @@ describe('the start-up message and the first-run name (#549)', () => {
     expect(missingBrowserMessage('chromium', missing)).toMatch(/isn't installed.*npx playwright install chromium.*--browser webkit/);
     expect(missingBrowserMessage('webkit', missing)).toMatch(/npx playwright install webkit.*--browser chromium/);
     expect(missingBrowserMessage('webkit', new Error('the display is gone'))).toBeNull();
+    // A missing system library is a different fix (`npx playwright install-deps`), so it is left as it is.
+    expect(missingBrowserMessage('webkit', new Error('Host system is missing dependencies to run browsers. Please install them with: npx playwright install-deps'))).toBeNull();
   });
 
-  // Purpose: the run gives the steps the name to type on the first-run screen, and says in its summary when a new
-  // account was named; an account that had its name says nothing about it.
-  it('passes the display name on and reports a new account named', async () => {
+  // Purpose: the real launch step stops with the install command when the browser is missing, and rethrows any other error untouched.
+  it('stops the launch on a missing browser, and rethrows other errors', async () => {
+    const failing = (message) => ({ launch: async () => { throw new Error(message); } });
+    const gone = failing("Executable doesn't exist at /somewhere/chrome");
+    await expect(launchBrowser('webkit', gone)).rejects.toThrow(BenchStop);
+    await expect(launchBrowser('webkit', gone)).rejects.toThrow(/npx playwright install webkit/);
+    const other = launchBrowser('webkit', failing('the display is gone'));
+    await expect(other).rejects.toThrow('the display is gone');
+    await expect(other).rejects.not.toBeInstanceOf(BenchStop);
+  });
+
+  // Purpose: the run says in its summary when a new account was named; an account that had its name says nothing about it.
+  it('reports a new account named', async () => {
     const first = recorder();
     first.seen.namedAs = BENCH_NAME;
     const lines = [];
     await run({ argv: [fixture, '--out', out()], env: testEnv, log: (l) => lines.push(l), steps: first.steps });
-    expect(first.seen.input.displayName).toBe('Pack bench');
     expect(lines.join('\n')).toContain('first run: the account was asked what to call it, and is now "Pack bench"');
 
     const again = recorder();
