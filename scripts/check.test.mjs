@@ -36,6 +36,9 @@ describe('the full check', () => {
       'npm run docs:check',
       'node scripts/check-function-lineage.mjs',
     ]);
+    // The second step: the unit tests.
+    const runner = readFileSync(fileURLToPath(new URL('./check.mjs', import.meta.url)), 'utf8');
+    expect(runner).toContain("if (!(await runAlone('npm test'))) return fail('unit tests');");
     expect(scripts.build).toBe(`${scripts.typecheck} && vite build`);
   });
 });

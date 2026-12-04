@@ -273,10 +273,10 @@ jobs:
       - run: ${{ matrix.run }}
 
   # A required check: it sums up the parts above, and does a docs-only change's one check itself. It runs even when the
-  # changes job failed, and then goes red: a skipped job would count as a pass.
+  # changes job failed or the run was cancelled, and then goes red: a skipped job would count as a pass.
   check:
     needs: [pick, changes, check-part]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     # A group of its own, so check runs at once (cq-1b, Francis 2026-11-18).
     concurrency:
@@ -426,11 +426,11 @@ jobs:
 
   # The required "database" check (the main branch's rules name it): green when the shards were skipped because
   # nothing they test changed, when database already passed for this commit (a label was just added), or when all
-  # three passed; red if the changes job failed or any shard failed, timed out or was cancelled. It skips only when
-  # the whole run is cancelled (a newer push replaces it).
+  # three passed; red if the changes job failed or any shard failed, timed out or was cancelled. A cancelled run
+  # turns it red too: skipped, it would count as a pass.
   database:
     needs: [pick, changes, database-shard]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 5
     steps:
@@ -549,7 +549,7 @@ jobs:
   # It runs even when the changes job failed, and then goes red: a skipped job would count as a pass.
   layout:
     needs: [pick, changes, layout-shard]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 5
     steps:
@@ -596,7 +596,7 @@ jobs:
       failure() && github.event_name == 'pull_request' && needs.redraw.outputs.pushed != 'true'
       && (needs.changes.result == 'failure' || needs.check.result == 'failure' || needs.database.result == 'failure'
           || (needs.layout.result == 'failure' && needs.changes.outputs.layout_plan != 'wait'))
-      && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]'
+      && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]' && !cancelled()
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 15
     continue-on-error: true

@@ -372,10 +372,13 @@ describe('the workflow uses the plan', () => {
     expect(planJobs({ event: 'pull_request', action: 'synchronize', labels: [], kind: 'docs', screens: true }).layout).toBe('skip');
   });
 
-  // The three required jobs run even if the changes job fails, so a broken plan can't show up as a skipped (green) check.
-  it('keeps the required jobs from being skipped when the changes job fails', () => {
-    expect(workflow).toMatch(/\n {2}check:\n {4}needs: \[pick, changes, check-part\]\n {4}if: \$\{\{ !cancelled\(\) \}\}/);
-    expect(workflow).toMatch(/\n {2}layout:\n {4}needs: \[pick, changes, layout-shard\]\n {4}if: \$\{\{ !cancelled\(\) \}\}/);
+  // The three required jobs run even if the changes job fails or the run is cancelled, so neither can show up as a
+  // skipped (green) check. Nor does a cancelled run start a triage.
+  it('keeps the required jobs from being skipped when the changes job fails or the run is cancelled', () => {
+    expect(workflow).toMatch(/\n {2}check:\n {4}needs: \[pick, changes, check-part\]\n {4}if: \$\{\{ always\(\) \}\}/);
+    expect(workflow).toMatch(/\n {2}database:\n {4}needs: \[pick, changes, database-shard\]\n {4}if: \$\{\{ always\(\) \}\}/);
+    expect(workflow).toMatch(/\n {2}layout:\n {4}needs: \[pick, changes, layout-shard\]\n {4}if: \$\{\{ always\(\) \}\}/);
+    expect(workflow).toContain("github.actor != 'dependabot[bot]' && !cancelled()\n");
   });
 
   // Purpose: the four parts of check are the whole of `npm run check`: its static step, and every shard of the tests.

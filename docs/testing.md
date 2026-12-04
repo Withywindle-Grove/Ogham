@@ -40,7 +40,7 @@ How we keep things from breaking as the app grows. Automated checks catch most m
 | `npm run docs:check` | The docs drift check on its own (see Docs checks) |
 | `npm run docs:fold` | Fold the new `09` lines waiting in `docs/09-new/` into the decisions log, in date order, and delete them; a docs-sync branch only (`.claude/README.md`, Saving CI minutes) |
 
-A pass ends with the build's "✓ built" line, no errors above it, and below it the slow-test report. A failure prints what broke and stops there; the parts after it don't run.
+A pass ends with "check: passed", below the slow-test report. A failure ends with "check: FAILED" and the parts that failed; each part's own output is above, under its name.
 
 **The slow-test report** (check 9, cs-34) is the last thing a full check prints, after the tests: "Slow-test report", the count of unit tests over 300 ms, then the slowest 20 with their times and files, slowest first, and "… and N more" with the command for the rest (or "none over 300 ms"), and when those times were saved. Read it there, locally or in the log of each GitHub **check part tests N/3** job (each lists its own shard's). It never fails the check; a listed test needs a reason, or a fix. The runner saves the times (`scripts/slow-tests.mjs`, a reporter set in `vite.config.ts`) to `node_modules/.cache/tome-slow-tests.json`; `node scripts/slow-tests.mjs` prints the report again from the last `npm test`, and `node scripts/slow-tests.mjs --all` lists every slow test. Each test run deletes the last run's times when it starts, so the report never shows an older run's.
 

@@ -3,10 +3,10 @@
 // - The default export is a Vitest reporter (vite.config.ts, `reporters`, after Vitest's own). When a test run starts
 //   it deletes the last run's timings; when the run ends it saves each unit test's file, name and time, with the
 //   time it saved them, to TIMINGS_FILE. It prints nothing.
-// - Run as a script (`node scripts/slow-tests.mjs`, the last step of `npm run check`, after the build), it prints the
+// - Run as a script (`node scripts/slow-tests.mjs`, the last step of `npm run check`, after the tests), it prints the
 //   summary: the count of unit tests over 300 ms and the slowest 20, each with its time, and when those timings were
 //   saved. `--all` lists every slow test. It always exits 0.
-// The summary is printed after the build, not by the reporter, so it is the last thing the check shows. It is short
+// The summary is printed after the tests, not by the reporter, so it is the last thing the check shows. It is short
 // (the slowest 20, not all of them) so it gets read (docs/09-decisions-log.md, [process], 27 Nov).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
