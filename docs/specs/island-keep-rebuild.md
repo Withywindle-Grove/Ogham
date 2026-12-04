@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-04 by /to-spec; sitting B next
+status: sitting B done 2026-12-04 (test seams: as described); tickets #589 (#591 to #593)
 loop: 10, one spec
 rulings: the island keep survey's doubts, ruled with Francis on 2026-12-04 (AS-S1 to S4, AS-F1 to F7) and by the driver (AS-T1 to T4, technical); the private survey and answers files are on the PC and in Drive; the doubt file is in the private notes
 intents: Francis's work order of 2026-12-04, step 2 "Adventure pack import" ("1. Full build 2. Every build needs spec 3. Both can run"); the adventure picked 2026-12-04 ("Island keep")
@@ -53,9 +53,9 @@ The format and the checker learn the ruled shapes first (tickets 1 and 2). Then 
 
 ## Implementation Decisions
 
-**The private build** (the Pack Creator; not in the repository): nine parts, built in stages of the Pack Creator's choosing; the skill's checks per stage; the hand-over into Drive import. The private id is Francis's own slug (AS-S1); the repository names it by its alias (⚑ 1). `meta.code` stays the old one; `requires` names `classic-advanced-2` (min 0.7); a `meta.changelog`. The 23 reading questions of the private survey go to Francis with real examples and pages (his standing rule) before the stage that needs them.
+**The private build** (the Pack Creator; not in the repository): nine parts, built in stages of the Pack Creator's choosing; the skill's checks per stage; the hand-over into Drive import. The private id is Francis's own slug (AS-S1); the repository names it `raiding-keep`. `meta.code` stays the old one; `requires` names `classic-advanced-2` (min 0.7); a `meta.changelog`. The 23 reading questions of the private survey go to Francis with real examples and pages (his standing rule) before the stage that needs them.
 
-**Parts** (AS-S2): one `toolkit` part (background, running it, endings, appendices, pre-mades); one `adventure` part for rumours and hooks; seven `adventure` parts: the harbour, the beach, the grounds, the cellar, level 1, level 2, level 3. The keep's opening pages (what the party knows, the arrival, the keep's table, eight stat blocks) sit in level 1's part (⚑ 2).
+**Parts** (AS-S2): one `toolkit` part (background, running it, endings, appendices, pre-mades); one `adventure` part for rumours and hooks; seven `adventure` parts: the harbour, the beach, the grounds, the cellar, level 1, level 2, level 3. The keep's opening pages (what the party knows, the arrival, the keep's table, eight stat blocks) sit in level 1's part (sitting B).
 
 **The three built areas** (AS-S3): re-read from the book; every old entry id kept; the old links, times and rulings are the sketch; each link carries `added: true`; one picture per area for one approval; the 15 hidden things renamed through `replaces` (the code-first ids ruled for the zine).
 
@@ -104,10 +104,10 @@ The format and the checker learn the ruled shapes first (tickets 1 and 2). Then 
 
 ## Further Notes
 
-**⚑ for sitting B**
-1. **The repository alias** for Francis's slug (the zine took `zine-collection`). Lean: `island-keep-2`.
-2. **The keep's opening pages** (what the party knows, the arrival, the keep's table, eight stat blocks) belong to no one level. Lean: level 1's part, where the arrival is.
-3. **Ticket order:** tickets 1 to 3 touch the same files as the zine's tickets (07, the checker, 11), so each is blocked by the zine's matching ticket. The private build does not wait for them (it writes the ruled fields and lists the checker's notes per stage, as the zine's). Confirm.
+**Ruled at sitting B (Francis, 2026-12-04)**
+1. **The repository alias:** "raiding-keep".
+2. **The keep's opening pages:** "Level 1 (Recommended)": level 1's part holds them.
+3. **Ticket order:** "Yes (Recommended)": tickets 1 to 3 follow the zine's matching tickets; the private build does not wait for them.
 
 **Assumptions (each could become a doubt):**
 1. The survey's counts hold: 468 plan lines, about 445 ids, nine parts, no option, group or patch on the setting.
