@@ -1157,6 +1157,25 @@ describe('the trail and reading ahead (B2)', () => {
     expect(within(sheet).getByRole('switch', { name: 'Shared with the party: What the cove knows' }).getAttribute('aria-checked')).toBe('true');
   });
 
+  // Purpose (#465; hard rule 5): at a Location whose Area an Update renamed, a section of the Area shared before the rename
+  // reads as shared, and the GM's tap takes back that same share; the Location may still name its Area by the old id.
+  it("takes back a renamed Area's section shared before the rename", async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const shared = await world.db.rpc('set_knowledge_share' as never, { campaign, group_no: 1, pack: 'pack-reed', entry_id: COVE.id, section_at: 0, share: true } as never);
+    expect((shared as { error: unknown }).error).toBeNull();
+    const entry = world.tables.library_entries.find((e) => e.pack_entry_id === COVE.id)!;
+    Object.assign(entry, { pack_entry_id: 'the-cove-now', data: { ...COVE, id: 'the-cove-now', replaces: [COVE.id] } });
+    forgetPackPlaces();
+    page(trip, row);
+    await user.click(await screen.findByRole('button', { name: 'Knowledge' }));
+    const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
+    expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
+    await user.click(within(sheet).getByRole('switch', { name: 'Shared with the party: What the cove knows' }));
+    expect(await within(sheet).findByText('0 of 1 section shared.')).toBeTruthy();
+    expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[COVE.id, false]]);
+  });
+
   // Purpose (sitting C of loop 4, ⚑ 7): reading ahead another Location of the party's own Area, the eye on that Area's
   // section shares it, the same one share under the Area as at the party's place, with no pop-up; the toast says "the
   // party" (⚑ 5); the Location's own section still explains (B2) and shares nothing.

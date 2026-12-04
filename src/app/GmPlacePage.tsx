@@ -410,7 +410,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const readingPartyArea = !!reading && !!current && !!packPlaces && !!knowledgeArea && ancestorsOf(packPlaces, current).some((p) => samePlace(p, { packId: reading.packId, entryId: knowledgeArea.entryId }));
   const knowledgeBlocked = (from: KnowledgeFrom) => !!reading && !readingHolder && !(from === 'area' && readingPartyArea);
   // A place or Area an Update renamed: its entry's id now, with the ids it had, under which earlier shares are kept (#465).
-  const [hereEntry, areaEntry] = placeChain;
+  const [hereEntry] = placeChain;
+  const areaEntry = placeChain.find((e) => e.entryId === knowledgeArea?.entryId);
   const sharing = useKnowledgeSharing({
     db,
     user,

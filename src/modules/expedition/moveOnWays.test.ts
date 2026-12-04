@@ -435,11 +435,12 @@ describe('the GM’s read', () => {
 });
 
 describe('a place made before its entry was renamed (#315 part c)', () => {
-  /** The pack after an Update that renames a location: the new id, the old one kept in `replaces`, routes naming the new. */
-  const rename = (t: Awaited<ReturnType<typeof mere>>, old: string, now: string) => {
+  /** The pack after an Update that renames a location: the new id, the old one kept in `replaces`, routes naming the new (or still the old). */
+  const rename = (t: Awaited<ReturnType<typeof mere>>, old: string, now: string, routesToo = true) => {
     const entry = t.world.tables.library_entries.find((e) => e.kind === 'location' && e.pack_entry_id === old)!;
     entry.pack_entry_id = now;
     entry.data = { ...(entry.data as Record<string, unknown>), id: now, replaces: [old] };
+    if (!routesToo) return;
     for (const route of t.world.tables.library_entries.filter((e) => e.kind === 'route')) {
       const data = route.data as Record<string, unknown>;
       route.data = { ...data, ...(data.from === old ? { from: now } : {}), ...(data.to === old ? { to: now } : {}), ...(data.opensAfter === old ? { opensAfter: now } : {}) };
@@ -472,5 +473,80 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     rename(t, 'islet', 'islet-camp');
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(read.ways.map((w) => w.farEnd)).toContain('loft');
+  });
+
+  // Where the pack's routes still name a renamed place by its old id (#546): the GM's Move on lists the ways the players'
+  // own read (`campaign_ways_on`) sends, but the hidden ones, which are the GM's alone.
+  const loft = (t: Awaited<ReturnType<typeof mere>>, opensAfter: string) => {
+    t.world.tables.library_entries.push({ id: 'entry-route-jetty-loft', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-loft', name: 'jetty-loft', data: { id: 'jetty-loft', from: 'jetty', to: 'loft', opensAfter, travel: { value: 1, unit: 'turn' } } });
+    t.world.tables.library_entries.push({ id: 'entry-location-loft', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'loft', name: 'The Net Loft', data: { id: 'loft', name: 'The Net Loft', key: '6' } });
+  };
+  /** The GM's read, and the ways (by route) the GM and the players are given, the GM's hidden ones left out. */
+  const bothRead = async (t: Awaited<ReturnType<typeof mere>>) => {
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    const sent = (await t.world.db.rpc('campaign_ways_on', { campaign: t.campaign })).data as { route_id: string }[];
+    return { read, gm: read.ways.filter((w) => !w.route.hidden).map((w) => w.route.id).sort(), players: sent.map((r) => r.route_id.replace('entry-route-', '')).sort() };
+  };
+
+  // Purpose (#546): a way whose `opensAfter` names an old id opens for the GM once the place is visited under its new id,
+  // and stays shut before that visit.
+  it('opens a way that waits for an old id once the place is visited under its new id', async () => {
+    const t = await mere();
+    loft(t, 'cave');
+    rename(t, 'cave', 'tide-cave', false);
+    const before = await bothRead(t);
+    expect(before.gm).not.toContain('jetty-loft');
+    expect(before.gm).toEqual(before.players);
+    t.world.tables.places.push({ ...t.world.tables.places.find((p) => p.id === 'place-islet')!, id: 'place-cave', pack_entry_id: 'tide-cave', name: 'The Sea Cave' });
+    t.visit('visit-cave', 'place-cave', 1, true);
+    const after = await bothRead(t);
+    expect(after.gm).toContain('jetty-loft');
+    expect(after.gm).toEqual(after.players);
+  });
+
+  // Purpose: an old id still one of the pack's places, or claimed by two, is no rename: a visit to the place that lists it
+  // opens nothing that waits for the old id.
+  it.each([
+    ['still in the pack', { id: 'cave-mouth' }],
+    ['claimed by two places', { id: 'cave-pool', replaces: ['cave-mouth'] }],
+  ])('keeps a way shut that waits for an old id %s', async (_, other) => {
+    const t = await mere();
+    loft(t, 'cave-mouth');
+    const islet = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'islet')!;
+    islet.data = { ...(islet.data as Record<string, unknown>), replaces: ['cave-mouth'] };
+    expect((await bothRead(t)).gm).toContain('jetty-loft');
+    t.world.tables.library_entries.push({ id: `entry-location-${other.id}`, pack_id: 'pack-mere', kind: 'location', pack_entry_id: other.id, name: 'The Cave Mouth', data: { name: 'The Cave Mouth', ...other } });
+    const ways = await bothRead(t);
+    expect(ways.gm).not.toContain('jetty-loft');
+    expect(ways.gm).toEqual(ways.players);
+  });
+
+  // Purpose: a way that leads to a place by its old id is listed under that place, with its name, its number and the
+  // place the campaign made, never as the old id.
+  it('names a far end the route gives by its old id', async () => {
+    const t = await mere();
+    rename(t, 'islet', 'islet-camp', false);
+    const { read, gm, players } = await bothRead(t);
+    expect(destinationsOf(read).map((r) => [r.number, r.name, r.shown])).toEqual([
+      ['2', 'The Islet', 'shown'],
+      ['3', 'The Sea Cave', 'unshown'],
+      ['5', 'The Tower', 'hidden'],
+    ]);
+    expect(read.farEnds.get('islet-camp')!.placeId).toBe('place-islet');
+    expect(gm).toEqual(players);
+  });
+
+  // Purpose: at a place made under its old id, the ways whose routes start from (or lead back to) that old id are listed.
+  // At one first made under its new id they are not, as the players' own read has it.
+  it('lists the ways that leave the place by the id it was made with', async () => {
+    const t = await mere();
+    rename(t, 'jetty', 'jetty-landing', false);
+    const made = await bothRead(t);
+    expect(made.gm).toEqual(['cave-jetty', 'jetty-islet']);
+    expect(made.gm).toEqual(made.players);
+    t.world.tables.places.find((p) => p.id === 'place-jetty')!.pack_entry_id = 'jetty-landing';
+    const later = await bothRead(t);
+    expect(later.gm).toEqual([]);
+    expect(later.players).toEqual([]);
   });
 });

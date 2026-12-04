@@ -20,6 +20,7 @@ import type { Db } from '../../core/supabase.ts';
 import { withHiddenFields } from '../library/library.ts';
 import { readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
+import { loadRenames } from './renamedPlaces.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
 import { isArea } from './placeTree.ts';
 
@@ -103,10 +104,15 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   if (!place.data) return { kind: 'cantTell', why: 'noPlace' };
   if (!place.data.pack_id || !place.data.pack_entry_id) return { kind: 'cantTell', why: 'handMade' };
   const packId = String(place.data.pack_id);
-  const [here, routeRows] = await Promise.all([loadPlaceChain(db, packId, String(place.data.pack_entry_id)), db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route')]);
-  if (!here || routeRows.error) return null;
+  const madeAs = String(place.data.pack_entry_id);
+  const [here, routeRows, renames] = await Promise.all([
+    loadPlaceChain(db, packId, madeAs),
+    db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
+    loadRenames(db, packId),
+  ]);
+  if (!here || routeRows.error || !renames) return null;
   // The entry's id now: the chain reads a place made before a rename through its `replaces` (#315 part c).
-  const hereEntry = here[0]?.entryId ?? String(place.data.pack_entry_id);
+  const hereEntry = here[0]?.entryId ?? madeAs;
   const whole = await withHiddenFields(
     db,
     [packId],
@@ -122,9 +128,10 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
       const route = readRoute(r.entryId, r.data);
       return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
     }),
+    renames,
   );
   if (!routes) return null;
-  const ways = waysFrom(routes, hereEntry);
+  const ways = waysFrom(routes, hereEntry, madeAs, renames);
   const farIds = [...new Set([...(here[0] ? exitsOf(here[0].data).to : []), ...ways.map((w) => w.farEnd)])];
   const [hereShown, ...farChains] = await Promise.all([shownToGroup(db, campaignId, String(first.place_id), Number(first.group_number)), ...farIds.map((id) => loadPlaceChain(db, packId, id))]);
   if (hereShown === null || farChains.some((c) => c === null)) return null;
