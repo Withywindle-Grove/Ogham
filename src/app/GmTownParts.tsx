@@ -18,7 +18,7 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { loadPackPlaceEntry, loadPackPlaces, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
-import { placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
@@ -78,7 +78,7 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
     let live = true;
     void (async () => {
       const pack = await loadPackPlaces(db, campaignId);
-      const inside = pack ? pack.filter((p) => p.packId === link.packId && p.parentId === link.entryId) : [];
+      const inside = pack ? placesInTown(pack, link.packId, link.entryId) : [];
       const shops = pack && inside.length > 0 ? await loadShopPlaces(db, link.packId) : new Set<string>();
       if (!pack || !shops) return live && setRead({ at, read: 'failed' });
       const lines = inside.length > 0 ? await loadPlaceLines(db, link.packId, inside.map((p) => p.entryId)) : new Map<string, string>();

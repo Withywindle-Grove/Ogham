@@ -233,6 +233,33 @@ describe('places still shown from before, and what Hide all hides (piece F, TW1d
   });
 });
 
+describe('a place in town an Update renamed (#533)', () => {
+  const [chapel] = packTownPlaces([{ entryId: 'chapel-now', name: 'The Lantern Chapel', key: '1', oldIds: ['chapel'] }], new Set(), new Map());
+  const entry = (shown: boolean, open = true) => ({ name: 'The Lantern Chapel', kind: 'other', shown, open });
+
+  // Purpose: shown again after the rename, it comes back as one line, under the key its campaign place was made with: players
+  // read its pieces by that key.
+  it('shows it again under the key it was made with, and no other', () => {
+    const [was, now] = ['place:chapel', 'place:chapel-now'];
+    expect(withEntry({ [was]: entry(false), [now]: entry(false) }, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true), [now]: entry(false) });
+    expect(withEntry({ [now]: entry(true) }, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true), [now]: entry(false) });
+    expect(withEntry({}, chapel!, { shown: true }, was)).toEqual({ [was]: entry(true) });
+    expect(withEntry({ [was]: entry(true), [now]: entry(true) }, chapel!, { shown: false }, was)).toEqual({ [was]: entry(false), [now]: entry(false) });
+  });
+
+  // Purpose: a place never made in the campaign has no pieces shown, so the key the list holds will do, still as one line.
+  it('shows one never made under the key the list holds', () => {
+    expect(withEntry({ 'place:chapel': entry(false) }, chapel!, { shown: true })).toEqual({ 'place:chapel': entry(true) });
+    expect(withEntry({ 'place:chapel': entry(false), 'place:chapel-now': entry(false) }, chapel!, { shown: true })).toEqual({ 'place:chapel': entry(false), 'place:chapel-now': entry(true) });
+    expect(withEntry({}, chapel!, { shown: true })).toEqual({ 'place:chapel-now': entry(true) });
+  });
+
+  // Purpose: closed for the day, the line players read says so, and nothing is shown or hidden by it.
+  it('closes it under every key, showing and hiding nothing', () => {
+    expect(withEntry({ 'place:chapel': entry(true), 'place:chapel-now': entry(false) }, chapel!, { open: false })).toEqual({ 'place:chapel': entry(true, false), 'place:chapel-now': entry(false, false) });
+  });
+});
+
 describe("the one order of places in a town (inTownOrder; cs-6, town-rest l.450)", () => {
   // Purpose: numbered places come first, by number as numbers ("4a" after "4", "10" after "9"), then those with no number by name, whatever the names.
   it('puts numbers first as numbers, then the unnumbered by name', () => {

@@ -3,6 +3,7 @@
 // words for a place (its name with its type; the parent when name and type both match; a hex's map number), search by
 // name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
+import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
@@ -140,6 +141,19 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
   const unnumbered = list.filter((item) => !number(item));
   const numbered = list.filter((item) => number(item)).sort((a, b) => number(a).localeCompare(number(b), undefined, { numeric: true }));
   return [...unnumbered, ...numbered];
+}
+
+/**
+ * A pack town's own places: those one level under it, each with the ids it had before that now read as it. Judged across
+ * the whole pack, as the players' reads judge them (`private.location_now`): an old id still one of the pack's places, or
+ * claimed by two, is no rename. The town itself is found the same way, by the id the campaign's place was made with
+ * (`townId`) or the id it has now.
+ */
+export function placesInTown(places: readonly PackPlace[], packId: string, townId: string): (PackPlace & { oldIds: readonly string[] })[] {
+  const inPack = places.filter((p) => p.packId === packId);
+  const oldIds = oldIdsByEntry(inPack.map((p) => ({ kind: 'location', packEntryId: p.entryId, data: p.replaces ? { replaces: p.replaces } : {} })));
+  const townNow = placeOf(inPack, packId, townId)?.entryId;
+  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === townNow)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
 }
 
 /** The children of a place (its own places), in `treeOrder`. */
