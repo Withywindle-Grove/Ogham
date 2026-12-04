@@ -180,6 +180,14 @@ describe('the words around a supplement', () => {
     expect(storedPrefers({})).toBeUndefined();
   });
 
+  // Purpose: an add-on that names its setting only as the pack it needs is written for that setting, with nothing for
+  // its author to add; `prefers` still wins where both are given (Q3 of the sitting of 4 December).
+  it('reads an add-on as written for the pack it needs', () => {
+    expect(storedPrefers({ requires: [{ packId: 'fen-rules', minVersion: '1.0' }] })).toBe('fen-rules');
+    expect(storedPrefers({ requires: ['fen-rules'], prefers: 'moss-rules' })).toBe('moss-rules');
+    expect(storedPrefers({ requires: [] })).toBeUndefined();
+  });
+
   // Purpose: a pick-one's first choice is shown by the attached setting's name, its short label dropped so a segment
   // says the name (C10); with no setting attached it keeps its own name.
   it("names a pick-one's first choice by the setting", () => {
@@ -225,11 +233,12 @@ describe('a pick list (C3; 56-2)', () => {
   it('lists its members, allowed only when stored on', () => {
     const source = zineSource({ '$pick:heron-knight': 'on', '$pick:reed-witch': 'off' });
     const group = source.supplement!.groups!.find((g) => g.id === 'new-classes')!;
-    expect(pickMembers(group, source.supplement!, source.choices)).toEqual([
+    const read = { ...source, supplement: source.supplement! };
+    expect(pickMembers(group, read)).toEqual([
       { id: 'reed-witch', name: 'Reed witch', source: 'Reed Zine 1', about: 'A healer of the fens. Sleeps in the reeds.', allowed: false },
       { id: 'heron-knight', name: 'Heron knight', source: 'Reed Zine 4, p. 2', about: '', allowed: true },
     ]);
-    expect(pickMembers(group, source.supplement!, {}).filter((m) => m.allowed)).toEqual([]);
+    expect(pickMembers(group, { ...read, choices: {} }).filter((m) => m.allowed)).toEqual([]);
   });
 
   // Purpose: on the Rules tab each member says who uses it, asked by its kind and id (#328); set-up asks no one.
@@ -237,10 +246,11 @@ describe('a pick list (C3; 56-2)', () => {
     const source = zineSource();
     const group = source.supplement!.groups!.find((g) => g.id === 'new-classes')!;
     const asked: string[] = [];
-    const members = pickMembers(group, source.supplement!, source.choices, (key) => (asked.push(key), key === 'class/reed-witch' ? ['Wren'] : []));
+    const read = { ...source, supplement: source.supplement! };
+    const members = pickMembers(group, read, (key) => (asked.push(key), key === 'class/reed-witch' ? ['Wren'] : []));
     expect(members.map((m) => m.usedBy)).toEqual([['Wren'], []]);
     expect(asked).toEqual(['class/reed-witch', 'class/heron-knight']);
-    expect(pickMembers(group, source.supplement!, source.choices).every((m) => m.usedBy === undefined)).toBe(true);
+    expect(pickMembers(group, read).every((m) => m.usedBy === undefined)).toBe(true);
   });
 
   // Purpose: the row's button and the pop-up's head say how many are allowed of how many (56's words table), 0 and 999

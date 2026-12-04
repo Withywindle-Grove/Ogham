@@ -6,16 +6,21 @@
 //   A core rule is a `rules` part; an option changes the core rule its `part` names; a chapter is a top group. A follow-up
 // is an option whose `requires` names an option of its chapter: hidden while it isn't offered, its stored choice never
 // touched. `choiceCounts` is the one counting rule: every head, chapter and fold line here is made from it.
+//   A pick list (a pick-many group of classes or kindreds) is a row right under the core rule it limits, the rules part
+// its members name, in that core rule's chapter; it is never a choice, and a chapter's line names it only while some
+// of it is off ("3 classes off"; "3 off" on a phone, Q-crit-2). A setting's own adventures are one Adventures fold after
+// the last chapter, exactly as a supplement's (`partKinds`). An add-on is headed "Written for <setting>." where the
+// setting itself is "The setting." (page 62, frames 62-1 and 62-3, approved 2026-12-04; Q1 to Q3 of that sitting).
 
-import { allowedParts } from './campaignAllowed.ts';
+import { allowedParts, pickAllowed } from './campaignAllowed.ts';
 import type { OptionalRule } from './options.ts';
 import type { EntryKind } from './packFile.ts';
 import { partHolds } from './partRows.ts';
 import { switchChoices } from './ruleChoices.ts';
 import { choiceOf, ruleOffered, settleRequires, WHEN_WORDS, type RuleSource } from './ruleGroups.ts';
-import { groupOf, groupTree, type GroupNode } from './supplementGroups.ts';
-import type { SupplementSource } from './supplementList.ts';
-import { partOf, startingParts, type SupplementPart } from './supplementParts.ts';
+import { groupMembers, groupOf, groupTree, type GroupNode, type PickOf, type SupplementGroup } from './supplementGroups.ts';
+import { partKinds, type SupplementLayout, type SupplementSource } from './supplementList.ts';
+import { isSetting, partOf, startingParts, type SupplementPart } from './supplementParts.ts';
 
 /**
  * A rule's page and when it can change, as its row said them before page 57, for its ⓘ in a chapter (sitting C of
@@ -68,13 +73,26 @@ export interface ChoiceFold {
   rows: ChoiceRow[];
 }
 
-export type SettingRow = CoreRow | ChoiceRow | ToolkitRow | ChoiceFold;
+/** A pick list (pick many): its row with the built button, "9 of 12 allowed ▾" (62-1). Never a choice. */
+export interface PickRow {
+  kind: 'pick';
+  group: SupplementGroup;
+  /** "Changes Classes and levels"; '' on set-up, where core rules are not listed (critique finding 3 of page 62), or with no core rule. */
+  line: string;
+  of: PickOf;
+  members: number;
+  allowed: number;
+}
+
+export type SettingRow = CoreRow | ChoiceRow | ToolkitRow | ChoiceFold | PickRow;
 
 export interface SettingChapter {
   key: string;
   name: string;
-  /** "9 choices, 3 on", "1 choice, Light", "4 choices, none on; GM toolkit off". */
+  /** "9 choices, 3 on", "1 choice, Light", "4 choices, none on; GM toolkit off", "5 choices, 2 on; 3 classes off". */
   count: string;
+  /** The same on a phone, one line at 375 px: "5 choices, 2 on; 3 off" (Q-crit-2, critique finding 4 of page 62). */
+  shortCount: string;
   rows: SettingRow[];
 }
 
@@ -86,26 +104,46 @@ export interface SettingTree {
   chapters: SettingChapter[];
   /** What sits in no chapter. */
   loose: SettingRow[];
+  /** The setting's own adventures, after its last chapter (62-1, 62-3); null when it has none. */
+  adventures: SupplementLayout['adventures'];
 }
 
 const none = (n: number) => (n === 0 ? 'none' : String(n));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** What a pick list lists, as a chapter's line counts it off (62-1: "3 classes off"). */
+const MEMBER_WORDS: Readonly<Record<PickOf, [string, string]>> = { classes: ['class', 'classes'], races: ['kindred', 'kindreds'] };
+
 /**
  * The spec's one counting rule. `choices` are every choice counted, a hidden follow-up among them; `toolkits` the toolkit
- * parts beside them, never choices. `count` is the plain count ("9 choices, 3 on", "no choices"); `line` is a chapter's:
- * one whose only choices are pick-ones names their ways (C-3 A), and "; GM toolkit off" is said only while it is off.
+ * parts beside them, never choices; `picks` the pick lists, never choices either. `count` is the plain count ("9
+ * choices, 3 on", "no choices"); `line` is a chapter's: one whose only choices are pick-ones names their ways (C-3 A);
+ * "; 3 classes off" is said only while some of a list is off (62-1), and "; GM toolkit off" only while it is off.
+ * `short` is `line` on a phone, the lists' members off counted as "3 off" so it stays one line (Q-crit-2).
  */
 export function choiceCounts(
   choices: readonly Pick<ChoiceRow, 'kind' | 'on' | 'way'>[],
   toolkits: readonly Pick<ToolkitRow, 'on'>[] = [],
-): { choices: number; on: number; toolkitOff: boolean; count: string; line: string } {
+  picks: readonly Pick<PickRow, 'of' | 'members' | 'allowed'>[] = [],
+): { choices: number; on: number; toolkitOff: boolean; count: string; line: string; short: string } {
   const on = choices.filter((c) => c.on).length;
   const total = plural(choices.length, 'choice', 'choices');
   const count = choices.length === 0 ? 'no choices' : `${total}, ${none(on)} on`;
   const onlyWays = choices.length > 0 && choices.every((c) => c.kind === 'pickOne');
   const toolkitOff = toolkits.length > 0 && toolkits.every((t) => !t.on);
-  return { choices: choices.length, on, toolkitOff, count, line: `${onlyWays ? `${total}, ${choices.map((c) => c.way).join(', ')}` : count}${toolkitOff ? '; GM toolkit off' : ''}` };
+  const offOf = (of: PickOf) => picks.filter((p) => p.of === of).reduce((n, p) => n + p.members - p.allowed, 0);
+  const listsOff = (['classes', 'races'] as const).flatMap((of) => (offOf(of) > 0 ? [`${plural(offOf(of), ...MEMBER_WORDS[of])} off`] : []));
+  const allOff = offOf('classes') + offOf('races');
+  const head = onlyWays ? `${total}, ${choices.map((c) => c.way).join(', ')}` : count;
+  const tail = toolkitOff ? '; GM toolkit off' : '';
+  return {
+    choices: choices.length,
+    on,
+    toolkitOff,
+    count,
+    line: `${head}${listsOff.map((words) => `; ${words}`).join('')}${tail}`,
+    short: `${head}${allOff > 0 ? `; ${allOff} off` : ''}${tail}`,
+  };
 }
 
 /** What page 57 calls the things a core rule or a toolkit holds, in the order it lists them. */
@@ -128,9 +166,18 @@ function noChoicesWords(coreRules: number, toolkits: readonly ToolkitRow[]): str
 }
 
 /** A setting as its rows read it: its parts, its choices in play, and what each option is to them. */
-function settingReader(settled: readonly RuleSource[], source: RuleSource & { supplement: SupplementSource }) {
-  const { parts, entries, formatVersion } = source.supplement;
+function settingReader(settled: readonly RuleSource[], source: RuleSource & { supplement: SupplementSource }, setUp: boolean) {
+  const { parts, groups = [], entries, formatVersion } = source.supplement;
   const allowed = allowedParts({ kind: source.kind, optionChoices: source.choices, parts });
+  const allows = pickAllowed({ kind: source.kind, optionChoices: source.choices, prefers: source.supplement.writtenFor, requires: source.supplement.requires });
+  // Each pick list with the core rule it limits: the first rules part its members name (62-1).
+  const picks = groups.flatMap((group) => {
+    if (group.mode !== 'pickMany' || !group.of) return [];
+    const members = groupMembers(group.id, entries, groups);
+    const core = parts.find((p) => p.kind === 'rules' && members.some((m) => partOf(m.data) === p.id));
+    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: members.length, allowed: members.filter((m) => allows(m.packEntryId)).length };
+    return [{ row, core }];
+  });
   const starting = startingParts(parts, source.kind);
   const dataOf = new Map(entries.filter((e) => e.kind === 'option').map((e) => [e.packEntryId, e.data]));
   const partNamed = (rule: OptionalRule) => parts.find((p) => p.id === partOf(dataOf.get(rule.id) ?? {}));
@@ -144,6 +191,11 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     /** The core rule an option changes: the rules part it names. */
     coreOf: (rule: OptionalRule) => (partNamed(rule)?.kind === 'rules' ? partNamed(rule) : undefined),
     dataOf: (rule: OptionalRule) => dataOf.get(rule.id) ?? {},
+    /** The pick lists right under this core rule; with none given, those that limit no core rule. */
+    picksUnder: (core?: SupplementPart): PickRow[] => picks.filter((p) => p.core === core).map((p) => p.row),
+    /** A pick list limiting no core rule sits in its own group's chapter (its heading's), at the chapter's end. */
+    pickChapter: (row: PickRow) => row.group.parentId ?? '',
+    picks: picks.map((p) => p.row),
     coreRow: (part: SupplementPart): CoreRow => ({ kind: 'core', part, line: lineOf('Core rule', part), state: 'Always on' }),
     toolkitRow: (part: SupplementPart): ToolkitRow => {
       const on = allowed.includes(part.id);
@@ -191,8 +243,8 @@ function choiceReader({ current, offered, coreOf }: SettingReader, all: readonly
 }
 
 /** One chapter's rows (the order: see the head of this file) and every choice it counts. */
-function chapterRows(reader: SettingReader, here: readonly SupplementPart[], node: Pick<GroupNode, 'options' | 'children'>, setUp: boolean): { rows: SettingRow[]; choices: ChoiceRow[] } {
-  const { coreOf, coreRow, toolkitRow } = reader;
+function chapterRows(reader: SettingReader, here: readonly SupplementPart[], node: Pick<GroupNode, 'id' | 'options' | 'children'>, setUp: boolean): { rows: SettingRow[]; choices: ChoiceRow[] } {
+  const { coreOf, coreRow, toolkitRow, picksUnder, pickChapter } = reader;
   const ids = new Set([node, ...node.children].flatMap((n) => n.options));
   const choices = choiceReader(reader, reader.rules.filter((r) => ids.has(r.id)));
   const leadingIn = (optionIds: readonly string[]) => choices.leading.filter((r) => optionIds.includes(r.id));
@@ -211,12 +263,14 @@ function chapterRows(reader: SettingReader, here: readonly SupplementPart[], nod
     const switches = changing.filter(isSwitch);
     return [
       ...(setUp ? [] : [coreRow(part)]),
+      ...picksUnder(part),
       // In the pack's order, the optional rules together where the first of them stands.
       ...changing.flatMap((r) => (!isSwitch(r) ? choices.shown([r]) : r === switches[0] ? choices.folded(part.id, part.name, switches, part) : [])),
       ...setsUnder(part),
     ];
   });
-  return { rows: [...rows, ...choices.shown(direct.filter((r) => !coreHere(r))), ...setsUnder()], choices: choices.counted(choices.leading) };
+  const ownPicks = node.id ? picksUnder().filter((row) => pickChapter(row) === node.id) : [];
+  return { rows: [...rows, ...choices.shown(direct.filter((r) => !coreHere(r))), ...setsUnder(), ...ownPicks], choices: choices.counted(choices.leading) };
 }
 
 /**
@@ -229,7 +283,7 @@ export function settingChapters(sources: readonly RuleSource[], packId: string, 
   const source = settled.find((s) => s.packId === packId);
   if (!source?.supplement || source.supplement.parts.length === 0) return null;
   const { groups = [] } = source.supplement;
-  const reader = settingReader(settled, { ...source, supplement: source.supplement });
+  const reader = settingReader(settled, { ...source, supplement: source.supplement }, setUp);
   const parts = source.supplement.parts.filter((p) => p.kind !== 'adventure');
   // An option naming no group is in its core rule's chapter.
   const known = new Set(groups.map((g) => g.id));
@@ -243,19 +297,31 @@ export function settingChapters(sources: readonly RuleSource[], packId: string, 
   const placedParts = new Set(nodes.flatMap((n) => n.parts));
   const placedRules = new Set(nodes.flatMap((n) => n.options));
   const all: ChoiceRow[] = [];
-  const section = (here: readonly SupplementPart[], node: Pick<GroupNode, 'options' | 'children'>) => {
+  const section = (here: readonly SupplementPart[], node: Pick<GroupNode, 'id' | 'options' | 'children'>) => {
     const { rows, choices } = chapterRows(reader, here, node, setUp);
     all.push(...choices);
-    return { rows, count: choiceCounts(choices, here.filter((p) => p.kind === 'toolkit').map(reader.toolkitRow)).line };
+    const counts = choiceCounts(choices, here.filter((p) => p.kind === 'toolkit').map(reader.toolkitRow), rows.filter((r) => r.kind === 'pick'));
+    return { rows, count: counts.line, shortCount: counts.short };
   };
   const chapters = tree.map((node) => {
     const inNode = new Set([node, ...node.children].flatMap((n) => n.parts));
     return { key: node.id || `category:${node.name}`, name: node.name, ...section(parts.filter((p) => inNode.has(p.id)), node) };
   });
-  const loose = section(parts.filter((p) => !placedParts.has(p.id)), { options: reader.rules.map((r) => r.id).filter((id) => !placedRules.has(id)), children: [] });
+  const loose = section(parts.filter((p) => !placedParts.has(p.id)), { id: '', options: reader.rules.map((r) => r.id).filter((id) => !placedRules.has(id)), children: [] });
+  // A pick list with no core rule and no heading sits with the loose rows.
+  const shown = chapters.filter((c) => c.rows.length > 0);
+  const placedPicks = new Set([...shown.flatMap((c) => c.rows), ...loose.rows].flatMap((r) => (r.kind === 'pick' ? [r.group.id] : [])));
   const { choices, count } = choiceCounts(all);
   const toolkits = parts.filter((p) => p.kind === 'toolkit').map(reader.toolkitRow);
-  if (choices === 0) return { head: 'The setting. No choices.', noChoices: noChoicesWords(parts.length - toolkits.length, toolkits), chapters: [], loose: toolkits };
-  const head = !setUp ? `The setting. ${count}.` : all.some((c) => c.changed) ? count : `${count} as the book suggests`;
-  return { head, noChoices: '', chapters: chapters.filter((c) => c.rows.length > 0), loose: loose.rows };
+  const adventures = partKinds({ ...source, supplement: source.supplement }).adventures;
+  // The setting itself is "The setting."; an add-on says whose it is (Q3 of the sitting of 4 December).
+  const { writtenFor } = source.supplement;
+  const addOn = !isSetting(source);
+  const whose = addOn ? `${writtenFor.replace(/\.$/, '')}.` : 'The setting.';
+  const { picks } = reader;
+  // A setting with no choices has no chapters: its pick lists sit between its one line and its toolkit (62-4).
+  if (choices === 0) return { head: `${whose} No choices.`, noChoices: noChoicesWords(parts.filter((p) => p.kind === 'rules').length, toolkits), chapters: [], loose: [...picks, ...toolkits], adventures };
+  const setUpHead = all.some((c) => c.changed) ? count : `${count} as the book suggests`;
+  const head = !setUp ? `${whose} ${count}.` : addOn ? `${whose} ${setUpHead}` : setUpHead;
+  return { head, noChoices: '', chapters: shown, loose: [...loose.rows, ...picks.filter((p) => !placedPicks.has(p.group.id))], adventures };
 }

@@ -21,7 +21,7 @@ const packs: Record<Which, string> = {
   reed: JSON.stringify({
     format: 'tabletop-pack',
     formatVersion: 2,
-    meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine' },
+    meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine', requires: ['fen-rules'] },
     groups: [{ id: 'boons', name: 'Reed boons', mode: 'pickMany', of: 'classes' }],
     classes: [{ id: 'reed-warden', name: 'Reed warden', group: 'boons' }],
     races: [{ id: 'reed-kin', name: 'Reed kin', group: 'boons' }],
@@ -29,7 +29,7 @@ const packs: Record<Which, string> = {
   salt: JSON.stringify({
     format: 'tabletop-pack',
     formatVersion: 2,
-    meta: { name: 'Salt Zine', version: '1', kind: 'setting', id: 'salt-zine' },
+    meta: { name: 'Salt Zine', version: '1', kind: 'setting', id: 'salt-zine', requires: ['fen-rules'] },
     groups: [{ id: 'boons', name: 'Salt boons', mode: 'pickOne' }],
     options: [{ id: 'salt-tide', name: 'Salt tide', group: 'boons', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
     classes: [{ id: 'salt-warden', name: 'Salt warden', group: 'boons' }],
@@ -38,7 +38,7 @@ const packs: Record<Which, string> = {
   mist: JSON.stringify({
     format: 'tabletop-pack',
     formatVersion: 2,
-    meta: { name: 'Mist Zine', version: '1', kind: 'setting', id: 'mist-zine' },
+    meta: { name: 'Mist Zine', version: '1', kind: 'setting', id: 'mist-zine', requires: ['fen-rules'] },
     groups: [{ id: 'boons', name: 'Mist boons', mode: 'pickMany', of: 'races' }],
     classes: [{ id: 'mist-warden', name: 'Mist warden', group: 'boons' }],
     races: [{ id: 'mist-kin', name: 'Mist kin', group: 'boons' }],

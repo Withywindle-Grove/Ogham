@@ -6,6 +6,7 @@ import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
 import { storedGroups, storedParts } from './storedLists.ts';
 import { storedPrefers } from './supplementList.ts';
+import { requiredIds } from './libraryList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
 import type { SupplementPart } from './supplementParts.ts';
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
@@ -61,8 +62,16 @@ export interface CampaignPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when its file has a `groups` list: the campaign allows a pick-many group's members one by one. */
   groups?: SupplementGroup[];
-  /** The setting a supplement was written for (`meta.prefers`, sp-9): a pack id, words only ("Written for …"); absent without one. */
+  /** The setting a supplement or add-on was written for (`meta.prefers`, sp-9, else the first pack it `requires`): a pack id, words only ("Written for …"); absent without one. */
   prefers?: string;
+  /** The packs it needs (`meta.requires`, by meta id): an add-on's setting; absent for a pack that needs none. */
+  requires?: string[];
+}
+
+/** The packs a pack's extra meta says it needs, when it names any (`meta.requires`). */
+function requiresOf(extraMeta: unknown): { requires?: string[] } {
+  const requires = extraMeta && typeof extraMeta === 'object' && !Array.isArray(extraMeta) ? requiredIds((extraMeta as { requires?: unknown }).requires) : [];
+  return requires.length > 0 ? { requires } : {};
 }
 
 /**
@@ -130,6 +139,7 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
       statBlockLayout: readStatBlockLayout(row.packs?.extra_meta),
       ...listsOf(row.packs?.extra_meta),
       ...(storedPrefers(row.packs?.extra_meta) ? { prefers: storedPrefers(row.packs?.extra_meta) } : {}),
+      ...requiresOf(row.packs?.extra_meta),
       version: row.packs?.version ?? '',
       kind: (row.packs?.kind ?? 'setting') as PackKind,
       optionChoices: asChoices(row.option_choices),

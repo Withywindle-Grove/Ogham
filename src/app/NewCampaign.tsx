@@ -122,7 +122,7 @@ export function NewCampaign({
     const pack = packs.find((l) => l.id === p.id);
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
     const groups = pack ? storedGroups(pack.extraMeta) : undefined;
-    const supplement = pack && parts ? { parts, ...(groups ? { groups } : {}), entries: p.entries, writtenFor: writtenForWords(storedPrefers(pack.extraMeta), pickedNamed, named(packs)), formatVersion: pack.formatVersion } : undefined;
+    const supplement = pack && parts ? { parts, ...(groups ? { groups } : {}), entries: p.entries, writtenFor: writtenForWords(storedPrefers(pack.extraMeta), pickedNamed, named(packs)), requires: pack.requires, formatVersion: pack.formatVersion } : undefined;
     return {
       ...(supplement ? { supplement } : {}),
       packId: p.id,

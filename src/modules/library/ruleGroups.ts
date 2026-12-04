@@ -28,7 +28,7 @@ import { extendsOption, madeChoice, ownChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
-import { isSetting } from './supplementParts.ts';
+import { inChapters } from './supplementParts.ts';
 
 /** When a rule can change, in words (lr-6). */
 export const WHEN_WORDS: Record<OptionalRule['changeLater'], string> = {
@@ -324,11 +324,11 @@ export interface ChoicesChange {
 
 /**
  * Every pack's choices a change makes (A1): the edits given (by pack id), then each add-on they hide set back to its
- * default, in whatever pack it is; a setting with parts keeps what it hides for its parent's return (campaignAllowed.ts).
+ * default, in whatever pack it is; a pack in chapters (`inChapters`) keeps what it hides for its parent's return (campaignAllowed.ts).
  * Only the packs whose choices move, each with what it had before (for Undo).
  */
 export function changesWith(sources: readonly RuleSource[], edits: Readonly<Record<string, Choices>>): ChoicesChange[] {
-  const keeps = (s: RuleSource) => Boolean(s.supplement) && isSetting(s);
+  const keeps = inChapters;
   const edited = sources.map((s) => ({ ...s, choices: keeps(s) ? withKeptBack(edits[s.packId] ?? s.choices) : (edits[s.packId] ?? s.choices) }));
   const settled = settleRequires(edited);
   return sources.flatMap((source, i) => {

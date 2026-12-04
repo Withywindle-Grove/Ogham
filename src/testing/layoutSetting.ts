@@ -7,10 +7,19 @@
 //     page 57 does not draw (#377's flags): a fold named as its core rule, a chapter of pick-ones, one with no choices;
 //     one rule with a page that can't change once the campaign starts, for its ⓘ (sitting C of #459);
 //   "Fen Rules, Basic": no choices, 38 core rules, 999 items in its toolkit (57-4). Wren carries one of them.
+//   Page 62 (62-1 to 62-4, approved 2026-12-04): Advanced's pick lists, "Allowed classes" of 12 under "Classes and
+//     levels" (three off on the Rules tab, Reed-witch used by two characters) and "Allowed kindreds" of 10 under its
+//     kindreds' core rule (two off); its two adventures after the last chapter, one with an 85-letter name, the other
+//     allowed on the Rules tab with its own rule; and "Fen Rules, Marsh Country", an add-on that needs Advanced (its
+//     `requires` only), with a 70-letter pick list of 999 classes, none allowed.
 import type { FakeWorld } from './fakeDb.ts';
 
 const LONG = 'Lantern Wardens may keep a second lantern lit while wading through deep or fast water';
 const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+const RIVER = 'Up the Slow River';
+const ABBEY = 'The Drowned Abbey of Saint Ulla-under-the-Reeds and the Salt Road that leads away from it';
+const LONG_LIST = 'Allowed classes of the Lantern Wardens’ long roll, kept since the first flood';
+const CLASSES = ['Lantern Warden', 'Reed-witch', 'Eel-catcher', 'Mud friar', 'Lock keeper', 'Heron knight', 'Fen singer', 'Bog lurker', 'Toad speaker', 'Wick thief', 'Silt oracle', 'Moth caller'];
 const MAGIC_CORE = [
   'Casting and memorising', 'Spell books', 'Turning the restless dead', 'Learning a new song', 'Scrolls', 'Wands and staves',
   'Reading a scroll by lantern light, from a boat, or while the fen mist is rising off the water', 'Wards', 'Oaths', 'Omens',
@@ -38,7 +47,9 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   attach(ADVANCED, 'Fen Rules, Advanced', {
     $groups: [
       { id: 'characters', name: 'Player characters' },
+      { id: 'allowed-classes', name: 'Allowed classes', parentId: 'characters', mode: 'pickMany', of: 'classes' },
       { id: 'kindreds', name: 'Kindreds' },
+      { id: 'allowed-kindreds', name: 'Allowed kindreds', parentId: 'kindreds', mode: 'pickMany', of: 'races' },
       { id: 'equipment', name: 'Equipment' },
       { id: 'adventuring', name: 'Adventuring' },
       { id: 'other-fights', name: 'Other fight matters', parentId: 'adventuring' },
@@ -48,6 +59,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
     ],
     $parts: [
       ...core('characters', ['Making characters']),
+      { id: 'classes', name: 'Classes and levels', kind: 'rules', group: 'characters', blurb: 'What the book says about it.', source: 'p. 20' },
       ...core('kindreds', ['Kindreds and their traits']),
       ...core('equipment', ['Weapons and armour']),
       ...core('adventuring', ['Time, weight and moving']),
@@ -58,8 +70,17 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
       ...core('travel', ['Roads and rivers']),
       ...core('treasure', ['Finding treasure']),
       { id: 'hoards', name: 'Hoards', kind: 'toolkit', group: 'treasure' },
+      { id: 'river', name: RIVER, kind: 'adventure' },
+      { id: 'abbey', name: ABBEY, kind: 'adventure' },
     ],
-  }, { '$part:hoards': 'on', ...(off ? { '$part:spells': 'off' } : {}) }, 4);
+  }, {
+    '$part:hoards': 'on',
+    '$part:river': 'on',
+    'rising-water': 'on',
+    ...Object.fromEntries(['reed-witch', 'eel-catcher', 'mud-friar'].map((id) => [`$pick:${id}`, 'off'])),
+    ...Object.fromEntries(['kindreds-1-race-3', 'kindreds-1-race-4'].map((id) => [`$pick:${id}`, 'off'])),
+    ...(off ? { '$part:spells': 'off' } : {}),
+  }, 4);
   if (setUp) rule('making', 'Making characters', { group: 'characters', default: 'standard', choices: [{ id: 'quick', name: 'Quick' }, { id: 'standard', name: 'Standard' }, { id: 'in-order', name: 'Rolled in order', short: 'In order' }] });
   rule('armour-up', 'Armour counts up', { group: 'characters', default: 'on' });
   rule('past-life', 'Skills from a past life', setUp ? { group: 'characters' } : { part: 'characters-1' });
@@ -81,7 +102,14 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   rule('pace', 'Pace', { part: 'travel-1', default: 'quick', choices: [{ id: 'quick', name: 'Quick' }, { id: 'careful', name: 'Careful' }] });
   rule('boats', 'Boats', { part: 'travel-1', default: 'hired', choices: [{ id: 'hired', name: 'Hired' }, { id: 'built', name: 'Built' }] });
   many(ADVANCED, 'table', 3, 'hoards');
-  many(ADVANCED, 'race', 10, 'kindreds-1');
+  for (let n = 1; n <= 10; n += 1) entry(ADVANCED, 'race', `kindreds-1-race-${n}`, { name: `Kindred ${n}`, part: 'kindreds-1', group: 'allowed-kindreds' });
+  for (const name of CLASSES) entry(ADVANCED, 'class', name.toLowerCase().replace(/ /g, '-'), { name, part: 'classes', group: 'allowed-classes' });
+  rule('rising-water', 'Rising water', { part: 'river', notes: 'The river climbs a step each day of rain.' });
+  entry(ADVANCED, 'location', 'river-reach', { part: 'river', type: 'site' });
+  for (let n = 1; n <= 14; n += 1) entry(ADVANCED, 'location', `river-${n}`, { part: 'river', type: 'area', parentId: 'river-reach' });
+  for (let n = 1; n <= 17; n += 1) entry(ADVANCED, 'location', `abbey-${n}`, { part: 'abbey', type: 'area' });
+  // Reed-witch is off and two characters are of it (62-1's Warning line).
+  for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 2)) actor.classes = [{ classRef: 'reed-witch', level: 1, xp: 0 }];
   many(ADVANCED, 'gmReferencePanel', 2, 'advice');
   many(ADVANCED, 'table', 6, 'advice');
   many(ADVANCED, 'spellList', 4, 'spells');
@@ -93,5 +121,14 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   }, off ? { '$part:things': 'off' } : {}, 5);
   many(BASIC, 'statBlock', 214, 'things');
   many(BASIC, 'item', 999, 'things');
+  // An add-on: it names Advanced only as the pack it needs, so it is "Written for Fen Rules, Advanced." (Q3).
+  const MARSH = 'fen-marsh';
+  attach(MARSH, 'Fen Rules, Marsh Country', {
+    requires: [{ packId: ADVANCED }],
+    $groups: [{ id: 'marsh-folk', name: 'Marsh folk' }, { id: 'long-roll', name: LONG_LIST, parentId: 'marsh-folk', mode: 'pickMany', of: 'classes' }],
+    $parts: [{ id: 'roll', name: 'The long roll', kind: 'rules', group: 'marsh-folk', blurb: 'Who may be raised from the marsh.' }],
+  }, {}, 6);
+  entry(MARSH, 'option', 'marsh-guides', { name: 'Marsh guides', part: 'roll', default: 'off', changeLater: 'allow', choices: onOff });
+  for (let n = 1; n <= 999; n += 1) entry(MARSH, 'class', `roll-${n}`, { name: `Roll warden ${n}`, part: 'roll', group: 'long-roll' });
   world.tables.inventory_lines.push({ id: 'line-basic-item', campaign_id: campaign, actor_id: carrier, location_id: null, name: 'Reed punt', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: BASIC, source_entry_id: 'things-item-1', version: 1 });
 }

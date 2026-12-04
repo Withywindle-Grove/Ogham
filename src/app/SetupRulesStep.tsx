@@ -28,7 +28,7 @@ import {
 import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { CreationStep } from '../ui/creation.tsx';
 import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
-import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
+import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -143,7 +143,7 @@ export function SetupRulesStep({
   );
   const total = changedTotal(sources);
   // The settings in the book's chapters, read before their hidden follow-ups are left out: they count.
-  const trees = new Map(shown.filter(isSetting).flatMap((source) => {
+  const trees = new Map(shown.filter(inChapters).flatMap((source) => {
     const tree = settingChapters(sources, source.packId, { setUp: true });
     return tree ? [[source.packId, tree] as const] : [];
   }));
@@ -204,8 +204,11 @@ export function SetupRulesStep({
               title={source.name}
               tree={tree}
               startOpen
+              phone={phone}
               top={presets}
               ruleRow={(item) => row(source, item.rule, { source: item.line, chapter: phone ? 'phone' : 'tablet' })}
+              pickList={(item) => (onAllow && source.supplement ? { members: pickMembers(item.group, { ...source, supplement: source.supplement }), onChange: (ids, allowed) => onAllow(source.packId, ids, allowed) } : null)}
+              adventureRule={(item) => row(source, item.rule, supplementRow(item, source, shown))}
               onAllowPart={(part, allowed) => onAllowPart?.(source.packId, part, allowed)}
             />
           );
@@ -214,7 +217,7 @@ export function SetupRulesStep({
         if (layout) {
           // A pick list (C3; 56-2): each switch at once, one toast for the visit with Undo.
           const pickRow = (item: { group: Parameters<typeof pickMembers>[0] }) =>
-            onAllow && source.supplement ? <PickListRow name={item.group.name} members={pickMembers(item.group, source.supplement, source.choices)} onChange={(ids, allowed) => onAllow(source.packId, ids, allowed)} /> : null;
+            onAllow && source.supplement ? <PickListRow name={item.group.name} members={pickMembers(item.group, { ...source, supplement: source.supplement })} onChange={(ids, allowed) => onAllow(source.packId, ids, allowed)} /> : null;
           return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} onAllowPart={onAllowPart && ((part, allowed) => onAllowPart(source.packId, part, allowed))} />;
         }
         return (

@@ -189,10 +189,24 @@ export const startingParts = (parts: readonly SupplementPart[], packKind: string
   packKind === 'setting' ? parts.filter((p) => p.kind === 'toolkit' && p.startsOn).map((p) => p.id) : [];
 
 /**
- * Whether a pack is the setting itself, not a supplement to one: a supplement of kind `setting` says which setting it
- * was written for (sp-9). A setting with parts draws in its chapters (settingChapters.ts), a supplement as its group.
+ * Whether a pack is the setting itself, not an add-on to one: of kind `setting` and needing no other pack (no
+ * `meta.requires`). Only the setting itself is headed "The setting."; an add-on
+ * reads "Written for <setting>." (Q3 of the sitting of 4 December: "the app tells an add-on by the pack it needs").
  */
-export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && !source.supplement?.writtenFor;
+export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && (source.supplement?.requires?.length ?? 0) === 0;
+
+/**
+ * Whether a pack is written for no other: the setting itself, and not a pack that names its setting by `prefers` alone
+ * (sp-9). Only such a pack starts its own pick lists allowed and names a pick-one's first choice; a `prefers`-only pack
+ * headed "The setting." by Q3 still starts its lists off, as a supplement's (sp-3; ⚑ in #459's text).
+ */
+export const writtenForNone = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => isSetting(source) && !source.supplement?.writtenFor;
+
+/**
+ * Whether a pack draws in its book's chapters (settingChapters.ts): any pack of kind `setting` with parts, the setting
+ * itself or an add-on to it (Q3 of the sitting of 4 December); a supplement of another kind keeps page 56's group.
+ */
+export const inChapters = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => source.kind === 'setting' && (source.supplement?.parts.length ?? 0) > 0;
 
 /**
  * The checker's notes on a pack's parts (spec A, The checker): a part no entry names; an entry naming no part, or an

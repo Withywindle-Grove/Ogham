@@ -61,6 +61,7 @@ const chapters = (choices: Record<string, string> = {}, setUp = false, pack: Rec
 /** A row as the GM reads it: its name, its line, its state. */
 function said(row: SettingRow): string | (string | string[])[] {
   if (row.kind === 'fold') return [`${row.name}, ${row.count}`, row.rows.map((r) => said(r) as string)];
+  if (row.kind === 'pick') return [row.group.name, row.line, `${row.allowed} of ${row.members} allowed`].filter(Boolean).join(' | ');
   const name = row.kind === 'core' || row.kind === 'toolkit' ? row.part.name : row.rule.name;
   const state = row.kind === 'core' ? row.state : row.kind === 'pickOne' ? row.way : row.on ? 'on' : 'off';
   return [name, row.line, state].filter(Boolean).join(' | ');
@@ -191,5 +192,98 @@ describe('the counting rule', () => {
   it('says the toolkit only when it is off', () => {
     expect(choiceCounts([off], [{ on: true }]).line).toBe('1 choice, none on');
     expect(choiceCounts([off], [{ on: false }]).line).toBe('1 choice, none on; GM toolkit off');
+  });
+});
+
+describe('a pick list and the adventures in the chapters (page 62, approved 2026-12-04)', () => {
+  const CLASSES = ['Lantern Warden', 'Reed-witch', 'Eel-catcher'];
+  /** Fen Rules with its classes in a pick list under their core rule, its kindreds in another, and two adventures. */
+  const WITH_LISTS = {
+    ...FEN,
+    groups: [...FEN.groups, { id: 'allowed-classes', name: 'Allowed classes', parentId: 'adventuring', mode: 'pickMany', of: 'classes' }, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }],
+    parts: [...FEN.parts, { id: 'classes', name: 'Classes and levels', kind: 'rules', group: 'adventuring' }, { id: 'river', name: 'Up the Slow River', kind: 'adventure' }, { id: 'abbey', name: 'The Drowned Abbey', kind: 'adventure' }],
+    classes: CLASSES.map((name) => ({ id: name.toLowerCase().replace(/ /g, '-'), name, part: 'classes', group: 'allowed-classes' })),
+    races: many(10, 'kin', 'kindred-traits').map((r) => ({ ...r, group: 'allowed-kin' })),
+    options: [...FEN.options, rule('rising-water', 'Rising water', { part: 'river' })],
+  };
+
+  // Purpose: a pick list is a row right under the core rule it limits, in that rule's chapter, saying what it changes
+  // (Q1); on set-up, where core rules are not listed, it has no line at all (critique finding 3).
+  it('sits right under the core rule it limits', () => {
+    const rows = chapter(chapters({}, false, WITH_LISTS), 'Adventuring');
+    const at = rows.indexOf('Classes and levels | Core rule. 3 classes | Always on');
+    expect(rows[at + 1]).toBe('Allowed classes | Changes Classes and levels | 3 of 3 allowed');
+    expect(chapter(chapters({}, true, WITH_LISTS), 'Adventuring')).toContain('Allowed classes | 3 of 3 allowed');
+  });
+
+  // Purpose: the setting's own lists start with every member allowed, and only a member switched off is out (62-3).
+  it('starts with every member allowed', () => {
+    const kin = chapter(chapters({ '$pick:kin-3': 'off', '$pick:kin-4': 'off' }, false, WITH_LISTS), 'Kindreds');
+    expect(kin).toContain('Allowed kindreds | Changes Kindreds and their traits | 8 of 10 allowed');
+  });
+
+  // Purpose: a pick list is never a choice; its chapter's line names it only while some of it is off, in full on a
+  // tablet and as "N off" on a phone so the line stays one line (Q-crit-2).
+  it('names what is off on its chapter line only while some is', () => {
+    const all = chapters({}, false, WITH_LISTS).chapters.find((c) => c.name === 'Kindreds')!;
+    expect([all.count, all.shortCount]).toEqual(['2 choices, none on', '2 choices, none on']);
+    const some = chapters({ '$pick:kin-3': 'off', '$pick:kin-4': 'off' }, false, WITH_LISTS).chapters.find((c) => c.name === 'Kindreds')!;
+    expect([some.count, some.shortCount]).toEqual(['2 choices, none on; 2 kindreds off', '2 choices, none on; 2 off']);
+    // An adventure's own rule is not one of the setting's choices.
+    expect(chapters({}, false, WITH_LISTS).head).toBe('The setting. 10 choices, 1 on.');
+  });
+
+  // Purpose: the setting's adventures are one fold after its chapters, each off until allowed, its own rule under it
+  // once allowed, "From <adventure>", exactly as a supplement's (Q2); its own rule is never one of the chapters' choices.
+  it('gathers its adventures after the chapters', () => {
+    expect(chapters({}, false, WITH_LISTS).adventures).toMatchObject({ count: '2, none allowed', rows: [{ part: { name: 'Up the Slow River' }, allowed: false }, { allowed: false }] });
+    const allowed = chapters({ [partKey('river')]: 'on', 'rising-water': 'on' }, false, WITH_LISTS).adventures!;
+    expect(allowed.count).toBe('2, 1 allowed');
+    expect(allowed.rows[0]!.rules.map((r) => [r.rule.name, r.from, r.on])).toEqual([['Rising water', 'Up the Slow River', true]]);
+    expect(chapters({}, false, FEN).adventures).toBeNull();
+  });
+
+  // Purpose: a setting with no choices but a pick list shows the list between its one line and its toolkit (62-4).
+  it('shows a pick list in a setting with no choices', () => {
+    const tree = chapters({}, false, { ...WITH_LISTS, options: [] });
+    expect(tree.loose.map(said)).toEqual(['Allowed classes | Changes Classes and levels | 3 of 3 allowed', 'Allowed kindreds | Changes Kindreds and their traits | 10 of 10 allowed', 'Advice for the party | GM toolkit, on from the start. 2 articles, 6 tables | on']);
+  });
+});
+
+describe('an add-on in chapters (Q3 of the sitting of 4 December)', () => {
+  /** Fen Rules as an add-on: written for "Fen Rules, Advanced", read from the pack it needs. */
+  function addOn(choices: Record<string, string> = {}, pack: Record<string, unknown> = FEN): SettingTree {
+    const read = source(choices, pack);
+    return settingChapters([{ ...read, supplement: { ...read.supplement!, writtenFor: 'Written for Fen Rules, Advanced', requires: ['fen-advanced'] } }], 'fen', {})!;
+  }
+
+  // Purpose: only the setting itself is headed "The setting."; an add-on says whose it is, with no choices too.
+  it('is headed with the setting it was written for', () => {
+    expect(addOn().head).toBe('Written for Fen Rules, Advanced. 10 choices, 1 on.');
+    expect(addOn({}, { ...FEN, options: [] }).head).toBe('Written for Fen Rules, Advanced. No choices.');
+  });
+
+  // Purpose: the app tells an add-on by the pack it needs, never by `prefers` alone: a pack that needs no other pack is
+  // the setting itself, whatever it prefers.
+  it('tells an add-on by the pack it needs', () => {
+    const read = source();
+    const prefersOnly = settingChapters([{ ...read, supplement: { ...read.supplement!, writtenFor: 'Written for Fen Rules, Advanced' } }], 'fen')!;
+    expect(prefersOnly.head).toBe('The setting. 10 choices, 1 on.');
+  });
+
+  // Purpose: an add-on's pick lists start off, as a supplement's (sp-3): only the setting's own start allowed.
+  it('starts its pick lists off', () => {
+    const pack = { ...FEN, groups: [...FEN.groups, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }], races: many(10, 'kin', 'kindred-traits').map((r) => ({ ...r, group: 'allowed-kin' })) };
+    expect(chapter(addOn({}, pack), 'Kindreds')).toContain('Allowed kindreds | Changes Kindreds and their traits | 0 of 10 allowed');
+  });
+});
+
+describe('the counting rule, with pick lists', () => {
+  // Purpose: members off are named by kind on a tablet and counted together on a phone, before the toolkit (62-1, Q-crit-2).
+  it('says what is off', () => {
+    const off = { kind: 'rule' as const, on: false, way: '' };
+    const lists = [{ of: 'classes' as const, members: 999, allowed: 0 }, { of: 'races' as const, members: 10, allowed: 9 }];
+    expect(choiceCounts([off], [{ on: false }], lists)).toMatchObject({ line: '1 choice, none on; 999 classes off; 1 kindred off; GM toolkit off', short: '1 choice, none on; 1000 off; GM toolkit off' });
+    expect(choiceCounts([off], [], [{ of: 'classes', members: 12, allowed: 12 }]).line).toBe('1 choice, none on');
   });
 });

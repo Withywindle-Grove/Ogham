@@ -6,12 +6,12 @@
 // digits and dashes (entryId.ts ID), so a reserved key never meets one. "off" is written when the GM switches a piece
 // off, so a reader can tell "switched off" from "never stored" (a setting's `startsOn` part, docs/specs/setting-switches.md).
 // Attaching a pack stores none of them: every part and every member is off (sp-3), but for a setting's toolkit parts
-// marked `startsOn`, which are allowed until "off" is stored (lb-3, lb-12). Allowing an adventure turns its
+// marked `startsOn` and a setting's own pick-many members, which are allowed until "off" is stored (lb-3, lb-12; 62-3). Allowing an adventure turns its
 // own rules on in the same change (sp-4); switching it off leaves their choices stored, and the campaign reads them at
 // their defaults while it is off (campaignSetting.ts choicesInPlay). Pure.
 
 import type { Choices } from './optionGate.ts';
-import { startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';
+import { gateAllows, startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';
 import type { PackKind } from './packFile.ts';
 import { startingParts, type PartGate, type SupplementPart } from './supplementParts.ts';
 
@@ -60,12 +60,35 @@ const idsUnder = (choices: Choices, prefix: string) =>
 /** The pick-many member ids a pack link allows, in the order stored. */
 export const allowedPicks = (choices: Choices): string[] => idsUnder(choices, PICK_KEY);
 
+/**
+ * A pack link's pick-many gate: a supplement's or an add-on's members are off until stored "on" (sp-3); the setting
+ * itself (kind `setting`, written for no other pack) has its lists start allowed, so only a member stored "off" is out
+ * (page 62, 62-3, approved 2026-12-04: "12 of 12 allowed" on set-up), as a `startsOn` toolkit is. Attaching stores
+ * nothing either way.
+ */
+function pickGateOf(pack: Pick<AllowedSource, 'kind' | 'optionChoices' | 'groups' | 'prefers' | 'requires'>): PickGate {
+  const groups = pack.groups ? { groups: pack.groups } : {};
+  // Written for another pack, by `prefers` or `requires`: off until allowed (`writtenForNone`, supplementParts.ts).
+  if (pack.kind !== 'setting' || pack.prefers || (pack.requires?.length ?? 0) > 0) return { ...groups, picked: allowedPicks(pack.optionChoices) };
+  return { ...groups, off: Object.entries(pack.optionChoices).flatMap(([key, value]) => (key.startsWith(PICK_KEY) && value === 'off' ? [key.slice(PICK_KEY.length)] : [])) };
+}
+
+/** Whether a pack link allows a pick-many member, by id: the gate's own reading, for a list's row and its pop-up. */
+export const pickAllowed = (pack: Pick<AllowedSource, 'kind' | 'optionChoices' | 'prefers' | 'requires'>) => {
+  const gate = pickGateOf(pack);
+  return (memberId: string): boolean => gateAllows(gate, memberId);
+};
+
 /** One attached pack as the gate reads it: its kind, its stored choices, and the parts and groups its file has (absent: none). */
 export interface AllowedSource {
   kind: PackKind;
   optionChoices: Choices;
   parts?: readonly SupplementPart[];
   groups?: readonly SupplementGroup[];
+  /** The setting a supplement names (`meta.prefers`, sp-9; words or an id, only whether one is named counts here). */
+  prefers?: string;
+  /** The packs it needs (`meta.requires`): an add-on needs its setting; the setting itself needs none (Q3 of 4 December). */
+  requires?: readonly string[];
 }
 
 /**
@@ -87,7 +110,7 @@ export function gateOf(pack: AllowedSource): (PartGate & PickGate) | undefined {
   return {
     parts: pack.parts ?? [],
     ...(pack.parts ? { allowed: allowedParts(pack) } : {}),
-    ...(pack.groups ? { groups: pack.groups, picked: allowedPicks(pack.optionChoices) } : {}),
+    ...(pack.groups ? pickGateOf(pack) : {}),
   };
 }
 
@@ -147,8 +170,8 @@ const stateIn = (row: Record<string, unknown> | null, key: string): string | und
 /**
  * When a piece was switched off (56-4: "Switched off on 2 December, in New kindreds."), read from the change's own
  * logged event: the newest `rules.setOptions` line on the pack link whose choices took the piece's key from "on" to
- * anything else (an Undo is a new `rules.setOptions` too), or took a part's from nothing to "off": the first switch-off
- * of a toolkit that was on from the start (`startsOn`). Null when no such line is found, or the newest line on the
+ * anything else (an Undo is a new `rules.setOptions` too), or took it from nothing to "off": the first switch-off
+ * of a toolkit that was on from the start (`startsOn`), or of a setting's list member (62-3). Null when no such line is found, or the newest line on the
  * key left it on. `key` is `partKey` or `pickKey`; the events are the campaign's `rules.setOptions` lines (loadCommandLog).
  */
 export function switchedOffAt(events: readonly LoggedChange[], linkId: string, key: string): { at: string } | null {
@@ -159,7 +182,8 @@ export function switchedOffAt(events: readonly LoggedChange[], linkId: string, k
   if (!newest) return null;
   const before = stateIn(newest.before, key);
   const after = stateIn(newest.after, key);
-  const fromStart = before === undefined && after === 'off' && key.startsWith(PART_KEY);
+  // A toolkit on from the start, or a setting's list member allowed from the start (62-3), goes off from nothing stored.
+  const fromStart = before === undefined && after === 'off';
   if (!fromStart && (before !== 'on' || after === 'on')) return null;
   return { at: newest.createdAt };
 }

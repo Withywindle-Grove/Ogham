@@ -534,7 +534,7 @@ export function SupplementGroup({
  * they were while that fold stays open. An allowed adventure's own rules sit under its row, one step further in, each
  * "From <adventure>" (sp-13, 56-3); switched off, they hide with it.
  */
-function PartRows({
+export function PartRows({
   rows,
   onAllow,
   users,
@@ -606,6 +606,8 @@ export type PickChange = (memberIds: readonly string[], allowed: boolean) => boo
  * (`PickListSheet`). Its members save at once through `onChange`; closing the pop-up shows one toast for the visit's
  * net change ("Allowed 3 kin-classes.", `pickVisitWords`), its Undo putting each member back (`onUndo`, else two
  * `onChange`s). Blocked (a retired campaign), a tap says why and opens nothing.
+ *   In a setting's chapters (page 62, 62-1 and 62-3, approved 2026-12-04) it says what it changes under its name
+ * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, critique finding 2 of page 62).
  */
 export function PickListRow({
   name,
@@ -614,9 +616,15 @@ export function PickListRow({
   onUndo,
   blocked,
   onBlocked,
+  line,
+  about,
 }: {
   name: string;
   members: readonly PickMember[];
+  /** Under its name, as an optional rule's: "Changes Classes and levels". */
+  line?: string;
+  /** Its ⓘ's words, after its name; no ⓘ without them (page 56's rows have none). */
+  about?: string;
   onChange: PickChange;
   /** The visit's Undo as one change: the members allowed since it opened go off, those switched off come back. */
   onUndo?: (visit: { added: string[]; removed: string[] }) => void;
@@ -625,13 +633,18 @@ export function PickListRow({
 }) {
   const toast = useToast();
   const [open, setOpen] = useState<string[] | null>(null);
+  const [info, setInfo] = useState(false);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
   // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
   const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
     <div className="rule-row rule-pick" role="group" aria-label={name}>
       <div className="rule-row__text">
-        <span className="rule-row__name">{name}</span>
+        <span className="rule-row__name">
+          {name}
+          {about && <InfoButton label={name} onOpen={() => setInfo(true)} />}
+        </span>
+        {line && <span className="rule-row__source">{line}</span>}
         {offAndUsed.map((m) => (
           <span key={m.id} className="rule-row__used">
             <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
@@ -652,6 +665,11 @@ export function PickListRow({
           </span>
         </button>
       </div>
+      {info && about && (
+        <Dialog label={name} onClose={() => setInfo(false)}>
+          <p className="rule-sheet__about">{about}</p>
+        </Dialog>
+      )}
       {open && (
         <PickListSheet
           name={name}

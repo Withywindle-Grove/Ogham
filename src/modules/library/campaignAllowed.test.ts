@@ -16,6 +16,7 @@ import {
   isAllowedKey,
   listOf,
   partKey,
+  pickAllowed,
   pickKey,
   switchedOffAt,
   withPartAllowed,
@@ -26,7 +27,7 @@ import {
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
-import { entriesInPlay } from './optionGate.ts';
+import { entriesInPlay, optionGate } from './optionGate.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
 import { changesWith } from './ruleGroups.ts';
@@ -38,7 +39,7 @@ const KIN_CLASSES = ['ash-kin-warden', 'reed-kin-singer', 'moss-kin-tracker', 's
 const ZINE = JSON.stringify({
   format: 'tabletop-pack',
   formatVersion: 2,
-  meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine' },
+  meta: { name: 'Reed Zine', version: '1', kind: 'setting', id: 'reed-zine', requires: ['fen-rules'] },
   parts: [
     { id: 'zine-rules', name: 'Zine rules', kind: 'rules' },
     { id: 'mire-beasts', name: 'Beasts of the mire', kind: 'toolkit', group: 'zine-toolkit' },
@@ -143,6 +144,23 @@ describe('the allowed state, stored', () => {
   it('gives no gate to a pack without parts, and an empty one to a supplement with nothing stored', () => {
     expect(gateOf({ kind: 'homebrew', optionChoices: {} })).toBeUndefined();
     expect(gateOf({ kind: 'homebrew', optionChoices: {}, parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }] })).toEqual({ parts: [{ id: 'mire-beasts', name: 'Beasts', kind: 'toolkit' }], allowed: [] });
+  });
+
+  // Purpose: the setting itself starts its own lists with every member allowed and keeps out only a member switched
+  // off (62-3), while an add-on's and a supplement's members stay off until allowed (sp-3); a switch-off from nothing
+  // stored still has its date, as a toolkit's on from the start has (56-4).
+  it("starts the setting's own lists allowed", () => {
+    const groups = [{ id: 'allowed-classes', name: 'Allowed classes', mode: 'pickMany' as const, of: 'classes' as const }];
+    const warden = { kind: 'class', packEntryId: 'lantern-warden', data: { id: 'lantern-warden', group: 'allowed-classes' } };
+    const witch = { ...warden, packEntryId: 'reed-witch', data: { id: 'reed-witch', group: 'allowed-classes' } };
+    const setting = { kind: 'setting' as const, optionChoices: { '$pick:reed-witch': 'off' }, groups };
+    expect([warden, witch].map((e) => optionGate(e, {}, gateOf(setting)).inPlay)).toEqual([true, false]);
+    expect(optionGate(warden, {}, gateOf({ ...setting, requires: ['fen-rules'] })).inPlay).toBe(false);
+    expect(optionGate(warden, {}, gateOf({ ...setting, prefers: 'fen-rules' })).inPlay).toBe(false);
+    expect(optionGate(warden, {}, gateOf({ ...setting, kind: 'homebrew' })).inPlay).toBe(false);
+    expect([pickAllowed(setting)('lantern-warden'), pickAllowed(setting)('reed-witch')]).toEqual([true, false]);
+    const line = { type: 'rules.setOptions', seq: 1, targetTable: 'campaign_packs', targetId: 'link', before: { option_choices: {} }, after: { option_choices: { '$pick:reed-witch': 'off' } }, createdAt: '2026-12-04T09:00:00Z' };
+    expect(switchedOffAt([line], 'link', pickKey('reed-witch'))).toEqual({ at: '2026-12-04T09:00:00Z' });
   });
 
   // Purpose: the stored parts and groups come back on the pack link as the import wrote them.

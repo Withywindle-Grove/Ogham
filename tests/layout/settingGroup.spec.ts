@@ -9,6 +9,10 @@
 //   A row with one line under its name is no taller than page 57 draws it (73 px), and a name's ⓘ follows its last word,
 //   however the name wraps.
 //   Each test saves a named picture of its frame into layout-screens, for the built screen beside the approved one.
+//   Page 62 (frames 62-1 and 62-3, approved 2026-12-04; 62-4's states): a pick list is a row right under the core rule
+//   it limits, its button "9 of 12 allowed ▾" and its ⓘ; the Adventures fold comes after the last chapter, an
+//   adventure's own rule one indent in, at its row's edge; an add-on is headed "Written for <setting>."; a chapter's line
+//   stays one line at 375 px ("3 off"); 0 of 999 with a 70-letter name fits. Pictures named pick-lists-*.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -130,7 +134,8 @@ for (const size of [
         const group = await openSetUp(page, 'Fen Rules, Advanced');
         await expect(page.getByText(size.name === 'phone' ? 'Pick the rules your table plays. Core rules are always on.' : /Fen Rules, Advanced’s core rules are always on; read them later on the Rules tab\.$/)).toBeVisible();
         await expect(group.getByText('24 choices, 3 on as the book suggests')).toBeVisible();
-        await expect(group.locator('.campaign-rules__toggle[aria-expanded="true"]')).toHaveCount(1);
+        // The first chapter and the Adventures (62-3).
+        await expect(group.locator('.campaign-rules__toggle[aria-expanded="true"]')).toHaveCount(2);
         await expect(group.getByText('Always on')).toHaveCount(0);
         await expect(group.getByRole('button', { name: 'Making characters: Standard, 2 of 3. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
         await check(page, group, size.width);
@@ -180,7 +185,7 @@ for (const size of [
       test('sitting C: the rows after an open fold sit outside it', async ({ page }) => {
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Player characters']);
         const chapter = group.getByRole('group', { name: 'Player characters', exact: true });
-        await expect(chapter.getByText('Always on')).toBeVisible();
+        await expect(chapter.getByText('Always on').first()).toBeVisible();
         await chapter.getByRole('button', { name: /^Making characters, / }).click();
         const m = await chapter.evaluate((root) => {
           const fold = root.querySelector('.supplement__topic')!;
@@ -209,6 +214,74 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.evaluate(() => document.fonts.ready);
         await about.screenshot({ path: `test-results/layout-screens/sitting-c-info-built-${size.width}-${scheme}.png` });
+      });
+
+      test('62-1: a pick list under its core rule, the Adventures after the last chapter', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Player characters']);
+        // The chapter's line names what is off, in full on a tablet and as "3 off" on a phone, on one line (Q-crit-2).
+        const line = group.getByRole('button', { name: /^Player characters, / });
+        await expect(line).toHaveAccessibleName(size.name === 'phone' ? /, \d+ choices, \w+ on; 3 off$/ : /, \d+ choices, \w+ on; 3 classes off$/);
+        const label = line.locator('.campaign-rules__label');
+        const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+        expect((await label.boundingBox())!.height, 'the chapter line on one line').toBeLessThan(lineHeight * 1.5);
+        const chapter = group.getByRole('group', { name: 'Player characters', exact: true });
+        const list = chapter.getByRole('group', { name: 'Allowed classes', exact: true });
+        await expect(list.getByText('Changes Classes and levels')).toBeVisible();
+        await expect(list.getByRole('button', { name: 'Allowed classes: 9 of 12 allowed. Change' })).toBeVisible();
+        await expect(list.getByText('Reed-witch is off and used by 2 characters')).toBeVisible();
+        // Right under the core rule it limits.
+        const before = await list.evaluate((row) => row.previousElementSibling?.getAttribute('aria-label'));
+        expect(before).toBe('Classes and levels');
+        // The Adventures fold is the setting's last, after every chapter.
+        const folds = await group.locator('.campaign-rules__toggle').evaluateAll((all) => all.map((b) => b.textContent ?? ''));
+        expect(folds.filter((f) => !f.includes('Making characters') && !f.includes('Other fight')).at(-1)).toMatch(/^▸Adventures, 2, 1 allowed$/);
+        await group.getByRole('button', { name: 'Adventures, 2, 1 allowed' }).click();
+        await expect(group.getByText('From Up the Slow River')).toBeVisible();
+        const left = async (name: string) => (await group.getByRole(name === 'Rising water' ? 'group' : 'switch', { name, exact: name === 'Rising water' }).first().boundingBox())!.x;
+        expect(await left('Rising water'), 'an adventure’s own rule one indent in, at its row’s edge').toBeCloseTo(await left('Up the Slow River'), 0);
+        await check(page, group, size.width);
+        await picture(page, group, 'pick-lists-62-1', scheme);
+        // Its ⓘ says what off does to a character already made (critique finding 2).
+        await list.getByRole('button', { name: 'About Allowed classes' }).click();
+        await expect(page.getByRole('dialog', { name: 'Allowed classes' }).getByText('Off: nobody new can pick it. A character who has it keeps it, and you are told.')).toBeVisible();
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      test('62-2: kindreds off and in use, on the Rules tab', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Kindreds']);
+        const list = group.getByRole('group', { name: 'Allowed kindreds', exact: true });
+        await expect(list.getByRole('button', { name: 'Allowed kindreds: 8 of 10 allowed. Change' })).toBeVisible();
+        await expect(list.getByText('Changes Kindreds and their traits')).toBeVisible();
+        await check(page, group, size.width);
+        await picture(page, group, 'pick-lists-62-2', scheme);
+      });
+
+      test('62-3: set-up step 3, every class allowed, the Adventures last', async ({ page }) => {
+        const group = await openSetUp(page, 'Fen Rules, Advanced', 'Fen Rules, Basic');
+        const list = group.getByRole('group', { name: 'Allowed classes', exact: true });
+        await expect(list.getByRole('button', { name: 'Allowed classes: 12 of 12 allowed. Change' })).toBeVisible();
+        // No line while everything is allowed (critique finding 3), and no "Changes …": core rules are not listed here.
+        await expect(list.locator('.rule-row__source')).toHaveCount(0);
+        await expect(group.getByRole('button', { name: /^Player characters, \d+ choices, \w+ on$/ })).toBeVisible();
+        const last = group.locator('.supplement__kind').last();
+        await expect(last.getByRole('button', { name: 'Adventures, 2, none allowed' })).toHaveAttribute('aria-expanded', 'true');
+        await expect(last.getByRole('switch', { name: /^The Drowned Abbey of Saint Ulla-under-the-Reeds/ })).toBeVisible();
+        await check(page, group, size.width);
+        // A setting with no choices stays as built on set-up (Q4): its name, "No choices.", the one line, its toolkit.
+        const basic = page.getByRole('region', { name: 'Fen Rules, Basic' });
+        await expect(basic.getByText('The setting. No choices.')).toBeVisible();
+        await expect(basic.getByText('This setting has no optional rules. Its 38 core rules are always on, and its GM toolkit is on.')).toBeVisible();
+        await picture(page, page.locator('.creation-step'), 'pick-lists-62-3', scheme);
+      });
+
+      test('62-4: an add-on, and nothing allowed of 999', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Marsh Country', ['Marsh folk']);
+        await expect(group.getByText('Written for Fen Rules, Advanced. 1 choice, none on.')).toBeVisible();
+        await expect(group.getByText('The setting.', { exact: false })).toHaveCount(0);
+        const list = group.getByRole('group', { name: 'Allowed classes of the Lantern Wardens’ long roll, kept since the first flood', exact: true });
+        await expect(list.getByRole('button', { name: /: 0 of 999 allowed\. Change$/ })).toBeVisible();
+        await check(page, group, size.width);
+        await picture(page, group, 'pick-lists-62-4', scheme);
       });
 
       test('57-5: a toolkit off and in use; a rule run by hand', async ({ page }) => {

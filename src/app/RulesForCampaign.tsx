@@ -46,7 +46,7 @@ import { pageAndWhen, settingChapters } from '../modules/library/settingChapters
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
-import { isSetting, type SupplementPart } from '../modules/library/supplementParts.ts';
+import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
@@ -409,6 +409,7 @@ export function RulesForCampaign({
             ...(link.groups ? { groups: link.groups } : {}),
             entries: setting!.all.filter((e) => e.packId === link.packId),
             writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
+            ...(link.requires ? { requires: link.requires } : {}),
             ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
           },
         }
@@ -512,8 +513,9 @@ export function RulesForCampaign({
   shown.forEach((source, index) => {
     const changedCount = changedFirst(source.rules, source.choices).changed.length;
     const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
-    // The setting itself draws in the book's chapters (57-1), read before its hidden follow-ups are left out: they count.
-    const tree = isSetting(source) ? settingChapters(sources, source.packId) : null;
+    // A setting, or an add-on to one, draws in the book's chapters (57-1; Q3 of the sitting of 4 December), read before
+    // its hidden follow-ups are left out: they count.
+    const tree = inChapters(source) ? settingChapters(sources, source.packId) : null;
     if (tree) {
       groups.push({
         id: sourceGroup(source.link.id),
@@ -525,7 +527,20 @@ export function RulesForCampaign({
             title={source.name}
             tree={tree}
             top={presets}
+            phone={single}
             ruleRow={(row) => rowOf(source, row.rule, { source: row.line, chapter: single ? 'phone' : 'tablet' })}
+            pickList={(row) =>
+              source.supplement
+                ? {
+                    members: pickMembers(row.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)),
+                    blocked: retired ? RETIRED_WORDS : undefined,
+                    onBlocked: (why) => toast({ text: why }),
+                    onChange: (ids, allowed) => allow(source.link.id, ids, allowed),
+                    onUndo: (visit) => allowBack(source.link.id, visit),
+                  }
+                : null
+            }
+            adventureRule={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
             onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
             partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
           />
@@ -552,7 +567,7 @@ export function RulesForCampaign({
             pickRow={(item) => (
               <PickListRow
                 name={item.group.name}
-                members={source.supplement ? pickMembers(item.group, source.supplement, source.choices, (key) => usersOf([key], source.packId)) : []}
+                members={source.supplement ? pickMembers(item.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)) : []}
                 blocked={retired ? RETIRED_WORDS : undefined}
                 onBlocked={(why) => toast({ text: why })}
                 onChange={(ids, allowed) => allow(source.link.id, ids, allowed)}

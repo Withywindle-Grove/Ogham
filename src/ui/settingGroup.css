@@ -69,3 +69,9 @@
   margin: 0;
   padding-block: var(--space-4);
 }
+
+/* An adventure's own rules sit one indent in, at its row's edge, not a step further as a supplement's do: "From <adventure>"
+   already says whose they are (critique finding 6 of page 62; 57's C4). */
+.setting-group .supplement__own {
+  margin-inline-start: 0;
+}

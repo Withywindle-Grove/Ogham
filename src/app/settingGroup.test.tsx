@@ -8,6 +8,8 @@
 //   * the toolkit switched off: who uses it in the toast, its row and its chapter's line, and Undo;
 //   * a rule the app cannot play; a setting with no choices; a supplement and a pack without parts drawn as before;
 //   * set-up step 3 (#379, frame 57-3): the guide line, the first chapter open, no core rules; its choices on the Rules tab.
+//   * page 62 (62-1 and 62-3, approved 2026-12-04): a pick list under its core rule, with its ⓘ; the Adventures after the
+//     last chapter, allowed with Undo; an add-on in chapters headed "Written for <setting>."; no choices on set-up (Q4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -255,10 +257,10 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
 });
 
 describe('the Rules tab: the packs beside a setting in chapters', () => {
-  // Purpose: a supplement keeps page 56's kind folds, whatever its pack's kind, and a setting without parts its one fold.
+  // Purpose: a supplement of a kind other than setting keeps page 56's kind folds, and a setting without parts its one fold.
   it('draws a supplement and a pack without parts as before', async () => {
     fenRules();
-    attach('zine', 'The Reed Zine', 'setting', { prefers: 'fen', $parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }, { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit' }] }, [
+    attach('zine', 'The Reed Zine', 'homebrew', { prefers: 'fen', $parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }, { id: 'marsh', name: 'Marsh creatures', kind: 'toolkit' }] }, [
       option('sharp-reeds', 'Sharp reeds', { part: 'reed-1' }),
     ]);
     attach('moss', 'Moss Rules', 'setting', {}, [option('moss-bed', 'Sleep on moss')]);
@@ -267,6 +269,66 @@ describe('the Rules tab: the packs beside a setting in chapters', () => {
     expect(setting.getByRole('button', { name: 'Optional rules, 1, none on' })).toBeTruthy();
     expect(setting.getByRole('button', { name: 'GM toolkit, 1, none allowed' })).toBeTruthy();
     expect(rules.getByRole('button', { name: 'Optional rules: Moss Rules, 1 rule, none changed' })).toBeTruthy();
+  });
+
+  // Purpose: an add-on of kind setting split into chapters draws in chapters too, headed by the setting it needs, which
+  // its author never wrote as `prefers` (Q3 of the sitting of 4 December).
+  it('draws an add-on in chapters, written for the setting it needs', async () => {
+    fenRules();
+    attach('marsh', 'Marsh Country', 'setting', { requires: [{ packId: 'fen' }], $groups: [{ id: 'folk', name: 'Marsh folk' }], $parts: [{ id: 'roll', name: 'The long roll', kind: 'rules', group: 'folk' }] }, [
+      option('guides', 'Marsh guides', { part: 'roll' }),
+    ]);
+    const { setting } = await openRules('Marsh Country');
+    expect(setting.getByText('Written for Fen Rules. 1 choice, none on.')).toBeTruthy();
+    expect(setting.getByRole('button', { name: 'Marsh folk, 1 choice, none on' })).toBeTruthy();
+  });
+});
+
+describe('the Rules tab: a pick list and the adventures in the chapters (62-1)', () => {
+  /** Fen Rules with its kindreds in a pick list, one switched off, and an adventure with its own rule. */
+  function withLists(choices: Record<string, string> = {}) {
+    attach(
+      'fen',
+      'Fen Rules',
+      'setting',
+      {
+        $groups: [{ id: 'kin', name: 'Kindreds' }, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }],
+        $parts: [{ id: 'traits', name: 'Kindreds and their traits', kind: 'rules', group: 'kin' }, { id: 'river', name: 'Up the Slow River', kind: 'adventure' }],
+      },
+      [
+        option('open-callings', 'Open every calling to every kindred', { group: 'kin' }),
+        option('rising-water', 'Rising water', { part: 'river' }),
+        { kind: 'race', data: { id: 'fen-folk', name: 'Fen-folk', part: 'traits', group: 'allowed-kin' } },
+        { kind: 'race', data: { id: 'ash-kin', name: 'Ash-kin', part: 'traits', group: 'allowed-kin' } },
+      ],
+      choices,
+    );
+  }
+
+  // Purpose: the pick list is a row under the core rule it limits, says what it changes and what is allowed, the
+  // chapter's line names what is off, and its ⓘ says what off does to a character already made (critique finding 2).
+  it('draws a pick list under its core rule, with its ⓘ', async () => {
+    withLists({ '$pick:ash-kin': 'off' });
+    const { user, setting } = await openRules('Fen Rules');
+    await user.click(setting.getByRole('button', { name: 'Kindreds, 1 choice, none on; 1 kindred off' }));
+    const list = within(setting.getByRole('group', { name: 'Allowed kindreds' }));
+    expect(list.getByText('Changes Kindreds and their traits')).toBeTruthy();
+    expect(list.getByRole('button', { name: 'Allowed kindreds: 1 of 2 allowed. Change' })).toBeTruthy();
+    await user.click(list.getByRole('button', { name: 'About Allowed kindreds' }));
+    expect(await screen.findByText('Off: nobody new can pick it. A character who has it keeps it, and you are told.')).toBeTruthy();
+  });
+
+  // Purpose: the setting's adventure is in one Adventures fold after the chapters, off until allowed; allowing it saves
+  // at once with Undo and brings its own rule under it, on (sp-4), exactly as a supplement's.
+  it('allows an adventure from the Adventures fold', async () => {
+    withLists();
+    const { user, setting } = await openRules('Fen Rules');
+    await user.click(setting.getByRole('button', { name: 'Adventures, 1, none allowed' }));
+    await user.click(setting.getByRole('switch', { name: /^Up the Slow River/ }));
+    await waitFor(() => expect(stored()).toMatchObject({ '$part:river': 'on', 'rising-water': 'on' }));
+    expect(await setting.findByText('From Up the Slow River')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(stored()['$part:river']).toBeUndefined());
   });
 });
 
@@ -395,5 +457,20 @@ describe("set-up step 3: a setting's chapters (57-3)", () => {
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
     await user.click(parent());
     expect(setting.getByRole('switch', { name: 'Humans gain a knack', checked: false })).toBeTruthy();
+  });
+});
+
+describe('set-up step 3: a setting with no choices (Q4 of the sitting of 4 December, frame 62-8)', () => {
+  // Purpose: set-up keeps the Rules tab's words for a setting with no optional rules, as built: "The setting. No
+  // choices.", the one line, then its toolkit, on from the start; nothing else to choose.
+  it('says it has no choices, its toolkit under it', async () => {
+    attach('basic', 'Fen Rules, Basic', 'setting', {
+      $parts: [{ id: 'core', name: 'Fighting', kind: 'rules' }, { id: 'things', name: 'Monsters, treasure and tables', kind: 'toolkit', startsOn: true }],
+    }, [{ kind: 'item', data: { id: 'reed-punt', name: 'Reed punt', part: 'things' } }]);
+    const { setting } = await toSetUp('Fen Rules, Basic');
+    expect(setting.getByText('The setting. No choices.')).toBeTruthy();
+    expect(setting.getByText('This setting has no optional rules. Its core rule is always on, and its GM toolkit is on.')).toBeTruthy();
+    expect(setting.getByRole('switch', { name: 'Monsters, treasure and tables', checked: true })).toBeTruthy();
+    expect(setting.queryAllByRole('button', { expanded: false })).toEqual([]);
   });
 });
