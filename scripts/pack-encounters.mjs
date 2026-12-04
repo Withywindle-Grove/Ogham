@@ -195,17 +195,41 @@ function reactionNotes(file) {
   return notes;
 }
 
-/** `grantsTempHp`: { dice | formula, duration } on spells, class and race abilities, and items. */
+/**
+ * `grantsTempHp`: { dice | formula, duration } on spells, class and race abilities, and items; or (ZS-T11) `byLevel`
+ * rows in place of dice and formula, `{ byLevel: [{ level, dice | formula }], duration }`.
+ */
 function tempHpNotes(where, grant) {
   if (grant === undefined) return [];
   const shape = '{ "dice": "1d6", "duration": "…" } or { "formula": "…", "duration": "…" }';
   if (!isObject(grant)) return [`${where}: grantsTempHp should be ${shape}.`];
+  if (grant.byLevel !== undefined) return tempHpByLevelNotes(where, grant);
   const notes = [];
   const hasDice = grant.dice !== undefined;
   const hasFormula = grant.formula !== undefined;
   if (hasDice === hasFormula) notes.push(`${where}: grantsTempHp needs dice or a formula (one of them).`);
   if (hasDice && !isDice(grant.dice)) notes.push(`${where}: grantsTempHp.dice should be dice like "1d6".`);
   if (hasFormula && !isText(grant.formula)) notes.push(`${where}: grantsTempHp.formula should be a formula ("level").`);
+  if (!isText(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
+  return notes;
+}
+
+/** `grantsTempHp.byLevel` (ZS-T11): rows `{ level, dice | formula }`, each level a whole number of 1 or more. */
+function tempHpByLevelNotes(where, grant) {
+  const notes = [];
+  const rows = grant.byLevel;
+  if (!Array.isArray(rows) || rows.length === 0) notes.push(`${where}: grantsTempHp.byLevel should be a list like [{ "level": 1, "dice": "1d4" }].`);
+  else {
+    rows.forEach((row, i) => {
+      const at = `${where}: grantsTempHp.byLevel row ${i + 1}`;
+      if (!isObject(row)) return notes.push(`${at} should be { level, dice } or { level, formula }.`);
+      if (!Number.isInteger(row.level) || row.level < 1) notes.push(`${at}: level should be a whole number of 1 or more.`);
+      if ((row.dice !== undefined) === (row.formula !== undefined)) notes.push(`${at} needs dice or a formula (one of them).`);
+      else if (row.dice !== undefined && !isDice(row.dice)) notes.push(`${at}: dice should be dice like "1d6".`);
+      else if (row.formula !== undefined && !isText(row.formula)) notes.push(`${at}: formula should be a formula ("level").`);
+    });
+  }
+  if (grant.dice !== undefined || grant.formula !== undefined) notes.push(`${where}: grantsTempHp has byLevel and its own dice or formula; keep the rows.`);
   if (!isText(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
   return notes;
 }
