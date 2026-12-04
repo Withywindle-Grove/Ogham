@@ -1,7 +1,7 @@
 // What a player's device gets of a hidden thing, scanned for its truth (spec setting-format A-D13 and A-D14; ticket
 // #366; C-T3, lb-10). The Pack Creator scanned hidden items by hand; the checker now carries it:
 // - the neutral id (A-D13): an item that starts unidentified or cursed whose id isn't its category's `<category>-<nn>`
-//   is a warning, naming the pattern;
+//   (or, ZS-S5, `<meta.code>-<category>-<nn>`, the pack's code first) is a warning, naming the pattern;
 // - the scan (A-D14, the 22 Nov id warning widened): for each such item, every field a player's device may get before a
 //   reveal (its id, `appearsAs`, `noticed`, `looks`, `blurb` or `summary`, `tags`, `weaponTags`, `charges.note`,
 //   `availability.note`, each `fields` label and value it doesn't keep from players; #409) and each
@@ -17,6 +17,7 @@ import { startsUnidentified } from '../src/modules/characters/play.ts';
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const entriesOf = (file, part) => (Array.isArray(file?.[part]) ? file[part].filter(isObject) : []);
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 const quoted = (words) => `"${words.join('", "')}"`;
 
@@ -60,9 +61,9 @@ function itemTruth(item) {
  * blurb or summary, tags, weaponTags, the notes on its charges and availability (#409), and each custom field (label and value) it doesn't keep from players. A field labelled for a fact (Bonus, Curse…) is
  * off the face until its fact is told (07 item categories, K22a), so it is passed over too.
  */
-function shownFields(item) {
+function shownFields(item, code = '') {
   const gmOnly = new Set(Array.isArray(item.gmOnly) ? item.gmOnly.filter(isText) : []);
-  const out = [{ field: 'id', text: item.id }];
+  const out = [{ field: 'id', text: code && item.id.startsWith(`${code}-`) ? item.id.slice(code.length + 1) : item.id }];
   for (const key of ['appearsAs', 'noticed', 'looks', 'blurb', 'summary']) if (!gmOnly.has(key) && isText(item[key])) out.push({ field: key, text: item[key] });
   // The face's other words (#409): its tags, and the notes on its charges and availability. `replaces` is not here: the
   // database keeps it off a player's copy while the item is hidden (lb-28).
@@ -117,6 +118,7 @@ export function hiddenScanFindings(file) {
 
   // A held line's magic item goes with its item's scan when the item is a hidden one of this pack (the one walk finds it).
   const own = isText(file.meta?.id) ? file.meta.id.trim() : null;
+  const code = isText(file.meta?.code) ? file.meta.code.trim() : '';
   const heldBy = new Map();
   const heldAlone = [];
   for (const ref of packReferences(file)) {
@@ -133,13 +135,15 @@ export function hiddenScanFindings(file) {
   for (const [id, item] of hidden) {
     const lead = `items: "${id}" starts unidentified or cursed, and its `;
     const category = isText(item.category) ? item.category.trim() : '';
-    if (category && !new RegExp(`^${category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(id)) {
-      found.push({ level: 'warning', text: `items: "${id}": an item that starts unidentified or cursed takes its category's neutral id, "${category}-<nn>" ("${category}-07"), so the id players' devices get hints at nothing (lb-10).` });
+    // The pack's code may come first (ZS-S5): "<code>-<category>-<nn>", so no item replaces another pack's.
+    if (category && !new RegExp(`^${code ? `(${escape(code)}-)?` : ''}${escape(category)}-\\d+$`).test(id)) {
+      found.push({ level: 'warning', text: `items: "${id}": an item that starts unidentified or cursed takes its category's neutral id, "${category}-<nn>" ("${category}-07")${code ? `, or with the pack's code first, "${code}-${category}-<nn>"` : ''}, so the id players' devices get hints at nothing (lb-10).` });
     }
     // An item with no name keeps its scan, its truth read from its id (review finding 6); its id is then its truth, so
     // only the neutral-id warning above reads it.
     const unnamed = !isText(item.name);
-    const fields = shownFields(item).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
+    // The code is the pack's, not the item's truth: an id's words are read without it (ZS-S5).
+    const fields = shownFields(item, code).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
       text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).

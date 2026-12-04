@@ -1,4 +1,4 @@
-// The stack's part of the pack checker's report (`--stack`; T4, T5, T7, A-D11, #340, #341, #343, #374, #376): each
+// The stack's part of the pack checker's report (`--stack`; T4, T5, T7, A-D11, #340, #341, #343, #374, #376, #587): each
 // check across the stack, printed under its title. Notes and warnings only: the exit code stays. Moved out of
 // scripts/check-pack.mjs whole when the merge of specs supplement-import and adventure-format took it past 400 lines
 // (cs-10); the output is as before.
@@ -8,6 +8,7 @@
 import { renamedStillNamed, stillNamedLine } from '../src/modules/library/renamedStillNamed.ts';
 import { premadeRefNotes } from './pack-premades.mjs';
 import { oldIdUses, pinnedCopyNotes, sharedGroupNotes, sharedPartNotes, stackOrderNotes, stackReferences, stackWins } from './pack-stack.mjs';
+import { choiceRequiresNotes, crossOptionNotes, listMemberNotes } from './pack-stack-names.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 
 /** Prints the stack's checks for `packs` (lowest first), folding notes already ruled through `accepts` (A-D15). */
@@ -21,7 +22,7 @@ export function printStack(packs, accepts) {
   const oldIds = oldIdUses(packs);
   console.log(`
 === The stack, lowest first: ${packs.map((p) => p.name).join(', ')}`);
-  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ["Pick-many members another pack's group doesn't gate", refs.notGated.map((n) => `Warning: ${n}`)], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
+  for (const [title, all, advice] of [['Order', stackOrderNotes(packs)], ['A later pack wins', stackWins(packs)], ['References resolved in another pack of the stack', refs.across], ['References found in no pack of the stack', refs.missing], ["Pick-many members another pack's group doesn't gate", refs.notGated.map((n) => `Warning: ${n}`)], ['Pick-many groups named through requires, which the pick lists read later', refs.throughRequires], ["byOption naming a required pack's option that finds nothing", crossOptionNotes(packs)], ["A choice's requires that names no choice", choiceRequiresNotes(packs)], ['Patch list members that match nothing', listMemberNotes(packs)], ['Pinned copies out of date', pinnedCopyNotes(packs)], ['A part id two packs share', sharedPartNotes(packs)], ['A group id two packs share', sharedGroupNotes(packs)], ["Treasure lines naming another pack's item, with no itemId", treasureItems], ['Premades naming what no pack of the stack holds', premadeRefNotes(packs)], ['Old ids a reference still names', oldIds.references.map((n) => `Warning: ${n}`), 'move each in the same rebuild'], ['Old ids in words', oldIds.text, 'read each']]) {
     const lines = accepts.fold(all);
     if (lines.length > 0) console.log(`${title} (${lines.length}${advice ? `; ${advice}` : ''}):
 ${bullets(lines)}`);

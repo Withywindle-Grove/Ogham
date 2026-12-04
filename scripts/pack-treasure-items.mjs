@@ -48,7 +48,8 @@ export function treasureItemNotes(packs, { across = false } = {}) {
   for (const pack of packs) {
     const items = known.filter((k) => (across ? k.pack !== pack : k.pack === pack));
     for (const { at, entry } of treasureLines(pack.file)) {
-      if (isText(entry.itemId) || !isText(entry.text)) continue;
+      // A line naming its item by reference (`itemRef`, `<pack id>:<id>`; ZS-T9) is tied too.
+      if (isText(entry.itemId) || isText(entry.itemRef) || !isText(entry.text)) continue;
       const words = plainLinks(entry.text).trim();
       const lineKey = sameNameKey(words);
       for (const item of items.filter((k) => holdsName(lineKey, k.key))) {

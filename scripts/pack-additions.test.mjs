@@ -288,6 +288,19 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(notes.some((n) => /the-cellar/.test(n))).toBe(false);
   });
 
+  // Purpose: a top-level panel is checked as a rules set's is (#587, from both zine pack builds): an entry whose text is
+  // in blocks has text, `gmOnly: true` is no note, and a gmOnly that isn't true or false is one.
+  it("checks a top-level panel as a rules set's: text in blocks, and gmOnly true or false", () => {
+    const panel = (extra) => {
+      const pack = good();
+      pack.gmReference = [{ id: 'tides', title: 'Tides', entries: [{ heading: 'High water', text: { blocks: [{ p: 'The causeway floods at dusk.' }] } }], ...extra }];
+      return additionNotes(pack).filter((n) => n.startsWith('gmReference'));
+    };
+    expect(panel({ gmOnly: true })).toEqual([]);
+    expect(panel({ gmOnly: 'yes' })).toEqual(['gmReference: "tides": gmOnly should be true or false; it stays the GM\'s.']);
+    expect(panel({ entries: [{ heading: 'High water', text: { blocks: [] } }] })).toEqual(['gmReference: "tides": each entry needs a heading and text.']);
+  });
+
   // Purpose (lb-18, E-D10): a pack's place words are read by its formatVersion. A version 4 pack writing version 3's
   // `site` is told the version 4 word; a version 3 pack writing version 4's `location` is told to set its version or
   // write the version 3 word; a word of neither version is told the version 4 words. The right words get no note.
