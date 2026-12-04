@@ -21,6 +21,7 @@
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
@@ -152,8 +153,9 @@ function chargeUnitFindings(file) {
 // G-228 (dg-10, dg-15; #192): what a person carries, `npcs[].holds`, each line one item (`itemId` in this pack, or
 // `itemRef` "<pack>:<item id>"), `qty` a whole number of 1 or more (1 if left out) and the book's `note`. Warnings: an
 // item this pack doesn't have (an itemRef to another pack is checked only with that pack given too, `holdsRefNotes`), a
-// line naming no item, a qty that isn't whole and 1 or more, holds that isn't a list, an item held by two people (a held
-// thing has one home). A note: a person with holds whom no place's `playerView.people` names (the app shows her nowhere).
+// line naming no item and written as no treasure entry (AS-T4: `text`, `value`, `coins`), a qty that isn't whole and 1
+// or more, holds that isn't a list, an item with a hidden truth held by two people (a held thing has one home; AS-T3: a
+// common thing several people hold is not). A note: a person with holds whom no place's `playerView.people` names (the app shows her nowhere).
 const MISSING_SEEN = 'the GM sees "One thing she carries isn’t in your packs."';
 /**
  * Each held line's item, read with the one walk (packReferences, A-D10): `Map<"<person index>:<line index>", { pack, id, ref }>`
@@ -170,14 +172,47 @@ function heldItems(file) {
   return held;
 }
 const itemIdsOf = (file) => new Set(entriesOf(file, 'items').flatMap((item) => (isText(item.id) ? [item.id.trim()] : [])));
+const metaIdOf = (file) => (isText(file?.meta?.id) ? file.meta.id.trim() : null);
+/** A held line written as a treasure entry (AS-T4): words, a value or coins, and no item. */
+const isTreasureLine = (line) => isObject(line) && (isText(line.text) || line.value !== undefined || line.coins !== undefined);
+
+/**
+ * The held lines that give one thing a second home (dg-15), as `Map<"<person index>:<line index>", first holder>`. Only a
+ * thing with a hidden truth has one home (AS-T3): its item starts unidentified or cursed (read with `rulesSets`), or a
+ * line naming it carries a `magicItem`; a common thing several people hold is said nothing about. `findItem(pack, id)`
+ * gives the item when it can be seen (pack null: this pack's own), else undefined.
+ */
+function secondHomes(file, findItem, rulesSets) {
+  const own = metaIdOf(file);
+  const lines = new Map();
+  for (const [key, item] of heldItems(file)) {
+    const [n, i] = key.split(':').map(Number);
+    const ours = item.pack === null || item.pack === own;
+    const thing = `${ours ? '' : item.pack}:${item.id}`;
+    const line = { key, person: label(file.npcs[n]), magic: file.npcs[n].holds[i].magicItem !== undefined, item: findItem(ours ? null : item.pack, item.id) };
+    lines.set(thing, [...(lines.get(thing) ?? []), line]);
+  }
+  const homes = new Map();
+  for (const held of lines.values()) {
+    const truth = held.some((l) => l.magic) || (held[0].item !== undefined && startsUnidentified(held[0].item, rulesSets));
+    if (!truth) continue;
+    for (const l of held.slice(1)) if (l.person !== held[0].person) homes.set(l.key, held[0].person);
+  }
+  return homes;
+}
+const ownItemFinder = (file) => {
+  const items = new Map(entriesOf(file, 'items').filter((item) => isText(item.id)).map((item) => [item.id.trim(), item]));
+  return (pack, id) => (pack === null ? items.get(id) : undefined);
+};
+const twoHomesText = (at, ref, first) => `${at}: holds "${ref}", which "${first}" holds too; a held thing has one home, so list it on one person.`;
 
 function holdsFindings(file) {
   const found = [];
   const own = isText(file.meta?.id) ? file.meta.id.trim() : null;
   const items = itemIdsOf(file);
   const named = new Set(entriesOf(file, 'locations').flatMap((place) => (isObject(place.playerView) && Array.isArray(place.playerView.people) ? place.playerView.people.filter(isObject).map((p) => p.npcId) : [])).filter(isText).map((id) => id.trim()));
-  const holder = new Map();
   const held = heldItems(file);
+  const homes = secondHomes(file, ownItemFinder(file), entriesOf(file, 'rulesSets'));
   for (const [n, person] of (Array.isArray(file.npcs) ? file.npcs : []).entries()) {
     if (!isObject(person) || person.holds === undefined) continue;
     const at = `npcs: "${label(person)}"`;
@@ -187,16 +222,15 @@ function holdsFindings(file) {
     }
     person.holds.forEach((line, i) => {
       const item = held.get(`${n}:${i}`);
-      if (!item) return found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").` });
-      const ours = item.pack === null || item.pack === own;
-      if (ours && !items.has(item.id)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names "${item.ref}", which isn’t an item in this pack; ${MISSING_SEEN}` });
+      // A held line may be a treasure entry instead (AS-T4): coin or a thing in words, no item named.
+      if (!item && !isTreasureLine(line)) return found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>"), or write it as a treasure entry (text, value, coins).` });
+      const ours = !item || item.pack === null || item.pack === own;
+      if (item && ours && !items.has(item.id)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1} names "${item.ref}", which isn’t an item in this pack; ${MISSING_SEEN}` });
       if (line.qty !== undefined && !(Number.isInteger(line.qty) && line.qty >= 1)) found.push({ level: 'warning', text: `${at}: holds line ${i + 1}: qty should be a whole number of 1 or more; the app reads 1.` });
       // F1's rest (#308): a held line may carry a treasure row's hidden part, a magic item's truth, checked as one.
       if (line.magicItem !== undefined) for (const text of magicItemNotes(`${at}: holds line ${i + 1}`, line.magicItem, 'so the held thing keeps no truth')) found.push({ level: 'warning', text });
-      const key = `${ours ? '' : item.pack}:${item.id}`;
-      const first = holder.get(key);
-      if (first !== undefined && first !== label(person)) found.push({ level: 'warning', text: `${at}: holds "${item.ref}", which "${first}" holds too; a held thing has one home, so list it on one person.` });
-      else holder.set(key, label(person));
+      const first = homes.get(`${n}:${i}`);
+      if (first !== undefined) found.push({ level: 'warning', text: twoHomesText(at, item.ref, first) });
     });
     if (person.holds.length > 0 && !(isText(person.id) && named.has(person.id.trim()))) {
       found.push({ level: 'note', text: `${at} holds things, but no place’s playerView.people names this person, so the app shows them nowhere yet; the GM can use Add item.` });
@@ -218,6 +252,21 @@ export function holdsRefNotes(packs) {
       const [n, i] = key.split(':').map(Number);
       const other = item.pack !== null && item.pack !== own ? byId.get(item.pack) : undefined;
       if (other && !itemIdsOf(other.file).has(item.id)) notes.push(`${p.name}, npcs: "${label(p.file.npcs[n])}": holds line ${i + 1} names "${item.ref}", which isn’t an item in ${other.name}; ${MISSING_SEEN}`);
+    }
+  }
+  // A thing with two homes whose hidden truth only the packs together show (AS-T3): its category is marked unidentified
+  // in another pack's rules set, or it is another pack's hidden item. What checking alone said isn't said again.
+  const rulesSets = packs.flatMap((p) => entriesOf(p.file, 'rulesSets'));
+  for (const p of packs) {
+    const own = metaIdOf(p.file);
+    const mine = ownItemFinder(p.file);
+    const findItem = (pack, id) => (pack === null ? mine(null, id) : byId.has(pack) && pack !== own ? ownItemFinder(byId.get(pack).file)(null, id) : undefined);
+    const alone = secondHomes(p.file, mine, entriesOf(p.file, 'rulesSets'));
+    const held = heldItems(p.file);
+    for (const [key, first] of secondHomes(p.file, findItem, rulesSets)) {
+      if (alone.has(key)) continue;
+      const n = Number(key.split(':')[0]);
+      notes.push(`${p.name}, ${twoHomesText(`npcs: "${label(p.file.npcs[n])}"`, held.get(key).ref, first)}`);
     }
   }
   return notes;

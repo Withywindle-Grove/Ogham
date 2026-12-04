@@ -1,7 +1,8 @@
 // The pack checker's format checks for the one-line descriptions ruled at the M5 gate (2026-11-01; docs/07):
 // - tables (B2, G-44): a table's `description`, each row's `note`, and the `description` of a stat block a row
 //   names (the row shows it when it has no note). 07 says pack:check warns when one isn't text; a missing one
-//   is fine (converters fill `note` only where the book gives one).
+//   row note is fine (converters fill `note` only where the book gives one); a missing table description is listed
+//   apart (`tablesWithoutDescription`, #592), and a table with an empty `rows` list is noted.
 // - conditions (B6): `notes` is the brief effect shown under the status's name everywhere; 07 says pack:check
 //   warns when it's missing. A `notes` that isn't text is treated as missing (nothing could show).
 // - classes and races (ruled by Francis 2026-11-07): `description`, the book's descriptive paragraphs shown in the
@@ -37,6 +38,7 @@ export function tableDescriptionNotes(file) {
     const where = `tables: "${label(table)}"`;
     if (notText(table.description)) notes.push(`${where}: description should be one line of words (what the table covers).`);
     const rows = Array.isArray(table.rows) ? table.rows : [];
+    if (Array.isArray(table.rows) && rows.length === 0) notes.push(`${where} has no rows; a roll on it finds nothing.`);
     rows.forEach((row, i) => {
       if (!isObject(row)) return;
       if (notText(row.note)) notes.push(`${where}, ${rowLabel(row, i)}: note should be one line of words.`);
@@ -87,6 +89,15 @@ export function entryDescriptionNotes(file) {
       .filter((entry) => entry.description !== undefined && typeof entry.description !== 'string')
       .map((entry) => `${part}: "${label(entry)}": description should be text (the book's paragraphs); it won't show.`),
   );
+}
+
+/**
+ * Each table with no description (07, G-44: every table carries one, or the GM's list shows a bare name), by id and
+ * name. A list the checker prints apart, not a format note: most packs built before the island keep's lack some.
+ */
+export function tablesWithoutDescription(file) {
+  if (!isObject(file)) return [];
+  return entriesOf(file, 'tables').filter((table) => table.description === undefined || table.description === null || table.description === '').map((table) => (isText(table.name) ? `${label(table)} (${table.name.trim()})` : label(table)));
 }
 
 /** Everything this file checks, for a parsed JSON pack. Never throws on odd input. */

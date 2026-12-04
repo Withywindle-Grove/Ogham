@@ -309,8 +309,8 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
     expect(ruledFieldFindings(file([sedge([{ itemId: 'moon-bell' }, { itemRef: 'saltwick:sea-chart' }, { note: 'no item' }, 'iron-key'])])).map((f) => [f.level, f.text])).toEqual([
       ['warning', 'npcs: "mother-sedge": holds line 1 names "moon-bell", which isn’t an item in this pack; the GM sees "One thing she carries isn’t in your packs."'],
       ['warning', 'npcs: "mother-sedge": holds line 2 names "saltwick:sea-chart", which isn’t an item in this pack; the GM sees "One thing she carries isn’t in your packs."'],
-      ['warning', 'npcs: "mother-sedge": holds line 3 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").'],
-      ['warning', 'npcs: "mother-sedge": holds line 4 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").'],
+      ['warning', 'npcs: "mother-sedge": holds line 3 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>"), or write it as a treasure entry (text, value, coins).'],
+      ['warning', 'npcs: "mother-sedge": holds line 4 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>"), or write it as a treasure entry (text, value, coins).'],
     ]);
   });
 
@@ -334,12 +334,65 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
     ]);
   });
 
-  // Purpose: an item held by two people is warned on (dg-15: a held thing has one home), by its bare id.
-  it('warns on an item held by two people', () => {
+  const both = { locations: [{ id: 'customs-shed', name: 'The Customs Shed', playerView: { people: [{ npcId: 'mother-sedge' }, { npcId: 'old-harl' }] } }] };
+
+  // Purpose: an item with a hidden truth (here cursed) held by two people is warned on (dg-15: a held thing has one
+  // home), by its bare id.
+  it('warns on an item with a hidden truth held by two people', () => {
     const two = file([sedge([{ itemId: 'iron-key' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemRef: 'saltwick:iron-key' }] }], {
-      locations: [{ id: 'customs-shed', name: 'The Customs Shed', playerView: { people: [{ npcId: 'mother-sedge' }, { npcId: 'old-harl' }] } }],
+      ...both,
+      items: [{ id: 'wardens-lantern', name: 'Warden’s lantern' }, { id: 'iron-key', name: 'Iron key', cursed: true }],
     });
-    expect(ruledFieldFindings(two).map((f) => f.text)).toEqual(['npcs: "old-harl": holds "saltwick:iron-key", which "mother-sedge" holds too; a held thing has one home, so list it on one person.']);
+    expect(ruledFieldFindings(two).map((f) => f.text).filter((t) => t.startsWith('npcs:'))).toEqual(['npcs: "old-harl": holds "saltwick:iron-key", which "mother-sedge" holds too; a held thing has one home, so list it on one person.']);
+  });
+
+  // Purpose (AS-T3): a common thing with no hidden truth (not unidentified, not cursed, no magicItem on a line) held by
+  // two people is said nothing about: several people may wear the same trinket.
+  it('says nothing about a common thing two people hold', () => {
+    const two = file([sedge([{ itemId: 'iron-key' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemRef: 'saltwick:iron-key' }] }], both);
+    expect(ruledFieldFindings(two)).toEqual([]);
+  });
+
+  // Purpose (AS-T3): the truth may come from the item's category marked unidentified, or from a magicItem on either
+  // held line; each still warns.
+  it('still warns on an item that starts unidentified, or one a held line gives a magic truth', () => {
+    const truth = { name: 'Keys of the Drowned Door', text: 'Made by the lock-witch of the quay.' };
+    const byCategory = file([sedge([{ itemId: 'ring-01' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemId: 'ring-01' }] }], {
+      ...both,
+      rulesSets: [{ id: 'salt', name: 'Salt', itemCategories: [{ id: 'ring', name: 'Rings', unidentified: true }] }],
+      items: [{ id: 'ring-01', name: 'Ring of Tides', category: 'ring' }],
+    });
+    const byLine = file([sedge([{ itemId: 'iron-key' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemId: 'iron-key', magicItem: truth }] }], both);
+    expect(ruledFieldFindings(byCategory).map((f) => f.text)).toEqual(['npcs: "old-harl": holds "ring-01", which "mother-sedge" holds too; a held thing has one home, so list it on one person.']);
+    expect(ruledFieldFindings(byLine).map((f) => f.text)).toEqual(['npcs: "old-harl": holds "iron-key", which "mother-sedge" holds too; a held thing has one home, so list it on one person.']);
+  });
+
+  // Purpose (AS-T3, with the files together): an item whose truth only another pack shows (its category marked
+  // unidentified there, or the other pack's own cursed item) is warned on when the packs are checked together, once.
+  it('warns with the packs together when only the other pack shows the truth', () => {
+    const rules = {
+      name: 'River rules',
+      file: { meta: { id: 'river-rules' }, rulesSets: [{ id: 'river', name: 'River', itemCategories: [{ id: 'misc', name: 'Odds', unidentified: true }] }], items: [{ id: 'eel-charm', name: 'Eel charm', cursed: true }, { id: 'rope', name: 'Rope' }] },
+    };
+    const adventure = {
+      name: 'Saltwick',
+      file: file(
+        [sedge([{ itemId: 'sw-misc-01' }, { itemRef: 'river-rules:eel-charm' }, { itemRef: 'river-rules:rope' }]), { id: 'old-harl', name: 'Old Harl', holds: [{ itemId: 'sw-misc-01' }, { itemRef: 'river-rules:eel-charm' }, { itemRef: 'river-rules:rope' }] }],
+        { ...both, items: [{ id: 'sw-misc-01', name: 'Bone whistle', category: 'misc' }] },
+      ),
+    };
+    expect(ruledFieldFindings(adventure.file)).toEqual([]);
+    expect(holdsRefNotes([rules, adventure])).toEqual([
+      'Saltwick, npcs: "old-harl": holds "sw-misc-01", which "mother-sedge" holds too; a held thing has one home, so list it on one person.',
+      'Saltwick, npcs: "old-harl": holds "river-rules:eel-charm", which "mother-sedge" holds too; a held thing has one home, so list it on one person.',
+    ]);
+  });
+
+  // Purpose (AS-T4): a held line written as a treasure entry (words, a value or coins, no item) is read as one, with
+  // no "names no item"; its qty and magic item are checked as an item line's.
+  it('reads a held line written as a treasure entry', () => {
+    const lines = [{ text: 'A purse of tarnished coins', value: { heron: 12 } }, { coins: { heron: 3 } }, { text: 'A bone comb', qty: 0 }];
+    expect(ruledFieldFindings(file([sedge(lines)])).map((f) => f.text)).toEqual(['npcs: "mother-sedge": holds line 3: qty should be a whole number of 1 or more; the app reads 1.']);
   });
 
   // Purpose: a person with holds whom no place's playerView.people names is a note: the slice can't show her things.
@@ -368,7 +421,7 @@ describe('what a person carries (G-228, dg-10, dg-15)', () => {
       file: file([sedge(['junk', { itemId: 'iron-key', itemRef: 'river-rules:sea-chart' }, { itemRef: ' river-rules : sea-chart ' }])]),
     };
     const rules = { name: 'River rules', file: { meta: { id: 'river-rules' }, items: [{ id: 'oil-flask', name: 'Oil flask' }] } };
-    expect(ruledFieldFindings(adventure.file).map((f) => f.text)).toEqual(['npcs: "mother-sedge": holds line 1 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>").']);
+    expect(ruledFieldFindings(adventure.file).map((f) => f.text)).toEqual(['npcs: "mother-sedge": holds line 1 names no item; give its itemId (this pack) or itemRef ("<pack>:<item id>"), or write it as a treasure entry (text, value, coins).']);
     expect(holdsRefNotes([adventure, rules])).toEqual([
       'Saltwick, npcs: "mother-sedge": holds line 3 names "river-rules : sea-chart", which isn’t an item in River rules; the GM sees "One thing she carries isn’t in your packs."',
     ]);
