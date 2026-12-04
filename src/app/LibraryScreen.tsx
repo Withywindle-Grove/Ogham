@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
-import { deletePack, editPackEntry, importPack, loadBeforeUpdate, loadLibrary, loadPackEntries, loadPackUses, updatePack, type LibraryPack } from '../modules/library/library.ts';
+import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { EntryEditor } from './EntryEditor.tsx';
 import { aboutFile } from '../modules/library/aboutFile.ts';
@@ -61,7 +61,13 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const [packs, setPacks] = useState<LibraryPack[] | null | 'error'>(null);
   const [version, setVersion] = useState(0);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, showBusy] = useState(false);
+  // Busy as a ref too: an Undo tapped from the toast, even after leaving this screen, reads it as it is now.
+  const busyNow = useRef(false);
+  const setBusy = (on: boolean) => {
+    busyNow.current = on;
+    showBusy(on);
+  };
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ pack: LibraryPack; uses: string[] } | null>(null);
@@ -78,7 +84,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const blocked = (): string | null =>
     preview ? 'Save or cancel the file above first.' : busy ? 'One moment: the last change is still being saved.' : null;
   /** Runs a pack's action, or says why it can't run yet. */
-  const guarded = (action: () => void) => () => {
+  const guarded = (action: () => void) => {
     const why = blocked();
     if (why) return setProblem(why);
     action();
@@ -192,47 +198,38 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setVersion((v) => v + 1);
   }
 
-  /**
-   * An Update's Undo (#317, ⚑ B-2 A; frame 56-5: today's toast with Undo): the same Update, with the version read just
-   * before it, with the entries kept, marked removed, before it (spec review, finding 3: one the Update brought back
-   * goes back to its earlier name, data and hidden fields, marked removed). The places the Update refreshed get their
-   * old words back (`undoes`, #382). The list reads again.
-   */
-  async function undoUpdate(target: SavedPack, before: { pack: ReadPack; kept: PackEntry[] }, undoes: string) {
-    setBusy(true);
-    const undone = await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack: before.pack, kept: before.kept, undoes });
-    setBusy(false);
-    if (!undone.ok) return setProblem(undone.message);
-    setVersion((v) => v + 1);
+  /** After an Update's Undo: the list reads again, and an open preview closes (it compared with the undone version). */
+  function undone(result: CommandResult<string>) {
+    if (result.ok) setPreview(null);
+    else toast({ text: result.message, error: true }); // not `problem`: seen after leaving this screen too
+    if (result.ok || result.reason === 'stale') setVersion((v) => v + 1);
   }
 
   async function save() {
     if (!preview) return;
     setBusy(true);
-    // The version an Update replaces, read first: its Undo saves it back (#317). Not read, nothing is updated.
-    const before = preview.mode === 'update' ? await loadBeforeUpdate(db, preview.target.id) : null;
-    if (preview.mode === 'update' && (before === null || before === 'missing')) {
+    const refused = (message: string) => {
       setBusy(false);
-      return setProblem("Couldn't update the setting rules. Nothing was changed; try again.");
-    }
-    const result =
-      preview.mode === 'import'
-        ? await runCommand(registry, db, user, importPack, { pack: preview.pack })
-        : await runCommand(registry, db, user, updatePack, {
-            packId: preview.target.id,
-            ownerUserId: preview.target.ownerUserId,
-            pack: preview.pack,
-          });
-    if (!result.ok) {
-      setBusy(false);
-      return setProblem(result.message);
+      setProblem(message);
+    };
+    let saved: SavedPack;
+    let onUndo: (() => void) | undefined;
+    if (preview.mode === 'update') {
+      const result = await updateWithUndo(registry, db, user, preview.target, preview.pack);
+      if (!result.ok) return refused(result.message);
+      saved = preview.target;
+      // An Update's toast has Undo (#317, ⚑ B-2 A; frame 56-5).
+      onUndo = () => void result.value({ isBusy: () => busyNow.current, setBusy, onDone: undone });
+    } else {
+      const result = await runCommand(registry, db, user, importPack, { pack: preview.pack });
+      if (!result.ok) return refused(result.message);
+      saved = { id: result.value, ownerUserId: user.id };
     }
     const { name } = preview.pack.meta;
     const updated = preview.mode === 'update';
     let said: string | null = updated ? `${name} was updated.` : `${name} was added to your library.`;
     if (bundle) {
       // The bundle's pictures are kept with the pack: all found, the toast says so; any missing, the panel names it.
-      const saved: SavedPack = preview.mode === 'update' ? preview.target : { id: String(result.value), ownerUserId: user.id };
       const pictures = await savePackPictures(db, user, saved, preview.pack, bundle);
       if (pictures.missing.length > 0) {
         setImported({ saved, name, updated, file: bundle.name, pack: preview.pack, ...pictures });
@@ -243,11 +240,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       }
     }
     setBusy(false);
-    if (said && preview.mode === 'update' && before && before !== 'missing' && typeof result.value !== 'string') {
-      const target = preview.target;
-      const { updateId } = result.value;
+    if (said && onUndo) {
       setNotice(null);
-      toast({ text: said, onUndo: () => void undoUpdate(target, before, updateId) });
+      toast({ text: said, onUndo });
     } else setNotice(said);
     setPreview(null);
     setBundle(null);
@@ -432,10 +427,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                   confirming={deleting?.pack.id === pack.id}
                   onUpdate={(event) => void startUpdate(pack, event)}
                   onBlockedUpdate={blocked}
-                  onBrowse={guarded(() => void startBrowse(pack))}
-                  onEdit={pack.kind === 'homebrew' ? guarded(() => void startBrowse(pack, true)) : undefined}
-                  onExport={guarded(() => void startExport(pack))}
-                  onDelete={guarded(() => void startDelete(pack))}
+                  onBrowse={() => guarded(() => void startBrowse(pack))}
+                  onEdit={pack.kind === 'homebrew' ? () => guarded(() => void startBrowse(pack, true)) : undefined}
+                  onExport={() => guarded(() => void startExport(pack))}
+                  onDelete={() => guarded(() => void startDelete(pack))}
                   onProblem={setProblem}
                 >
                   {deleting?.pack.id === pack.id && (
