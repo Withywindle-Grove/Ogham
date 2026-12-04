@@ -127,7 +127,7 @@ One reviewer under one name, `pack-reviewer`: it reads the pack, the book, 07, t
 | `.claude/skills/pack-creation/roles/reader.md` | The outline, the ID plan, the page map, the read-aloud boxes |
 | `.claude/skills/pack-creation/roles/mechanics.md` | Setting kinds, tables, stat blocks, items, treasure, shops, hooks: steps only, the fields by link to 07 |
 | `.claude/skills/pack-creation/roles/places.md` | Places, routes and added links, people, factions, rumours, tracks, timeline, pre-mades, an adventure's hooks (gap 8 gets its owner here) |
-| `.claude/skills/pack-creation/roles/images.md` | Images, crops if the Pack Creator keeps them (⚑ 6, routed), the manifest, the bundle |
+| `.claude/skills/pack-creation/roles/images.md` | Images, crops always (Francis, 3 Dec), the manifest, the bundle |
 | `.claude/skills/pack-creation/roles/reviewer.md` | The review: the full read, values by script, book × pack × app, the options audit, the scorecard gate, the coverage report, what it reads and when |
 | `.claude/skills/pack-creation/audit.md` | The audit template and the short guide on auditing well, with an invented example |
 | `.claude/skills/pack-creation/answers.md` | The per-pack answers file's template (one line per answer: the question, the answer, who, the date; a conversion section with one line per rules area for a setting's targets, 7c-14) |
@@ -228,6 +228,19 @@ A good test here checks what a Pack Creator or a check run would see: a command'
 **Ruled at sitting B:** the test seam is A, the existing checks only, no new seam (B was a new skill-folder check). Francis, 3 Dec 2026, 16:44 UTC: "a". The ticket breakdown was approved at 16:40 UTC (`docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md`, Sitting B).
 
 **Ruled after sitting B:** the rules of the owner's own packs (the R106 family; R115, R116, R117, R132 and R133, new from the Pack Creator's inventory, #488) are split, C: the steps go in the skill in neutral words, and the private runbook keeps only the voice guide itself and the folders (A was all in the public skill, B all in the private runbook). Francis, 3 Dec 2026, 16:59 UTC: "c" (`docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md`, After sitting B).
+
+**Ruled at sitting C of #500** (Francis, 3 Dec 2026, 22:26 UTC, "all a, merge 500"): the six ⚑ of the Pack Creator's paper dry run, each (a), in `SKILL.md` and its role files:
+
+| ⚑ | Ruling | Where |
+|---|---|---|
+| F4 | The new `meta.id` goes to the driver with the hand-over; the pack's one docs ticket writes it into `00-start-here.md`'s list, with the 11 rows | `SKILL.md` §1 step 5, §9 |
+| F12 | A stage is a group of chapters from the Reader's outline, split along chapter breaks; each stage a minor version (0.1.0, 0.2.0, …) | `SKILL.md` §6 |
+| F15 | An update runs the §7 checks inside each stage, on the changed entries only | `SKILL.md` §8 |
+| F16 | A pack with no book has no scorecard: the gate is an independent read and every count added up by script | `SKILL.md`, The owner's own packs |
+| F19 | The reviewer writes the options audit's rows in its report in neutral words; the Pack Creator adds them to the neutral list the docs ticket writes | `roles/reviewer.md` step 5 |
+| F21 | A read-aloud box's text goes in `playerView.text`; 07 says so (one line) | `SKILL.md` §6, `roles/places.md`, 07 "Whose words each field holds" |
+
+Also ruled: route type `track` joins 07 §3 Routes' list and the checker's (`scripts/pack-additions.mjs`).
 
 **Caveats:**
 - The Pack Creator's PC notes and the private notes were not read; their inventory may add rules to the homes above (the private step).

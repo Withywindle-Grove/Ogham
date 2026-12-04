@@ -399,6 +399,16 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     ]);
   });
 
+  // Purpose (sitting C of #500): a route of type "track" is one of 07's route types, so it raises no note.
+  it('accepts a route of type track', () => {
+    const pack = {
+      meta: { name: 'Mire Tower', kind: 'adventure' },
+      locations: [{ id: 'mt-jetty', name: 'The jetty' }, { id: 'mt-islet', name: 'The reed islet' }],
+      routes: [{ id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'track', hidden: false, oneWay: false, travel: { value: 2, unit: 'hour' } }],
+    };
+    expect(additionNotes(pack)).toEqual([]);
+  });
+
   // Purpose (December step 4, piece a; pt-f1): an adventure's routes written as 07 says, with one amount or a list of
   // ways of moving, raise nothing; a route without its places or with a broken way of moving is named, line by line.
   it('checks an adventure pack\'s routes, both shapes of travel', () => {
@@ -420,7 +430,7 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       'routes: "mt-jetty-islet" appears twice.',
       'routes: "mt-jetty-islet": from "mt-tower" isn\'t a place in this pack.',
       'routes: "mt-jetty-islet" has no to (a place\'s id), so the app can\'t use it.',
-      'routes: "mt-jetty-islet": type "tunnel" isn\'t one of path, road, river, door, stairs, secret, other.',
+      'routes: "mt-jetty-islet": type "tunnel" isn\'t one of path, road, track, river, door, stairs, secret, other.',
       'routes: "mt-jetty-islet": hidden should be true or false.',
       'routes: "mt-jetty-islet": travel, way 1 has no name, so the app shows its id.',
       'routes: "mt-jetty-islet": travel, way 1: value should be a whole number, 0 or more.',
