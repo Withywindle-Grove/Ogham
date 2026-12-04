@@ -5,6 +5,7 @@
 //     of it any more: not its line, not its piece; Undo brings both back;
 //   * where the town's list holds it under its old id and its new one, the GM's one row says shown while a player reads
 //     either line, and hiding it removes both; neither line tells the GM's own name for the place;
+//   * the same where the Update renamed the town too;
 //   * an old id that is still one of the pack's places, or that two of its places claim, is no rename: the GM's rows for
 //     the places claiming it read as hidden, and what players still see keeps a row of its own that hides it.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -38,16 +39,17 @@ async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], i
 type Json = Record<string, unknown>;
 const GM_NAME = 'The Lantern Chapel of Saint Gloam';
 
-/** Reedmouth with its chapel; after the Update the chapel's id is `chapel-now`, its old one in `replaces`. */
-const reedPack = (renamed: boolean) => {
+/** Reedmouth with its chapel; after the Update the chapel's id is `chapel-now`, its old one in `replaces`; `town`: the town's too. */
+const reedPack = (renamed: boolean, town = false) => {
+  const townId = town ? 'reedmouth-now' : 'reedmouth';
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
       formatVersion: 3,
       meta: { name: 'The Reed Marches', version: renamed ? '0.2' : '0.1', kind: 'adventure' },
       locations: [
-        { id: 'reedmouth', name: 'Reedmouth', type: 'site', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } },
-        { id: renamed ? 'chapel-now' : 'chapel', ...(renamed ? { replaces: ['chapel'] } : {}), name: GM_NAME, type: 'area', key: '1', parentId: 'reedmouth', playerView: { name: 'A small chapel', text: 'Squat grey stone.' } },
+        { id: townId, ...(town ? { replaces: ['reedmouth'] } : {}), name: 'Reedmouth', type: 'site', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } },
+        { id: renamed ? 'chapel-now' : 'chapel', ...(renamed ? { replaces: ['chapel'] } : {}), name: GM_NAME, type: 'area', key: '1', parentId: townId, playerView: { name: 'A small chapel', text: 'Squat grey stone.' } },
       ],
     }),
   );
@@ -64,7 +66,7 @@ const visit = async () => (await loadGroupPlaces(asDb(world.gm), campaignId, tri
 async function gmList() {
   forgetPackPlaces();
   const town = (await visit()).place!;
-  const own = packTownPlaces(placesInTown((await loadPackPlaces(asDb(world.gm), campaignId))!, packId, 'reedmouth'), new Set(), new Map());
+  const own = packTownPlaces(placesInTown((await loadPackPlaces(asDb(world.gm), campaignId))!, packId, town.pack!.entryId), new Set(), new Map());
   const before = leftoversOf(town.town, own, null);
   return { town, own, before, says: [...own, ...before].map((p) => [p.key, entryOf(town.town, p).shown]) };
 }
@@ -168,5 +170,16 @@ describe('a place in town shown before an Update renamed it (#533)', () => {
     } finally {
       must(await world.admin.from('library_entries').delete().eq('id', added.id as string).select('id'));
     }
+  });
+
+  // Purpose: the same where the Update renamed the town as well: the place is still on the town's own list, shown, and hiding
+  // it leaves the player nothing of it. Last, as it updates the pack again.
+  it('reads as shown and can be hidden where the town was renamed too', async () => {
+    await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: reedPack(true, true) });
+    expect(await playerLines()).toEqual([['place:chapel', 'A small chapel']]);
+    expect((await gmList()).says).toEqual([['place:chapel-now', true]]);
+    await hide('place:chapel-now');
+    expect(await playerLines()).toEqual([]);
+    expect(await playerReads('scene_town_pieces')).toEqual([]);
   });
 });

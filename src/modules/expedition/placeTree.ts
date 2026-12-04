@@ -146,12 +146,14 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
 /**
  * A pack town's own places: those one level under it, each with the ids it had before that now read as it. Judged across
  * the whole pack, as the players' reads judge them (`private.location_now`): an old id still one of the pack's places, or
- * claimed by two, is no rename.
+ * claimed by two, is no rename. The town itself is found the same way, by the id the campaign's place was made with
+ * (`townId`) or the id it has now.
  */
 export function placesInTown(places: readonly PackPlace[], packId: string, townId: string): (PackPlace & { oldIds: readonly string[] })[] {
   const inPack = places.filter((p) => p.packId === packId);
   const oldIds = oldIdsByEntry(inPack.map((p) => ({ kind: 'location', packEntryId: p.entryId, data: p.replaces ? { replaces: p.replaces } : {} })));
-  return inPack.filter((p) => p.parentId === townId).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
+  const townNow = placeOf(inPack, packId, townId)?.entryId;
+  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === townNow)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
 }
 
 /** The children of a place (its own places), in `treeOrder`. */
