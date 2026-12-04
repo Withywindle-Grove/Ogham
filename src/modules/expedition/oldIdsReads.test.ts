@@ -106,9 +106,9 @@ describe('a pack’s old ids, read once per load, for far and renamed places (#4
     const read = await moveOn();
     expect(read.here.entryId).toBe('landing');
     expect([...read.farChains].map(([id, chain]) => [id, chain.map((c) => c.entryId)])).toEqual([
-      ['old-boathouse', ['boathouse', 'quay']],
-      ['old-eel-shed', ['eel-shed']],
-      ['old-bell-post', ['bell-post']],
+      ['boathouse', ['boathouse', 'quay']],
+      ['eel-shed', ['eel-shed']],
+      ['bell-post', ['bell-post']],
     ]);
     expect(t.reads.count).toBe(1);
 

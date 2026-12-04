@@ -1,13 +1,12 @@
 // A place made in play keeps the pack entry id it was made with, and an Update may rename that entry through its
 // `replaces` (spec supplement-import, ticket #315 part c; sp-16, F4: "A rename carries over"). These reads find the
-// entry an old id names now, and the old ids a campaign's places may be stored under, through `resolveReplaced`
-// (src/modules/library/stack.ts), as the database's private.location_now does
+// entry an old id names now, and the old ids a campaign's places may be stored under, through `replacedBy`
+// (src/modules/library/replaces.ts), as the database's private.location_now does
 // (supabase/migrations/20261202180000_supplement_315c_renamed_places.sql). A stored id is never rewritten.
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import { replacedBy } from '../library/replaces.ts';
-import { resolveReplaced } from '../library/stack.ts';
 
 /** A location as these reads hold it: its id and its `replaces` (as the entry has it; anything else is no list). */
 interface Location {
@@ -20,35 +19,27 @@ const asEntries = (rows: readonly Location[]) =>
 
 /**
  * Each old id the given locations list in `replaces`, to the id of the location it names now (an old id two of them
- * claim names neither). Used to find a campaign's places stored under an old id.
+ * claim, or one still in the list as a location of its own, names neither). Used to find a campaign's places stored under
+ * an old id.
  */
 export function renamesIn(rows: readonly Location[]): Map<string, string> {
-  const entries = asEntries(rows);
-  const out = new Map<string, string>();
-  for (const entry of entries) {
-    const list = 'replaces' in entry.data ? entry.data.replaces : undefined;
-    if (!Array.isArray(list)) continue;
-    for (const old of list) {
-      if (typeof old === 'string' && resolveReplaced(entries, 'location', old) === entry) out.set(old, entry.packEntryId);
-    }
-  }
-  return out;
+  return new Map([...replacedBy(asEntries(rows))].map(([key, entry]) => [key.slice('location/'.length), entry.packEntryId]));
 }
 
 /**
  * What a load's lookups need of a pack's locations, worked out once from the rows read: each place's old ids (`byEntry`,
- * as `oldIdsByEntry` keys them), the entry each old id names now (`now`, as `replacedBy` keys them) and the ids the
+ * as `oldIdsByEntry` keys them), the id each old id names now (`now`, as `renamesIn` gives them) and the ids the
  * pack has (`live`).
  */
 interface PackLocations {
   byEntry: Map<string, string[]>;
-  now: Map<string, { packEntryId: string }>;
+  now: Map<string, string>;
   live: Set<string>;
 }
 
 const locationsOf = (rows: readonly Location[]): PackLocations => {
   const entries = asEntries(rows);
-  return { byEntry: oldIdsByEntry(entries), now: replacedBy(entries), live: new Set(entries.map((entry) => entry.packEntryId)) };
+  return { byEntry: oldIdsByEntry(entries), now: renamesIn(rows), live: new Set(entries.map((entry) => entry.packEntryId)) };
 };
 
 /**
@@ -77,5 +68,10 @@ export function readPackLocations(db: Db, packId: string, reads: PackLocationRea
 export async function renamedLocationId(db: Db, packId: string, storedId: string, reads: PackLocationReads = new Map()): Promise<string | undefined | null> {
   const locations = await readPackLocations(db, packId, reads);
   if (!locations) return null;
-  return locations.live.has(storedId) ? storedId : locations.now.get(`location/${storedId}`)?.packEntryId;
+  return locations.live.has(storedId) ? storedId : locations.now.get(storedId);
+}
+
+/** `renamesIn` judged across a whole pack, as the players' reads judge it (`private.location_now`); null when unread. */
+export async function loadRenames(db: Db, packId: string, reads: PackLocationReads = new Map()): Promise<Map<string, string> | null> {
+  return (await readPackLocations(db, packId, reads))?.now ?? null;
 }

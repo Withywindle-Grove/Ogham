@@ -14,7 +14,7 @@ import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
-import { renamedLocationId, renamesIn, type PackLocationReads } from './renamedPlaces.ts';
+import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -22,7 +22,7 @@ export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
 /** A link leaving the place the party is in, read from here: the far end is the other end of the route. */
 export interface WayFromHere {
   route: Route;
-  /** The pack's id of the place the link leads to. */
+  /** The pack's id of the place the link leads to: the id it has now, where the route names an old one. */
   farEnd: string;
   /** The link's obstacle, the GM's (readBarrier); null when it has none. */
   barrier: Barrier | null;
@@ -32,13 +32,19 @@ export interface WayFromHere {
  * The links leaving `here` (pt-f3): a route from here leads to its `to`; a route to here leads back to its `from`
  * unless it is one-way. A route with no way of moving that has a time gives no button, so it is left out. A route
  * from a place to itself is left out too (it goes nowhere).
+ *
+ * A route may still name a renamed place by its old id (#546), read as the players' `campaign_ways_on` reads it: the far
+ * end through `renames` (`loadRenames`); the near end by `here`, the place's id now, or `madeAs`, the id the campaign's
+ * place was made with.
  */
-export function waysFrom(routes: readonly { route: Route; barrier: Barrier | null }[], here: string): WayFromHere[] {
+export function waysFrom(routes: readonly { route: Route; barrier: Barrier | null }[], here: string, madeAs = here, renames: ReadonlyMap<string, string> = new Map()): WayFromHere[] {
+  const isHere = (id: string) => id === here || id === madeAs;
   return routes.flatMap(({ route, barrier }) => {
-    if (route.ways.length === 0 || route.from === route.to) return [];
-    if (route.from === here) return [{ route, farEnd: route.to, barrier }];
-    if (route.to === here && !route.oneWay) return [{ route, farEnd: route.from, barrier }];
-    return [];
+    const leaves = isHere(route.from);
+    if (route.ways.length === 0 || (!leaves && (route.oneWay || !isHere(route.to)))) return [];
+    const far = leaves ? route.to : route.from;
+    const farEnd = renames.get(far) ?? far;
+    return farEnd === here ? [] : [{ route, farEnd, barrier }];
   });
 }
 
@@ -46,22 +52,22 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
  * The routes of a pack that are open in this campaign (F5, G-229): a route with `opensAfter` only once a group of the
  * campaign has been at that place, on a visit not undone, in an expedition not undone. Reads nothing more when no route
  * waits for a visit. Null when it can't be read. The GM's readers use it (Move on, the way out); the players' own read,
- * `campaign_ways_on`, gates by the same rule (20261201100000_sf_311_ways_on_opens_after.sql).
+ * `campaign_ways_on`, gates by the same rule (20261203235500_renamed_route_ends_465.sql): the id a route waits for and the
+ * id a place was made with are each read through the pack's renames (`loadRenames`).
  */
-export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[]): Promise<T[] | null> {
+export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string>): Promise<T[] | null> {
   // Turned round (review R3 of spec A): from the few places routes wait for, to their visits, never every visit of the
   // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
-  const waitedFor = [...new Set(routes.map(({ route }) => route.opensAfter ?? '').filter(Boolean))];
-  if (waitedFor.length === 0) return [...routes];
+  const now = (id: string) => renames.get(id) ?? id;
+  const waitedFor = new Set(routes.flatMap(({ route }) => (route.opensAfter ? [now(route.opensAfter)] : [])));
+  if (waitedFor.size === 0) return [...routes];
   // A place made before its entry was renamed keeps the old id (#315 part c): the ids those entries had count too.
-  const waitedEntries = await db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').in('pack_entry_id', waitedFor);
-  if (waitedEntries.error) return null;
-  const renames = renamesIn(waitedEntries.data ?? []);
+  const madeAs = [...waitedFor, ...[...renames].flatMap(([old, id]) => (waitedFor.has(id) ? [old] : []))];
   const places = await allRows((from, to) =>
-    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', [...waitedFor, ...renames.keys()]).order('id').range(from, to),
+    db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).in('pack_entry_id', madeAs).order('id').range(from, to),
   );
   if (!places) return null;
-  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? (renames.get(String(p.pack_entry_id)) ?? String(p.pack_entry_id)) : '']));
+  const entryOf = new Map(places.map((p) => [String(p.id), p.pack_entry_id ? now(String(p.pack_entry_id)) : '']));
   const visits =
     entryOf.size === 0
       ? []
@@ -74,7 +80,7 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   if (!live) return null;
   const liveIds = new Set(live.map((e) => String(e.id)));
   const visited = new Set(visits.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
-  return routes.filter(({ route }) => routeOpen(route, visited));
+  return routes.filter(({ route }) => routeOpen(route.opensAfter ? { opensAfter: now(route.opensAfter) } : route, visited));
 }
 
 /**
@@ -249,21 +255,23 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     if (String(v.place_id) === herePlaceId) groupsHere.add(g);
   }
   // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
-  let hereEntry = String(herePlace.data.pack_entry_id);
+  const madeAs = String(herePlace.data.pack_entry_id);
+  let hereEntry = madeAs;
   const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
 
-  const [routeRows, firstHere] = await Promise.all([db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'), hereLocation(hereEntry)]);
+  const [routeRows, firstHere, renames] = await Promise.all([
+    db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
+    hereLocation(madeAs),
+    loadRenames(db, packId, oldIdsReads),
+  ]);
   let hereRow = firstHere;
-  if (routeRows.error || hereRow.error) return null;
-  if (!hereRow.data) {
-    const renamed = await renamedLocationId(db, packId, hereEntry, oldIdsReads);
-    if (renamed === null) return null;
-    if (renamed) {
-      hereEntry = renamed;
-      hereRow = await hereLocation(hereEntry);
-      if (hereRow.error) return null;
-    }
+  if (routeRows.error || hereRow.error || !renames) return null;
+  const renamed = renames.get(madeAs);
+  if (!hereRow.data && renamed) {
+    hereEntry = renamed;
+    hereRow = await hereLocation(hereEntry);
+    if (hereRow.error) return null;
   }
   const hereData = (hereRow.data?.data ?? {}) as Record<string, unknown>;
   const wayOut = wayOutHere([{ data: hereData }]);
@@ -282,9 +290,10 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
       const route = readRoute(r.entryId, r.data);
       return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
     }),
+    renames,
   );
   if (!routes) return null;
-  const ways = waysFrom(routes, hereEntry);
+  const ways = waysFrom(routes, hereEntry, madeAs, renames);
   const farIds = [...new Set(ways.map((w) => w.farEnd))];
 
   const farEnds = new Map<string, FarEnd>();
@@ -298,9 +307,9 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     if (entries.error || places.error) return null;
     const placeOf = new Map((places.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
     // A far end's place made before its entry was renamed is stored under the old id (#315 part c).
-    const renames = new Map([...renamesIn((entries.data ?? []).map((e) => ({ pack_entry_id: e.pack_entry_id, replaces: ((e.data ?? {}) as Record<string, unknown>).replaces })))].filter(([, now]) => !placeOf.has(now)));
-    if (renames.size > 0) {
-      const older = await db.from('places').select('id, pack_entry_id, created_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', [...renames.keys()]).order('created_at').order('id');
+    const oldIds = [...renames].flatMap(([old, now]) => (farIds.includes(now) && !placeOf.has(now) ? [old] : []));
+    if (oldIds.length > 0) {
+      const older = await db.from('places').select('id, pack_entry_id, created_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', oldIds).order('created_at').order('id');
       if (older.error) return null;
       for (const p of older.data ?? []) {
         const now = renames.get(String(p.pack_entry_id));
