@@ -217,6 +217,22 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(within(places()).getByText('2 of 7 shown')).toBeTruthy();
   });
 
+  // Purpose (#533, hard rule 5): a place shown before an Update renamed it has one row, its eye open, as players still see
+  // it; the eye hides it from them.
+  it('shows and hides a renamed place by its own row', async () => {
+    seed(OWN);
+    const chapel = world.tables.library_entries.find((e) => e.pack_entry_id === 'chapel')!;
+    Object.assign(chapel, { pack_entry_id: 'lantern-chapel', data: { ...(chapel.data as Record<string, unknown>), id: 'lantern-chapel', replaces: ['chapel'] } });
+    show(await inTown({ 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown: true, open: true } }));
+    const eye = await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' });
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    expect(within(places()).getByText('1 of 5 shown')).toBeTruthy();
+    expect(within(places()).queryByRole('group', { name: 'Still shown from before' })).toBeNull();
+    await userEvent.setup().click(eye);
+    await screen.findByText('Hidden from players: 1. The Lantern Chapel');
+    expect(Object.values(stored()).filter((e) => e.shown)).toEqual([]);
+  });
+
   // Purpose (TW1b, TW12): eight rows, then "Show all N"; nine places leave one behind it; a phone shows three.
   it('shows eight rows, then Show all; three on a phone', async () => {
     seed(Array.from({ length: 9 }, (_, i) => ({ id: `p${i + 1}`, key: String(i + 1), name: `Place ${i + 1}` })));

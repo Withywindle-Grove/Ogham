@@ -64,6 +64,8 @@ export interface TownPlace {
   placeId?: string;
   /** A pack's place in town: its map number (the location's `key`, tsn-1); null or left out when it has none. */
   mapNumber?: string | null;
+  /** The keys a pack's place had before an Update renamed it; the town's list may still hold it under one (#533). */
+  oldKeys?: readonly string[];
 }
 
 /** A pack's place one level under the town, as `packTownPlaces` reads it (a few fields of `PackPlace`). */
@@ -71,6 +73,8 @@ export interface PackTownPlace {
   entryId: string;
   name: string;
   key: string | null;
+  /** The ids it had before a rename (`placesInTown`). */
+  oldIds?: readonly string[];
 }
 
 /**
@@ -103,6 +107,7 @@ export function packTownPlaces(inside: readonly PackTownPlace[], shopIds: Readon
     words: lines.get(p.entryId) ?? '',
     note: '',
     mapNumber: number(p) || null,
+    ...(p.oldIds?.length ? { oldKeys: p.oldIds.map((id) => `place:${id}`) } : {}),
   }));
 }
 
@@ -272,15 +277,34 @@ export function shownInPlay<T extends { key: string }>(shown: readonly T[], rule
   return shown.filter((p) => !/^(?:service|lodging):/.test(p.key) || known.has(p.key));
 }
 
-/** A place in town as the GM has set it (hidden and open until touched). */
-export function entryOf(state: TownState | null | undefined, place: Pick<TownPlace, 'key' | 'name' | 'group'>): TownEntry {
-  return state?.[place.key] ?? { name: place.name, kind: place.group, shown: false, open: true };
+/** What names a place in the town's list: its key, the keys it had before a rename, and its name and kind as stored. */
+export type TownPlaceRef = Pick<TownPlace, 'key' | 'name' | 'group' | 'oldKeys'>;
+
+/** The keys the town's list holds a place under: its own first, then any it had before a rename. */
+const heldKeys = (state: TownState | null | undefined, place: TownPlaceRef): string[] => [place.key, ...(place.oldKeys ?? [])].filter((key) => state?.[key]);
+
+/**
+ * A place in town as the GM has set it (hidden and open until touched). Read through a rename (#533): players read a line
+ * for each key that is shown, so a place shown under any of its keys is shown.
+ */
+export function entryOf(state: TownState | null | undefined, place: TownPlaceRef): TownEntry {
+  const held = heldKeys(state, place).map((key) => state![key]!);
+  return held.find((e) => e.shown) ?? held[0] ?? { name: place.name, kind: place.group, shown: false, open: true };
 }
 
-/** The town with one place changed (its name and kind as the screen shows them now). */
-export function withEntry(state: TownState | null | undefined, place: Pick<TownPlace, 'key' | 'name' | 'group'>, change: Partial<Pick<TownEntry, 'shown' | 'open'>>): Record<string, TownEntry> {
-  const was = entryOf(state, place);
-  return { ...(state ?? {}), [place.key]: { name: place.name, kind: place.group, shown: change.shown ?? was.shown, open: change.open ?? was.open } };
+/**
+ * The town with one place changed (its name and kind as the screen shows them now), under every key its list holds it by:
+ * hidden, no key leaves players a line (hard rule 5); shown, the first one alone does. The old key stays where it is the
+ * only one: the place's shown pieces are read by the id the place was made with (private.town_parts_for).
+ */
+export function withEntry(state: TownState | null | undefined, place: TownPlaceRef, change: Partial<Pick<TownEntry, 'shown' | 'open'>>): Record<string, TownEntry> {
+  const out: Record<string, TownEntry> = { ...(state ?? {}) };
+  const held = heldKeys(state, place);
+  (held.length > 0 ? held : [place.key]).forEach((key, i) => {
+    const was = out[key];
+    out[key] = { name: place.name, kind: place.group, shown: change.shown === undefined ? (was?.shown ?? false) : change.shown && i === 0, open: change.open ?? was?.open ?? true };
+  });
+  return out;
 }
 
 /** places.town as stored, read safely: entries that aren't written right are left out. */
@@ -300,7 +324,7 @@ export function readTownState(value: unknown): Record<string, TownEntry> {
  * the name the list stored, no number, and the setting's words where it knows the entry, else its kind.
  */
 export function leftoversOf(state: TownState | null | undefined, list: readonly TownPlace[], rules: TownRules | null): TownPlace[] {
-  const own = new Set(list.map((p) => p.key));
+  const own = new Set(list.flatMap((p) => [p.key, ...(p.oldKeys ?? [])]));
   const shown = Object.entries(state ?? {})
     .filter(([key, e]) => e.shown && !own.has(key))
     .map(([key, e]) => ({ key, ...e }));

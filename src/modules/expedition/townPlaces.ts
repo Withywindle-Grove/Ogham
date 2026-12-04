@@ -9,12 +9,12 @@ import { defineCommand, fromError, fromWrite, isGm, ok, type CommandResult, type
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
-import { withEntry, type TownPlace, type TownState } from './town.ts';
+import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
 
-type Change = { campaignId: string; place: Place; entry: Pick<TownPlace, 'key' | 'name' | 'group'> };
+type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
 
 async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }): Promise<CommandResult<Place>> {
   const town = [input.entry, ...(input.others ?? [])].reduce<TownState>((state, entry) => withEntry(state, entry, change), input.place.town ?? {});

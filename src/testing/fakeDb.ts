@@ -1125,7 +1125,7 @@ export function createFakeDb(): FakeWorld {
   // town's own row (live, same pack, its parent the town), else, while the pack is attached, its pack location (its
   // parent the town). The name for players and the map number; null for any other entry or where none is given. The
   // town and the place are read through a rename (…_renamed_place_reads_465.sql), but for an old id whose new one the
-  // town's list also has.
+  // town's list also has (a row made under the old id is still found by it: …_scene_town_comment_533.sql).
   const townPlaceRead = (town: Row, key: string): { name: string | null; mapNumber: string | null } => {
     const none = { name: null, mapNumber: null };
     if (!key.startsWith('place:') || !town.pack_id) return none;
