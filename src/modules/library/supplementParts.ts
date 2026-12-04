@@ -198,7 +198,7 @@ export const isSetting = (source: Pick<RuleSource, 'kind' | 'supplement'>): bool
 /**
  * Whether a pack is written for no other: the setting itself, and not a pack that names its setting by `prefers` alone
  * (sp-9). Only such a pack starts its own pick lists allowed and names a pick-one's first choice; a `prefers`-only pack
- * headed "The setting." by Q3 still starts its lists off, as a supplement's (sp-3; ⚑ in #459's text).
+ * headed "The setting." by Q3 still starts its lists off, as a supplement's (sp-3; ruled "Keep as add-on", 4 December).
  */
 export const writtenForNone = (source: Pick<RuleSource, 'kind' | 'supplement'>): boolean => isSetting(source) && !source.supplement?.writtenFor;
 

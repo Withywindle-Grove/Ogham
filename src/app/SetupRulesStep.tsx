@@ -29,6 +29,7 @@ import { pageAndWhen, settingChapters } from '../modules/library/settingChapters
 import { CreationStep } from '../ui/creation.tsx';
 import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
+import type { PickOf } from '../modules/library/supplementGroups.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -61,6 +62,7 @@ export const changedTotal = (sources: readonly RuleSource[]) => offeredSources(s
 
 export function SetupRulesStep({
   sources,
+  kindsAllowed,
   noPacks,
   encumbrance,
   onChoices,
@@ -78,6 +80,11 @@ export function SetupRulesStep({
 }: {
   /** The picked packs, in the order picked, each with its rules and choices. */
   sources: RuleSource[];
+  /**
+   * The classes and kindreds any picked pack allows (`kindsAllowed`, settingChapters.ts), those without parts among
+   * them: a list's "nobody can make a character" counts every pack ("Count every pack", ruled 4 December).
+   */
+  kindsAllowed?: ReadonlySet<PickOf>;
   /** True when no pack was picked. */
   noPacks: boolean;
   /**
@@ -144,7 +151,7 @@ export function SetupRulesStep({
   const total = changedTotal(sources);
   // The settings in the book's chapters, read before their hidden follow-ups are left out: they count.
   const trees = new Map(shown.filter(inChapters).flatMap((source) => {
-    const tree = settingChapters(sources, source.packId, { setUp: true });
+    const tree = settingChapters(sources, source.packId, { setUp: true, ...(kindsAllowed ? { kindsAllowed } : {}) });
     return tree ? [[source.packId, tree] as const] : [];
   }));
 

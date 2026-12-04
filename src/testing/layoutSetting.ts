@@ -133,4 +133,12 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   entry(MARSH, 'option', 'marsh-guides', { name: 'Marsh guides', part: 'roll', default: 'off', changeLater: 'allow', choices: onOff });
   for (let n = 1; n <= 999; n += 1) entry(MARSH, 'class', `roll-${n}`, { name: `Roll warden ${n}`, part: 'roll', group: 'long-roll' });
   world.tables.inventory_lines.push({ id: 'line-basic-item', campaign_id: campaign, actor_id: carrier, location_id: null, name: 'Reed punt', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: BASIC, source_entry_id: 'things-item-1', version: 1 });
+  // 62-4's line counts every attached pack ("Count every pack", ruled 4 December): with none, the page's other packs'
+  // classes are switched off by an option nobody has, so no pack allows a class. They stay in the stack, so Advanced's
+  // list still leaves its Lantern Warden to them ("0 of 11").
+  if (none) {
+    for (const row of world.tables.library_entries) {
+      if (row.kind === 'class' && row.pack_id !== ADVANCED && row.pack_id !== MARSH) row.data = { ...(row.data as Record<string, unknown>), onlyWithOption: 'layout-no-classes' };
+    }
+  }
 }

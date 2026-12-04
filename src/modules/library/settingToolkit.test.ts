@@ -118,7 +118,7 @@ describe("a setting's GM toolkit", () => {
     await switchToolkit(false);
     expect(await flagged()).toEqual([[partKey('fen-toolkit'), ['Wren']]]);
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
-    expect(switchedOffAt(log, linkId, partKey('fen-toolkit'))).toEqual({ at: log.at(-1)!.createdAt });
+    expect(switchedOffAt(log, linkId, partKey('fen-toolkit'), await link())).toEqual({ at: log.at(-1)!.createdAt });
 
     await switchToolkit(true);
     expect(await flagged()).toEqual([]);

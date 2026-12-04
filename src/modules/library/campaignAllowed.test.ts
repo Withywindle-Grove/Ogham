@@ -160,7 +160,26 @@ describe('the allowed state, stored', () => {
     expect(optionGate(warden, {}, gateOf({ ...setting, kind: 'homebrew' })).inPlay).toBe(false);
     expect([pickAllowed(setting)('lantern-warden'), pickAllowed(setting)('reed-witch')]).toEqual([true, false]);
     const line = { type: 'rules.setOptions', seq: 1, targetTable: 'campaign_packs', targetId: 'link', before: { option_choices: {} }, after: { option_choices: { '$pick:reed-witch': 'off' } }, createdAt: '2026-12-04T09:00:00Z' };
-    expect(switchedOffAt([line], 'link', pickKey('reed-witch'))).toEqual({ at: '2026-12-04T09:00:00Z' });
+    expect(switchedOffAt([line], 'link', pickKey('reed-witch'), setting)).toEqual({ at: '2026-12-04T09:00:00Z' });
+  });
+
+  // Purpose: "Allow none" on a list that starts off (a supplement's, an add-on's, or one named for its setting by
+  // `prefers`) writes "off" over nothing for members never on; none of them has a switch-off date, while the setting's
+  // own list and a toolkit on from the start do (56-4; review finding 3 of #459).
+  it('dates a switch-off from nothing only where the piece started allowed', () => {
+    const line = (key: string) => ({ type: 'rules.setOptions', seq: 1, targetTable: 'campaign_packs', targetId: 'link', before: { option_choices: {} }, after: { option_choices: { [key]: 'off' } }, createdAt: '2026-12-04T09:00:00Z' });
+    const at = { at: '2026-12-04T09:00:00Z' };
+    const witch = pickKey('reed-witch');
+    const setting = { kind: 'setting' as const };
+    expect(switchedOffAt([line(witch)], 'link', witch, setting)).toEqual(at);
+    expect(switchedOffAt([line(witch)], 'link', witch, { kind: 'homebrew' })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, { ...setting, requires: ['fen-rules'] })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, { ...setting, prefers: 'Fen Rules' })).toBeNull();
+    expect(switchedOffAt([line(witch)], 'link', witch, {})).toBeNull();
+    const parts = [{ id: 'advice', name: 'Advice', kind: 'toolkit' as const, startsOn: true as const }, { id: 'beasts', name: 'Beasts', kind: 'toolkit' as const }];
+    expect(switchedOffAt([line(partKey('advice'))], 'link', partKey('advice'), { ...setting, parts })).toEqual(at);
+    expect(switchedOffAt([line(partKey('beasts'))], 'link', partKey('beasts'), { ...setting, parts })).toBeNull();
+    expect(switchedOffAt([line(partKey('advice'))], 'link', partKey('advice'), { kind: 'homebrew', parts })).toBeNull();
   });
 
   // Purpose: the stored parts and groups come back on the pack link as the import wrote them.
@@ -237,7 +256,7 @@ describe('a switch-off, read from its logged event (56-4)', () => {
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], false));
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
     const off = log.filter((e) => e.targetId === linkId).at(-1)!;
-    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'))).toEqual({ at: off.createdAt });
+    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'), await zineLink())).toEqual({ at: off.createdAt });
     const link = await zineLink();
     expect(listOf(pickKey('ash-kin-warden'), link, zineEntries())).toBe('New kin-classes');
     expect(listOf(partKey('mire-beasts'), link, zineEntries())).toBe('Mire toolkit');
@@ -250,8 +269,8 @@ describe('a switch-off, read from its logged event (56-4)', () => {
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], false));
     await save(withPicks((await zineLink()).optionChoices, ['ash-kin-warden'], true));
     const log = (await loadCommandLog(world.db, campaignId, 'rules.setOptions'))!;
-    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'))).toBeNull();
-    expect(switchedOffAt(log, linkId, pickKey('salt-kin-diver'))).toBeNull();
+    expect(switchedOffAt(log, linkId, pickKey('ash-kin-warden'), await zineLink())).toBeNull();
+    expect(switchedOffAt(log, linkId, pickKey('salt-kin-diver'), await zineLink())).toBeNull();
   });
 });
 

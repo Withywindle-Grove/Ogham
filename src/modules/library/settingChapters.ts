@@ -12,7 +12,8 @@
 // the last chapter, exactly as a supplement's (`partKinds`). An add-on is headed "Written for <setting>." where the
 // setting itself is "The setting." (page 62, frames 62-1 and 62-3, approved 2026-12-04; Q1 to Q3 of that sitting).
 
-import { allowedParts, pickAllowed } from './campaignAllowed.ts';
+import { allowedParts, gateOf, pickAllowed, type AllowedSource } from './campaignAllowed.ts';
+import { optionGate } from './optionGate.ts';
 import type { OptionalRule } from './options.ts';
 import type { EntryKind } from './packFile.ts';
 import { partHolds } from './partRows.ts';
@@ -85,7 +86,9 @@ export interface PickRow {
   /**
    * "No class is allowed: nobody can make a character." while the setting itself allows none of its list, '' otherwise:
    * nothing allowed stays allowed, and the row says what it means (ds4-words, critique finding 5 of page 62, frame 62-4).
-   * An add-on's list starts off (sp-3), so its none allowed says nothing.
+   * It counts every attached pack ("Count every pack", ruled 4 December): while any pack allows a member of the kind
+   * (an add-on's list, a homebrew pack's classes, the setting's own outside any list), it says nothing, so it is never
+   * false; with none allowed anywhere, every list of the kind at none says it, an add-on's too (`kindsAllowed`).
    */
   nobody: string;
 }
@@ -174,8 +177,42 @@ function noChoicesWords(coreRules: number, toolkits: readonly ToolkitRow[]): str
 /** What a pick list's row says while none of it is allowed (ds4-words, 62-4). */
 export const nobodyWords = (of: PickOf) => `No ${MEMBER_WORDS[of][0]} is allowed: nobody can make a character.`;
 
+/** One attached pack as `kindsAllowed` reads it: what its gate reads (`AllowedSource`) and its own entries. */
+export type PackAllowing = AllowedSource & { entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[] };
+
+/**
+ * The kinds of pick-list member (classes, kindreds) some attached pack allows one of, through the one gate creation
+ * reads (`gateOf`, `optionGate`): a pack with no parts or groups offers all its own; a list's member, a part's
+ * entry or an option's entry counts only while in play. What a list's "nobody can make a character" counts ("Count
+ * every pack", ruled 4 December). The screens pass it for every attached pack, those without parts among them.
+ */
+export function kindsAllowed(packs: readonly PackAllowing[]): Set<PickOf> {
+  return kindsIn(packs.flatMap((pack) => {
+    const gate = gateOf(pack);
+    return pack.entries.filter((entry) => (entry.kind === 'class' || entry.kind === 'race') && optionGate(entry, pack.optionChoices, gate).inPlay);
+  }));
+}
+
+/**
+ * The kinds of pick-list member among entries already in play: on the Rules tab, the campaign's own reading
+ * (`entriesInPlay` of the campaign's entries, every pack's gate and the campaign's choices in play), which
+ * `kindsAllowed` reads the same way for set-up, where there is no campaign yet.
+ */
+export const kindsIn = (entries: readonly { kind: string }[]): Set<PickOf> =>
+  new Set(entries.flatMap((e): PickOf[] => (e.kind === 'class' ? ['classes'] : e.kind === 'race' ? ['races'] : [])));
+
+/** What the campaign's sources show of what every pack allows: those with parts carry their entries; others are left out. */
+const kindsAllowedIn = (sources: readonly RuleSource[]) =>
+  kindsAllowed(
+    sources.flatMap((s) =>
+      s.supplement
+        ? [{ kind: s.kind, optionChoices: s.choices, parts: s.supplement.parts, groups: s.supplement.groups ?? [], ...(s.supplement.writtenFor ? { prefers: s.supplement.writtenFor } : {}), ...(s.supplement.requires ? { requires: s.supplement.requires } : {}), entries: s.supplement.entries }]
+        : [],
+    ),
+  );
+
 /** A setting as its rows read it: its parts, its choices in play, and what each option is to them. */
-function settingReader(settled: readonly RuleSource[], source: RuleSource & { supplement: SupplementSource }, setUp: boolean) {
+function settingReader(settled: readonly RuleSource[], source: RuleSource & { supplement: SupplementSource }, setUp: boolean, anyAllowed: ReadonlySet<PickOf>) {
   const { parts, groups = [], entries, formatVersion } = source.supplement;
   const allowed = allowedParts({ kind: source.kind, optionChoices: source.choices, parts });
   const allows = pickAllowed({ kind: source.kind, optionChoices: source.choices, prefers: source.supplement.writtenFor, requires: source.supplement.requires });
@@ -185,7 +222,7 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     const members = groupMembers(group.id, entries, groups);
     const core = parts.find((p) => p.kind === 'rules' && members.some((m) => partOf(m.data) === p.id));
     const inList = members.filter((m) => allows(m.packEntryId)).length;
-    const nobody = inList === 0 && members.length > 0 && isSetting(source) ? nobodyWords(group.of) : '';
+    const nobody = inList === 0 && members.length > 0 && !anyAllowed.has(group.of) ? nobodyWords(group.of) : '';
     const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: members.length, allowed: inList, nobody };
     return [{ row, core }];
   });
@@ -204,7 +241,7 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     dataOf: (rule: OptionalRule) => dataOf.get(rule.id) ?? {},
     /** The pick lists right under this core rule; with none given, those that limit no core rule. */
     picksUnder: (core?: SupplementPart): PickRow[] => picks.filter((p) => p.core === core).map((p) => p.row),
-    /** A pick list limiting no core rule sits in its own group's chapter (its heading's), at the chapter's end. */
+    /** The group a pick list limiting no core rule sits under: its chapter, or a second-level group of it. */
     pickChapter: (row: PickRow) => row.group.parentId ?? '',
     picks: picks.map((p) => p.row),
     coreRow: (part: SupplementPart): CoreRow => ({ kind: 'core', part, line: lineOf('Core rule', part), state: 'Always on' }),
@@ -280,21 +317,28 @@ function chapterRows(reader: SettingReader, here: readonly SupplementPart[], nod
       ...setsUnder(part),
     ];
   });
-  const ownPicks = node.id ? picksUnder().filter((row) => pickChapter(row) === node.id) : [];
+  // A pick list limiting no core rule sits at the end of the chapter its group is under, directly or by a sub-group.
+  const inChapter = new Set([node, ...node.children].map((n) => n.id));
+  const ownPicks = node.id ? picksUnder().filter((row) => inChapter.has(pickChapter(row))) : [];
   return { rows: [...rows, ...choices.shown(direct.filter((r) => !coreHere(r))), ...setsUnder(), ...ownPicks], choices: choices.counted(choices.leading) };
 }
 
 /**
  * The setting's tree, or null for a pack without parts (it draws as today). `sources` are the campaign's sources after
  * `withExtends` and before `offeredSources`: a hidden follow-up is counted, so its rule must be here. `setUp` leaves the
- * core rules out (lb-11) and says set-up's head.
+ * core rules out (lb-11) and says set-up's head. `kindsAllowed` is what every attached pack allows (`kindsAllowed`),
+ * for a list's "nobody can make a character"; without it, what the sources with parts allow.
  */
-export function settingChapters(sources: readonly RuleSource[], packId: string, { setUp = false }: { setUp?: boolean } = {}): SettingTree | null {
+export function settingChapters(
+  sources: readonly RuleSource[],
+  packId: string,
+  { setUp = false, kindsAllowed: anyAllowed }: { setUp?: boolean; kindsAllowed?: ReadonlySet<PickOf> } = {},
+): SettingTree | null {
   const settled = settleRequires(sources);
   const source = settled.find((s) => s.packId === packId);
   if (!source?.supplement || source.supplement.parts.length === 0) return null;
   const { groups = [] } = source.supplement;
-  const reader = settingReader(settled, { ...source, supplement: source.supplement }, setUp);
+  const reader = settingReader(settled, { ...source, supplement: source.supplement }, setUp, anyAllowed ?? kindsAllowedIn(settled));
   const parts = source.supplement.parts.filter((p) => p.kind !== 'adventure');
   // An option naming no group is in its core rule's chapter.
   const known = new Set(groups.map((g) => g.id));

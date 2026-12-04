@@ -61,15 +61,22 @@ const idsUnder = (choices: Choices, prefix: string) =>
 export const allowedPicks = (choices: Choices): string[] => idsUnder(choices, PICK_KEY);
 
 /**
+ * Whether a pack link's pick lists start allowed: only the setting itself (kind `setting`, written for no other pack,
+ * by `prefers` or `requires`; `writtenForNone`, supplementParts.ts). A supplement's, an add-on's, and a `prefers`-only
+ * pack's start off (sp-3; ruled "Keep as add-on", 4 December). The one rule the gate and a switch-off's date
+ * (`switchedOffAt`) read.
+ */
+export const picksStartAllowed = (pack: Partial<Pick<AllowedSource, 'kind' | 'prefers' | 'requires'>>): boolean =>
+  pack.kind === 'setting' && !pack.prefers && (pack.requires?.length ?? 0) === 0;
+
+/**
  * A pack link's pick-many gate: a supplement's or an add-on's members are off until stored "on" (sp-3); the setting
- * itself (kind `setting`, written for no other pack) has its lists start allowed, so only a member stored "off" is out
- * (page 62, 62-3, approved 2026-12-04: "12 of 12 allowed" on set-up), as a `startsOn` toolkit is. Attaching stores
- * nothing either way.
+ * itself has its lists start allowed (`picksStartAllowed`), so only a member stored "off" is out (page 62, 62-3,
+ * approved 2026-12-04: "12 of 12 allowed" on set-up), as a `startsOn` toolkit is. Attaching stores nothing either way.
  */
 function pickGateOf(pack: Pick<AllowedSource, 'kind' | 'optionChoices' | 'groups' | 'prefers' | 'requires'>): PickGate {
   const groups = pack.groups ? { groups: pack.groups } : {};
-  // Written for another pack, by `prefers` or `requires`: off until allowed (`writtenForNone`, supplementParts.ts).
-  if (pack.kind !== 'setting' || pack.prefers || (pack.requires?.length ?? 0) > 0) return { ...groups, picked: allowedPicks(pack.optionChoices) };
+  if (!picksStartAllowed(pack)) return { ...groups, picked: allowedPicks(pack.optionChoices) };
   return { ...groups, off: Object.entries(pack.optionChoices).flatMap(([key, value]) => (key.startsWith(PICK_KEY) && value === 'off' ? [key.slice(PICK_KEY.length)] : [])) };
 }
 
@@ -167,14 +174,27 @@ const stateIn = (row: Record<string, unknown> | null, key: string): string | und
   return typeof value === 'string' ? value : undefined;
 };
 
+/** Whether a piece's key reads as allowed while nothing is stored: a setting's `startsOn` toolkit, or a member of a list that starts allowed. */
+function startsAllowed(key: string, pack: Partial<Pick<AllowedSource, 'kind' | 'parts' | 'prefers' | 'requires'>>): boolean {
+  if (key.startsWith(PART_KEY)) return startingParts(pack.parts ?? [], pack.kind ?? '').includes(key.slice(PART_KEY.length));
+  return key.startsWith(PICK_KEY) && picksStartAllowed(pack);
+}
+
 /**
  * When a piece was switched off (56-4: "Switched off on 2 December, in New kindreds."), read from the change's own
  * logged event: the newest `rules.setOptions` line on the pack link whose choices took the piece's key from "on" to
- * anything else (an Undo is a new `rules.setOptions` too), or took it from nothing to "off": the first switch-off
- * of a toolkit that was on from the start (`startsOn`), or of a setting's list member (62-3). Null when no such line is found, or the newest line on the
- * key left it on. `key` is `partKey` or `pickKey`; the events are the campaign's `rules.setOptions` lines (loadCommandLog).
+ * anything else (an Undo is a new `rules.setOptions` too), or took it from nothing to "off" where nothing stored reads
+ * as allowed (`pack`, the link as the gate reads it): the first switch-off of a toolkit on from the start (`startsOn`),
+ * or of a setting's own list member (62-3). "Allow none" on a list that starts off writes "off" over nothing for
+ * members never on: no date. Null when no such line is found, or the newest line on the key left it on. `key` is
+ * `partKey` or `pickKey`; the events are the campaign's `rules.setOptions` lines (loadCommandLog).
  */
-export function switchedOffAt(events: readonly LoggedChange[], linkId: string, key: string): { at: string } | null {
+export function switchedOffAt(
+  events: readonly LoggedChange[],
+  linkId: string,
+  key: string,
+  pack: Partial<Pick<AllowedSource, 'kind' | 'parts' | 'prefers' | 'requires'>>,
+): { at: string } | null {
   const touching = events
     .filter((e) => e.type === 'rules.setOptions' && e.targetTable === 'campaign_packs' && e.targetId === linkId && stateIn(e.before, key) !== stateIn(e.after, key))
     .sort((a, b) => b.seq - a.seq);
@@ -183,7 +203,7 @@ export function switchedOffAt(events: readonly LoggedChange[], linkId: string, k
   const before = stateIn(newest.before, key);
   const after = stateIn(newest.after, key);
   // A toolkit on from the start, or a setting's list member allowed from the start (62-3), goes off from nothing stored.
-  const fromStart = before === undefined && after === 'off';
+  const fromStart = before === undefined && after === 'off' && startsAllowed(key, pack);
   if (!fromStart && (before !== 'on' || after === 'on')) return null;
   return { at: newest.createdAt };
 }

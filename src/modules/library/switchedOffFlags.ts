@@ -126,9 +126,9 @@ export interface FlagWords {
  * The words of one flag for one character (56-4), reading when it was switched off from the campaign's
  * `rules.setOptions` lines (`events`, loadCommandLog; null when they can't be read) and where from its pack.
  */
-export function flagWords(piece: OffPiece, characterId: string, link: Pick<FlagLink, 'parts' | 'groups'>, entries: readonly FlagEntry[], events: readonly LoggedChange[] | null): FlagWords {
+export function flagWords(piece: OffPiece, characterId: string, link: Partial<Pick<FlagLink, 'kind' | 'parts' | 'groups' | 'prefers' | 'requires'>>, entries: readonly FlagEntry[], events: readonly LoggedChange[] | null): FlagWords {
   const me = piece.users.find((u) => u.id === characterId)?.name ?? '';
-  const at = events ? (switchedOffAt(events, piece.linkId, piece.key)?.at ?? null) : null;
+  const at = events ? (switchedOffAt(events, piece.linkId, piece.key, link)?.at ?? null) : null;
   return {
     line: flagLineWords(piece.name),
     title: flagTitleWords(piece.name),

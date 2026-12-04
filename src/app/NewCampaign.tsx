@@ -20,6 +20,7 @@ import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
+import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
@@ -118,6 +119,14 @@ export function NewCampaign({
   // A supplement (a pack with parts) draws as its group (C2), "Written for" naming the pack it prefers (sp-9).
   const named = (list: readonly LibraryPack[]) => list.map((l) => ({ refId: packRefId(l.extraMeta, l.name), name: l.name }));
   const pickedNamed = named(packs.filter((l) => picked.includes(l.id)));
+  // A picked pack as its gate reads it, for what every pack allows (a list's "nobody can make a character").
+  const allowingOf = (id: string, own: PackAllowing['entries']): PackAllowing => {
+    const pack = packs.find((l) => l.id === id);
+    const parts = pack ? storedParts(pack.extraMeta) : undefined;
+    const groups = pack ? storedGroups(pack.extraMeta) : undefined;
+    const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
+    return { kind: pack?.kind ?? 'setting', optionChoices: choices[id] ?? {}, entries: own, ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(pack?.requires ? { requires: pack.requires } : {}) };
+  };
   const sources: RuleSource[] = withExtends(chosen.map((p) => {
     const pack = packs.find((l) => l.id === p.id);
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
@@ -367,6 +376,7 @@ export function NewCampaign({
       <div className="new-campaign new-campaign--shell" ref={page}>
         <SetupRulesStep
           sources={sources}
+          kindsAllowed={kindsAllowed(chosen.map((p) => allowingOf(p.id, p.entries)))}
           noPacks={picked.length === 0}
           encumbrance={
             packCarries

@@ -5,7 +5,7 @@ import { partKey } from './campaignAllowed.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
-import { choiceCounts, settingChapters, type SettingRow, type SettingTree } from './settingChapters.ts';
+import { choiceCounts, kindsAllowed, settingChapters, type SettingRow, type SettingTree } from './settingChapters.ts';
 
 const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
 const rule = (id: string, name: string, more: Record<string, unknown> = {}) => ({ id, name, default: 'off', choices: onOff, ...more });
@@ -258,6 +258,39 @@ describe('a pick list and the adventures in the chapters (page 62, approved 2026
     expect(pickRows(chapters(oneOn, false, WITH_LISTS)).map((r) => [`${r.allowed} of ${r.members}`, r.nobody])).toEqual([['1 of 3', ''], ['1 of 10', '']]);
   });
 
+  // Purpose: the line counts every attached pack ("Count every pack", ruled 4 December): an add-on allowing one class
+  // silences it on the setting's list at 0 of 3; with nothing allowed anywhere it shows; and what the screen passes in
+  // (every attached pack, those without parts among them) is what it counts.
+  it('says nobody only when no attached pack allows one', () => {
+    const allOff = Object.fromEntries(CLASSES.map((name) => [`$pick:${name.toLowerCase().replace(/ /g, '-')}`, 'off']));
+    const setting = source(allOff, WITH_LISTS);
+    const read = source({}, {
+      format: 'tabletop-pack',
+      formatVersion: 3,
+      meta: { id: 'reed-add-on', name: 'Reed add-on', kind: 'setting' },
+      groups: [{ id: 'reed', name: 'Reed' }, { id: 'reed-list', name: 'Reed classes', parentId: 'reed', mode: 'pickMany', of: 'classes' }],
+      parts: [{ id: 'reed-rules', name: 'Reed rules', kind: 'rules', group: 'reed' }],
+      classes: [{ id: 'reed-singer', name: 'Reed-singer', part: 'reed-rules', group: 'reed-list' }],
+    });
+    const addOn = (choices: Record<string, string>): RuleSource => ({ ...read, packId: 'reed', choices, supplement: { ...read.supplement!, requires: ['fen'], writtenFor: 'Written for Fen Rules' } });
+    const classList = (sources: RuleSource[], kindsAllowed?: ReadonlySet<'classes' | 'races'>) =>
+      settingChapters(sources, 'fen', kindsAllowed ? { kindsAllowed } : {})!.chapters.flatMap((c) => c.rows).find((r) => r.kind === 'pick' && r.of === 'classes');
+    expect(classList([setting, addOn({ '$pick:reed-singer': 'on' })])).toMatchObject({ allowed: 0, nobody: '' });
+    expect(classList([setting, addOn({})])).toMatchObject({ allowed: 0, nobody: 'No class is allowed: nobody can make a character.' });
+    expect(classList([setting, addOn({})], new Set(['classes']))).toMatchObject({ allowed: 0, nobody: '' });
+  });
+
+  // Purpose: what every attached pack allows is read through the one gate: a pack with no parts or groups offers its
+  // classes, a list's member off is not allowed, and a class whose `option` is off is not either.
+  it('reads what every attached pack allows', () => {
+    const entry = (kind: string, id: string, data: Record<string, unknown> = {}) => ({ kind, packEntryId: id, data: { id, name: id, ...data } });
+    expect([...kindsAllowed([{ kind: 'homebrew', optionChoices: {}, entries: [entry('class', 'eel-catcher')] }])]).toEqual(['classes']);
+    const groups = [{ id: 'kin-list', name: 'Kindreds', mode: 'pickMany' as const, of: 'races' as const }];
+    expect([...kindsAllowed([{ kind: 'setting', optionChoices: { '$pick:moss-kin': 'off' }, groups, entries: [entry('race', 'moss-kin', { group: 'kin-list' })] }])]).toEqual([]);
+    expect([...kindsAllowed([{ kind: 'setting', optionChoices: {}, groups, entries: [entry('race', 'moss-kin', { group: 'kin-list' })] }])]).toEqual(['races']);
+    expect([...kindsAllowed([{ kind: 'homebrew', optionChoices: { 'old-ways': 'off' }, entries: [entry('class', 'eel-catcher', { option: 'old-ways' })] }])]).toEqual([]);
+  });
+
   // Purpose: a setting with no choices but a pick list shows the list between its one line and its toolkit (62-4).
   it('shows a pick list in a setting with no choices', () => {
     const tree = chapters({}, false, { ...WITH_LISTS, options: [] });
@@ -286,13 +319,61 @@ describe('an add-on in chapters (Q3 of the sitting of 4 December)', () => {
     expect(prefersOnly.head).toBe('The setting. 10 choices, 1 on.');
   });
 
+  /** The setting the add-on is written for, as a second source: one kindred of its own, allowed unless stored off. */
+  function withSetting(addOnSource: RuleSource, settingChoices: Record<string, string> = {}): RuleSource[] {
+    const read = source(settingChoices, {
+      format: 'tabletop-pack',
+      formatVersion: 3,
+      meta: { id: 'fen-advanced', name: 'Fen Rules, Advanced', kind: 'setting' },
+      groups: [{ id: 'old-kin', name: 'Old kindreds', mode: 'pickMany', of: 'races' }],
+      parts: [{ id: 'old-rules', name: 'Old rules', kind: 'rules' }],
+      races: [{ id: 'moss-kin', name: 'Moss-kin', part: 'old-rules', group: 'old-kin' }],
+    });
+    return [{ ...read, packId: 'fen-advanced' }, addOnSource];
+  }
+  const KIN_LIST = { ...FEN, groups: [...FEN.groups, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }], races: many(10, 'kin', 'kindred-traits').map((r) => ({ ...r, group: 'allowed-kin' })) };
+  const listIn = (tree: SettingTree) => [...tree.chapters.flatMap((c) => c.rows), ...tree.loose].find((r) => r.kind === 'pick');
+  const asAddOn = (read: RuleSource, requires: boolean): RuleSource => ({ ...read, supplement: { ...read.supplement!, writtenFor: 'Written for Fen Rules, Advanced', ...(requires ? { requires: ['fen-advanced'] } : {}) } });
+
   // Purpose: an add-on's pick lists start off, as a supplement's (sp-3): only the setting's own start allowed.
   it('starts its pick lists off', () => {
-    const pack = { ...FEN, groups: [...FEN.groups, { id: 'allowed-kin', name: 'Allowed kindreds', parentId: 'kin', mode: 'pickMany', of: 'races' }], races: many(10, 'kin', 'kindred-traits').map((r) => ({ ...r, group: 'allowed-kin' })) };
-    expect(chapter(addOn({}, pack), 'Kindreds')).toContain('Allowed kindreds | Changes Kindreds and their traits | 0 of 10 allowed');
-    // Off until allowed is not "nobody can make a character": the setting's own kindreds still are.
-    const list = addOn({}, pack).chapters.flatMap((c) => c.rows).find((r) => r.kind === 'pick');
-    expect(list).toMatchObject({ allowed: 0, nobody: '' });
+    expect(chapter(addOn({}, KIN_LIST), 'Kindreds')).toContain('Allowed kindreds | Changes Kindreds and their traits | 0 of 10 allowed');
+    // Off until allowed is not "nobody can make a character" while the setting's own kindred still is ("Count every pack").
+    expect(listIn(settingChapters(withSetting(asAddOn(source({}, KIN_LIST), true)), 'fen')!)).toMatchObject({ allowed: 0, nobody: '' });
+  });
+
+  // Purpose: a pack named for its setting by `prefers` alone keeps an add-on's lists (ruled "Keep as add-on", 4
+  // December): they start off (sp-3), and with its setting attached its none allowed is not "nobody can make a
+  // character" (review finding 1 of #459).
+  it('says nothing of nobody for a pack written for its setting by prefers alone', () => {
+    expect(listIn(settingChapters(withSetting(asAddOn(source({}, KIN_LIST), false)), 'fen')!)).toMatchObject({ allowed: 0, nobody: '' });
+  });
+
+  // Purpose: when no attached pack allows a kindred, the add-on's own list says so too, as the setting's does
+  // ("Count every pack", ruled 4 December).
+  it('says nobody can make a character when no pack allows any', () => {
+    const sources = withSetting(asAddOn(source({}, KIN_LIST), true), { '$pick:moss-kin': 'off' });
+    const nobody = { allowed: 0, nobody: 'No kindred is allowed: nobody can make a character.' };
+    expect(listIn(settingChapters(sources, 'fen')!)).toMatchObject(nobody);
+    expect(listIn(settingChapters(sources, 'fen-advanced')!)).toMatchObject(nobody);
+  });
+});
+
+describe('a pick list limiting no core rule', () => {
+  // Purpose: a list whose group sits under a chapter's second-level group is drawn at the end of that chapter, not
+  // above every chapter with the loose rows (review finding 4 of #459). The pack reader reads a third level as a
+  // heading, so the groups are set here past it, as the tree must take whatever groups it is given.
+  it("sits in its chapter when its group is under the chapter's sub-group", () => {
+    const pack = {
+      ...FEN,
+      groups: [...FEN.groups, { id: 'fight-kin', name: 'Fighting kindreds', parentId: 'fights', mode: 'pickMany', of: 'races' }],
+      races: [{ id: 'mud-kin', name: 'Mud-kin', group: 'fight-kin' }],
+    };
+    const read = source({}, pack);
+    const groups = read.supplement!.groups!.map((g) => (g.id === 'fight-kin' ? { ...g, parentId: 'other-fights' } : g));
+    const tree = settingChapters([{ ...read, supplement: { ...read.supplement!, groups } }], 'fen')!;
+    expect(chapter(tree, 'Fights').at(-1)).toBe('Fighting kindreds | 1 of 1 allowed');
+    expect(tree.loose.filter((r) => r.kind === 'pick')).toEqual([]);
   });
 });
 

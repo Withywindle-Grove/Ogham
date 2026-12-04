@@ -42,7 +42,7 @@ import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
-import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
+import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
@@ -63,7 +63,7 @@ import { calendarStartOf, monthsOf, startIndex } from '../modules/expedition/clo
 import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startTimeOf, startTimeWords, type Clock } from '../modules/expedition/play.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import './EntryEditor.css';
-import { fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
+import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
 
 type Settings = Record<string, Json | undefined>;
 
@@ -417,6 +417,9 @@ export function RulesForCampaign({
   })));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
+  // The classes and kindreds any attached pack allows, as the campaign reads them: a list's "nobody can make a
+  // character" counts every pack ("Count every pack", ruled 4 December).
+  const kindsAllowed = kindsIn(entriesInPlay(setting?.all ?? []));
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
@@ -515,7 +518,7 @@ export function RulesForCampaign({
     const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
     // A setting, or an add-on to one, draws in the book's chapters (57-1; Q3 of the sitting of 4 December), read before
     // its hidden follow-ups are left out: they count.
-    const tree = inChapters(source) ? settingChapters(sources, source.packId) : null;
+    const tree = inChapters(source) ? settingChapters(sources, source.packId, { kindsAllowed }) : null;
     if (tree) {
       groups.push({
         id: sourceGroup(source.link.id),
