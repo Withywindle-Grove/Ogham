@@ -10,6 +10,7 @@
 //   &gear=1     "The Fen Muster" on the invented fixture pack, Jo (?as=new) joined with no character: creation's Gear step
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
+//               (&kitNotes=1: the Warden's kit with notes and an added line, and a kit at 999 with a long name; 63-B)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
 //               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
@@ -1262,6 +1263,20 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
   chaplain.data = { ...data, name: chaplain.name, spellcasting: { ...data.spellcasting, firstSpells: { given: ['lantern-blessing'] } } };
   for (const [list, kind] of [['spellLists', 'spellList'], ['spells', 'spell']] as const)
     for (const found of fenPack[list] ?? []) world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name ?? found.id), data: found });
+}
+
+// A kit's notes on Gear (cl-5, cl-14; page 63, frames 63-B1 to 63-B4), only with ?gear=1&kitNotes=1: in The Fen Muster
+// the Warden's kit carries notes and one line marked `added` (read as any other), and the Lantern Warden has a second
+// kit with a long name at 999, so the rows and the entry wrap as the frames draw them.
+if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSearchParams(window.location.search).get('kitNotes') === '1') {
+  const warden = world.tables.library_entries.find((e) => e.id === 'entry-gear-startingKit-warden-kit')!;
+  const data = warden.data as Record<string, unknown> & { items: Record<string, unknown>[] };
+  warden.data = { ...data, notes: 'If your class can’t use a spear, take a bog sling in its place.', items: data.items.map((line, n) => (n === data.items.length - 1 ? { ...line, added: true } : line)) };
+  const name = 'Kit of the Night Ferry across the Drowned Causeway, with every lamp and pole it needs';
+  world.tables.library_entries.push({
+    id: 'entry-gear-startingKit-night-ferry-kit', pack_id: 'pack-fen-gear', kind: 'startingKit', pack_entry_id: 'night-ferry-kit', name,
+    data: { id: 'night-ferry-kit', name, classIds: ['lantern-warden'], blurb: 'The long way round, for a party that travels by night.', costGp: 999, items: [{ itemId: 'storm-lantern', qty: 1 }], notes: 'Light the lamps before the causeway, never on it.' },
+  });
 }
 
 // The spell list picked at the top of First spells (cl-4; frames 63-A1 to A6), only with ?gear=1&spelllist=1: in The
