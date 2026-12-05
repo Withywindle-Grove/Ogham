@@ -6,7 +6,8 @@
 //   A list picked shows its spells; a change puts back one named spell, then two counted, each with Undo.
 //   Next keeps the list on the character's creation record; the review's Change reopens the step with it picked.
 //   A caster whose first spells come at a later level sees the step with the pick alone (cl-13).
-import { cleanup, render, screen, within } from '@testing-library/react';
+//   The GM's approval card reads "Spell list: <list>" in its first section; Approve keeps it, Send back leaves it (cl-18).
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -53,7 +54,7 @@ const SPELLS = [
 const caller = (name: string, casting: Record<string, unknown>) => ({ ...pack.classes![1]!, id: name.toLowerCase().replace(/ /g, '-'), name, spellcasting: { type: 'book', listId: ['marsh-rites', 'lamp-lore'], ...casting } });
 
 /** The fixture's setting on a campaign, with the two lists, their spells, a Fen Caller (picks 2) and a Late Caller (first spells from level 2). */
-function fenWorld() {
+function fenWorld(): { gm: string; me: string; campaign: string } {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('wren@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -74,6 +75,7 @@ function fenWorld() {
     world.tables.field_definitions.push({ id: `field-${f.key}`, campaign_id: campaign, applies_to: 'pc', key: f.key, label: f.label, type: f.type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: false, created_at: '2026-10-18T12:00:00Z' }),
   );
   world.signInAs(me);
+  return { gm, me, campaign };
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
@@ -188,6 +190,60 @@ describe('the spell list at the top of the first spells step (cl-4)', () => {
     expect(screen.queryByRole('checkbox', { name: 'Pick Mend the Net' })).toBeNull();
     await next(user);
     await screen.findByRole('heading', { name: 'Gear' });
+    expect((tam().creation as { spellList?: string }).spellList).toBe('marsh-rites');
+  });
+});
+
+describe("the GM's approval card names the picked spell list (cl-18, a5-6)", () => {
+  /** A character of this class waiting for the GM, with this creation record; the GM's Players tab open on its card. */
+  async function gmCard(classRef: string, creation: Record<string, unknown>) {
+    const ids = fenWorld();
+    const id = world.addCharacter(ids.campaign, 'Tam', { ownerId: ids.me, approval: 'pending' });
+    Object.assign(world.tables.actors.find((a) => a.id === id)!, { level: 1, hp_current: 4, hp_max: 4, notes: '', race_ref: 'bog-folk', fields: {}, classes: [{ classRef, level: 1, xp: 0 }], creation });
+    world.signInAs(ids.gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await screen.findByText('New character waiting: Tam');
+    return user;
+  }
+  /** The card's first section, "Who they are". */
+  const firstSection = () => {
+    const card = screen.getByRole('region', { name: 'Tam, as made' });
+    const sections = card.querySelectorAll('.review__section');
+    return sections[0] as HTMLElement;
+  };
+
+  // Purpose (cl-18): the GM reads the list the player picked as a line in the card's first section, with no control of
+  // its own; the GM's Approve confirms it, and the approved character keeps the list.
+  it('reads "Spell list: <list>" in the first section, with no control; Approve keeps the list', async () => {
+    const user = await gmCard('fen-caller', { spellList: 'lamp-lore' });
+    await waitFor(() => expect(within(firstSection()).getByText('Spell list: Lamp lore')).toBeTruthy());
+    expect(within(firstSection()).getByText('Who they are')).toBeTruthy();
+    expect(within(firstSection()).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getByText('Spell list: Lamp lore').closest('button')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(tam().approval).toBe('approved'));
+    expect((tam().creation as { spellList?: string }).spellList).toBe('lamp-lore');
+  });
+
+  // Purpose (cl-18, a5-6): a class with one list leaves the GM nothing to confirm, so the card has no such line.
+  it('a class with one list shows no spell list line', async () => {
+    await gmCard('reed-witch', {});
+    await screen.findByText('Who they are');
+    expect(screen.queryByText(/^Spell list:/)).toBeNull();
+  });
+
+  // Purpose (cl-18): the GM's Send back leaves the pick on the record and the character unapproved, so the list is not
+  // yet fixed (the list is fixed only at approval).
+  it('Send back leaves the pick on the record, not fixed', async () => {
+    const user = await gmCard('fen-caller', { spellList: 'marsh-rites' });
+    await screen.findByText('Spell list: Marsh rites');
+    await user.click(screen.getByRole('button', { name: 'Send back' }));
+    const sends = screen.getAllByRole('button', { name: 'Send back' });
+    await user.click(sends.at(-1)!);
+    await waitFor(() => expect(tam().approval).toBe('rejected'));
     expect((tam().creation as { spellList?: string }).spellList).toBe('marsh-rites');
   });
 });

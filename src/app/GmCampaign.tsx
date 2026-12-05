@@ -55,7 +55,7 @@ import { DividerHandle } from '../ui/DividerHandle.tsx';
 import { loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { reviewDetails } from './reviewDetails.ts';
+import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { penaltyWords, proficiencyFor, weaponSkillsOf } from '../modules/characters/weaponSkills.ts';
 import { coinsOf } from '../modules/characters/startingGear.ts';
@@ -1183,6 +1183,8 @@ function ApprovalRow({
     abilityName: (key) => abilityNames(setting?.rulesSets ?? [], fieldDefs)(key).long,
     traitLists: traitListsOf(setting?.all ?? []),
     coins: coinsOf(setting?.rulesSets ?? []),
+    // The list picked from the class's choice, a line Approve confirms (cl-18, a5-6).
+    spellList: pickedSpellListName(setting, character),
   });
   // B18: the sections the GM ticks as needing work when sending it back.
   const [ticked, setTicked] = useState<string[]>([]);

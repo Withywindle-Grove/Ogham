@@ -10,7 +10,8 @@
 //   &gear=1     "The Fen Muster" on the invented fixture pack, Jo (?as=new) joined with no character: creation's Gear step
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
-//   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled
+//   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
+//               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
 //               Roll for a name, First spells, Gear's pick and trinket sheets, Languages, Weapon skills, backgrounds,
@@ -1353,6 +1354,18 @@ if (new URLSearchParams(window.location.search).get('gmWaiting') === '1') {
       scoresAverage: ['MUS', 'NIM', 'GRT', 'WIT', 'LORE', 'CHARM'],
     },
   });
+}
+
+// The approval card's spell list line (cl-18, a5-6), only with ?gmWaiting=1&spelllist=1: in The Fen Reckoning the Reed
+// Witch casts from a choice of two lists, and Tam is a Reed Witch who picked the one with a long name, which wraps.
+if (new URLSearchParams(window.location.search).get('gmWaiting') === '1' && new URLSearchParams(window.location.search).get('spelllist') === '1') {
+  const witch = world.tables.library_entries.find((e) => e.id === 'entry-reckoning-class-reed-witch')!;
+  const data = witch.data as Record<string, unknown> & { spellcasting: Record<string, unknown> };
+  witch.data = { ...data, spellcasting: { ...data.spellcasting, listId: ['marsh-rites', 'lamp-lore'] } };
+  for (const [id, name] of [['marsh-rites', 'Marsh rites'], ['lamp-lore', 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it']])
+    world.tables.library_entries.push({ id: `entry-reckoning-spellList-${id}`, pack_id: 'pack-fen-reckoning', kind: 'spellList', pack_entry_id: id, name, data: { id, name, levels: [{ level: 1, spells: [] }] } });
+  const tam = world.tables.actors.find((a) => a.name === 'Tam' && a.approval === 'pending')!;
+  Object.assign(tam, { classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }], creation: { ...(tam.creation as Record<string, unknown>), spellList: 'lamp-lore' } });
 }
 
 // A place's rules and its own check (December dec-7 piece 3), only with ?placeRules=1: an invented harbour in River
