@@ -141,7 +141,15 @@ Accounted for in the architecture now; not built until R1–R3 are stable.
 - **Packs made by hand, without an AI (Francis, 2026-11-06; parked):** some people who would use the app will not want an AI to generate their pack. The pack format and its tools need a way to make a pack by hand, or with the in-app editor, "without incredible pain": a documented format with examples, a checker that explains in plain words, and an editor that covers every kind. Release to be set.
 - **A level-up loop, after the 10 Dec reset** (cl-8, 2026-12-05, `design/rulings/creation-loop-a-2026-12-05.md`): trait picks at set later levels (G-263) and a patron's later garb tiers granted at level-up (#596 item 24)
 - **A kindred at the classless starting level** (cl-8; ZS-F16, G-50): its own loop
-- **AC by level** (`progression[].armourClass`, G-61; cl-8): a player tab loop
+- **Parked by the player and pack loop** (pp-18, 2026-12-05, `design/rulings/player-pack-loop-a-2026-12-05.md`; AC by level, parked here by cl-8, went into that loop, pp-8):
+  - Three ways to cast (G-259) and a spell and an item changing each other's figures (G-271): their own loops
+  - A form that changes the sheet (G-262): its own loop
+  - Five "the app does it" survey items (G-260, G-261, ZS-F9, G-269, G-283): the phased plan after all packs are in
+  - XP fields nothing reads (G-244, G-36, G-37): an XP loop
+  - The character file (G-245): its own loop
+  - Gear rules by the user, one worn item of a kind, a carrier by count and kind, unread item fields, a weapon that fails (G-275, G-279, G-280, G-246, G-264; #596 4 Dec items 5, 8, 10): a later gear loop
+  - Setting items with no slot figure: the Pack Creator
+- **A small fixes loop after the creation and the player and pack loops** (pp-19): #596 items 3, 26, 1, 2 and 4 Dec item 15
 - Edit matrix rows in the app (2026-10-30; the in-app editor changes only a matrix's name, die and notes). Workaround: export the pack, then fix the rows with the converter
 - **Generators (Francis, 2026-11-01; parked, release to be set at the prep-space design session before M8b):** GM prep tools that roll and assemble from the packs' own tables, never inventing content — an **NPC and monster creator** (from the setting's stat blocks and behaviour overlays, e.g. monster-overlay), a **treasure, trap and puzzle generator**, a **dungeon room generator**, a **hex generator**, a **town generator**. Each writes into the campaign's homebrew (prep space, 05) so the GM can edit the result. **Ruled 2026-11-01: downtime and prep first; use at the table comes later.** The town/downtime generator is first in line; its source material is the zine-compendium pack (town services, hiring retainers, inns and taverns).
 
