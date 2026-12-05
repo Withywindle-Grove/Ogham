@@ -1,13 +1,13 @@
 ---
 status: pending
-milestone: the fixes loop, an added item (fxb-1 to fxb-4), ruled 2026-12-05 from the Pack Creator's scope check: a class the pack marks as offered only by its own methods is hidden from every other method's creation; ⚑ 4 (the field's shape) is open
-absorbed-into: pending: `docs/09-new/fixes-loop-basic-only.md` (the 09 line); 05 and 06 (creation's class list and the method row), and 07 (the new class field) once ⚑ 4 is ruled; the fixes loop's spec carries the ticket
+milestone: the fixes loop, an added item (fxb-1 to fxb-4), ruled 2026-12-05 from the Pack Creator's scope check: a class the pack marks as offered only by its own methods is hidden from every other method's creation; fxb-5 (the field, ⚑ 4) ruled
+absorbed-into: pending: `docs/09-new/fixes-loop-basic-only.md` (the 09 line); 05 and 06 (creation's class list and the method row), and 07 (the new class field) (fxb-5); the fixes loop's spec carries the ticket
 supersedes: none whole. fxb-1 (narrowed by fxb-2) replaces ca-3 (`m5b-0c-creation-amendments-2026-11-02.md`; 09, 2026-11-02 `[characters]`, "Needs the GM's special approval") for a class so marked, at a new pick only (fxb-4), and the correction of 2026-11-12 that brought those classes under it (cs-6, `dec-creation-sweep-2026-11-12.md`). ca-3 still holds for every other case it covers: an unmet requirement, a class a race's soft limit allows, a class a method leaves out that the pack does not so mark, and a draft that already holds a marked class (fxb-4)
 ---
 
 # The fixes loop: Basic-only classes hidden from Advanced creation, 5 December 2026
 
-Written by the designer as a studio worker, from the driver's brief. **fxb-1 to fxb-4 are ruled** (⚑ 1 to ⚑ 3 answered by Francis, 5 December 2026, through the driver). **⚑ 4, the new field's shape, is open.** Nothing here is built yet.
+Written by the designer as a studio worker, from the driver's brief. **fxb-1 to fxb-4 are ruled** (⚑ 1 to ⚑ 3 answered by Francis, 5 December 2026, through the driver). **fxb-5 rules ⚑ 4, the new field's shape.** Nothing here is built yet.
 
 **Where it goes:** a ticket in the fixes loop (Francis, "A", 5 December 2026, about 22:30 UTC). An added item to `docs/intents/fixes-loop-2026-12-05.md` and to sitting A (`fixes-loop-a-2026-12-05.md`).
 
@@ -123,7 +123,7 @@ Francis: **"B"**.
 
 **Not chosen.** A: the pick cleared, with a toast.
 
-## ⚑ 4. The new field's shape · OPEN
+## ⚑ 4. The new field's shape · RULED as fxb-5
 
 **A — Builder.** Three shapes, each enough for fxb-2.
 
@@ -151,6 +151,17 @@ Builder's pick: 1. It sits beside `creationMethods`, on the class the author is 
 
 Not checked: the private pack itself (whether every Basic-only class has `creationMethods` holding the one method). The Pack Creator's checker run will show it.
 
+## fxb-5. The field: `creationMethodsOnly` on the class · RULED
+
+Francis: "A" (5 December 2026, through the driver).
+
+- A class may carry `creationMethodsOnly: true` beside `creationMethods`. A marked class is not offered under any method its `creationMethods` leaves out (fxb-1, fxb-2).
+- A class without the flag, which a method leaves out, stays as today: in the fold, picked with the GM's special approval, with the method row's line (ca-3, cs-6). fxb-3 drops the line only for a marked class.
+- `pack:check` warns when the flag is set and `creationMethods` is missing or empty, and errors when the value is not `true` or `false`.
+- The Pack Creator adds the flag to each Basic-only class of the private pack and runs the checker.
+
+**Docs to update:** 07 (classes: `creationMethodsOnly`); `docs/pack-checker.md`; 05 and 06, through the fixes loop's spec. 09: the fxb-5 line.
+
 ## The mockups
 
 No mockup is needed. No approved creation frame draws a class left out by a method. `creation/final/02-race-and-class.html` draws a class closed by a race ("Not open to Stone kin"), which stays. `creation/final/01-method-scores-adjust.html` draws the method rows with no line. ⚑ 2's words are built words with no drawn frame. Francis sees them as a picture of the built screen.
@@ -160,6 +171,6 @@ No mockup is needed. No approved creation frame draws a class left out by a meth
 - Small build: a filter at the Class step, the method row's words, and their tests. The GM's card loses one source of flags, and nothing else.
 - Not checked: the pack itself (private), or whether other packs carry `creationMethods` that this now hides. The Pack Creator's checker run would show that.
 
-**Docs to update:** 05 (Guided creation: a marked class the method leaves out is not offered; a draft that holds one keeps it under ca-3); 06 (Option row and Fit line: the special-approval note no longer covers a marked class; the method row's line drops for a marked class); 07 (the new class field and its sentence, once ⚑ 4 is ruled); `docs/pack-checker.md` (its check, after ⚑ 4); 09 (the line below, in `docs/09-new/fixes-loop-basic-only.md`).
+**Docs to update:** 05 (Guided creation: a marked class the method leaves out is not offered; a draft that holds one keeps it under ca-3); 06 (Option row and Fit line: the special-approval note no longer covers a marked class; the method row's line drops for a marked class); 07 (the new class field and its sentence, (fxb-5)); `docs/pack-checker.md` (its check, after ⚑ 4); 09 (the line below, in `docs/09-new/fixes-loop-basic-only.md`).
 
 - 2026-12-05 — [characters] Fixes loop, an added item (fxb-1 to fxb-4): at creation, a class the pack marks (a new field, ⚑ 4) is not offered at all, not even in the fold, by a method its `creationMethods` leaves out, and the method row gives it no line; an unmarked left-out class, an unmet requirement and a race's soft limit stay under ca-3, and so does a draft already holding a marked class — Francis, "A" then "B", "B", "B", on the Pack Creator's scope check (a Basic-only class offered in Advanced creation): only the classes asked about, with no line to read — `design/rulings/fixes-loop-basic-only-2026-12-05.md`
