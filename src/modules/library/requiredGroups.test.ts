@@ -9,13 +9,13 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from '../../app/campaignSetting.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { pickKey, switchedOffAt, withPicks } from './campaignAllowed.ts';
+import { allowedParts, partKey, pickKey, switchedOffAt, withPicks } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { readPackJson } from './packFile.ts';
 
-type Which = 'fen' | 'reed' | 'tide' | 'moss';
+type Which = 'fen' | 'reed' | 'tide' | 'moss' | 'bramble';
 
 const packs: Record<Which, string> = {
   // The setting: a pick many of classes, "Callings", with one class of its own.
@@ -47,6 +47,9 @@ const packs: Record<Which, string> = {
     groups: [{ id: 'barrow-folk', name: 'Barrow folk', mode: 'pickMany', of: 'races' }],
     classes: [{ id: 'tide-reader', name: 'Tide reader', group: 'callings' }],
     races: [{ id: 'barrow-kin', name: 'Barrow kin', group: 'barrow-folk' }],
+    // An adventure part, whose allow Switch is not a pick list's (sp-12): its item is out until the part is allowed.
+    parts: [{ id: 'sunk-steps', name: 'The sunk steps', kind: 'adventure' }],
+    items: [{ id: 'tide-bell', name: 'Tide bell', part: 'sunk-steps' }],
   }),
   // A supplement that requires nothing: its "callings" names no group it can reach.
   moss: JSON.stringify({
@@ -54,6 +57,16 @@ const packs: Record<Which, string> = {
     formatVersion: 2,
     meta: { name: 'Moss Notes', version: '1', kind: 'setting', id: 'moss-notes', prefers: 'fen-rules' },
     classes: [{ id: 'moss-tender', name: 'Moss tender', group: 'callings' }],
+  }),
+  // An add-on (B-1: a homebrew pack is a supplement too): a class joining "Callings", and a pick many of its own.
+  // Attached only where a test says so.
+  bramble: JSON.stringify({
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { name: 'Bramble Homebrew', version: '1', kind: 'homebrew', id: 'bramble-homebrew', requires: ['fen-rules'] },
+    groups: [{ id: 'thorn-folk', name: 'Thorn folk', mode: 'pickMany', of: 'races' }],
+    classes: [{ id: 'thorn-witch', name: 'Thorn witch', group: 'callings' }],
+    races: [{ id: 'briar-kin', name: 'Briar kin', group: 'thorn-folk' }],
   }),
 };
 
@@ -63,7 +76,7 @@ let campaignId: string;
 let user: CurrentUser;
 const registry = createAppRegistry();
 const run = <I, T, O>(command: Command<I, T, O>, input: I) => runCommand(registry, world.db, user, command, input);
-const links: Record<Which, string> = { fen: '', reed: '', tide: '', moss: '' };
+const links: Record<Which, string> = { fen: '', reed: '', tide: '', moss: '', bramble: '' };
 
 const attach = async (which: Which) => {
   const read = readPackJson(packs[which]);
@@ -120,6 +133,30 @@ describe('a supplement’s class in the setting’s pick-many group (cl-2, CL-1 
     expect((await link('fen')).optionChoices[pickKey('lantern-warden')]).toBeUndefined();
     await allow('reed', ['lantern-warden'], false);
     expect(await inPlay()).not.toContain('lantern-warden');
+  });
+
+  // Purpose: an add-on's member starts off as the supplement's does, in the setting's group and in its own (cl-17,
+  // B-1); allowed on its own link, it is offered.
+  it('starts an add-on’s member off, as a supplement’s', async () => {
+    await attach('bramble');
+    const offered = await inPlay();
+    expect(offered).not.toContain('thorn-witch');
+    expect(offered).not.toContain('briar-kin');
+    await allow('bramble', ['thorn-witch'], true);
+    expect(await inPlay()).toContain('thorn-witch');
+  });
+
+  // Purpose: an adventure pack's members start on, but its adventure part's allow Switch still starts off: the part's
+  // item is out until the GM allows the part (cl-17, sp-12).
+  it('still starts an adventure part off', async () => {
+    const setting = await loaded();
+    expect(entriesInPlay(setting.all).map((e) => e.packEntryId)).not.toContain('tide-bell');
+    expect(allowedParts({ kind: 'adventure', optionChoices: (await link('tide')).optionChoices, parts: [{ id: 'sunk-steps', name: 'The sunk steps', kind: 'adventure' }] })).toEqual([]);
+    expect(await inPlay()).toContain('tide-reader');
+    const tide = await link('tide');
+    const saved = await run(setPackOptions, { campaignId, campaignPackId: links.tide, optionChoices: { ...tide.optionChoices, [partKey('sunk-steps')]: 'on' } });
+    if (!saved.ok) throw new Error(saved.message);
+    expect(entriesInPlay((await loaded()).all).map((e) => e.packEntryId)).toContain('tide-bell');
   });
 
   // Purpose: an adventure's members, in its own group and in the setting's, are out once "off" is stored.

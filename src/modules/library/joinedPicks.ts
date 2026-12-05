@@ -78,3 +78,24 @@ export function picksByPack(members: readonly PickMember[], ids: readonly string
   }
   return out;
 }
+
+/**
+ * A visit's Undo split by pack (56-2, cl-2): each member the visit turned on goes back off, each it turned off goes
+ * back on, on the pack it is stored on, matched by pack and member, so a setting member and a joined member that
+ * share an id each get their own state back. In the order first met.
+ */
+export function picksBackByPack(
+  members: readonly PickMember[],
+  visit: { added: readonly string[]; removed: readonly string[] },
+  ownPackId: string,
+): { packId: string; on: string[]; off: string[] }[] {
+  const out: { packId: string; on: string[]; off: string[] }[] = [];
+  const put = (packId: string, memberId: string, on: boolean) => {
+    let at = out.find((o) => o.packId === packId);
+    if (!at) out.push((at = { packId, on: [], off: [] }));
+    (on ? at.on : at.off).push(memberId);
+  };
+  for (const [ids, on] of [[visit.added, false], [visit.removed, true]] as const)
+    for (const { packId, memberIds } of picksByPack(members, ids, ownPackId)) for (const memberId of memberIds) put(packId, memberId, on);
+  return out;
+}

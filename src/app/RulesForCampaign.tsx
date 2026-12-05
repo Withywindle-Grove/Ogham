@@ -41,7 +41,7 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { joinedEntries, picksByPack, type JoiningPack } from '../modules/library/joinedPicks.ts';
+import { joinedEntries, picksBackByPack, picksByPack, type JoiningPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, writtenForWords, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
@@ -315,13 +315,11 @@ export function RulesForCampaign({
 
   // A visit's Undo (56-2): each member back as it was when the pop-up opened, in one change.
   function allowBack(link: CampaignPack, members: readonly PickMember[], visit: { added: string[]; removed: string[] }) {
-    const back = [...visit.added.map((id) => ({ id, on: false })), ...visit.removed.map((id) => ({ id, on: true }))];
-    const updates = picksOn(members, back.map((b) => b.id), link, (choices, memberIds) =>
-      memberIds.reduce((now, memberId) => {
-        const was = back.find((b) => (members.find((m) => m.id === b.id)?.memberId ?? b.id) === memberId);
-        return withPicks(now, [memberId], was?.on ?? false);
-      }, choices),
-    );
+    // Matched by pack and member (picksBackByPack), so two packs' members with one id each get their own state back.
+    const updates: LinkUpdate[] = picksBackByPack(members, visit, link.packId).map(({ packId, on, off }) => ({
+      linkId: packId === link.packId ? link.id : linkOf(packId),
+      update: (choices: Choices) => withPicks(withPicks(choices, off, false), on, true),
+    }));
     void setOptions(updates, undefined);
   }
 

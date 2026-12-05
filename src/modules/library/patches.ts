@@ -14,7 +14,7 @@
 //   the result's `missing` names it (the import preview shows it; pack:check --stack names it too). Several patches on one
 //   path: deltas add, multipliers stack, and a set value follows the pack highest in the stack. Every figure a patch
 //   changes names it ("AC −1 · Bronze, Mire zine"). Pure; nothing here touches the database.
-import { byOptionKeyOn, specParts, type Choices } from './optionGate.ts';
+import { byOptionKeyOn, packChoiceKey, specParts, type Choices } from './optionGate.ts';
 import { hiddenByKind, missingMember, namesMember, planSet, readPath, splitSteps, memberStep, type MemberStep } from './patchPath.ts';
 import { resolveReplaced } from './stack.ts';
 
@@ -145,7 +145,15 @@ export function readPatches(
 export function patchesInPlay(patches: readonly Patch[], choices: Choices): Patch[] {
   return patches
     .filter((p) => byOptionKeyOn(p.byOption, choices))
-    .map((p) => ({ ...p, chosen: specParts(p.byOption).filter((part) => choices[part.option] === part.choice).map((part) => `${part.option}=${part.choice}`).join(',') || p.byOption }));
+    .map((p) => ({
+      ...p,
+      // A part naming another pack's option reads that pack's choice, under its pack's key (cl-1, packChoiceKey).
+      chosen:
+        specParts(p.byOption)
+          .filter((part) => choices[part.pack ? packChoiceKey(part.pack, part.option) : part.option] === part.choice)
+          .map((part) => `${part.pack ? `${part.pack}:` : ''}${part.option}=${part.choice}`)
+          .join(',') || p.byOption,
+    }));
 }
 
 /** Whether a patch's `match` names this entry: its kind, its category when given, its id when ids are listed. */
@@ -333,9 +341,12 @@ export function applyPatches<T extends Record<string, unknown>>(
       }
     }
     // An append or a remove changes a list the entry has (never makes one); a remove naming a member the list lacks is
-    // not made, and named.
+    // not made, and named; so is a remove on a list the entry lacks, each member it names (as `pack:check --stack` does).
     for (const { patch, change } of listOps) {
-      if (!Array.isArray(next)) continue;
+      if (!Array.isArray(next)) {
+        if (change.kind === 'remove') for (const member of change.names) missing.push(missingLine(patch, entry, listName(path), member));
+        continue;
+      }
       if (change.kind === 'append') {
         next = [...next, ...change.values];
         said.push({ path, text: `${name} adds ${change.values.map(shown).join(', ')}: ${choiceName(patch.chosen)}, ${patch.packName}` });

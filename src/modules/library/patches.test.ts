@@ -3,6 +3,7 @@
 // src/app/optionPatches.test.ts.
 import { describe, expect, it } from 'vitest';
 import { adjustDice, applyPatches, atPath, figureName, patchMatches, patchesInPlay, readPatches, type Patch } from './patches.ts';
+import { packChoiceKey } from './optionGate.ts';
 
 const packs = [
   { packId: 'zine', name: 'Mire zine', shortName: 'Mire zine' },
@@ -42,6 +43,14 @@ describe('reading patches', () => {
     expect(patchesInPlay([p!], { metals: 'bone' }).map((q) => q.chosen)).toEqual(['metals=bone']);
     expect(patchesInPlay([p!], { metals: 'steel' })).toHaveLength(0);
     expect(patchesInPlay([p!], {})).toHaveLength(0);
+  });
+
+  // Purpose: a patch keyed to another pack's option (cl-1) names the choice made, read under that pack's key, not the
+  // raw byOption key (review of the creation loop, finding 7).
+  it('names the choice made for a patch keyed to another pack’s option', () => {
+    const [p] = readPatches([patch({ byOption: 'fen-rules:metals=bronze,fen-rules:metals=bone', match: { kind: 'item' }, change: { x: 1 } })], packs);
+    const choices = { metals: 'steel', [packChoiceKey('fen-rules', 'metals')]: 'bone' };
+    expect(patchesInPlay([p!], choices).map((q) => q.chosen)).toEqual(['fen-rules:metals=bone']);
   });
 
   // Purpose: match reads the kind, the category when given, and the ids when listed.

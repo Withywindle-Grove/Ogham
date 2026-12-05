@@ -147,8 +147,10 @@ export function choicesInPlay(setting: { all: readonly { kind: string; packEntry
 /**
  * The choices with each attached pack's option also under its pack's key (`packChoiceKey`, cl-1), so a cross-pack key
  * ("fen-rules:lift-kindred-limits=on", ZS-T3) reads that pack's switch: the option read by its bare id gives its choice
- * in play (an add-on hidden at its default included); another pack's option of the same id, its own. A pack the
- * campaign hasn't attached has no key, so a key naming it is off. A lookup built when the setting is read, not a store.
+ * in play (an add-on hidden at its default included); another pack's option of the same id, its own. The key names
+ * the pack as other packs do: its link's `metaId` and `refId` (the ids `groupsWithRequired` finds a pack by), never
+ * the library row's id. A pack the campaign hasn't attached has no key, so a key naming it is off. A lookup built
+ * when the setting is read, not a store.
  */
 export function withPackChoices(setting: { all: readonly { kind: string; packEntryId: string; packId: string; data: Record<string, unknown> }[]; packs: readonly CampaignPack[] }, choices: Readonly<Record<string, string>>): Record<string, string> {
   const out: Record<string, string> = { ...choices };
@@ -156,7 +158,9 @@ export function withPackChoices(setting: { all: readonly { kind: string; packEnt
   for (const option of options) {
     const first = options.find((o) => o.packEntryId === option.packEntryId);
     const chosen = first === option ? choices[option.packEntryId] : choiceInPlay(setting, option.packEntryId, option.packId);
-    if (chosen !== undefined) out[packChoiceKey(option.packId, option.packEntryId)] = chosen;
+    if (chosen === undefined) continue;
+    const pack = setting.packs.find((p) => p.packId === option.packId);
+    for (const ref of new Set([pack?.metaId, pack?.refId])) if (ref) out[packChoiceKey(ref, option.packEntryId)] = chosen;
   }
   return out;
 }

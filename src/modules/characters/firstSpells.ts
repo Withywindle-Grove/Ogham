@@ -459,7 +459,9 @@ export function firstSpellsPlan(
   if (!klass) return null;
   const casting = isRecord(klass.data.spellcasting) ? klass.data.spellcasting : null;
   // A choice of lists (cl-4): the lists any attached pack has, the pick one of them; until it is, no spells (63-A1).
-  const lists = listChoicesOf(klass.data).flatMap((id) => setting.lists.filter((l) => l.packEntryId === id).slice(0, 1).map((l) => listChoice(l, setting.spells)));
+  // Each list's count is over the spell levels the step offers at this level (castableLevels), else its first level.
+  const offeredLevels = casting ? castableLevels(klass.data, casting, level) : null;
+  const lists = listChoicesOf(klass.data).flatMap((id) => setting.lists.filter((l) => l.packEntryId === id).slice(0, 1).map((l) => listChoice(l, setting.spells, offeredLevels)));
   const listPicked = lists.some((l) => l.id === listPick) ? listPick : null;
   const waiting = lists.length > 0 && !listPicked;
   // A class with powers known by level and no first spells (F45, Francis's option B, 2026-11-10: the zine's
@@ -568,13 +570,23 @@ export function cleanPicks(plan: FirstSpellsPlan, picks: FirstSpellsPicks): Firs
   };
 }
 
-/** A list to pick (cl-4): its blurb and how many spells it has at the first level above the cantrips (1 when it has none). */
-function listChoice(list: SpellEntry, spells: readonly SpellEntry[]): SpellListChoice {
+/**
+ * A list to pick (cl-4): its blurb and how many spells it has at the spell levels the step offers at the character's
+ * level (`levels`, from castableLevels), so the number matches the step; without them, at its first level above the
+ * cantrips (1 when it has none), as for a level-1 character.
+ */
+function listChoice(list: SpellEntry, spells: readonly SpellEntry[], levels: readonly number[] | null): SpellListChoice {
   const byLevel = classSpellList('', list.packEntryId, [list], entriesInPlay(spells));
   const at = Math.min(...[...byLevel.keys()].filter((l) => l >= 1), Infinity);
-  const level = Number.isFinite(at) ? at : 1;
-  const n = byLevel.get(level)?.length ?? 0;
-  return { id: list.packEntryId, name: list.name, blurb: text(list.data.blurb), countWords: `${n} ${n === 1 ? 'spell' : 'spells'} at level ${level}`, entry: list };
+  const counted = levels && levels.length > 0 ? levels : [Number.isFinite(at) ? at : 1];
+  const n = new Set(counted.flatMap((l) => byLevel.get(l) ?? [])).size;
+  return { id: list.packEntryId, name: list.name, blurb: text(list.data.blurb), countWords: `${n} ${n === 1 ? 'spell' : 'spells'} at ${levelsWords(counted)}`, entry: list };
+}
+
+/** "level 1"; "levels 1 and 2"; "levels 1, 2 and 3". */
+function levelsWords(levels: readonly number[]): string {
+  if (levels.length === 1) return `level ${levels[0]}`;
+  return `levels ${levels.slice(0, -1).join(', ')} and ${levels[levels.length - 1]}`;
 }
 
 /** What Next and the foot say while the class's list isn't picked (cl-4). */

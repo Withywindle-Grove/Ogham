@@ -16,6 +16,7 @@ import { defineCommand, failed, fromError, isGm, notAllowed, ok, type CommandRes
 import type { Json } from '../../core/database.types.ts';
 import { gmRuling, isOwner, toCharacterRef, type CharacterRef } from './commands.ts';
 import { cleanFieldValues, loadFieldDefinitions, type FieldValues } from './fields.ts';
+import { withSpellList } from './spellListPick.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -75,7 +76,7 @@ const lineIds = (value: unknown): string[] =>
  * gear (`givenGear`, cf-4). The money is refunded on the record (`spentBase` 0, `bought` empty); the money roll, its
  * coin and that it was recorded stay. The To finish list and the gear's "done" mark go too: those steps are walked again.
  */
-export function redoRecord(creation: unknown, choice: RedoChoice, changed: boolean, raceChanged = false): { creation: Record<string, unknown>; lines: string[] } {
+export function redoRecord(creation: unknown, choice: RedoChoice, changed: boolean, raceChanged = false, classChanged = false): { creation: Record<string, unknown>; lines: string[] } {
   const was = isRecord(creation) ? creation : {};
   const next: Record<string, unknown> = { ...was, method: choice.method, rolled: choice.rolled, scores: choice.scores };
   // The race's and class's approvals come from the choice; the alignment's (cs-3) is Who they are's, and a language's
@@ -109,7 +110,10 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
   delete next.traitSpells;
   delete next.toFinish;
   delete next.gearDone;
-  return { creation: withPatronOf(next, choice), lines: [...new Set(lines)] };
+  // The spell list picked (cl-4) was the old class's choice: a class change clears it with the other later picks; a
+  // changed race alone keeps it.
+  const picks = classChanged ? withSpellList(next, null) : next;
+  return { creation: withPatronOf(picks, choice), lines: [...new Set(lines)] };
 }
 
 /** The record with the choice's patron (pt-10): picked, none, or put off ("patron" on the To finish list); as it was without one. */
@@ -148,7 +152,8 @@ export const redoCreation = defineCommand({
     if (!current.data) return notAllowed<RedoOutcome>();
     const saved = firstClass(current.data.classes);
     const changed = raceOrClassChanged({ classRef: saved.classRef, raceRef: current.data.race_ref }, choice);
-    const record = redoRecord(current.data.creation, choice, changed, (current.data.race_ref ?? null) !== (choice.raceRef ?? null));
+    const classChanged = saved.classRef !== choice.classRef;
+    const record = redoRecord(current.data.creation, choice, changed, (current.data.race_ref ?? null) !== (choice.raceRef ?? null), classChanged);
     let fields: Json | undefined;
     if (input.fields !== undefined) {
       const definitions = await loadFieldDefinitions(db, character.campaignId);
@@ -173,7 +178,6 @@ export const redoCreation = defineCommand({
       level,
     };
     if (fields !== undefined) patch.fields = fields;
-    const classChanged = saved.classRef !== choice.classRef;
     if (changed) {
       patch.spell_book = [];
       patch.weapon_skills = [];
