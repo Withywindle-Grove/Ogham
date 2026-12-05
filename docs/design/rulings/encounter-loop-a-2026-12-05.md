@@ -411,7 +411,7 @@ Francis, in the same answer: "for distance pre-fill with the average and add a s
 
 ## Phone frames (Claude's approval, 2026-12-05)
 
-Approved 65-11 to 65-13 with one fix: on a phone shorter than the Actions sheet needs (a 667 px phone), the two Modifier lines scroll with the pack's words; only the reaction rows stay pinned. The driver settled the designer's readings: the Distance stepper moves by the roll's multiplier (else 1), the average rounds down, and an empty field falls back to the average.
+Approved 65-11 to 65-13 with one fix: on a phone shorter than the Actions sheet needs (a 667 px phone), the two Modifier lines scroll with the pack's words; only the reaction rows stay pinned. The driver settled the designer's readings: the Distance stepper moves by the roll's multiplier (else 1), the average rounds down, a pack with no roll opens the field empty, and Next on an emptied field is the X (nothing logged), as drawn on 65-4.
 
 ## For the spec (technical, not Francis's)
 
