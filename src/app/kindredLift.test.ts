@@ -11,11 +11,16 @@ import { classHeadings, raceHeadings } from '../modules/characters/creationSteps
 import { explainLevel } from '../modules/characters/explain.ts';
 import { choicesInPlay, settingFrom, withPackChoices } from './campaignSetting.ts';
 
-const entry = (packId: string, kind: CampaignEntry['kind'], id: string, name: string, data: Record<string, unknown> = {}): CampaignEntry => ({ packId, kind, packEntryId: id, name, data: { id, name, ...data } });
+// As the app loads them: an entry's and a link's packId is the library row's id; other packs name the pack by its
+// link's metaId and refId (its `meta.id`), which a cross-pack key uses.
+const rowId = (metaId: string) => `row-${metaId}`;
+const entry = (metaId: string, kind: CampaignEntry['kind'], id: string, name: string, data: Record<string, unknown> = {}): CampaignEntry => ({ packId: rowId(metaId), kind, packEntryId: id, name, data: { id, name, ...data } });
 const link = (packId: string, name: string, priority: number, choices: Record<string, string>): CampaignPack => ({
   id: `link-${packId}`,
   campaignId: 'camp-reed',
-  packId,
+  packId: rowId(packId),
+  metaId: packId,
+  refId: packId,
   name,
   shortName: name,
   version: '1',

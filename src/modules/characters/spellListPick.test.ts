@@ -81,6 +81,16 @@ describe('the first spells plan with a choice of lists (cl-4, cl-13)', () => {
     expect(firstSpellsHint(none, NO_PICKS)).toBe('Pick a spell list first');
   });
 
+  // Purpose: a caster made above level 1 sees each list's count over the spell levels the step offers at that level
+  // (its slots: levels 1 and 2 at level 3), so the number matches the spells offered; a level-1 caster's is unchanged
+  // (review of the creation loop, fix line 1).
+  it('a level-3 caster counts each list over the spell levels it casts at that level', () => {
+    const slotted = caller({ firstSpells: { choose: 2 }, learnByLevel: [{ level: 3, count: 1 }] });
+    const klass = { ...slotted, data: { ...slotted.data, progression: [{ level: 1, spellSlots: [1] }, { level: 3, spellSlots: [2, 1] }] } };
+    expect(plan(klass, null, 3)!.lists.map((l) => l.countWords)).toEqual(['4 spells at levels 1 and 2', '3 spells at levels 1 and 2']);
+    expect(plan(klass, null, 1)!.lists.map((l) => l.countWords)).toEqual(['4 spells at level 1', '2 spells at level 1']);
+  });
+
   it('a list picked: its spells follow, and the pick is kept with the picks', () => {
     const marsh = plan(caller({ firstSpells: { choose: 2, given: ['still-water'] } }), 'marsh-rites')!;
     expect(marsh.listPicked).toBe('marsh-rites');
