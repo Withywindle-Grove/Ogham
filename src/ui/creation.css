@@ -481,6 +481,13 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
+/* A taken kit's notes (cl-5, cl-14; frame 63-B1): in ink, not muted, and not the book's label colour (4.42 to 1 on the
+   Selected wash in light). */
+.pick-row__note {
+  color: var(--ink);
+  font-size: var(--text-14);
+}
+
 /* The review's foot (cs-36, pictures creation/final 22-G1, 22-G8): the quiet pair, then the accent outermost at the
    right; on one row when they fit, else the accent drops to a row of its own, still at the right. */
 .creation-step__quiet {

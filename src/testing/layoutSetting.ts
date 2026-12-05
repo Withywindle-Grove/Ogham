@@ -13,6 +13,8 @@
 //     kindreds' core rule (two off); its two adventures after the last chapter, one with an 85-letter name, the other
 //     allowed on the Rules tab with its own rule; and "Fen Rules, Marsh Country", an add-on that needs Advanced (its
 //     `requires` only), with a 70-letter pick list of 999 classes, none allowed.
+//   With ?setting=joined (cl-2, #606): also "The Reed Zine, issue 2", which requires Advanced, its two classes in
+//     Advanced's "Allowed classes" (one off, with a 70-letter name).
 import type { FakeWorld } from './fakeDb.ts';
 
 const LONG = 'Lantern Wardens may keep a second lantern lit while wading through deep or fast water';
@@ -132,6 +134,14 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   }, {}, 6);
   entry(MARSH, 'option', 'marsh-guides', { name: 'Marsh guides', part: 'roll', default: 'off', changeLater: 'allow', choices: onOff });
   for (let n = 1; n <= 999; n += 1) entry(MARSH, 'class', `roll-${n}`, { name: `Roll warden ${n}`, part: 'roll', group: 'long-roll' });
+  // ?setting=joined (cl-2, #606): a supplement that requires Advanced, its two classes joining "Allowed classes", one with
+  // a 70-letter name and off (a supplement's member starts off, CL-1 B), the other allowed on its own link.
+  if (state === 'joined') {
+    const REED = 'reed-two';
+    attach(REED, 'The Reed Zine, issue 2', { shortName: 'Reed Zine 2', requires: [{ packId: ADVANCED }] }, { '$pick:heron-caller': 'on' }, 7);
+    entry(REED, 'class', 'causeway-warden', { name: 'Warden of the Long Drowned Causeway beyond the Salt Road and the Abbey', group: 'allowed-classes', source: 'p. 4' });
+    entry(REED, 'class', 'heron-caller', { name: 'Heron caller', group: 'allowed-classes', source: 'p. 9' });
+  }
   world.tables.inventory_lines.push({ id: 'line-basic-item', campaign_id: campaign, actor_id: carrier, location_id: null, name: 'Reed punt', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: BASIC, source_entry_id: 'things-item-1', version: 1 });
   // 62-4's line counts every attached pack ("Count every pack", ruled 4 December): with none, the page's other packs'
   // classes are switched off by an option nobody has, so no pack allows a class. They stay in the stack, so Advanced's

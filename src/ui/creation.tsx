@@ -608,10 +608,16 @@ export function PickRow({
   times = 0,
   onPutBack,
   price,
+  note,
   plain = false,
 }: {
   name: string;
   blurb?: string;
+  /**
+   * The **note** line (cl-5, cl-14; frame 63-B1): a taken kit's notes under its lines, "Note: <notes>" with "Note:" in
+   * bold, in ink, not muted (something to act on). Left out: no line.
+   */
+  note?: string;
   /** A kit's price, at the right of the blurb's first line (cs-22, picture creation/final 21-F1): "20 silver", "Free". */
   price?: string;
   /**
@@ -668,12 +674,17 @@ export function PickRow({
         </span>
       )}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
+      {note && (
+        <span className="pick-row__note">
+          <strong>Note:</strong> {note}
+        </span>
+      )}
       {source && <span className="pick-row__source">{source}</span>}
       {/* The row's last line, in the smallest size (Francis, from the picture, 2026-11-12). */}
       {from && <span className="pick-row__from">From {from}</span>}
     </>
   );
-  const hasLines = !!(blurb || price || (fit && fit.length > 0) || source || from);
+  const hasLines = !!(blurb || price || (fit && fit.length > 0) || note || source || from);
   const open = onOpen ?? onPick;
   // The name's button and the Pick: Pick sits beside the name (after-test A6); a row with the takes mark (`pickedSpoken`,
   // ✓✓✓…) lets it drop under the name, at the right, only once its ticks no longer leave the name room (pick-row--takes;

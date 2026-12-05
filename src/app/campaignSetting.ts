@@ -11,7 +11,7 @@ import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
-import { gateOf, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
+import { gateOf, groupsWithRequired, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, packChoiceKey, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
@@ -189,7 +189,8 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
   // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept
   // out never wins the stack over another pack's copy in play: an entry not allowed doesn't exist in the campaign (sp-8).
-  const gates = new Map(packs.map((p) => [p.packId, gateOf(p)]));
+  // A pack's gate reads its own groups, then those of the packs it requires (cl-2).
+  const gates = new Map(packs.map((p) => [p.packId, gateOf({ ...p, groups: groupsWithRequired(p, packs) })]));
   const keptOut = (entry: CampaignEntry): string => {
     const gate = gates.get(entry.packId);
     const part = partOff(entry.data, gate);

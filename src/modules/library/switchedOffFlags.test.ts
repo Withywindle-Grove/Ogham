@@ -20,6 +20,7 @@ import {
   turnBackOnWords,
   type FlagLink,
 } from './switchedOffFlags.ts';
+import { listOf, pickKey, withRequiredGroups } from './campaignAllowed.ts';
 
 const character = (id: string, name: string, more: Partial<UsesCharacter> = {}): UsesCharacter => ({
   id,
@@ -139,5 +140,20 @@ describe('the words (56-4)', () => {
     });
     expect(flagWords(pieces[0]!, 'pell', ZINE, entries, null)).toMatchObject({ since: 'Pell keeps it on their sheet.', others: 'Wren uses it too.' });
     expect(flagWords(pieces[1]!, 'wren', ZINE, entries, [off])).toMatchObject({ since: 'Wren keeps it on their sheet.', others: '' });
+  });
+});
+
+describe('a member in a required pack’s group (cl-2)', () => {
+  // Purpose: a supplement's kindred joining the setting's "New kindreds", not allowed on its own link, is flagged for
+  // the character who uses it, and its pop-up names the setting's list.
+  it('is flagged, and named in the setting’s list', () => {
+    const fen = { id: 'link-fen', packId: 'pack-fen', metaId: 'fen-rules', kind: 'setting' as const, optionChoices: {}, groups: [{ id: 'new-kindreds', name: 'New kindreds', mode: 'pickMany' as const, of: 'races' as const }] };
+    const reed = { id: 'link-reed', packId: 'pack-reed', kind: 'setting' as const, optionChoices: {}, requires: ['fen-rules'] };
+    const links: FlagLink[] = withRequiredGroups<FlagLink & { metaId?: string }>([fen, reed]);
+    const ownEntries = [{ packId: 'pack-reed', kind: 'race', packEntryId: 'ash-kin', data: { id: 'ash-kin', name: 'Ash-kin', group: 'new-kindreds' } }];
+    const pieces = offPiecesInUse(links, ownEntries, { ...world, characters: [character('wren', 'Wren', { raceRef: 'ash-kin' })] });
+    expect(pieces.map((p) => [p.name, p.linkId])).toEqual([['Ash-kin', 'link-reed']]);
+    expect(flagWords(pieces[0]!, 'wren', links[1]!, ownEntries, []).since).toBe('Wren keeps it on their sheet.');
+    expect(listOf(pickKey('ash-kin'), links[1]!, ownEntries)).toBe('New kindreds');
   });
 });
