@@ -179,10 +179,11 @@ When an encounter is rolled, or the party walks into a place that holds someone,
 - **One reader, the encounter sequence of a campaign.** Given the campaign's stack and the mode in play, it returns the steps to show, in order, each with its kind, heading, words and source; for `actions`, the reaction rows; for `distance`, the unit, the opening number and the size of a step. The sheets read this and nothing else. The free-form `surprise`, `encounter` and `encounters` sections stay reference text for the GM reference screen; nothing here reads them, and `wildEncounters` is untouched.
 - **Merge.** `encounterSequence` merges by `id` across the stack, the campaign's pack order deciding (ov-1), as other rules-set lists do. The order shown is the merged list's.
 - **Kinds.** A step left out is not shown; the counter counts what is shown. A `kind` the app doesn't know is returned as a step of words with one plain "Next" in its place; it logs nothing.
-- **The reaction table.** The `actions` step's `tableId`; else the first table whose `uses` include `encounters.reaction`, in the campaign's pack order. One row a button: its range, its `result`, its `meaning` under it. A row with `next` is a button like the others and opens nothing. The table's `note` is not shown. With no table: the step's words and one plain "Done"; with neither words nor a table, the step is left out.
+- **The reaction table.** The `actions` step's `tableId`; else the first table whose `uses` include `encounters.reaction`, in the campaign's pack order (07 names a table's `uses`; no code reads them for a table today: EN1 adds that reader). One row a button: its range, its `result`, its `meaning` under it. A row with `next` is a button like the others and opens nothing. The table's `note` is not shown. With no table: the step's words and one plain "Done"; with neither words nor a table, the step is left out.
 - **The distance's numbers.** The average is `n × (sides + 1) ÷ 2 × multiplier`, rounded down (hard rule 8); a step is the multiplier, else 1. The app rolls nothing with the formula. A formula in another form opens the field empty, steps of 1.
 - **The other side's name.** One function, from the pieces of an encounter (the card's Detail rows): one kind, its `shortName`, else its `name`; two or more kinds, or none the packs name, "The others". Read by the buttons, the results line and the log.
-- **The importer** keeps the four fields as written. `shortName` is read on a stat block and on a person, never on other kinds in this loop.
+- **The importer** keeps the four fields as written: it passes each entry whole and the database stores it whole (checked 5 Dec), so EN1 has no migration. `shortName` is read on a stat block and on a person, never on other kinds in this loop.
+- **The reaction modifier's column (if SB-6 lean; ⚑, not ruled).** The `actions` step may carry `modifier: { "column": "<a column of the rules set's abilityModifiers>" }`. The reader returns the column's name with the step; EN3b reads it from each character's score row, as the score pop-up reads a column. With none named, the reader returns none and no Modifier lines show. 07 gains the field's row, and `pack:check` one note more: a column the rules set's `abilityModifiers` rows don't carry. If SB-6 is ruled the other way, this line and the Modifier lines leave the loop.
 - **`pack:check` notes** (each one line in `pack-checker.md`): a rules set with the free-form `surprise` or `encounter` sections and no `encounterSequence`; a step whose `kind` the app doesn't know, named; an `actions` step whose `tableId` names no table; a reaction row with `next`; a `distanceRoll` the app can't read; a `distanceUnit` or `shortName` that isn't a short word. Notes, never refusals: every field is optional.
 
 **EN2. The commands, the one migration, the database test (Home One).**
@@ -200,20 +201,20 @@ When an encounter is rolled, or the party walks into a place that holds someone,
 - **Start encounter on a card writes nothing.** It opens the first sheet. The built `encounter.start` (what Done runs today, "Encounter closed.") and `encounter.dismiss` (a waiting encounter's) do not change.
 - **Each answer is a record of its own, never a field on the waiting encounter** (hard rule 5). An event carries its record's before and after; the waiting encounter holds the check, the table row and, after this loop, would hold the reaction. So an answer's record holds only what its line says: the encounter, the run's number, the step's kind, the answer, and for the three open steps the other side's short name; for distance the whole number (0 or more) and the unit as shown. The records are the GM's to read; players read the three events, never the records. The reaction's record and event are the GM's alone.
 - **The name travels in the open** in the three lines (enc-21: Francis, "A", "Yes"). This replaces sf-20 for these three lines only, and the intent's line "anything that names the other side never reaches a player's device". Nothing else of the encounter travels: not the check, the table, the row, the count or the reaction.
-- **A split party.** The three lines go to the group whose encounter it is (the check's group; for a place, the group at that place), with the built group audience (fm-1), as a reveal's line does; with one group, to every member.
+- **A split party.** The three lines go to the group whose encounter it is (the check's group; for a place, the group at that place), with the built group audience (fm-1): the group's number on the event itself, which each of the three commands sets, as a reveal's line does; with one group, to every member.
 - **Runs and the results line.** Again starts the next run. The results line reads the newest run that has a standing (not undone) answer, in the steps' order. An undone answer leaves the line; with none standing in any run the card is as before (Start encounter, the accent).
 - **Undo.** Each answer is undoable as every logged making is (a reversing event, the record marked undone; hard rule 4): from its log line, from the run's closing toast, and by Back. **Back uses the built Undo on the line of the step it returns to; no new command.** Back to a step that was skipped undoes nothing.
 - **`check.dismiss`** (G-225). GM only. It records that a due check was dismissed: the check's shown name (its own, else its table's, else "Encounter check"; p2p-18), the expedition and the clock. Its line and its record are the GM's alone. Undo marks it undone with a reversing event; the toast's Undo and the log line's Undo are the same Undo. The card line itself stays what it is today, the GM's device's: Undo on the device that dismissed puts the line back on the card; on another device, or after that card was cleared, the dismissal reads as undone in the log and no card is rebuilt (SB-2). Where the record lives (a third outcome beside a check's hit and miss, or a small record of its own) is the builder's, said in its `pr-text.md`; no count, reveal or queue may read a dismissal as a result.
-- **The migration, one file.** The answers' record and its read rules; the waiting encounter's optional check and its place and pieces; the dismissal's record; six rows in `logged_commands` (`encounter.meet` verbose and GM-only; the three open steps simple; `encounter.reaction` and `check.dismiss` simple and GM-only); the Undo lists. **No data is dropped, renamed or deleted:** it adds tables and columns and loosens one "must be filled" rule. Test project first, then `npm run test:db`; Francis pushes it to main.
+- **The migration, one file.** The answers' record and its read rules; the waiting encounter's optional check and its place and pieces; the dismissal's record; six rows in `logged_commands` (`encounter.meet` verbose and GM-only; the three open steps simple; `encounter.reaction` and `check.dismiss` simple and GM-only); the Undo lists. **No data is dropped, renamed or deleted:** it adds tables and columns and loosens one "must be filled" rule. That rule is the waiting encounter's check result (`check_result_id`), which also carries the unique index `one_per_hit`: the migration lets the check result be empty and reshapes the index to the cards that have a check, so "one card per hit" holds as before and a card from a place has none. Test project first, then `npm run test:db`; Francis pushes it to main.
 - **Permission cases** for all six commands (the GM allowed; a player and a non-member not). The built database test that says players receive no `encounter.` log line narrows to: none but the three named.
 - **The log's words** are the table's, built by the log's own wording module from the event alone (the answer, the name, the number, the unit); an undone line reads as every undo does. The generated command reference is regenerated (`npm run docs:gen`).
 
 **EN3. The run of sheets (65-3 to 65-6, 65-10, 65-12, 65-13 A).**
 - One part, **the encounter run**: given a waiting encounter, the sequence reader's steps and the other side's name, it shows one sheet at a time and calls the step commands. It keeps where it is; nothing about the run is stored but the answers.
-- **Built parts only:** the Wide pop-up with its X (centred on a tablet and the PC, a sheet from the foot on a phone); the Button row (one row where the answers fit, a vertical list where they don't, 65-5 B); the book format for the pack's words and their source line; the Modifier line; the **Average stepper** for Distance, in a new use: opening at the roll's average, stepping by its multiplier, with the unit after it and the quiet line "The average of the roll. Set it to what was rolled." until touched. 06's inventory gains two uses, the results line (the picked line's shape) and the reaction row (a Button row's vertical list with two lines of words), and one named variant:
+- **Built parts only:** the Wide pop-up with its X (centred on a tablet and the PC, a sheet from the foot on a phone); the Button row (one row where the answers fit, a vertical list where they don't, 65-5 B; the row is built, the list under it is new with EN3a); the book format for the pack's words and their source line; the Modifier line; the **Average stepper** for Distance, in a new use: opening at the roll's average, stepping by its multiplier, with the unit after it and the quiet line "The average of the roll. Set it to what was rolled." until touched. 06's inventory gains two uses, the results line (the picked line's shape) and the reaction row (a Button row's vertical list with two lines of words), and one named variant:
 - **Back in a pop-up's head: new, a named variant** in 06's Components inventory, on the Close row ("**step back**": a quiet "‹ Back" at the head's left of a pop-up that is one step of a run; it goes back a step inside the run and never closes it; spoken "Back to <step>"). This ticket adds the variant, its row and its Code column. The X keeps its place and its 44 px.
 - **Closing.** The X: skip (nothing logged, next sheet; on the last, the Scene). Escape, a swipe down, a tap outside: the run ends. An answer: its command, then the next sheet; a refusal or a failure leaves the sheet open with the error toast. Distance: Next is the sheet's one accent and logs the number shown; Enter does the same; Next on an emptied field is the X. The minus at 0 says why in the Stepper's built way.
-- **The Modifier lines.** The caller's reaction modifier (the caller is the campaign's `caller` setting; the modifier is the one the character's Charisma pop-up shows) and the party's highest, each "value · source"; one line when they are the same character ("+2 · Ash (the caller, and the party's highest)"); "— · No caller" with none; every character sharing the highest named. A modifier not yet read: its line waits, the rows do not. In a split party "the party" is the encounter's group.
+- **The Modifier lines.** The caller's reaction modifier (the caller is the campaign's `caller` setting; which of a score's modifier columns is the reaction's the app cannot tell today: ⚑ SB-6) and the party's highest, each "value · source"; one line when they are the same character ("+2 · Ash (the caller, and the party's highest)"); "— · No caller" with none; every character sharing the highest named. A modifier not yet read: its line waits, the rows do not. In a split party "the party" is the encounter's group.
 - **The phone.** The answers are pinned at the sheet's foot and the words scroll above them. Up to six reaction rows are pinned (52 px each); more scroll with the words. On a phone too short for the Actions sheet, the Modifier lines scroll with the words and only the rows stay pinned (Claude's fix).
 - **The end of a run.** One toast for the last answer logged in the run, in its line's words less the brackets ("The reaction was Neutral."), with Undo; none when nothing was logged (SB-3).
 - **No accent** on any answer; inside a sheet only Distance's Next has one, while the card behind is dimmed.
@@ -223,7 +224,7 @@ When an encounter is rolled, or the party walks into a place that holds someone,
 - **Start encounter** is the Stacked button's wide variant on a row of its own, between the picked line and the card's three buttons. Shown where the card has a Detail row for a creature or a named character.
 - **One rule for the accent:** no answer standing, Start encounter has it and Done is plain; an answer standing, the results line shows with Again (the small secondary, at the line's end, 44 px), and Done has the accent.
 - **The results line's words** (the app's): "Lurkers surprised" / "Party surprised" / "Both surprised" / "No surprise" · "40 ft" · "Party first" / "Lurkers first" / "Tie" · the reaction row's `result`. "feet" and "yards" shorten to "ft" and "yd"; any other unit is written as the pack wrote it. In ink; it wraps.
-- **The log lines** are drawn by the built Log line; the reaction's and the dismissal's carry the built "Only you" mark.
+- **The log lines** are drawn by the built Log line; the reaction's and the dismissal's carry the "Only you" mark. No log line has one today: it is a new use of the built GM's line part (the closed eye and its words, never colour alone), which EN4 adds and names in 06's Code column.
 
 **EN5. The place (65-2, 65-11 C).**
 - **Which pieces count** (the piece-kind rule): a piece that is a person (one of the packs' people at the place), or a contents entry with a stat block. A treasure, a hazard, a description, a picture or a piece the GM typed with no stat block does not. One reader says it for a place; the button and the pick both use it.
@@ -244,9 +245,9 @@ When an encounter is rolled, or the party walks into a place that holds someone,
 | `pack-checker.md` | the notes above | EN1 |
 | 11 | G-291, G-292, G-293 built; G-225 built; G-243 unchanged | EN1, EN6 |
 | 03, 04 | the six commands; who reads an encounter's lines; the answers' record, the waiting encounter's two sources, the dismissal | EN2 |
-| 05 | Explore, Encounter and Fight (the sequence, each step, Back, closing the run; "Start encounter skips the check" becomes the button; "Players see nothing…" narrowed to the three lines); the Scene's "An encounter" row (Start encounter, the results line, Again; sf-20's line built); the GM's place page | EN3, EN4, EN5, EN6 |
-| 06 | Encounter; the Encounter panel row (layout replaced by page 65); the Encounter waiting card; the GM's place card; Icon (the horn); Close (step back); the Average stepper's and Modifier line's uses; the words ("The others", the questions, the results line, the log lines); tap budget 17: 5 taps and a number from Start encounter to the Scene, 4 taps to skip every step; the Code column | EN3, EN4, EN5 |
-| `design/mockups/index.md` | the row of `m6/m6-fight-screens.html` gains "its Encounter panel's layout replaced by page 65" | EN3 |
+| 05 | Explore, Encounter and Fight (the sequence, each step, Back, closing the run; "Start encounter skips the check" becomes the button; "Players see nothing…" narrowed to the three lines): EN3a, with Distance and Actions EN3b's; the Scene's "An encounter" row (Start encounter, the results line, Again; sf-20's line built): EN4; the GM's place page: EN5; the Scene's due checks (Dismiss, logged): EN6 | EN3a, EN3b, EN4, EN5, EN6 |
+| 06 | EN3a: Encounter; the Encounter panel row (layout replaced by page 65); Close (step back); the Button row's vertical list; the words ("The others", the questions). EN3b: the Average stepper's and Modifier line's uses; the reaction row. EN4: the Encounter waiting card; Icon (the horn); the results line; the GM's line's use on a log line; the words (the results line, the log lines); tap budget 17: 5 taps and a number from Start encounter to the Scene, 4 taps to skip every step. EN5: the GM's place card. Each: the Code column | EN3a, EN3b, EN4, EN5 |
+| `design/mockups/index.md` | the row of `m6/m6-fight-screens.html` gains "its Encounter panel's layout replaced by page 65" | EN3a |
 | `testing.md` | the gate list's lines for this loop (the designer writes them at sitting C) | — |
 
 **Scope checks for the builder** (stop and ask):
@@ -311,22 +312,29 @@ A good test checks what a GM or a player sees and what a tap does: which sheets 
 
 ## Further Notes
 
-**Tickets (a guess, 6), in order.** Each fits one fresh worker (about 150,000 tokens, under 15 files). Francis's next command is `/to-tickets`.
-1. **EN1** the pack format and its reader: the four fields, the sequence reader with every fallback, the other side's name, the checker's notes; 07, `pack-checker.md`, 11 (seam 1). Mockup: none: data and logic only.
-2. **EN2** the commands: `encounter.meet`, the four steps, `check.dismiss`, the log's words, Undo, the one migration, the permission cases, the database tests; 03, 04 (seam 2). Mockup: none: data and logic only (the lines' words are 65-8's and 65-9's). **Home One.**
-3. **EN3** the run of sheets: the encounter run, the four sheets and the unknown-kind sheet, the step back variant, the Distance stepper, the Modifier lines, the phone's pinned answers (65-3 to 65-6, 65-10, 65-12, 65-13 A; seams 3 and 4). After EN1 and EN2.
-4. **EN4** the card: the horn in the icon set, Start encounter, the accent's rule, the results line, Again, the closing toast, the log lines as drawn (65-1, 65-7, 65-8, 65-11 A and B, 65-13 B, 65-14; seams 3 and 4). After EN3.
-5. **EN5** the place: the piece-kind rule, Start encounter on the foot, "Who do they meet?", the card from a place (65-2, 65-11 C; seams 3 and 4). After EN4.
-6. **EN6** Dismiss wired to `check.dismiss`, its line and both Undos (65-9; seams 3 and 4). After EN2.
+**Tickets (seven, filed 2026-12-05 under #634), in order.** Each fits one fresh worker (about 150,000 tokens, under 15 files). EN3 is two tickets, EN3a and EN3b.
+
+| Ticket | Issue | What | Mockup | Seams | Blocked by |
+|---|---|---|---|---|---|
+| **EN1** | #638 | The pack format and its reader: the four fields, the sequence reader with every fallback, the reader of a table's `uses`, the other side's name, the checker's notes; 07, `pack-checker.md`, 11 | none: data and logic only | 1 | none |
+| **EN2** | #639 | The commands: `encounter.meet`, the four steps, `check.dismiss`, the log's words, Undo, the one migration, the permission cases, the database tests; 03, 04. **Home One.** | none: data and logic only (the lines' words are 65-8's and 65-9's) | 2 | none |
+| **EN3a** | #640 | The run of sheets: the encounter run, Surprise, Initiative, the unknown-kind sheet, the step back variant, closing the run | 65-3, 65-5, 65-10, 65-12 A and C, 65-13 A | 3, 4 | EN1 (#638), EN2 (#639) |
+| **EN3b** | #641 | The run of sheets: Distance and its stepper, Actions with the Modifier lines and the reaction rows, the phone's pinned answers, the closing toast | 65-4, 65-6, 65-12 B and D | 3, 4 | EN3a (#640) |
+| **EN4** | #642 | The card: the horn in the icon set, Start encounter, the accent's rule, the results line, Again, the log lines as drawn with the "Only you" mark | 65-1, 65-7, 65-8, 65-11 A and B, 65-13 B, 65-14 | 3, 4 | EN3b (#641) |
+| **EN5** | #643 | The place: the piece-kind rule, Start encounter on the foot, "Who do they meet?", the card from a place | 65-2, 65-11 C | 3, 4 | EN4 (#642) |
+| **EN6** | #644 | Dismiss wired to `check.dismiss`, its line and both Undos | 65-9 | 3, 4 | EN2 (#639) |
 
 EN1 and EN2 share no file and run side by side. Every visible ticket names page 65, approved 2026-12-05.
 
-**For sitting B: the designer's readings** (none is a flag left open by the rulings; say if one is wrong).
+**For sitting B: the designer's readings** (SB-1 to SB-5: none is a flag left open by the rulings; say if one is wrong) **and one flag for Francis** (SB-6).
 - **SB-1. Again, then a step skipped.** The results line reads the newest run with a standing answer, whole: a step skipped in the second run is left out even if the first run answered it. Until the second run has an answer, the first run's line stays.
 - **SB-2. Undo of a dismissal from the log on another device.** The log says it is undone; the due check's card line returns only on the device that dismissed it, since that card lives on the device today. Rebuilding the card everywhere would move the card's state to the server: not this loop.
 - **SB-3. The closing toast.** One toast when the run ends, for the last answer logged ("The reaction was Neutral."), with Undo; none when nothing was logged.
 - **SB-4. A place's card** has no Change… and no Roll…: there is no table behind it.
 - **SB-5. `encounter.meet`'s own line** is the GM's, at the verbose level, as a queued hit's is: the simple log shows the four steps, not the card's making.
+- **⚑ SB-6. Which column is the reaction modifier?** (Francis's; not ruled.) The Actions sheet's two Modifier lines show a character's reaction modifier. The app cannot tell which one that is: a score's modifiers are the columns of the setting's `abilityModifiers` rows, and the pack names those columns. The score pop-up shows them all; nothing marks one as the reaction's.
+  - **The lean: the pack names it.** The `actions` step may carry `modifier: { "column": "<the abilityModifiers column>" }`, read from each character's score row as the score pop-up reads it. With none named, no Modifier lines are shown; the reaction rows and the pack's words still are. Cost: one optional field more in EN1 (its 07 row, one checker note, one fallback test) and one more state of the Actions sheet in EN3b; the private pack names its column in the Pack Creator's pass.
+  - **The other choice: drop the Modifier lines from this loop.** Cost: nothing to build, and frames 65-6 and 65-12's Actions sheets are built without two lines Francis approved; the GM reads the modifier from the character's sheet.
 
 **Carried from the rulings as written** (Assumptions 1 to 12, the phone approval): the X on Actions logs nothing; a step's line carries the clock and moves no time; "Approve all" took each finding's first course; the stepper moves by the roll's multiplier, the average rounds down, no roll opens the field empty, Next on an emptied field is the X.
 
@@ -334,20 +342,38 @@ EN1 and EN2 share no file and run side by side. Every visible ticket names page 
 - The other side's name reaches players in three lines whether or not "Reveal…" has run: ruled (enc-21), and the one place this loop loosens sf-20.
 - The unit can be wrong for a cottage on the moor until loop B; the GM types the right number and may annotate the line.
 - The critique on page 65 was the drawer's own, by hand: not an independent read.
-- Split-party addressing and the place card's foot were not read in the code for this spec (the code map marks them "not verified"): EN2 and EN5 read them first, and a difference is a departure in `pr-text.md`.
+- Split-party addressing and the place card's foot were read in the code on 5 Dec, after this spec was written (the table below). A difference a builder still finds is a departure in `pr-text.md`.
+- The reaction modifier has no home in the data today (SB-6): until it is ruled, EN3b's Modifier lines cannot be built.
 - The database tests need Home One; a cloud builder cannot run them.
 
-**The parts it relies on** (from the code map of 5 Dec, on `main`):
+**The parts it relies on** (from the code map and the scout's read of 5 Dec, on `main`; in words, a builder finds the file):
 
-| Part | Where it lives |
-|---|---|
-| The "An encounter" waiting card, its Detail rows, its buttons and Done's accent | the app's encounter waiting card |
-| `encounter.queue`, `encounter.start`, `encounter.dismiss`, the waiting encounter | the expedition module's encounter play |
-| The due check's card line and its local Dismiss | the app's Scene; the reminder card |
-| The GM's place card, its pieces and people | the app's GM place page and place card; the person sheet |
-| The rules set, the modes, the table uses registry, stat blocks and people | the library module's readers (07) |
-| The Average stepper, the Stepper, the Wide pop-up, the Button row, the Stacked button, the Modifier line, the Log line, the toast | the UI's parts |
-| The icon set and its credits | the UI's icon set |
-| The command definer, the permission cases, `logged_commands`, the Undo lists, the log's wording | core, the testing cases, the database |
-| The group audience of a log line | the party groups' migration and the log |
-| `encounterSequence`, `distanceUnit`, `distanceRoll`, an entry's `shortName`, `encounter.meet`, the four step commands, `check.dismiss`, the encounter run, the step back variant, the results line, the horn | not found: new in this spec |
+| Part | Where it lives | Found? |
+|---|---|---|
+| The "An encounter" waiting card, its Detail rows, its buttons and Done's accent | the app's encounter waiting card | found |
+| `encounter.queue`, `encounter.start`, `encounter.dismiss`, the waiting encounter | the expedition module's encounter play | found |
+| The waiting encounter's check result | the database: "must be filled" today, with the unique index that keeps one card per hit | found; EN2's migration loosens the first and reshapes the second |
+| The due check's card line and its local Dismiss | the app's Scene; the reminder card | found; the dismissal stays the device's (SB-2) |
+| The GM's place card's foot ("+ Piece", the count), its pieces and people | the app's GM place page and place card; the person sheet | found |
+| The rules set, the modes and a mode's step, stat blocks and people | the library module's readers; the step in its GM reference reader | found |
+| A table's `uses` (`encounters.reaction`) | 07 only: no code reads a table's `uses` | new: EN1 adds the reader |
+| The importer | the client's importer and the database's import: an entry is passed and stored whole | found; the new fields need no migration |
+| The caller | the campaign's `caller` setting, read in core's log reading | found (stored) |
+| The party's highest | nowhere stored | new: worked out by EN3b |
+| The reaction modifier | not in the app: a score's modifier columns are the pack's own, read by the characters module for the score pop-up; none is marked the reaction's | ⚑ SB-6 |
+| The Wide pop-up | the UI's dialog | found |
+| The Button row | the UI's shared parts: one row | found; the vertical list under it is new: EN3a |
+| The Stepper, the Stacked button, the toast | the UI's shared parts | found |
+| The Average stepper | the UI's creation parts, under that name | found; its use on Distance is new: EN3b |
+| The Modifier line's words | the expedition module's card | found |
+| The Log line | the UI's parts | found |
+| The "Only you" mark on a log line | not on a log line; the GM's line part ("Only you see this: …") is in the UI | new use: EN4 |
+| The icon set and its credits | the UI's icon set | found; the horn is new: EN4 |
+| The command definer, the permission cases, `logged_commands`, the Undo lists, the log's wording | core, the testing cases, the database | found |
+| The group audience of a log line | a group number on each event (the party groups' migration) and the log | found; EN2's three commands set it |
+| `encounterSequence`, `distanceUnit`, `distanceRoll`, an entry's `shortName`, the sequence reader, the other side's name | not found | new: EN1 |
+| `encounter.meet`, the four step commands, `check.dismiss`, the answers' record | not found | new: EN2 |
+| The encounter run, the step back variant | not found | new: EN3a |
+| The reaction row, the Distance sheet | not found | new: EN3b |
+| The results line, Start encounter on the card | not found | new: EN4 |
+| Start encounter on a place, the piece-kind rule, "Who do they meet?" | not found | new: EN5 |
