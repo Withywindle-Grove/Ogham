@@ -62,7 +62,7 @@ describe("who reads an entry's provenance", () => {
     expect(must(await world.playerA.db.from('library_entry_secrets').select('id').eq('pack_id', packId))).toEqual([]);
   });
 
-  it.fails('a player reads a calendar marked "gmOnly": true without its provenance, through the campaign\'s calendars', async () => {
+  it('a player reads a calendar marked "gmOnly": true without its provenance, through the campaign\'s calendars', async () => {
     // Purpose: a calendar every member reads keeps its provenance hidden even when the pack marks it "gmOnly": true.
     const calendars = must(await world.playerA.db.rpc('campaign_calendars', { campaign: world.campaignId })) as { pack_entry_id: string; data: Record<string, unknown> }[];
     const calendar = calendars.find((c) => c.pack_entry_id === 'fen-reckoning');

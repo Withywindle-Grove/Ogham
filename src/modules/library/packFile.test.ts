@@ -216,7 +216,7 @@ describe('reading a pack file', () => {
     expect(data('odd-ring').gmOnly).toEqual(['provenance']);
   });
 
-  it.fails('hides only the provenance of a calendar marked "gmOnly": true, since every member reads calendars (#596 item 23 review, hard rule 5)', () => {
+  it('hides only the provenance of a calendar marked "gmOnly": true, since every member reads calendars (#596 item 23 review, hard rule 5)', () => {
     // Purpose: a calendar is not player-facing in the library, yet every member reads it through the campaign's
     // calendars, which hide only an entry's gmOnly list; so its `true` becomes the list that hides its provenance, as
     // an item's does, and only the kinds the database keeps from players whole keep `true`.
