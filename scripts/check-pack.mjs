@@ -46,6 +46,7 @@ import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
+import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
 import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
@@ -153,6 +154,8 @@ async function checkOne(path) {
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
+  // A kit line's `added` that is not a plain true (cl-5, #610).
+  notes.push(...kitAddedNotes(file));
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -172,6 +175,11 @@ async function checkOne(path) {
     console.log(
       `\nAdded links, per Area (links the book doesn't draw; take them to the GM before the pack is finalized):\n${added.map((m) => `  - ${m}`).join("\n")}`,
     );
+
+  // Each kit's added lines (cl-5, #610): lines the pack wrote where the book prints none, for reviewers to read.
+  const kitAdded = kitAddedLines(file);
+  if (kitAdded.length > 0)
+    console.log(`\nAdded kit lines, per kit (${kitAddedCount(file)}; lines the book doesn't print; reviewers read them):\n${kitAdded.map((m) => `  - ${m}`).join('\n')}`);
 
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
   const manual = manualOptions(entries);
