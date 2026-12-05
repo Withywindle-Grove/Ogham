@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>December: page 65, the encounter loop, sitting A (Start encounter, the four sheets, the results line, the log lines, G-225). For Francis to approve</title>
+<link rel="stylesheet" href="../creation/final/final.css">
+<link rel="stylesheet" href="../scene/scene.css">
+<link rel="stylesheet" href="../scene/scene-seq.css">
+<link rel="stylesheet" href="december.css">
+<link rel="stylesheet" href="../shared/book.css">
+<style>
+  /* This page's own rules. Type, the book format, the stacked button, the sheet's title, the pop-up, the tapped table and
+     the corners come from ../shared/book.css and are not restated here. */
+  /* (1) copied as they stand from page 24 (and through it pages 04, 12, 16, 18 and 23): the layout of the parts reused here */
+  .lbl { font-size:14px; color:var(--muted); margin:0 0 var(--space-2); }
+  .rem { justify-content:center; } .rem .gap { display:none; }
+  .phone .rem .step .nm { display:none; }
+  .ibs { display:inline-flex; gap:var(--space-2); }
+  .btn.sq.ib { padding:6px; }
+  .dcap { display:inline-flex; align-items:center; gap:var(--space-1); font-size:16px; letter-spacing:.04em; margin-right:var(--space-2); vertical-align:bottom; }
+  .dcap svg { color:var(--muted); flex:none; }
+  .phone .dcap { font-size:14px; }
+  .phband { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; margin-top:var(--space-1); }
+  .phibs { display:flex; gap:var(--space-2); margin-top:var(--space-2); }
+  .four { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-4); align-items:start; }
+  .mseq { font-size:14px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .mx { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; flex:none; }
+  .flab { display:block; font-size:14px; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .wait .wb { grid-column:1 / -1; align-items:stretch; }
+  .bk td:first-child, .bk th:first-child { width:96px; }
+  .phone .pdest { grid-template-columns:auto minmax(0,1fr); }
+  .phone .pdest .modes { grid-column:1 / -1; justify-content:flex-start; }
+  .phone .pcard { margin-top:var(--space-3); padding:var(--space-3); }
+  .pdest .modes .btn.stk { width:auto; }
+  .pdest .ot b { overflow-wrap:break-word; word-break:normal; }
+  .dev .band .acts .btn.sq { width:52px; min-height:52px; }
+  .maptools .btn.sq { height:44px; padding:0; }
+  .kw22 { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .inforce .own22 { display:block; margin-top:var(--space-1); }
+  .pk23 { display:flex; align-items:center; gap:var(--space-2); min-height:44px; border-bottom:1px dotted var(--rule); }
+  .due23 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; font-weight:700; margin-top:var(--space-1); }
+  .shown23 p { margin:var(--space-2) 0 0; }
+  .phs23 { display:grid; grid-auto-flow:column; grid-auto-columns:343px; gap:var(--space-4) var(--space-6); align-items:start; }
+  .behind { position:relative; height:52px; overflow:hidden; box-sizing:border-box; }
+  .sheetup.flow { position:relative; max-height:none; }
+  /* (2) new on this page */
+  .fr44 { margin:0 0 var(--space-6); }
+  .fr44 > .cap { font-size:14px; }
+  /* the pop-up's head: its title (or an entry's name) and the X on one line */
+  .pu44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:var(--space-2); align-items:center; margin-bottom:var(--space-2); }
+  .pu44 .ehead, .pu44 .sheet-title { overflow-wrap:break-word; min-width:0; }
+  .popb.w44 { width:440px; }
+  .popb.w72 { width:640px; max-width:720px; }
+  .phone .popb.w44, .popb.ph44 { width:auto; max-width:none; }
+  /* a pop-up centred over a dimmed screen */
+  .pc44 { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:var(--space-4); box-sizing:border-box; }
+  /* tiles centred: each keeps a quarter of the row (two across on a phone) */
+  .facts.c44 { display:flex; flex-wrap:wrap; justify-content:center; }
+  .facts.c44 .fact { flex:0 0 calc((100% - 3 * var(--space-3)) / 4); }
+  .phone .facts.c44 { gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .facts.c44 .fact { flex:0 0 calc((100% - var(--space-2)) / 2); padding-left:var(--space-2); padding-right:var(--space-2); column-gap:var(--space-2); }
+  .phone .facts.c44 .fact .v { font-size:16px !important; white-space:nowrap; }
+  .phone .facts.c44 .fact .k { white-space:nowrap; letter-spacing:0 !important; }
+  .phone .facts.c44 .fact .fi svg { width:20px; height:20px; }
+  .phone .facts.c44 .fact:last-child .v { font-size:14px !important; }
+  .phone .two.pp44 { grid-template-columns:minmax(0,1fr); }
+  /* the encounter's one card: the icon and what was rolled on the first line, the rest across the card */
+  .wait.e44 .wi { grid-row:1; }
+  .wait.e44 > .all { grid-column:1 / -1; }
+  .shown44 { display:flex; align-items:center; gap:var(--space-2); font-size:14px; margin-top:var(--space-2); }
+  /* the detail row: a name the pack links, with its stat line or its rule's first words; the whole row is the tap */
+  .dt44 { display:grid; grid-template-columns:minmax(0,1fr) 20px; gap:var(--space-2); align-items:center; min-height:44px; padding:var(--space-2) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-top:var(--space-2); box-sizing:border-box; }
+  .dt44 .nm { font-weight:700; }
+  .dt44 .st { display:block; font-size:14px; line-height:1.4; overflow-wrap:break-word; }
+  .pr44 { margin-right:var(--space-2); }
+  .gm44 { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-2); }
+  .dot44 { border:0; border-top:1px dotted var(--rule); margin:var(--space-2) 0; }
+  /* the fold "From the book, for the GM": its head is one row, with no eye */
+  .fb44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; min-height:44px; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); margin-top:var(--space-3); }
+  .fb44 b { display:block; }
+  .fb44 small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fbb44 { padding:var(--space-3) 0; border-bottom:1px dotted var(--rule); }
+  /* a piece with an arrow before its eye */
+  .piece.ar44 { grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); }
+  .piece > .un44 { grid-column:1 / -1; margin-top:calc(-1 * var(--space-2)); }
+  .un44 .gm44:first-child { margin-top:0; }
+  .sent44 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; margin-top:var(--space-1); }
+  /* the Depart list: the group's head with its fold square; the back row; the search field's label */
+  .gh44 { display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:var(--space-2); align-items:center; min-height:52px; border-bottom:1.5px solid var(--ink); margin-top:var(--space-3); }
+  .gh44 .sclab { margin:0; }
+  .gh44 .btn.sq { width:44px; }
+  .pk23 .ar { margin-left:auto; color:var(--muted); font-size:14px; }
+  .back44 { display:inline-flex; align-items:center; gap:var(--space-1); min-height:44px; padding:0 var(--space-3) 0 var(--space-2); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-bottom:var(--space-2); }
+  .ind44 { padding-left:var(--space-5); }
+  /* "Where to?": an Area's name over its rows */
+  .ah44 { margin:var(--space-3) 0 0; }
+  .ah44:first-child { margin-top:0; }
+  /* the Move on pop-up's foot: Back at the left, Move at the right */
+  .mf44 { display:flex; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-4); }
+  /* the Edit piece form */
+  .fld44 { margin:0 0 var(--space-3); }
+  .fld44 .fl { display:block; font-weight:700; margin-bottom:var(--space-1); }
+  .fld44 .field.area { min-height:96px; }
+  .kind44 { display:grid; grid-template-columns:auto minmax(0,1fr) 20px; gap:var(--space-3); align-items:center; min-height:44px; padding:0 var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); }
+  /* the encounter tables page */
+  .chips44 { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .tp44 { max-width:640px; }
+  .tt .tr { grid-template-columns:4.6em minmax(0,1fr) 24px; }
+  ol.q44 { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.q44 li { margin-bottom:var(--space-2); }
+  .note.big { font-size:16px; color:var(--ink); max-width:760px; }
+  /* the critique: its score table and its numbered findings, as pages 40 and 42 have them */
+  ol.crit { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  table.sc { border-collapse:collapse; font-size:14px; max-width:760px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  /* (3) redrawn 2026-11-26, to Francis's rulings and the critique's findings he picked */
+  /* the band: a thin rule sets the fold mark apart from the actions; with the words under the marks (a wide screen) the row is the stacked button's height */
+  .vr44 { width:1px; align-self:stretch; background:var(--control); margin:var(--space-1) 0; }
+  .dev .band.w44 .acts .btn.big, .dev .band.w44 .acts .btn.sq { min-height:56px; }
+  .dev .band.w44 .acts .btn.sq { width:56px; }
+  /* the detail row loses its box: a dotted rule above and below, as a piece has (finding 13) */
+  .dt44 { border:0; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); border-radius:0; background:transparent; padding:var(--space-2) 0; }
+  .dt44 + .dt44 { margin-top:0; border-top:0; }
+  .dt44 .st.meta { color:var(--muted); }
+  /* a stat line breaks between pairs; a die stays with its number (finding 12) */
+  .pr44 { display:inline-block; max-width:100%; }
+  .nw44 { white-space:nowrap; }
+  /* the encounter's card: the words at body size; the line that says what was picked, with "Change…" */
+  .ew44 { font-size:16px; line-height:1.5; }
+  .rl44 { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-1); }
+  .rl44 .meta { font-size:14px; min-width:0; }
+  .shown44 { align-items:flex-start; }
+  .shown44 svg { flex:none; margin-top:1px; }
+  .phone .wait.e44 .wb.w3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .phone .wait.e44 .wb.w3 .btn.stk { min-width:0 !important; width:100%; padding-left:var(--space-1); padding-right:var(--space-1); }
+  /* at 375 px the encounter's card has no box of its own inside "Waiting for you": two boxes deep, and room for three 88 px buttons */
+  .phone .pcard .wait.e44 { border:0; padding:0; background:transparent; }
+  /* the tapped table's picked row, in the roll's pop-up */
+  table.tap tr.on44 td { background:var(--wash); font-weight:700; }
+  table.tap tr.on44 { outline:2px solid var(--accent); outline-offset:-2px; }
+  /* N2 (picked 2026-11-26): a row found by number has a rule at its leading edge and its range in bold; the wash is the tapped row's */
+  table.tap tr.at44 td:first-child { font-weight:700; box-shadow:inset var(--space-1) 0 0 var(--ink); }
+  .tk44 { float:right; margin-left:var(--space-2); display:inline-flex; }
+  /* N1 (picked 2026-11-26): a reveal waiting to be sent keeps "Reveal…", with the "waiting" tag on the button */
+  .btn.stk .waittag { margin:2px 0 0; font-weight:700; }
+  /* a warning line under a field */
+  .wl44 { display:flex; align-items:center; gap:var(--space-1); font-weight:700; color:var(--warn); margin:calc(-1 * var(--space-1)) 0 var(--space-2); }
+  /* the "…" menu, as page 32 draws it */
+  .menu44 { border:1px solid var(--rule); border-radius:8px; background:var(--popup); box-shadow:0 4px 16px rgb(0 0 0 / 25%); padding:var(--space-1) 0; }
+  .menu44 .mi { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:0 var(--space-4); }
+  .menu44 .mi svg { color:var(--muted); flex:none; }
+  .mdiv44 { border:0; border-top:1px solid var(--rule); margin:var(--space-1) 0; }
+  .sw44 { width:52px; height:44px; display:inline-flex; align-items:center; flex:none; }
+  .sw44 i { display:block; width:52px; height:28px; border-radius:14px; border:1.5px solid var(--control); background:var(--sheet); position:relative; box-sizing:border-box; }
+  .sw44 i::after { content:""; position:absolute; left:3px; top:3px; width:19px; height:19px; border-radius:50%; background:var(--control); }
+  /* skeleton rows; a pop-up that stops at the screen's height, its rows scrolling */
+  .sk44 { height:16px; border-radius:4px; background:var(--rule); margin:0 0 var(--space-3); }
+  .popb.tall44 { display:flex; flex-direction:column; max-height:520px; }
+  .scr44 { position:relative; overflow:hidden; min-height:0; flex:1 1 auto; padding-right:var(--space-3); }
+  .sb44 { position:absolute; right:0; top:var(--space-1); width:4px; height:38%; border-radius:2px; background:var(--control); }
+  .gn44 { display:grid; grid-template-columns:auto 96px; gap:var(--space-3); align-items:center; justify-content:start; margin:0 0 var(--space-3); }
+  .gn44 .fl { font-weight:700; }
+  /* a piece's words that are a tap of their own (a Treasure piece) keep the row's height */
+  .piece .lead[role="button"] { min-height:44px; display:flex; align-items:center; }
+  /* the Depart list: a second level of indent inside a pack */
+  .gh44.ind44 { margin-top:0; padding:var(--space-1) 0 var(--space-1) var(--space-4); border-bottom:1px dotted var(--rule); }
+  .pk23.ind2 { padding-left:calc(var(--space-4) + var(--space-5)); }
+  /* "Where to?": the closed eye and what the players read */
+  .ns44 { display:inline-flex; align-items:center; gap:var(--space-1); }
+  /* the players' pair at 375 px: two stacked buttons of one width; the third tile takes the row */
+  .two.pp44.ph { grid-template-columns:auto minmax(0,1fr); }
+  .two.pp44.ph .btn.stk { width:100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child { flex:0 0 100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child .v { font-size:16px !important; }
+  /* Knowledge: an unfolded section, its eye on its own heading */
+  .ksec.k44 { align-items:center; }
+  .ksec.k44.open { display:block; }
+  .kh44 { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); align-items:center; }
+  .kh44 h4 { margin:0; }
+  .ksec.k44 .when { display:flex; align-items:flex-start; gap:var(--space-1); }
+  .ksec.k44 .when svg { flex:none; margin-top:2px; }
+  .ksec.k44 .bk { margin-top:var(--space-1); }
+  /* "Edit piece": the kinds unfold in place; "Remove this piece" as a quiet row */
+  .kind44 { grid-template-columns:minmax(0,1fr) 20px; }
+  .kl44 { border:1.5px solid var(--control); border-top:0; border-radius:0 0 4px 4px; padding:0 var(--space-3); }
+  .kl44 .pk23:last-child { border-bottom:0; }
+  .rm44 { border-bottom:0; margin-top:calc(-1 * var(--space-1)); }
+  table.sc td b.ok { font-weight:700; }
+  /* Page 50’s own rules (G-228): layout only, and the "Checks here" list of page 11 (.chk, copied as drawn). Every value
+     is a token from docs/06: spacing 4/8/12/16/24/32, type 14/16/20, the tap 44. Nothing here is a new part but the "Carries" list: the piece is
+     page 44’s DT1 and TR1, the sheet is the find sheet (TR1). */
+  .phone { width:375px; }
+  .phs23 { grid-auto-columns:375px; }
+  .chk { min-height:44px; display:flex; align-items:center; border-bottom:1px dotted var(--rule); }
+  .chk:last-child { border-bottom:0; }
+  .note.big { font-size:16px; color:var(--ink); max-width:1100px; }
+  .flag { display:inline-block; border:1.5px dashed var(--warn); border-radius:4px; padding:0 var(--space-1); color:var(--ink); font-weight:700; font-size:14px; }
+  table.sc { border-collapse:collapse; font-size:14px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); max-width:1100px; }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  ol.crit { font-size:16px; max-width:1100px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  .grey { filter:grayscale(1); }
+  /* the person's things on the piece: one quiet line under "Only you see this." (the Carries line) */
+  .carry { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-1); overflow-wrap:break-word; }
+  .st .carry { margin:0 0 var(--space-1); }
+  .carry b { color:var(--ink); font-weight:700; }
+  .was { font-size:14px; color:var(--muted); margin:var(--space-2) 0 0; }
+
+  /* Page 65's own rules (the encounter loop, sitting A): layout only. Every value is a token from docs/06: spacing
+     4/8/12/16/24/32, type 14/16, the tap 44, the control line 1.5 px, the corner 4 px. No new part: the answers are the
+     Button row (one row, or one under another), a reaction row is its vertical list with two lines of words, the results
+     line is the picked line's shape. */
+  .two65 { display:grid; grid-template-columns:repeat(2, 640px); gap:var(--space-5); align-items:start; }
+  .two65 .pcard { max-width:480px; }
+  .start65 { margin-top:var(--space-2); }
+  .wait.e44 .start65 + .wb { margin-top:var(--space-2); }
+  .res65 { margin-top:var(--space-2); }
+  .res65 > span:first-child { font-size:16px; font-weight:700; min-width:0; overflow-wrap:break-word; }
+  .q65 { font-weight:700; margin:var(--space-4) 0 var(--space-2) !important; }
+  .row4, .row3 { display:grid; gap:var(--space-2); }
+  .row4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  .row3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .col65 { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .col65 .btn { white-space:normal; text-align:center; overflow-wrap:break-word; }
+  .dist65 { display:grid; grid-template-columns:120px auto minmax(0,1fr); gap:var(--space-3); align-items:center; }
+  .dist65 .btn { justify-self:end; min-width:88px; }
+  .rx65 { display:grid; grid-template-columns:4em minmax(0,1fr); gap:var(--space-3); align-items:center; min-height:52px; padding:var(--space-1) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); box-sizing:border-box; box-shadow:0 1px 2px rgb(0 0 0 / 18%); }
+  .rx65 .rg { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .rx65 small { display:block; font-size:14px; color:var(--muted); line-height:1.25; }
+  .mod65 { margin:0 0 var(--space-3); }
+  .only65 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; color:var(--muted); margin:var(--space-3) 0 0 !important; }
+  .tag65 { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--ink) !important; font-weight:700; white-space:nowrap; margin-left:var(--space-1); }
+  .logl .tag65 svg { flex:none; }
+  /* the phone's sheet: the pack's words scroll, the answers stay at the foot */
+  .phone.tall65 { position:relative; }
+  .sheetup.pin65 { display:flex; flex-direction:column; max-height:85%; box-sizing:border-box; padding-bottom:var(--space-4); }
+  .pin65 .scr65 { flex:1 1 auto; min-height:0; overflow:hidden; }
+  .pin65 .foot65 { flex:none; border-top:1px solid var(--rule); padding-top:var(--space-1); }
+  .pin65 .foot65 .q65 { margin-top:var(--space-2) !important; }
+  .phone .row4 .btn, .phone .row3 .btn { padding-left:var(--space-1); padding-right:var(--space-1); }
+  .pf65 { display:grid; grid-template-columns:repeat(3, auto); justify-content:space-between; gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .pf65 .btn.stk { min-width:88px; padding-left:var(--space-1); padding-right:var(--space-1); }
+
+</style>
+</head>
+<body>
+<script src="../creation/final/final.js"></script>
+<script src="../scene/scene.js"></script>
+<script src="../scene/scene-seq.js"></script>
+<script src="december.js"></script>
+<script src="icons/icons.js"></script>
+<script src="strip.js"></script>
+<script src="../shared/book.js"></script>
+<script>
+{
+// ---- page 44’s parts, copied as drawn (its frames left out) ----
+// ---- parts of pages 18, 23, 24, 30 and 33, as those pages wrote them ----
+const sep = svg(SY.right, 16);
+const go = svg(SY.right, 20);
+const NEW = '<b>Approved by Francis, 2026-11-26: “Approve with picks”.</b>';
+// a part redrawn after his approval, to one of his picks: he has not seen that part as drawn
+const RD = (what) => `<b>Redrawn after his approval, to ${what}.</b>`;
+const AG = '<b>Agreed by Home Two, approved by Francis 26 Nov:</b>';
+const stk = (words, k, o = {}) => `<span class="btn stk${o.accent ? ' accent' : ''}${o.on ? ' on' : ''}" role="button"${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}${o.label ? ` aria-label="${o.label}"` : ''}>${o.sym ? sym(k, 24) : gi(k, 24)}<span>${words}</span></span>`;
+const ruleBtn = (k, words) => `<span class="btn big sqb" role="button" aria-label="${words}">${gi(k, 34)}</span>`;
+const splash = ruleBtn('water-splash', 'Someone fell in');
+const moreBtn = `<span class="btn sq" role="button" aria-label="More">${I.more}</span>`;
+const stt = (label, html) => `<div><p class="lbl">${label}</p>${html}</div>`;
+const num22 = (name) => { const m = /^([0-9]+[.]) (.*)$/.exec(name); return m ? `<span class="keyno">${m[1]}</span>${m[2]}` : name; };
+const STEP5 = [['trumpet', 'Describe'], ['ball', 'Question'], ['sword-brandish', 'Act'], ['wizard', 'Test'], ['chest', 'Resolve']];
+const stripRow = remRow('Sequence of play', STEP5.map(([k, n]) => remStep(gi(k, 32), n, false)));
+const nextTurn = b('Next turn', { big: true, icon: 'clock' });
+// ⚑ 1, ruled 2026-11-26: the encounter's mark is the icon set's crossed swords, in the band, the tile and the card alike
+const SW = (w) => gi('crossed-swords', w);
+const swap = (html, w) => html.split(sym('encounter', w)).join(SW(w));
+// the band's three marks, as built: 52 px squares, read aloud by their words
+const ib = (k, words) => `<span class="btn sq ib" role="button" aria-label="${words}">${gi(k, 30)}</span>`;
+const bandMarks = `<span class="ibs" role="group">${ib('camping-tent', 'Make camp')}${ib('crossed-swords', 'Encounter check')}${ib('exit-door', 'Leave the dungeon')}</span>`;
+// finding 18: where the band has room (1180 px and wider) each mark has its word under it (the stacked button)
+const bandTools = `<span class="ibs" role="group" data-stkgroup>${stk('Camp', 'camping-tent', { label: 'Make camp' })}${stk('Encounter', 'crossed-swords', { label: 'Encounter check' })}${stk('Leave', 'exit-door', { label: 'Leave the dungeon' })}</span>`;
+const dl = (date, rest = '') => `<span class="dcap">${gi('sprout', 18)}${date}</span>${rest}`;
+const DATE = dl('14 Reedmonth, spring', 'Two hours of light left.');
+// finding 5: one fold mark on the page, the chevron (down while folded, up while open); "+" is left to mean "add"
+const foldMark = (open, w = 24) => svg(open ? '<path d="M6 15l6-6 6 6" ' + W + '/>' : '<path d="M6 9l6 6 6-6" ' + W + '/>', w);
+const foldBtn = (open) => `<span class="btn sq fold23" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold the top away' : 'Show the top'}">${foldMark(open)}</span>`;
+const foldSq = (open, name) => `<span class="btn sq" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold' : 'Unfold'} ${name}">${foldMark(open)}</span>`;
+const vr = '<span class="vr44" aria-hidden="true"></span>';
+const dueLine = `<span class="due23" role="status">${I.warn}No light</span>`;
+const F_W = fact('weather', 'Weather', 'Drizzle', 'Wet.');
+const F_L = fact('flame', 'Light', 'Ash’s torch', '4 turns left.');
+const F_R = fact('rest', 'Rest', 'In 5 turns', 'One turn in six.');
+const F_E = swap(fact('encounter', 'Encounter check', 'On every move', `${dieMark(20, 16)}d20`).replace('class="v"', 'class="v" style="font-size:20px;white-space:nowrap"'), 28);
+const tiles = (list) => `<div class="facts c44">${list.join('')}</div>`;
+const T3 = tiles([F_L, F_R, F_E]);
+// the GM's band: the three marks, Next turn, a rule, the fold mark, then the menu last (F3 a, ruled 2026-11-25)
+const gmBand = (title, o = {}) => `${band({ over: 'Session 1. Saltwick Island.', title, ident: DATE + (o.under || ''), acts: [o.words ? bandTools : bandMarks, nextTurn, vr, foldBtn(o.fold === undefined ? true : o.fold), moreBtn] }).replace('class="band"', o.words ? 'class="band w44"' : 'class="band"')}<hr class="dbl">`;
+const gmTop = (title, o = {}) => `${gmBand(title, o)}${T3}${stripRow}`;
+const trail = (last, area = 'The Drowned Harbour') => `<div class="crumb"><a class="x">Saltwick Island</a>${sep}<a class="x">${area}</a>${sep}<b>${last}</b></div>`;
+const headOf = (name, acts) => `<div class="band"><div><h3 class="display">${num22(name)}</h3></div><div class="acts two">${acts}</div></div>`;
+const pair = `<div class="two">${b('Knowledge', { icon: 'book' })}${b('Rules', { icon: 'scales' })}</div>`;
+const SENT = `${dieMark(20, 16)}Roll d20 for an encounter each time the party rows to a new Location.`;
+const waitHead = '<div class="hrow" style="min-height:0;margin-bottom:var(--space-2)"><h2>Waiting for you</h2></div>';
+const waitNone = `<div class="pcard"><h2 style="margin-top:0">Waiting for you</h2><p class="meta" style="margin:0">Nothing waits.</p></div>`;
+const pX = `<span class="mx" role="button" aria-label="Close">${I.close}</span>`;
+const toast = (words, undo = true) => `<div class="toastb" role="status"><span class="tmsg">${words}</span>${undo ? `<span class="tu" role="button">${gi('anticlockwise-rotation', 20)}Undo</span>` : ''}<span class="tb" aria-hidden="true"></span></div>`;
+const frame = (id, cap, body, w = 1024) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:${w}px;max-width:${w}px">${cap}</p><div class="wall bit">${body}</div></div>`;
+const dframe = (id, html) => `<div data-frame="${id}" class="fr44">${html}</div>`;
+const shortPad = (role, inner, cap) => ipad(role, inner, cap).replace('class="dev ipad"', 'class="dev ipad short"');
+const overPop = (role, back, pop, h) => `<div class="dev ipad fixed" style="height:${h}px">${railOf(role)}<div class="main">${topRow(role)}<div class="page">${back}</div></div><div class="veil"></div><div class="pc44">${pop}</div></div>`;
+const phSheet = (behind, inner, o = {}) => `<div class="phone"><div class="behind">${behind}<div class="dim"></div></div><div class="sheetup flow" role="dialog"${o.label ? ` aria-label="${o.label}"` : ''}>${inner}</div></div>`;
+const phBehind = `${phoneBar('The Reed Marches')}`;
+const phGm = (inner, foot = '') => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${foot}${tabBar('gm')}</div>`;
+const phPl = (inner) => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${tabBar('player')}</div>`;
+const fld = (label, value, o = {}) => `<div class="fld44"><span class="fl">${label}</span><span class="field${o.area ? ' area' : ''}${value ? '' : ' empty'}" role="textbox" aria-label="${label}">${value || '&nbsp;'}</span></div>`;
+const warnLine = (words) => `<p class="wl44" role="alert">${I.warn}<span>${words}</span></p>`;
+const waitTag = '<span class="waittag" style="margin-right:var(--space-1)">waiting</span>';
+
+// ---- the book's figures, invented (the labels are the gallery's own: Level, Armour, Hit points, Attacks, Speed, Morale) ----
+// finding 12: a stat line breaks only between a label and the next label; a die never parts from its number
+const dn = (n, words) => `<span class="nw44">${dieMark(n, 16)}${words}</span>`;
+const fig = (pairs) => pairs.map(([k, v]) => `<span class="pr44"><span class="lbk">${k}</span>${v}</span>`).join(' ');
+const LURK1 = [['Level', '2'], ['Armour', '7'], ['Hit points', dn(8, '2d8 (9)')], ['Attacks', `Bite <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span> and drag under`], ['Speed', '60 swimming'], ['Morale', '8']];
+const EEL1 = [['Level', '1'], ['Armour', '8'], ['Hit points', dn(8, '1d8 (4)')], ['Attacks', `Pinch <span class="nw44">(+0, ${dieMark(4, 16)}1d4)</span>`], ['Speed', '20'], ['Morale', '6']];
+const FERRY1 = [['Level', '1'], ['Armour', '9'], ['Hit points', dn(6, '1d6 (3)')], ['Attacks', `Boat hook <span class="nw44">(+0, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '7']];
+// the detail row: one part, in three homes. Finding 13: no box of its own, a dotted rule above and below; the whole row is the tap.
+// A short row (no line) is the name alone, where the same line already stands once on the card (finding 9; ⚑ 9, ruled 2026-11-26).
+const dRow = (name, o = {}) => `<div class="dt44 all" role="button" aria-label="${name}: read it"><span><span class="nm">${name}${o.count ? ` ×${o.count}` : ''}</span>${o.as ? `<span class="meta">, ${o.as}</span>` : ''}${o.line ? `<span class="st bk">${o.line}</span>` : ''}${o.note ? `<span class="st meta">${o.note}</span>` : ''}</span>${go}</div>`;
+const lurkRow = (n) => dRow('Bog lurker', { count: n, line: fig(LURK1) });
+const eelRow = dRow('Mud crab', { count: 4, line: fig(EEL1) });
+const harlRow = dRow('Old Harl', { as: 'a ferryman', line: fig(FERRY1) });
+// ⚑ 9, ruled 2026-11-26 ("Home Two's fix"): a line is printed once per identical line. Old Harl uses the Ferryman's block, so his row is short;
+// with a block of his own he keeps his own line
+const harlSame = dRow('Old Harl', { as: 'a ferryman', note: 'Same stat line as the Ferryman.' });
+const HARL1 = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (7)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const harlOwn = dRow('Old Harl', { as: 'a ferryman', line: fig(HARL1) });
+const ferryRow = dRow('Ferryman', { count: 3, line: fig(FERRY1) });
+const OIL_L = 'One flask fills a lantern once. Thrown and lit, it burns where it lands.';
+const RING_L = 'Its wearer is steadier against harm. Cursed: it does not come off within sight of the sea.';
+const oilRow = dRow('Lamp oil', { count: 8, line: OIL_L });
+const ringRow = dRow('Ring of the Drowned Bell', { line: RING_L });
+
+// ================= DT: details at hand (⚑ 9, ruled 2026-11-26: "Home Two's fix") =================
+const bookFold = (open, inner = '') => `<div class="fb44" role="button" aria-expanded="${open}"><span><b>From the book, for the GM</b>${open ? '' : '<small>A cog on her side on the bar. Three ferrymen sleep under the sailcloth…</small>'}</span><span class="mx">${foldMark(open, 20)}</span></div>${open ? `<div class="fbb44 bk">${inner}</div>` : ''}`;
+const BOOK = `<p>A cog on her side on the bar, decks awash. Three ferrymen sleep under the sailcloth by day and strip her by night. <b>Old Harl</b> comes for them at dusk.</p><p><b>Below.</b> The hold is flooded to the knee. Four mud crabs have the run of it and pinch at anything that wades.</p><p><b>Stern cabin.</b> A crate of eight flasks of lamp oil, dry, under the fallen beams.</p><div class="aside"><p style="margin-bottom:var(--space-1)"><b>RING OF THE DROWNED BELL</b></p><p>Cast from the bronze of a sunken bell. Its wearer is steadier against harm, and cannot take it off within sight of the sea.</p></div>`;
+const SRC = '<p class="source">p.&nbsp;14</p>';
+// each stat line and each item's line is printed once, on the piece that names it; the fold keeps only the rows no piece names
+const TO_PIECES = '<p class="meta" style="margin:var(--space-2) 0 0">The other stat lines and the items are on their pieces.</p>';
+const bookRows = (harl) => `<h4>Stat lines</h4>${harl}${TO_PIECES}${SRC}`;
+// ⚑ 7, ruled: every piece has the arrow. On a Treasure piece it opens the find sheet (and so do the words); on any other it opens "Edit piece".
+const pieceRow = (html, shown, o = {}) => `<div class="piece ar44"><div class="lead"${o.send ? ' role="button"' : ''}><span>${html}</span></div><span class="mx" role="button" aria-label="${o.send || o.edit}">${go}</span>${eyeBtn(shown)}${o.under ? `<div class="un44">${o.under}</div>` : ''}</div>`;
+const gmOnly = (row) => `<span class="gm44">Only you see this.</span>${row}`;
+const P_DESC = pieceRow(`A cog on her side on the bar, decks awash, her <b class="kw22">mast</b> showing at every tide. Someone has stretched a <b class="kw22">sailcloth</b> over the stern.`, true, { edit: 'The description: edit this piece' });
+const P_SAIL = (row) => pieceRow('<b>Sailcloth.</b> Three men sleep under it, a boat hook beside them.', false, { edit: 'Sailcloth: edit this piece', under: gmOnly(row) });
+const P_HOLD = (row) => pieceRow('<b>Hold.</b> Black water to the knee. Something moves in it.', false, { edit: 'Hold: edit this piece', under: gmOnly(row) });
+const P_BOX = pieceRow('<b>Strongbox.</b> 240 herons, two moon opals, four boat hooks and a hooded lantern, under a rotted sailcloth.', false, { send: 'Strongbox: send its things' });
+const P_RING = (sent, row = ringRow) => pieceRow('<b>Bronze ring.</b> A plain band of old bronze, on a hook by the cabin door.', true, { send: sent ? 'Bronze ring: sent to Wren. Open it' : 'Bronze ring: send it', under: `${sent ? `<span class="sent44">${sym('check', 16)}Sent to Wren.</span>` : ''}${gmOnly(row)}` });
+const P_OIL = (row = oilRow) => pieceRow('<b>Crate.</b> Eight flasks of lamp oil, dry.', true, { send: 'Lamp oil: send it', under: gmOnly(row) });
+const pieceFoot = (n, of) => `<div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2)">${stk('+ Piece', 'jigsaw-piece')}<span class="meta" style="flex:1;text-align:right">${n} of ${of} shown</span>${stk('Hide all', 'cancel').replace(gi('cancel', 24), sym('eyeshut', 24))}</div>`;
+const WRECK = '2. The Wreck, turn&nbsp;3';
+const wreckHead = (accent = true) => `${trail('2. The Wreck')}${headOf('2. The Wreck', splash + b('Move on', { big: true, accent, icon: 'travel' }))}`;
+// ================= TR: found treasure =================
+const sendHead = (over, title) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">${over}</span><span class="sheet-title">${title}</span></span>${pX}</div>`;
+// a list row: with the arrow it opens something; without, it acts at once (finding 5: the arrow means only "opens")
+const lrow = (k, words, o = {}) => `<div class="pk23" role="button">${o.sym ? sym(k, 24) : gi(k, 24)}<span style="flex:1">${words}</span>${o.act ? '' : go}</div>`;
+const editRow = lrow('quill-ink', 'Edit the piece’s words');
+const RINGW = '<div class="bk"><p>A plain band of old bronze, on a hook by the cabin door.</p></div>';
+const ringSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}${editRow}`;
+const oilSheet = `${sendHead('2. The Wreck', 'Crate')}<div class="bk"><p>Eight flasks of lamp oil, dry.</p></div><div class="pk23" role="button"><span style="flex:1"><b>Lamp oil ×8</b></span>${go}</div>${editRow}<div class="mf44" style="justify-content:flex-end">${stk('Send all', 'open-palm', { accent: true })}</div>`;
+const sentSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}<p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;3.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}${editRow}`;
+// ---- this page ----
+// Invented names and numbers only. Mother Sedge, the customs warden, is a pack's person (`npcs`) with
+// `"holds": [ { "itemId": "mf-wardens-lantern" }, { "itemId": "mf-iron-key", "note": "On a cord at her neck" } ]`.
+// She shows to the GM as a person piece at "4. The Customs Shed" (the room's `playerView.people` names her `npcId`).
+const SHED = '4. The Customs Shed';
+const SHEDT = '4. The Customs Shed, turn&nbsp;6';
+const WATCH = '6. The Watch House';
+const SEDGE = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (8)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const sedgeRow = dRow('Mother Sedge', { as: 'the customs warden', line: fig(SEDGE) });
+// finding 5 (ruled dg-19): on a phone the Carries line sits above the stat line, under her name
+const sedgeRowPh = (carry) => dRow('Mother Sedge', { as: 'the customs warden', line: `${carry}${fig(SEDGE)}` });
+const carryLine = (things, before = '') => `<span class="carry">${things ? `<b>Carries:</b> ${things}.` : '<b>Carries</b> nothing now.'}${before ? ` ${before}` : ''}</span>`;
+const P_SHED = pieceRow('A low shed of tarred planks, a brazier, a ledger chained to the desk.', true, { edit: 'The description: edit this piece' });
+const P_SEDGE = (things, before, phone = false) => pieceRow('<b>A tall woman</b> in a salt-stiff coat, a lantern on a pole at her side.', true, { send: 'Mother Sedge: her things', under: gmOnly(phone ? sedgeRowPh(carryLine(things, before)) : `${sedgeRow}${carryLine(things, before)}`) });
+const shedHead = (accent = true) => `${trail(SHED, 'Port Saltwick')}${headOf(SHED, b('Move on', { big: true, accent, icon: 'travel' }))}`;
+const BOTH = 'Warden’s lantern, iron key';
+const SEDGEW = '<div class="bk"><p>A tall woman in a salt-stiff coat, a lantern on a pole at her side.</p></div>';
+const thing = (name, line = '') => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b>${line ? `<small class="meta" style="display:block">${line}</small>` : ''}</span>${go}</div>`;
+const sentThing = (name, to) => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b><span class="sent44">${sym('check', 16)}Sent to ${to}.</span></span>${go}</div>`;
+// The person's sheet: the find sheet (TR1) in the person's dress: over it the place, its title her name; the piece's
+// words; "Carries" and a row a thing; the edit row. Finding 1 (ruled dg-19): no "Send all" on a person's sheet
+const herSheet = (rows, o = {}) => `${sendHead(o.at || SHED, 'Mother Sedge')}${SEDGEW}<p class="sclab" style="margin-top:var(--space-2)">Carries</p>${rows}${o.was || ''}${editRow}`;
+const sheetBoth = herSheet(`${thing('Warden’s lantern', 'A lantern on a pole')}${thing('Iron key', 'On a cord at her neck')}`);
+// One thing, tapped: the one-thing sheet of TR1, over it her name
+const lanternSheet = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div>${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}`;
+const lanternSent = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div><p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;6.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}`;
+const sheetOneSent = herSheet(`${sentThing('Warden’s lantern', 'Wren')}${thing('Iron key', 'On a cord at her neck')}`);
+// ================= page 65: the encounter loop, sitting A =================
+// Invented names, words and numbers only. "Fen Rules" stands for the setting; its headings, rule words, dice and reaction
+// table are made up for this page and copy no book. The sheets' words are the PACK's (hard rule 2): the app writes only the
+// question over the buttons, the buttons that name a side, the counter and the quiet lines.
+// page 44's encounter card, copied as drawn (EN1)
+const encCard = (title, body, buttons) => `<div class="wait e44"><span class="wi">${SW(28)}</span><span class="wt">${title}</span>${body}<span class="wb${buttons.length === 3 ? ' w3' : ''}" data-stkgroup>${buttons.join('')}</span></div>`;
+const BTN_ROLL = stk('Roll…', 'rolling-dices', { accent: true });
+const BTN_DISMISS = stk('Dismiss', 'cancel');
+const BTN_REVEAL = stk('Reveal…', 'eye', { sym: true, on: false, label: 'Reveal to players: read the words first' });
+const BTN_MSG = stk('Message…', 'mail', { sym: true });
+const BTN_DONE = (accent) => stk('Done', 'check-mark', { accent });
+const RES = 'Two bog lurkers rise from the weed and reach for the oars.';
+const ew = (w) => `<span class="all ew44">${w}</span>`;
+const rolled = (range) => `<span class="all rl44"><span class="meta">Encounters in the harbour, ${range}.</span>${b('Change…', { small: true })}</span>`;
+const encDue = encCard('Encounters in the harbour', `<span class="all">${SENT}</span>`, [BTN_ROLL, BTN_DISMISS]);
+const JETTY = '1. The Jetty, turn&nbsp;2';
+const phTopGm = `<div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)"><h3 class="display" style="margin:0;font-size:20px">${JETTY}</h3><span style="display:inline-flex;gap:var(--space-2)">${foldBtn(false)}${moreBtn}</span></div><div class="phband" style="margin-top:var(--space-2)"><p class="ident" style="font-size:14px;margin:0">${dl('14 Reedmonth')}</p><span class="btn" role="button">${gi('hourglass', 20)}Next turn</span></div>`;
+const phWait = (card) => `<div class="pcard">${waitHead}${card}</div>`;
+
+// ---- new on this page ----
+const SHORT = 'Lurkers'; // the foe's short name (enc-4): the pack's, else the name as written
+const FLAG = (n) => `<span class="flag">⚑ ${n}</span>`;
+// Start encounter: the stacked button's wide variant (book.css .stk-wide), on a row of its own over the card's three
+const startBtn = (accent = true) => `<span class="all start65">${stk('Start encounter', 'play-button', { accent }).replace('class="btn stk', 'class="btn stk stk-wide')}</span>`;
+// the results line (enc-8), with "Again" where "Change…" has its place on the picked line
+const resLine = (words) => `<span class="all rl44 res65" role="status"><span>${words}</span>${b('Again', { small: true })}</span>`;
+const FULL = `${SHORT} surprised · 40 ft · Party first · Neutral`;
+const encBefore = encCard('An encounter', `${ew(RES)}${lurkRow(2)}${rolled('15–16')}${startBtn()}`, [BTN_REVEAL, BTN_MSG, BTN_DONE(false)]);
+const encAfter = (words = FULL) => encCard('An encounter', `${ew(RES)}${lurkRow(2)}${rolled('15–16')}${resLine(words)}`, [BTN_REVEAL, BTN_MSG, BTN_DONE(true)]);
+// a place's encounter: the same card, with no table row behind it (enc-2)
+const overLine = (w) => `<span class="all meta" style="font-size:14px">${w}</span>`;
+const placeEnc = (after) => encCard('An encounter', `${overLine('At 4. The Customs Shed.')}${sedgeRow}${after ? resLine('No surprise · 30 ft · Sedge first · Wary') : startBtn()}`, [BTN_MSG, BTN_DONE(!!after)]);
+
+const jettyCard = `<div class="pcard">${trail('1. The Jetty')}${headOf('1. The Jetty', splash + b('Move on', { big: true, icon: 'travel' }))}${pair}${pieceRow('A jetty of black piles, half its planks gone. Weed thick on the water.', true, { edit: 'The description: edit this piece' })}${pieceFoot(1, 1)}</div>`;
+const sceneWith = (card, extra = '') => `${gmBand(JETTY, { fold: false })}<div class="cols2"><div>${jettyCard}${extra}</div><div class="stack"><div class="pcard">${waitHead}${card}</div></div></div>`;
+
+// ---- the four sheets ----
+// The head: the counter over the pack's own heading, and the X (06, Close). The words under it are the pack's, in the book
+// format (.bk). Then the app's one question and the answers.
+const stepHead = (n, title) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">An encounter · ${n} of 4</span><span class="sheet-title">${title}</span></span>${pX}</div>`;
+const src = (p) => `<p class="source">From your setting: Fen Rules, p.&nbsp;${p}</p>`;
+const ask = (w) => `<p class="q65">${w}</p>`;
+const ans = (words, cls) => `<div class="${cls}" role="group">${words.map((w) => `<span class="btn" role="button">${w}</span>`).join('')}</div>`;
+const W_SUR = `<div class="bk"><p>When the party and another group come upon each other, each side that was not expecting the other rolls ${dieMark(10, 16)}d10. On 1 to 3 that side is surprised.</p><p><b>Effects of surprise.</b> A surprised side stands gaping for one round: it may not move or act. If both sides are surprised, the round is lost to both.</p><p><b>Lights.</b> A side carrying a lit lantern surprises no one in the dark.</p>${src(41)}</div>`;
+const W_DIST = `<div class="bk"><p><b>In a dungeon:</b> ${dieMark(8, 16)}d8 × 10 feet. <b>Outdoors and on water:</b> ${dieMark(12, 16)}d12 × 10 yards.</p><p>If both sides are surprised, halve it.</p>${src(41)}</div>`;
+const W_INIT = `<div class="bk"><p>Each side rolls ${dieMark(8, 16)}d8. The higher roll acts first this round. On a tie, both sides act at once.</p>${src(42)}</div>`;
+const W_ACT = `<div class="bk"><p>The side that won acts first: each of its members may move, fight, talk, cast or flee. Then the other side.</p><p><b>Reaction roll.</b> When the party tries to talk, or you do not know what the others will do, roll ${dieMark(8, 16)}2d8 and add the speaker’s Charm modifier.</p>${src(42)}</div>`;
+const sheetSur = (name = SHORT, list = false) => `${stepHead(1, 'Surprise')}${W_SUR}${ask('Who is surprised?')}${ans(['Party', name, 'Both', 'Neither'], list ? 'col65' : 'row4')}`;
+const sheetDist = (unit, v = '') => `${stepHead(2, 'Encounter distance')}${W_DIST}${ask('How far apart?')}<div class="dist65"><span class="field${v ? '' : ' empty'}" role="textbox" aria-label="Distance in ${unit}">${v || '&nbsp;'}</span><span>${unit}</span><span class="btn accent" role="button">Next</span></div>`;
+const sheetInit = (name = SHORT, list = false) => `${stepHead(3, 'Initiative')}${W_INIT}${ask('Who won?')}${ans(['Party', name, 'Tie'], list ? 'col65' : 'row3')}`;
+const RX = [['2–4', 'Hostile', 'Attacks, or drives the party off'], ['5–7', 'Wary', 'Keeps its distance; may talk'], ['8–10', 'Neutral', 'Waits to see what the party does'], ['11–13', 'Curious', 'Comes closer; will trade words'], ['14–16', 'Friendly', 'Offers help or company']];
+const rxRows = (rows = RX) => `<div class="col65" role="group" aria-label="Reaction">${rows.map(([r, n, m]) => `<span class="rx65" role="button"><span class="rg">${r}</span><span><b>${n}</b><small>${m}</small></span></span>`).join('')}</div>`;
+const mods = (lines) => `<div class="mod65">${lines.map(([v, who]) => `<div class="modl"><span><b>${v}</b> · ${who}</span></div>`).join('')}</div>`;
+const MODS = mods([['+1', 'Wren (the caller)'], ['+2', 'Ash (the party’s highest)']]);
+const ONLY = `<p class="only65">${sym('eyeshut', 16)}Only you see the reaction.</p>`;
+const sheetAct = (m = MODS, rows = RX) => `${stepHead(4, 'Actions')}${W_ACT}${ask('The reaction')}${m}${rxRows(rows)}${ONLY}`;
+const pop = (inner) => `<div class="popb w72" role="dialog">${inner}</div>`;
+const backScene = sceneWith(encBefore);
+const over = (inner, h = 768) => overPop('gm', backScene, pop(inner), h);
+
+// ---- frames: the tablet held sideways first ----
+const fA = ipad('gm', sceneWith(encBefore),
+  `<b>65-1 (a). Tablet, the GM’s Scene: the “An encounter” card with Start encounter.</b> ${FLAG(5)} ${FLAG(6)} Base: page 44’s EN1 B, as built. One new part of the card: <b>Start encounter</b>, the stacked button’s wide variant with the set’s “play” mark, on a row of its own between the picked line and the card’s three buttons, which keep their places (page 44, finding 2). It carries the screen’s accent until the sequence has run; Done is plain meanwhile (${FLAG(6)}). Four stacked buttons do not fit one row in this column (88 + 88 + 150 + 88 px and three gaps, in about 330), so it does not join the row. Shown only where the row names something that can meet the party (a creature or a person: a Detail row with a stat line or a named character); a row of weather or a find has no Start encounter.`);
+const fB = ipad('gm', `${gmBand(SHEDT, { fold: false })}<div class="cols2"><div><div class="pcard">${shedHead(true)}${pair}${P_SHED}${P_SEDGE('', '', false).replace(/<span class="carry">.*?<\/span>/, '')}${pieceFoot(2, 2).replace('<span class="meta"', `${stk('Start encounter', 'play-button')}<span class="meta"`)}</div></div><div class="stack">${stt('<b>After the tap:</b> the same card joins “Waiting for you”, and the first sheet opens over it.', `<div class="pcard">${waitHead}${placeEnc(false)}</div>`)}${stt(`<b>Two or more who can meet the party</b> (at 2. The Wreck): the tap asks who first. ${FLAG(7)}`, `<div class="popb ph44">${sendHead('2. The Wreck', 'Who do they meet?')}<div class="pk23" role="button"><span style="flex:1"><b>Ferryman ×3</b></span>${go}</div><div class="pk23" role="button"><span style="flex:1"><b>Mud crab ×4</b></span>${go}</div><div class="pk23" role="button"><span style="flex:1">All of them</span>${go}</div></div>`)}</div></div>`,
+  `<b>65-2 (b). Tablet, the GM’s place page: a place with a person.</b> ${FLAG(7)} Base: page 50’s 50-1. The place card’s foot gains <b>Start encounter</b> (plain: Move on keeps the accent), beside “+ Piece”, where the place holds a piece that can meet the party (a person, a monster, a creature: a piece with a Detail row). A tap makes the same “An encounter” card in “Waiting for you”, with the piece’s Detail row and no table line, and opens the first sheet; so the results line, Again and Done have one home whether the encounter was rolled or met in a room. With two or more such pieces the tap asks who first (the find sheet’s rows); “All of them” names the other side “The others”.`);
+const fC = over(sheetSur(), 800);
+const fCcap = `<b>65-3 (c). Tablet, Surprise.</b> ${FLAG(1)} ${FLAG(4)} The Wide pop-up (pw-1), centred, the Scene dimmed behind. Head: the counter “An encounter · 1 of 4” over <b>the pack’s own heading</b>, and the X (closes with nothing logged and opens the next step). Then <b>the pack’s words</b>, in the book format with their source line. Then the app’s question and one button a side: <b>Party · ${SHORT} · Both · Neither</b>. A tap logs, closes, and opens Distance. No accent: the four answers weigh the same. The app rolls nothing.`;
+const fD = `<div class="two65 bit">${stt('<b>A. In a dungeon</b> (and indoors, and on any grid map): feet. Empty until typed.', pop(sheetDist('feet')))}${stt('<b>B. Outdoors and on water:</b> yards. A number typed.', pop(sheetDist('yards', '120')))}</div>`;
+const fDcap = `<b>65-4 (d). Tablet, Encounter distance, in both units.</b> ${FLAG(3)} The pack’s heading and words; one number field with <b>the unit after it, set by the mode</b>; <b>Next</b>, this sheet’s one accent, logs the number and opens Initiative (so does Enter on a keyboard). Next with nothing typed is the X: nothing logged, the next step opens (never a disabled button, never an error for an empty field). Whole numbers only (hard rule 8).`;
+const fE = `<div class="two65 bit">${stt('<b>A.</b> Initiative.', pop(sheetInit()))}${stt('<b>B. Messy:</b> no short name from the pack, a long name: the answers stand one under another (06, Button row).', pop(sheetInit('The Old Ferrywarden of the Nine Drowned Tides', true)))}</div>`;
+const fEcap = `<b>65-5 (e). Tablet, Initiative.</b> ${FLAG(8)} The pack’s heading and words, then <b>Party · ${SHORT} · Tie</b> under “Who won?”. A tap logs and opens Actions. Francis’s words were “Party Wins, Monsters Win, Tie”; with the other side’s name on the button the app cannot tell “wins” from “win” (${SHORT} win, Old Harl wins), so the lean is the name alone under the question (${FLAG(8)}).`;
+const fF = `<div class="two65 bit">${stt('<b>A.</b> The caller and the party’s highest are two characters.', pop(sheetAct()))}${stt('<b>B.</b> No caller set; two share the highest; a setting whose reaction table has three rows.', pop(sheetAct(mods([['—', 'No caller'], ['+2', 'Ash, Moss (the party’s highest)']]), RX.filter((_, i) => i % 2 === 0))))}</div>`;
+const fFcap = `<b>65-6 (f). Tablet, Actions, with the reaction buttons and the modifier line.</b> ${FLAG(2)} The pack’s heading and words; under “The reaction”, <b>two Modifier lines</b> (06: value, then source): the caller’s reaction modifier and the party’s highest (one line when they are the same character: “+2 · Ash (the caller, and the party’s highest)”); then <b>the pack’s reaction table, one button a row</b>: its range, its result, and the row’s <code>meaning</code> under it (07). As many buttons as the table has rows. A tap logs the reaction for the GM alone, closes the sheet, and the Scene is back. The X closes with no reaction logged. A result is a starting attitude, never a limit (M6-7, stands).`;
+const fG = ipad('gm', `${gmBand(JETTY, { fold: false })}<div class="cols2"><div>${jettyCard}<div style="margin-top:var(--space-3)">${toast('The reaction was Neutral.')}</div></div><div class="stack">${stt('<b>A. Every step answered.</b>', `<div class="pcard">${waitHead}${encAfter()}</div>`)}${stt('<b>B. Distance and the reaction closed by the X:</b> the line says only what was logged.', `<div class="pcard">${waitHead}${encAfter('Both surprised · Tie')}</div>`)}${stt('<b>C. An encounter started at a place.</b>', `<div class="pcard">${waitHead}${placeEnc(true)}</div>`)}</div></div>`,
+  `<b>65-7 (g). Tablet, the card after the sequence.</b> ${FLAG(6)} One <b>results line</b> in ink where Start encounter stood: “${FULL}”, the steps in their order, a step closed by its X left out; in this column a full line wraps to two. <b>Again</b> sits at the line’s end, the small secondary, where “Change…” sits on the picked line: it runs the four sheets again and the new answers replace the line (the earlier log lines stay; nothing is erased). <b>Done</b> has the accent back and closes the card, as built. The last step’s toast, with Undo, as every logged change. With every step closed by its X there is no line and the card is as 65-1.`);
+const gmLog = `<div class="pcard"><h2 style="margin-top:0">Log</h2>${logLine('The other side was surprised (Lurkers).', 'turn 2')}${logLine('They met at 40 feet.', 'turn 2')}${logLine('The party won initiative.', 'turn 2')}${logLine(`The reaction was Neutral (Lurkers). <span class="tag65">${sym('eyeshut', 16)}Only you</span>`, 'turn 2')}</div>`;
+const plLog = `<div class="pcard"><h2 style="margin-top:0">Log</h2>${logLine('The other side was surprised.', 'turn 2')}${logLine('They met at 40 feet.', 'turn 2')}${logLine('The party won initiative.', 'turn 2')}</div>`;
+const fH = `<div class="two65 bit">${stt('<b>A. The GM’s log:</b> four lines; the other side by its short name; the reaction marked “Only you”.', gmLog)}${stt('<b>B. A player’s log:</b> three lines. No reaction, and no name: “the other side”.', plLog)}</div>`;
+const fHcap = `<b>65-8 (h). The log lines, the GM’s and a player’s.</b> ${FLAG(9)} Players read surprise, distance and initiative; the reaction never reaches a player’s device (Q5 C; hard rule 5, by row-level security, not by the screen). <b>The players’ lines do not name the other side</b> (${FLAG(9)}): its name is the GM’s until “Reveal…” sends words, and a log line must not be a second way to read it (sf-20’s rule for a reveal). One sentence shape for both readers, so “was” never meets a plural name: the GM’s adds the short name in brackets. Drawn as the built log’s lines (06, Log line).`;
+const dueCard = `<div class="pcard">${waitHead}${encDue}</div>`;
+const fI = ipad('gm', `${gmBand(JETTY, { fold: false })}<div class="cols2"><div>${stt('<b>A. The check is due</b> (as built, page 44 EN1 A): nothing changes on the card.', dueCard)}</div><div class="stack">${stt('<b>B. “Dismiss” tapped</b> (as built): the card goes, the toast brings it back.', `${waitNone}<div style="margin-top:var(--space-3)">${toast('Encounter check dismissed.')}</div>`)}${stt('<b>C. New: the GM’s log has the line</b>, marked “Only you”. A player’s log has nothing.', `<div class="pcard"><h2 style="margin-top:0">Log</h2>${logLine(`You dismissed an encounter check (Encounters in the harbour). <span class="tag65">${sym('eyeshut', 16)}Only you</span>`, 'turn 2')}${logLine('You moved the party to 1. The Jetty.', 'turn 2')}</div>`)}</div></div>`,
+  `<b>65-9 (i). Tablet, G-225: “Dismiss” on a due encounter check.</b> The screen is as built. What is new is the log line sf-20 asked for: the GM’s alone, naming the check by its table’s name (never a machine name, p2p-18). The toast’s Undo and the log line’s Undo both bring the check back; an undone dismissal reads as every undo does.`);
+
+// ---- the PC, where it differs ----
+const fPC = `<div><div class="dev wide fixed" style="height:800px">${railOf('gm')}<div class="main">${topRow('gm')}<div class="page">${gmBand(JETTY, { fold: false, words: true })}<div class="cols2"><div>${jettyCard}</div><div class="stack"><div class="pcard">${waitHead}${encBefore}</div></div></div></div></div><div class="veil"></div><div class="pc44">${pop(sheetSur())}</div></div></div>`;
+const fPCcap = `<b>65-10. PC window (1440): the one difference.</b> The band’s marks carry their words (as built); the card’s column is wider and its buttons keep their sizes; the sheet is the same Wide pop-up at the same width, centred. Drawn once: the other sheets do not differ from the tablet’s.`;
+
+// ---- the phone (375 px): Claude's to approve ----
+const phFull = (inner, foot, h = 700) => `<div class="phone tall65" style="height:${h}px">${phoneBar('The Reed Marches')}<div class="dim"></div><div class="sheetup pin65" role="dialog"><div class="scr65">${inner}</div><div class="foot65">${foot}</div></div></div>`;
+const phSur = phFull(`${stepHead(1, 'Surprise')}${W_SUR}`, `${ask('Who is surprised?')}${ans(['Party', SHORT, 'Both', 'Neither'], 'row4')}`, 640);
+const phDist = phFull(`${stepHead(2, 'Encounter distance')}${W_DIST}`, `${ask('How far apart?')}<div class="dist65"><span class="field" role="textbox" aria-label="Distance in feet">40</span><span>feet</span><span class="btn accent" role="button">Next</span></div>`, 560);
+const phInit = phFull(`${stepHead(3, 'Initiative')}${W_INIT}`, `${ask('Who won?')}${ans(['Party', SHORT, 'Tie'], 'row3')}`, 520);
+const phAct = phFull(`${stepHead(4, 'Actions')}${W_ACT}`, `${ask('The reaction')}${MODS}${rxRows()}${ONLY}`, 812);
+const phCardB = phGm(`${phTopGm}${phWait(encBefore)}`);
+const phCardA = phGm(`${phTopGm}${phWait(encAfter())}`);
+const phPlace = phGm(`<h3 class="display" style="font-size:24px;margin:0">${num22(SHED)}</h3>${P_SHED}${P_SEDGE('', '', true).replace(/<span class="carry">.*?<\/span>/, '')}<div class="pf65">${stk('+ Piece', 'jigsaw-piece')}${stk('Start encounter', 'play-button')}${stk('Hide all', 'cancel').replace(gi('cancel', 24), sym('eyeshut', 24))}</div><p class="meta" style="font-size:14px;margin:var(--space-2) 0 0;text-align:right">2 of 2 shown</p>`);
+const phMessy = phFull(`${stepHead(1, 'Surprise')}${W_SUR}`, `${ask('Who is surprised?')}${ans(['Party', 'The Old Ferrywarden of the Nine Drowned Tides', 'Both', 'Neither'], 'col65')}`, 760);
+const phLogs = `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${plLog}</div>${tabBar('player')}</div>`;
+const fP1 = frame('65-11', `<b>65-11. Phone, 375 px: the card and the place.</b> <b>A.</b> The card before: Start encounter takes the card’s width over the three buttons, which share one row as built (over 88 px each). <b>B.</b> The card after: the results line wraps to two lines; Again keeps its 44 px at the line’s end. <b>C.</b> The place page: the foot’s three stacked buttons on one row (“+ Piece”, “Start encounter”, “Hide all”), the count on its own line under them.`,
+  `<div class="phs23">${stt('<b>A.</b> Before.', phCardB)}${stt('<b>B.</b> After.', phCardA)}${stt('<b>C.</b> A place.', phPlace)}</div>`, 1180);
+const fP2 = frame('65-12', `<b>65-12. Phone, 375 px: the four sheets.</b> Each is a sheet from the foot (the standard pop-up’s phone form). <b>The answers are pinned at the sheet’s foot; the pack’s words scroll above them</b>, so a long rule never pushes the buttons off the screen (drawn on D, where the words are cut by the pinned foot). <b>A.</b> Surprise: four answers on one row, 79 px each. <b>B.</b> Distance: the number pad opens with the field. <b>C.</b> Initiative. <b>D.</b> Actions on a tall phone (812): the two Modifier lines and five reaction rows pinned, each row 52 px.`,
+  `<div class="phs23">${stt('<b>A.</b> Surprise.', phSur)}${stt('<b>B.</b> Distance.', phDist)}${stt('<b>C.</b> Initiative.', phInit)}${stt('<b>D.</b> Actions.', phAct)}</div>`, 1640);
+const fP3 = frame('65-13', `<b>65-13. Phone, 375 px: messy data, and a player’s log.</b> <b>A.</b> A pack with no short name and a 44-letter name: the answers stand one under another and the name wraps. <b>B.</b> A player’s log: three lines, no name, no reaction.`,
+  `<div class="phs23">${stt('<b>A.</b> A long name.', phMessy)}${stt('<b>B.</b> A player’s log.', phLogs)}</div>`, 800);
+const grey = frame('65-14', '<b>65-14. In grey.</b> The “Only you” mark on a log line is the closed eye and its words, not a colour; a reaction row differs from its neighbours by its words alone. Drawn in grey for Francis to judge.', `<div class="grey" style="width:480px">${gmLog}</div>`, 1024);
+
+const capd = (id, cap, html) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:1024px;max-width:1024px">${cap}</p>${html}</div>`;
+
+mount(`
+  <h1>Page 65: the encounter loop, sitting A</h1>
+  <p class="note big"><b>For Francis to approve at sitting A: not approved yet.</b> Drawn 2026-12-05 by the designer as a studio worker, from his grill-me sitting with the driver of the same day (the intent: <code>docs/intents/encounter-loop-2026-12-05.md</code>; the rulings: <code>docs/design/rulings/encounter-loop-a-2026-12-05.md</code>, enc-1 to enc-12, with ${FLAG('1')} to ${FLAG('9')}). <b>What it is:</b> a Start encounter button on the GM’s “An encounter” card and on a place that holds someone to meet; a run of four sheets (Surprise, Distance, Initiative, Actions), each with the pack’s own heading and words, an X, and the answers as buttons; then one results line on the card, with Again. The app rolls nothing. <b>It replaces the layout of M6-7’s Encounter panel</b> (one panel, steps top to bottom; <code>m6/m6-fight-screens.html</code>, approved 2026-11-01), which was never built. Fight · Talk · Avoid are not in this loop. <b>Built from</b> the approved Scene pages (44: EN1, EN4; 50: 50-1) and today’s parts: the encounter waiting card, the Detail row, the Stacked button and its wide variant, the Wide pop-up with its X, the Button row, the text field, the Modifier line, the Log line, the toast. <b>No new part</b>; two new uses: the results line (the picked line’s shape) and a reaction row (a Button row’s vertical list, two lines of words). Tablet held sideways first (Francis approves), then the PC where it differs, then the phone (Claude’s). Light on the left, dark on the right. Invented names, rules words and dice.</p>
+  <h1>A. Starting an encounter</h1>
+  ${dframe('65-1', fA)}
+  ${dframe('65-2', fB)}
+  <h1>B. The four sheets</h1>
+  ${capd('65-3', fCcap, fC)}
+  ${capd('65-4', fDcap, fD)}
+  ${capd('65-5', fEcap, fE)}
+  ${capd('65-6', fFcap, fF)}
+  <h1>C. After the sequence</h1>
+  ${dframe('65-7', fG)}
+  ${capd('65-8', fHcap, fH)}
+  <h1>D. G-225: “Dismiss” on a due check</h1>
+  ${dframe('65-9', fI)}
+  <h1>E. The PC window</h1>
+  ${capd('65-10', fPCcap, fPC)}
+  <h1>F. The phone (375 px; Claude’s to approve)</h1>
+  ${fP1}
+  ${fP2}
+  ${fP3}
+  ${grey}
+  <h1>The words</h1>
+  <table class="sc">
+    <tr><th>Where</th><th>Words</th><th>Whose</th></tr>
+    <tr><td>Each sheet’s heading and rule words, the reaction rows and their meanings</td><td>“Surprise”, “Encounter distance”, “Initiative”, “Actions”, and what stands under each</td><td><b>The pack’s</b> (${FLAG(1)}, ${FLAG(2)}). Without them: the app’s four plain headings and no words (enc-9)</td></tr>
+    <tr><td>The counter</td><td>An encounter · 1 of 4</td><td>The app’s</td></tr>
+    <tr><td>The questions</td><td>Who is surprised? · How far apart? · Who won? · The reaction</td><td>The app’s</td></tr>
+    <tr><td>The answers</td><td>Party · &lt;short name&gt; · Both · Neither; Next; Party · &lt;short name&gt; · Tie</td><td>The app’s; the short name the pack’s (${FLAG(4)}); no short name and more than one kind: “The others”</td></tr>
+    <tr><td>The units</td><td>feet · yards (results line: ft · yd)</td><td>The app’s, set by the mode (${FLAG(3)})</td></tr>
+    <tr><td>The card</td><td>Start encounter · Again · Done</td><td>Francis’s</td></tr>
+    <tr><td>The results line</td><td>Lurkers surprised / Party surprised / Both surprised / No surprise · 40 ft · Party first / Lurkers first / Tie · Neutral</td><td>The app’s; the last word the pack’s row</td></tr>
+    <tr><td>The GM’s log</td><td>The other side was surprised (Lurkers). / The party was surprised. / Both sides were surprised. / No one was surprised. · They met at 40 feet. · The party won initiative. / The other side won initiative (Lurkers). / Initiative was tied. · The reaction was Neutral (Lurkers). · You dismissed an encounter check (Encounters in the harbour).</td><td>The app’s</td></tr>
+    <tr><td>A player’s log</td><td>The same first three, without the brackets. Never the reaction or the dismissal</td><td>The app’s (${FLAG(9)})</td></tr>
+    <tr><td>The sheet’s quiet line</td><td>Only you see the reaction.</td><td>The app’s</td></tr>
+  </table>
+  <h1>States</h1>
+  <table class="sc">
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Empty</td><td>A pack with no words for a step: the app’s plain heading, no words, the same answers (enc-9). A pack with no reaction table: Actions shows its words and one plain “Done” in place of the rows; with neither words nor table the step is left out and the counter reads “of 3”. Not drawn.</td></tr>
+    <tr><td>Loading</td><td>The sheets read the pack already on the device; nothing to wait for. A character’s modifier not yet read: its Modifier line waits, the rows do not.</td></tr>
+    <tr><td>Partial</td><td>65-7 B: steps closed by the X are left out of the results line. Every step closed: no line, the card as 65-1.</td></tr>
+    <tr><td>Overflow</td><td>65-5 B, 65-13 A: a long name. Long words: on a tablet the pop-up scrolls whole; on a phone the words scroll over the pinned answers (65-12 D). A reaction table of more than six rows: the rows scroll with the words on a phone (not pinned), said here and not drawn.</td></tr>
+    <tr><td>Error</td><td>A refused or failed step: the error toast with its reason, as every refused command; the sheet stays open on that step so the answer can be tapped again. Not drawn.</td></tr>
+    <tr><td>Offline</td><td>As every logged change before M9’s queue: the app’s Offline mark; the answer is kept and logged on reconnect. Not drawn.</td></tr>
+    <tr><td>Hidden from players</td><td>The reaction, the other side’s name, the dismissal, the card and every sheet: never on a player’s device (65-8 B).</td></tr>
+    <tr><td>A split party</td><td>The lines go to the group whose encounter it is, as a reveal does (page 44, EN5). Not drawn.</td></tr>
+  </table>
+  <h1>Critique</h1>
+  <p class="note"><b>impeccable critique, followed by hand by the drawer:</b> the skill is not installed in this session, no detector ran, and the page’s author scored it, so it is not an independent read. Francis picks findings by number; nothing is changed until he does. Walked as: a GM mid-session who has just rolled “two bog lurkers”; the same GM entering a keyed room with a warden in it; the same GM on a phone; a player reading the log afterwards.</p>
+  <table class="sc"><tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+    <tr><td>Visibility of system status</td><td>3</td><td>The counter says where the GM is; the results line says what was logged. No toast between sheets (finding 4).</td></tr>
+    <tr><td>Match to the user’s language</td><td>4</td><td>The headings and rules are the book’s own; the buttons are the table’s words.</td></tr>
+    <tr><td>User control and freedom</td><td>2</td><td>The X skips; there is no way back to a sheet just answered (finding 1).</td></tr>
+    <tr><td>Consistency</td><td>3</td><td>Built parts only. Start encounter sits apart from the card’s three (finding 2); “Again” moves from where “Start encounter” stood (finding 3).</td></tr>
+    <tr><td>Error prevention</td><td>3</td><td>No field can be wrong; a mis-tap on a one-tap answer is the risk (finding 1).</td></tr>
+    <tr><td>Recognition over recall</td><td>4</td><td>The rule is on the sheet where the roll is made; the modifiers are named.</td></tr>
+    <tr><td>Flexibility and efficiency</td><td>3</td><td>Five taps and a number from Start to the Scene; four taps to skip everything (finding 5).</td></tr>
+    <tr><td>Minimalist design</td><td>3</td><td>One step a sheet. The rule’s words are long for a GM who knows them (finding 6).</td></tr>
+    <tr><td>Error recovery</td><td>3</td><td>Undo on every log line; Again.</td></tr>
+    <tr><td>Help and documentation</td><td>4</td><td>The sheet is the help.</td></tr>
+    <tr><th>Total</th><th>32 of 40</th><th></th></tr></table>
+  <p class="note"><b>Findings, for Francis to pick by number:</b></p>
+  <ol class="crit">
+    <li><b>High. No way back.</b> A wrong tap on Surprise opens Distance at once; the only repairs are Undo in the log, or finishing and tapping Again. Fix: sheets 2 to 4 carry a quiet “‹ Back” at the head’s left (06, Close: a Back there goes back a step inside the pop-up); going back undoes that step’s line. Not drawn. Cost: about half a day.</li>
+    <li><b>Medium. Start encounter stands apart from the card’s three buttons</b> (65-1): a fourth stacked button does not fit the row on a tablet’s column or a phone. Fix as drawn (a row of its own, the wide variant); or shorten the word to “Start” so four fit a tablet’s row (not a phone’s).</li>
+    <li><b>Medium. “Again” is not where “Start encounter” was</b> (65-7): the wide button becomes a line with a small button at its end, so the card gets shorter. Francis said “becomes”. Fix as drawn (calmer, and it matches “Change…”); or keep a wide “Again” in the same place under the results line.</li>
+    <li><b>Medium. Nothing confirms a step between sheets.</b> The next sheet opening is the only sign a tap was logged. Fix: none (a toast under a dimmed sheet is noise), or the head’s counter line names the last answer (“1 of 4 · Lurkers surprised”). Not drawn.</li>
+    <li><b>Medium. Four X taps to leave.</b> A GM who opened the sequence by mistake closes four sheets. Fix: Escape, a swipe down or a tap outside closes the whole run; the X alone means “skip this step”. Not drawn; needs Francis’s yes, since he gave the X one meaning.</li>
+    <li><b>Low. The rule’s words every time.</b> A GM who knows the rule reads past three paragraphs to reach the buttons on a tablet. Fix: none now; later, a fold the device remembers. On a phone the answers are pinned, so it costs nothing there.</li>
+    <li><b>Low. The players’ lines say “the other side”</b> even after the GM has revealed the encounter’s words (65-8). Fix: none: the log never learns from a reveal what the name is (${FLAG(9)}).</li>
+    <li><b>Low. “Who won?” drops “initiative”</b> (65-5): the heading above says it, in the pack’s word. Fix: none, or “Who won initiative?” where the pack’s heading is another word.</li>
+  </ol>
+  <h1>The questions these frames carry</h1>
+  <table class="sc">
+    <tr><th>⚑</th><th>Frames</th><th>Question</th><th>The lean, drawn</th></tr>
+    <tr><td>A</td><td>65-1 to 65-10</td><td>Approve the tablet drawings (and the PC’s one frame)?</td><td>As drawn.</td></tr>
+    <tr><td>1</td><td>65-3 to 65-6</td><td>Where each step’s heading and words come from.</td><td>A new list on the setting’s rules, <code>encounterSequence</code>: one entry a step, the step’s kind, the book’s heading, the book’s words. Without it: the app’s four plain headings, no words.</td></tr>
+    <tr><td>2</td><td>65-6</td><td>Which table gives the reaction buttons.</td><td>The table the Actions step names; else the first table with the use <code>encounters.reaction</code>, in the campaign’s pack order. A row’s <code>result</code> is the button, its <code>meaning</code> the line under it.</td></tr>
+    <tr><td>3</td><td>65-4</td><td>Where the distance unit comes from.</td><td>The mode’s own <code>distanceUnit</code> (feet or yards) in the pack; without it, feet in a mode that counts turns and yards in one that counts hours or days. No switch on the sheet.</td></tr>
+    <tr><td>4</td><td>65-3, 65-5</td><td>Where the short name comes from.</td><td>An optional <code>shortName</code> on the pack’s stat block or person (the pack’s own word); else the name as written; more than one kind, or none named: “The others”. The app never shortens or pluralises a name.</td></tr>
+    <tr><td>5</td><td>65-1</td><td>The mark on Start encounter.</td><td>The set’s “play” mark; the crossed swords stay the encounter check’s.</td></tr>
+    <tr><td>6</td><td>65-1, 65-7</td><td>Which button has the card’s accent.</td><td>Start encounter until the sequence has run, then Done.</td></tr>
+    <tr><td>7</td><td>65-2</td><td>An encounter started at a place: where its results live, and who the other side is with two or more pieces.</td><td>The same card in “Waiting for you”; with two or more, a “Who do they meet?” list first.</td></tr>
+    <tr><td>8</td><td>65-5</td><td>Initiative’s buttons: “Party wins · Lurkers win · Tie”, or the names under a question.</td><td>The names under “Who won?”.</td></tr>
+    <tr><td>9</td><td>65-8</td><td>Do the players’ log lines name the other side?</td><td>No: “the other side”.</td></tr>
+  </table>
+  <h1>Self-review and the phone audit</h1>
+  <table class="sc">
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td>Nielsen’s 10</td><td>The critique’s table above.</td></tr>
+    <tr><td>Every state</td><td>The States table: drawn are before, after, partial, a place’s, messy and the two units; described and not drawn are empty (no words, no table), error, offline and a split party.</td></tr>
+    <tr><td>Contrast, measured on this page (light / dark)</td><td>Read from the drawn elements by script: the rule’s words on the pop-up 17.89 / 13.01; an answer’s word on its button, a reaction row’s result, the results line and a log line 17.89 / 14.44; muted words (the counter, the source line, “Only you see the reaction.”) 7.13 / 6.79 on the pop-up, and (a reaction row’s range and meaning, a log line’s turn) 7.13 / 7.54 on the sheet; the words on the accent (Start encounter, Next) 10.43 / 6.42. <b>Under 3 to 1:</b> an answer button’s border against the pop-up’s ground in dark, 2.97 (3.75 in light): the built control line on the built pop-up ground, as every plain button in a dark pop-up today; each button is also told by its word and its shadow. Nothing rests on colour alone (65-14).</td></tr>
+    <tr><td>44 px, 8 px between</td><td>By script, light and dark: every element marked as a button or a field in the frames is 44 px or more both ways (none under); in every row of answers, the card’s buttons and the place’s foot, no two targets stand closer than 8 px. The phone’s four answers are 79 px wide each; a reaction row is 52 px high.</td></tr>
+    <tr><td>375 px</td><td>By script: all nine phone frames are 375 px wide, nothing drawn past either edge, no sideways scroll, no words under 14 px. By eye: the long name wraps (65-13 A); the results line wraps to two lines with Again at its end (65-11 B).</td></tr>
+    <tr><td>Messy data</td><td>A 44-letter name with no short name (65-5 B, 65-13 A); no caller, and two characters sharing the highest modifier (65-6 B); a three-row reaction table (65-6 B); a distance of 120 (65-4 B); steps skipped (65-7 B). Not drawn: a distance of 0 or 999 (the field takes any whole number; the line reads “0 ft”, “999 yd”); a negative modifier (“−1 · Wren (the caller)”).</td></tr>
+    <tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No button is greyed anywhere: Next with an empty field skips. No confirm: every step is a logged line with Undo. One accent a screen: Start encounter (65-1), then Done (65-7); on a place, Move on; inside the sheets only Distance’s Next, while the card behind is dimmed.</td></tr>
+    <tr><td>Phone frames (impeccable audit by hand; Hallmark’s rules read and applied where they fit)</td><td>The skills are not installed here: the audit’s checklist (accessibility, responsive, theming, anti-patterns, performance) was walked by hand on 65-11 to 65-13. <b>Found and fixed before this draw:</b> on a phone the pack’s words pushed the answers under the fold, so the answers are pinned at the sheet’s foot (65-12); the place’s foot with “2 of 2 shown” between its buttons left the three under 88 px, so the count has its own line (65-11 C). <b>Open:</b> Actions on a short phone (667 high) leaves about 150 px for the words over five pinned rows; with a table of more than six rows the rows are not pinned. Hallmark: built parts and the book’s words, nothing a template would add; nothing to change. <b>Claude’s approval waits</b> for Francis’s rulings on ${FLAG(4)}, ${FLAG(7)} and ${FLAG(8)}, which change what the phone frames say.</td></tr>
+    <tr><td>Not checked</td><td>A screen reader; Larger text; a tablet held upright; WebKit; these frames beside the built screens (drawn from the approved pages and 06’s Code column, not from pictures of the app); the pop-up’s real width on an 1180 px tablet (these pages draw a 1024 px one); how the built toast sits while a sheet is open.</td></tr>
+  </table>
+`);
+
+for (const el of document.querySelectorAll('.phone')) el.classList.add('bit');
+for (const el of document.querySelectorAll('.dev h2, .phone h2, .bit h2, .two65 h2')) el.classList.add('bsub');
+for (const el of document.querySelectorAll('.fact .k, .mseq, .flab, .tabbar span, .dcap')) el.dataset.sc = '';
+applyBook();
+}
+</script>
+</body>
+</html>
