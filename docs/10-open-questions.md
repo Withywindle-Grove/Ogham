@@ -111,3 +111,8 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 
 **Wide PC screens** (2026-11-26, clo-21, `design/rulings/dec-creation-leftovers-2026-11-21.md`)
 - ⚑ Creation's two-column steps and review stretch to 1,440 px (`--page-max-wide`), then stay centred; text in a column stops at `--reading-width`. Do other screens (the Player tab, the GM's screens, the Scene) take the same cap? For a later design sitting. (`plans/creation-leftovers-2026-11-21.md`)
+
+**The fixes loop, FX7: a class offered only by its own methods** (`specs/fixes-loop.md`, Further Notes, "FX7's readings"; `design/rulings/fixes-loop-basic-only-2026-12-05.md`, fxb-1 to fxb-5 ruled). Not asked yet; each is written into FX7 as the designer's lean, and is asked before FX7 goes to a builder.
+- ⚑ **A class picked, then the method changed** (FX7 a). As built a change of method never clears the class. Lean: the draft holds it, kept and flagged for the GM (as fxb-4 keeps a kept draft's). Other choice: the change of method clears the pick, with a toast and Undo.
+- ⚑ **A kindred's Open classes** (FX7 b). The ruling names the Class step; a kindred's entry names classes too, as chips. Lean: a class the method hides is not a chip. Other choice: the chips as today.
+- ⚑ **A held class taken off** (FX7 d). A tap on its Picked ✓ removes it with no toast, and it cannot be picked again. Lean: as built, no new words. Other choice: a toast with Undo on that tap.
