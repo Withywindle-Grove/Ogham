@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 68, the magic loop, sitting A (cantrips after creation and at level-up; a trait's powers at the pick step). Drawn 2026-12-05, not approved</title>
+<title>December: page 68, the magic loop, sitting A (cantrips after creation and at level-up; a trait's powers at the pick step). Drawn and approved 2026-12-05</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -133,6 +133,10 @@
   .linkrow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:calc(var(--tap) + var(--space-3)); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); background:var(--sheet); margin:var(--space-2) 0; }
   .lk { color:var(--info); text-decoration:underline; text-underline-offset:var(--space-1); }
   .new { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  /* Cast as built (mg-14): the Magic tab's icon action (`ListRow actionIcon="magic-palm"`, ic-2), the shared stacked button,
+     the hand with a star (the icon set's `magic-palm`, Lorc, CC BY 3.0) above its word; parts.css .stacked-button */
+  .stk { flex-direction:column; gap:0; min-width:calc(var(--tap) * 2); padding:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  .stk svg { width:var(--space-5); height:var(--space-5); fill:currentColor; }
 </style>
 </head>
 <body>
@@ -154,7 +158,8 @@ const toast = (w) => `<div class="toast" role="status"><span>${w}</span><span cl
 
 // ---- the Magic tab (page 46, as built), with the new group ----
 const prepareRow = (sub) => `<div class="footrow" role="button" aria-label="Prepare. ${sub}"><span><b>Prepare</b><small>${sub}</small></span><span aria-hidden="true">›</span></div>`;
-const cast = (name) => `<span class="btn" role="button" aria-label="Cast ${name}">Cast</span>`;
+const PALM = 'M245.813 23.188c-1.228-.006-2.455.027-3.657.093-10.103.56-19.646 3.682-30.156 11.25l20.72 196.782c-8.394 2.127-16.676 4.47-24.814 7.094L137.72 57.812c-7.032-1.706-17.442-.3-27.126 4.626-10.248 5.213-19.034 13.84-22.813 22.937L155.03 261.5c-7.414 4.345-14.59 9.137-21.5 14.47l-74.343-94.25c-16.34.698-34.965 14.455-37.562 32.655C28.89 222.693 93.978 297.77 126 357.405c10.3 19.184 29.543 50.725 39.188 70.064 5.83 11.693 16.004 24.238 27.843 32.342 11.84 8.104 24.7 11.82 37.907 8.282l112.907-30.22c5.493-1.47 9.196-5.39 13.22-11.937 4.02-6.545 7.535-15.137 12.905-23 20.61-30.185 50.432-76.085 115.186-112.062-2.696-15.053-7.405-24.57-12.72-29.563-6.03-5.667-13.198-7.372-23.686-5.843-18.062 2.63-43.498 17.063-69.594 36.874-1.68 1.39-3.318 2.802-4.937 4.22l-7-61.252 42.5-155.718c-4.478-7.355-13.806-13.258-24.845-15.97-10.874-2.67-22.506-1.698-30.28 1.595l-38.75 149.874c-9.365 1.58-18.732 3.17-28.064 4.812L273.69 27.5c-10.057-2.52-19.284-4.272-27.875-4.313zM234.343 255l30.157 56.625 54.406-33.906-33.78 54.186L341.562 362l-64.157-2.188 2.188 64.032-30.03-56.344-54.283 33.813 33.97-54.438-56.53-30.125 63.78 2.156L234.344 255z';
+const cast = (name) => `<span class="btn stk" role="button" aria-label="Cast ${name}"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="${PALM}"/></svg><span>Cast</span></span>`;
 const spell = (name, line, o = {}) => `<div class="irow"><span role="button" aria-label="${name}, ${line}"><b>${o.cast ? `<s>${name}</s>` : name}</b>${o.dots ? `<span class="dots" aria-label="${o.dotsWords}">${o.dots}</span>` : ''}<small>${line}</small></span>${o.cast ? '' : cast(name)}</div>`;
 const lev = (w) => `<p class="levl">${w}</p>`;
 const SPARK = ['Spark of the Fen', 'Instant, touch. A small light'];
@@ -192,7 +197,7 @@ const opt = (name, line, state = 'pick') => `<div class="card${state === 'picked
 const lvFoot = (say, ph) => `<div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Confirm level 4</span></div>`;
 const levelUp = (picked, longName = false) => `${vbar('Level up', true)}<div class="col">
   <p class="counter">Downtime, level up</p><p class="h3" style="margin-top:var(--space-1)">Wren reaches level 4</p>
-  <p class="small" style="margin:0">Hit points: rolled 5, max 14 → 20 (the roll tiles above, as approved; not drawn again)</p>
+  <p class="small" style="margin:0">Hit points 14 → 19, rolled 5</p>
   <div class="h3">What changes</div>
   <div class="chg"><span>Spells a day, level 2</span><span class="v">0 → 1</span></div>
   <div class="chg"><span>Glimmers known</span><span class="v">3 → 4</span></div>
@@ -242,55 +247,55 @@ const fE2 = dev('ph', '68-E2-trait-power-375', traitStep(true));
 
 document.getElementById('out').innerHTML = `
 <h1>Page 68: the magic loop, sitting A</h1>
-<p class="note"><b>Not approved. Drawn 2026-12-05 for Francis’s sitting A.</b> Ruling: <code>docs/design/rulings/magic-loop-a-2026-12-05.md</code> (mg-1 to mg-6, ${F} 1 to ${F} 7). His answers: cantrips in play, “C” (the pack says always ready or prepared); new ones at level-up, “A” (the level-up asks, as creation does). Every frame draws a lean, not a ruling. Tablet landscape first, the PC where it differs, then the phone (Claude’s to approve). Light on the left, dark on the right. The list’s own word for level 0 is drawn as “Glimmer / Glimmers”; the app never writes “cantrip” (lv-1). Nothing here is a new component: the Magic tab and Prepare are page 46’s (as built), the sheet’s tab is sr-4’s, the level-up is the R1 board’s, the pop-up is the entry panel.</p>
+<p class="note"><b>Approved 2026-12-05: the tablet and PC frames by Francis (“Approve but cast needs an icon-button”), the phone frames by Claude.</b> Drawn 2026-12-05 for his sitting A and redrawn the same day to his answer: every Cast is now the Magic tab’s built Cast, the hand with a star above the word (mg-14), and the level-up’s hit-points line is a real line with a right sum (the driver’s fix). Ruling: <code>docs/design/rulings/magic-loop-a-2026-12-05.md</code> (mg-1 to mg-14; his answers to ${F} 1 to ${F} 7 are mg-7 to mg-13). His answers: cantrips in play, “C” (the pack says always ready or prepared); new ones at level-up, “A” (the level-up asks, as creation does), drawn now and built in the level-up loop (mg-11). Tablet landscape first, the PC where it differs, then the phone (Claude’s to approve). Light on the left, dark on the right. The list’s own word for level 0 is drawn as “Glimmer / Glimmers”; the app never writes “cantrip” (lv-1). Nothing here is a new component: the Magic tab and Prepare are page 46’s (as built), the sheet’s tab is sr-4’s, the level-up is the R1 board’s, the pop-up is the entry panel.</p>
 
-<h1>A. Cantrips always ready (the pack: <code>memorise: "all"</code>, ${F} 1; also the lean when it says nothing, ${F} 2)</h1>
-${frame('68-A1', '<b>Tablet.</b> Left, the Magic tab: a group before Level 1, headed with the list’s word and “at will” (“Glimmers, at will”), one row a known glimmer, each with Cast (${F} 4). Nothing about them in Prepare. Right, the full sheet’s Magic section beside the play column, <b>unchanged</b>: the Spell book already counts them apart (sp-1). No accent: nothing is asked.', pair(fA1))}
+<h1>A. Cantrips always ready (the pack: <code>memorise: "all"</code>, mg-7; also when it says nothing, mg-8)</h1>
+${frame('68-A1', '<b>Tablet.</b> Left, the Magic tab: a group before Level 1, headed with the list’s word and “at will” (“Glimmers, at will”), one row a known glimmer, each with Cast (mg-10). Nothing about them in Prepare. Right, the full sheet’s Magic section beside the play column, <b>unchanged</b>: the Spell book already counts them apart (sp-1). No accent: nothing is asked.', pair(fA1))}
 ${frame('68-A2', '<b>PC window (1440).</b> The same two columns with more room; nothing else differs. Drawn once.', pair(fA2))}
-${frame('68-A3, A4', '<b>Phone, 375.</b> The tab alone. A4: after a cast, the toast with Undo; the row is <b>not</b> crossed out (at will). Reed whistle shows a pack that sets <code>usesPerDay</code>: its dots, “2 of 3 left today” to a screen reader (${F} 4).', pair(fA3) + gap + pair(fA4))}
+${frame('68-A3, A4', '<b>Phone, 375.</b> The tab alone. A4: after a cast, the toast with Undo; the row is <b>not</b> crossed out (at will). Reed whistle shows a pack that sets <code>usesPerDay</code>: its dots, “2 of 3 left today” to a screen reader; the last use crosses the row out until the day returns (mg-10).', pair(fA3) + gap + pair(fA4))}
 
-<h1>B. Cantrips prepared each day, in their own group (the pack: <code>memorise: 3</code>, ${F} 1, ${F} 3)</h1>
+<h1>B. Cantrips prepared each day, in their own group (the pack: <code>memorise: 3</code>, mg-7, mg-9)</h1>
 ${frame('68-B1', '<b>Tablet, the Magic tab.</b> “Glimmers, 3 a day”, as a spell level is shown: what was chosen, “×2” for one chosen twice, a cast one crossed out and saying “Cast” (mm-1). The sheet’s Magic section is unchanged.', pair(fB1))}
 ${frame('68-B2', '<b>Tablet, Prepare.</b> The glimmers’ group first, “Glimmers, 3 a day. 2 chosen”, a − N + stepper a glimmer in the book, then the levels as built. Same as yesterday carries the glimmers too. A full group answers + with its pop-up (“Glimmers are full”), as a level does. The foot counts every empty slot, glimmers included.', pair(fB2))}
 ${frame('68-B3, B4', '<b>Phone, 375.</b> The same.', pair(fB3) + gap + pair(fB4))}
 
-<h1>C. New cantrips at level-up (mg-3; where it is built is ${F} 5)</h1>
-${frame('68-C1', '<b>Tablet, the level-up preview</b> (the R1 board, M7-2, never built; drawn in creation’s shell). Under What changes, “Glimmers known 3 → 4”, then the pick, in creation’s words and rows: “Glimmers: pick 1”, the Option rows, only the glimmers not in the book. Learn a spell follows as 05 has it. The foot counts both down; Confirm stays tappable and says what is missing (never disabled). The accent is Confirm, the preview’s one act.', pair(fC1))}
-${frame('68-C2', '<b>Tablet, picked.</b> The picked row on the wash with “Picked ✓”; it can be changed until Confirm.', pair(fC2))}
-${frame('68-C3', '<b>Phone, 375.</b> One column; the foot’s state on its own line.', pair(fC3))}
+<h1>C. New cantrips at level-up (mg-3; drawn now, built in the level-up loop, not this one: mg-11)</h1>
+${frame('68-C1', '<b>Tablet, the level-up preview</b> (the R1 board, M7-2, never built; drawn in creation’s shell). Under What changes, “Glimmers known 3 → 4”, then the pick, in creation’s words and rows: “Glimmers: pick 1”, the Option rows, only the glimmers not in the book. Learn a spell follows as 05 has it. The foot counts both down; Confirm stays tappable and says what is missing (never disabled). The accent is Confirm, the preview’s one act. The hit-points line stands for the level-up’s roll tiles (the R1 board), which are not drawn again here.', pair(fC1))}
+${frame('68-C2', '<b>Tablet, picked.</b> The picked row on the wash with “Picked ✓”; it can be changed until Confirm. The hit-points line stands for the roll tiles, not drawn again.', pair(fC2))}
+${frame('68-C3', '<b>Phone, 375.</b> One column; the foot’s state on its own line. The hit-points line stands for the roll tiles, not drawn again.', pair(fC3))}
 
 <h1>D. Messy data</h1>
-${frame('68-D1', '<b>12 glimmers, always ready, and a long character name.</b> The group folds after 8, “4 more”, as the sheet’s tabs fold (sr-4) (critique 3). The 44-letter glimmer wraps to two lines beside Cast.', pair(fD1))}
+${frame('68-D1', '<b>12 glimmers, always ready, and a long character name.</b> The group folds after 8, “4 more”, as the sheet’s tabs fold (sr-4) (critique 3). The 44-letter glimmer wraps to two lines beside Cast; Cast keeps its size.', pair(fD1))}
 ${frame('68-D2, D3', '<b>0.</b> D2: a class whose known count is 0 at this level shows no group at all, not an empty one. D3: a prepared group with slots but no glimmer in the book: its line, then one short line in place of rows, as Prepare does for an empty level (“No glimmers to choose: none in your book.”).', pair(fD2) + gap + pair(fD3))}
-${frame('68-D4', '<b>The 44-letter glimmer at level-up.</b> It wraps between the ⓘ and Pick.', pair(fD4))}
+${frame('68-D4', '<b>The 44-letter glimmer at level-up.</b> It wraps between the ⓘ and Pick. The hit-points line stands for the roll tiles, not drawn again.', pair(fD4))}
 
-<h1>E. A trait’s powers at the pick step (mg-4: missing today; ${F} 6)</h1>
-${frame('68-E1', '<b>Tablet.</b> The trait’s entry, opened from its row on the pick step: Roll and Rules as built, then the proposed <b>Powers</b>, one line a power: its name, its uses in words, and “Casts” with the spell as a tap to its entry. Marked by an edge in the info colour here only to show what is new; the build has no edge. The pick row is unchanged.', pair(fE1))}
+<h1>E. A trait’s powers at the pick step (mg-4: missing today; mg-12)</h1>
+${frame('68-E1', '<b>Tablet.</b> The trait’s entry, opened from its row on the pick step: Roll and Rules as built, then <b>Powers</b> (mg-12), one line a power: its name, its uses in words, and “Casts” with the spell as a tap to its entry. Marked by an edge in the info colour here only to show what is new; the build has no edge. The pick row is unchanged.', pair(fE1))}
 ${frame('68-E2', '<b>Phone, 375.</b> The entry as a sheet from the foot.', pair(fE2))}
 
 <h1>Critique (impeccable critique, done by hand by the drawer: the skill is not installed in this worktree, no detector ran, and it is not an independent read)</h1>
 <table class="sc">
-<tr><th>#</th><th>Finding</th><th>Fix proposed</th></tr>
-<tr><td>1</td><td>Score 31 of 40 (status 3, match 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a player with an always-ready caster on a tablet in play; a player preparing the night before; a player levelling up who gains a glimmer.</td><td>For reading.</td></tr>
-<tr><td>2</td><td><b>“at will” is new to the voice guide</b> (68-A1). A new player may not know it means “no limit”.</td><td>Keep “at will” (the table’s words), or “Glimmers, no limit”. Francis picks.</td></tr>
-<tr><td>3</td><td><b>Twelve rows push the spell levels below the fold</b> (68-D1) on a phone: the slotted spells, which run out, are what the player checks most.</td><td>Fold the at-will group after 8 (“4 more”, the sheet’s fold), as drawn; or put the at-will group after the levels.</td></tr>
-<tr><td>4</td><td><b>Cast on an at-will row looks the same as Cast on a slotted one</b> (68-A1), though one spends nothing.</td><td>The group’s heading says it; the toast does not say anything is spent. No new mark. ${F} 4 decides whether Cast is there at all.</td></tr>
-<tr><td>5</td><td><b>The level-up’s two pick groups</b> (68-C1): the glimmer pick inline and Learn a spell as a link row read as two different patterns for one act.</td><td>Keep Learn a spell as 05 has it (its own picker, many levels); the glimmer pick is short, so inline. Or both inline. Francis picks.</td></tr>
-<tr><td>6</td><td><b>The Powers line repeats what Rules says</b> (68-E1).</td><td>Accept: the uses and the Casts tap are not in Rules, and a player scanning for “what can it do” finds it labelled. Or drop Powers and leave Rules alone (mg-4 stays a gap).</td></tr>
-<tr><td>7</td><td><b>Prepare grows by a group at the top</b> (68-B2): a player who prepares only spells scrolls past it each time.</td><td>Accept: glimmers come first because level 0 comes first everywhere else (the book, the tab). The group is short.</td></tr>
-<tr><td>8</td><td><b>The full sheet is unchanged</b> (68-A1): a player reading the sheet cannot tell whether the glimmers are always ready or prepared.</td><td>Accept: the Magic tab says it, one column away. No change.</td></tr>
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Francis’s pick, 2026-12-05</th></tr>
+<tr><td>1</td><td>Score 31 of 40 (status 3, match 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a player with an always-ready caster on a tablet in play; a player preparing the night before; a player levelling up who gains a glimmer.</td><td>For reading.</td><td>For reading.</td></tr>
+<tr><td>2</td><td><b>“at will” is new to the voice guide</b> (68-A1). A new player may not know it means “no limit”.</td><td>Keep “at will” (the table’s words), or “Glimmers, no limit”. Francis picks.</td><td>“A”: keep “at will”.</td></tr>
+<tr><td>3</td><td><b>Twelve rows push the spell levels below the fold</b> (68-D1) on a phone: the slotted spells, which run out, are what the player checks most.</td><td>Fold the at-will group after 8 (“4 more”, the sheet’s fold), as drawn; or put the at-will group after the levels.</td><td>“A”: fold after 8 (“4 more”), as drawn.</td></tr>
+<tr><td>4</td><td><b>Cast on an at-will row looks the same as Cast on a slotted one</b> (68-A1), though one spends nothing.</td><td>The group’s heading says it; the toast does not say anything is spent. No new mark. ${F} 4 decides whether Cast is there at all.</td><td>Settled by ${F} 4 “A” (mg-10): Cast stays, no new mark.</td></tr>
+<tr><td>5</td><td><b>The level-up’s two pick groups</b> (68-C1): the glimmer pick inline and Learn a spell as a link row read as two different patterns for one act.</td><td>Keep Learn a spell as 05 has it (its own picker, many levels); the glimmer pick is short, so inline. Or both inline. Francis picks.</td><td>“A”: as drawn.</td></tr>
+<tr><td>6</td><td><b>The Powers line repeats what Rules says</b> (68-E1).</td><td>Accept: the uses and the Casts tap are not in Rules, and a player scanning for “what can it do” finds it labelled. Or drop Powers and leave Rules alone (mg-4 stays a gap).</td><td>Settled by ${F} 6 “A” (mg-12): Powers stays.</td></tr>
+<tr><td>7</td><td><b>Prepare grows by a group at the top</b> (68-B2): a player who prepares only spells scrolls past it each time.</td><td>Accept: glimmers come first because level 0 comes first everywhere else (the book, the tab). The group is short.</td><td>Accepted as proposed.</td></tr>
+<tr><td>8</td><td><b>The full sheet is unchanged</b> (68-A1): a player reading the sheet cannot tell whether the glimmers are always ready or prepared.</td><td>Accept: the Magic tab says it, one column away. No change.</td><td>Accepted as proposed.</td></tr>
 </table>
 
-<h1>The questions these frames carry</h1>
+<h1>The questions these frames carried, and Francis’s answers (2026-12-05)</h1>
 <table class="sc">
-<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th></tr>
-<tr><td>1</td><td>A, B</td><td>Where the pack says it: the existing <code>known.memorise</code>, given a meaning</td><td><code>"all"</code> always ready; a number, prepared, that many a day</td></tr>
-<tr><td>2</td><td>A</td><td>The pack says nothing</td><td>Always ready; <code>pack:check</code> warns</td></tr>
-<tr><td>3</td><td>B</td><td>A prepared group growing with level</td><td><code>byLevel[].memorise</code> overrides; none at all, the known count</td></tr>
-<tr><td>4</td><td>A3, A4</td><td>Cast on an always-ready glimmer</td><td>Cast stays; logs, starts what it brings, never crossed out; dots with <code>usesPerDay</code></td></tr>
-<tr><td>5</td><td>C</td><td>Where the level-up step is built</td><td>In the level-up loop (cl-8), frames approved now</td></tr>
-<tr><td>6</td><td>E</td><td>A trait’s powers at the pick step</td><td>A Powers line in the opened entry</td></tr>
-<tr><td>7</td><td>none</td><td>The old trait-entry <code>spells: { add, replace }</code></td><td>Retire it; the packs move to patrons</td></tr>
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th><th>Ruled</th></tr>
+<tr><td>1</td><td>A, B</td><td>Where the pack says it: the existing <code>known.memorise</code>, given a meaning</td><td><code>"all"</code> always ready; a number, prepared, that many a day</td><td>“A” (mg-7)</td></tr>
+<tr><td>2</td><td>A</td><td>The pack says nothing</td><td>Always ready; <code>pack:check</code> warns</td><td>“A” (mg-8)</td></tr>
+<tr><td>3</td><td>B</td><td>A prepared group growing with level</td><td><code>byLevel[].memorise</code> overrides; none at all, the known count</td><td>“A” (mg-9)</td></tr>
+<tr><td>4</td><td>A3, A4</td><td>Cast on an always-ready glimmer</td><td>Cast stays; logs, starts what it brings, never crossed out; dots with <code>usesPerDay</code></td><td>“A” (mg-10)</td></tr>
+<tr><td>5</td><td>C</td><td>Where the level-up step is built</td><td>In the level-up loop (cl-8), frames approved now</td><td>“A” (mg-11); replaces his scope answer Q3 “A” for this loop</td></tr>
+<tr><td>6</td><td>E</td><td>A trait’s powers at the pick step</td><td>A Powers line in the opened entry</td><td>“A” (mg-12)</td></tr>
+<tr><td>7</td><td>none</td><td>The old trait-entry <code>spells: { add, replace }</code></td><td>Retire it; the packs move to patrons</td><td>“B” (mg-13): retire it; the Pack Creator moves the packs first</td></tr>
 </table>
 
 <h1>Self-review and the phone audit (impeccable audit by hand; Hallmark read and applied where it fits)</h1>
@@ -299,10 +304,11 @@ ${frame('68-E2', '<b>Phone, 375.</b> The entry as a sheet from the foot.', pair(
 <tr><td>Nielsen’s 10</td><td>Status: the group’s heading says always ready or how many a day; Prepare’s line counts. Match: the list’s own word for its level. Control: Cast has Undo; a pick changes until Confirm. Consistency: the tab’s, Prepare’s and creation’s own rows only. Error prevention: Confirm is never disabled and says what is missing. Recognition: everything known is listed. Flexibility: none added. Minimalism: one group each place. Recovery: Undo. Help: the entry on a name’s tap.</td></tr>
 <tr><td>Every state</td><td>Drawn: always ready; with uses; prepared, partly cast; Prepare partly filled; level-up unpicked and picked; 0 known; 0 in the book with slots; 12; a 44-letter name; a long character name. Not drawn: loading, error, offline (as built for the tab and Prepare); two devices.</td></tr>
 <tr><td>Contrast (06’s tokens, light / dark)</td><td>Ink on the page 17.1 / 15.9; muted lines on the page 6.8 / 8.3; ink on the Selected wash 14.8 / 11.5; the label colour on the pop-up 5.35 / 5.26; the Casts link (info) on the pop-up 7.05 / 7.10; a control’s border on the sheet 3.75 / 3.30; the toast 17.1 / 15.9. Nothing rests on colour alone: a cast glimmer is crossed out and says “Cast”, a picked row says “Picked ✓”, the dots are counted in words for a screen reader. No greyscale strip is owed.</td></tr>
-<tr><td>44 px, 8 px between</td><td>Every Cast, stepper −/+, Pick, ⓘ, fold button, Undo and bar icon is at least 44 by 44; Cast buttons one above the other stand at least 8 px apart (each row 56 px or more); the stepper’s − and + 8 px either side of the number.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Every Cast (the stacked button: the icon above its word, 88 px wide, at least 44 high), stepper −/+, Pick, ⓘ, fold button, Undo and bar icon is at least 44 by 44; Cast buttons one above the other stand at least 8 px apart (each row 56 px or more); the stepper’s − and + 8 px either side of the number.</td></tr>
 <tr><td>375 px</td><td>Every phone frame 375 wide; the long names wrap; nothing past the edge; the long character name is cut with dots in the bar, as built.</td></tr>
 <tr><td>One accent; no disabled button; Undo over confirm</td><td>No accent on the Magic tab or Prepare (nothing asked); Confirm on the level-up; Pick in the trait’s entry (the step’s Next is plain while the entry is open). Nothing greyed; no confirm dialog.</td></tr>
-<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above, at 375 px; no fault found. Hallmark: built parts and the pack’s words, nothing a template would add. Not yet approved: they follow the tablet frames’ rulings.</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above, at 375 px; no fault found. Hallmark: built parts and the pack’s words, nothing a template would add. <b>Approved by Claude, 2026-12-05</b>, with the driver’s fix: frames C1, C2, C3 and D4 showed a drawing note as the app’s words and a wrong sum on the hit-points line (“max 14 → 20” with 5 rolled); the line is now “Hit points 14 → 19, rolled 5” and the note is in each frame’s caption. Re-checked at 375 px after the icon Cast: see the next row.</td></tr>
+<tr><td>The redraw (mg-14)</td><td>Measured in Chrome on this page: every Cast in A1 to A4, B1, B3, D1 and D2 is 88 by 55 px, one size; Casts one above the other stand 10 px apart; a row with Cast is 65 px (78 with the 44-letter name, D1); nothing passes a frame’s right edge at 375 px. Read aloud “Cast &lt;spell&gt;”; the icon is hidden from a screen reader. The icon is the one 06 already names for Cast (<code>magic-palm</code>, ic-2), so no new icon. Redrawn and shot again: A1 to A4, B1, B3, C1 to C3, D1, D2, D4; B2, B4, D3, E1 and E2 did not change.</td></tr>
 <tr><td>Not checked</td><td>A screen reader; Larger text; WebKit (Chrome only); the page’s fonts (system fallbacks); a second, independent critique; these frames beside pictures of the built tab at 1180 px (drawn from page 46 and the code). The level-up preview has no built screen to compare with.</td></tr>
 </table>
 `;

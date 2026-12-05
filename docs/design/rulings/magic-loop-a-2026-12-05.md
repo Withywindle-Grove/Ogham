@@ -1,7 +1,7 @@
 ---
 status: pending
-milestone: the magic loop, sitting A (mg-1 to mg-6, ⚑ 1 to ⚑ 7): cantrips after creation and at level-up (G-49), a trait's powers at the pick step (G-213), the old trait-entry spell form (G-62)
-absorbed-into: `docs/09-new/magic-loop-a.md` (the 09 lines); `docs/11-modelling-gaps.md` (G-49, G-62, G-213 statuses); `docs/design/mockups/index.md` (page 68, drawn, not approved). Not yet absorbed: 05, 06 and 07, which wait for Francis's rulings on ⚑ 1 to ⚑ 7 and his approval of page 68, then the loop's spec
+milestone: the magic loop, sitting A (mg-1 to mg-14; ⚑ 1 to ⚑ 7 ruled 2026-12-05 as mg-7 to mg-13, page 68 approved as mg-14): cantrips after creation and at level-up (G-49), a trait's powers at the pick step (G-213), the old trait-entry spell form (G-62)
+absorbed-into: `docs/09-new/magic-loop-a.md` (the 09 lines); `docs/11-modelling-gaps.md` (G-49, G-62, G-213 statuses); `docs/design/mockups/index.md` (page 68, approved 2026-12-05). Not yet absorbed: 05, 06, 07, 08 and `docs/pack-checker.md`, which the loop's spec carries (`/to-spec`); mg-3's 05 and 06 lines wait for the level-up loop's spec (mg-11)
 supersedes: none. mg-2 adds to 09 2026-11-01 (G-49, G-63: `spellcasting.known`, list level 0) and keeps it; sp-1 (09 2026-11-10, "Spell book: 1 spell, 3 cantrips") and sr-4 (06, Magic section) stand
 ---
 
@@ -9,7 +9,7 @@ supersedes: none. mg-2 adds to 09 2026-11-01 (G-49, G-63: `spellcasting.known`, 
 
 Compiled by the designer as a studio worker from the driver's scope talk with Francis (5 Dec 2026). His answers are quoted exactly; the intent is `docs/intents/magic-loop-2026-12-05.md`. Where he did not say, it is a ⚑ with a lean (A — Builder, B — Critic, Synthesis), never a decision.
 
-**Mockup:** `docs/design/mockups/december/68-magic-loop-sitting-a.html` (page 68: the Magic tab and the full sheet with cantrips always ready; the same prepared, with Prepare; the level-up step; messy data; the trait pick step with a power). Tablet landscape first, then the PC, then the phone. Not approved.
+**Mockup:** `docs/design/mockups/december/68-magic-loop-sitting-a.html` (page 68: the Magic tab and the full sheet with cantrips always ready; the same prepared, with Prepare; the level-up step; messy data; the trait pick step with a power). Tablet landscape first, then the PC, then the phone. Approved 2026-12-05, with Cast redrawn as its icon button (mg-14).
 
 **Words in this file.** "Cantrip" here means a spell at the list level `known.listLevel` names (0 by default). On screen the app never writes "cantrip": it writes the list's word for that level, else "Level 0" (lv-1). The drawings use an invented list whose level 0 is "Glimmer" / "Glimmers".
 
@@ -123,6 +123,92 @@ Drawn for the loop's sitting A, with the critique's findings beside it (by hand:
 **B — Critic.** Two shapes for one idea, two readers, and the zine would apply both forms twice for the same gods. Patrons (G-204) were built to replace it: their own step, their garb, their swaps in Prepare.
 
 **Synthesis (lean): B, retire it.** The Pack Creator moves the supplement's cults to `patrons` and drops the zine's trait copies. 07 drops `add` and `replace` (keeping `spells.roll`), and `pack:check` warns on them ("not read: write a patron"). This costs pack work, not app work. Until the supplement is moved, its cult spells still reach no one, so the move goes first.
+
+## Francis's rulings, 5 December 2026 (mg-7 to mg-14)
+
+He answered each ⚑ through the driver on 5 December; his words are quoted. Each ⚑ above stays as it was put to him.
+
+## mg-7. Where the pack says it (⚑ 1)
+
+Francis: "A".
+
+- `spellcasting.known.memorise` keeps its name and gets its meaning: `"all"` = every known cantrip is always ready, cast at will (with `usesPerDay`, that many a day each); a number = prepared each day in their own group in Prepare, that many a day.
+- One line in 07 says it. No new field.
+- The Pack Creator checks which packs set it and how.
+
+**Docs to update:** 07 (`spellcasting.known`), through the loop's spec. 09: the mg-7 line.
+
+## mg-8. When the pack says nothing (⚑ 2)
+
+Francis: "A".
+
+- A `known` block at list level 0 without `memorise` is always ready.
+- `pack:check` warns on it: "say whether these are always ready or prepared".
+
+**Docs to update:** 07; `docs/pack-checker.md` (the warning), through the loop's spec. 09: the mg-8 line.
+
+## mg-9. A prepared group's size (⚑ 3)
+
+Francis: "A".
+
+- A `byLevel` row may carry its own `memorise` (`{ level, count, memorise }`), read like `count`: the highest row at or under the level.
+- The block's `memorise` number is the default. With no number anywhere, a prepared group holds the known count.
+
+**Docs to update:** 07, through the loop's spec. 09: the mg-9 line.
+
+## mg-10. Cast on an always-ready cantrip (⚑ 4)
+
+Francis: "A".
+
+- Cast stays on each row. It logs, starts what the spell brings and shows the toast with Undo. The row is never crossed out.
+- With `usesPerDay` the row shows that many dots and Cast hollows one, as a power's uses do. The last use crosses the row out until the day returns.
+- This settles critique 4 of page 68: no new mark.
+
+**Docs to update:** 05 (Spells: Cast); 06 (the Magic tab), through the loop's spec. 09: the mg-10 line.
+
+## mg-11. The level-up step: drawn now, built in the level-up loop (⚑ 5)
+
+Francis: "A".
+
+- Page 68's frames C1 to C3 and D4 are approved as the level-up preview's cantrip pick. **It is built in the level-up loop (cl-8), beside Learn a spell, not in this loop.**
+- **This replaces, for this loop, his scope answer Q3 "A" (mg-3).** mg-3 still says what the level-up does; this loop does not build it.
+- Until the level-up loop, a new cantrip has no way into the app: Give a spell… (mp-19) is not built either.
+- This loop builds mg-2 (always ready or prepared), mg-10, mg-12 and the pack checks of mg-8 and mg-13.
+
+**Docs to update:** 08 (the level-up loop carries mg-3), with the spec; 05 (Level up: Additions) and 06 (Level-up preview) wait for the level-up loop's spec. 09: the mg-11 line.
+
+## mg-12. A trait's powers at the pick step (⚑ 6)
+
+Francis: "A".
+
+- A **Powers** heading in the entry the pick row opens, after Rules: one line a power, its name, its uses in words, and "Casts <spell>" as a tap to the spell's entry. Read from `entries[].abilities`.
+- The pick row is unchanged.
+- A power is listed even when Rules already says it: its uses and the spell link are not in Rules. This settles critique 6.
+- Words only, on a listed part (`EntryPanel` headings); no new component.
+
+**Docs to update:** 06 (Trait pick step's entry), through the loop's spec; 11 G-213 (done). 09: the mg-12 line.
+
+## mg-13. Retire `spells: { add, replace }` (⚑ 7)
+
+Francis: "B".
+
+- **The Pack Creator goes first:** the supplement's cults move to `patrons`, and the zine's trait copies of its gods are dropped (its `patrons` stay).
+- Then 07 drops `add` and `replace` from trait entries and keeps `spells.roll` (G-96). `pack:check` warns on them: "not read: write a patron".
+- Pack work, no app work. Until the move, the supplement's cult spells reach no player.
+
+**Docs to update:** 07; `docs/pack-checker.md`, through the loop's spec; 11 G-62 (done). 09: the mg-13 line.
+
+## mg-14. Page 68 approved, Cast with its icon
+
+Francis: "Approve but cast needs an icon-button".
+
+- **Every Cast on page 68 is the Magic tab's Cast as built:** the icon action (`ListRow actionIcon="magic-palm"`, ic-2), the shared stacked button with the hand with a star above the word "Cast". Read aloud "Cast <spell>"; 88 by 55 px, one size, 10 px between Casts one above another.
+- **The icon** is the one 06 already names for Cast (`magic-palm`), so no new icon. The word stays under it: 06's stacked button is never the icon alone (stk-1).
+- **Critique picks:** 2 "A" (keep "at will"); 3 "A" (fold after 8, "4 more"); 5 "A" (as drawn: the glimmer pick inline, Learn a spell its link row). 4 and 6 are settled by mg-10 and mg-12. 7 and 8 are accepted as proposed (glimmers first in Prepare; the full sheet unchanged).
+- **The driver's fix**, approved with the phones: frames C1, C2, C3 and D4 showed a drawing note as the app's words and a wrong sum on the hit-points line. The line is now "Hit points 14 → 19, rolled 5"; the note is in each frame's caption.
+- **Approved 2026-12-05:** the tablet and PC frames by Francis; the phone frames by Claude, from the audit on the page.
+
+**Docs to update:** `design/mockups/index.md` (page 68 approved, done); 06 (the Magic tab's always-ready group, Prepare's group, the Trait pick step's entry), through the loop's spec. 09: the mg-14 line.
 
 ## Assumptions
 - A cantrip picked at creation is already in the book (the step writes it last; `bookOf`, `firstSpells.ts`). No stored data changes for existing characters: an always-ready class shows them at once, and a prepared one chooses them at its next Prepare. Under fsr-1 a new caster's first choice is ready at once.
