@@ -11,6 +11,42 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 
 /**
+ * A weapon category (pp-22, ruled 2026-12-05 at sitting B, B-2): a category whose id holds the word "weapon"
+ * (`weapon`, `weapons`, `magic-weapon`), read from the id as ammunition's is (useWords.ts, #552). No field of its own.
+ */
+export const WEAPON_CATEGORY = /(^|-)weapons?(-|$)/;
+export const isWeaponCategory = (category: unknown): boolean => typeof category === 'string' && WEAPON_CATEGORY.test(category.toLowerCase());
+
+/**
+ * An item read through its base (pp-6, eq-1): `item.base` is the setting's entry its `baseId` names, added by the caller
+ * (EquipWarning.tsx, asItem); an item without one, or whose base the setting lacks, is read on its own. The item counts
+ * as its own id and its base's; its weapon tags are its base's with its own added; its category is its base's.
+ */
+function throughBase(item: Record<string, unknown>): { ids: string[]; tags: string[]; category: unknown; hands: unknown } {
+  const base = isRecord(item.base) ? item.base : null;
+  const own = typeof item.id === 'string' ? [item.id] : [];
+  if (!base) return { ids: own, tags: strings(item.weaponTags), category: item.category, hands: item.hands };
+  return {
+    ids: [...own, ...(typeof base.id === 'string' ? [base.id] : [])],
+    tags: [...strings(base.weaponTags), ...strings(item.weaponTags)],
+    category: typeof base.category === 'string' ? base.category : item.category,
+    hands: item.hands ?? base.hands,
+  };
+}
+
+/**
+ * Whether the class's list reads an item as a weapon (pp-5): its category, through its base (pp-6), is a weapon category
+ * and it carries a `weapon` block or weapon tags. Gear (a torch, oil, holy water) is not, whatever block or tags it
+ * carries; ammunition carries a `weapon` block only for its magic bonus (mw-3): it isn't a weapon the class must allow.
+ */
+export function isListedWeapon(item: Value): boolean {
+  if (!isRecord(item)) return false;
+  const { category } = throughBase(item);
+  if (isAmmunition(category) || !isWeaponCategory(category)) return false;
+  return isRecord(item.weapon) || strings(item.weaponTags).length > 0;
+}
+
+/**
  * Whether a class rule permits an item (docs/07 "What allows() checks"). armourAllowed: armour passes when its
  * types are "any" or include the item's armourType or its armour.tier (G-65). Magic armour of armourType "chosen" is
  * checked against its `chosenBase` (the base item, added by the caller); before one is chosen, against the bases it
@@ -18,19 +54,21 @@ const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v 
  * when none fits (area 3 re-check, 2026-11-03; docs/plans/m5b-review-area-3.md). A shield when shields
  * is true, or "wood"/"metal" is in its material. weaponsAllowed: by mode any (not excluded), list (named, or a tag
  * in alsoAllowTags) or tags (a tag in allowTags; with oneHandedMelee, any one-handed melee weapon). Optional ids
- * aren't read here: equipBlocks lets them pass.
+ * aren't read here: equipBlocks lets them pass. An item carrying its `base` (pp-6, eq-1) is read through it: it counts as
+ * its own id and its base's (a list naming either passes it; an `exclude` naming either refuses it), with its base's
+ * weapon tags and its own, and its own hands or else its base's.
  */
 export function allows(rule: Value, item: Value): boolean {
   if (!isRecord(rule) || !isRecord(item)) return false;
-  const id = typeof item.id === 'string' ? item.id : '';
-  const tags = strings(item.weaponTags).map((t) => t.toLowerCase());
+  const read = throughBase(item);
+  const tags = read.tags.map((t) => t.toLowerCase());
   if (typeof rule.mode === 'string') {
     const ids = strings(rule.ids);
-    if (rule.mode === 'any') return !strings(rule.exclude).includes(id);
-    if (rule.mode === 'list') return ids.includes(id) || strings(rule.alsoAllowTags).some((t) => tags.includes(t.toLowerCase()));
+    if (rule.mode === 'any') return !strings(rule.exclude).some((x) => read.ids.includes(x));
+    if (rule.mode === 'list') return read.ids.some((x) => ids.includes(x)) || strings(rule.alsoAllowTags).some((t) => tags.includes(t.toLowerCase()));
     if (rule.mode === 'tags') {
       if (strings(rule.allowTags).some((t) => tags.includes(t.toLowerCase()))) return true;
-      return rule.oneHandedMelee === true && item.hands !== 2 && tags.includes('melee');
+      return rule.oneHandedMelee === true && read.hands !== 2 && tags.includes('melee');
     }
     return false;
   }
@@ -122,11 +160,13 @@ export function weaponRulesOf(rules: Value): WeaponRule[] {
 
 /**
  * The first weapon rule for an item's category (eq-7): a rule's `category` is a weapon tag the item carries, or the
- * item's own `category`, matched without regard to case. Null when no rule names it.
+ * item's own `category`, matched without regard to case; an item with a base, its base's category and weapon tags with
+ * its own tags added (pp-6). Null when no rule names it.
  */
 export function weaponRuleFor(rules: Value, item: Value): WeaponRule | null {
   if (!isRecord(item)) return null;
-  const kinds = [...strings(item.weaponTags), ...(typeof item.category === 'string' ? [item.category] : [])].map((t) => t.toLowerCase());
+  const read = throughBase(item);
+  const kinds = [...read.tags, ...(typeof read.category === 'string' ? [read.category] : [])].map((t) => t.toLowerCase());
   return weaponRulesOf(rules).find((r) => kinds.includes(r.category.toLowerCase())) ?? null;
 }
 
@@ -159,7 +199,7 @@ const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? '') : `
  */
 export function allowedByRule(character: Value, item: Value, weaponRules: Value): WeaponRule | null {
   if (!isRecord(character) || !isRecord(character.class) || !isRecord(item)) return null;
-  if (isAmmunition(item.category) || !(isRecord(item.weapon) || strings(item.weaponTags).length > 0)) return null;
+  if (!isListedWeapon(item)) return null;
   const list = limitsInPlay(character.class, character.formId ?? null).weaponsAllowed;
   if (!isRecord(list) || allows(list, item)) return null;
   const verdict = weaponRuleVerdict(weaponRules, character.class, item);
@@ -174,7 +214,8 @@ export function allowedByRule(character: Value, item: Value, weaponRules: Value)
  * is in play, and the setting drops `optional` while its option is off (optionGate.ts; the options audit's arcane
  * staves). A weapon the class's list lacks still passes when a rules set's weapon rule for its category includes the
  * class's combat category (`weaponRules`, eq-7), unless the class is on the rule's `exceptClasses` (mb-4); blocked,
- * the reason names the rule and its note.
+ * the reason names the rule and its note. Only an item in a weapon category is a weapon here (pp-5, isListedWeapon), and
+ * an item with a base is read through it (pp-6): the list, the weapon rules and the kindred's limit.
  */
 export function equipBlocks(character: Value, item: Value, weaponRules: Value = null): string[] {
   return equipBlocksApart(character, item, weaponRules).map(blockWords);
@@ -213,9 +254,8 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
     const rule = limits.armourAllowed;
     return isRecord(rule) && !allows(rule, item) ? [because(rule)] : [];
   }
-  // Ammunition carries a `weapon` block only for its magic bonus (mw-3): it isn't a weapon the class must allow.
-  const isWeapon = !isAmmunition(item.category) && (isRecord(item.weapon) || strings(item.weaponTags).length > 0);
-  if (!isWeapon) return [];
+  // Gear in hand (a torch, oil) and ammunition aren't weapons the class must allow (pp-5, mw-3).
+  if (!isListedWeapon(item)) return [];
   const rule = limits.weaponsAllowed;
   const { classOk, verdict } = classWeaponCheck(cls, limits.weaponsAllowed, item, weaponRules);
   if (!classOk) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
@@ -231,8 +271,8 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
 /** The class side of the weapon check: the list in play (its optional ids pass), else a weapon rule's verdict (eq-7). */
 function classWeaponCheck(cls: Value, rule: Value, item: Value, weaponRules: Value): { classOk: boolean; verdict: ReturnType<typeof weaponRuleVerdict> } {
   const optional = isRecord(rule) && isRecord(rule.optional) ? strings(rule.optional.ids) : [];
-  const id = isRecord(item) && typeof item.id === 'string' ? item.id : null;
-  const listOk = !isRecord(rule) || (id !== null && optional.includes(id)) || allows(rule, item);
+  const ids = isRecord(item) ? throughBase(item).ids : [];
+  const listOk = !isRecord(rule) || ids.some((x) => optional.includes(x)) || allows(rule, item);
   const verdict = listOk ? null : weaponRuleVerdict(weaponRules, cls, item);
   return { classOk: listOk || verdict?.allowed === true, verdict };
 }
