@@ -81,7 +81,7 @@ describe('pendingMigrations', () => {
     expect(byName).toEqual(['mossy-tower', 'bog-lurker', 'bog-lurker-two']);
   });
 
-  it.fails("ignores a hook's GIT_DIR and GIT_INDEX_FILE and reads the repository at cwd", () => {
+  it("ignores a hook's GIT_DIR and GIT_INDEX_FILE and reads the repository at cwd", () => {
     const other = mkdtempSync(path.join(tmpdir(), 'migrations-pending-other-'));
     const saved = { GIT_DIR: process.env.GIT_DIR, GIT_INDEX_FILE: process.env.GIT_INDEX_FILE };
     try {
