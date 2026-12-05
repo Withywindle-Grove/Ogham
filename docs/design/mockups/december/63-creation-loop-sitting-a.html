@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 63, the character creation loop, sitting A (the spell-list pick; a kit's notes on Gear; a held score's "i"). Not yet approved</title>
+<title>December: page 63, the character creation loop, sitting A (the spell-list pick; a kit's notes on Gear; a capped score's "i"). Approved with fixes, 2026-12-05</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -79,15 +79,16 @@
   .strip { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); margin:0 0 var(--space-3); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); list-style:none; padding-left:0; }
   .strip li { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); }
   .strip .why { font-size:var(--text-14); color:var(--muted); }
-  .strip .held { border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-2); background:var(--sheet); }
-  .strip .held .hw { font-size:var(--text-14); font-weight:var(--weight-bold); }
+  .strip.taps { row-gap:var(--space-2); } /* 8 px between wrapped lines when an entry is a tap (the phone audit's fix) */
+  .strip .capped { border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-2); background:var(--sheet); }
+  .strip .capped .hw { font-size:var(--text-14); font-weight:var(--weight-bold); }
   /* the sheet and the pop-up (`Dialog`, `EntryPanel`) */
   .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
   .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
   .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); }
   .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
   .pop p { margin:0 0 var(--space-2); }
-  .pop .heldline { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  .pop .cappedline { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
   .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
   .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
   .grey { filter:grayscale(1); }
@@ -162,82 +163,82 @@ const fB2 = dev('tab', '63-B2-kit-entry-tablet', kitEntry(false));
 const fBp1 = dev('ph', '63-B3-kit-taken-note-375', gearTaken(true));
 const fBp2 = dev('ph', '63-B4-kit-entry-375', kitEntry(true));
 
-// ---- 63-C: a score held at the setting's range, and its "i" (cl-7) ----
-const KIN_HEAD = head('Step 3', 'Your character’s people. Some change your scores.');
-const strip = `<ul class="strip" aria-label="Your scores">
-  <li class="held" role="button" aria-label="Might 18, held: read why">MGT <b>17 → 18</b> <span class="why">stone kin +2,</span> <span class="hw">held</span></li>
+// ---- 63-C: a score capped at the setting's range, and its "i" (cl-7) ----
+const KIN_HEAD = head('Step 3 of 11', 'Your character’s people. Some change your scores.');
+const strip = `<ul class="strip taps" aria-label="Your scores">
+  <li class="capped" role="button" aria-label="Might 18, capped: read why">MGT <b>17 → 18</b> <span class="why">stone kin +2,</span> <span class="hw">capped</span></li>
   <li>NIM <b>9</b></li><li>GRT <b>12 → 13</b> <span class="why">stone kin +1</span></li>
-  <li class="held" role="button" aria-label="Charm 3, held: read why">CHM <b>4 → 3</b> <span class="why">stone kin −2,</span> <span class="hw">held</span></li>
+  <li class="capped" role="button" aria-label="Charm 3, capped: read why">CHM <b>4 → 3</b> <span class="why">stone kin −2,</span> <span class="hw">capped</span></li>
   <li>WIT <b>10</b></li><li>LOR <b>0</b></li></ul>`;
 const KINS = `${row('Stone kin', ['Short, strong, and at home in the dark.', 'Might +2, Grit +1, Charm −2'], 'picked')}
   ${row('Reed folk', ['Light-footed people of the fen edges.', 'Nimbleness +1'])}
   ${row('Toad-kin of the Lower Sluice', ['From The Reed Zine', 'Grit +2, Nimbleness −1'])}`;
 const kindred = `${bar('Kindred')}<div class="col">${KIN_HEAD}${strip}${KINS}</div>${foot('Stone kin picked', 'pri', false)}`;
-const heldPop = `${kindred}<div class="scrim"></div><div class="pop" role="dialog" aria-label="Might"><div class="hd"><b>Might</b><span class="i44" role="button" aria-label="Close">✕</span></div>
+const cappedPop = `${kindred}<div class="scrim"></div><div class="pop" role="dialog" aria-label="Might"><div class="hd"><b>Might</b><span class="i44" role="button" aria-label="Close">✕</span></div>
   <p>How hard your character hits, and how much they can lift and carry.</p>
   <p>At 18: +3 to hit and damage up close.</p>
-  <p class="heldline"><b>Held at 18.</b> Your kindred’s +2 would take your 17 past 18, your setting’s highest score.</p></div>`;
-const fC1 = dev('tab', '63-C1-strip-held-tablet', kindred);
-const fC2 = dev('tab', '63-C2-score-held-popup-tablet', heldPop);
-const fCp1 = dev('ph', '63-C3-strip-held-375', kindred);
-const fCp2 = dev('ph', '63-C4-score-held-popup-375', heldPop);
-const fCg = dev('ph', '63-C5-held-grey-375', `<div class="col grey">${strip}</div>`);
+  <p class="cappedline"><b>Capped at 18.</b> Your kindred’s +2 would take your 17 past 18, your setting’s highest score.</p></div>`;
+const fC1 = dev('tab', '63-C1-strip-capped-tablet', kindred);
+const fC2 = dev('tab', '63-C2-score-capped-popup-tablet', cappedPop);
+const fCp1 = dev('ph', '63-C3-strip-capped-375', kindred);
+const fCp2 = dev('ph', '63-C4-score-capped-popup-375', cappedPop);
+const fCg = dev('ph', '63-C5-capped-grey-375', `<div class="col grey">${strip}</div>`);
 
 document.getElementById('out').innerHTML = `
 <h1>Page 63: the character creation loop, sitting A</h1>
-<p class="note"><b>Not yet approved.</b> Drawn 2026-12-05 by the designer as a studio worker, from the rulings in <code>docs/design/rulings/creation-loop-a-2026-12-05.md</code> (cl-4, cl-5, cl-7; cl-10: one page, three drawings). Built from the approved creation pages (creation/final 01, 02, 20-E1 and E2, 21-F1, F2, F6 and F7) and today’s built parts: the step shell, the Option row with its ⓘ, the scores strip, the pop-up (<code>Dialog</code>), the toast. Nothing new is invented as a part: the one new thing is a held score’s entry on the strip being a tap (critique 4). Tablet held sideways first (Francis approves), then the PC where it differs, then the phone (Claude’s). Light and dark side by side. Invented names only.</p>
+<p class="note"><b>Approved with fixes, 2026-12-05.</b> Francis approved the three tablet drawings (A, B, C) with the driver’s fixes: “Approve with fixes”. The PC frame (63-A4) is the same centred column and goes with them. The phone frames are Claude’s, approved after the fix to the strip’s wrapped lines (see the phone audit below). The fixes, drawn here: the Kindred step’s head reads “Step 3 of 11” (C1 to C5); the word is “capped”, Francis’s (cl-15); 8 px between the strip’s wrapped lines (C3). Ruled at the same sitting, in words: a capped score’s entry on the strip opens its pop-up (cl-11); the toast names the one spell put back (cl-12; A3’s toast is not redrawn); the first spells step with the list pick alone (cl-13); a kit’s notes in both places (cl-14). Drawn 2026-12-05 by the designer as a studio worker, from the rulings in <code>docs/design/rulings/creation-loop-a-2026-12-05.md</code> (cl-4, cl-5, cl-7; cl-10: one page, three drawings; cl-11 to cl-16). Built from the approved creation pages (creation/final 01, 02, 20-E1 and E2, 21-F1, F2, F6 and F7) and today’s built parts: the step shell, the Option row with its ⓘ, the scores strip, the pop-up (<code>Dialog</code>), the toast. Nothing new is invented as a part: the one new thing is a capped score’s entry on the strip being a tap (cl-11). Tablet held sideways first (Francis approves), then the PC where it differs, then the phone (Claude’s). Light and dark side by side. Invented names only.</p>
 
 <h1>A. The spell list picked at the top of the first spells step (cl-4)</h1>
 ${frame('63-A1', '<b>Tablet, no list picked yet.</b> The step opens with the pick, “Your spell list”, one Option row a list: its ⓘ (the list’s entry), its name, its blurb, how many spells it has at the character’s level. Under it one quiet line says what follows. Nothing carries the accent: there is no default list. The foot says what is missing; Next stays tappable and answers “Pick a spell list first” in a pop-up (never disabled). A long list name wraps.', pair(fA1))}
 ${frame('63-A2', '<b>Tablet, a list picked.</b> The picked row on the wash with “Picked ✓”; the other stays, so the list can be changed until the GM approves the character. Then the step as built (20-E1, E2): “From your class”, the spells picked from this list, the foot counting down.', pair(fA2))}
-${frame('63-A3', '<b>Tablet, the list changed after a pick.</b> The spells picked from the old list go at once; the toast says so, with Undo. No confirm (rule 10).', pair(fA3))}
+${frame('63-A3', '<b>Tablet, the list changed after a pick.</b> The spells picked from the old list go at once; the toast says so, with Undo. No confirm (rule 10). In the build, one spell put back is named (cl-12): “Lamp lore picked. Mend the Net put back.”; two or more keep the count. The drawing’s toast is not redrawn.', pair(fA3))}
 ${frame('63-A4', '<b>PC window (1440).</b> As built, the step keeps its one centred column; nothing differs from the tablet but the room round it. Drawn once, to show it; the other drawings are not repeated for the PC.', pair(fA4))}
 ${frame('63-A5, A6', '<b>Phone, 375 (Claude’s to approve).</b> The same parts in one column; the foot’s state on its own line above Back and Next.', pair(fAp1) + gap + pair(fAp2))}
 
 <h1>B. A kit’s notes on the Gear step (cl-5)</h1>
 ${frame('63-B1', '<b>Tablet, a kit taken.</b> The taken kit’s row (on the wash) shows what it gave, then the kit’s notes, led by “Note:” in bold, in ink, not muted: it is something to act on. Not in the book’s label colour, which on the Selected wash measures 4.42 to 1 in light (under 4.5). Untaken kits show only their blurb and price, as built. The other half of the ruling, <code>added: true</code> on a kit line, is data only and draws nothing.', pair(fB1))}
-${frame('63-B2', '<b>Tablet, a kit’s entry from its ⓘ.</b> The notes as a labelled line right after About, before what the kit holds (21-F6’s lines). The entry is where a player reads before taking; B1 is where they are reminded after. ' + F + ' 2: both places, or the entry only.', pair(fB2))}
+${frame('63-B2', '<b>Tablet, a kit’s entry from its ⓘ.</b> The notes as a labelled line right after About, before what the kit holds (21-F6’s lines). The entry is where a player reads before taking; B1 is where they are reminded after. Both places (cl-14, Francis: “Yes”).', pair(fB2))}
 ${frame('63-B3, B4', '<b>Phone, 375.</b> The same; the entry as a sheet from the foot.', pair(fBp1) + gap + pair(fBp2))}
 
-<h1>C. A score held at the setting’s range, and its “i” (cl-7)</h1>
-${frame('63-C1', '<b>Tablet, the Kindred step.</b> The scores strip as built (“17 → 18 stone kin +2”), with a held score saying so: “held” in bold, and the entry drawn as a control (a border), since it is now the tap to the score’s pop-up. Both ends are drawn: Might held at the top (17 + 2 stops at 18), Charm at the bottom (4 − 2 stops at 3). Messy: a score of 0, a supplement kindred with a long name.', pair(fC1))}
-${frame('63-C2', '<b>Tablet, the score’s pop-up.</b> The built pop-up (<code>AbilityExplained</code>): the setting’s words for the score, what it does at its value, then the one new line, marked by an edge in the info colour and led by “Held at 18.” The rolled score stays the record (the review keeps “18 (rolled 17)”). The same pop-up opens from the Adjust step’s tiles.', pair(fC2))}
-${frame('63-C3, C4', '<b>Phone, 375.</b> The strip wraps to three lines; the pop-up rises from the foot.', pair(fCp1) + gap + pair(fCp2))}
-${frame('63-C5', '<b>The strip in grey.</b> A held entry differs by its word “held” and its border, not by colour.', pair(fCg))}
+<h1>C. A score capped at the setting’s range, and its “i” (cl-7)</h1>
+${frame('63-C1', '<b>Tablet, the Kindred step.</b> The scores strip as built (“17 → 18 stone kin +2”), with a capped score saying so: “capped” in bold, and the entry drawn as a control (a border), since it is the tap to the score’s pop-up (cl-11). Both ends are drawn: Might capped at the top (17 + 2 stops at 18), Charm at the bottom (4 − 2 stops at 3). Messy: a score of 0, a supplement kindred with a long name.', pair(fC1))}
+${frame('63-C2', '<b>Tablet, the score’s pop-up.</b> The built pop-up (<code>AbilityExplained</code>): the setting’s words for the score, what it does at its value, then the one new line, marked by an edge in the info colour and led by “Capped at 18.” The rolled score stays the record (the review keeps “18 (rolled 17)”). The same pop-up opens from the Adjust step’s tiles.', pair(fC2))}
+${frame('63-C3, C4', '<b>Phone, 375.</b> The strip wraps to three lines, 8 px apart since an entry is a tap; the pop-up rises from the foot.', pair(fCp1) + gap + pair(fCp2))}
+${frame('63-C5', '<b>The strip in grey.</b> A capped entry differs by its word “capped” and its border, not by colour.', pair(fCg))}
 
 <h1>Critique (impeccable critique, followed by hand by the drawer: the skill is not installed here, no detector ran, and it is not an independent read)</h1>
 <table class="sc">
-<tr><th>#</th><th>Finding</th><th>Fix proposed</th></tr>
-<tr><td>1</td><td>Score 30 of 40 (status 3, language 3, control 4, consistency 3, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a new player making a caster whose class offers two lists; the same player on a phone; a player whose kindred pushes a score past the top.</td><td>For reading.</td></tr>
-<tr><td>2</td><td><b>The list’s row says how many spells, not what kind</b> (63-A1). A new player cannot tell the lists apart without opening both entries.</td><td>The blurb carries it (the pack’s words); the count stays. If a pack has no blurb on its lists, the row shows the count alone. No change drawn.</td></tr>
-<tr><td>3</td><td><b>A kit’s notes in two places</b> (63-B1, B2) say the same words twice to a player who opened the entry and then took the kit.</td><td>${F} 2 for Francis: both (the lean: the note is a thing to act on after taking, and an untaken row stays calm), or the entry only.</td></tr>
-<tr><td>4</td><td><b>The strip becomes tappable only where a score is held</b> (63-C1): a new kind of tap, found by its border. Ruled A put the words in the score’s “i”, but the strip has no “i”.</td><td>Make the held entry the tap, as drawn; or put an ⓘ on the strip’s held entries only. Not the whole strip: it is a reading line.</td></tr>
-<tr><td>5</td><td><b>“held” is the app’s word</b>, new to the voice guide (63-C1, C2).</td><td>Francis rules the word; alternatives “capped”, “stopped at 18”.</td></tr>
-<tr><td>6</td><td><b>The toast on a list change</b> (63-A3) names the list and a count, not the spells put back.</td><td>One spell: name it (“Mend the Net put back.”); two or more: the count. Not drawn.</td></tr>
-<tr><td>7</td><td><b>The empty space under the list pick</b> (63-A1) is one dashed line on a tablet: the step looks unfinished.</td><td>Accept: it is honest about what comes next, and it goes once a list is picked.</td></tr>
-<tr><td>8</td><td><b>The tablet’s column</b> leaves two thirds of a sideways tablet empty on A and B, as built (21-F7). Not this loop’s to change.</td><td>None here; the two-column steps (16) are a separate decision.</td></tr>
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Ruled 2026-12-05</th></tr>
+<tr><td>1</td><td>Score 30 of 40 (status 3, language 3, control 4, consistency 3, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a new player making a caster whose class offers two lists; the same player on a phone; a player whose kindred pushes a score past the top.</td><td>For reading.</td><td></td></tr>
+<tr><td>2</td><td><b>The list’s row says how many spells, not what kind</b> (63-A1). A new player cannot tell the lists apart without opening both entries.</td><td>The blurb carries it (the pack’s words); the count stays. If a pack has no blurb on its lists, the row shows the count alone. No change drawn.</td><td>As proposed.</td></tr>
+<tr><td>3</td><td><b>A kit’s notes in two places</b> (63-B1, B2) say the same words twice to a player who opened the entry and then took the kit.</td><td>${F} 2 for Francis: both (the lean: the note is a thing to act on after taking, and an untaken row stays calm), or the entry only.</td><td>Both (cl-14).</td></tr>
+<tr><td>4</td><td><b>The strip becomes tappable only where a score is capped</b> (63-C1): a new kind of tap, found by its border. Ruled A put the words in the score’s “i”, but the strip has no “i”.</td><td>Make the capped entry the tap, as drawn; or put an ⓘ on the strip’s held entries only. Not the whole strip: it is a reading line.</td><td>Accepted: the entry is the tap (cl-11).</td></tr>
+<tr><td>5</td><td><b>“held” was the app’s word</b>, new to the voice guide (63-C1, C2).</td><td>Francis rules the word; alternatives “capped”, “stopped at 18”.</td><td>“Capped” (cl-15).</td></tr>
+<tr><td>6</td><td><b>The toast on a list change</b> (63-A3) names the list and a count, not the spells put back.</td><td>One spell: name it (“Mend the Net put back.”); two or more: the count. Not drawn.</td><td>Accepted (cl-12).</td></tr>
+<tr><td>7</td><td><b>The empty space under the list pick</b> (63-A1) is one dashed line on a tablet: the step looks unfinished.</td><td>Accept: it is honest about what comes next, and it goes once a list is picked.</td><td>As proposed.</td></tr>
+<tr><td>8</td><td><b>The tablet’s column</b> leaves two thirds of a sideways tablet empty on A and B, as built (21-F7). Not this loop’s to change.</td><td>None here; the two-column steps (16) are a separate decision.</td><td>As proposed.</td></tr>
 </table>
 
 <h1>The questions these frames carry</h1>
 <table class="sc">
-<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th></tr>
-<tr><td>A</td><td>63-A1 to A4</td><td>Approve the spell-list pick at the top of the first spells step, as drawn?</td><td>As drawn.</td></tr>
-<tr><td>B</td><td>63-B1, B2</td><td>Approve the kit’s notes on Gear; both places or the entry only (${F} 2)?</td><td>Both.</td></tr>
-<tr><td>C</td><td>63-C1, C2</td><td>Approve the held score: the strip’s held entry as a tap, and the pop-up’s line?</td><td>As drawn; the word “held” is critique 5.</td></tr>
-<tr><td>1</td><td>none</td><td>A caster with a choice of lists whose first spells step is skipped today (the ruling’s ${F} 1).</td><td>The step shows with the list pick alone.</td></tr>
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th><th>Ruled 2026-12-05</th></tr>
+<tr><td>A</td><td>63-A1 to A4</td><td>Approve the spell-list pick at the top of the first spells step, as drawn?</td><td>As drawn.</td><td>Approved with fixes.</td></tr>
+<tr><td>B</td><td>63-B1, B2</td><td>Approve the kit’s notes on Gear; both places or the entry only (${F} 2)?</td><td>Both (cl-14); approved with fixes.</td></tr>
+<tr><td>C</td><td>63-C1, C2</td><td>Approve the capped score: the strip’s capped entry as a tap, and the pop-up’s line?</td><td>As drawn; the word was critique 5.</td><td>Approved with fixes: “capped” (cl-15), “Step 3 of 11”, 8 px between the strip’s lines.</td></tr>
+<tr><td>1</td><td>none</td><td>A caster with a choice of lists whose first spells step is skipped today (the ruling’s ${F} 1).</td><td>The step shows with the list pick alone.</td><td>As the lean (cl-13, Francis: “Yes”).</td></tr>
 </table>
 
 <h1>Self-review and the phone audit (impeccable audit by hand; Hallmark’s rules read and applied where they fit)</h1>
 <table class="sc">
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Nielsen’s 10</td><td>Status: each foot says what is left; the strip says “held”. Match: the setting’s own words for scores; “Pick”, “Picked ✓”, “Note” as the book’s labels. Control: a list, a kit and a kindred change until approval, with Undo. Consistency: the built shell, Option row, strip and pop-up only. Error prevention: Next is never disabled; it says what is missing. Recognition: the list’s count and blurb on its row. Flexibility: none added. Minimalism: one new line per drawing. Recovery: Undo on a list change. Help: Help me choose on each step, as built.</td></tr>
-<tr><td>Every state</td><td>Drawn: no list picked, a list picked, the list changed; a kit untaken, taken, its entry; a score held at the top and at the bottom, one changed and not held, a score of 0. Not drawn: loading, error, offline (as built for creation’s steps); a class with only one list (nothing changes from today); a list with no spells at the character’s level.</td></tr>
-<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>Measured from 06’s token values: ink on the page 17.11 / 15.87; muted words on the sheet 7.13 / 7.54 and on the Selected wash 5.89 / 5.98; ink on the Selected wash 14.78 / 11.45; the book’s label colour on the popup 5.35 / 5.26, but on the Selected wash 4.42 / 4.63, so the taken kit’s “Note:” is ink, not the label colour (63-B1); the info edge on the popup 7.05 / 7.10; a control’s border (the held entry) on the sheet 3.75 / 3.30; the toast’s words 17.11 / 15.87. Nothing rests on colour alone (63-C5).</td></tr>
-<tr><td>44 px, 8 px between</td><td>Every drawn button, ⓘ, Pick, strip entry and Undo is at least 44 px high; the ⓘ and Pick are 44 by 44 at least. The strip’s entries stand 16 px apart across and 4 px apart in height where they wrap: <b>under 8 px</b> between two held entries on two lines at 375 px (63-C3). Fix for the build: 8 px between the strip’s lines when an entry is a tap.</td></tr>
+<tr><td>Nielsen’s 10</td><td>Status: each foot says what is left; the strip says “capped”. Match: the setting’s own words for scores; “Pick”, “Picked ✓”, “Note” as the book’s labels. Control: a list, a kit and a kindred change until approval, with Undo. Consistency: the built shell, Option row, strip and pop-up only. Error prevention: Next is never disabled; it says what is missing. Recognition: the list’s count and blurb on its row. Flexibility: none added. Minimalism: one new line per drawing. Recovery: Undo on a list change. Help: Help me choose on each step, as built.</td></tr>
+<tr><td>Every state</td><td>Drawn: no list picked, a list picked, the list changed; a kit untaken, taken, its entry; a score capped at the top and at the bottom, one changed and not capped, a score of 0. Not drawn: loading, error, offline (as built for creation’s steps); a class with only one list (nothing changes from today); a list with no spells at the character’s level.</td></tr>
+<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>Measured from 06’s token values: ink on the page 17.11 / 15.87; muted words on the sheet 7.13 / 7.54 and on the Selected wash 5.89 / 5.98; ink on the Selected wash 14.78 / 11.45; the book’s label colour on the popup 5.35 / 5.26, but on the Selected wash 4.42 / 4.63, so the taken kit’s “Note:” is ink, not the label colour (63-B1); the info edge on the popup 7.05 / 7.10; a control’s border (the capped entry) on the sheet 3.75 / 3.30; the toast’s words 17.11 / 15.87. Nothing rests on colour alone (63-C5).</td></tr>
+<tr><td>44 px, 8 px between</td><td>Every drawn button, ⓘ, Pick, strip entry and Undo is at least 44 px high; the ⓘ and Pick are 44 by 44 at least. The strip’s entries stand 16 px apart across, and 8 px apart in height where they wrap when an entry is a tap (63-C3, redrawn 2026-12-05; the first draw had 4 px, under 8 px between two capped entries on two lines).</td></tr>
 <tr><td>375 px</td><td>Every phone frame is 375 wide; the long list, kit and kindred names wrap and push nothing off the screen; the foot’s state goes on its own line.</td></tr>
 <tr><td>Messy data</td><td>A 79-letter list name, an 84-letter kit name, a 999 price, a score of 0, a supplement kindred with a long name.</td></tr>
 <tr><td>No disabled buttons; Undo over confirm; one accent</td><td>Next is never greyed; no confirm; at most one accent on each screen (Next on the Kindred and Gear steps, Pick in the kit’s entry, none on the first spells step until its picks are done).</td></tr>
-<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above; one fault found (the strip’s 4 px between wrapped entries, 63-C3), its fix written for the spec. Hallmark: the drawings use the built parts and the setting’s words, nothing a template would add; nothing to change. Not approved until the fix is in the spec.</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above; one fault found (the strip’s 4 px between wrapped entries, 63-C3), fixed and redrawn: 8 px. Hallmark: the drawings use the built parts and the setting’s words, nothing a template would add; nothing to change. <b>Approved by Claude, 2026-12-05</b>, after the fix: re-measured at 375 px, every target 44 px or more, nothing past the edge.</td></tr>
 <tr><td>Not checked</td><td>A screen reader; Larger text; the page’s own fonts (the pictures use the system’s fallbacks); WebKit; these frames beside the built screens (drawn from the approved pages and the code, not from pictures of the app).</td></tr>
 </table>
 `;
