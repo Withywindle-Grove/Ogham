@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the character creation loop, sitting A (cl-1 to cl-10): creation reads the rebuilt setting and its supplement as one set of rules
-absorbed-into: `docs/09-new/creation-loop-a.md` (the 09 lines); `docs/07-content-packs.md` (cl-5's kit row field); `docs/11-modelling-gaps.md` (G-50, G-61, G-94, G-142, G-257, G-258, G-263 statuses); `docs/08-roadmap.md` (Later / maybe: cl-8). cl-11 to cl-16 in the same 09 file and in page 63's notes; `docs/design/mockups/index.md` (page 63 approved). Not yet absorbed: 05, 06 and the rest of 07, which the spec carries (`/to-spec`)
+absorbed-into: `docs/09-new/creation-loop-a.md` (the 09 lines); `docs/07-content-packs.md` (cl-5's kit row field); `docs/11-modelling-gaps.md` (G-50, G-61, G-94, G-142, G-257, G-258, G-263 statuses); `docs/08-roadmap.md` (Later / maybe: cl-8). cl-11 to cl-16 in the same 09 file and in page 63's notes; `docs/design/mockups/index.md` (page 63 approved). Not yet absorbed: 05, 06 and the rest of 07, which the spec `docs/specs/creation-loop.md` carries (its Docs line)
 supersedes: none whole. cl-4 moves a5-6's pick (`m5c-magic-area-5-2026-11-05.md`) from the Class step to the top of the first spells step; the rest of a5-6 stands
 ---
 
