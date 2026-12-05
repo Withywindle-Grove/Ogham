@@ -99,6 +99,18 @@ describe('the import preview', () => {
     expect(screen.queryByText('Good to know')).toBeNull();
   });
 
+  // Purpose: a supplement's patch naming an ability the attached setting's class doesn't have is named under "Good to
+  // know", so the GM sees that change won't be made (cl-3, #607); one naming an ability the class has says nothing.
+  it("names a patch's list member an attached pack's entry lacks", () => {
+    const fen: NamingPack = { name: 'Fen setting', entries: [{ kind: 'class', packEntryId: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', abilities: [{ id: 'wade', name: 'Wade', level: 1 }] } }] };
+    const patch = (path: string) => ({ meta: { name: 'The Reed Zine', kind: 'setting' }, options: [{ id: 'lamps', name: 'Lamps', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }], patches: [{ byOption: 'lamps=on', match: { kind: 'class', ids: ['lantern-warden'] }, change: { [path]: 1 } }] });
+    show(patch('abilities[name=Read runes].level'), [fen]);
+    expect(screen.getByText('The Reed Zine’s change to Lantern Warden can’t find "Read runes" in its abilities, so it isn’t made.')).toBeTruthy();
+    cleanup();
+    show(patch('abilities[name=Wade].level'), [fen]);
+    expect(screen.queryByText('Good to know')).toBeNull();
+  });
+
   // Purpose: updating a pack doesn't hold its new file against its own old copy in the campaign.
   it("doesn't note the pack's own old copy when updating", () => {
     const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fen setting', kind: 'setting' }, statBlocks: [lurker] }));

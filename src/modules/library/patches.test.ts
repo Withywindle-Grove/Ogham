@@ -154,7 +154,7 @@ describe('applying patches to one entry', () => {
   // Purpose: an entry no patch matches comes back as the same object (nothing to re-render).
   it('gives the same object back when nothing matches', () => {
     const patches: Patch[] = read({ byOption: 'metals=bone', match: { kind: 'spell' }, change: { level: { delta: 1 } } });
-    expect(applyPatches(coat, patches, words)).toEqual({ data: coat.data, lines: [], removedBy: '' });
+    expect(applyPatches(coat, patches, words)).toEqual({ data: coat.data, lines: [], removedBy: '', missing: [] });
     expect(applyPatches(coat, patches, words).data).toBe(coat.data);
   });
 });
