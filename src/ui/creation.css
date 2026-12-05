@@ -887,6 +887,12 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
+/* The ability pop-up's capped line (cl-7, 63-C2): after the score's words, on an edge in the info colour. */
+.ability-explained__capped {
+  border-inline-start: var(--line-selected) solid var(--info);
+  padding-inline-start: var(--space-3);
+}
+
 /* The prime's tag (final drafts A9, mockup creation/final/01): "Prime" in a small outlined box beside the name. */
 .score-tile__prime {
   display: inline-block;
@@ -980,6 +986,40 @@ body:has(.creation-step__bar--app) .top-row {
 
 .scores-strip__why {
   color: var(--muted);
+}
+
+/* A capped score's entry (cl-11, 63-C1): the tap to the score's pop-up, bordered as a control, "capped" in bold
+   words (not colour alone, 63-C5). With one, the strip's wrapped lines stand 8 px apart (cl-16, 63-C3), its entries 16 px
+   across. */
+.scores-strip--taps {
+  gap: var(--space-2) var(--space-4);
+}
+
+/* As 63-C1 draws them: every entry a 44 px line beside the capped one, 16 px across. */
+.scores-strip--taps > li {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+}
+
+.scores-strip__capped {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-block-size: var(--tap);
+  padding: 0 var(--space-2);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.scores-strip__capped-word {
+  font-weight: 700;
 }
 
 /* The start-over callout. */
