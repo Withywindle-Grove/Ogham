@@ -28,6 +28,8 @@ These ten items are the whole loop; nothing older is folded in (his scope answer
 3. **Then the slow-taps review loop** (item 2): its own loop, a comprehensive review.
 4. **Then loop B** (the encounter loop's second half: `docs/intents/encounter-loop-2026-12-05.md`, Later).
 
+Added item (5 Dec, after sitting A): Basic-only classes hidden from Advanced creation, a ticket in this loop (`docs/design/rulings/fixes-loop-basic-only-2026-12-05.md`).
+
 ## Parking lot (after this loop)
 The older fixes list: the gap list's items 3, 6, 7, 71 and 59 (pp-19) and 8 and 77 (enc-9). They were named as "the fixes loop" on 5 December before this feedback; they now wait until this loop is done.
 
