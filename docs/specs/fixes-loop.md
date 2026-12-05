@@ -1,11 +1,11 @@
 ---
-status: written 2026-12-05, waiting for sitting B (the plain part, the tickets and SB-1 to SB-9 in Further Notes). Written by the designer from Francis's `/to-spec` of 2026-12-05 (the fixes loop, step 2; no interview, everything ruled at sitting A). The test seams, as Francis agreed them on 2026-12-05 ("Seem right"): seam 1 the app's rules without a screen (`knowledgeParts`; `describeEntry` with `part` and `replaces` hidden and the Slot and Category words; the place card's item detail; the import's missing-picture count); seam 2 the rendered screens (Give… on a Treasure piece; the "Only you see" words gone and the three kept things kept; the Imported panel's row and New campaign's row); seam 3 the pack checker (the arrival-place note and the person-plus-contents note); seam 4 the real-browser layout suite against page 67's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`. No database test: nothing here needs a migration
+status: written 2026-12-05; sitting B done 2026-12-05 (Francis: the plain part and the six tickets, "Yes"; SB-8, "A"; SB-1 to SB-7 and SB-9 as written). Tickets filed, parent #653 (#655 to #660; Further Notes). Written by the designer from Francis's `/to-spec` of 2026-12-05 (the fixes loop, step 2; no interview, everything ruled at sitting A). The test seams, as Francis agreed them on 2026-12-05 ("Seem right"): seam 1 the app's rules without a screen (`knowledgeParts`; `describeEntry` with `part` and `replaces` hidden and the Slot and Category words; the place card's item detail; the import's missing-picture count); seam 2 the rendered screens (Give… on a Treasure piece; the "Only you see" words gone and the three kept things kept; the Imported panel's row and New campaign's row); seam 3 the pack checker (the arrival-place note and the person-plus-contents note); seam 4 the real-browser layout suite against page 67's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`. No database test: nothing here needs a migration
 loop: the fixes loop (one spec)
 rulings: docs/design/rulings/fixes-loop-a-2026-12-05.md (fxl-1 to fxl-9, each one's not-chosen lines, its assumptions, Left open); 09 lines in docs/09-new/fixes-loop-a.md and docs/09-new/fixes-loop-spec.md. Earlier rulings read with them: sf-8 and pg30-1 (a Treasure piece opened from its words; changed for Treasure pieces, fxl-1), sf-16 (Edit piece behind the arrow), dg-10 (a person who carries things), l4-2, sb4-4 and pg32-4 (the words fxl-2 removes), tri-3 (a town place's GM line), sf-13 and sf-21 (an Area's knowledge and a share's reach; sf-13 widened, fxl-3), p2p-3 and lb-19 (a place's number; an Area's `arrivalId`), of-7 and lb-10 (hidden keys; no screen shows an id), p2p-27 (a pack's pictures arrive with it)
 intents: docs/intents/fixes-loop-2026-12-05.md (accepted 2026-12-05)
 mockups: december/67-fixes-loop-sitting-a.html, frames 67-1 to 67-13; approved 2026-12-05: Francis the tablet frames 67-1 to 67-9 (the ruled drawings; one marked "Not chosen" is not approved) and the PC frame 67-10 with one fix ("×12" under "Lamp oil.", fxl-6); Claude the phone frames 67-11 B and 67-12 A, B, D and E with the same fixes
 order: FX1 then FX2 (both sit on the GM's place card's row). FX3, FX4, FX5 and FX6 share no app file or test with them or with each other (checked by a search of the removed words' uses, 5 December) and run beside them, two or three in flight; the one shared file is the layout harness, where each visible ticket adds its own scene. The build waits for the magic loop's build (Francis's order of 5 December). No ticket holds a migration, so none needs Home One
-estimate: 8 / 12 / 18 builder turns, low / likely / high, before review rounds (6 tickets expected)
+estimate: 8 / 12 / 18 builder turns, low / likely / high, before review rounds (6 tickets, #655 to #660)
 ---
 
 # Spec: the fixes loop
@@ -161,7 +161,7 @@ Francis played with the newest packs on 5 December and listed ten things. This s
 
 ## Implementation Decisions
 
-Six tickets are expected (Further Notes). The parts and their words are already in 05, 06, 07 and `docs/pack-checker.md`, each marked "ruled, not built"; a ticket's builder removes that mark for what it builds and keeps 06's Code column current.
+Six tickets are filed (Further Notes). The parts and their words are already in 05, 06, 07 and `docs/pack-checker.md`, each marked "ruled, not built"; a ticket's builder removes that mark for what it builds and keeps 06's Code column current.
 
 **FX1. The rows under a piece on the GM's place card (fxl-2, fxl-6, fxl-7).**
 
@@ -207,7 +207,7 @@ Six tickets are expected (Further Notes). The parts and their words are already 
 - **The rule** (`knowledgeParts`): a place's Knowledge is its own part, then the part of **the nearest Area above it in its chain**, whatever the place's type and however many places stand between. An Area's own sheet, a Region's and a place with no Area above it have no second part.
 - **The sheet** is KN1 as built and approved: the place's own under its name, the Area's under the Area's name, each section with its own eye. No fold on the card.
 - **An Area's section.** A share of it reaches the party at every place inside the Area, at any depth, and its lines name the Area ("Shared with the party: all of The Sunken Mill"). As built; no change.
-- **A place's own section, two levels down: a question, SB-8.** 05 and 06 say a place's own shared section reaches "every place in its Area" (sf-21). As built, it reaches the places beside it under the same parent and the places inside it, and its "Not shared. A share reaches…" line names that parent. In an Area whose places all sit directly in it the two are the same. For a room on a floor they are not: the share reaches that floor's rooms, not the Area's other floors. This spec leaves it as built and changes neither the read nor the line; widening it is a migration and changes what a player's device receives.
+- **A place's own section, two levels down: it stays as built (SB-8, ruled A at sitting B, 2026-12-05; the gap is `docs/11-modelling-gaps.md`, G-294).** 05 and 06 say a place's own shared section reaches "every place in its Area" (sf-21). As built, it reaches the places beside it under the same parent and the places inside it, and its "Not shared. A share reaches…" line names that parent. In an Area whose places all sit directly in it the two are the same. For a room on a floor they are not: the share reaches that floor's rooms, not the Area's other floors. This spec leaves it as built and changes neither the read nor the line; widening it is a migration and changes what a player's device receives.
 - **No migration: read from the SQL, not run.** The players' read of a shared section (`public.knowledge_for_players`, as last written in the renamed-place-reads migration of 3 December) reaches a share through every place above the party's place, up to eleven levels, with no test of a place's type. So a room already receives its Area's shared sections; only the GM's sheet kept to "location". The ticket adds no database test; the built ones still run in CI.
 - **What a player's device receives does not change.** It already received them.
 
@@ -302,7 +302,7 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 
 ## Further Notes
 
-**Tickets (six expected; filed by `/to-tickets` after this spec merges).** Each fits one fresh worker (about 150,000 tokens, under 15 files).
+**Tickets (six, filed by `/to-tickets` on 2026-12-05: parent #653; FX1 #655, FX2 #656 (blocked by #655), FX3 #657, FX4 #658, FX5 #659, FX6 #660).** Each fits one fresh worker (about 150,000 tokens, under 15 files).
 
 | Ticket | What | Mockup (page 67, approved 2026-12-05) | Seams | Blocked by |
 |---|---|---|---|---|
@@ -313,9 +313,9 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 | **FX5** | A pack file without its pictures: the count, the Imported panel's row, "Import the .zip…", New campaign's row | 67-9, 67-12 E | 1, 2, 4 | none |
 | **FX6** | The pack checker's two notes; `pack-checker.md`, 07 | none: data and logic only | 3 | none |
 
-FX1 and FX2 share the place card's row and its tests, so they run one after the other. FX3 to FX6 share no file with them or with each other. `/to-tickets` confirms the split against the files as they then stand.
+FX1 and FX2 share the place card's row and its tests, so they run one after the other. FX3 to FX6 share no file with them or with each other. `/to-tickets` kept the split, and Francis approved it at sitting B ("Yes").
 
-**For sitting B.** Readings the designer made where the rulings leave room. Each is built as written unless Francis says otherwise.
+**Sitting B (held 2026-12-05).** Readings the designer made where the rulings leave room, put to Francis together. He ruled SB-8 ("A") and changed none of the others: each is built as written.
 
 - **SB-1. Which pictures are counted (fxl-9).** The maps only, since maps are the only pictures the app reads and keeps; a handout, an art picture or a crop is not counted. The driver's brief leaned to "every picture the pack names"; the code read on 5 December says the .zip could not bring the others, so the row would never clear.
 - **SB-2. An Update from a `.pack.json`.** Only maps with no picture already kept with the pack are counted, so updating a pack's words after its .zip was imported says nothing.
@@ -324,7 +324,7 @@ FX1 and FX2 share the place card's row and its tests, so they run one after the 
 - **SB-5. "Category" in the Rules library.** With no campaign, the word comes from the browsed pack's own rules sets; an item in a supplement whose setting defines the category reads the stored word tidied ("Magic misc") there, and the setting's word in a campaign.
 - **SB-6. An item's row: which figures (fxl-7).** Damage and Range only, as frame 67-3 draws them ("Damage 1d8", "Range 10 / 30 / 50 ft") and as the item's sheet writes them; a weapon whose figures sit in its modes shows the first mode's.
 - **SB-7. The GM's line on an item starts with a capital** once its lead-in is gone: "The true figure is d20 −1, cursed, 3 charges left." It is not drawn on page 67; its drawing is page 32's, and the built line is shown at sitting C.
-- **SB-8. A place's own shared section, two levels down (fxl-3 makes it visible).** The docs say it reaches every place in its Area (sf-21); as built it reaches the same floor's rooms and the places inside the shared place. **A** (this spec): leave it as built, no migration, and write it in `docs/11-modelling-gaps.md`. **B**: widen it to the whole Area: one migration and a database test on Home One, about two builder turns more, and players on other floors start to receive those sections. The designer's lean is A for this loop: every other ticket here changes nothing a player receives.
+- **SB-8. A place's own shared section, two levels down (fxl-3 makes it visible).** The docs say it reaches every place in its Area (sf-21); as built it reaches the same floor's rooms and the places inside the shared place. **A** (this spec): leave it as built, no migration, and write it in `docs/11-modelling-gaps.md`. **B**: widen it to the whole Area: one migration and a database test on Home One, about two builder turns more, and players on other floors start to receive those sections. The designer's lean is A for this loop: every other ticket here changes nothing a player receives. **Ruled A** (Francis, "A", sitting B, 2026-12-05): it stays as built; the gap is G-294.
 - **SB-9. The checker's two notes, where the ruling's words leave room.** The arrival note also covers a written `playerView.name` that is not "Arrival" (his "Yes" after the sitting). The pair note treats a single contents entry with no look as "the same words".
 
 **Carried from the rulings as written.**
