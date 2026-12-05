@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the fixes loop, an added item (fxb-1 to fxb-4), ruled 2026-12-05 from the Pack Creator's scope check: a class the pack marks as offered only by its own methods is hidden from every other method's creation; fxb-5 (the field, ⚑ 4) ruled
-absorbed-into: pending: `docs/09-new/fixes-loop-basic-only.md` (the 09 line); 05 and 06 (creation's class list and the method row), and 07 (the new class field) (fxb-5); the fixes loop's spec carries the ticket
+absorbed-into: `docs/09-new/fixes-loop-basic-only.md` (the 09 lines); 05 (Guided creation), 06 (Option row, Fit line), 07 (classes; Creation methods) and `docs/pack-checker.md` (each written as ruled and not built, 2026-12-05); the loop's spec, `docs/specs/fixes-loop.md`, ticket FX7, which adds three readings the ruling does not name (its Further Notes, FX7 a to c) and `docs/09-new/fixes-loop-spec.md`. Not yet absorbed: the fold of the 09 lines into `docs/09-decisions-log.md`
 supersedes: none whole. fxb-1 (narrowed by fxb-2) replaces ca-3 (`m5b-0c-creation-amendments-2026-11-02.md`; 09, 2026-11-02 `[characters]`, "Needs the GM's special approval") for a class so marked, at a new pick only (fxb-4), and the correction of 2026-11-12 that brought those classes under it (cs-6, `dec-creation-sweep-2026-11-12.md`). ca-3 still holds for every other case it covers: an unmet requirement, a class a race's soft limit allows, a class a method leaves out that the pack does not so mark, and a draft that already holds a marked class (fxb-4)
 ---
 

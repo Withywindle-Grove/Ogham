@@ -1,16 +1,18 @@
 ---
-status: written 2026-12-05; sitting B done 2026-12-05 (Francis: the plain part and the six tickets, "Yes"; SB-8, "A"; SB-1 to SB-7 and SB-9 as written). Tickets filed, parent #653 (#655 to #660; Further Notes). Written by the designer from Francis's `/to-spec` of 2026-12-05 (the fixes loop, step 2; no interview, everything ruled at sitting A). The test seams, as Francis agreed them on 2026-12-05 ("Seem right"): seam 1 the app's rules without a screen (`knowledgeParts`; `describeEntry` with `part` and `replaces` hidden and the Slot and Category words; the place card's item detail; the import's missing-picture count); seam 2 the rendered screens (Give… on a Treasure piece; the "Only you see" words gone and the three kept things kept; the Imported panel's row and New campaign's row); seam 3 the pack checker (the arrival-place note and the person-plus-contents note); seam 4 the real-browser layout suite against page 67's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`. No database test: nothing here needs a migration
+status: written 2026-12-05; sitting B done 2026-12-05 (Francis: the plain part and the six tickets, "Yes"; SB-8, "A"; SB-1 to SB-7 and SB-9 as written). Tickets filed, parent #653 (#655 to #660; Further Notes). FX7 added after sitting B, on Francis's word on #652 (2026-12-05); it was not part of sitting B's reading, and its three readings wait for him (Further Notes, FX7's readings); its ticket is not filed yet. Written by the designer from Francis's `/to-spec` of 2026-12-05 (the fixes loop, step 2; no interview, everything ruled at sitting A). The test seams, as Francis agreed them on 2026-12-05 ("Seem right"): seam 1 the app's rules without a screen (`knowledgeParts`; `describeEntry` with `part` and `replaces` hidden and the Slot and Category words; the place card's item detail; the import's missing-picture count); seam 2 the rendered screens (Give… on a Treasure piece; the "Only you see" words gone and the three kept things kept; the Imported panel's row and New campaign's row); seam 3 the pack checker (the arrival-place note and the person-plus-contents note); seam 4 the real-browser layout suite against page 67's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`. FX7's seams (not read at sitting B): 1 the creation rules (which classes a method hides; the method row's line), 2 the rendered Class step, Kindred step and method row, 3 the checker's warning and error; no new layout scene. No database test: nothing here needs a migration
 loop: the fixes loop (one spec)
-rulings: docs/design/rulings/fixes-loop-a-2026-12-05.md (fxl-1 to fxl-9, each one's not-chosen lines, its assumptions, Left open); 09 lines in docs/09-new/fixes-loop-a.md and docs/09-new/fixes-loop-spec.md. Earlier rulings read with them: sf-8 and pg30-1 (a Treasure piece opened from its words; changed for Treasure pieces, fxl-1), sf-16 (Edit piece behind the arrow), dg-10 (a person who carries things), l4-2, sb4-4 and pg32-4 (the words fxl-2 removes), tri-3 (a town place's GM line), sf-13 and sf-21 (an Area's knowledge and a share's reach; sf-13 widened, fxl-3), p2p-3 and lb-19 (a place's number; an Area's `arrivalId`), of-7 and lb-10 (hidden keys; no screen shows an id), p2p-27 (a pack's pictures arrive with it)
-intents: docs/intents/fixes-loop-2026-12-05.md (accepted 2026-12-05)
-mockups: december/67-fixes-loop-sitting-a.html, frames 67-1 to 67-13; approved 2026-12-05: Francis the tablet frames 67-1 to 67-9 (the ruled drawings; one marked "Not chosen" is not approved) and the PC frame 67-10 with one fix ("×12" under "Lamp oil.", fxl-6); Claude the phone frames 67-11 B and 67-12 A, B, D and E with the same fixes
-order: FX1 then FX2 (both sit on the GM's place card's row). FX3, FX4, FX5 and FX6 share no app file or test with them or with each other (checked by a search of the removed words' uses, 5 December) and run beside them, two or three in flight; the one shared file is the layout harness, where each visible ticket adds its own scene. The build waits for the magic loop's build (Francis's order of 5 December). No ticket holds a migration, so none needs Home One
-estimate: 8 / 12 / 18 builder turns, low / likely / high, before review rounds (6 tickets, #655 to #660)
+rulings: docs/design/rulings/fixes-loop-a-2026-12-05.md (fxl-1 to fxl-9, each one's not-chosen lines, its assumptions, Left open); 09 lines in docs/09-new/fixes-loop-a.md and docs/09-new/fixes-loop-spec.md. Earlier rulings read with them: sf-8 and pg30-1 (a Treasure piece opened from its words; changed for Treasure pieces, fxl-1), sf-16 (Edit piece behind the arrow), dg-10 (a person who carries things), l4-2, sb4-4 and pg32-4 (the words fxl-2 removes), tri-3 (a town place's GM line), sf-13 and sf-21 (an Area's knowledge and a share's reach; sf-13 widened, fxl-3), p2p-3 and lb-19 (a place's number; an Area's `arrivalId`), of-7 and lb-10 (hidden keys; no screen shows an id), p2p-27 (a pack's pictures arrive with it). FX7: docs/design/rulings/fixes-loop-basic-only-2026-12-05.md (fxb-1 to fxb-5, each one's not-chosen lines); 09 lines in docs/09-new/fixes-loop-basic-only.md; read with ca-3 and cs-6 (a class a method leaves out, picked with the GM's special approval, and the method row's line; changed for a marked class, fxb-1 to fxb-3), cr-7 (the fold), cw-13 (a draft kept on the device) and ct-2 (a kindred's Open classes)
+intents: docs/intents/fixes-loop-2026-12-05.md (accepted 2026-12-05; its added item of 5 December is FX7)
+mockups: december/67-fixes-loop-sitting-a.html, frames 67-1 to 67-13; approved 2026-12-05: Francis the tablet frames 67-1 to 67-9 (the ruled drawings; one marked "Not chosen" is not approved) and the PC frame 67-10 with one fix ("×12" under "Lamp oil.", fxl-6); Claude the phone frames 67-11 B and 67-12 A, B, D and E with the same fixes. FX7 draws nothing new (the ruling, The mockups): the Class step and the method rows stand as approved, creation/final/02-race-and-class.html and creation/final/01-method-scores-adjust.html (both approved 2026-11-07), a hidden class simply absent
+order: FX1 then FX2 (both sit on the GM's place card's row). FX3, FX4, FX5 and FX6 share no app file or test with them or with each other (checked by a search of the removed words' uses, 5 December) and run beside them, two or three in flight; the one shared file is the layout harness, where each visible ticket adds its own scene. The build waits for the magic loop's build (Francis's order of 5 December). No ticket holds a migration, so none needs Home One. FX7 shares no app file or test with FX1 to FX5 (creation's rules and its Class step; read from the code, 5 December) and runs beside them. With FX6 it shares the checker's files, each its own lines (`scripts/check-pack.mjs`, `docs/pack-checker.md`, 07), so the two are not in flight together: the second starts from the integration branch once the first is merged. Neither blocks the other
+estimate: 9 / 14 / 21 builder turns, low / likely / high, before review rounds (7 tickets: #655 to #660, and FX7, 1 / 2 / 3, not filed yet)
 ---
 
 # Spec: the fixes loop
 
 Francis played with the newest packs on 5 December and listed ten things. This spec builds what sitting A ruled from them: seven changes to the app and two notes in the pack checker. Loot on the GM's place card gets a **Give…** button. "Only you see this." leaves the screen. An Area's knowledge shows at every place inside it, rooms included. An item's details stop showing machine ids and lower-case words. An item's row on the place card shows its figures. A thing's name is no longer printed twice on its piece. A pack file imported without its pictures says so. And the pack checker gains two notes, so a pack that lists one being twice, or an arrival place not written "0. Arrival", is caught before it reaches the table. Nothing sent to a player's device changes. Every example is invented ("The Sunken Mill" an Area, "2. The Wreck" a place, "Wren" a character, "Flask of marsh-fire" an item).
+
+**Added after sitting B (FX7, on Francis's word of 5 December).** A pack can mark a class as offered only by its own creation methods. The Marsh Chaplain, marked and written for the "Rolled" method alone, is then not offered at all to a player building with "Point buy": not in the list, not in the fold, nowhere to open. A class left out and not marked stays as today, in the fold with "Needs the GM's special approval". The pack checker says when the mark can do nothing.
 
 ## Problem Statement
 
@@ -29,6 +31,8 @@ Francis played with the newest packs on 5 December and listed ten things. This s
 **A pack imported without its pictures says nothing.** Francis imported a pack's `.pack.json`; its map never showed, and nothing told him the pictures travel in the pack's `.zip`. "the new pack is not displaying the map".
 
 **A pack can list one being twice, and nothing warns.** Written as a person and again as a contents entry, one creature makes two pieces on the place page. And an Area's arrival place is hard to find in a list when each pack names it its own way.
+
+**A class written for one way of building is offered in the other.** A pack that gives two creation methods writes some classes for one of them only. Under the other method the app still lists such a class, in the fold, to be picked with the GM's special approval (ca-3, cs-6), and the method's row announces it. The Pack Creator's scope check of 5 December: these classes should not be there at all.
 
 ## Solution
 
@@ -53,6 +57,16 @@ Francis played with the newest packs on 5 December and listed ten things. This s
 **A file without its pictures says so** (fxl-9; 67-9, 67-12 E). After importing a `.pack.json` that names maps, the Rules library's "Imported" panel opens with one row: "4 pictures did not come with this file." and, quiet under it, "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them." Its accent is "Import the .zip…". New campaign shows the same row under the pack, its button small and plain; Create campaign is never blocked.
 
 **The pack checker's two notes** (fxl-4, fxl-8). `npm run pack:check` notes an Area's arrival place that is not written "0. Arrival", and a place that writes one being as a person and again as a contents entry. The app itself gains no rule for either: it shows what the pack gives.
+
+**A marked class is not offered by a method that leaves it out** (fxb-1 to fxb-5; no new drawing). A class may carry `creationMethodsOnly: true` beside its `creationMethods`. Under a method that list leaves out, the class is not at the Class step at all, and the method's row says nothing of it.
+
+| The class, under a method its `creationMethods` leaves out | At the Class step | On the method's row |
+|---|---|---|
+| Marked (`creationMethodsOnly: true`) | not listed: not open, not in the fold, no entry to open | no line |
+| Marked, and this draft already holds it | kept as picked, in the fold, "Needs the GM's special approval" (ca-3) | no line |
+| Not marked | as today: in the fold, picked with the GM's special approval | as today: "The Fen Cantor then needs the GM's special approval" |
+
+`npm run pack:check` warns when the mark is set on a class with no `creationMethods`, and faults a mark that is not `true` or `false`.
 
 ## User Stories
 
@@ -159,9 +173,27 @@ Francis played with the newest packs on 5 December and listed ten things. This s
 84. As a GM, I want an update from a `.pack.json` to count only maps whose picture the pack does not already keep, so that I get no false alarm.
 85. As a GM, I want a .zip with a picture missing to behave as built, each missing picture named with "Add it…", so that the two cases stay apart.
 
+**A class offered only by its own methods (fxb-1 to fxb-5)**
+86. As a player building with "Point buy", I want the Marsh Chaplain, marked for "Rolled" alone, absent from the Class step, so that I am not offered a class this way of building does not have.
+87. As a player, I want it absent from the fold too, so that I cannot pick it with a note.
+88. As a player, I want no entry of it to open at creation, so that I do not read a class I cannot take.
+89. As a player, I want a kindred's "Open classes" not to name it under that method, so that the Kindred step promises nothing the Class step lacks (a reading, FX7 b).
+90. As a player choosing how to build, I want no line about it on the method's row, so that the row says nothing of a class I will never see.
+91. As a player, I want a class left out and not marked to stay in the fold with "Needs the GM's special approval", so that nothing else changes.
+92. As a player, I want the method's row to keep its line for those unmarked classes, counted without the marked ones, so that the line stays true.
+93. As a player building with "Rolled", I want the Marsh Chaplain offered as any class is, so that the mark hides it only where its methods leave it out.
+94. As a player whose kept draft already holds the Marsh Chaplain, I want it kept as picked with the approval note, so that the app does not lose my pick.
+95. As that player, I want it gone from the list once I pick another class, so that it is not offered anew.
+96. As a GM, I want such a kept pick flagged on my approval card as today, so that I still decide it.
+97. As a GM, I want a character already made to keep its class and its flag, so that nothing is erased.
+98. As a player, I want the step's built line when no class is left to offer ("No class is open to this pick. Go back and change it, or ask your GM."), so that an emptied list still tells me what to do.
+99. As a Pack Creator, I want `pack:check` to warn when a class carries the mark with no `creationMethods`, so that I know the mark does nothing there.
+100. As a Pack Creator, I want `pack:check` to fault a mark that is not `true` or `false`, so that a typo is caught before the pack ships.
+101. As a Pack Creator, I want a class with no mark to earn neither, so that every pack written today checks as it did.
+
 ## Implementation Decisions
 
-Six tickets are filed (Further Notes). The parts and their words are already in 05, 06, 07 and `docs/pack-checker.md`, each marked "ruled, not built"; a ticket's builder removes that mark for what it builds and keeps 06's Code column current.
+Six tickets are filed (Further Notes); a seventh, FX7, was added after sitting B and is not filed yet. The parts and their words are already in 05, 06, 07 and `docs/pack-checker.md`, each marked "ruled, not built"; a ticket's builder removes that mark for what it builds and keeps 06's Code column current.
 
 **FX1. The rows under a piece on the GM's place card (fxl-2, fxl-6, fxl-7).**
 
@@ -239,6 +271,41 @@ Six tickets are filed (Further Notes). The parts and their words are already in 
 - **No note** for two beings of one stat block with different looks, for a person with no stat block, or across two places.
 - `docs/pack-checker.md` loses "ruled, not built: no script yet" on both lines and names each script; 07's two "(**not built**)" marks go.
 
+**FX7. Basic-only classes (fxb-1 to fxb-5).** Added after sitting B. "Basic-only" is the ticket's nickname only: the app reads no method's name, and every word on screen is the pack's. No new part, no new words: a class leaves two lists.
+
+- **The field** (07, classes). A class may carry `creationMethodsOnly` beside `creationMethods`. The app reads `true` and nothing else; any other value is "not marked". The importer keeps it as written, as it keeps every class field.
+- **One rule, one pure function** (creation's rules). A method *hides* a class when the class is marked, its `creationMethods` is a list with at least one id, and the list does not hold the method's id. With no method (a pack that gives none) nothing is hidden. Every caller below reads this one function.
+- **The Class step.** The step's list, from which both the open rows and the fold are made, leaves out every class the method being played hides, but for the class this draft holds. `classesFor` already drops a left-out class from the open rows; the fold is where it comes back today, so the rule is applied before both. With no row there is no entry to open.
+- **A held class** (fxb-4). A draft whose own class its method hides keeps it: its row in the fold, picked, with "Not with Point buy" and "Needs the GM's special approval"; the review's card and the GM's flag as today. `whyNotOpen`, the fit line and the special-approval record are not changed: they are what a held class reads. Once the player picks another class, or takes the pick off, the class leaves the list; the toast's Undo puts the draft back as it was, the held class with it.
+- **How a draft comes to hold one.** Kept on the device (cw-13), or opened again from the review (Change), from before the pack carried the mark; or the method was changed after the class was picked (FX7 a, a reading).
+- **The method's row** (fxb-3). `methodLeavesOut` leaves marked classes out of its names and its count. Left out, one marked and one not: "The Fen Cantor then needs the GM's special approval". Only marked ones: no line. A held class makes no exception here.
+- **A kindred's Open classes** (FX7 b, a reading). On the Kindred step, a kindred's entry names its open classes as chips, each opening the class to read (ct-2). A class the method being played hides is not a chip, as a class whose optional rule is off is not (ct-10); the draft's held class stays one.
+- **Nothing left to offer.** Where every class is hidden or closed, the step shows its built line: "No class is open to this pick. Go back and change it, or ask your GM."
+
+| Stays as today | |
+|---|---|
+| A class a method leaves out, not marked | in the fold, picked with the GM's special approval; the method row's line (ca-3, cs-6) |
+| An unmet requirement; a class a kindred's soft limit allows | the special-approval note (ca-3) |
+| A class a kindred's hard limit closes | the fold's "Not open to <kindred>" row, Ask the GM (cr-7) |
+| The order of the rows | cs-38 |
+| A character already made | its class and its flag (nothing erased) |
+| The Rules browser and the Rules library | the class is read there as any entry: it is not hidden data (hard rule 5 does not come into it), only not offered |
+| The command that makes a character | takes the class as today; a held pick is a rightful one, so no server rule refuses a marked class |
+
+- **The checker** (fxb-5), two lines for a class entry, read as its own file writes it:
+
+| The class writes | `pack:check` says | Exit code |
+|---|---|---|
+| `creationMethodsOnly: true`, and `creationMethods` missing, not a list, or empty | a warning among the Format notes, naming the class: the mark does nothing without `creationMethods`; name the methods that offer the class | unchanged |
+| `creationMethodsOnly` present and not `true` or `false` | an error among the Errors, naming the class: it should be true or false; the app reads only `true` | 1 |
+| `creationMethodsOnly: false`, or no mark | nothing | unchanged |
+
+- **The error is the one check of this loop that can change the exit code** (FX6's two are notes). fxb-5 rules it an error; the built check of an option's `manual` that is not true or false is only a note, and is left as it is.
+- **The shared creation fixture** (`scripts/fixtures/`) and the layout harness's pack stay unmarked, so no built test or picture moves.
+- **Docs.** The builder removes "ruled, not built" from 05, 06, 07 and `docs/pack-checker.md` for what it builds, names the script in `docs/pack-checker.md`, and keeps 06's Code column current (Option row, Fit line).
+- **Seen as built.** No frame draws a class left out by a method (the ruling, The mockups). The ticket's `pr-text.md` shows the built Class step and How to build under each of two methods, for sitting C.
+- **No command, no migration, no permission case.** What a player's device receives does not change.
+
 **The older specs, changed here by fxl-2.** `docs/specs/scene-pack.md` (stories 11 and 12; "The label is one of two words"; row 1 of its plain table; its testing table), `docs/specs/dec5-gaps.md` (story 53; row 3 of its plain table) and `docs/specs/town-rest.md` (story 51 and its two later lines: the words are the eye's spoken name only) each carry a short note pointing to fxl-2, written in the same commit as this spec.
 
 **Not in any ticket; a builder who needs one stops and writes a scope check.**
@@ -251,6 +318,7 @@ Six tickets are filed (Further Notes). The parts and their words are already in 
 - A fold for the Area's knowledge on a place card; a Region's knowledge.
 - A capital on any stored word but Slot's and Category's.
 - A mark on the library's row for a pack whose pictures are missing; reading handouts, art or crops.
+- FX7: words where a hidden class stood ("isn't offered this way", fxb-3 A, not chosen); clearing a draft's pick (fxb-4 A, not chosen); hiding a class that is not marked (fxb-2 A, not chosen); a mark on a method's choice; a check that `creationMethods` names real methods.
 
 ## Testing Decisions
 
@@ -263,6 +331,8 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 - The place card's item detail: a weapon's Damage and Range, then `description`; `notes` where there is no `description`; `description` wins where both are written; no figures, the words alone; neither, the name and count alone.
 - The name rule: "Lamp oil.", "lamp oil" and "Lamp oil" against the item "Lamp oil" drop the name; "Lamp oil, in a wicker hamper." keeps it; no count shows the rule alone; a count of 999 reads "×999".
 - The import's count: four maps and none kept is 4; one is 1; no map is 0; two handouts and a crop beside one map is 1; an Update with three of four kept is 1; a .zip never shows the row.
+- FX7, which classes a method hides (prior art: the creation rules' tests, `creation.test.ts` and `creationSteps.test.ts`): marked and left out is hidden; marked and named by the method is not; left out and not marked is not; a mark of `"yes"` or `1` is not a mark; marked with no `creationMethods`, or an empty list, is never hidden; no method hides nothing; a method the campaign sets hides as one the player picks does.
+- FX7, the method row's line: one marked and one unmarked left out names the unmarked alone; two marked and three unmarked reads "3 classes then need…"; only marked gives no line; two same-named classes, one marked, still name the other (sn-1).
 
 **Seam 2: the rendered screens** (component tests; prior art: the found treasure, hoard sheet, edit piece and place card tests; the GM's view of the Pack, reveal and face tests; the person sheet and place details tests; the town sheet's eyes test; the pack import and pack load tests).
 - Give…: on a Treasure piece with a thing unsent the button shows and the arrow does not; a tap opens the find sheet; a tap on the piece's words opens nothing; after the send the arrow is back and opens "Take it back"; after "Take it back" the button is back; a partly sent hoard keeps the button; a hoard's rows keep their arrows; a person's piece has no button; a Treasure piece with nothing to send keeps its arrow to Edit piece; the button's spoken name names the piece.
@@ -272,20 +342,23 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 - The item's sheet: no Part and no Replaces row; "Slot Hand"; "Category Weapon"; a two-word category.
 - The Imported panel: the row with "4 pictures…" and its quiet line, the accent "Import the .zip…"; "1 picture…"; a pack with no map opens no panel; the .zip picked, the toast and the panel closed; a .zip with one picture missing turns the panel into IM1b; another pack's .zip is refused with the panel open.
 - New campaign: the row under the pack with the small secondary; Create campaign has the accent and works with the row showing.
+- FX7 (prior art: the creation shell's tests, which assert the method row's line today; the kept-creation and creation review tests): under "Point buy" the marked Marsh Chaplain is in neither the open rows nor the fold, and the unmarked Fen Cantor is in the fold with its note; under "Rolled" both are offered; the method's row has no line for the marked class and keeps the unmarked one's; a kept draft that holds the Marsh Chaplain under "Point buy" opens with it picked in the fold with the approval note, and after another pick it is gone and the toast's Undo brings it back; a kindred's Open classes has no chip for it under "Point buy" and has one under "Rolled"; every class marked and left out shows the step's built line; the GM's approval card still flags a held pick. Messy: a 44-letter class name, a pack of 0 classes and one of 40.
 - Messy: a 44-letter piece name beside Give…; a hoard of 0 left and of 999; a category with no name in the setting; a room with a long Area name.
 
 **Seam 3: the pack checker** (`scripts/*.test.mjs`; prior art: the Area notes' tests, the repeated-sentence and treasure-items tests).
 - The arrival note: key 3, name "Arrival"; key 0, name "The Sluice"; `playerView.name` "The Sluice"; key `0` as a number and as text earn none; an Area with no `arrivalId` earns none.
 - The pair note: a person and a contents entry with one stat block and the same look; the same with no `appearance` and a count of 1; no `appearance` and a count of 6 earns none; different looks earn none; different stat blocks earn none; the same pair across two places earns none.
 - A pack with neither earns neither note, and the exit code is unchanged.
+- FX7 (prior art: the class limits' and the `manual` checks' tests): the mark with no `creationMethods`, with an empty list and with one that is not a list each earn the warning, naming the class, and the exit code stays; the mark as `"true"` or `1` earns the error and the exit code is 1; `true` beside a list, `false`, and no mark earn nothing; the built creation fixture earns neither.
 
 **Seam 4: the real-browser layout suite** (`tests/layout/`; prior art: the GM's Scene, find card, place details, person's Carries, town sheet, Knowledge and GM's Pack checks, several of which assert the removed words today and change with their ticket; the Imported panel and New campaign have no layout file today, so FX5 adds one and its harness scene).
 - At 1180 × 820, the PC (1440) and 375, light and dark, Playwright at most `--workers=2`: 67-2 A, 67-3 (both rows as ruled), 67-4 (left), 67-5 A, 67-7 B and C, 67-9 (both), 67-10; the phone's 67-11 B and 67-12 A, D and E.
 - Give… is 44 px or more both ways and 8 px from the eye at each width; nothing overflows with a long piece name, a long item name, a two-word category and "×999"; the notice row's words wrap inside the panel at 375.
 - 67-6 and 67-12 B (the lists with "0. Arrival") and 67-8 need no new check: the app draws what the pack gives.
 - Gallery pictures expected to change are listed per ticket (the GM's place card, the item's sheet, the Knowledge sheet, the Rules library's panel).
+- FX7 adds no scene and changes none: it draws no new part. The Class step's built checks (`tests/layout/layout.spec.ts`, the scene "guided-unmet-requirement", which opens the fold; `tests/layout/wrap.spec.ts`, "Class step and its foot") run as they are, on a harness pack that carries no mark. No gallery picture is expected to change.
 
-**Not tested here.** No database test: FX4 changes no SQL. The private packs' own changes are checked by the Pack Creator with `pack:check`.
+**Not tested here.** No database test: FX4 changes no SQL, and FX7 reads only what the pack already gives. The private packs' own changes are checked by the Pack Creator with `pack:check`.
 
 ## Out of Scope
 
@@ -293,6 +366,7 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 - Loop B: playing an Area's arrival, the free trip back (G-251, G-254).
 - The older fixes list (pp-19, enc-9): the intent's parking lot.
 - The private packs' own changes (fxl-4: arrival places renumbered and renamed, `playerView.name` included; fxl-8: each being written once): the Pack Creator's, with the two notes once FX6 merges.
+- The private pack's own mark (fxb-5): the Pack Creator adds `creationMethodsOnly: true` to each class written for one method alone and runs the checker, once FX7 merges. Until then nothing is hidden: no pack carries the mark.
 - 07's corrected worked example and its struck fallback line: already written at sitting A.
 - A Region's knowledge on a Knowledge sheet ◈; a fold for the Area's knowledge on a card (⚑ 8 B, not chosen).
 - Capitals on other stored words of an entry ◈.
@@ -302,7 +376,7 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 
 ## Further Notes
 
-**Tickets (six, filed by `/to-tickets` on 2026-12-05: parent #653; FX1 #655, FX2 #656 (blocked by #655), FX3 #657, FX4 #658, FX5 #659, FX6 #660).** Each fits one fresh worker (about 150,000 tokens, under 15 files).
+**Tickets (six, filed by `/to-tickets` on 2026-12-05: parent #653; FX1 #655, FX2 #656 (blocked by #655), FX3 #657, FX4 #658, FX5 #659, FX6 #660; a seventh, FX7, added after sitting B and not filed yet).** Each fits one fresh worker (about 150,000 tokens, under 15 files).
 
 | Ticket | What | Mockup (page 67, approved 2026-12-05) | Seams | Blocked by |
 |---|---|---|---|---|
@@ -312,8 +386,9 @@ A good test checks what a GM or a player sees and what a tap does: which rows sh
 | **FX4** | The Area's knowledge at every place inside it | 67-5 A, 67-12 A | 1, 2, 4 | none |
 | **FX5** | A pack file without its pictures: the count, the Imported panel's row, "Import the .zip…", New campaign's row | 67-9, 67-12 E | 1, 2, 4 | none |
 | **FX6** | The pack checker's two notes; `pack-checker.md`, 07 | none: data and logic only | 3 | none |
+| **FX7** | Basic-only classes: a marked class a method leaves out is not offered (the Class step, a kindred's Open classes) and has no line on the method's row; a held pick kept, flagged; the checker's warning and error | not page 67. No new drawing: a class leaves a list, no new part (the ruling, The mockups). The screens stand as approved: `creation/final/02-race-and-class.html` (the Class step and its fold) and `creation/final/01-method-scores-adjust.html` (the method rows, no line), both approved 2026-11-07. The built screens are shown in `pr-text.md` | 1, 2, 3 | none |
 
-FX1 and FX2 share the place card's row and its tests, so they run one after the other. FX3 to FX6 share no file with them or with each other. `/to-tickets` kept the split, and Francis approved it at sitting B ("Yes").
+FX1 and FX2 share the place card's row and its tests, so they run one after the other. FX3 to FX6 share no file with them or with each other. `/to-tickets` kept the split, and Francis approved it at sitting B ("Yes"). FX7 was not part of that reading: it joined on his word of 5 December, once the ruling's pull request (#652) had merged. It shares no app file or test with FX1 to FX5; with FX6 it shares the checker's entry file, `docs/pack-checker.md` and 07, each its own lines, so the two are not in flight together.
 
 **Sitting B (held 2026-12-05).** Readings the designer made where the rulings leave room, put to Francis together. He ruled SB-8 ("A") and changed none of the others: each is built as written.
 
@@ -333,7 +408,11 @@ FX1 and FX2 share the place card's row and its tests, so they run one after the 
 - The critique's findings 4 (the Stacked button is heavy for a row) and 9 (New campaign's notice may read as a stop) stand untouched; finding 8 is the build rule for Count alone's spoken name.
 - Frame 67-9 B sketches New campaign as one card: only the row and its button are approved, and the built screen is shown beside it in the ticket's `pr-text.md`.
 
-**fxb-1 is not in this spec yet.** The ruling on Basic-only classes hidden from Advanced creation is a draft (pull request #652). It joins this spec, as a ticket of its own, when #652 merges.
+**FX7's readings (not read at sitting B; for Francis, through the driver, before FX7 goes to a builder).** fxb-1 to fxb-5 are ruled; these are the three places the code showed that the ruling does not name. Each is written into FX7 as the designer's lean, and is his to change.
+
+- **FX7 a. The method changed after the pick.** A player picks the Marsh Chaplain under "Rolled", goes back, and changes to "Point buy". As built, a change of method never clears the class. **Lean:** the draft holds it, so it is kept and flagged, as fxb-4 keeps a kept draft's ("the flag only removes the class from the list"). The cost: it is a way to a marked class under the other method, always with the GM's flag. The other choice: the change of method clears the pick, with a toast and Undo.
+- **FX7 b. A kindred's "Open classes".** The ruling names the Class step. On the Kindred step, a kindred's entry lists its open classes as chips that open each class to read. **Lean:** a class the method hides is not a chip (his "A" was "completely"). The other choice: the chips as today, and the class read there though never offered.
+- **FX7 c. The checker reads one file.** A supplement that puts the mark on a class of the pack it requires, the `creationMethods` being in that other pack, would earn the warning when checked alone. **Lean:** left so; the warning is a note, and how a supplement changes another pack's class was not read. The builder says in `pr-text.md` what it found.
 
 **Honest caveats.**
 - "No migration" for FX4 is read from the SQL, not run. If a builder finds a room does not receive its Area's shared section, that is a stop and a scope check, not a quiet migration.
@@ -343,3 +422,6 @@ FX1 and FX2 share the place card's row and its tests, so they run one after the 
 - How an Update tells that a file is the same pack was not found in the code; FX5's builder reads it and uses the same test, or the `meta` id where there is none.
 - SB-8's "as built" is read from the SQL and from `knowledgeParts`, not run with a pack three levels deep.
 - The estimate's widest ticket is FX5: it adds a layout file and a harness scene that do not exist today.
+- FX7 is read from the code, not run: `classesFor`, `whyNotOpen`, `methodLeavesOut`, the Class step and the Kindred step's chips in `GuidedCreation.tsx`, and where the checker gathers its notes and errors. Not read: every other place a class might be named at creation (Help me choose lists the open rows only, which was read), and the private pack.
+- The comment on `methodLeavesOut` and the December creation plan cite a picture "17-B2" for the method row's line; no file of that name is in the mockup folder or its index, and the ruling says no approved frame draws the line. Not resolved here; FX7 only removes a marked class from that line.
+- FX7's "no file shared with FX1 to FX5" is from what each ticket's section names, not from a search of every file each will touch.
