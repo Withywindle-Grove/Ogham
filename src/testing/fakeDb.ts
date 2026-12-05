@@ -83,6 +83,7 @@ export interface FakeWorld {
     | 'table_pins'
     | 'table_reads'
     | 'waiting_encounters'
+    | 'check_dismissals'
     | 'character_lights'
     | 'weather_rolls'
     | 'marching_orders'
@@ -199,6 +200,8 @@ export function createFakeDb(): FakeWorld {
     table_reads: [],
     // Encounter waiting cards (M5b step 2), the GM's alone.
     waiting_encounters: [],
+    // Due encounter checks the GM dismissed (G-225, EN2's check_dismissals), the GM's alone.
+    check_dismissals: [],
     // Lights (M5 step 7): one row per character, made by the database with it (here, when first read).
     character_lights: [],
     // Today's weather (M5b).
@@ -399,6 +402,8 @@ export function createFakeDb(): FakeWorld {
             table === 'table_reads' ||
             // Like the database (M5b step 2): waiting encounters are the GM's alone.
             table === 'waiting_encounters' ||
+            // Like the database (G-225, EN2): a dismissed check's line is the GM's alone.
+            table === 'check_dismissals' ||
             // Like the database (M5b step 1): Lost lines are the GM's (players read the state itself). So is a change
             // to a travel row that isn't a travel command's own line or its undo (fm-1: an activity's cost, a secret
             // activity the GM accepted).
@@ -727,7 +732,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1070,6 +1075,7 @@ export function createFakeDb(): FakeWorld {
       | 'check_results'
       | 'table_pins'
       | 'waiting_encounters'
+      | 'check_dismissals'
       | 'character_lights'
       | 'inventory_lines'
       | 'marching_orders'
@@ -3728,6 +3734,30 @@ export function createFakeDb(): FakeWorld {
       log('waiting_encounters', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
+    dismiss_check: ({ campaign, check_key, name }, tag) => {
+      const made = madeBy('check_dismissals', tag);
+      if (made) return copy(tables.check_dismissals.find((d) => d.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const key = typeof check_key === 'string' ? check_key.trim() : '';
+      if (!key || key.length > 300) return plain("That isn't a check on the card.");
+      const shown = (typeof name === 'string' ? name.trim() : '') || 'Encounter check';
+      const row: Row = {
+        id: newId('dismissal'),
+        campaign_id: campaign,
+        expedition_id: tables.expeditions.find((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone)?.id ?? null,
+        check_key: key,
+        name: shown.slice(0, 200),
+        clock_seconds: Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0),
+        undone: false,
+        version: 1,
+        created_by: me(),
+        created_at: new Date().toISOString(),
+      };
+      tables.check_dismissals.push(row);
+      log('check_dismissals', null, structuredClone(row), tag);
+      return copy(row);
+    },
     start_encounter: ({ encounter, seen_version }, tag) => settleEncounter(encounter, 'started', seen_version, tag),
     dismiss_encounter: ({ encounter, seen_version }, tag) => settleEncounter(encounter, 'dismissed', seen_version, tag),
     read_table_by_hand: ({ campaign, table_id, roll, row_text }, tag) => {
@@ -6027,7 +6057,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -6385,7 +6415,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

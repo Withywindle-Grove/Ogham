@@ -145,3 +145,14 @@ export const dismissCheck = defineCommand({
 });
 
 export const ENCOUNTER_STEP_COMMANDS = [answerSurprise, answerDistance, answerInitiative, answerReaction, dismissCheck] as const;
+
+/**
+ * Of these dismissals (G-225; EN6), the ids now undone, by the toast's Undo or the log's (one Undo, SB-2): the device
+ * that dismissed them puts their card lines back. The GM's alone to read; null when the read failed.
+ */
+export async function loadUndoneDismissals(db: Db, ids: readonly string[]): Promise<string[] | null> {
+  if (ids.length === 0) return [];
+  const { data, error } = await db.from('check_dismissals').select('id, undone').in('id', [...ids]);
+  if (error || !Array.isArray(data)) return null;
+  return data.filter((row) => isRecord(row) && row.undone === true).map((row) => String((row as Record<string, unknown>).id));
+}

@@ -69,6 +69,7 @@ import { dueOnJump } from '../modules/expedition/schedule.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
 import { hitQueuesEncounter, setEncounterWatch, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
 import {
@@ -345,6 +346,26 @@ export function SceneTime({
   const [departPick, setDepartPick] = useState<string | null>(null);
   // The reminder card (this device's, the GM's): what came due, merged with counts, and what the last advance added.
   const [card, setCard] = useSticky<CardLine[]>(sticky('card'), []);
+  // The due encounter checks this device dismissed (check.dismiss, EN6), by the dismissal's id: an Undo of one, from the
+  // toast or the log (one Undo), puts its line back on this card. Another device has none, so its card is never rebuilt
+  // (SB-2).
+  const [dismissedHere, setDismissedHere] = useSticky<Record<string, CardLine>>(sticky('dismissed'), {});
+  // A dismissal undone (the toast's Undo or the log's, SB-2): its line comes back on this device's card, once.
+  useEffect(() => {
+    const ids = Object.keys(dismissedHere);
+    if (ids.length === 0) return;
+    let live = true;
+    void loadUndoneDismissals(db, ids).then((undone) => {
+      if (!live || !undone || undone.length === 0) return;
+      const back = undone.map((id) => dismissedHere[id]).filter((l): l is CardLine => !!l);
+      setDismissedHere((was) => Object.fromEntries(Object.entries(was).filter(([id]) => !undone.includes(id))));
+      setCard((c) => mergeCard(c, back.map((l) => ({ ...l, count: 1 }))));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, dismissedHere, setDismissedHere, setCard, version, logVersion]);
+
   const [cardTitle, setCardTitle] = useSticky<string | null>(sticky('cardTitle'), null);
   const [lastFresh, setLastFresh] = useSticky<CardLine[]>(sticky('lastFresh'), []);
   // The same lines, read by a toast's Undo: the toast is made during its advance, before this render's lastFresh
@@ -1368,7 +1389,26 @@ export function SceneTime({
   function dismissCheck(line: CardLine) {
     setCard((c) => takeOne(c, line.key));
     const encounter = line.check ? hitQueuesEncounter(line.check, reminders) : false;
-    show({ text: encounter ? 'Encounter check dismissed.' : `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+    if (!encounter) {
+      show({ text: `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+      return;
+    }
+    void dismissEncounterCheckNow(line);
+  }
+
+  /**
+   * EN6 (G-225; 65-9): an encounter check's Dismiss is check.dismiss, the GM's line by the check's shown name. The toast's
+   * Undo is the log's Undo (event.undo of the newest check.dismiss); either way the line comes back on this card when
+   * the undone dismissal is read back (below). Refused, the line comes back at once with the reason.
+   */
+  async function dismissEncounterCheckNow(line: CardLine) {
+    const made = await act(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
+    if (!made) {
+      setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+      return;
+    }
+    setDismissedHere((was) => ({ ...was, [made.id]: line }));
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss') });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
@@ -1731,6 +1771,8 @@ export function SceneTime({
     setSwitches({ ...SWITCHES_OFF });
     // The expedition's own lines leave the card; the GM's reminders stay.
     setCard((c) => c.filter((l) => l.group === 'gm'));
+    // So are the encounter checks dismissed on it: an Undo of one now rebuilds no line (SB-2).
+    setDismissedHere({});
     // Those lines are gone, so an Undo after this takes nothing off the card (the GM's lines stay).
     setEndedLines({ id: expedition.id, lines: lastFreshNow.current });
     setLastFresh([]);
