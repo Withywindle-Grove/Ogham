@@ -24,11 +24,15 @@
 --   Cleans shop asks made before this (Francis's ⚑ 2 on 2026-12-05, "Clean up"): a buy request for a thing that starts
 --     unidentified in its campaign loses the price written on its prompt (now ''), and so do its log lines' snapshots;
 --     its answer is left as it is. Done quietly too.
+--   Cleans shop asks answered at once with a price before this, then left by the player (Francis's ⚑ 5 "Yes", narrowed by
+--     ⚑ 8 "Clean the request", 2026-12-05): the price comes off the answer on the request row (now ''); its log lines
+--     keep their words. One still waiting for Buy it or Leave it (⚑ 6) and one bought (⚑ 7) are left ("Leave them").
+--     An answer at once is told by the ask's own town.askFor line (made answered), never by an empty answered_by.
 --   One bump of the seen stamp of every campaign using an item that starts unidentified, so a device's pack cache
 --     fetches the face again, without the value.
 -- Drops, renames or deletes no table, column or row; the clean-up removes the key `value`, and empties the asks' `price`,
--- on the stored rows named above only (Francis's OK on the plain-words list in the ticket, 2026-12-05, "Ok"; ⚑ 2 "Clean
--- up").
+-- and the left at-once answers' `price`, on the stored rows named above only (Francis's OK on the plain-words list in the
+-- ticket, 2026-12-05, "Ok"; ⚑ 2 "Clean up"; ⚑ 8 "Clean the request").
 --
 -- builds on: private.item_face_data from 20261202130000_sf_409_replaces_off_face.sql
 -- builds on: public.tell_item from 20261128120000_dec5_d_face_unit.sql
@@ -298,7 +302,9 @@ alter table public.inventory_line_secrets add column value jsonb;
 -- The clean-up (pp-21)
 do $cleanup$
 declare
+  unidentified uuid[];
   asked uuid[];
+  left_at_once uuid[];
 begin
   alter table public.inventory_lines disable trigger user;
   alter table public.inventory_line_secrets disable trigger user;
@@ -327,11 +333,10 @@ begin
       or ((e.after ->> 'identified') = 'false' and jsonb_typeof(e.after -> 'item_data') = 'object' and (e.after -> 'item_data') ? 'value'));
   -- Shop asks made before this (Francis's ⚑ 2, "Clean up"): an ask for a thing that starts unidentified in the asker's
   -- campaign (its winning version, as private.stock_price_for picks it) loses the price written on it, as an ask now
-  -- stores none; so do its log lines. The answer it was given is left as it is.
-  select coalesce(array_agg(r.id), '{}') into asked
+  -- stores none; so do its log lines. The answer it was given is left as it is, but for ⚑ 8 below.
+  select coalesce(array_agg(r.id), '{}') into unidentified
   from public.requests r
   where r.kind = 'buy' and jsonb_typeof(r.prompt) = 'object' and jsonb_typeof(r.prompt -> 'itemId') = 'string'
-    and coalesce(r.prompt ->> 'price', '') <> ''
     and coalesce((
       select private.starts_unidentified(r.campaign_id, e.data || coalesce(h.data, '{}'::jsonb))
       from public.campaign_packs cp
@@ -344,6 +349,21 @@ begin
         cp.priority desc, cp.pack_id::text
       limit 1
     ), false);
+  select coalesce(array_agg(r.id), '{}') into asked
+  from public.requests r
+  where r.id = any (unidentified) and coalesce(r.prompt ->> 'price', '') <> '';
+  -- Asks answered at once with a price (their town.askFor line made them answered; one the GM priced later was made
+  -- waiting), then left by the player (Francis's ⚑ 8, "Clean the request"): the price comes off the answer on the
+  -- request row; its log lines keep their words. One still waiting for Buy it or Leave it (⚑ 6) and one bought (⚑ 7)
+  -- keep theirs ("Leave them").
+  select coalesce(array_agg(r.id), '{}') into left_at_once
+  from public.requests r
+  where r.id = any (unidentified) and r.status = 'answered' and r.reply = 'decline'
+    and jsonb_typeof(r.answer) = 'object' and coalesce(r.answer ->> 'price', '') <> ''
+    and exists (
+      select 1 from public.events e
+      where e.type = 'town.askFor' and e.target_table = 'requests' and e.target_id = r.id and e.before is null
+        and e.after ->> 'status' = 'answered');
   update public.events e set
     before = case when jsonb_typeof(e.before -> 'prompt') = 'object' and coalesce(e.before #>> '{prompt,price}', '') <> ''
                then jsonb_set(e.before, '{prompt,price}', '""'::jsonb) else e.before end,
@@ -353,6 +373,7 @@ begin
     and ((jsonb_typeof(e.before -> 'prompt') = 'object' and coalesce(e.before #>> '{prompt,price}', '') <> '')
       or (jsonb_typeof(e.after -> 'prompt') = 'object' and coalesce(e.after #>> '{prompt,price}', '') <> ''));
   update public.requests r set prompt = jsonb_set(r.prompt, '{price}', '""'::jsonb) where r.id = any (asked);
+  update public.requests r set answer = jsonb_set(r.answer, '{price}', '""'::jsonb) where r.id = any (left_at_once);
   set constraints all immediate;
   alter table public.requests enable trigger user;
   alter table public.inventory_line_secrets enable trigger user;

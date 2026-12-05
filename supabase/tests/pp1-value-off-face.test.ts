@@ -19,6 +19,10 @@
 //   The same clean-up of shop asks made before the fix (Francis's ⚑ 2, "Clean up"): an ask for the ring with its price
 //     written on it, and its log line, carry no price after it, for the asker and the GM alike; an ask for the plain
 //     lamp keeps its price.
+//   Shop asks answered at once with a price before the fix (Francis's ⚑ 5 to ⚑ 8): one the player left ("Leave it")
+//     loses the price on its request row, for the asker and the GM, while its log line keeps its words ("In stock: …");
+//     one still waiting for Buy it or Leave it, one bought (and its bought line's cost), and one the GM priced later
+//     and the player left, keep theirs.
 // The shop's answer for such an item: supabase/tests/dec-16-tc12-ask-at-once.test.ts (its town is set up there).
 // Not tested here: the log's and a pack update's reads of a patch (they read the same check as the library's,
 //   private.patch_hides_target_field, through private.patch_touches_face).
@@ -32,7 +36,8 @@ import { addItem, tellItem, type CarrierRef, type InventoryLine } from '../../sr
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
-import { askFor } from '../../src/modules/requests/townRequests.ts';
+import { answerRequest, loadRequests } from '../../src/modules/requests/requests.ts';
+import { askFor, replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -224,6 +229,35 @@ end $seed$;`,
     const askRead = async (person: Person, id: string) => JSON.stringify([must(await person.db.from('requests').select('prompt').eq('id', id)), (await logOf(person, id)).map((e) => [e.before, e.after])]);
     expect(await askRead(world.gm, ringAsk.id)).toMatch(/"price": ?"30 herons".*"price": ?"30 herons"/);
     expect(await askRead(world.gm, lampAsk.id)).toMatch(/"price": ?"2 herons"/);
+    // Asks for the ring answered at once with a price, as ask_for_thing answered them before the fix: the row and its
+    // town.askFor line made "In stock" (seeded with the request's rules off); then the player's real Buy it and Leave it.
+    const answerAtOnce = async (id: string, price: string) => {
+      const answer = JSON.stringify({ kind: 'buy', result: 'inStock', price, note: '' });
+      runSql(
+        sqlTarget(),
+        `do $seed$ begin
+  alter table public.requests disable trigger user;
+  update public.requests set status = 'answered', answer = '${answer}'::jsonb, answered_at = now(), prompt = prompt || jsonb_build_object('price', '${price}') where id = '${id}';
+  update public.events set after = after || jsonb_build_object('status', 'answered', 'answer', '${answer}'::jsonb, 'answered_at', to_jsonb(now()), 'prompt', (after -> 'prompt') || jsonb_build_object('price', '${price}'))
+    where type = 'town.askFor' and target_table = 'requests' and target_id = '${id}' and before is null;
+  set constraints all immediate;
+  alter table public.requests enable trigger user;
+end $seed$;`,
+      );
+      return (await loadRequests(asDb(world.playerA), world.campaignId))!.find((r) => r.id === id)!;
+    };
+    const pending = await answerAtOnce((await askAs('old-ring', 'Tin ring')).id, '27 herons');
+    const bought = await answerAtOnce((await askAs('old-ring', 'Tin ring')).id, '28 herons');
+    const left = await answerAtOnce((await askAs('old-ring', 'Tin ring')).id, '29 herons');
+    expect(left).toMatchObject({ status: 'answered', answer: { kind: 'buy', result: 'inStock', price: '29 herons' } });
+    const ringCopy = { libraryEntryId: entries['old-ring']!, name: 'Tin ring', category: 'ring', weightCoin: null, slots: null, stack: 1 };
+    await ok(as(world.playerA, replyRequest, { request: bought, accept: true, buy: { carrier: wren(), item: ringCopy, cost: '28 herons' } }));
+    await ok(as(world.playerA, replyRequest, { request: left, accept: false }));
+    // An ask that waited and the GM priced later, then left: not an at-once answer.
+    const gmAsk = await askAs('old-ring', 'Tin ring');
+    await ok(as(world.gm, answerRequest, { request: gmAsk, answer: { kind: 'buy', result: 'inStock', price: '31 herons', note: '' } }));
+    const gmPriced = (await loadRequests(asDb(world.playerA), world.campaignId))!.find((r) => r.id === gmAsk.id)!;
+    await ok(as(world.playerA, replyRequest, { request: gmPriced, accept: false }));
     // The lost ring's entry leaves its setting rules.
     must(await world.admin.from('library_entries').delete().eq('id', entries['lost-ring']!).select('id'));
     const before = { here: await seenRev(world.campaignId), other: await seenRev(world.otherCampaignId) };
@@ -253,6 +287,22 @@ end $seed$;`,
       expect(must(await person.db.from('requests').select('prompt').eq('id', ringAsk.id))[0]?.prompt).toMatchObject({ itemId: 'old-ring', item: 'Tin ring', price: '' });
       expect(await askRead(person, lampAsk.id)).toMatch(/"price": ?"2 herons"/);
     }
+    // At-once answers (⚑ 5 to ⚑ 8): the one left loses its price on the request row, its log line keeps its words; the
+    // one waiting for a reply, the one bought and the GM's priced one keep theirs.
+    const answerOf = async (person: Person, id: string) => must(await person.db.from('requests').select('status, reply, answer').eq('id', id))[0];
+    const saidAtOnce = async (person: Person, id: string) =>
+      (must(await person.db.from('events').select('after').eq('target_id', id).eq('type', 'town.askFor'))[0]?.after as { answer?: { price?: string } } | undefined)?.answer?.price;
+    for (const person of [world.playerA, world.gm]) {
+      expect(await answerOf(person, left.id)).toEqual({ status: 'answered', reply: 'decline', answer: { kind: 'buy', result: 'inStock', price: '', note: '' } });
+      expect(JSON.stringify(must(await person.db.from('requests').select('*').eq('id', left.id)))).not.toContain('29 herons');
+      expect(await saidAtOnce(person, left.id)).toBe('29 herons');
+      expect(await answerOf(person, pending.id)).toEqual({ status: 'answered', reply: null, answer: { kind: 'buy', result: 'inStock', price: '27 herons', note: '' } });
+      expect(await saidAtOnce(person, pending.id)).toBe('27 herons');
+      expect(await answerOf(person, bought.id)).toEqual({ status: 'answered', reply: 'accept', answer: { kind: 'buy', result: 'inStock', price: '28 herons', note: '' } });
+      expect(await saidAtOnce(person, bought.id)).toBe('28 herons');
+      expect(await answerOf(person, gmPriced.id)).toMatchObject({ status: 'answered', reply: 'decline', answer: { kind: 'buy', price: '31 herons' } });
+    }
+    expect(must(await world.playerA.db.from('inventory_lines').select('cost').eq('campaign_id', world.campaignId).eq('cost', '28 herons'))).toEqual([{ cost: '28 herons' }]);
     // The seen stamp moves once for the campaign using such an item, and not for one without.
     expect(await seenRev(world.campaignId)).toBe(before.here + 1);
     expect(await seenRev(world.otherCampaignId)).toBe(before.other);
