@@ -3,6 +3,7 @@ import type { comparePacks, EntryKind, ReadPack } from '../modules/library/packF
 import { KIND_WORDS } from '../modules/library/kindWords.ts';
 import { clashLines } from '../modules/library/clashes.ts';
 import { stillNamedLines, type NamingPack } from '../modules/library/renamedStillNamed.ts';
+import { missingMemberLines } from '../modules/library/patches.ts';
 import { updateButtonWords, type ChangedCharacter } from '../modules/library/updateNames.ts';
 import type { ChangelogEntry } from '../modules/library/keptParts.ts';
 import type { UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
@@ -80,7 +81,8 @@ export function PackPreview({
   // When updating, the pack's own old copy isn't a clash with itself.
   const others = attached.filter((p) => preview.mode !== 'update' || p.name !== preview.target.name);
   const clashes = clashLines({ name: pack.meta.name, entries: pack.entries }, others);
-  const goodToKnow = [...pack.warnings, ...stillNamedLines({ name: pack.meta.name, entries: pack.entries }, others)];
+  // A patch's change into a list member an entry lacks isn't made (cl-3, ZS-T1): named with the pack's other notes.
+  const goodToKnow = [...pack.warnings, ...stillNamedLines({ name: pack.meta.name, entries: pack.entries }, others), ...missingMemberLines({ name: pack.meta.name, entries: pack.entries }, others)];
   return (
     <div className="library__preview" role="region" aria-label="Preview">
       <h2 className="library__preview-title">{preview.mode === 'import' ? `Import ${pack.meta.name}?` : `Update ${preview.target.name}`}</h2>

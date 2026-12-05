@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
-import { listFormLines, listFormNotes, plainPath } from './pack-patch-lists.mjs';
+import { listFormLines, listFormNotes, memberChangeErrors, plainPath } from './pack-patch-lists.mjs';
 import { patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
 
 const check = (pack) => {
@@ -224,13 +224,13 @@ describe('a patch into a list (ZS-T1)', () => {
     expect(patchPathErrors(patch({ '__proto__[id=x].level': 1 }))).toEqual(['patches #1: change "__proto__[id=x].level" is refused: "__proto__" is a name a patch may never use.']);
   });
 
-  // Purpose: a malformed form is noted: a bracket that isn't [id=…] or [name=…], a member reached by a delta, an
-  // append and a remove together, an append with nothing to add, a remove naming nothing (an empty list, a list holding
-  // something other than words or numbers, a block).
+  // Purpose: a malformed form is noted: a bracket that isn't [id=…] or [name=…], an append and a remove together, an
+  // append with nothing to add, a remove naming nothing (an empty list, a list holding something other than words or
+  // numbers, a block). A member reached by a delta, a multiplier or null is an error, not a note: the app changes
+  // nothing there (cl-3, #607).
   it('notes a malformed one', () => {
     expect(listFormNotes(patch({ 'abilities[level=4].note': 'x', 'abilities[name=Read old script].fromLevel': { delta: -1 }, spells: { append: 'a', remove: 'b' }, titles: { append: null }, 'armourAllowed.types': { remove: [] }, levels: { remove: [['heavy']] }, perks: { remove: { id: 'x' } } }))).toEqual([
       'patches #1: change "abilities[level=4].note": "abilities[level=4]" should name a list member as <list>[id=<id>] or <list>[name=<name>] (ZS-T1).',
-      'patches #1: change "abilities[name=Read old script].fromLevel": a list member is reached by a set, an append or a remove only, not by a delta (ZS-T1).',
       'patches #1: change "spells": has both append and remove; keep one (or write two patches).',
       'patches #1: change "titles": append needs the value to add to the list.',
       'patches #1: change "armourAllowed.types": remove should list what it takes out: ["<id>", …], each an id, a name, a word or a number.',
@@ -240,10 +240,28 @@ describe('a patch into a list (ZS-T1)', () => {
     expect(listFormLines(patch({ 'abilities[level=4].note': 'x' }))).toEqual([]);
   });
 
+  // Purpose: a delta, a multiplier or null through a member step is an error (ZS-T1: set only), and the checker fails.
+  it('errs on a member reached by a delta, a multiplier or null', () => {
+    expect(memberChangeErrors(patch({ 'abilities[name=Read old script].fromLevel': { delta: -1 }, 'abilities[id=glow-02].uses': { times: 2 }, 'abilities[id=glow-02].note': null, 'abilities[id=glow-02].level': 2 }))).toEqual([
+      'patches #1: change "abilities[name=Read old script].fromLevel": a list member is reached by a set, an append or a remove only, not by a delta, so the app changes nothing there (ZS-T1).',
+      'patches #1: change "abilities[id=glow-02].uses": a list member is reached by a set, an append or a remove only, not by a multiplier, so the app changes nothing there (ZS-T1).',
+      'patches #1: change "abilities[id=glow-02].note": a list member is reached by a set, an append or a remove only, not by null, so the app changes nothing there (ZS-T1).',
+    ]);
+    let failed = false;
+    try {
+      check(zine({ patches: [{ byOption: 'casting=runes', match: { kind: 'class', ids: ['fen-warden'] }, change: { 'abilities[id=glow-02].uses': { delta: 1 } } }] }));
+    } catch (error) {
+      failed = true;
+      expect(String(error.stdout)).toMatch(/not by a delta, so the app changes nothing there/);
+    }
+    expect(failed).toBe(true);
+  });
+
   // Purpose: the checker prints the forms as a list on a pack file, and a malformed one among the format notes.
   it('shows in the checker’s output', () => {
     const out = check(zine({ patches: [{ byOption: 'casting=runes', match: { kind: 'class', ids: ['fen-warden'] }, change: { spells: { append: 'spark' }, 'abilities[rank=1].note': 'x' } }] }));
-    expect(out).toMatch(/Patches into a list, which the app doesn't apply yet; keep each as words too until it does \(1\):\n {2}- patches #1 on fen-warden: appends "spark" to spells\./);
+    expect(out).toMatch(/Patches into a list \(1\):\n {2}- patches #1 on fen-warden: appends "spark" to spells\./);
+    expect(out).not.toMatch(/doesn't apply yet/);
     expect(out).toMatch(/patches #1: change "abilities\[rank=1\]\.note": "abilities\[rank=1\]" should name a list member/);
   });
 });
