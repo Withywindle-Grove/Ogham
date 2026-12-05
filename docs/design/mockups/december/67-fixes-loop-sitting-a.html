@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>December: page 67, the fixes loop, sitting A (a Give button on loot, “Only you see this.” gone, the Area’s knowledge, “0. Arrival”, an item’s details, and four questions from the faults). For Francis to rule and approve</title>
+<link rel="stylesheet" href="../creation/final/final.css">
+<link rel="stylesheet" href="../scene/scene.css">
+<link rel="stylesheet" href="../scene/scene-seq.css">
+<link rel="stylesheet" href="december.css">
+<link rel="stylesheet" href="../shared/book.css">
+<style>
+  /* This page's own rules. Type, the book format, the stacked button, the sheet's title, the pop-up, the tapped table and
+     the corners come from ../shared/book.css and are not restated here. */
+  /* (1) copied as they stand from page 24 (and through it pages 04, 12, 16, 18 and 23): the layout of the parts reused here */
+  .lbl { font-size:14px; color:var(--muted); margin:0 0 var(--space-2); }
+  .rem { justify-content:center; } .rem .gap { display:none; }
+  .phone .rem .step .nm { display:none; }
+  .ibs { display:inline-flex; gap:var(--space-2); }
+  .btn.sq.ib { padding:6px; }
+  .dcap { display:inline-flex; align-items:center; gap:var(--space-1); font-size:16px; letter-spacing:.04em; margin-right:var(--space-2); vertical-align:bottom; }
+  .dcap svg { color:var(--muted); flex:none; }
+  .phone .dcap { font-size:14px; }
+  .phband { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; margin-top:var(--space-1); }
+  .phibs { display:flex; gap:var(--space-2); margin-top:var(--space-2); }
+  .four { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-4); align-items:start; }
+  .mseq { font-size:14px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .mx { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; flex:none; }
+  .flab { display:block; font-size:14px; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .wait .wb { grid-column:1 / -1; align-items:stretch; }
+  .bk td:first-child, .bk th:first-child { width:96px; }
+  .phone .pdest { grid-template-columns:auto minmax(0,1fr); }
+  .phone .pdest .modes { grid-column:1 / -1; justify-content:flex-start; }
+  .phone .pcard { margin-top:var(--space-3); padding:var(--space-3); }
+  .pdest .modes .btn.stk { width:auto; }
+  .pdest .ot b { overflow-wrap:break-word; word-break:normal; }
+  .dev .band .acts .btn.sq { width:52px; min-height:52px; }
+  .maptools .btn.sq { height:44px; padding:0; }
+  .kw22 { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .inforce .own22 { display:block; margin-top:var(--space-1); }
+  .pk23 { display:flex; align-items:center; gap:var(--space-2); min-height:44px; border-bottom:1px dotted var(--rule); }
+  .due23 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; font-weight:700; margin-top:var(--space-1); }
+  .shown23 p { margin:var(--space-2) 0 0; }
+  .phs23 { display:grid; grid-auto-flow:column; grid-auto-columns:343px; gap:var(--space-4) var(--space-6); align-items:start; }
+  .behind { position:relative; height:52px; overflow:hidden; box-sizing:border-box; }
+  .sheetup.flow { position:relative; max-height:none; }
+  /* (2) new on this page */
+  .fr44 { margin:0 0 var(--space-6); }
+  .fr44 > .cap { font-size:14px; }
+  /* the pop-up's head: its title (or an entry's name) and the X on one line */
+  .pu44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:var(--space-2); align-items:center; margin-bottom:var(--space-2); }
+  .pu44 .ehead, .pu44 .sheet-title { overflow-wrap:break-word; min-width:0; }
+  .popb.w44 { width:440px; }
+  .popb.w72 { width:640px; max-width:720px; }
+  .phone .popb.w44, .popb.ph44 { width:auto; max-width:none; }
+  /* a pop-up centred over a dimmed screen */
+  .pc44 { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:var(--space-4); box-sizing:border-box; }
+  /* tiles centred: each keeps a quarter of the row (two across on a phone) */
+  .facts.c44 { display:flex; flex-wrap:wrap; justify-content:center; }
+  .facts.c44 .fact { flex:0 0 calc((100% - 3 * var(--space-3)) / 4); }
+  .phone .facts.c44 { gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .facts.c44 .fact { flex:0 0 calc((100% - var(--space-2)) / 2); padding-left:var(--space-2); padding-right:var(--space-2); column-gap:var(--space-2); }
+  .phone .facts.c44 .fact .v { font-size:16px !important; white-space:nowrap; }
+  .phone .facts.c44 .fact .k { white-space:nowrap; letter-spacing:0 !important; }
+  .phone .facts.c44 .fact .fi svg { width:20px; height:20px; }
+  .phone .facts.c44 .fact:last-child .v { font-size:14px !important; }
+  .phone .two.pp44 { grid-template-columns:minmax(0,1fr); }
+  /* the encounter's one card: the icon and what was rolled on the first line, the rest across the card */
+  .wait.e44 .wi { grid-row:1; }
+  .wait.e44 > .all { grid-column:1 / -1; }
+  .shown44 { display:flex; align-items:center; gap:var(--space-2); font-size:14px; margin-top:var(--space-2); }
+  /* the detail row: a name the pack links, with its stat line or its rule's first words; the whole row is the tap */
+  .dt44 { display:grid; grid-template-columns:minmax(0,1fr) 20px; gap:var(--space-2); align-items:center; min-height:44px; padding:var(--space-2) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-top:var(--space-2); box-sizing:border-box; }
+  .dt44 .nm { font-weight:700; }
+  .dt44 .st { display:block; font-size:14px; line-height:1.4; overflow-wrap:break-word; }
+  .pr44 { margin-right:var(--space-2); }
+  .gm44 { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-2); }
+  .dot44 { border:0; border-top:1px dotted var(--rule); margin:var(--space-2) 0; }
+  /* the fold "From the book, for the GM": its head is one row, with no eye */
+  .fb44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; min-height:44px; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); margin-top:var(--space-3); }
+  .fb44 b { display:block; }
+  .fb44 small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fbb44 { padding:var(--space-3) 0; border-bottom:1px dotted var(--rule); }
+  /* a piece with an arrow before its eye */
+  .piece.ar44 { grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); }
+  .piece > .un44 { grid-column:1 / -1; margin-top:calc(-1 * var(--space-2)); }
+  .un44 .gm44:first-child { margin-top:0; }
+  .sent44 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; margin-top:var(--space-1); }
+  /* the Depart list: the group's head with its fold square; the back row; the search field's label */
+  .gh44 { display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:var(--space-2); align-items:center; min-height:52px; border-bottom:1.5px solid var(--ink); margin-top:var(--space-3); }
+  .gh44 .sclab { margin:0; }
+  .gh44 .btn.sq { width:44px; }
+  .pk23 .ar { margin-left:auto; color:var(--muted); font-size:14px; }
+  .back44 { display:inline-flex; align-items:center; gap:var(--space-1); min-height:44px; padding:0 var(--space-3) 0 var(--space-2); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-bottom:var(--space-2); }
+  .ind44 { padding-left:var(--space-5); }
+  /* "Where to?": an Area's name over its rows */
+  .ah44 { margin:var(--space-3) 0 0; }
+  .ah44:first-child { margin-top:0; }
+  /* the Move on pop-up's foot: Back at the left, Move at the right */
+  .mf44 { display:flex; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-4); }
+  /* the Edit piece form */
+  .fld44 { margin:0 0 var(--space-3); }
+  .fld44 .fl { display:block; font-weight:700; margin-bottom:var(--space-1); }
+  .fld44 .field.area { min-height:96px; }
+  .kind44 { display:grid; grid-template-columns:auto minmax(0,1fr) 20px; gap:var(--space-3); align-items:center; min-height:44px; padding:0 var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); }
+  /* the encounter tables page */
+  .chips44 { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .tp44 { max-width:640px; }
+  .tt .tr { grid-template-columns:4.6em minmax(0,1fr) 24px; }
+  ol.q44 { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.q44 li { margin-bottom:var(--space-2); }
+  .note.big { font-size:16px; color:var(--ink); max-width:760px; }
+  /* the critique: its score table and its numbered findings, as pages 40 and 42 have them */
+  ol.crit { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  table.sc { border-collapse:collapse; font-size:14px; max-width:760px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  /* (3) redrawn 2026-11-26, to Francis's rulings and the critique's findings he picked */
+  /* the band: a thin rule sets the fold mark apart from the actions; with the words under the marks (a wide screen) the row is the stacked button's height */
+  .vr44 { width:1px; align-self:stretch; background:var(--control); margin:var(--space-1) 0; }
+  .dev .band.w44 .acts .btn.big, .dev .band.w44 .acts .btn.sq { min-height:56px; }
+  .dev .band.w44 .acts .btn.sq { width:56px; }
+  /* the detail row loses its box: a dotted rule above and below, as a piece has (finding 13) */
+  .dt44 { border:0; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); border-radius:0; background:transparent; padding:var(--space-2) 0; }
+  .dt44 + .dt44 { margin-top:0; border-top:0; }
+  .dt44 .st.meta { color:var(--muted); }
+  /* a stat line breaks between pairs; a die stays with its number (finding 12) */
+  .pr44 { display:inline-block; max-width:100%; }
+  .nw44 { white-space:nowrap; }
+  /* the encounter's card: the words at body size; the line that says what was picked, with "Change…" */
+  .ew44 { font-size:16px; line-height:1.5; }
+  .rl44 { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-1); }
+  .rl44 .meta { font-size:14px; min-width:0; }
+  .shown44 { align-items:flex-start; }
+  .shown44 svg { flex:none; margin-top:1px; }
+  .phone .wait.e44 .wb.w3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .phone .wait.e44 .wb.w3 .btn.stk { min-width:0 !important; width:100%; padding-left:var(--space-1); padding-right:var(--space-1); }
+  /* at 375 px the encounter's card has no box of its own inside "Waiting for you": two boxes deep, and room for three 88 px buttons */
+  .phone .pcard .wait.e44 { border:0; padding:0; background:transparent; }
+  /* the tapped table's picked row, in the roll's pop-up */
+  table.tap tr.on44 td { background:var(--wash); font-weight:700; }
+  table.tap tr.on44 { outline:2px solid var(--accent); outline-offset:-2px; }
+  /* N2 (picked 2026-11-26): a row found by number has a rule at its leading edge and its range in bold; the wash is the tapped row's */
+  table.tap tr.at44 td:first-child { font-weight:700; box-shadow:inset var(--space-1) 0 0 var(--ink); }
+  .tk44 { float:right; margin-left:var(--space-2); display:inline-flex; }
+  /* N1 (picked 2026-11-26): a reveal waiting to be sent keeps "Reveal…", with the "waiting" tag on the button */
+  .btn.stk .waittag { margin:2px 0 0; font-weight:700; }
+  /* a warning line under a field */
+  .wl44 { display:flex; align-items:center; gap:var(--space-1); font-weight:700; color:var(--warn); margin:calc(-1 * var(--space-1)) 0 var(--space-2); }
+  /* the "…" menu, as page 32 draws it */
+  .menu44 { border:1px solid var(--rule); border-radius:8px; background:var(--popup); box-shadow:0 4px 16px rgb(0 0 0 / 25%); padding:var(--space-1) 0; }
+  .menu44 .mi { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:0 var(--space-4); }
+  .menu44 .mi svg { color:var(--muted); flex:none; }
+  .mdiv44 { border:0; border-top:1px solid var(--rule); margin:var(--space-1) 0; }
+  .sw44 { width:52px; height:44px; display:inline-flex; align-items:center; flex:none; }
+  .sw44 i { display:block; width:52px; height:28px; border-radius:14px; border:1.5px solid var(--control); background:var(--sheet); position:relative; box-sizing:border-box; }
+  .sw44 i::after { content:""; position:absolute; left:3px; top:3px; width:19px; height:19px; border-radius:50%; background:var(--control); }
+  /* skeleton rows; a pop-up that stops at the screen's height, its rows scrolling */
+  .sk44 { height:16px; border-radius:4px; background:var(--rule); margin:0 0 var(--space-3); }
+  .popb.tall44 { display:flex; flex-direction:column; max-height:520px; }
+  .scr44 { position:relative; overflow:hidden; min-height:0; flex:1 1 auto; padding-right:var(--space-3); }
+  .sb44 { position:absolute; right:0; top:var(--space-1); width:4px; height:38%; border-radius:2px; background:var(--control); }
+  .gn44 { display:grid; grid-template-columns:auto 96px; gap:var(--space-3); align-items:center; justify-content:start; margin:0 0 var(--space-3); }
+  .gn44 .fl { font-weight:700; }
+  /* a piece's words that are a tap of their own (a Treasure piece) keep the row's height */
+  .piece .lead[role="button"] { min-height:44px; display:flex; align-items:center; }
+  /* the Depart list: a second level of indent inside a pack */
+  .gh44.ind44 { margin-top:0; padding:var(--space-1) 0 var(--space-1) var(--space-4); border-bottom:1px dotted var(--rule); }
+  .pk23.ind2 { padding-left:calc(var(--space-4) + var(--space-5)); }
+  /* "Where to?": the closed eye and what the players read */
+  .ns44 { display:inline-flex; align-items:center; gap:var(--space-1); }
+  /* the players' pair at 375 px: two stacked buttons of one width; the third tile takes the row */
+  .two.pp44.ph { grid-template-columns:auto minmax(0,1fr); }
+  .two.pp44.ph .btn.stk { width:100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child { flex:0 0 100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child .v { font-size:16px !important; }
+  /* Knowledge: an unfolded section, its eye on its own heading */
+  .ksec.k44 { align-items:center; }
+  .ksec.k44.open { display:block; }
+  .kh44 { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); align-items:center; }
+  .kh44 h4 { margin:0; }
+  .ksec.k44 .when { display:flex; align-items:flex-start; gap:var(--space-1); }
+  .ksec.k44 .when svg { flex:none; margin-top:2px; }
+  .ksec.k44 .bk { margin-top:var(--space-1); }
+  /* "Edit piece": the kinds unfold in place; "Remove this piece" as a quiet row */
+  .kind44 { grid-template-columns:minmax(0,1fr) 20px; }
+  .kl44 { border:1.5px solid var(--control); border-top:0; border-radius:0 0 4px 4px; padding:0 var(--space-3); }
+  .kl44 .pk23:last-child { border-bottom:0; }
+  .rm44 { border-bottom:0; margin-top:calc(-1 * var(--space-1)); }
+  table.sc td b.ok { font-weight:700; }
+  /* Page 50’s own rules (G-228): layout only, and the "Checks here" list of page 11 (.chk, copied as drawn). Every value
+     is a token from docs/06: spacing 4/8/12/16/24/32, type 14/16/20, the tap 44. Nothing here is a new part but the "Carries" list: the piece is
+     page 44’s DT1 and TR1, the sheet is the find sheet (TR1). */
+  .phone { width:375px; }
+  .phs23 { grid-auto-columns:375px; }
+  .chk { min-height:44px; display:flex; align-items:center; border-bottom:1px dotted var(--rule); }
+  .chk:last-child { border-bottom:0; }
+  .note.big { font-size:16px; color:var(--ink); max-width:1100px; }
+  .flag { display:inline-block; border:1.5px dashed var(--warn); border-radius:4px; padding:0 var(--space-1); color:var(--ink); font-weight:700; font-size:14px; }
+  table.sc { border-collapse:collapse; font-size:14px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); max-width:1100px; }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  ol.crit { font-size:16px; max-width:1100px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  .grey { filter:grayscale(1); }
+  /* the person's things on the piece: one quiet line under "Only you see this." (the Carries line) */
+  .carry { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-1); overflow-wrap:break-word; }
+  .st .carry { margin:0 0 var(--space-1); }
+  .carry b { color:var(--ink); font-weight:700; }
+  .was { font-size:14px; color:var(--muted); margin:var(--space-2) 0 0; }
+
+  /* Page 65's own rules (the encounter loop, sitting A): layout only. Every value is a token from docs/06: spacing
+     4/8/12/16/24/32, type 14/16, the tap 44, the control line 1.5 px, the corner 4 px. No new part: the answers are the
+     Button row (one row, or one under another), a reaction row is its vertical list with two lines of words, the results
+     line is the picked line's shape. */
+  .two65 { display:grid; grid-template-columns:repeat(2, 640px); gap:var(--space-5); align-items:start; }
+  .two65 .pcard { max-width:480px; }
+  .start65 { margin-top:var(--space-2); }
+  .wait.e44 .start65 + .wb { margin-top:var(--space-2); }
+  .res65 { margin-top:var(--space-2); }
+  .res65 > span:first-child { font-size:16px; font-weight:700; min-width:0; overflow-wrap:break-word; }
+  .q65 { font-weight:700; margin:var(--space-4) 0 var(--space-2) !important; }
+  .row4, .row3 { display:grid; gap:var(--space-2); }
+  .row4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  .row3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .col65 { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .col65 .btn { white-space:normal; text-align:center; overflow-wrap:break-word; }
+  /* Distance (enc-23): the Stepper's minus and plus either side of the field (44 px each, 8 px between), the unit, then Next */
+  .dist65 { display:grid; grid-template-columns:44px 96px 44px auto minmax(0,1fr); gap:var(--space-2); align-items:center; }
+  .phone .dist65 { grid-template-columns:44px minmax(56px,1fr) 44px auto auto; }
+  .dist65 .field { text-align:center; }
+  .dist65 .nx65 { justify-self:end; min-width:88px; }
+  .avg65 { font-size:14px; color:var(--muted); margin:var(--space-2) 0 0 !important; }
+  /* the head of sheets 2 to 4 (enc-22, finding 1): a quiet Back at the left, the heading, the X */
+  .pu44.pu65 { grid-template-columns:auto minmax(0,1fr) 44px; }
+  .bk65 { display:inline-flex; align-items:center; gap:var(--space-1); min-height:44px; min-width:44px; padding-right:var(--space-2); font-size:14px; color:var(--muted); box-sizing:border-box; }
+  /* a question Francis has ruled: the mark's line is whole, in the control colour */
+  .flag.ok { border-style:solid; border-color:var(--control); font-weight:400; }
+  /* 06's dark Control border as it stands since sp-22 (2026-11-30): #807564, 3 to 1 or more on every ground it sits on.
+     The shared sheet this page loads still carries the value it replaced (2.97 to 1 on the pop-up). */
+  .dark { --control:#807564; }
+  .rx65 { display:grid; grid-template-columns:4em minmax(0,1fr); gap:var(--space-3); align-items:center; min-height:52px; padding:var(--space-1) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); box-sizing:border-box; box-shadow:0 1px 2px rgb(0 0 0 / 18%); }
+  .rx65 .rg { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .rx65 small { display:block; font-size:14px; color:var(--muted); line-height:1.25; }
+  .mod65 { margin:0 0 var(--space-3); }
+  .only65 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; color:var(--muted); margin:var(--space-3) 0 0 !important; }
+  .tag65 { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--ink) !important; font-weight:700; white-space:nowrap; margin-left:var(--space-1); }
+  .logl .tag65 svg { flex:none; }
+  /* the phone's sheet: the pack's words scroll, the answers stay at the foot */
+  .phone.tall65 { position:relative; }
+  .sheetup.pin65 { display:flex; flex-direction:column; max-height:85%; box-sizing:border-box; padding-bottom:var(--space-4); }
+  .pin65 .scr65 { flex:1 1 auto; min-height:0; overflow:hidden; }
+  .pin65 .foot65 { flex:none; border-top:1px solid var(--rule); padding-top:var(--space-1); }
+  .pin65 .foot65 .q65 { margin-top:var(--space-2) !important; }
+  .phone .row4 .btn, .phone .row3 .btn { padding-left:var(--space-1); padding-right:var(--space-1); }
+  .pf65 { display:grid; grid-template-columns:repeat(3, auto); justify-content:space-between; gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .pf65 .btn.stk { min-width:88px; padding-left:var(--space-1); padding-right:var(--space-1); }
+
+
+  /* Page 67's own rules (the fixes loop, sitting A): layout only. Every value is a token from docs/06: spacing
+     4/8/12/16/24/32, type 14/16/20, the tap 44, the control line 1.5 px, the corner 4 px. No new part: the Give button is
+     the Stacked button, the two sends are small secondary buttons in a Button row, the Area's fold is the card's fold
+     ("From the book, for the GM"), the item's rows are the Pack tab's sheet rows (pages 33 and 45, .kv2), the notice is
+     the Imported panel's row (page 24, IM1b). */
+  .two67 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-5); align-items:start; width:1024px; }
+  .three67 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-4); align-items:start; width:1024px; }
+  .two67 .pcard, .three67 .pcard { margin:0; }
+  .two67 .popb, .three67 .popb { max-width:none; width:auto; }
+  /* a Treasure piece whose arrow's place holds the Give button (option A): the words, the button, the eye */
+  .piece.gv67 { grid-template-columns:minmax(0,1fr) auto 44px; align-items:center; }
+  /* option B: the sends under a thing's words, in a Button row */
+  .gvrow67 { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-top:var(--space-2); }
+  .gvrow67 .btn { min-height:44px; }
+  /* a row of a find sheet with a small button at its end in place of the arrow */
+  .pk23 .btn.small { min-height:44px; flex:none; }
+  .pk23.gv { padding:var(--space-1) 0; }
+  /* the crossed eye at the head of a shown piece's GM-only rows (⚑ 6's second option) */
+  .ce67 { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-2); align-items:start; }
+  .ce67 > span { padding-top:var(--space-3); color:var(--muted); display:inline-flex; }
+  /* the Pack tab's item sheet rows, as pages 33 and 45 draw them */
+  .kv67 { display:flex; justify-content:space-between; gap:var(--space-3); min-height:var(--space-6); align-items:center; border-bottom:1px dotted var(--rule); }
+  .kv67 > span:last-child { text-align:right; overflow-wrap:anywhere; min-width:0; }
+  .kv67.gone > span { text-decoration:line-through; color:var(--muted); }
+  /* the GM's line on an item (page 32, M3g): the closed eye, then the words, in the info colour at body size */
+  .gl67 { display:flex; align-items:flex-start; gap:var(--space-2); color:var(--info); margin:var(--space-2) 0; }
+  .gl67 svg { flex:none; margin-top:var(--space-1); }
+  /* a notice row in the Imported panel: the warning sign, the words, what to do */
+  .im67 { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:start; padding:var(--space-2) 0; border-bottom:1px dotted var(--rule); }
+  .im67 small { display:block; font-size:14px; color:var(--muted); }
+  .im67 .wn { color:var(--warn); }
+  .opt67 { font-size:14px; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .phone .piece.gv67 .btn.stk { min-width:64px; }
+  .phone .gvrow67 .btn { flex:1 1 auto; padding-left:var(--space-2); padding-right:var(--space-2); }
+</style>
+</head>
+<body>
+<script src="../creation/final/final.js"></script>
+<script src="../scene/scene.js"></script>
+<script src="../scene/scene-seq.js"></script>
+<script src="december.js"></script>
+<script src="icons/icons.js"></script>
+<script src="strip.js"></script>
+<script src="../shared/book.js"></script>
+<script>
+{
+// ---- page 44’s parts, copied as drawn (its frames left out) ----
+// ---- parts of pages 18, 23, 24, 30 and 33, as those pages wrote them ----
+const sep = svg(SY.right, 16);
+const go = svg(SY.right, 20);
+const NEW = '<b>Approved by Francis, 2026-11-26: “Approve with picks”.</b>';
+// a part redrawn after his approval, to one of his picks: he has not seen that part as drawn
+const RD = (what) => `<b>Redrawn after his approval, to ${what}.</b>`;
+const AG = '<b>Agreed by Home Two, approved by Francis 26 Nov:</b>';
+const stk = (words, k, o = {}) => `<span class="btn stk${o.accent ? ' accent' : ''}${o.on ? ' on' : ''}" role="button"${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}${o.label ? ` aria-label="${o.label}"` : ''}>${o.sym ? sym(k, 24) : gi(k, 24)}<span>${words}</span></span>`;
+const ruleBtn = (k, words) => `<span class="btn big sqb" role="button" aria-label="${words}">${gi(k, 34)}</span>`;
+const splash = ruleBtn('water-splash', 'Someone fell in');
+const moreBtn = `<span class="btn sq" role="button" aria-label="More">${I.more}</span>`;
+const stt = (label, html) => `<div><p class="lbl">${label}</p>${html}</div>`;
+const num22 = (name) => { const m = /^([0-9]+[.]) (.*)$/.exec(name); return m ? `<span class="keyno">${m[1]}</span>${m[2]}` : name; };
+const STEP5 = [['trumpet', 'Describe'], ['ball', 'Question'], ['sword-brandish', 'Act'], ['wizard', 'Test'], ['chest', 'Resolve']];
+const stripRow = remRow('Sequence of play', STEP5.map(([k, n]) => remStep(gi(k, 32), n, false)));
+const nextTurn = b('Next turn', { big: true, icon: 'clock' });
+// ⚑ 1, ruled 2026-11-26: the encounter's mark is the icon set's crossed swords, in the band, the tile and the card alike
+const SW = (w) => gi('crossed-swords', w);
+const swap = (html, w) => html.split(sym('encounter', w)).join(SW(w));
+// the band's three marks, as built: 52 px squares, read aloud by their words
+const ib = (k, words) => `<span class="btn sq ib" role="button" aria-label="${words}">${gi(k, 30)}</span>`;
+const bandMarks = `<span class="ibs" role="group">${ib('camping-tent', 'Make camp')}${ib('crossed-swords', 'Encounter check')}${ib('exit-door', 'Leave the dungeon')}</span>`;
+// finding 18: where the band has room (1180 px and wider) each mark has its word under it (the stacked button)
+const bandTools = `<span class="ibs" role="group" data-stkgroup>${stk('Camp', 'camping-tent', { label: 'Make camp' })}${stk('Encounter', 'crossed-swords', { label: 'Encounter check' })}${stk('Leave', 'exit-door', { label: 'Leave the dungeon' })}</span>`;
+const dl = (date, rest = '') => `<span class="dcap">${gi('sprout', 18)}${date}</span>${rest}`;
+const DATE = dl('14 Reedmonth, spring', 'Two hours of light left.');
+// finding 5: one fold mark on the page, the chevron (down while folded, up while open); "+" is left to mean "add"
+const foldMark = (open, w = 24) => svg(open ? '<path d="M6 15l6-6 6 6" ' + W + '/>' : '<path d="M6 9l6 6 6-6" ' + W + '/>', w);
+const foldBtn = (open) => `<span class="btn sq fold23" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold the top away' : 'Show the top'}">${foldMark(open)}</span>`;
+const foldSq = (open, name) => `<span class="btn sq" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold' : 'Unfold'} ${name}">${foldMark(open)}</span>`;
+const vr = '<span class="vr44" aria-hidden="true"></span>';
+const dueLine = `<span class="due23" role="status">${I.warn}No light</span>`;
+const F_W = fact('weather', 'Weather', 'Drizzle', 'Wet.');
+const F_L = fact('flame', 'Light', 'Ash’s torch', '4 turns left.');
+const F_R = fact('rest', 'Rest', 'In 5 turns', 'One turn in six.');
+const F_E = swap(fact('encounter', 'Encounter check', 'On every move', `${dieMark(20, 16)}d20`).replace('class="v"', 'class="v" style="font-size:20px;white-space:nowrap"'), 28);
+const tiles = (list) => `<div class="facts c44">${list.join('')}</div>`;
+const T3 = tiles([F_L, F_R, F_E]);
+// the GM's band: the three marks, Next turn, a rule, the fold mark, then the menu last (F3 a, ruled 2026-11-25)
+const gmBand = (title, o = {}) => `${band({ over: 'Session 1. Saltwick Island.', title, ident: DATE + (o.under || ''), acts: [o.words ? bandTools : bandMarks, nextTurn, vr, foldBtn(o.fold === undefined ? true : o.fold), moreBtn] }).replace('class="band"', o.words ? 'class="band w44"' : 'class="band"')}<hr class="dbl">`;
+const gmTop = (title, o = {}) => `${gmBand(title, o)}${T3}${stripRow}`;
+const trail = (last, area = 'The Drowned Harbour') => `<div class="crumb"><a class="x">Saltwick Island</a>${sep}<a class="x">${area}</a>${sep}<b>${last}</b></div>`;
+const headOf = (name, acts) => `<div class="band"><div><h3 class="display">${num22(name)}</h3></div><div class="acts two">${acts}</div></div>`;
+const pair = `<div class="two">${b('Knowledge', { icon: 'book' })}${b('Rules', { icon: 'scales' })}</div>`;
+const SENT = `${dieMark(20, 16)}Roll d20 for an encounter each time the party rows to a new Location.`;
+const waitHead = '<div class="hrow" style="min-height:0;margin-bottom:var(--space-2)"><h2>Waiting for you</h2></div>';
+const waitNone = `<div class="pcard"><h2 style="margin-top:0">Waiting for you</h2><p class="meta" style="margin:0">Nothing waits.</p></div>`;
+const pX = `<span class="mx" role="button" aria-label="Close">${I.close}</span>`;
+const toast = (words, undo = true) => `<div class="toastb" role="status"><span class="tmsg">${words}</span>${undo ? `<span class="tu" role="button">${gi('anticlockwise-rotation', 20)}Undo</span>` : ''}<span class="tb" aria-hidden="true"></span></div>`;
+const frame = (id, cap, body, w = 1024) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:${w}px;max-width:${w}px">${cap}</p><div class="wall bit">${body}</div></div>`;
+const dframe = (id, html) => `<div data-frame="${id}" class="fr44">${html}</div>`;
+const shortPad = (role, inner, cap) => ipad(role, inner, cap).replace('class="dev ipad"', 'class="dev ipad short"');
+const overPop = (role, back, pop, h) => `<div class="dev ipad fixed" style="height:${h}px">${railOf(role)}<div class="main">${topRow(role)}<div class="page">${back}</div></div><div class="veil"></div><div class="pc44">${pop}</div></div>`;
+const phSheet = (behind, inner, o = {}) => `<div class="phone"><div class="behind">${behind}<div class="dim"></div></div><div class="sheetup flow" role="dialog"${o.label ? ` aria-label="${o.label}"` : ''}>${inner}</div></div>`;
+const phBehind = `${phoneBar('The Reed Marches')}`;
+const phGm = (inner, foot = '') => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${foot}${tabBar('gm')}</div>`;
+const phPl = (inner) => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${tabBar('player')}</div>`;
+const fld = (label, value, o = {}) => `<div class="fld44"><span class="fl">${label}</span><span class="field${o.area ? ' area' : ''}${value ? '' : ' empty'}" role="textbox" aria-label="${label}">${value || '&nbsp;'}</span></div>`;
+const warnLine = (words) => `<p class="wl44" role="alert">${I.warn}<span>${words}</span></p>`;
+const waitTag = '<span class="waittag" style="margin-right:var(--space-1)">waiting</span>';
+
+// ---- the book's figures, invented (the labels are the gallery's own: Level, Armour, Hit points, Attacks, Speed, Morale) ----
+// finding 12: a stat line breaks only between a label and the next label; a die never parts from its number
+const dn = (n, words) => `<span class="nw44">${dieMark(n, 16)}${words}</span>`;
+const fig = (pairs) => pairs.map(([k, v]) => `<span class="pr44"><span class="lbk">${k}</span>${v}</span>`).join(' ');
+const LURK1 = [['Level', '2'], ['Armour', '7'], ['Hit points', dn(8, '2d8 (9)')], ['Attacks', `Bite <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span> and drag under`], ['Speed', '60 swimming'], ['Morale', '8']];
+const EEL1 = [['Level', '1'], ['Armour', '8'], ['Hit points', dn(8, '1d8 (4)')], ['Attacks', `Pinch <span class="nw44">(+0, ${dieMark(4, 16)}1d4)</span>`], ['Speed', '20'], ['Morale', '6']];
+const FERRY1 = [['Level', '1'], ['Armour', '9'], ['Hit points', dn(6, '1d6 (3)')], ['Attacks', `Boat hook <span class="nw44">(+0, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '7']];
+// the detail row: one part, in three homes. Finding 13: no box of its own, a dotted rule above and below; the whole row is the tap.
+// A short row (no line) is the name alone, where the same line already stands once on the card (finding 9; ⚑ 9, ruled 2026-11-26).
+const dRow = (name, o = {}) => `<div class="dt44 all" role="button" aria-label="${name}: read it"><span><span class="nm">${name}${o.count ? ` ×${o.count}` : ''}</span>${o.as ? `<span class="meta">, ${o.as}</span>` : ''}${o.line ? `<span class="st bk">${o.line}</span>` : ''}${o.note ? `<span class="st meta">${o.note}</span>` : ''}</span>${go}</div>`;
+const lurkRow = (n) => dRow('Bog lurker', { count: n, line: fig(LURK1) });
+const eelRow = dRow('Mud crab', { count: 4, line: fig(EEL1) });
+const harlRow = dRow('Old Harl', { as: 'a ferryman', line: fig(FERRY1) });
+// ⚑ 9, ruled 2026-11-26 ("Home Two's fix"): a line is printed once per identical line. Old Harl uses the Ferryman's block, so his row is short;
+// with a block of his own he keeps his own line
+const harlSame = dRow('Old Harl', { as: 'a ferryman', note: 'Same stat line as the Ferryman.' });
+const HARL1 = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (7)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const harlOwn = dRow('Old Harl', { as: 'a ferryman', line: fig(HARL1) });
+const ferryRow = dRow('Ferryman', { count: 3, line: fig(FERRY1) });
+const OIL_L = 'One flask fills a lantern once. Thrown and lit, it burns where it lands.';
+const RING_L = 'Its wearer is steadier against harm. Cursed: it does not come off within sight of the sea.';
+const oilRow = dRow('Lamp oil', { count: 8, line: OIL_L });
+const ringRow = dRow('Ring of the Drowned Bell', { line: RING_L });
+
+// ================= DT: details at hand (⚑ 9, ruled 2026-11-26: "Home Two's fix") =================
+const bookFold = (open, inner = '') => `<div class="fb44" role="button" aria-expanded="${open}"><span><b>From the book, for the GM</b>${open ? '' : '<small>A cog on her side on the bar. Three ferrymen sleep under the sailcloth…</small>'}</span><span class="mx">${foldMark(open, 20)}</span></div>${open ? `<div class="fbb44 bk">${inner}</div>` : ''}`;
+const BOOK = `<p>A cog on her side on the bar, decks awash. Three ferrymen sleep under the sailcloth by day and strip her by night. <b>Old Harl</b> comes for them at dusk.</p><p><b>Below.</b> The hold is flooded to the knee. Four mud crabs have the run of it and pinch at anything that wades.</p><p><b>Stern cabin.</b> A crate of eight flasks of lamp oil, dry, under the fallen beams.</p><div class="aside"><p style="margin-bottom:var(--space-1)"><b>RING OF THE DROWNED BELL</b></p><p>Cast from the bronze of a sunken bell. Its wearer is steadier against harm, and cannot take it off within sight of the sea.</p></div>`;
+const SRC = '<p class="source">p.&nbsp;14</p>';
+// each stat line and each item's line is printed once, on the piece that names it; the fold keeps only the rows no piece names
+const TO_PIECES = '<p class="meta" style="margin:var(--space-2) 0 0">The other stat lines and the items are on their pieces.</p>';
+const bookRows = (harl) => `<h4>Stat lines</h4>${harl}${TO_PIECES}${SRC}`;
+// ⚑ 7, ruled: every piece has the arrow. On a Treasure piece it opens the find sheet (and so do the words); on any other it opens "Edit piece".
+const pieceRow = (html, shown, o = {}) => `<div class="piece ar44"><div class="lead"${o.send ? ' role="button"' : ''}><span>${html}</span></div><span class="mx" role="button" aria-label="${o.send || o.edit}">${go}</span>${eyeBtn(shown)}${o.under ? `<div class="un44">${o.under}</div>` : ''}</div>`;
+const gmOnly = (row) => `<span class="gm44">Only you see this.</span>${row}`;
+const P_DESC = pieceRow(`A cog on her side on the bar, decks awash, her <b class="kw22">mast</b> showing at every tide. Someone has stretched a <b class="kw22">sailcloth</b> over the stern.`, true, { edit: 'The description: edit this piece' });
+const P_SAIL = (row) => pieceRow('<b>Sailcloth.</b> Three men sleep under it, a boat hook beside them.', false, { edit: 'Sailcloth: edit this piece', under: gmOnly(row) });
+const P_HOLD = (row) => pieceRow('<b>Hold.</b> Black water to the knee. Something moves in it.', false, { edit: 'Hold: edit this piece', under: gmOnly(row) });
+const P_BOX = pieceRow('<b>Strongbox.</b> 240 herons, two moon opals, four boat hooks and a hooded lantern, under a rotted sailcloth.', false, { send: 'Strongbox: send its things' });
+const P_RING = (sent, row = ringRow) => pieceRow('<b>Bronze ring.</b> A plain band of old bronze, on a hook by the cabin door.', true, { send: sent ? 'Bronze ring: sent to Wren. Open it' : 'Bronze ring: send it', under: `${sent ? `<span class="sent44">${sym('check', 16)}Sent to Wren.</span>` : ''}${gmOnly(row)}` });
+const P_OIL = (row = oilRow) => pieceRow('<b>Crate.</b> Eight flasks of lamp oil, dry.', true, { send: 'Lamp oil: send it', under: gmOnly(row) });
+const pieceFoot = (n, of) => `<div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2)">${stk('+ Piece', 'jigsaw-piece')}<span class="meta" style="flex:1;text-align:right">${n} of ${of} shown</span>${stk('Hide all', 'cancel').replace(gi('cancel', 24), sym('eyeshut', 24))}</div>`;
+const WRECK = '2. The Wreck, turn&nbsp;3';
+const wreckHead = (accent = true) => `${trail('2. The Wreck')}${headOf('2. The Wreck', splash + b('Move on', { big: true, accent, icon: 'travel' }))}`;
+// ================= TR: found treasure =================
+const sendHead = (over, title) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">${over}</span><span class="sheet-title">${title}</span></span>${pX}</div>`;
+// a list row: with the arrow it opens something; without, it acts at once (finding 5: the arrow means only "opens")
+const lrow = (k, words, o = {}) => `<div class="pk23" role="button">${o.sym ? sym(k, 24) : gi(k, 24)}<span style="flex:1">${words}</span>${o.act ? '' : go}</div>`;
+const editRow = lrow('quill-ink', 'Edit the piece’s words');
+const RINGW = '<div class="bk"><p>A plain band of old bronze, on a hook by the cabin door.</p></div>';
+const ringSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}${editRow}`;
+const oilSheet = `${sendHead('2. The Wreck', 'Crate')}<div class="bk"><p>Eight flasks of lamp oil, dry.</p></div><div class="pk23" role="button"><span style="flex:1"><b>Lamp oil ×8</b></span>${go}</div>${editRow}<div class="mf44" style="justify-content:flex-end">${stk('Send all', 'open-palm', { accent: true })}</div>`;
+const sentSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}<p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;3.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}${editRow}`;
+// ---- this page ----
+// Invented names and numbers only. Mother Sedge, the customs warden, is a pack's person (`npcs`) with
+// `"holds": [ { "itemId": "mf-wardens-lantern" }, { "itemId": "mf-iron-key", "note": "On a cord at her neck" } ]`.
+// She shows to the GM as a person piece at "4. The Customs Shed" (the room's `playerView.people` names her `npcId`).
+const SHED = '4. The Customs Shed';
+const SHEDT = '4. The Customs Shed, turn&nbsp;6';
+const WATCH = '6. The Watch House';
+const SEDGE = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (8)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const sedgeRow = dRow('Mother Sedge', { as: 'the customs warden', line: fig(SEDGE) });
+// finding 5 (ruled dg-19): on a phone the Carries line sits above the stat line, under her name
+const sedgeRowPh = (carry) => dRow('Mother Sedge', { as: 'the customs warden', line: `${carry}${fig(SEDGE)}` });
+const carryLine = (things, before = '') => `<span class="carry">${things ? `<b>Carries:</b> ${things}.` : '<b>Carries</b> nothing now.'}${before ? ` ${before}` : ''}</span>`;
+const P_SHED = pieceRow('A low shed of tarred planks, a brazier, a ledger chained to the desk.', true, { edit: 'The description: edit this piece' });
+const P_SEDGE = (things, before, phone = false) => pieceRow('<b>A tall woman</b> in a salt-stiff coat, a lantern on a pole at her side.', true, { send: 'Mother Sedge: her things', under: gmOnly(phone ? sedgeRowPh(carryLine(things, before)) : `${sedgeRow}${carryLine(things, before)}`) });
+const shedHead = (accent = true) => `${trail(SHED, 'Port Saltwick')}${headOf(SHED, b('Move on', { big: true, accent, icon: 'travel' }))}`;
+const BOTH = 'Warden’s lantern, iron key';
+const SEDGEW = '<div class="bk"><p>A tall woman in a salt-stiff coat, a lantern on a pole at her side.</p></div>';
+const thing = (name, line = '') => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b>${line ? `<small class="meta" style="display:block">${line}</small>` : ''}</span>${go}</div>`;
+const sentThing = (name, to) => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b><span class="sent44">${sym('check', 16)}Sent to ${to}.</span></span>${go}</div>`;
+// The person's sheet: the find sheet (TR1) in the person's dress: over it the place, its title her name; the piece's
+// words; "Carries" and a row a thing; the edit row. Finding 1 (ruled dg-19): no "Send all" on a person's sheet
+const herSheet = (rows, o = {}) => `${sendHead(o.at || SHED, 'Mother Sedge')}${SEDGEW}<p class="sclab" style="margin-top:var(--space-2)">Carries</p>${rows}${o.was || ''}${editRow}`;
+const sheetBoth = herSheet(`${thing('Warden’s lantern', 'A lantern on a pole')}${thing('Iron key', 'On a cord at her neck')}`);
+// One thing, tapped: the one-thing sheet of TR1, over it her name
+const lanternSheet = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div>${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}`;
+const lanternSent = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div><p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;6.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}`;
+const sheetOneSent = herSheet(`${sentThing('Warden’s lantern', 'Wren')}${thing('Iron key', 'On a cord at her neck')}`);
+// ---- page 44’s “Where to?” rows (WT1) and Knowledge sheet (KN1), copied as drawn ----
+const MI = { Row: 'paddles', Swim: 'double-fish', Walk: 'leather-boot' };
+const wayBtn = ([w, t]) => `<span class="btn stk" role="button">${gi(MI[w], 24)}<span>${w}</span><small>${t}</small></span>`;
+const dest = (to, sub, modes) => `<div class="pdest"><span>${sym('travel', 24)}</span><span class="ot"><b>${num22(to)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="modes" data-stkgroup>${modes.map(wayBtn).join('')}</span></div>`;
+const areaHead = (name) => `<p class="sclab ah44" data-sc>${name}</p>`;
+const R1 = [['Row', '1&nbsp;turn']], R2 = [['Row', '1&nbsp;turn'], ['Swim', '3&nbsp;turns']], W2 = [['Walk', '2&nbsp;turns']];
+// finding 21: the closed eye and what the players read, in place of a sentence on every row
+const notShown = (reads) => `<span class="ns44" role="note" aria-label="Not shown yet. Players read: ${reads}">${sym('eyeshut', 16)}${reads}</span>`;
+const kHead = (over) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">${over}</span><span class="sheet-title">Knowledge</span></span>${pX}</div>`;
+const kFacts = (rows) => rows.map(([k, v]) => `<p style="margin:0 0 var(--space-1)"><b>${k}.</b> ${v}</p>`).join('');
+const AREA = 'The Drowned Harbour';
+// finding 4, ruled "Whole Area": a folded section has no eye; unfolded, the eye is on the section's own heading, and one line says how far a share goes
+const kSec = (title, first, o = {}) => (o.open
+  ? `<div class="ksec k44 open"><div class="kh44"><h4>${title}</h4>${eyeBtn(!!o.shared)}<span class="mx" role="button" aria-expanded="true" aria-label="Fold ${title}">${foldMark(true, 20)}</span></div><div class="bk">${o.open}</div><div class="when" role="status">${o.shared ? `${sym('eye', 16)} ${o.shared}` : o.reach}</div></div>`
+  : `<div class="ksec k44" role="button" aria-expanded="false" aria-label="Unfold ${title}"><div><h4>${title}</h4><p class="first">${first}</p>${o.shared ? `<div class="when">${sym('eye', 16)} ${o.shared}</div>` : ''}</div><span class="mx">${foldMark(false, 20)}</span></div>`);
+// ================= page 67: the fixes loop, sitting A =================
+// Invented names, words and numbers only: Saltwick Island, The Drowned Harbour, The Sunken Mill, Wren, Ash, a bog lurker's
+// kin. Nothing here is copied from a book or a private pack. The rulings: docs/design/rulings/fixes-loop-a-2026-12-05.md.
+const FL = (n) => `<span class="flag">⚑ ${n}</span>`;
+const RULED2 = '<span class="flag ok">ruled: fxl-2, “A”</span>';
+const PROP = '<b>A proposal for sitting A, not ruled.</b>';
+const cap67 = (id, cap, html, w = 1024) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:${w}px;max-width:${w}px">${cap}</p>${html}</div>`;
+const optl = (w) => `<p class="opt67">${w}</p>`;
+
+// ---- the pieces of "2. The Wreck", built one way for every frame ----
+// m.words: the two labels of l4-2 stand (before) or are gone (fxl-2, ruled "A")
+// m.give: 'arrow' as built (the words and the arrow open the find sheet) · 'A' one Give button in the arrow's place · 'B' the sends under the words
+// m.eye: the crossed eye at the head of a shown piece's GM-only rows (⚑ 6's second option)
+const lab67 = (m, shown) => (m.words ? `<span class="gm44">${shown ? 'Only you see these details.' : 'Only you see this.'}</span>` : '');
+const rows67 = (m, shown, rows) => (m.eye && shown ? `<div class="ce67"><span role="img" aria-label="Only you see this.">${sym('eyeoff', 20)}</span><div>${rows}</div></div>` : `${lab67(m, shown)}${rows}`);
+const sentLine = (w) => `<span class="sent44">${sym('check', 16)}${w}</span>`;
+const sm = (words, k) => `<span class="btn small" role="button">${gi(k, 20)}${words}</span>`;
+const giveStk = (name, word) => stk(word, 'open-palm', { label: `${name}: ${word === 'Send…' ? 'send' : 'give'} its things` });
+// a Treasure piece: o.name its spoken name, o.single one thing, o.sent the sent line, o.rows its Detail rows
+const loot67 = (m, html, shown, o) => {
+  const word = m.word || 'Give…';
+  const under = `${o.sent ? sentLine(o.sent) : ''}${m.give === 'B' && !o.sent ? `<div class="gvrow67" role="group" aria-label="${o.name}">${o.single ? `${sm('To a character…', 'open-palm')}${sm('To the party stash', 'swap-bag')}` : sm(word, 'open-palm')}</div>` : ''}${o.rows ? rows67(m, shown, o.rows) : ''}`;
+  const arrow = `<span class="mx" role="button" aria-label="${o.name}: ${o.sent ? 'sent. Open it' : m.give === 'arrow' ? 'send it' : 'edit this piece'}">${go}</span>`;
+  const slot = m.give === 'A' && !o.sent ? giveStk(o.name, word) : arrow;
+  return `<div class="piece ${m.give === 'A' && !o.sent ? 'gv67' : 'ar44'}"><div class="lead"${m.give === 'arrow' ? ' role="button"' : ''}><span>${html}</span></div>${slot}${eyeBtn(shown)}${under ? `<div class="un44">${under}</div>` : ''}</div>`;
+};
+const plain67 = (m, html, shown, name, rows) => `<div class="piece ar44"><div class="lead"><span>${html}</span></div><span class="mx" role="button" aria-label="${name}: edit this piece">${go}</span>${eyeBtn(shown)}${rows ? `<div class="un44">${rows67(m, shown, rows)}</div>` : ''}</div>`;
+const W_DESC = 'A cog on her side on the bar, decks awash, her <b class="kw22">mast</b> showing at every tide.';
+const W_HOLD = '<b>Hold.</b> Black water to the knee. Something moves in it.';
+const W_BOX = '<b>Strongbox.</b> 240 herons, two moon opals, four boat hooks and a hooded lantern, under a rotted sailcloth.';
+const W_RING = '<b>Bronze ring.</b> A plain band of old bronze, on a hook by the cabin door.';
+const OIL12 = dRow('Lamp oil', { count: 12, line: OIL_L });
+const FIRE_BARE = dRow('Flask of marsh-fire', { count: 6 });
+const W_FIRE = '<b>Crate.</b> Six flasks of marsh-fire, stoppered with wax.';
+const pDesc = (m) => plain67(m, W_DESC, true, 'The description');
+const pHold = (m) => plain67(m, W_HOLD, false, 'Hold', eelRow);
+const pBox = (m) => loot67(m, W_BOX, false, { name: 'Strongbox' });
+const pRing = (m, sent) => loot67(m, W_RING, true, { name: 'Bronze ring', single: true, sent, rows: ringRow });
+// the double (fxl-6): the piece's words are the thing's name alone, then where it went, then the thing's own row
+const pOil = (m, o = {}) => loot67(m, o.words === undefined ? '<b>Lamp oil.</b>' : o.words, true, { name: 'Lamp oil', sent: o.sent === undefined ? 'In the party stash.' : o.sent, rows: o.rows || OIL12 });
+const pFire = (m, row = FIRE_BARE) => loot67(m, W_FIRE, true, { name: 'Flask of marsh-fire', rows: row });
+const wreckCard = (m, o = {}) => `<div class="pcard">${o.head === false ? '' : wreckHead(true)}${o.pair === false ? '' : pair}${pDesc(m)}${pHold(m)}${pBox(m)}${pRing(m)}${o.short ? '' : `${pOil(m)}${pFire(m)}`}${pieceFoot(o.short ? 2 : 4, o.short ? 4 : 6)}</div>`;
+const BUILT = { words: true, give: 'arrow' };
+const rightNone = `<div class="stack">${waitNone}</div>`;
+
+// ---- 67-1: as built ----
+const f1 = ipad('gm', `${gmBand(WRECK, { fold: false })}<div class="cols2"><div>${wreckCard(BUILT)}</div>${rightNone}</div>`,
+  `<b>67-1. Tablet, the GM’s place page as built: “before” for items 3 and 5, the double name and an item with no figures.</b> Drawn from page 44 (DT1, TR1, approved 2026-11-26) and 06, not from a picture of the app. <b>Item 3:</b> a Treasure piece (Strongbox, Bronze ring, Lamp oil, Crate) opens its find sheet from its words and from its arrow; nothing on the row says “give” (sf-8). Any other piece’s arrow opens “Edit piece” and looks the same. <b>Item 5:</b> “Only you see this.” under a hidden piece’s rows and “Only you see these details.” under a shown piece’s (l4-2). <b>The double (fxl-6):</b> “Lamp oil.” as the piece’s only words, then “In the party stash.”, then “Lamp oil ×12”. <b>Item 6 (fxl-7):</b> “Flask of marsh-fire ×6” with no figures and no words under it.`);
+
+// ---- 67-2: item 3, the two options, and the rows inside the sheet ----
+const A = { words: true, give: 'A' };
+const Bm = { words: true, give: 'B' };
+const lootCard = (m) => `<div class="pcard">${pBox(m)}${pRing(m)}${pRing(m, 'Sent to Wren.')}</div>`;
+const hoardSheet = (btn) => `${sendHead('2. The Wreck', 'Strongbox')}<div class="bk"><p>240 herons, two moon opals, four boat hooks and a hooded lantern, under a rotted sailcloth.</p></div>${[['Herons ×240'], ['Moon opal ×2'], ['Boat hook ×4'], ['Hooded lantern']].map(([n]) => `<div class="pk23${btn ? ' gv' : ''}"${btn ? '' : ' role="button"'}><span style="flex:1"><b>${n}</b></span>${btn ? sm('Give…', 'open-palm') : go}</div>`).join('')}${editRow}<div class="mf44" style="justify-content:flex-end">${stk('Send all', 'open-palm', { accent: true })}</div>`;
+const f2 = cap67('67-2', `<b>67-2. Tablet, item 3: a button on loot.</b> ${FL(1)} ${FL(2)} ${FL(3)} ${FL(4)} ${PROP} Francis: “loot should have a button to give to players/party stash. right now you have to click the row which is ambiguos.” <b>A. One button.</b> Every Treasure piece carries <b>Give…</b> (the Stacked button, the open palm of “To a character”) where its arrow stood; it opens the find sheet as built (one thing: “To a character”, “To the party stash”; a hoard: a row a thing and “Send all”). The words stop being a tap, as on every other piece (sf-16); “Edit the piece’s words” stays the sheet’s last row. A piece with nothing left to give gets its arrow back: it opens where the thing went, with “Take it back”. <b>B. The sends on the card.</b> One thing shows <b>To a character…</b> and <b>To the party stash</b> under its words: the stash is one tap, with the toast and Undo; a hoard keeps one “Give…”. The arrow stays and opens the sheet. B saves a tap on one thing and puts two more buttons on every such piece. Plain buttons both: Move on keeps the accent. <b>C. Inside a hoard’s sheet</b> (${FL(4)}): if “the row” he meant is a thing’s row here, each row carries a small “Give…” in the arrow’s place. <b>The word</b> (${FL(2)}): “Give…” is his word and the Pack tab’s (“Give to…”); the sheet says “Send all” and “Sent to Wren.” today.`,
+  `<div class="two67 bit">${stt('<b>A.</b> One button, “Give…”, in the arrow’s place.', lootCard(A))}${stt('<b>B.</b> The sends under one thing’s words; a hoard keeps “Give…”.', lootCard(Bm))}</div><div class="two67 bit" style="margin-top:var(--space-4)">${stt('<b>C.</b> A hoard’s sheet as built: a row a thing, the arrow.', `<div class="popb">${hoardSheet(false)}</div>`)}${stt('<b>C, the other way:</b> a small “Give…” on each row.', `<div class="popb">${hoardSheet(true)}</div>`)}</div>`);
+
+// ---- 67-3: the double name (fxl-6) and an item's row (fxl-7), on the same pieces as the button ----
+const OIL_NO_NAME = `<div class="dt44 all" role="button" aria-label="Lamp oil: read it"><span><span class="nm">×12</span><span class="st bk">${OIL_L}</span></span>${go}</div>`;
+const FIRE_L = 'Thrown and lit, it bursts where it lands and burns for two rounds.';
+const FIRE_FIG = fig([['Damage', dn(8, '1d8')], ['Range', '10 / 30 / 50 ft']]);
+const FIRE_A = dRow('Flask of marsh-fire', { count: 6, line: `${FIRE_FIG}<span style="display:block">${FIRE_L}</span>` });
+const FIRE_B = dRow('Flask of marsh-fire', { count: 6, line: FIRE_FIG });
+const one = (html) => `<div class="pcard">${html}</div>`;
+const f3 = cap67('67-3', `<b>67-3. Tablet: a name printed twice, and an item with no figures</b> (the faults’ two visible questions, drawn on the same pieces as the Give button, option A). ${FL(12)} ${FL(13)} ${PROP} <b>Left, the double.</b> As built, a Treasure piece whose words are only the thing’s name reads “Lamp oil.”, “In the party stash.”, “Lamp oil ×12”: page 44’s approved layout (TR1, DT1), and it reads as two things. <b>A.</b> Keep. <b>B.</b> Where the piece’s words are only the thing’s own name, the row drops the name and keeps the count and the rule (“×12”). <b>C.</b> The same case: the piece’s words are left out and the row stands as the piece. <b>Right, an item’s row.</b> As built the row reads an item’s <code>description</code> and its free fields only; the packs write what a thing does in <code>notes</code>, and a weapon’s figures sit in its <code>weapon</code> block, so a thrown flask shows a bare name. <b>A.</b> The row shows the weapon’s figures as the book’s labelled figures, then the first words of <code>description</code>, else of <code>notes</code>. <b>B.</b> The figures only. <b>C.</b> No app change beyond the figures; the packs move their words to <code>description</code>, which 07 already calls “what it does”.`,
+  `<div class="two67 bit"><div>${stt('<b>The double, as built.</b>', one(pOil(BUILT)))}${stt('<b>A.</b> Keep (with the Give button, a thing not yet given).', one(pOil(A, { sent: '' })))}${stt('<b>B.</b> The row drops the name.', one(pOil(A, { sent: '', rows: OIL_NO_NAME })))}${stt('<b>C.</b> The row stands as the piece.', one(`<div class="piece gv67"><div class="lead"><span><b>Lamp oil ×12.</b> ${OIL_L}</span></div>${giveStk('Lamp oil', 'Give…')}${eyeBtn(true)}</div>`))}</div><div>${stt('<b>An item’s row, as built:</b> a bare name.', one(pFire(A)))}${stt('<b>A.</b> The weapon’s figures, then the first words of what it does.', one(pFire(A, FIRE_A)))}${stt('<b>B.</b> The figures only.', one(pFire(A, FIRE_B)))}</div></div>`);
+
+// ---- 67-4: item 5, ruled "A": the words go ----
+const AFTER = { words: false, give: 'arrow' };
+const EYE = { words: false, give: 'arrow', eye: true };
+const townLine = `<div class="popb">${sendHead('Port Saltwick', '3. The Reed Market')}<div class="piece" style="border-bottom:0"><div class="lead"><span>A covered market of reed stalls, loud from first light.</span></div><span class="eye" role="img" aria-label="Only you see this.">${sym('eyeoff', 28)}</span></div></div>`;
+const glBefore = `<p class="gl67">${sym('eyeshut', 20)}<span>Only you see this: Ring of the Drowned Bell, +1 to saves, cursed.</span></p>`;
+const glAfter = `<p class="gl67">${sym('eyeshut', 20)}<span>Ring of the Drowned Bell, +1 to saves, cursed.</span></p>`;
+const itemGm = (line) => `<div class="popb">${sendHead('Wren’s pack', 'Bronze ring')}<div class="bk"><p>A plain band of old bronze.</p></div>${line}</div>`;
+const f4 = ipad('gm', `${gmBand(WRECK, { fold: false })}<div class="cols2"><div>${wreckCard(AFTER)}</div><div class="stack">${stt(`<b>${FL(6)} A shown piece’s rows, the other way:</b> the crossed eye at the head of the rows the players do not get.`, one(pRing(EYE)))}${stt('<b>A place in town’s one GM line</b> (tri-3): as built it shows the crossed eye alone; the words are only its spoken name. Nothing to change on screen.', townLine)}${stt(`<b>${FL(7)} The neighbours, not named in his answer.</b> The GM’s line on an item, as built:`, `${itemGm(glBefore)}<p class="lbl" style="margin-top:var(--space-3)">and with the lead-in gone, if “A” reaches it:</p>${itemGm(glAfter)}`)}</div></div>`,
+  `<b>67-4. Tablet, item 5: “Only you see this.” and “Only you see these details.” are gone.</b> ${RULED2} ${FL(6)} ${FL(7)} Francis: “Remove "only you see this" it's obvious.”; then, of the three options, “A”: the words go everywhere and the crossed eye stays as the mark. <b>The place card</b> is 67-1 with both labels removed and nothing put in their place: a hidden piece is marked by its own closed eye; under a shown piece the Detail rows now follow the words with no mark at all, since the card’s labels never had an eye of their own. <b>That is the open point</b> (${FL(6)}): leave it so (as drawn at the left), or put the small crossed eye at the head of those rows (drawn at the right; a new place for the mark). Nothing sent to a player changes either way: the rows are kept back by the database, not by a label (hard rule 5). <b>The ruling in words is his; this drawing of it is not approved yet.</b>`);
+
+// ---- 67-5: item 8, the Area's knowledge at each of its Locations ----
+const AREA2 = 'The Sunken Mill';
+const areaK2 = `${kFacts([['Water', 'Knee-deep on the lower floor; it rises a hand a day.'], ['Sound', 'The wheel still turns. Nothing is heard over it.']])}${kSec('Who drowned the mill', 'The miller’s debt was called in at midwinter. The sluice was opened that night…', { shared: `Shared with the party: all of ${AREA2}, turn&nbsp;9.` })}${kSec('What walks the wheel room', 'It keeps to the wheel room while the wheel turns, and only then…')}`;
+const knRoom = `${kHead('7. The Grain Loft')}<p class="meta" style="margin:0">Nothing written for this place alone.</p><h4 class="bsub" style="margin-top:var(--space-4)">${AREA2}</h4><p class="meta" style="margin:0 0 var(--space-2)">The Area’s knowledge, at each of its places.</p>${areaK2}<p class="meta" style="margin:var(--space-2) 0 0;border-top:1px dotted var(--rule);padding-top:var(--space-2)">1 of 2 sections shared.</p><p class="meta" style="margin:var(--space-1) 0 0">From your adventure: The Sunken Mill, p.&nbsp;4.</p>`;
+const knNone = `${kHead('7. The Grain Loft')}<p style="margin:0">The pack gives no knowledge for this place.</p><p class="meta" style="margin:var(--space-2) 0 0">From your adventure: The Sunken Mill, p.&nbsp;9.</p>`;
+const areaFold = (open) => `<div class="fb44" role="button" aria-expanded="${open}"><span><b>Knowledge of ${AREA2}</b>${open ? '' : '<small>Water. Sound. 2 sections, 1 shared.</small>'}</span><span class="mx">${foldMark(open, 20)}</span></div>${open ? `<div class="fbb44">${areaK2}</div>` : ''}`;
+const loftHead = `${trail('7. The Grain Loft', AREA2)}${headOf('7. The Grain Loft', b('Move on', { big: true, accent: true, icon: 'travel' }))}`;
+const loftCard = (open) => `<div class="pcard">${loftHead}${pair}${bookFold(false).replace('A cog on her side on the bar. Three ferrymen sleep under the sailcloth…', 'Sacks split and sprouting. A hoist over the trap…')}${areaFold(open)}${plain67(AFTER, 'Sacks split and sprouting under the rafters. A hoist hangs over the trap in the floor.', true, 'The description')}${pieceFoot(1, 1)}</div>`;
+const f5 = cap67('67-5', `<b>67-5. Tablet, item 8: the Area’s knowledge at each of its Locations.</b> ${FL(8)} ${PROP} Francis: “knowledge of the area needs to be in each of it's locations”. <b>What is ruled and built already</b> (sf-13, page 44’s KN1, approved 2026-11-26): the Knowledge button’s sheet shows the Area’s knowledge under the place’s own, at a Location that sits <b>directly</b> in an Area and whose pack type is “location”. <b>What the newest pack’s shape shows</b> (its place types counted by script; no names or text read): most of the places directly inside its Area are of the type “room”, not “location”. By the code’s rule a room gets no Area part, so its sheet would open with the Area’s knowledge left out (left, top; read from the code, not seen running). <b>Reading A, a fix and no new screen:</b> the Area’s part shows at <b>every place inside the Area</b>, whatever its type (a room, a floor, a building) and however deep (a room in a building in the Area: no such case was found in the packs, the rule would cover it); the sheet is KN1 as approved (left, under). <b>Reading B, a new home:</b> the Area’s knowledge also stands on each Location’s card, as a fold under “From the book, for the GM”, folded until tapped, each section with its own eye as on the sheet; the Knowledge button stays (right). B puts an Area’s secrets one tap nearer on every card and makes the card longer. <b>C:</b> both.`,
+  `<div class="two67 bit"><div>${stt('<b>As built at a “room”:</b> the Area’s knowledge is left out.', `<div class="popb">${knNone}</div>`)}${stt('<b>A.</b> The fix: the same sheet as at a Location (KN1), at every place inside the Area.', `<div class="popb">${knRoom}</div>`)}</div><div>${stt('<b>B.</b> On the card: a fold, shut as the page opens.', loftCard(false))}${stt('<b>B, unfolded.</b>', loftCard(true))}</div></div>`);
+
+// ---- 67-6: item 9, "0. Arrival" ----
+const moHead9 = `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">Move on</span><span class="sheet-title">From 10. The Sea Gate, where to?</span></span>${pX}</div>`;
+const ways9 = (mill, beach) => `${areaHead('The Drowned Harbour')}${dest('9. The Chain Tower', '', R1)}${areaHead('The Shingle Beach')}${dest(beach, '', R1)}${areaHead(AREA2)}${dest(mill, notShown(`${/^0/.test(mill) ? '0' : '1'}. Unexplored`), W2)}`;
+const head9 = (name) => `<div class="pcard">${trail(name, AREA2)}${headOf(name, b('Move on', { big: true, accent: true, icon: 'travel' }))}</div>`;
+const f6 = cap67('67-6', `<b>67-6. Tablet, item 9: an Area’s arrival place reads “0. Arrival”.</b> ${FL(9)} ${FL(10)} ${PROP} Francis: “arrival locations should be numbered "0. Arrival"”. <b>What is in force:</b> a place’s number is the pack’s map key and its name the pack’s, with the app’s full stop between (p2p-3); an Area names its arrival place with <code>arrivalId</code> (lb-19), which nothing on screen reads yet. <b>What the packs hold</b> (keys read by script; no names read): an older adventure already writes its arrival places with the key 0 and a name that starts “Arrival” and ends with the Area in brackets, so they read as he asks from pack data alone (his F26, 25 Nov); the newest pack’s arrival place has the book’s own number and a name of its own. <b>Left:</b> “Move on” where the ways lead into three Areas. Top, as built. Under it, the same list once each arrival place reads “0. Arrival”: the Area’s name over its rows (sf-9) tells two of them apart. <b>Not drawn:</b> the Area’s Locations list (page 23, LA2) and Depart’s list, which write the same name by the same rule. <b>Right:</b> the place page’s head in the three wordings (${FL(10)}). <b>Where the 0 comes from</b> (${FL(9)}): A, the pack (the Pack Creator writes key 0 and the name; the checker notes an arrival place that is not 0; no app change); B, the app (a place named by its Area’s <code>arrivalId</code> reads “0.” and the ruled words whatever the pack wrote; nothing stored changes, but the screen’s “0” no longer matches a map whose key gives the place another number, a shop there is named by 0, and a player’s device would have to learn which place is the arrival place or show another number than the GM’s); C, the app only where the pack gives the place no number.`,
+  `<div class="two67 bit"><div>${stt('<b>As built:</b> the pack’s own key and name.', `<div class="pcard">${moHead9}${ways9('1. The Sluice Gate', '0. Arrival (The Shingle Beach)')}</div>`)}${stt('<b>After:</b> each Area’s arrival place is “0. Arrival”, under its Area’s name.', `<div class="pcard">${moHead9}${ways9('0. Arrival', '0. Arrival')}</div>`)}</div><div>${stt('<b>a.</b> “0. Arrival”: his words; the place’s own name is no longer on its page.', head9('0. Arrival'))}${stt('<b>b.</b> “0. Arrival (The Sunken Mill)”: his words of 25 Nov; the Area twice with the trail.', head9('0. Arrival (The Sunken Mill)'))}${stt('<b>c.</b> “0.” and the place’s own name.', head9('0. The Sluice Gate'))}</div></div>`);
+
+// ---- 67-7: item 10, an item's details ----
+const kv = (k, v, gone) => `<div class="kv67${gone ? ' gone' : ''}"><span class="meta">${k}</span><span>${v}</span></div>`;
+const itemActs = `${lrow('open-palm', 'Give to…')}${lrow('swap-bag', 'Put in…')}${lrow('drop-weapon', 'Drop', { act: true })}`;
+const itemPop = (rows, over = 'Wren’s pack') => `${sendHead(over, 'Reed cutter')}<div class="bk"><p>A hooked blade on a short haft.</p></div>${rows}${itemActs}`;
+const ROWS_BEFORE = `${kv('Damage', '1d6')}${kv('Qualities', 'Slashing, Melee')}${kv('Slot', 'hand')}${kv('Hands', '1')}${kv('Category', 'weapon')}${kv('Weight (coins)', '30')}${kv('Part', 'rz-arms-and-armour')}${kv('Replaces', 'rz-reed-hook, reed-hook-2')}`;
+const ROWS_AFTER = `${kv('Damage', '1d6')}${kv('Qualities', 'Slashing, Melee')}${kv('Slot', 'Hand')}${kv('Hands', '1')}${kv('Category', 'Weapon')}${kv('Weight (coins)', '30')}`;
+const ROWS_MESSY = `${kv('Slot', 'Worn')}${kv('Category', 'Wondrous item')}${kv('Weight (coins)', '0')}`;
+const f7 = cap67('67-7', `<b>67-7. Tablet, item 10: an item’s details.</b> ${FL(11)} ${PROP} Francis: “hide "part" and "replaces" capitalize slot "Hand" and category "Weapon"”. <b>A. As built</b> (drawn from his words and the code’s reader, not from his picture; the rows are the Pack tab’s sheet rows of pages 33 and 45): “Part” and “Replaces” print the pack’s machine ids, and “Slot” and “Category” print the stored words in lower case. <b>B. After.</b> <code>part</code> and <code>replaces</code> join the list of bookkeeping keys that are never a row, on every kind of entry (of-7; “no screen shows an id”, lb-10). “Slot” reads the app’s own word with a capital (Armour, Shield, Hand, Worn). “Category” reads the category’s own word: its <code>singular</code> where the setting gives one, else its <code>name</code>, else the stored word with a capital and its dashes as spaces (${FL(11)}: or simply the stored word with a capital). <b>C. Messy:</b> a category whose id is two words (“magic-misc”) with a singular of its own.`,
+  `<div class="three67 bit">${stt('<b>A.</b> As built.', `<div class="popb">${itemPop(ROWS_BEFORE)}</div>`)}${stt('<b>B.</b> After.', `<div class="popb">${itemPop(ROWS_AFTER)}</div>`)}${stt('<b>C.</b> A two-word category; a thing worn.', `<div class="popb">${sendHead('Wren’s pack', 'Cloak of the Heron Wardens, mended twice')}<div class="bk"><p>Grey wool, salt-stiff at the hem.</p></div>${ROWS_MESSY}${itemActs}</div>`)}</div>`);
+
+// ---- 67-8: the duplicated rows (fxl-8) ----
+const OSWY = [['Level', '1'], ['Armour', '9'], ['Hit points', dn(6, '1d6 (3)')], ['Attacks', `Staff <span class="nw44">(+0, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '7']];
+const oswyRow = dRow('Brother Oswy', { as: 'a drowned acolyte', line: fig(OSWY) });
+const acoSame = dRow('Drowned acolyte', { count: 1, note: 'Same stat line as Brother Oswy.' });
+const SECRET = '<span class="gm44" style="color:var(--ink)">He will not leave the font while the bell is under water.</span>';
+const dupBefore = `<div class="pcard">${plain67(BUILT, '<b>A hunched figure</b> in a reed cloak.', false, 'A hunched figure', `${SECRET}${oswyRow}`)}${plain67(BUILT, '<b>A hunched figure</b> in a reed cloak, very still.', false, 'A hunched figure', `${SECRET}${acoSame}`)}${pieceFoot(0, 2)}</div>`;
+const dupAfter = `<div class="pcard">${plain67(BUILT, '<b>A hunched figure</b> in a reed cloak, very still.', false, 'A hunched figure', `${SECRET}${oswyRow}`)}${pieceFoot(0, 1)}</div>`;
+const f8 = cap67('67-8', `<b>67-8. Tablet: one being listed twice</b> (his items 4 and 7; a fault with a choice in it). ${FL(14)} ${PROP} <b>As built</b> (left): the app makes one piece for each person a place’s player view names and one for each of its contents that has a look. A pack that writes one being both ways, a person whose stat block is X and contents “X ×1” with the same words, gets two pieces, the second reading “×1 … Same stat line as …”, and a GM-only sentence printed under both. <b>After</b> (right), by either road: one piece. <b>A, the pack:</b> the being is written once; 07’s worked example, which pairs a person with contents, is corrected, and the checker notes the pair. <b>B, the app:</b> pieces of one place whose words are the same and whose stat block is the same are drawn as one (new behaviour; a pack that really means two beings with one look would lose one). The labels are drawn as built; fxl-2 removes them here too.`,
+  `<div class="two67 bit">${stt('<b>As built:</b> two pieces for one being.', dupBefore)}${stt('<b>After</b> (A or B): one.', dupAfter)}</div>`);
+
+// ---- 67-9: a pack file with no pictures (fxl-9) ----
+const tickRow = (t, s) => `<div class="im67"><span>${sym('check', 20)}</span><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span></div>`;
+const warnRow = (t, s) => `<div class="im67" role="status"><span class="wn">${I.warn}</span><span><b>${t}</b><small>${s}</small></span></div>`;
+const NOPIC = warnRow('4 pictures did not come with this file.', 'A .pack.json holds the pack’s words only. Its pictures are in the pack’s .zip: import that file to bring them.');
+const imported = `${sendHead('Imported', AREA2)}${tickRow('the-sunken-mill.pack.json', 'The pack: 8 places, 9 stat blocks, 4 tables.')}${NOPIC}<div class="mf44" style="justify-content:flex-end">${b('Import the .zip…', { accent: true })}</div>`;
+const ncRow = `<div class="pcard"><div class="hrow"><h2>New campaign</h2></div><p class="flab" style="margin-top:0">Adventures</p><div class="pk23"><span style="flex:1"><b>${AREA2}</b><small class="meta" style="display:block">Imported from the-sunken-mill.pack.json.</small></span>${sym('check', 20)}</div>${NOPIC}<div class="mf44" style="justify-content:flex-end">${b('Import the .zip…', { small: true })}${b('Create campaign', { accent: true })}</div></div>`;
+const f9 = cap67('67-9', `<b>67-9. Tablet: a pack file imported without its pictures</b> (his item 1). ${FL(15)} ${PROP} His words: “the new pack is not displaying the map”. The pack was right: he imported its <code>.pack.json</code>, which names its pictures and holds none; they travel in the pack’s <code>.zip</code>. Nothing told him. <b>A. The Rules library:</b> the “Imported” panel that today names a picture missing from a .zip (page 24, IM1b, approved 2026-11-18) gains one row for this case, with the warning sign, and its accent becomes “Import the .zip…”. <b>B. New campaign,</b> where today the import’s result is not shown at all: the same row under the pack, “Import the .zip…” as a small secondary; Create campaign keeps the accent and is never blocked. The New campaign screen is sketched as one card: only the row and its button are the proposal. Not drawn: the same sentence as a toast only (${FL(15)}’s other option).`,
+  `<div class="two67 bit">${stt('<b>A.</b> The Rules library: the Imported panel.', `<div class="popb">${imported}</div>`)}${stt('<b>B.</b> New campaign: under the pack’s row.', ncRow)}</div>`);
+
+// ---- 67-10: the PC ----
+const M_BOTH = { words: false, give: 'A' };
+const f10 = device('wide', 'gm', `${gmBand(WRECK, { fold: false, words: true })}<div class="cols2"><div>${wreckCard(M_BOTH)}</div>${rightNone}</div>`,
+  `<b>67-10. PC window (1440): the place page with the labels gone (fxl-2) and the Give button (item 3, option A).</b> ${PROP} What differs from the tablet: the band’s marks carry their words (as built) and the card’s column is wider, so a piece’s words run longer beside the button. The sheets and pop-ups of 67-5 to 67-9 are the same parts at the same widths on a PC, and are not drawn again.`);
+
+// ---- the phone (375 px): Claude's to approve ----
+const phHead = (name) => `<h3 class="display" style="font-size:24px;margin:0">${num22(name)}</h3>`;
+const phCard = (m) => phGm(`${phHead('2. The Wreck')}${pHold(m)}${pBox(m)}${pRing(m)}${pOil(m, { sent: '' })}`);
+const f11 = frame('67-11', `<b>67-11. Phone, 375 px: the place card.</b> <b>A.</b> As built. <b>B.</b> The labels gone (fxl-2) and “Give…” in the arrow’s place (option A): the button is the Stacked button at its phone width, 44 px or more both ways, 8 px from the eye. <b>C.</b> Option B: the two sends share one row under a thing’s words, each at least 44 px high; the arrow stays.`,
+  `<div class="phs23">${stt('<b>A.</b> As built.', phCard(BUILT))}${stt('<b>B.</b> Labels gone; “Give…”.', phCard(M_BOTH))}${stt('<b>C.</b> Labels gone; the sends on the card.', phCard({ words: false, give: 'B' }))}</div>`, 1180);
+const phList = phGm(`<div class="pcard" style="margin-top:0">${moHead9}${ways9('0. Arrival', '0. Arrival')}</div>`);
+const phLoft = phGm(`${phHead('0. Arrival (The Sunken Mill)')}${areaFold(true)}`);
+const f12 = frame('67-12', `<b>67-12. Phone, 375 px: Knowledge, “0. Arrival”, an item’s details and the import notice.</b> <b>A.</b> The Knowledge sheet at a room, with the Area’s part (reading A of ${FL(8)}): the sheet from the foot, as KN1 D. <b>B.</b> “Move on” with two arrival places under their Areas’ names. <b>C.</b> The longest wording of the name (b) as a place page’s head (one line here; a longer Area’s name wraps), with the Area’s fold open under it (reading B of ${FL(8)}). <b>D.</b> An item’s details after: the rows keep the label at the left and the value at the right. <b>E.</b> The Imported panel’s notice row.`,
+  `<div class="phs23">${stt('<b>A.</b> Knowledge.', phSheet(phBehind, knRoom))}${stt('<b>B.</b> Move on.', phList)}${stt('<b>C.</b> The long name; the fold.', phLoft)}${stt('<b>D.</b> An item.', phSheet(phBehind, itemPop(ROWS_AFTER)))}${stt('<b>E.</b> Imported.', phSheet(phBehind, imported))}</div>`, 2040);
+const f13 = frame('67-13', `<b>67-13. In grey.</b> With the labels gone (fxl-2), what tells a hidden piece from a shown one is the eye’s shape, open or closed, never a colour; a row the players do not get is told by its place under the piece (or, by ${FL(6)}’s second option, by the crossed eye). Drawn in grey for Francis to judge.`,
+  `<div class="grey" style="width:496px"><div class="pcard">${pHold(AFTER)}${pRing(AFTER)}${pRing(EYE)}</div></div>`, 1024);
+
+mount(`
+  <h1>Page 67: the fixes loop, sitting A</h1>
+  <p class="note big"><b>For Francis to rule and approve at sitting A; nothing here is ruled but fxl-2 (“A”).</b> Drawn 2026-12-05 by the designer as a studio worker, from his feedback of the same day (the intent: <code>docs/intents/fixes-loop-2026-12-05.md</code>; the rulings, with each ${FL('n')} and its options: <code>docs/design/rulings/fixes-loop-a-2026-12-05.md</code>, fxl-1 to fxl-9). <b>What it is:</b> one drawing an item, before and after where it helps: a Give button on loot (item 3, 67-2); “Only you see this.” gone (item 5, 67-4); the Area’s knowledge at each of its Locations (item 8, 67-5); “0. Arrival” (item 9, 67-6); an item’s details (item 10, 67-7); and four small drawings for the questions the faults raised (a name printed twice and an item with no figures, 67-3; one being listed twice, 67-8; a pack imported without its pictures, 67-9). <b>Order:</b> the tablet held sideways, then the PC’s one frame (67-10), then the phone (67-11 to 67-13; Claude’s to approve, from the audit under the drawings). <b>Bases:</b> page 44 (the place card DT1, the find sheet TR1, Knowledge KN1, “Where to?” WT1; approved 2026-11-26), page 50 (a person’s piece), pages 33 and 45 (the Pack tab’s item sheet), page 24 (the Imported panel, IM1b), page 23 (the trail and the head), and 06’s Components; the shared stylesheet and the book format, with this page’s own layout rules marked in its style block. Every name, number and sentence is invented.</p>
+  <h1>A. Before</h1>
+  ${dframe('67-1', f1)}
+  <h1>B. Item 3: a button on loot</h1>
+  ${f2}
+  ${f3}
+  <h1>C. Item 5: “Only you see this.” goes</h1>
+  ${dframe('67-4', f4)}
+  <h1>D. Item 8: the Area’s knowledge</h1>
+  ${f5}
+  <h1>E. Item 9: “0. Arrival”</h1>
+  ${f6}
+  <h1>F. Item 10: an item’s details</h1>
+  ${f7}
+  <h1>G. From the faults</h1>
+  ${f8}
+  ${f9}
+  <h1>H. The PC window</h1>
+  ${dframe('67-10', f10)}
+  <h1>I. The phone (375 px; Claude’s to approve)</h1>
+  ${f11}
+  ${f12}
+  ${f13}
+    <h1>The words</h1>
+  <table class="sc">
+    <tr><th>Where</th><th>Words</th><th>Whose</th></tr>
+    <tr><td>The loot button (67-2)</td><td>Give… (${FL(2)}: or Send…)</td><td>Francis’s word; the Pack tab says “Give to…”</td></tr>
+    <tr><td>Option B’s buttons</td><td>To a character… · To the party stash</td><td>The find sheet’s own rows, as built</td></tr>
+    <tr><td>The find sheet, unchanged</td><td>Send all · Sent to Wren. · In the party stash. · Take it back · Edit the piece’s words</td><td>As built (sf-8)</td></tr>
+    <tr><td>Gone (fxl-2)</td><td>Only you see this. · Only you see these details.</td><td>Francis: “A”</td></tr>
+    <tr><td>The Area’s fold (67-5 B)</td><td>Knowledge of &lt;Area&gt; · folded: its facts’ lead-ins, “2 sections, 1 shared.”</td><td>The app’s; the facts and sections the pack’s</td></tr>
+    <tr><td>The Knowledge sheet, unchanged</td><td>Nothing written for this place alone. · The Area’s knowledge, at each of its places. · Shared with the party: all of &lt;Area&gt;, turn N.</td><td>As built (sf-13)</td></tr>
+    <tr><td>An arrival place (67-6)</td><td>0. Arrival · 0. Arrival (&lt;Area&gt;) · 0. &lt;its own name&gt; (${FL(10)})</td><td>Francis’s; the pack’s or the app’s by ${FL(9)}</td></tr>
+    <tr><td>An item’s rows (67-7)</td><td>Slot: Armour · Shield · Hand · Worn. Category: the category’s own word. No “Part”, no “Replaces”</td><td>The app’s four slot words; the category’s the setting’s</td></tr>
+    <tr><td>A row that drops its name (67-3 B)</td><td>×12 (spoken: “Lamp oil, 12: read it”)</td><td>The app’s</td></tr>
+    <tr><td>The import notice (67-9)</td><td>4 pictures did not come with this file. · A .pack.json holds the pack’s words only. Its pictures are in the pack’s .zip: import that file to bring them. · Import the .zip…</td><td>The app’s; one: “1 picture did not come with this file.” What is counted (every picture the pack names, or its maps only) is the builder’s to match to the import’s own count</td></tr>
+  </table>
+  <h1>States</h1>
+  <table class="sc">
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Empty</td><td>A Treasure piece with nothing to give has no Give button: its arrow opens “Edit piece” (sf-16). A place with no Area, or an Area with no knowledge: no fold, and the sheet’s one line as built. A pack that names no pictures: no notice. An item with no slot or category: no such row.</td></tr>
+    <tr><td>Loading</td><td>The pieces and their rows are read with the page, as built; a row whose entry is not read yet keeps its name and gains its figures when read. Not drawn.</td></tr>
+    <tr><td>Partial</td><td>A hoard partly given keeps Give… and says “2 of 5 sent” under its words, as built. A thing given: the sent line, and the arrow in place of the button (67-2, third piece).</td></tr>
+    <tr><td>Overflow</td><td>A long thing’s name beside the Give button wraps (the button keeps its size; 67-11 B). “0. Arrival (&lt;a long Area&gt;)” wraps under itself (67-6 b). A two-word category (67-7 C). A count of 999 on a row: “×999”, not drawn.</td></tr>
+    <tr><td>Error</td><td>A refused send: the error toast with its reason, as every refused command; under option B the piece keeps its buttons. A second import that fails: the Imported panel’s own error line. Not drawn.</td></tr>
+    <tr><td>Offline</td><td>As every command before M9’s queue: the app’s Offline mark; Give… still opens the sheet. Not drawn.</td></tr>
+    <tr><td>Hidden from players</td><td>Unchanged by every proposal here: a hidden piece, a piece’s Detail rows and Carries line, an Area’s unshared sections and a hidden item’s old ids never reach a player’s device (row-level security). fxl-2 removes words, not a rule.</td></tr>
+    <tr><td>Reading ahead, and between expeditions</td><td>The Give button, like every change to a place the party is not at, opens the page’s pop-up and writes nothing (as built for the arrow). Not drawn.</td></tr>
+  </table>
+  <h1>Critique</h1>
+  <p class="note"><b>impeccable critique, followed by hand from the skill’s text by the drawer:</b> no detector or script of the skill ran, and the page’s author scored it, so it is not an independent read. Walked as: a GM mid-session sharing out a strongbox; the same GM reading a room before the party enters; the same GM on a phone; a GM importing a new adventure the night before. <b>Francis picks findings by number.</b></p>
+  <table class="sc"><tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+    <tr><td>Visibility of system status</td><td>3</td><td>The sent line and “2 of 5 sent” say where loot stands. With the labels gone nothing says a shown piece’s rows are kept back (finding 1).</td></tr>
+    <tr><td>Match to the user’s language</td><td>3</td><td>“Give…” is his word; the sheet behind it still says “Send” (finding 2). “0. Arrival” is his.</td></tr>
+    <tr><td>User control and freedom</td><td>4</td><td>Every send has Undo and “Take it back”; nothing here confirms or blocks.</td></tr>
+    <tr><td>Consistency</td><td>2</td><td>A piece’s right edge now holds an arrow on some rows and a button on others (finding 3); two button weights on one card (finding 4).</td></tr>
+    <tr><td>Error prevention</td><td>3</td><td>Option B puts a one-tap send on the card (finding 5); Undo covers it.</td></tr>
+    <tr><td>Recognition over recall</td><td>3</td><td>The button names the act. “0. Arrival” alone hides the place’s own name (finding 6).</td></tr>
+    <tr><td>Flexibility and efficiency</td><td>3</td><td>A: the same two taps as today to send one thing; B: one.</td></tr>
+    <tr><td>Minimalist design</td><td>4</td><td>Two labels and two rows of ids leave the screens; one button arrives.</td></tr>
+    <tr><td>Error recovery</td><td>4</td><td>Undo, “Take it back”, and the import notice names the fix.</td></tr>
+    <tr><td>Help and documentation</td><td>3</td><td>The import notice says what to do; the Area’s quiet line says why its knowledge is there.</td></tr>
+    <tr><th>Total</th><th>32 of 40</th><th></th></tr></table>
+  <ol class="crit">
+    <li><b>High. A shown piece’s GM-only rows are unmarked</b> (67-4, left). Players see the piece’s words; the stat line and the item’s rule under it look like part of the same shown thing, and a GM may read them out. Fix: ${FL(6)}’s option B, the small crossed eye at the rows’ head (67-4, right); or none, by his “it’s obvious”.</li>
+    <li><b>Medium. Two verbs for one act</b> (67-2): “Give…” opens a sheet that says “Send all” and “Sent to Wren.”. Fix: ${FL(2)}’s option C (the sheet follows: “Give all”, “Given to Wren.”), at the cost of the toasts and the gate list; or leave.</li>
+    <li><b>Medium. The row’s right edge means two things</b> (67-1, 67-10): an arrow on most pieces (“Edit piece”), a button on loot. Under option A a Treasure piece has no arrow, so its words are edited from inside the sheet only. Fix: as drawn (one way in, the sheet’s last row); or keep a small arrow beside the button (crowded at 375 px).</li>
+    <li><b>Medium. The Stacked button is heavy for a row</b> (67-10): three ink-edged buttons down the card pull the eye from Move on. Fix: draw “Give…” as the small secondary (as option B’s buttons and 67-2 C’s rows), 44 px high; or keep the Stacked button, which matches the card’s foot. Not drawn.</li>
+    <li><b>Medium. Option B on a phone</b> (67-11 C): every single thing adds a row of two buttons, and “To the party stash” acts at one tap beside a button that opens a list. Fix: option A; or B on a tablet and wider only.</li>
+    <li><b>Medium. “0. Arrival” alone loses the place’s own name</b> (67-6 a): the book’s room has a name the GM knows it by. Fix: wording c (“0.” and the place’s own name); or a, with the name kept as the first words of the place’s description by the pack.</li>
+    <li><b>Low. Two folds one over the other</b> (67-5 B): “From the book, for the GM” and “Knowledge of …” look alike and both hold the GM’s own text. Fix: reading A alone; or one fold with two parts.</li>
+    <li><b>Low. A row that reads only “×12”</b> (67-3 B) has no name of its own. Fix: its spoken name keeps the thing’s name (in The words); or option C.</li>
+    <li><b>Low. The New campaign notice may read as a stop</b> (67-9 B): a warning sign over “Create campaign”. Fix: as drawn (Create keeps the accent, the import is the small secondary); or the notice after the campaign is made, in the Imported panel only.</li>
+  </ol>
+  <h1>The questions these frames carry</h1>
+  <table class="sc">
+    <tr><th>⚑</th><th>Frames</th><th>Question</th><th>The lean</th></tr>
+    <tr><td>A</td><td>67-1 to 67-10</td><td>Approve the tablet drawings (and the PC’s one frame)?</td><td>After the answers below.</td></tr>
+    <tr><td>1</td><td>67-2 A, B</td><td>The loot button: one “Give…” in the arrow’s place, or the two sends on the card.</td><td>One button.</td></tr>
+    <tr><td>2</td><td>67-2</td><td>Its word: “Give…” (the sheet as built), “Send…”, or “Give…” with the sheet following.</td><td>“Give…”, the sheet as built.</td></tr>
+    <tr><td>3</td><td>67-2</td><td>Do a Treasure piece’s words stay a tap?</td><td>No.</td></tr>
+    <tr><td>4</td><td>67-2 C</td><td>A small “Give…” on each row inside a hoard’s sheet too?</td><td>No: the rows keep the arrow.</td></tr>
+    <tr><td>5</td><td>not drawn</td><td>A person who carries things: the same button on her piece?</td><td>As built.</td></tr>
+    <tr><td>6</td><td>67-4</td><td>With the words gone, a shown piece’s GM-only rows: no mark, or the small crossed eye.</td><td>No mark (his “it’s obvious”); the critique’s finding 1 argues for the eye.</td></tr>
+    <tr><td>7</td><td>67-4</td><td>Does “A” reach the GM’s line on an item (“Only you see this: …”), “Only you see this count.” and “Only you see the reaction.”?</td><td>The item’s line only.</td></tr>
+    <tr><td>8</td><td>67-5</td><td>The Area’s knowledge: fix the sheet for every place inside an Area, a fold on the card, or both.</td><td>The fix.</td></tr>
+    <tr><td>9</td><td>67-6</td><td>“0.”: written by the pack, by the app, or by the app only where the pack gives no number.</td><td>The pack.</td></tr>
+    <tr><td>10</td><td>67-6 a, b, c</td><td>The words: “0. Arrival”, “0. Arrival (&lt;Area&gt;)”, or “0.” and the place’s own name.</td><td>“0. Arrival”.</td></tr>
+    <tr><td>11</td><td>67-7</td><td>“Category”: the category’s own word, or the stored word with a capital.</td><td>The category’s own word.</td></tr>
+    <tr><td>12</td><td>67-3, left</td><td>A thing’s name twice on its piece: keep, the row drops the name, or the row stands as the piece.</td><td>The row drops the name.</td></tr>
+    <tr><td>13</td><td>67-3, right</td><td>An item’s row: the weapon’s figures and the first words of what it does, the figures only, or the packs move their words.</td><td>Figures and words.</td></tr>
+    <tr><td>14</td><td>67-8</td><td>One being listed twice: fixed in the pack, or merged by the app.</td><td>The pack.</td></tr>
+    <tr><td>15</td><td>67-9</td><td>A pack imported without its pictures: a row in the Imported panel and under New campaign’s pack, or a toast only.</td><td>The row.</td></tr>
+  </table>
+  <h1>Self-review and the phone audit</h1>
+  <table class="sc">
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td>Nielsen’s 10</td><td>The critique’s table above.</td></tr>
+    <tr><td>Every state</td><td>The States table: drawn are before, after, a thing given, messy names and a two-word category; described and not drawn are loading, error, offline, reading ahead and a count of 999.</td></tr>
+    <tr><td>Contrast, measured on this page by script (light / dark)</td><td>A piece’s words, a Detail row’s line, the sent line, a button’s words 17.89 / 14.44; an item row’s value on the pop-up 17.89 / 13.01; quiet words (the fold’s line, what players read, an item row’s label, the notice’s small words) 7.13 / 7.54 on a card and 7.13 / 6.79 on a pop-up; the book’s label colour in a stat line 5.35 / 5.84; the GM’s line in the info colour 7.05 / 7.10; the crossed eye at the rows’ head 7.13 / 7.54; the warning sign 7.48 / 10.68 on the pop-up, 7.48 / 11.86 on the card; words on the accent 10.43 / 6.42. Edges: the Give button’s (the Stacked button’s ink edge) 17.89 / 14.44; a small button’s Control edge 3.75 / 3.83 on a card and 3.75 / 3.45 on a pop-up. <b>Under 4.5 to 1 for words or 3 to 1 for an edge: none.</b> Nothing rests on colour alone (67-13).</td></tr>
+    <tr><td>44 px, 8 px between</td><td>By script, light and dark, on every element marked as a button, a switch or a field in the frames (307 a theme): none under 44 px either way; no two buttons, arrows or eyes closer than 8 px. Found and fixed before this draw: the small “Give…” buttons in a hoard’s sheet (67-2 C) stood 1 px apart on 44 px rows; the rows are now 52 px, 8 px between the buttons. The Give button on a phone is 64 by 56.</td></tr>
+    <tr><td>375 px</td><td>By script: all eight phone frames are 375 px wide, nothing drawn past either edge, no words under 14 px. By eye: the Give button holds its size while a long line wraps beside it (67-11 B); option B’s two sends fit one row (67-11 C); “0. Arrival (The Sunken Mill)” fits one line at 24 px.</td></tr>
+    <tr><td>Messy data</td><td>A long item name and a two-word category (67-7 C); two arrival places in one list (67-6); a hoard of four kinds, one of 240 (67-2 C); a thing whose words are only its name (67-3). Not drawn: 0 and 999 on a row; an Area with a 40-letter name in wording b; a category with no name at all (the stored word with a capital).</td></tr>
+    <tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No button is greyed. No confirm: a send keeps its toast and Undo. One accent a screen: Move on on the place page (Give… is plain); “Send all” inside the sheet, while the page behind is dimmed; “Import the .zip…” in the Imported panel; Create campaign on New campaign.</td></tr>
+    <tr><td>Phone frames: impeccable audit, by hand from the skill’s text; Hallmark’s rules read. <b>For the driver to approve.</b></td><td>No detector or linter ran; the audit’s four heads were walked on 67-11 and 67-12. <b>1. Accessibility:</b> every target 44 px or more with 8 px between (script); the Give button’s spoken name carries the thing (“Strongbox: give its things”); the crossed eye keeps a spoken name; a row that reads “×12” needs its thing’s name spoken (finding 8). <b>2. Responsive:</b> nothing past either edge, no sideways scroll, no words under 14 px (script). Option B adds a button row a thing: a place with five things is five rows longer (finding 5). <b>3. Theming:</b> tokens only in this page’s own rules; the dark Control edge is 06’s present value (3.45 to 1 on a pop-up). <b>4. Anti-patterns:</b> none found (no greyed button, no confirm, one accent, no colour alone, no card inside a card). <b>Open:</b> option A’s Stacked button takes 64 px of a 351 px row, so a piece’s words wrap one line sooner than today. <b>Hallmark:</b> it is a rule-set for new pages; read for its floor only. This page’s frames keep to it where it fits an app screen (tokens, no nested cards, no emoji icons, no button label that wraps); its copy rules for marketing pages do not apply. Nothing changed for it.</td></tr>
+    <tr><td>Rendered with</td><td>Microsoft Edge 158 (Chromium), driven by the repo’s Playwright, at 1x. Playwright’s own Chromium is not installed here; its WebKit is, and drew the page’s faces without their bold weights, so its pictures were not kept.</td></tr>
+    <tr><td>Not checked</td><td>A screen reader; Larger text; a tablet held upright; WebKit and Safari; these frames beside the built screens (drawn from the approved pages, 06 and the code’s readers, not from pictures of the app, and not from Francis’s own screenshot of the item pop-up); the tablet at its real 1180 px (these pages draw a 1024 px one); the New campaign screen’s real layout (67-9 B is a sketch of one card); the Area’s Locations list and Depart’s list with “0. Arrival” (not drawn); the built Knowledge sheet at a room (the fault in 67-5 is read from the code, not seen running); how the Give button sits beside page 65’s “Start encounter” on a place with both.</td></tr>
+  </table>
+
+`);
+
+for (const el of document.querySelectorAll('.phone')) el.classList.add('bit');
+for (const el of document.querySelectorAll('.dev h2, .phone h2, .bit h2, .two67 h2, .three67 h2')) el.classList.add('bsub');
+for (const el of document.querySelectorAll('.fact .k, .mseq, .flab, .tabbar span, .dcap')) el.dataset.sc = '';
+applyBook();
+}
+</script>
+</body>
+</html>
