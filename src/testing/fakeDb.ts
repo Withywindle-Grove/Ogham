@@ -3318,6 +3318,9 @@ export function createFakeDb(): FakeWorld {
       if (told.includes('name')) {
         if (!entry) return raised("Its setting rules are gone, so its name can't be told.");
         Object.assign(patch, { name: entry.name, identified: true });
+        // pp-3 (…_pp1_value_off_face.sql): the value comes with the name, unless the pack keeps it GM-only.
+        const gmOnly = Array.isArray(whole?.gmOnly) ? (whole.gmOnly as unknown[]) : [];
+        if (whole && whole.value != null && !gmOnly.includes('value')) data.value = whole.value;
       }
       if (told.includes('bonus') && whole) {
         if ('bonus' in whole) data.bonus = whole.bonus;

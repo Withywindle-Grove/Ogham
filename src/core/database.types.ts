@@ -2216,6 +2216,7 @@ export type Database = {
           id: string
           last_roll: string | null
           spent: boolean
+          value: Json | null
         }
         Insert: {
           campaign_id: string
@@ -2223,6 +2224,7 @@ export type Database = {
           id: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Update: {
           campaign_id?: string
@@ -2230,6 +2232,7 @@ export type Database = {
           id?: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Relationships: [
           {
