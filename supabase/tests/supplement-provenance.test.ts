@@ -28,6 +28,8 @@ const packFile = JSON.stringify({
   formatVersion: 2,
   meta: { name: 'Fen Supplement', version: '1' },
   classes: [{ id: 'reed-stalker', name: 'Reed Stalker', blurb: 'Moves unseen in the reeds.', provenance: WHO }],
+  // A calendar marked "gmOnly": true that every member still reads, through the campaign's calendars (#596 item 23 review).
+  calendars: [{ id: 'fen-reckoning', name: 'Fen reckoning', months: [{ name: 'Thawmonth', days: 28 }], gmOnly: true, provenance: WHO }],
 });
 
 let packId = '';
@@ -58,6 +60,15 @@ describe("who reads an entry's provenance", () => {
     expect(fromLibrary?.data.blurb).toBe('Moves unseen in the reeds.');
     expect(JSON.stringify(library)).not.toContain(WHO);
     expect(must(await world.playerA.db.from('library_entry_secrets').select('id').eq('pack_id', packId))).toEqual([]);
+  });
+
+  it('a player reads a calendar marked "gmOnly": true without its provenance, through the campaign\'s calendars', async () => {
+    // Purpose: a calendar every member reads keeps its provenance hidden even when the pack marks it "gmOnly": true.
+    const calendars = must(await world.playerA.db.rpc('campaign_calendars', { campaign: world.campaignId })) as { pack_entry_id: string; data: Record<string, unknown> }[];
+    const calendar = calendars.find((c) => c.pack_entry_id === 'fen-reckoning');
+    expect(calendar?.data.months).toEqual([{ name: 'Thawmonth', days: 28 }]);
+    expect(calendar?.data.provenance).toBeUndefined();
+    expect(JSON.stringify(calendars)).not.toContain(WHO);
   });
 
   it('the GM reads the provenance, through the hidden part', async () => {

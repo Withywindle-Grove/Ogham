@@ -85,6 +85,14 @@ export type PackKind = 'setting' | 'adventure' | 'homebrew';
 // PATRON_GM_FIELDS below).
 export const PLAYER_FACING: readonly EntryKind[] = ['class', 'race', 'item', 'spell', 'spellList', 'condition', 'lightType', 'startingKit', 'option', 'rulesSet', 'xpTable', 'hook', 'traitList', 'fieldTemplate', 'patch', 'patron'];
 
+/**
+ * The kinds the database keeps whole from players, by every way of asking (#596 item 23 review): no player read of
+ * library_entries, campaign_library or another function returns them; a table only when marked "gmOnly": false, which
+ * the reader handles apart. A calendar, a place, a route, a map or an adventure hook reaches players some way, so it is
+ * not here. Checked against the migrations on 2026-12-05.
+ */
+const GM_WHOLE_KINDS: readonly EntryKind[] = ['gmReferencePanel', 'table', 'statBlock', 'treasureType', 'npc', 'shop'];
+
 /** A patron's fields that never reach a player (hard rule 5; private.hidden_keys in the database): its cult and its lord's stat block. */
 export const PATRON_GM_FIELDS: readonly string[] = ['cult', 'statBlockId'];
 
@@ -323,13 +331,17 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // Who wrote a line is the GM's (F14, sp-16): `provenance` joins the entry's hidden fields, which the database's split
       // keeps from players (hard rule 5). A gmOnly that isn't a list hides nothing, so it becomes the list that hides it;
-      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out.
+      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out. An entry marked
+      // "gmOnly": true of a kind the database keeps whole from players (GM_WHOLE_KINDS) keeps that mark, so it stays the
+      // GM's whole (#596 item 23); any other kind reaches players by some way (a calendar through the campaign's
+      // calendars), and the database can't hide it whole, so its provenance is listed.
       let data = raw;
       if (raw.provenance !== undefined) {
         if (raw.gmOnly === false) {
           data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
           warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
-        } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
+        } else if (raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind)) data = raw;
+        else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
       // A patch that sets `provenance` through its `change` (review R1 of spec A): the patched entry's provenance would
