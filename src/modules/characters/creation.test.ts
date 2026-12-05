@@ -1,7 +1,7 @@
 // Guided creation's choices (docs/05, 07 "Creation methods"; ruled 2026-10-25). Invented setting throughout.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodsToPick, raceStep, readScore, unmet, withRace } from './creation.ts';
+import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodsToPick, raceStep, cappedLine, raceScores, readScore, unmet, withRace } from './creation.ts';
 
 const option = {
   packEntryId: 'kin-and-calling',
@@ -65,6 +65,32 @@ describe('races and classes offered', () => {
   it("a race's fixed changes apply to the scores", () => {
     expect(withRace(scores, marshFolk)).toMatchObject({ DEX: 9, CON: 11 });
     expect(withRace(scores, null)).toEqual(scores);
+  });
+
+  // Purpose: a kindred's change stops at the setting's own highest or lowest score, and says, per capped score, what
+  // was rolled, the change and the limit; inside the range, or with no range, nothing is capped (cl-7).
+  it("a race's changes stop at the setting's range, and each capped score keeps its roll, change and limit (cl-7)", () => {
+    const stoneKin = { packEntryId: 'stone-kin', name: 'Stone kin', data: { abilityModifiers: { MGT: 2, GRT: 1, CHM: -2, WIT: 1 } } };
+    const rolled = { MGT: 17, GRT: 12, CHM: 4, WIT: 18 };
+    const range = () => ({ min: 3, max: 18 });
+    const { scores: after, capped } = raceScores(rolled, stoneKin, range);
+    expect(after).toEqual({ MGT: 18, GRT: 13, CHM: 3, WIT: 18 });
+    expect(capped).toEqual({
+      MGT: { rolled: 17, change: 2, limit: 18, side: 'high' },
+      CHM: { rolled: 4, change: -2, limit: 3, side: 'low' },
+      WIT: { rolled: 18, change: 1, limit: 18, side: 'high' },
+    });
+    expect(withRace(rolled, stoneKin, range)).toEqual(after);
+    // No range in the setting: nothing capped.
+    expect(raceScores(rolled, stoneKin)).toEqual({ scores: { MGT: 19, GRT: 13, CHM: 2, WIT: 19 }, capped: {} });
+    // A range with no top (a "19+" row) caps only the low side.
+    expect(raceScores(rolled, stoneKin, () => ({ min: 3, max: null })).capped).toEqual({ CHM: { rolled: 4, change: -2, limit: 3, side: 'low' } });
+  });
+
+  // Purpose: the cap's words in the score's pop-up (cl-7, cl-15): "Capped at N." then what it would have been.
+  it('a capped score says why in the pop-up’s line', () => {
+    expect(cappedLine({ rolled: 17, change: 2, limit: 18, side: 'high' })).toBe('Your kindred’s +2 would take your 17 past 18, your setting’s highest score.');
+    expect(cappedLine({ rolled: 4, change: -2, limit: 3, side: 'low' })).toBe('Your kindred’s −2 would take your 4 below 3, your setting’s lowest score.');
   });
 
   it('classes follow the method, the race (its class list and NPC-only classes), and requirements after the race', () => {

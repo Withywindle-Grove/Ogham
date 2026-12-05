@@ -31,27 +31,46 @@ export function specText(value: unknown): string {
   return text(value);
 }
 
-/** One choice a spec names: the option's id and the choice's ('' for the option's `on` choice). */
+/**
+ * One choice a spec names: the option's id and the choice's ('' for the option's `on` choice), and the pack whose
+ * option it is when the spec names one (the cross-pack key, cl-1, ZS-T3).
+ */
 export interface SpecPart {
+  pack?: string;
   option: string;
   choice: string;
 }
 
 /**
  * The choices a spec names, in its order: "<option id>", "<option id>=<choice id>" or "<option id>:<choice id>", or
- * several of them as a list or comma-separated (of-12). Empty parts are left out.
+ * several of them as a list or comma-separated (of-12). Empty parts are left out. A part holding "=" whose text before
+ * it holds ":" names another pack's option, "<pack id>:<option id>=<choice id>" (cl-1, ZS-T3: a supplement's kindred
+ * follows the setting's switch); a part with no "=" keeps the older "<option id>:<choice id>" reading.
  */
 export function specParts(spec: unknown): SpecPart[] {
   return specText(spec)
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
-    .map((part) => {
+    .map((part): SpecPart => {
+      const eq = part.indexOf('=');
+      const colon = eq < 0 ? -1 : part.slice(0, eq).indexOf(':');
+      if (colon >= 0) return { pack: part.slice(0, colon).trim(), option: part.slice(colon + 1, eq).trim(), choice: part.slice(eq + 1).trim() };
       const at = part.search(/[=:]/);
       return { option: (at < 0 ? part : part.slice(0, at)).trim(), choice: at < 0 ? '' : part.slice(at + 1).trim() };
     })
-    .filter((part) => part.option !== '');
+    .filter((part) => part.option !== '' && part.pack !== '');
 }
+
+/**
+ * The key under which the campaign's choices hold one pack's option's choice in play (cl-1): the setting reader adds
+ * one for each attached pack's option (campaignSetting.ts `withPackChoices`), so a cross-pack key reads that pack's
+ * switch. A pack not attached, or an option it lacks, has none: the key is off.
+ */
+export const packChoiceKey = (packId: string, optionId: string): string => `${packId}:${optionId}`;
+
+/** The campaign's choice for the option a part names: that pack's, for a cross-pack part; undefined when it has none. */
+const choiceOf = (part: SpecPart, choices: Choices): string | undefined => choices[part.pack ? packChoiceKey(part.pack, part.option) : part.option];
 
 /**
  * Whether an option spec is on for the campaign's choices: "<option id>" (its `on` choice), "<option id>=<choice id>"
@@ -61,7 +80,7 @@ export function specParts(spec: unknown): SpecPart[] {
 export function optionSpecOn(spec: unknown, choices: Choices): boolean {
   const parts = specParts(spec);
   if (parts.length === 0) return true;
-  return parts.some((part) => choices[part.option] === (part.choice || 'on'));
+  return parts.some((part) => choiceOf(part, choices) === (part.choice || 'on'));
 }
 
 /** The option ids a spec names ("lantern-oil=off" names "lantern-oil"), once each, in order; none for no spec. */
@@ -75,7 +94,7 @@ export function specOptions(spec: unknown): string[] {
  */
 export function byOptionKeyOn(key: string, choices: Choices): boolean {
   const parts = specParts(key);
-  return parts.length > 0 && parts.every((part) => part.choice !== '') && parts.some((part) => choices[part.option] === part.choice);
+  return parts.length > 0 && parts.every((part) => part.choice !== '') && parts.some((part) => choiceOf(part, choices) === part.choice);
 }
 
 /**
@@ -340,13 +359,15 @@ export interface FieldWho {
 /**
  * Whether a field applies to this character (cs-3): its classes, when it lists any, include theirs, and its kindreds
  * theirs. A class or kindred not picked yet (or a freeform character without one) hides nothing: there is nothing to
- * judge by, and the field may still be wanted.
+ * judge by, and the field may still be wanted. One exception (cl-6): a character with a class and no kindred (a plain
+ * class in the "class is the race" method) has no kindred to pick, so no kindred matches and a `forRaces` field is hidden.
  */
 export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | null | undefined, all?: readonly RefEntry[]): boolean {
   if (!gate || !who) return true;
   // With the setting's entries, a renamed class or kindred is matched by every id it goes by (`idsOfRef`, #315).
   const named = (ids: readonly string[], kind: string, ref: string) => idsOfRef(all ?? [], kind, ref).some((id) => ids.includes(id));
   if (gate.classes.length > 0 && who.classRef && !named(gate.classes, 'class', who.classRef)) return false;
+  if (gate.races.length > 0 && who.classRef && !who.raceRef) return false;
   if (gate.races.length > 0 && who.raceRef && !named(gate.races, 'race', who.raceRef)) return false;
   return true;
 }

@@ -16,6 +16,7 @@ import {
   extraLanguages,
   findLanguage,
   languagesRule,
+  scoreLimitsOf,
   scoresRule,
   startOverTriggered,
 } from './creationRules.ts';
@@ -56,6 +57,16 @@ describe('the scores rule (cr-19)', () => {
     expect(scoresRule([{}])).toBeNull();
     expect(scoresRule([{ scores: { dice: '2d8' } }])).toBeNull();
     expect(scoresRule([{ scores: { dice: '2d8', min: 9, max: 3 } }])).toBeNull();
+  });
+
+  // Purpose: the cap after a kindred's changes reads the same range the Scores step refuses beyond (caf, cl-7): the
+  // `scores` block's min and max, else the modifier table's rows, else none.
+  it("gives each score's lowest and highest: the scores rule's, else the modifier table's, else none", () => {
+    expect(scoreLimitsOf(rules)('MUS')).toEqual({ min: 2, max: 16 });
+    const table = [{ abilityModifiers: { MUS: [{ range: '3-8', melee: -1 }, { range: '9-18', melee: 0 }] } }];
+    expect(scoreLimitsOf(table)('MUS')).toEqual({ min: 3, max: 18 });
+    expect(scoreLimitsOf(table)('NIM')).toBeNull();
+    expect(scoreLimitsOf([{}])('MUS')).toBeNull();
   });
 
   it('the last rules set that says wins, as the packs stack', () => {
