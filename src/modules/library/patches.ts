@@ -341,9 +341,12 @@ export function applyPatches<T extends Record<string, unknown>>(
       }
     }
     // An append or a remove changes a list the entry has (never makes one); a remove naming a member the list lacks is
-    // not made, and named.
+    // not made, and named; so is a remove on a list the entry lacks, each member it names (as `pack:check --stack` does).
     for (const { patch, change } of listOps) {
-      if (!Array.isArray(next)) continue;
+      if (!Array.isArray(next)) {
+        if (change.kind === 'remove') for (const member of change.names) missing.push(missingLine(patch, entry, listName(path), member));
+        continue;
+      }
       if (change.kind === 'append') {
         next = [...next, ...change.values];
         said.push({ path, text: `${name} adds ${change.values.map(shown).join(', ')}: ${choiceName(patch.chosen)}, ${patch.packName}` });

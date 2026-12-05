@@ -137,6 +137,18 @@ describe('a member the entry lacks (never guessed)', () => {
     expect(done.missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "swamp-hag" in its usableBy, so it isn’t made.']);
   });
 
+  // Purpose: a remove on a list the entry lacks takes nothing out and names each member, as `pack:check --stack` does
+  // (review finding 4 of the creation loop); an append there still changes nothing and names nothing.
+  it('names a remove on a list the entry lacks', () => {
+    const done = applyPatches(warden(), read({ change: { perks: { remove: ['bane', 'Mire sight'] } } }));
+    expect(done.data).toEqual(warden().data);
+    expect(done.missing).toEqual([
+      'The Reed Zine’s change to Lantern Warden can’t find "bane" in its perks, so it isn’t made.',
+      'The Reed Zine’s change to Lantern Warden can’t find "Mire sight" in its perks, so it isn’t made.',
+    ]);
+    expect(applyPatches(warden(), read({ change: { perks: { append: ['bane'] } } })).missing).toEqual([]);
+  });
+
   // Purpose: a member step into a list the entry lacks is named the same way.
   it('names a member of a list the entry lacks', () => {
     expect(applyPatches(warden(), read({ change: { 'perks[id=bane].level': 1 } })).missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "bane" in its perks, so it isn’t made.']);

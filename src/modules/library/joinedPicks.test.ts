@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { pickKey } from './campaignAllowed.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { settingChapters, type PickRow } from './settingChapters.ts';
-import { joinedEntries, picksByPack, type JoiningPack } from './joinedPicks.ts';
+import { joinedEntries, joinedId, picksBackByPack, picksByPack, type JoiningPack } from './joinedPicks.ts';
 import { pickMembers } from './supplementList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
 
@@ -84,6 +84,25 @@ describe('the setting’s pick list with a supplement’s members (cl-2)', () =>
     const tree = settingChapters([fenSource([fen, reed, moss])], 'pack-fen', { setUp: true })!;
     const row = [...tree.loose, ...tree.chapters.flatMap((c) => c.rows)].find((r): r is PickRow => r.kind === 'pick')!;
     expect([row.allowed, row.members]).toEqual([2, 3]);
+  });
+
+  // Purpose: a visit's Undo puts each member back on its own pack, matched by pack and member, so a setting member and a
+  // joined member with the same id each get their own state back (review finding 5 of the creation loop).
+  it('puts a visit back by pack and member when two packs share a member id', () => {
+    const members = [
+      { id: 'wade', name: 'Wade', source: '', about: '', allowed: true },
+      { id: joinedId('pack-reed', 'wade'), name: 'Wade', source: 'From Reed Zine', about: '', allowed: false, packId: 'pack-reed', memberId: 'wade' },
+    ];
+    // The visit turned the setting's Wade on and the Reed Zine's Wade off.
+    expect(picksBackByPack(members, { added: ['wade'], removed: [joinedId('pack-reed', 'wade')] }, 'pack-fen')).toEqual([
+      { packId: 'pack-fen', on: [], off: ['wade'] },
+      { packId: 'pack-reed', on: ['wade'], off: [] },
+    ]);
+    // And the other way round.
+    expect(picksBackByPack(members, { added: [joinedId('pack-reed', 'wade')], removed: ['wade'] }, 'pack-fen')).toEqual([
+      { packId: 'pack-reed', on: [], off: ['wade'] },
+      { packId: 'pack-fen', on: ['wade'], off: [] },
+    ]);
   });
 
   // Purpose: Allow all in the setting's list is split by pack, each member under its own id, so one change saves each
