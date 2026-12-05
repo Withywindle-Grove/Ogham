@@ -229,7 +229,7 @@ const on = (seen: { heading: string; text: string }[], name: string) =>
 
 describe('A plain class on the "Calling as kindred" path gets no kindred-only lists (cl-6)', () => {
   // Purpose: a sheet field limited to bog folk by `forRaces` is not asked of a Lantern Warden, who has no kindred.
-  it.fails(
+  it(
     "Who they are does not ask a plain class the bog folk’s field",
     async () => {
       fenWorld();
@@ -241,7 +241,7 @@ describe('A plain class on the "Calling as kindred" path gets no kindred-only li
   );
 
   // Purpose: a trait list's step (the birth omen) whose field is limited to bog folk is not a step for a plain class.
-  it.fails(
+  it(
     "no birth omen step for a plain class when the omen is for bog folk only",
     async () => {
       fenWorld();

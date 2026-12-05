@@ -359,13 +359,15 @@ export interface FieldWho {
 /**
  * Whether a field applies to this character (cs-3): its classes, when it lists any, include theirs, and its kindreds
  * theirs. A class or kindred not picked yet (or a freeform character without one) hides nothing: there is nothing to
- * judge by, and the field may still be wanted.
+ * judge by, and the field may still be wanted. One exception (cl-6): a character with a class and no kindred (a plain
+ * class in the "class is the race" method) has no kindred to pick, so no kindred matches and a `forRaces` field is hidden.
  */
 export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | null | undefined, all?: readonly RefEntry[]): boolean {
   if (!gate || !who) return true;
   // With the setting's entries, a renamed class or kindred is matched by every id it goes by (`idsOfRef`, #315).
   const named = (ids: readonly string[], kind: string, ref: string) => idsOfRef(all ?? [], kind, ref).some((id) => ids.includes(id));
   if (gate.classes.length > 0 && who.classRef && !named(gate.classes, 'class', who.classRef)) return false;
+  if (gate.races.length > 0 && who.classRef && !who.raceRef) return false;
   if (gate.races.length > 0 && who.raceRef && !named(gate.races, 'race', who.raceRef)) return false;
   return true;
 }
