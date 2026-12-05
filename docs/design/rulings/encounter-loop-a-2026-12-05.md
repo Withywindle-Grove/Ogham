@@ -409,6 +409,10 @@ Francis, in the same answer: "for distance pre-fill with the average and add a s
 - The phone's Actions sheet on a short screen (667 high): five pinned rows leave about 40 px for the pack's words (page 65, the second phone audit, finding 5). The driver's, with the phone frames.
 - Whether the Explore / Encounter mode switch of M6-7 returns with fights: when fights are designed.
 
+## Phone frames (Claude's approval, 2026-12-05)
+
+Approved 65-11 to 65-13 with one fix: on a phone shorter than the Actions sheet needs (a 667 px phone), the two Modifier lines scroll with the pack's words; only the reaction rows stay pinned. The driver settled the designer's readings: the Distance stepper moves by the roll's multiplier (else 1), the average rounds down, and an empty field falls back to the average.
+
 ## For the spec (technical, not Francis's)
 
 - The commands and their `logged_commands` rows: `check.dismiss` (enc-10); `encounter.surprise`, `encounter.distance`, `encounter.initiative`, `encounter.reaction` (enc-21). The first three are read by every member and carry the other side's short name in the open: **no GM-only part is needed for them**. `encounter.reaction` stays GM-only, and the database test proves a player reads no reaction. One migration for the rows; no data dropped or renamed.
