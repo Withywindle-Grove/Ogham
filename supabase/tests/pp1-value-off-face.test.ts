@@ -12,8 +12,9 @@
 //   A value the pack keeps GM-only (`gmOnly` lists `value`) stays off the line even when everything is told.
 //   A patch that changes the ring's value reaches no player (library, plain read) until its name is told on a line of
 //     it; a patch on the plain lamp's value reaches them.
-//   The clean-up of lines made before the fix (pp-21, the migration's block replayed): an unidentified line holding a
-//     value, and its log lines, carry none after it; the GM still reads the value on the entry, or, where the entry is
+//   The clean-up of lines made before the fix (pp-21, the migration's block replayed, then the block of the fix-forward
+//     20261205230000_pp1_value_log_clean_up.sql for log lines that don't say `identified`): an unidentified line
+//     holding a value, and its log lines, carry none after it; the GM still reads the value on the entry, or, where the entry is
 //     gone, on the line's GM-only part, which no player reads; a log line of an identified line keeps its value; the
 //     seen stamp moves for the campaign using such an item and not for one without.
 //   The same clean-up of shop asks made before the fix (Francis's ⚑ 2, "Clean up"): an ask for the ring with its price
@@ -44,6 +45,9 @@ import { buildWorld, must, tearDownWorld, type Person, type World } from './worl
 
 const MIGRATION = Object.values(
   import.meta.glob<string>('../migrations/20261205210000_pp1_value_off_face.sql', { query: '?raw', import: 'default', eager: true }),
+)[0]!;
+const LOG_CLEAN_UP = Object.values(
+  import.meta.glob<string>('../migrations/20261205230000_pp1_value_log_clean_up.sql', { query: '?raw', import: 'default', eager: true }),
 )[0]!;
 
 let world: World;
@@ -196,10 +200,13 @@ describe('pp-21: lines and log lines made before the fix are cleaned', () => {
     const to = MIGRATION.indexOf('-- The clean-up ends.');
     return MIGRATION.slice(from, to);
   })();
+  /** The fix-forward's clean-up of log lines that don't say `identified`, the block between its two marker lines. */
+  const logCleanUp = LOG_CLEAN_UP.slice(LOG_CLEAN_UP.indexOf('-- The log clean-up (pp-21)'), LOG_CLEAN_UP.indexOf('-- The log clean-up ends.'));
   const seenRev = async (campaign: string) => (must(await world.admin.from('campaign_rules_revs').select('seen_rev').eq('campaign_id', campaign))[0]?.seen_rev as number | undefined) ?? 0;
 
   it('replays the block: values off unidentified lines and their log lines, kept for the GM; the seen stamp moves once', async () => {
     expect(cleanUp).toMatch(/^-- The clean-up \(pp-21\)\r?\ndo \$cleanup\$/);
+    expect(logCleanUp).toMatch(/^-- The log clean-up \(pp-21\)\r?\nwith state_at as/);
     // Lines as the database stored them before the fix: the face with its value, in the line and in its log lines.
     const old = await add('old-ring');
     const lost = await add('lost-ring');
@@ -263,6 +270,7 @@ end $seed$;`,
     const before = { here: await seenRev(world.campaignId), other: await seenRev(world.otherCampaignId) };
 
     runSql(sqlTarget(), cleanUp);
+    runSql(sqlTarget(), logCleanUp);
 
     for (const person of PLAYERS()) {
       for (const line of [old, lost]) {
