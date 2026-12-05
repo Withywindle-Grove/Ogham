@@ -1,11 +1,11 @@
 ---
-status: written by the designer from Francis's `/to-spec` of 2026-12-05 (the player tab and pack tab loop, step 2; no interview, everything ruled at sitting A); sitting B not yet held; nine ⚑ for it (Further Notes). The test seams, **agreed by Francis 2026-12-05**: seam 1 the database's own tests (`npm run test:db`), for pp-3 and the status changes pp-16 and pp-17 store; seam 2 the Player tab and the Pack tab rendered in tests over an invented setting read by the setting reader, `pack:check` run beside it on the same invented packs, for pp-4 to pp-17; seam 3 the real-browser layout suite against page 64's frames, at 1180 × 820, 1440 and 375, light and dark, Playwright at most `--workers=2`
+status: written by the designer from Francis's `/to-spec` of 2026-12-05 (the player tab and pack tab loop, step 2; no interview, everything ruled at sitting A); sitting B not yet held; nine ⚑ for it (Further Notes); tickets filed 5 Dec (#619 to #631, parent #617). The test seams, **agreed by Francis 2026-12-05**: seam 1 the database's own tests (`npm run test:db`), for pp-3 and the status changes pp-16 and pp-17 store; seam 2 the Player tab and the Pack tab rendered in tests over an invented setting read by the setting reader, `pack:check` run beside it on the same invented packs, for pp-4 to pp-17; seam 3 the real-browser layout suite against page 64's frames, at 1180 × 820, 1440 and 375, light and dark, Playwright at most `--workers=2`
 loop: the player tab and pack tab loop (one spec; pp-1)
 rulings: docs/design/rulings/player-pack-loop-a-2026-12-05.md (pp-1 to pp-20; ⚑ 1 to ⚑ 9 ruled at sitting A, 5 Dec; pp-18 the parking lot, pp-19 the fixes loop after this one); 09 lines in docs/09-new/player-pack-loop-a.md. Earlier rulings read with them: k22 (the unidentified face, 2026-11-22, its ⚑ 3: lines in play stay as they are), the M3 clean-up (2026-10-22: earlier log lines cleaned of hidden fields), eq-1, eq-2, eq-7 and mb-4 (the equip check), of-3, of-8, of-13 and of-14 (options, the every-weapon die, patches), cs-7 (traits and AC bonuses), the save bonus rulings of 2026-11-25 (`dec-save-bonus-in-number-2026-11-24.md`, plan `dec-15-save-bonus`), AS-T1, ZS-T1, ZS-T8, ZS-T11, ZS-F13 (07, the format additions), M5's statuses (D27, B6), tfb-1 (the Player tab's pop-ups), cl-1 and cl-3 (the creation loop)
 intents: docs/intents/player-pack-loop-2026-12-05.md (accepted 2026-12-05)
 mockups: december/64-player-pack-loop-sitting-a.html, frames 64-A1 to A6 (the traits and their counted bonuses, with AC by level), 64-B1 to B4 (a save tile's short word; "The rule" in the Light pop-up), 64-C1 to C7 (a timed condition, its time left, its end), 64-D1 to D3 (a caster at the cap asked which effect ends); approved with fixes 2026-12-05 (pp-20): Francis the tablet and PC frames, Claude (Home One) the phone frames. Everything else in this loop that a person sees (pp-4, pp-5, pp-7, pp-9, pp-10, pp-11, pp-12, pp-13) is approved from pictures of the real screen at sitting C (pp-20); the pieces ⚑ B-6 names wait for sitting B, and 64-A1's and the saves' at-times lines wait for ⚑ B-4
 order: pp-3 first (alone); then pp-4, pp-5, pp-6, pp-7, pp-8, pp-9; then pp-10; then pp-11, pp-12, pp-13; then pp-14, pp-15, pp-16, pp-17 (pp-2). Builds on `main` as it stands, except: pp-12's supplement class following a setting's option needs the creation loop's cross-pack key (cl-1), and pp-13 needs its patch form that adds a section holding lists (cl-3); those two tickets start once the creation loop's integration branch has merged to `main`. pp-17 builds on pp-16
-estimate: 16 / 23 / 35 builder turns, low / likely / high, before review rounds (11 tickets expected; two migrations, pp-3's and pp-16/pp-17's, if ⚑ B-5b is ruled as leaned)
+estimate: 16 / 23 / 35 builder turns, low / likely / high, before review rounds (13 tickets filed, 11 before PP8 and PP10 were split; two migrations, pp-3's and pp-16/pp-17's, if ⚑ B-5b is ruled as leaned)
 ---
 
 # Spec: the player tab and pack tab loop
@@ -207,7 +207,7 @@ The rebuilt setting, its supplement and the adventures carry rules for the Playe
 ## Implementation Decisions
 
 **pp-3. An unidentified item's value (first; the database; a migration, the builder's).**
-- **Where it leaks** (read 5 Dec in migration 20261122100000, k22's unidentified face, and its newest replacements): the database's face of an item that starts unidentified (`private.item_face_data`) takes the entry's visible part less a list of keys (name, bonus, cursed, properties, description, source, notes, appearsAs, noticed, unitName, pluralName, replaces) and the hidden facts of its blocks. `value` is not on that list. Two roads build a face: a line made from an entry (the copy-details trigger on inventory lines) and a player's read of the setting (`public.campaign_library`). Both carry the value today.
+- **Where it leaks** (read 5 Dec in the face's newest replacement, migration 20261202130000, which took `replaces` off it; k22's 20261122100000 made it): the database's face of an item that starts unidentified (`private.item_face_data`) takes the entry's visible part less a list of keys (name, bonus, cursed, properties, description, source, notes, appearsAs, noticed, unitName, pluralName, replaces) and the hidden facts of its blocks. `value` is not on that list. Two roads build a face: a line made from an entry (the copy-details trigger on inventory lines) and a player's read of the setting (`public.campaign_library`). Both carry the value today.
 - **What the migration must change.** (1) The face leaves `value` out, so both roads carry none (one change to the face, the two roads follow). (2) The tell (`public.tell_item`) copies `value` from the entry and its hidden part onto the line when the name is told (or "everything"), as `unitName` and `pluralName` already come back with the name. Not a fact of its own: the Reveal pop-up's facts and the device's mirror of them are unchanged. An Undo of the tell puts the line back as it was, value gone (the tell's events are hidden from players while undone, k22). (3) The shop's at-once answer (`private.stock_price_for`, read by `public.ask_for_thing`) says no price for an item that starts unidentified for the asker: the request waits for the GM, as an "in" thing with no price does today. (4) A patch that changes an unidentified item's `value` is the GM's, as a patch on its other facts is: the check of what a patch touches of the face (`private.patch_touches_face`, k22; read by the library, a player's plain read, the log and a pack update's line) adds `value` to its facts (read 5 Dec: today it lists name, bonus, cursed, properties, description, source, notes, appearsAs, noticed, unitName, pluralName and the blocks' magic, not `value`). (5) One bump of the seen stamp of every campaign using a pack with an item that starts unidentified, so a device's pack cache (Dexie: only the setting's entries are kept on the device; lines and the log are read live) fetches the face again, as the `replaces` fix did. (6) Lines already made and old log lines: as ⚑ B-1 rules. Hidden means hidden (hard rule 5): the database does it, never a screen.
 - **The GM's view.** The face is the stored line, so after the fix the line's copy holds no value for the GM either; the GM's item sheet today shows the line's copy (its Value row) and adds the entry's hidden fields not yet told. What the GM's sheet shows of the value: ⚑ B-8.
 - **Every road, and its test.** The line's copy and the item's sheet (its Cost line reads the copy): none. The player's read of the setting (rules browser, Add item): none. The shop's answer and its log line: none at once. A sale: the suggested price is worked out on the GM's device from the GM's read (checked 5 Dec), and the player's request carries ids and names only: unchanged, tested. The players' shop stock reader returns item ids only (checked 5 Dec): no value. A patch: (4) above. The load: reads weights, never a worth: unchanged. A thing sent from a hoard is made from its item as any line, so it arrives as the face; the hoard's worth is the GM's (#342). The character download reads the lines as the player reads them. The log: a new line's snapshot is the face, so none. Each has a test (Testing, seam 1, and seam 2 for the screens).
@@ -332,20 +332,22 @@ A good test checks what a player or GM sees and what a tap does: what a player's
 
 ## Further Notes
 
-**Tickets (a guess, 11), in order:**
-1. PP1 the value kept from players: the migration (face, tell, shop's answer, seen stamp, ⚑ B-1), and the screens' checks (pp-3; seams 1 and 2). Its migration is named in the ticket. Alone.
-2. PP2 conditions switched off, and no die for no damage (pp-4, pp-7; seam 2).
-3. PP3 gear and twins in the equip check (pp-5, pp-6; seam 2).
-4. PP4 armour class by level (pp-8; 64-A2; seams 2 and 3).
-5. PP5 a table where the notes name it, links in an item's notes (pp-9, pp-10; seam 2).
-6. PP6 `bars`, armour by option, their checker notes (pp-11, pp-12; seam 2). Blocked by PP3 (a bar reaches a twin through its base); pp-12's cross-pack case after the creation loop's cl-1.
-7. PP7 minor spells only (pp-13; seam 2). Blocked by the creation loop's cl-3 reaching `main`.
-8. PP8 bonuses counted and the Counts line (pp-14; 64-A; seams 2 and 3).
-9. PP9 a light's rule, and `short` in the save working and the checker (pp-15; 64-B; seams 2 and 3; the tile per ⚑ B-4).
-10. PP10 a condition that counts down (pp-16; 64-C; seams 1, 2 and 3; the status migration's length part).
-11. PP11 the cap that asks first (pp-17; 64-D; seams 1, 2 and 3; the status migration's caster and the add command's end). Blocked by PP10.
+**Tickets (filed 2026-12-05, before sitting B; parent #617), in order:**
+- #619 PP1 the value kept from players: the migration (face, tell, shop's answer, seen stamp, ⚑ B-1), and the screens' checks (pp-3; seams 1 and 2). Its migration is named in the ticket. Alone.
+- #620 PP2 conditions switched off, and no die for no damage (pp-4, pp-7; seam 2).
+- #621 PP3 gear and twins in the equip check (pp-5, pp-6; seam 2).
+- #622 PP4 armour class by level (pp-8; 64-A2; seams 2 and 3).
+- #623 PP5 a table where the notes name it, links in an item's notes (pp-9, pp-10; seam 2).
+- #624 PP6 `bars`, armour by option, their checker notes (pp-11, pp-12; seam 2). Blocked by #621 (a bar reaches a twin through its base); pp-12's cross-pack case after the creation loop's cl-1.
+- #625 PP7 minor spells only (pp-13; seam 2). Blocked by #607 (the creation loop's patches into another pack's lists, cl-3) and by the creation loop's pull request #615 reaching `main`.
+- #626 PP8a bonuses counted in the figures (pp-14 less the Counts line; 64-A1, A2, A4, A5; seams 2 and 3).
+- #627 PP8b the trait's Counts line (pp-14's Counts line; 64-A3, A6; seams 2 and 3). Blocked by #626.
+- #628 PP9 a light's rule, and `short` in the save working and the checker (pp-15; 64-B; seams 2 and 3; the tile per ⚑ B-4).
+- #629 PP10a a condition's length read by + Status, and its ring (pp-16 less the end; 64-C1, C2, C4, C5, C7; seams 1, 2 and 3; the status migration's length part).
+- #630 PP10b the toast when a condition ends on its own (pp-16's end; 64-C3, C6; seams 2 and 3). Blocked by #629.
+- #631 PP11 the cap that asks first (pp-17; 64-D; seams 1, 2 and 3; the status migration's caster and the add command's end). Blocked by #629 and #630.
 
-If PP8 or PP10 passes 15 files at ticket time, it is split (PP8: the figures, then the Counts line; PP10: reading `duration` and the ring, then the end toast). The docs lines go with each ticket's own piece.
+PP8 and PP10 were each split in two by the scout's count of 5 Dec (over 15 files each), as this spec said they would be. PP1 and PP11 may pass 15 files with their tests (the scout's estimate): each builder says so in its `pr-text.md` rather than stopping. The docs lines go with each ticket's own piece.
 
 **⚑ for sitting B** (one at a time; each with the designer's lean):
 - **B-1 · Lines and log lines made before the fix (pp-3).** Lines already made from an unidentified item hold its value, and so do their log lines; a device reading them gets it. k22 ⚑ 3 kept lines in play as they were; the M3 clean-up (2026-10-22) cleaned earlier log lines of hidden fields. **Lean: clean them, as M3 did:** the migration takes `value` off the stored face of every unidentified line and off its log lines' snapshots, the value staying where the GM reads it (the entry; for a line whose entry is gone, the line's GM-only part), and says so in plain words before Francis pushes it (a change to stored rows needs his explicit OK). Alternative: fix forward only; items in play before the fix keep the leak.
@@ -377,15 +379,25 @@ If PP8 or PP10 passes 15 files at ticket time, it is split (PP8: the figures, th
 
 | Part | Where it lives |
 |---|---|
-| An unidentified item's face, the line copy, the player's read of the setting, the tell, the shop's at-once price, the seen stamp | the database: `private.item_face_data`, the inventory lines' copy-details trigger, `public.campaign_library`, `public.tell_item`, `private.stock_price_for`, `private.patch_touches_face`, `private.bump_seen_revs` |
+| An unidentified item's face | the database: `private.item_face_data`, newest in migration 20261202130000 (sf-409, `replaces` off the face); made in 20261122100000 (k22's unidentified face) |
+| The line copy | `private.copy_item_details`, the inventory lines' copy-details trigger; newest in 20261122100000 |
+| The player's read of the setting | `public.campaign_library`, newest in 20261203140000 (the supplement review fixes, where it is dropped and made again); k22's is 20261122100000 |
+| The tell | `public.tell_item`, newest in 20261128120000 (dec5 d, the face's unit) |
+| The shop's at-once price | `private.stock_price_for`, 20261126100000; read by `public.ask_for_thing`, newest in 20261126150000 |
+| What a patch touches of the face | `private.patch_touches_face`, 20261122100000 |
+| The seen stamp | `private.bump_seen_revs`, 20261111110000 (the hidden-data cache fix) |
+| The hidden-data family the face is read through | `private.starts_unidentified` and `private.entry_masked_for_me`, 20261122100000; `private.is_masked` and `private.hidden_keys`, newest in 20261202150000 (af-375, starts unidentified) |
 | The item's sheet (a line's details, the GM's lines) | the app's item sheet |
 | The device's pack cache | the app's pack cache (Dexie) |
 | A sale's suggested price | the app's town trade view; the requests module's town requests |
 | The setting reader (an entry's option mark, `byOption`, patches) | the app's campaign setting; the library module's option gate and patches |
 | The conditions reader, + Status, the status list, the add command, a status's timer | the expedition module's status play and status timer; the app's statuses; the app's camp view |
+| The status table | `public.character_statuses`, 20261031120000 (m5 statuses). Its checks: `source` in condition, typed, rest; `end_reason` in removed, timer, rested, stepped. No column for a caster or for the figure a length came from |
+| A status's "until rest" mark | the column `until_rest`, 20261102350000 (g6 until rest); the add command's `untilRest` input (the expedition module's status play). Built; the duration unit `rest` that sets it is new |
+| The add command in the database | `status.add`: `public.add_status`, newest in 20261102350000 (13 arguments; a change to its arguments drops the function and makes it again, as g6 did: a signature, no data); its `logged_commands` and `undoable_makings` rows, 20261031120000 |
 | The effects reader (`readDuration`) | the expedition module's effects |
 | The status ring and its words | the app's status rings |
-| A timed end by the clock | the database's status ends (`private.end_statuses`) |
+| A timed end by the clock | the database's status ends: `private.end_statuses`, 20261031120000 (m5 statuses) |
 | The equip check, the weapon rules reader, the line as an item | the inventory module's equip warnings; the app's equip warning |
 | The every-weapon die, the weapon figures | the characters module's weapon damage; the play module's weapon figures |
 | The AC working, the setting's unarmoured figure, the AC bonuses reader | the characters module's play (`workOutAc`, `unarmouredAc`) and bonuses (`acBonusesOf`) |
@@ -398,4 +410,6 @@ If PP8 or PP10 passes 15 files at ticket time, it is split (PP8: the figures, th
 | The item's entry | the app's item entry |
 | The Light pop-up | the app's light section (the light fact sheet) |
 | The rule-text check (`tableRef`) | the pack checker's rule text |
-| `bars`, `known.listId`, `short`, `cap`, the unit `rest`, a status's caster, the Counts line, "Which ward ends?", the end toast | not found: new in this spec |
+| The pack checker (the notes of pp-11, pp-12, pp-13, pp-15, pp-17) | `scripts/check-pack.mjs`; its checks one line each in `docs/pack-checker.md` |
+| `bars`, `known.listId`, `short`, `cap`, the duration unit `rest`, the Counts line, "Which ward ends?", the end toast | not found: new in this spec |
+| A status's caster, and the figure its length came from | not found: no column and no setter. Already ⚑ B-5b; nothing new for sitting B |
