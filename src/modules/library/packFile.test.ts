@@ -212,7 +212,21 @@ describe('reading a pack file', () => {
     expect(data('mire-rulings').gmOnly).toBe(true);
     expect(data('mire-rulings').provenance).toBe('Ours');
     expect(data('bog-omens').gmOnly).toBe(true);
+    expect(data('bog-omens').provenance).toBe('Ours');
     expect(data('odd-ring').gmOnly).toEqual(['provenance']);
+  });
+
+  it.fails('hides only the provenance of a calendar marked "gmOnly": true, since every member reads calendars (#596 item 23 review, hard rule 5)', () => {
+    // Purpose: a calendar is not player-facing in the library, yet every member reads it through the campaign's
+    // calendars, which hide only an entry's gmOnly list; so its `true` becomes the list that hides its provenance, as
+    // an item's does, and only the kinds the database keeps from players whole keep `true`.
+    const read = readPackJson(
+      pack({ calendars: [{ id: 'fen-reckoning', name: 'Fen reckoning', months: [{ name: 'Thawmonth', days: 28 }], gmOnly: true, provenance: 'Ours' }] }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const calendar = read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-reckoning')?.data ?? {};
+    expect(calendar.gmOnly).toEqual(['provenance']);
+    expect(calendar.provenance).toBe('Ours');
   });
 
   it("keeps a table row's treasure whole, its magic item's truth included, on a table that is the GM's (F7, #308)", () => {
