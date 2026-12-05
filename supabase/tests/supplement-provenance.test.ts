@@ -30,6 +30,10 @@ const packFile = JSON.stringify({
   classes: [{ id: 'reed-stalker', name: 'Reed Stalker', blurb: 'Moves unseen in the reeds.', provenance: WHO }],
   // A calendar marked "gmOnly": true that every member still reads, through the campaign's calendars (#596 item 23 review).
   calendars: [{ id: 'fen-reckoning', name: 'Fen reckoning', months: [{ name: 'Thawmonth', days: 28 }], gmOnly: true, provenance: WHO }],
+  // An NPC and a shop marked "gmOnly": true, with a provenance: kinds the database keeps from players whole. This guards
+  // the reader's GM_WHOLE_KINDS list: if a later migration opens one of them to players, the case below fails.
+  npcs: [{ id: 'marda-weir', name: 'Marda the weir-keeper', gmOnly: true, provenance: WHO }],
+  shops: [{ id: 'eel-stall', name: 'The Eel Stall', gmOnly: true, provenance: WHO }],
 });
 
 let packId = '';
@@ -69,6 +73,18 @@ describe("who reads an entry's provenance", () => {
     expect(calendar?.data.months).toEqual([{ name: 'Thawmonth', days: 28 }]);
     expect(calendar?.data.provenance).toBeUndefined();
     expect(JSON.stringify(calendars)).not.toContain(WHO);
+  });
+
+  it('a player reads nothing of an NPC or a shop marked "gmOnly": true, and the GM reads each whole', async () => {
+    // Purpose: the kinds in GM_WHOLE_KINDS stay hidden whole from players, provenance included; the GM sees them whole.
+    const ids = ['marda-weir', 'eel-stall'];
+    expect(must(await world.playerA.db.from('library_entries').select('id').eq('pack_id', packId).in('pack_entry_id', ids))).toEqual([]);
+    const library = must(await world.playerA.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })) as { pack_entry_id: string }[];
+    expect(library.filter((e) => ids.includes(e.pack_entry_id))).toEqual([]);
+    expect(JSON.stringify(library)).not.toContain(WHO);
+    const mine = must(await world.gm.db.from('library_entries').select('pack_entry_id, data').eq('pack_id', packId).in('pack_entry_id', ids));
+    expect(mine.map((r) => r.pack_entry_id).sort()).toEqual(ids.slice().sort());
+    for (const row of mine) expect((row.data as Record<string, unknown>).provenance).toBe(WHO);
   });
 
   it('the GM reads the provenance, through the hidden part', async () => {
