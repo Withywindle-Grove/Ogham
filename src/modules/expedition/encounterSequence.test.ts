@@ -1,0 +1,239 @@
+// The encounter sequence reader and the other side's name (spec encounter-loop, EN1; Testing Decisions, Seam 1).
+// Every setting, creature, person, table and number here is invented.
+import { describe, expect, it } from 'vitest';
+import { readPackJson } from '../library/packFile.ts';
+import { distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
+
+const fenSteps = [
+  { id: 'fen-surprise', kind: 'surprise', name: 'Caught unawares', text: 'Each side rolls a die in the reeds.', source: 'Fen Rules, p. 41' },
+  { id: 'fen-distance', kind: 'distance', name: 'How far off', text: 'The mist hides them until close.' },
+  { id: 'fen-initiative', kind: 'initiative', name: 'Who moves first', text: 'Both sides roll; the higher acts.' },
+  { id: 'fen-actions', kind: 'actions', name: 'What they do', text: 'Roll for their mood.', tableId: 'fen-moods', modifier: { column: 'parley' } },
+];
+
+const moodRows = [
+  { min: 2, max: 3, result: 'Hostile', meaning: 'Attacks at once' },
+  { min: 4, max: 6, result: 'Wary', meaning: 'Keeps its distance' },
+  { min: 7, max: 8, result: 'Neutral', meaning: 'Waits to see' },
+  { min: 9, max: 11, result: 'Curious', meaning: 'Comes closer to look' },
+  { min: 12, max: 12, result: 'Friendly', meaning: 'Offers to talk' },
+];
+
+const moods: EncounterTable = { packEntryId: 'fen-moods', name: 'Moods in the fen', data: { die: '2d6', note: 'Add the parley modifier.', uses: ['encounters.reaction'], rows: moodRows } };
+
+const fenRules = { id: 'fen-rules', encounterSequence: fenSteps, abilityModifiers: { WIT: [{ range: '3-8', parley: -1 }, { range: '9+', parley: 1 }] } };
+
+const creeping = readMode({ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10' })!;
+const roaming = readMode({ id: 'roam', name: 'Roaming', step: { value: 1, unit: 'day' } })!;
+
+const read = (over: { rulesSets?: Record<string, unknown>[]; mode?: Mode; tables?: EncounterTable[] } = {}): EncounterStep[] =>
+  encounterSequence({ rulesSets: over.rulesSets ?? [fenRules], mode: over.mode ?? creeping, tables: over.tables ?? [moods] });
+
+const kinds = (steps: EncounterStep[]) => steps.map((s) => s.kind);
+
+describe('the encounter sequence a campaign shows', () => {
+  // Purpose: a pack with all four steps gives four sheets in its own order, each with the book's heading, words and
+  // page, the five reaction rows, the mode's unit, the roll's average and the size of a step.
+  it("returns the pack's four steps in order, with the reaction rows and the distance's numbers", () => {
+    const steps = read();
+    expect(steps.map((s) => [s.kind, s.heading, s.text, s.source])).toEqual([
+      ['surprise', 'Caught unawares', 'Each side rolls a die in the reeds.', 'Fen Rules, p. 41'],
+      ['distance', 'How far off', 'The mist hides them until close.', null],
+      ['initiative', 'Who moves first', 'Both sides roll; the higher acts.', null],
+      ['actions', 'What they do', 'Roll for their mood.', null],
+    ]);
+    const distance = steps[1]!;
+    expect(distance.kind === 'distance' && distance.distance).toEqual({ unit: 'feet', average: 45, step: 10 });
+    const actions = steps[3]!;
+    expect(actions.kind === 'actions' && actions.reaction?.rows).toEqual([
+      { range: '2–3', result: 'Hostile', meaning: 'Attacks at once' },
+      { range: '4–6', result: 'Wary', meaning: 'Keeps its distance' },
+      { range: '7–8', result: 'Neutral', meaning: 'Waits to see' },
+      { range: '9–11', result: 'Curious', meaning: 'Comes closer to look' },
+      { range: '12', result: 'Friendly', meaning: 'Offers to talk' },
+    ]);
+  });
+
+  // Purpose: with no encounterSequence anywhere, the four sheets show under the app's plain headings and carry no rule words.
+  it('falls back to four plain headings with no words when no pack has a sequence', () => {
+    const steps = read({ rulesSets: [{ id: 'bare' }] });
+    expect(steps.map((s) => [s.kind, s.heading, s.text, s.source])).toEqual([
+      ['surprise', 'Surprise', null, null],
+      ['distance', 'Distance', null, null],
+      ['initiative', 'Initiative', null, null],
+      ['actions', 'Reaction', null, null],
+    ]);
+  });
+
+  // Purpose: a step the pack leaves out is not shown, so the run counts three sheets, not four.
+  it('leaves out a step the pack leaves out', () => {
+    const steps = read({ rulesSets: [{ encounterSequence: fenSteps.filter((s) => s.kind !== 'distance') }] });
+    expect(kinds(steps)).toEqual(['surprise', 'initiative', 'actions']);
+  });
+
+  // Purpose: a step whose kind the app doesn't know keeps its place and its words, to be shown with one plain Next.
+  it('keeps an unknown kind in its place as a step of words', () => {
+    const odd = { id: 'fen-signs', kind: 'signs', name: 'Signs in the mud', text: 'Look for tracks first.' };
+    const steps = read({ rulesSets: [{ encounterSequence: [fenSteps[0], odd, ...fenSteps.slice(1)] }] });
+    expect(kinds(steps)).toEqual(['surprise', 'other', 'distance', 'initiative', 'actions']);
+    expect(steps[1]).toMatchObject({ kind: 'other', heading: 'Signs in the mud', text: 'Look for tracks first.' });
+  });
+
+  // Purpose: an actions step that names no table takes the first reaction table in the campaign's pack order.
+  it('takes the first encounters.reaction table in pack order when the step names none', () => {
+    const lower: EncounterTable = { packEntryId: 'zine-moods', name: 'Zine moods', data: { die: 'd6', uses: 'encounters.reaction', rows: [{ min: 1, max: 6, result: 'Grumpy' }] } };
+    const notReaction: EncounterTable = { packEntryId: 'fen-weather', name: 'Fen weather', data: { die: 'd6', uses: ['world.weather'], rows: [{ min: 1, max: 6, result: 'Fog' }] } };
+    const noTable = { encounterSequence: fenSteps.map((s) => (s.kind === 'actions' ? { ...s, tableId: undefined } : s)) };
+    const steps = read({ rulesSets: [noTable], tables: [notReaction, moods, lower] });
+    const actions = steps.find((s) => s.kind === 'actions')!;
+    expect(actions.kind === 'actions' && actions.reaction?.rows.map((r) => r.result)).toEqual(['Hostile', 'Wary', 'Neutral', 'Curious', 'Friendly']);
+    // The older `use` is read as `uses` (07, table uses registry).
+    const old: EncounterTable = { ...lower, data: { ...lower.data, uses: undefined, use: 'encounters.reaction' } };
+    const fromOld = read({ rulesSets: [noTable], tables: [notReaction, old] }).find((s) => s.kind === 'actions')!;
+    expect(fromOld.kind === 'actions' && fromOld.reaction?.rows.map((r) => r.result)).toEqual(['Grumpy']);
+  });
+
+  // Purpose: the step's own tableId wins over a reaction table found by its use.
+  it("reads the step's own table first", () => {
+    const other: EncounterTable = { packEntryId: 'zine-moods', name: 'Zine moods', data: { die: 'd6', uses: ['encounters.reaction'], rows: [{ min: 1, max: 6, result: 'Grumpy' }] } };
+    const actions = read({ tables: [other, moods] }).find((s) => s.kind === 'actions')!;
+    expect(actions.kind === 'actions' && actions.reaction?.table).toEqual({ id: 'fen-moods', name: 'Moods in the fen' });
+  });
+
+  // Purpose: the actions step returns the modifier column it names, and none when it names none (SB-6).
+  it("returns the actions step's modifier column, or none", () => {
+    const named = read().find((s) => s.kind === 'actions')!;
+    expect(named.kind === 'actions' && named.modifierColumn).toBe('parley');
+    const plain = read({ rulesSets: [{ encounterSequence: fenSteps.map((s) => (s.kind === 'actions' ? { ...s, modifier: undefined } : s)) }] }).find((s) => s.kind === 'actions')!;
+    expect(plain.kind === 'actions' && plain.modifierColumn).toBeNull();
+  });
+
+  // Purpose: with no reaction table, the actions step keeps its words (for one plain Done); with neither, it is left out.
+  it('keeps the actions words with no table, and leaves the step out with neither', () => {
+    const steps = read({ tables: [] });
+    const actions = steps.find((s) => s.kind === 'actions')!;
+    expect(actions).toMatchObject({ kind: 'actions', text: 'Roll for their mood.', reaction: null });
+    const bare = read({ rulesSets: [{ encounterSequence: fenSteps.map((s) => (s.kind === 'actions' ? { id: s.id, kind: 'actions', name: s.name } : s)) }], tables: [] });
+    expect(kinds(bare)).toEqual(['surprise', 'distance', 'initiative']);
+    expect(kinds(read({ rulesSets: [{}], tables: [] }))).toEqual(['surprise', 'distance', 'initiative']);
+  });
+
+  // Purpose: the reaction table's note is never shown, and a row that leads to another table is a row like the others
+  // that opens nothing (enc-14).
+  it("drops the table's note and gives a row with next no link", () => {
+    const withNext: EncounterTable = { ...moods, data: { ...moods.data, rows: moodRows.map((r, i) => (i === 4 ? { ...r, next: { default: 'fen-friends' }, tableId: 'fen-friends' } : r)) } };
+    const actions = read({ tables: [withNext] }).find((s) => s.kind === 'actions')!;
+    expect(actions.kind === 'actions' && actions.reaction).toEqual({
+      table: { id: 'fen-moods', name: 'Moods in the fen' },
+      rows: [
+        { range: '2–3', result: 'Hostile', meaning: 'Attacks at once' },
+        { range: '4–6', result: 'Wary', meaning: 'Keeps its distance' },
+        { range: '7–8', result: 'Neutral', meaning: 'Waits to see' },
+        { range: '9–11', result: 'Curious', meaning: 'Comes closer to look' },
+        { range: '12', result: 'Friendly', meaning: 'Offers to talk' },
+      ],
+    });
+    expect(JSON.stringify(actions)).not.toContain('Add the parley modifier.');
+  });
+
+  // Purpose: a supplement that changes one step by its id changes that step's words and keeps the pack's order.
+  it("merges a supplement's step by id over the setting's, keeping the order", () => {
+    const supplement = { id: 'zine-rules', extends: 'fen-rules', encounterSequence: [{ id: 'fen-distance', kind: 'distance', name: 'How far off', text: 'The zine says: further in fog.' }] };
+    const steps = read({ rulesSets: [fenRules, supplement] });
+    expect(kinds(steps)).toEqual(['surprise', 'distance', 'initiative', 'actions']);
+    expect(steps[1]!.text).toBe('The zine says: further in fog.');
+    expect(steps[0]!.text).toBe('Each side rolls a die in the reeds.');
+  });
+
+  // Purpose: a supplement's new step joins the end of the merged list.
+  it("appends a supplement's new step", () => {
+    const supplement = { encounterSequence: [{ id: 'zine-parley', kind: 'parley', name: 'A word first', text: 'Someone may call out.' }] };
+    expect(kinds(read({ rulesSets: [fenRules, supplement] }))).toEqual(['surprise', 'distance', 'initiative', 'actions', 'other']);
+  });
+
+  // Purpose: rule words written as blocks (pf-18) are returned as blocks, as rule text is everywhere.
+  it('keeps rule words written as blocks', () => {
+    const blocks = { blocks: [{ p: 'Each side rolls.' }] };
+    const steps = read({ rulesSets: [{ encounterSequence: [{ id: 's', kind: 'surprise', text: blocks }] }] });
+    expect(steps[0]).toMatchObject({ kind: 'surprise', heading: 'Surprise', text: { blocks: [{ kind: 'p', text: 'Each side rolls.' }] } });
+  });
+});
+
+describe("the distance's unit and numbers", () => {
+  // Purpose: the mode's own unit is shown as the pack wrote it.
+  it("uses the mode's own unit", () => {
+    expect(distanceOf(readMode({ id: 'm', step: { value: 1, unit: 'day' }, distanceUnit: 'paces' })!).unit).toBe('paces');
+  });
+
+  // Purpose: with no unit, a turn-or-shorter mode reads feet, a longer one yards, and the app's point to point feet.
+  it('falls back to feet for a turn, yards for a day, feet for point to point', () => {
+    expect(distanceOf(readMode({ id: 'm', step: { value: 1, unit: 'turn' } })!).unit).toBe('feet');
+    expect(distanceOf(readMode({ id: 'm', step: { value: 10, unit: 'minutes' } })!).unit).toBe('feet');
+    expect(distanceOf(roaming).unit).toBe('yards');
+    expect(distanceOf(readMode({ id: 'm', step: { value: 1, unit: 'hour' } })!).unit).toBe('yards');
+    expect(distanceOf(pointToPoint([roaming], 'day')).unit).toBe('feet');
+    expect(distanceOf(FALLBACK_MODES[0]!).unit).toBe('feet');
+    expect(distanceOf(FALLBACK_MODES[1]!).unit).toBe('yards');
+  });
+
+  // Purpose: with no roll, or one the app can't read, the field opens empty and steps by 1.
+  it('opens empty with steps of 1 for no roll or an unreadable one', () => {
+    expect(distanceOf(roaming)).toEqual({ unit: 'yards', average: null, step: 1 });
+    for (const roll of ['2d6+4', 'a lot', 'd8 * 10', '1d8 / 2', '0d6', '1d8 * 0', '1d8 * 2.5'])
+      expect(distanceOf(readMode({ id: 'm', step: { value: 1, unit: 'turn' }, distanceRoll: roll })!), roll).toEqual({ unit: 'feet', average: null, step: 1 });
+  });
+
+  // Purpose: the average is n × (sides + 1) ÷ 2 × multiplier, rounded down to a whole number (hard rule 8).
+  it('rounds an average that is not whole down', () => {
+    expect(readDistanceRoll('1d8 * 10')).toEqual({ count: 1, sides: 8, multiplier: 10, average: 45 });
+    expect(readDistanceRoll('2d6')).toEqual({ count: 2, sides: 6, multiplier: 1, average: 7 });
+    expect(readDistanceRoll('1d6')).toEqual({ count: 1, sides: 6, multiplier: 1, average: 3 });
+    expect(readDistanceRoll('3d4*5')!.average).toBe(37);
+    expect(readDistanceRoll('1d6 * 3')).toEqual({ count: 1, sides: 6, multiplier: 3, average: 10 });
+  });
+});
+
+describe("the other side's name", () => {
+  const lurker = { kind: 'statBlock', id: 'bog-lurker', name: 'Bog lurker', data: { shortName: 'Lurkers', hp: '3d8' } };
+  const hound = { kind: 'statBlock', id: 'mire-hound', name: 'Mire hound', data: { hp: '2d8' } };
+  const oswy = { kind: 'npc', id: 'oswy', name: 'Oswy the reed-cutter', data: { shortName: 'Oswy' } };
+
+  // Purpose: one kind gives its short name, else its name as written.
+  it('gives one kind its short name, else its name', () => {
+    expect(otherSideName([lurker])).toBe('Lurkers');
+    expect(otherSideName([lurker, lurker])).toBe('Lurkers');
+    expect(otherSideName([oswy])).toBe('Oswy');
+    expect(otherSideName([hound])).toBe('Mire hound');
+  });
+
+  // Purpose: two or more kinds, or none the packs name, read "The others".
+  it('says "The others" for two kinds or none', () => {
+    expect(otherSideName([lurker, hound])).toBe('The others');
+    expect(otherSideName([])).toBe('The others');
+    expect(otherSideName([{ kind: 'statBlock', id: 'gone', name: null, data: null }])).toBe('The others');
+  });
+});
+
+describe('the importer keeps the four fields', () => {
+  // Purpose: the importer passes each entry whole, so the sequence, the mode's unit and roll, and both short names
+  // survive an import with no migration.
+  it('keeps encounterSequence, distanceUnit, distanceRoll and shortName', () => {
+    const file = {
+      format: 'tabletop-pack',
+      formatVersion: 3,
+      meta: { id: 'fen', name: 'Fen rules', kind: 'setting' },
+      rulesSets: [{ id: 'fen-rules', name: 'Fen rules', encounterSequence: fenSteps, exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10' }] } }],
+      statBlocks: [{ id: 'bog-lurker', name: 'Bog lurker', shortName: 'Lurkers', hp: '3d8' }],
+      npcs: [{ id: 'oswy', name: 'Oswy the reed-cutter', shortName: 'Oswy' }],
+    };
+    const result = readPackJson(JSON.stringify(file));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const of = (kind: string) => result.pack.entries.find((e) => e.kind === kind)!;
+    expect(of('rulesSet').data.encounterSequence).toEqual(fenSteps);
+    expect(of('rulesSet').data.exploration).toMatchObject({ modes: [{ distanceUnit: 'feet', distanceRoll: '1d8 * 10' }] });
+    expect(of('statBlock').data.shortName).toBe('Lurkers');
+    expect(of('npc').data.shortName).toBe('Oswy');
+  });
+});
