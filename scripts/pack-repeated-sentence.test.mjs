@@ -38,6 +38,16 @@ describe('a sentence repeated across entries', () => {
     expect(notes).toEqual(['"The reeds whisper of a lantern …" appears word for word in 7 entries: fen-a, fen-b, fen-c, fen-d, fen-e and 2 more.']);
   });
 
+  // Purpose: an obstacle's note (a route's barrier.note) is the book's own words for the GM, repeated on purpose, so
+  // it is left out; the same sentence elsewhere in those routes is still counted.
+  it('leaves out an obstacle\'s note', () => {
+    const route = (id, data) => ({ kind: 'route', packEntryId: id, name: id, data });
+    const barred = (id) => route(id, { from: 'fen-a', to: 'fen-b', barrier: { name: 'the weir', note: PASTE } });
+    expect(repeatedSentenceNotes([barred('way-a'), barred('way-b'), barred('way-c')])).toEqual([]);
+    const noted = (id) => route(id, { notes: PASTE, barrier: { note: PASTE } });
+    expect(repeatedSentenceNotes([noted('way-a'), noted('way-b'), noted('way-c')])).toEqual(['"The reeds whisper of a lantern …" appears word for word in 3 entries: way-a, way-b, way-c.']);
+  });
+
   // Purpose: the checker prints the note for a pack file, and a note never changes the exit code.
   it('is printed by pack:check, exit 0', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pack-repeated-'));

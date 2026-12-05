@@ -8,11 +8,16 @@ export const REPEATED_SENTENCE = { minWords: 8, minEntries: 3 };
 const SHOWN_WORDS = 6;
 const SHOWN_ENTRIES = 5;
 
-/** Every text in an entry's data, however deep. */
-function texts(value, out = []) {
+/**
+ * Every text in an entry's data, however deep, but an obstacle's note (a route's `barrier.note`): the book's own words
+ * for the GM, repeated on purpose (#596, item 20).
+ */
+function texts(value, out = [], key = '') {
   if (typeof value === 'string') out.push(value);
   else if (Array.isArray(value)) for (const item of value) texts(item, out);
-  else if (value && typeof value === 'object') for (const item of Object.values(value)) texts(item, out);
+  else if (value && typeof value === 'object') {
+    for (const [k, item] of Object.entries(value)) if (!(key === 'barrier' && k === 'note')) texts(item, out, k);
+  }
   return out;
 }
 

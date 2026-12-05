@@ -1,8 +1,11 @@
 // npm run pack:check on a rules set's weaponRules (eq-7, mb-4) and classes' forms (eq-8), ruled 2026-11-04
 // (scripts/pack-equipment.mjs; area 3 order 10). Warnings only; the ruled shapes pass. Every name is made up.
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { equipmentNotes } from './pack-equipment.mjs';
+import { equipmentNotes, exceptClassNotes } from './pack-equipment.mjs';
 import { formatNotes } from './pack-format.mjs';
 
 const classes = [
@@ -42,6 +45,42 @@ describe('weaponRules (eq-7, mb-4)', () => {
       'rulesSets: "fen-rules", weaponRules 1 ("Thunder-tube"): exceptClasses should be a list of class ids; the app excepts no class.',
     ]);
     expect(equipmentNotes({ rulesSets: [{ id: 'overlay', weaponRules: [{ category: 'Thunder-tube', classCategories: ['semi-martial'], exceptClasses: ['knight'] }] }] })).toEqual([]);
+  });
+});
+
+describe('exceptClasses across a stack (#596, item 20)', () => {
+  const base = { meta: { id: 'fen-base', name: 'Fen base', kind: 'homebrew' }, classes };
+  const overlay = (exceptClasses) => ({
+    meta: { id: 'fen-guns', name: 'Fen guns', kind: 'homebrew', requires: ['fen-base'] },
+    classes: [{ id: 'gunner', name: 'Gunner', weaponProficiencyCategory: 'martial' }],
+    rulesSets: [{ id: 'gun-rules', name: 'Gun rules', weaponRules: [{ category: 'Thunder-tube', classCategories: ['martial'], exceptClasses }] }],
+  });
+
+  // Purpose: an exceptClasses id that is a class of another pack of the stack is a class here, so the stack says
+  // nothing; an id no pack of the stack holds is still noted.
+  it('reads every pack of the stack for the class', () => {
+    expect(exceptClassNotes([base, overlay(['bog-witch', 'gunner'])])).toEqual([]);
+    expect(exceptClassNotes([base, overlay(['knight'])])).toEqual(['rulesSets: "gun-rules", weaponRules 1 ("Thunder-tube"): exceptClasses names "knight", which isn\'t a class here.']);
+  });
+
+  // Purpose: pack:check --stack with the base and the overlay prints no "isn't a class here" for the base's class, and
+  // prints it, once, for a class no pack holds.
+  it('pack:check --stack notes only the class no pack of the stack holds', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pack-except-'));
+    try {
+      const write = (name, pack) => {
+        const file = join(dir, `${name}.pack.json`);
+        writeFileSync(file, JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, ...pack }));
+        return file;
+      };
+      const files = [write('fen-base', base), write('fen-guns', overlay(['bog-witch', 'knight']))];
+      const run = spawnSync(process.execPath, ['scripts/check-pack.mjs', '--stack', ...files], { encoding: 'utf8' });
+      expect(run.stdout).not.toContain('exceptClasses names "bog-witch"');
+      expect(run.stdout.split('exceptClasses names "knight"').length).toBe(2);
+      expect(run.status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
