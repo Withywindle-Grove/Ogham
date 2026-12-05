@@ -1,11 +1,11 @@
 ---
-status: written 2026-12-05, waits for sitting B. Written by the driver's worker from Francis's `/to-spec` of 2026-12-05 (the magic loop, step 2; no interview, everything ruled at sitting A). The test seams, as the driver set them under technical ownership: seam 1 the pure readers and views (an invented class with `spellcasting.known` and each `memorise` form; `magicTabLevels`, `prepareView`, `refillUses`); seam 2 the rendered Magic tab, Prepare and the trait pick step on the stand-in database, with the real commands and Undo; seam 3 the pack checker's notes; seam 4 the real-browser layout suite against page 68's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`
+status: written 2026-12-05; sitting B held 2026-12-05 (SB-1 to SB-7 ruled; ⚑ SB-8 and SB-9, the cast that starts a light, wait for Francis). Written by the driver's worker from Francis's `/to-spec` of 2026-12-05 (the magic loop, step 2; no interview, everything ruled at sitting A). The test seams, as the driver set them under technical ownership: seam 1 the pure readers and views (an invented class with `spellcasting.known` and each `memorise` form; `magicTabLevels`, `prepareView`, `refillUses`); seam 2 the rendered Magic tab, Prepare and the trait pick step on the stand-in database, with the real commands and Undo; seam 3 the pack checker's notes; seam 4 the real-browser layout suite against page 68's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`
 loop: the magic loop (one spec)
 rulings: docs/design/rulings/magic-loop-a-2026-12-05.md (mg-1 to mg-14, its Assumptions, Left open); 09 lines in docs/09-new/magic-loop-a.md. Earlier rulings read with them: G-49 and G-63 (09 2026-11-01: `spellcasting.known`), sp-1 (the Spell book's count line), mm-1 (a dot per casting, a spent row crossed out), ic-2 (Cast's `magic-palm` icon), stk-1 (the stacked button), fsr-1 (a new caster's first choice ready at once), lv-1 (a list level's word), G-213 (a trait entry's `abilities`), G-62 and G-204 (patrons replace a trait's spell swap)
 intents: docs/intents/magic-loop-2026-12-05.md (accepted 2026-12-05)
 mockups: december/68-magic-loop-sitting-a.html, frames 68-A1 to 68-E2; approved 2026-12-05: Francis the tablet and PC frames ("Approve but cast needs an icon-button"; the Cast picture confirmed), Claude the phone frames with the hit-points fix (mg-14). Frames 68-C1 to 68-C3 and 68-D4 (the level-up pick) are approved but not built here (mg-11)
 order: after the three loops in flight (creation, encounter, player and pack); before the fixes loop. Builds on `main` as it stands. The pack move of mg-13 (the Pack Creator's) goes before 07 drops `add` and `replace`
-estimate: 7 / 10 / 15 builder turns, low / likely / high, before review rounds (5 tickets expected)
+estimate: 7 / 10 / 15 builder turns, low / likely / high, before review rounds (5 tickets filed; a sixth, MG6, the cast that starts a light, after SB-8 and SB-9)
 ---
 
 # Spec: the magic loop
@@ -39,9 +39,11 @@ With a prepared group and no number anywhere, the group holds the known count.
 
 **Always ready, on the Magic tab** (mg-2, mg-10; 68-A1 to 68-A4). A group first, before the spell levels: its heading is the list's word and "at will" ("Glimmers, at will"). One row a known cantrip, each with **Cast** (the `magic-palm` stacked button, read aloud "Cast <spell>"). A cast logs, shows the toast "<Spell> cast" with Undo, and never crosses the row out. Prepare shows no glimmer group.
 
-**With uses a day** (mg-10; 68-A4). Where the pack sets `usesPerDay`, the row shows that many dots after the name. Cast hollows one. The last use crosses the row out ("Cast" under the name, as a spent spell is today) until the day returns. Undo fills the dot again.
+**With uses a day** (mg-10; 68-A4). Where the pack sets `usesPerDay`, the row shows that many dots after the name. Cast hollows one. The last use crosses the row out ("Cast" under the name, as a spent spell is today) until the caster's rest, when their spells come back (SB-4). Undo fills the dot again.
 
 **Prepared each day** (mg-2; 68-B1 to 68-B4). On the Magic tab the chosen glimmers show as a spell level does: "Glimmers, 3 a day", a glimmer chosen twice shown "×2", a cast one crossed out. In Prepare their group comes first: "Glimmers, 3 a day. 2 chosen", a stepper a glimmer, as a level is. "Same as yesterday" includes the group. The foot's count of empty slots counts its empty places too.
+
+**A cast that starts a light** (SB-2 "B"; MG6). A spell whose pack entry names a light type lights the caster's light when cast, timed as the pack says; Undo puts it out. The field is ⚑ SB-8, what the player sees ⚑ SB-9; page 68 gains frame F after they are ruled.
 
 **Many glimmers on a phone** (critique 3; 68-D1). Past 8 rows the group folds behind "4 more", the sheet's fold.
 
@@ -75,8 +77,8 @@ With a prepared group and no number anywhere, the group holds the known count.
 13. As that player, I want no glimmer group in Prepare, so that I have nothing to choose for them.
 14. As a player whose pack sets uses a day, I want that many dots on each cantrip, so that I see what is left today.
 15. As that player, I want Cast to hollow one dot, and Undo to fill it again, so that the count is always true.
-16. As that player, I want the row crossed out at its last use until the day returns, so that I do not cast one I no longer have.
-17. As that player, I want the dots full again with the new day, as a power's uses come back, so that I do nothing by hand.
+16. As that player, I want the row crossed out at its last use until my caster's rest, so that I do not cast one I no longer have.
+17. As that player, I want the dots full again at the rest, when my spells come back, so that I do nothing by hand.
 18. As a screen-reader user, I want the dots read as "2 of 3 left today" and Cast read as "Cast <spell>", so that I hear what a sighted player sees.
 
 **Prepared each day (mg-2)**
@@ -112,6 +114,10 @@ With a prepared group and no number anywhere, the group holds the known count.
 40. As a GM, I want a player's cantrip casts in the log, as spell casts are, so that I can follow the table.
 41. As a GM, I want nothing new to approve or set, so that cantrips cost me no time.
 
+**A cast that starts a light (SB-2; the field and the screen wait for SB-8 and SB-9)**
+42. As a caster, I want a spell that brings light to light my light when I cast it, so that I do not tap Light as well.
+43. As that caster, I want Undo to put that light out and give back the light I had lit before, so that a wrong tap costs nothing.
+
 ## Implementation Decisions
 
 **One reader for the rule (one shared rule, one function).** The first ticket adds one function, in the characters module beside the `known` count reader that creation's cantrip pick already uses. Given a class's `spellcasting` and a level, it returns: whether the class has a cantrip group; whether the group is always ready or prepared; its size at that level (from `memorise`: `"all"`, the block's number, a `byLevel` row's number, or the known count); `usesPerDay` if set; and the list level. Every later ticket reads only this function. The pack format has no TypeScript type for `known` today; the function owns its parsing and its defaults (mg-8: missing = always ready).
@@ -124,11 +130,12 @@ With a prepared group and no number anywhere, the group holds the known count.
 - `magicOf`'s `perDay` stays slot-based. The cantrip group is not a slot.
 
 **The commands.**
-- **Choosing.** `chooseSpells` stores a chosen glimmer with its list level, as it stores a spell with its level. The ready list (`prepared`) then holds level-0 entries. `afterRest` moves them into `prepared` as it does today.
+- **Choosing.** `preparedProblem` takes a level-0 choice up to the shared reader's group size; one over is refused with a reason (SB-3; MG1, no migration). `chooseSpells` stores a chosen glimmer with its list level, as it stores a spell with its level. The ready list (`prepared`) then holds level-0 entries. `afterRest` moves them into `prepared` as it does today.
 - **Casting a prepared glimmer.** `castSpell` as today: the server's `cast_spell` already accepts level 0 and counts against the ready list.
-- **Casting an always-ready glimmer.** `cast_spell` refuses a spell that is not in the ready list ("That spell isn't ready."), and an always-ready glimmer is never in it. So the server needs one change, in a new migration: a cast of a book spell at the class's cantrip level, for a class whose group is always ready, is allowed and logged. With no `usesPerDay` it keeps no count. With `usesPerDay` it counts in `spells_cast` under the same `"<level>:<spell>"` key, with that many as the limit. The server cannot read the pack, so the client passes the limit, or the stored play row holds it; the ticket decides which and states it. This is ⚑ SB-1.
+- **Casting an always-ready glimmer.** `cast_spell` refuses a spell that is not in the ready list ("That spell isn't ready."), and an always-ready glimmer is never in it. So the server needs one change, in a new migration: a cast of a book spell at the class's cantrip level, for a class whose group is always ready, is allowed and logged. With no `usesPerDay` it keeps no count. With `usesPerDay` it counts in `spells_cast` under the same `"<level>:<spell>"` key, with that many as the limit. The server cannot read the pack, so the client passes the limit with the cast; the server takes it only at level 0 and bounds it (a whole number, 1 up to the spell-level limit). The stand-in database's `cast_spell` gets the same rule (SB-1, SB-5).
 - **Undo** is `uncastSpell`, as today, a reversing event (hard rule 4).
-- **The day returns.** The `usesPerDay` count clears at the new day as a power's `per: day` uses do (`refillUses`), through the night rest's existing path. No new command.
+- **The rest returns them.** The `usesPerDay` count, kept in `spells_cast`, clears with the caster's spells, at the rest (`afterRest`, on ✓), as a cast spell's does (SB-4). No new path, no new command; `refillUses` stays the powers' pure mirror.
+- **A cast that starts a light** (SB-2; MG6). The spell's light field is ⚑ SB-8. A character has one light row (`character_lights`), and `light_light` lights only from an item line, so MG6 needs a migration: the caster's light lit from a cast, with no line. Undo is a reversing event that puts it out and relights the light lit before, as it was.
 - **Logged.** An always-ready cast writes the same log line as a spell cast. If the migration adds a command, its row goes in `public.logged_commands` and its allowed and not-allowed cases in the permission cases.
 
 **The trait pick step.** `traitHeadings` gains a **Powers** heading after Rules, from the entry's `abilities` (as `traitAbilitiesOf` already parses them): one line a power, its name, its uses in words (the sheet's `usesWords`), and "Casts <spell>" as a link to the spell's entry where `spellId` is set. The `EntryPanel` headings carry it; no new component. The pick row is unchanged.
@@ -139,16 +146,18 @@ With a prepared group and no number anywhere, the group holds the known count.
 - 05, Spells: Prepare and Cast (the cantrip group; Cast on an always-ready glimmer; uses a day).
 - 06: the Magic tab and the Spell level part (the always-ready group, the dots, the fold); Prepare (its group first); the Trait pick step's entry (Powers); the Code columns.
 - 07: `spellcasting.known` (the meaning of `memorise`, the `byLevel` row's `memorise`, the default). Trait-list entries: `add` and `replace` dropped, `spells.roll` kept, **after** the Pack Creator's move.
-- 08: the magic loop's place; the level-up loop carries mg-3 (mg-11).
+- 08: the magic loop's place; the level-up loop carries mg-3 (mg-11). In MG5 (SB-6).
 - `docs/pack-checker.md`: the two warnings.
-- 11: G-49 and G-213 closed by this loop; G-62 after the pack move.
+- 11: G-49 and G-213 closed by this loop; G-62 after the pack move (all in MG5, SB-6). G-113 closed by MG6.
+- 07, spells: the line SB-8 rules (MG6).
 
-**Tickets expected (5).**
+**Tickets (5 filed, a sixth drafted).**
 - MG1: the shared reader, the views and Prepare's group, with the pure tests (data and logic; no screen change until MG2).
 - MG2: the Magic tab and Prepare on screen, always ready and prepared, with the rendered and layout tests (68-A1 to 68-B4, 68-D1 to 68-D3).
-- MG3: the always-ready cast and uses a day: the migration, the commands, the dots, the day's refill (68-A4). Built on Home One (a cloud builder has no Postgres).
+- MG3: the always-ready cast and uses a day: the migration, the commands, the dots, the rest's refill (68-A4). Built on Home One (a cloud builder has no Postgres).
 - MG4: the trait pick step's Powers (68-E1, 68-E2).
-- MG5: the pack checker's two warnings and `docs/pack-checker.md`; 07's lines. Data and logic only.
+- MG5: the pack checker's two warnings and the `byLevel` `memorise` check, `docs/pack-checker.md`; 07's lines; 08's and 11's lines (SB-6). Data and logic only.
+- MG6 (not filed until SB-8 and SB-9 are ruled): a cast that starts a light: the spell's light field, the migration, At hand's light from a cast, Undo (frame 68-F, to draw). After MG3, on Home One.
 
 **Where it lives** (the sitting-B scout, 2026-12-05, on `main`; paths under `src/modules/characters/` unless named).
 - `magicOf`: `magic.ts:72`. The `known` count reader: `knownCount`, `firstSpells.ts:326`.
@@ -168,7 +177,7 @@ With a prepared group and no number anywhere, the group holds the known count.
 - A good test checks what a player or a pack author sees or gets, through the highest seam that shows it. It does not check how a function is built. Each test's purpose is written first as a plain sentence.
 - **Seam 1, the pure readers and views.** The shared reader on an invented class for each `memorise` form, each default and the `byLevel` rule; `magicTabLevels`, `prepareView` and `refillUses` on invented play rows. Prior art: `magic.test.ts`, `magicView.test.ts`, `magicState.test.ts`, `firstSpells.test.ts`, `PrepareScreen.test.ts`.
 - **Seam 2, rendered screens on the stand-in database with the real commands.** The Magic tab (a cast, its toast, Undo; the dots; the last use crossed out; the fold), Prepare (the group, the steppers, Same as yesterday, the foot), and the trait pick step's Powers and its link. Prior art: `PrepareSheet.test.tsx`, `magicTabPin.test.tsx`, `firstSpells.test.tsx`, `sheetTraitPowers.test.tsx`, `TraitListStep.test.tsx`, `traitLists.test.tsx`, `SpellLevel.test.tsx`, `PlayerTraits.test.tsx`. The stand-in database gains whatever the migration adds, as the real one has it.
-- **The database test** (Home One): an always-ready cast is allowed and logged; with uses a day it stops at the limit; a player cannot cast for another's character; Undo reverses it.
+- **The database test** (Home One): an always-ready cast is allowed and logged; with uses a day it stops at the limit; a limit out of bounds, or passed above level 0, is refused; a prepared glimmer casts and crosses out; a player cannot cast for another's character; Undo reverses it. MG6: a cast lights the caster's light with no item line; Undo relights the light lit before.
 - **Seam 3, the pack checker.** The two warnings and the `byLevel` `memorise` check in `scripts/pack-additions.test.mjs`, with invented packs.
 - **Seam 4, the layout suite** (real browser, Chromium; WebKit on Home One). Page 68's built frames at 1180 × 820, 1440 × 900 and 375 × 812, light and dark: every target 44 px; Cast 88 × 55 and one size; no sideways scroll; axe clean; each frame saved to `layout-screens`. Prior art: `tests/layout/prepare.spec.ts`, `player-p2-spells.spec.ts`, `magic-pin-star.spec.ts`, `fullSheet.spec.ts`.
 - Not tested here: the level-up pick (not built), the private packs (the Pack Creator's checker run).
@@ -177,51 +186,47 @@ With a prepared group and no number anywhere, the group holds the known count.
 
 - **The level-up's cantrip pick** (mg-3, mg-11; frames 68-C1 to 68-C3, 68-D4). Drawn and approved; built in the level-up loop beside Learn a spell. Until then a new cantrip has no way into the app.
 - **The pack move** (mg-13): the supplement's cults to `patrons`, the zine's trait copies dropped. Pack work for the Pack Creator. It goes before 07 drops `add` and `replace`.
-- **A cast that starts a light or a timer.** mg-10 says Cast "starts what the spell brings". No spell or power starts a light today; the light is lit from the Player screen's light block. See Further Notes.
+- **A cast that starts a timer or a condition.** mg-10 says Cast "starts what the spell brings"; this loop builds the light only (SB-2).
 - Patron spell swaps (built, G-204). Runes and learned lists beyond `known` with `usesPerDay` (G-63, G-87). A cantrip's reversed form. Give a spell… (mp-19).
 - The full sheet's Magic section stays as it is (critique 8).
 
 ## Sitting B
 
-⚑ for Francis, one at a time. Each has a lean (A Builder, B Critic, Synthesis) and the tickets whose criteria it would change. No ticket is edited until he rules.
+Held 2026-12-05. Francis: "Spec is good"; SB-2 "B"; SB-4 "A". The driver settled SB-1, SB-3, SB-5, SB-6 and SB-7 as technical (no player or GM sees a difference, no stored data changes). SB-8 and SB-9 came from SB-2 and wait for Francis, one at a time.
 
-**⚑ SB-1, the always-ready cast on the server.** `cast_spell` refuses a spell not in `prepared` at that level (`20261113140000_dec_8a_magic_state.sql:38`); an always-ready glimmer is never there. Level 0 is in range; `prepared` has no level check; `chosen` has no SQL check.
-- A: one new migration lets a level-0 book spell of an always-ready class be cast and logged, `usesPerDay` counted in `spells_cast` under `"0:<spell>"`.
-- B: putting every always-ready glimmer into `prepared` at each rest needs no migration, but makes them look prepared and breaks "never crossed out".
-- Synthesis: the migration, on Home One with its database test. Changes: MG3 (as written).
+**SB-1, the always-ready cast on the server. Ruled: one migration in MG3 (driver, technical).** `cast_spell` refuses a spell not in `prepared` at that level (`20261113140000_dec_8a_magic_state.sql:38`); an always-ready glimmer is never there. One new migration lets a level-0 book spell of an always-ready class be cast and logged, `usesPerDay` counted in `spells_cast` under `"0:<spell>"`. Putting every glimmer into `prepared` was turned down: it makes them look prepared and breaks "never crossed out". On Home One, with its database test. Changes: MG3.
 
-**⚑ SB-2, a cast that starts a light.** No spell or power starts a light; the pack format has no shape for it.
-- Lean: out of this loop; a gap line in 11 ("a spell or power that brings a light or a timer"). Changes: MG3 (its 11 line, as written).
+**SB-2, a cast that starts a light. Ruled: "B", built in this loop (Francis).** Not a gap line. A spell's pack entry already names a light type (`lightTypeId`, 07's spell example; G-113), and nothing reads it; the app's lights come from items only, and `light_light` takes an item line. The field is ⚑ SB-8 and the screen ⚑ SB-9. A sixth ticket, MG6, after MG3. A cast that starts a timer or a condition stays out.
 
-**SB-3, does Prepare's save take a level-0 choice? Answered: no, in the app.** `preparedProblem` (`playState.ts:153`) refuses any level under 1 ("There are no level 0 slots yet."); `chooseSpells` calls it (`magicState.ts:101`), and so do `prepareView`'s Same as yesterday and `chooseOneMore` (`magicView.ts:244`, `:256`). The database does not refuse it. No migration needed.
-- A: MG1 lets `preparedProblem` (or a cantrip-aware twin) take level 0 up to the shared reader's group size.
-- B: MG3's migration was named for it; that would wait two tickets and leave Prepare's group unsaveable in MG2.
-- Synthesis: MG1 fixes it. Changes: MG1 (a criterion: a level-0 choice up to the group size saves; one over is refused with a reason), MG3 (drop "If MG1 found… the same migration fixes it"); the SB-3 criterion in MG1's pr-text is met here.
+**SB-3, Prepare's save and a level-0 choice. Ruled: MG1 fixes the app's check (driver, technical).** `preparedProblem` (`playState.ts:153`) refuses any level under 1 ("There are no level 0 slots yet."); `chooseSpells` (`magicState.ts:101`), Same as yesterday and `chooseOneMore` (`magicView.ts:244`, `:256`) call it. The database does not refuse it: no migration. MG1 lets it take level 0 up to the shared reader's group size; one over is refused with a reason. Changes: MG1 (that criterion); MG3 loses its SB-3 clause.
 
-**⚑ SB-4, the once-a-day refill.** `refillUses` (`magicView.ts:292`) has no caller. Powers are not broken: their uses sit in `character_play.uses_spent`; `restApply` (`nightRest.ts:60`) lists the names that come back (`per: rest` on ✓, `per: day` with a new day), and `full_rest` and `start_downtime` remove them on the server. `refillUses` is a pure mirror only. A cantrip's count in `spells_cast` is cleared by `afterRest`, at the caster's rest on ✓, not at the new day.
-- A: count a glimmer's uses in `spells_cast`; they come back when the caster's spells do (the rest on ✓). No new path.
-- B: mg-10 says "until the day returns"; a rest with no new day would refill them early. Counting in `uses_spent` and adding the glimmer to `restApply`'s `per: day` list matches the words, but mixes spell names with ability names in one key space.
-- Synthesis: lean A; the Implementation line "through `refillUses`" becomes "with the caster's spells, at the rest". Changes: MG3 ("the new day refills" becomes "the rest refills"; no new ticket).
+**SB-4, the once-a-day refill. Ruled: "A", the caster's rest (Francis).** A glimmer's uses are counted in `spells_cast` and come back with the caster's spells, at the rest (`afterRest`, on ✓), not at a new day. No new path; `refillUses` (no caller) stays a pure mirror for powers. This reads mg-10's "until the day returns" as "until the caster's rest". Changes: MG3 ("the rest refills").
 
-**⚑ SB-5, the usesPerDay limit's route and the stand-in database.** The server cannot read the pack. MG3 does not name the stand-in database (`src/testing/fakeDb.ts`, `castSpellRpc`, :5058).
-- A: the client passes the limit with the cast; the server bounds it (a whole number, 1 up to the spell-level limit) and takes it only at level 0.
-- B: a client could pass any limit; the play row holding it needs a writer at each rest. The risk is a player overspending their own glimmer: low stakes, logged.
-- Synthesis: the client passes it. Changes: MG3 (a criterion: the stand-in's `cast_spell` gains the same rule; a database test for a limit out of bounds).
+**SB-5, the usesPerDay limit's route and the stand-in database. Ruled: the client passes it (driver, technical).** The server cannot read the pack. The client passes the limit with the cast; the server bounds it (a whole number, 1 up to the spell-level limit) and takes it only at level 0. A client could pass any limit: the risk is a player overspending their own glimmer, low stakes and logged. The stand-in database (`src/testing/fakeDb.ts`, `castSpellRpc`, :5058) gets the same rule. Changes: MG3 (the stand-in's rule; a database test for a limit out of bounds).
 
-**⚑ SB-6, docs lines no ticket names.** 08 (the loop's place; the level-up loop carries mg-3) and 11 (G-49 and G-213 closed; G-62 after the pack move).
-- Lean: MG5 takes them (it already holds 07 and the pack move's wait). Changes: MG5 (criteria: 08's line; 11's G-49 and G-213 closed; G-62 closed or listed Not done with the 07 drop).
+**SB-6, docs lines no ticket named. Ruled: MG5 (driver, technical).** 08 (the loop's place; the level-up loop carries mg-3) and 11 (G-49 and G-213 closed; G-62 closed, or listed Not done with the 07 drop until the pack move). Changes: MG5. G-113 closes with MG6.
 
-**⚑ SB-7, other Implementation lines no ticket checks.**
-- "`magicOf`'s `perDay` stays slot-based": lean MG1 (a test that the glimmer group adds nothing to `perDay`).
-- "`cast_spell` already accepts level 0 for a prepared glimmer": lean MG3 (a database test: a prepared glimmer casts and crosses out).
-- "The stand-in database gains what the migration adds": lean MG3 (SB-5).
-- `knownNotes`' `byLevel` row check: lean MG5 (a test: a row's `memorise` of 0 or "some" is noted).
-- Logged: `castSpell` and `uncastSpell` already have their `logged_commands` rows (`:131`); a new command only if MG3 adds one. No change.
+**SB-7, Implementation lines no ticket checked. Ruled: each to the ticket named (driver, technical).**
+- "`magicOf`'s `perDay` stays slot-based": MG1 (a test that the glimmer group adds nothing to `perDay`).
+- "`cast_spell` already accepts level 0 for a prepared glimmer": MG3 (a database test: a prepared glimmer casts and crosses out).
+- "The stand-in database gains what the migration adds": MG3 (SB-5).
+- `knownNotes`' `byLevel` row check: MG5 (a test: a row's `memorise` of 0 or "some" is noted).
+- Logged: `castSpell` and `uncastSpell` already have their `logged_commands` rows (`:131`); a new command only if MG3 or MG6 adds one.
+
+**⚑ SB-8, the pack field that says a spell starts a light.** What there is: a spell may carry `lightTypeId` (07, spells, the example `"lightTypeId": "glimmer-light"`); 11's G-113 says "Spells name a `lightTypeId`, but the app's lights come from items only"; nothing in `src` or the checker reads it on a spell. A light type has `duration` (a number, a level formula or `"permanent"`), `unit`, `radius`, `warnAt` (07, lightTypes), read by `readLightType` at a level.
+- A, Builder: no new field. A spell's `lightTypeId` names the light type the cast lights: its name, radius and warning from the light type. Its length: the spell's own `duration` at the caster's level where it is a value or a formula (G-113: "with the spell's duration"), else the light type's `duration`. `pack:check` notes a spell `lightTypeId` that names no light type in the pack (a note, the exit code unchanged).
+- B, Critic: a self-contained `light: { turns, radius? }` on the spell reads like an item's light, but repeats `lightTypes` and makes every pack that already writes `lightTypeId` rewrite. Two durations can disagree (the spell's and the light type's): one must win, and a dice or text duration (`{roll, unit}`, plain words) cannot time a light. Any spell field may be keyed by class id, so `lightTypeId` may be too. A reversed form (darkness) must not light. The encounter loop's sitting A put G-113 at the end of the line (group B, `encounter-loop-a-2026-12-05.md`); this ruling pulls it here.
+- Synthesis, the lean: A. Read the existing `lightTypeId` (a string, or keyed by class); the length is the spell's `duration` at the caster's level when it is a value or a formula, else the light type's, else it burns until put out; the reversed form lights nothing. `pack:check` notes a `lightTypeId` naming no light type, and a light spell whose duration is dice or words with no light-type duration. 07 gains one line under spells. Changes: MG6; MG5 untouched (MG6 carries its own check).
+
+**⚑ SB-9, what the player sees when a cast starts a light.** What there is: one light row per character (`character_lights`, `actor_id` unique), lit only from an item line (`light_light` refuses without one). At hand's light block (`LightInAtHand`, `src/app/LightSection.tsx`; page 35's frames 35A to 35F, and 47-3) draws an item's light: the ring, the name opening the item's sheet, the time left, Put out, Keep lit with a holder's Refill under it; burnt out, "Burnt out" with Light another or "No <light>s left". No approved frame draws a light from a spell: page 35 and 47-3 are item lights, and page 68 shows none.
+- A, Builder: the light block as built shows it, lit, with its time left; the cast's toast stays "<Spell> cast · Undo", and Undo un-casts and puts the light out.
+- B, Critic: the built block assumes an item. The name opens an item's sheet (here there is none: the spell's entry instead). Keep lit lights another of the same type from the pack (none for a spell: the row would promise nothing). "Burnt out" and "No glimmer lights left" read wrong for a spell that ends. A torch already lit is replaced, since a character has one light: today lighting another line keeps a holder's fuel left on its line but drops a torch's time left. Undo must give the torch back as it was, not leave the character dark.
+- Synthesis, the lean: the built block, with three differences: the name opens the spell's entry; no Keep lit row; when it runs out, "<Spell> ended" in place of "Burnt out", with Light another where the pack has a light. A lit torch is put out with its time kept; Undo puts the cast light out and relights the torch as it was. The toast is unchanged. New on screen, so a frame is needed: page 68 gains frame F (F1 tablet landscape, the Player tab's At hand with a cast light lit; F2 the same, ended; F3 the phone at 375; light and dark; the PC only if it differs), drawn after Francis rules SB-8 and SB-9. Changes: MG6.
 
 ## Further Notes
 
-**Sitting B**: the ⚑ are in their own section, below.
+**Sitting B**: its rulings and the two ⚑ left are in their own section, above.
 
 **Assumptions carried from the rulings.** A cantrip picked at creation is already in the book. "Same as yesterday" includes a prepared group. No stored data changes for an existing character.
 
-**The order inside the loop.** MG1 first. MG2 and MG4 after MG1, side by side (they share no file). MG3 after MG2, on Home One. MG5 any time; its 07 line on `add` and `replace` waits for the Pack Creator's move.
+**The order inside the loop.** MG1 first. MG2 and MG4 after MG1, side by side (they share no file). MG3 after MG2, on Home One. MG6 after MG3, on Home One, once SB-8, SB-9 and frame 68-F are approved. MG5 any time; its 07 line on `add` and `replace` waits for the Pack Creator's move.
