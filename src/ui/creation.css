@@ -1176,6 +1176,18 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
+/* The waiting variant (cl-4, frame 63-A1): what follows once something above is picked, in a dashed box. */
+.creation-group__line--waiting {
+  padding: var(--space-3);
+  border: var(--line-hair) dashed var(--rule);
+  border-radius: var(--radius);
+}
+
+/* The box spans the column, as the rows above it do. */
+.creation-step .creation-group__line--waiting {
+  max-inline-size: none;
+}
+
 
 /* A group of pick rows (First spells, Languages, Weapon skills): a heading with its count, then the rows. */
 .pick-group {

@@ -1,6 +1,7 @@
 // What the setting rules fill in for a character (ruled 2026-10-25): worked out from its scores, class and level
 // with the setting's fill hooks; fields linked by a sheet layout's `fill` show their value, and the rest are listed
 // in "From your setting" on the full sheet.
+import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
 import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed } from '../modules/characters/creation.ts';
@@ -219,7 +220,8 @@ export function characterFigures(
     const item = dataOf('item', id);
     return item ? { id, name: nameOf(item) ?? id, armour: item.armour } : null;
   };
-  const klass = dataOf('class', character.classRef);
+  // The class as the character casts from it (cl-4): a picked spell list is its list, for every reader of the figures.
+  const klass = classDataAsCast(dataOf('class', character.classRef), character.creation);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
   const race = raceDataAsPlayed(dataOf('race', character.raceRef), idsOfRef(setting?.all, 'race', character.raceRef), klass);
   const raceName = nameOf(race);

@@ -12,7 +12,7 @@ import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { gateOf, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
-import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
+import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, packChoiceKey, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -100,8 +100,9 @@ export function choiceWords(all: readonly { kind: string; packEntryId: string; d
  * hasn't it. A pack's own option reads that pack's own choice even when another pack decides its ruleKey group
  * (ruled 2026-11-02): the group's effective choice is `groupChoice`.
  */
-export function choiceInPlay(setting: { all: readonly { kind: string; packEntryId: string; packId: string; data: Record<string, unknown> }[]; packs: readonly CampaignPack[] }, optionId: string): string | undefined {
-  const option = setting.all.find((e) => e.kind === 'option' && e.packEntryId === optionId);
+export function choiceInPlay(setting: { all: readonly { kind: string; packEntryId: string; packId: string; data: Record<string, unknown> }[]; packs: readonly CampaignPack[] }, optionId: string, packId?: string): string | undefined {
+  // With a pack id, that pack's own option (a cross-pack key, cl-1); else the first of that id.
+  const option = setting.all.find((e) => e.kind === 'option' && e.packEntryId === optionId && (packId === undefined || e.packId === packId));
   if (!option) return undefined;
   // An option that extends another (of-1) has no choice of its own: the base's counts.
   if (typeof option.data.extends === 'string' && option.data.extends.trim()) return undefined;
@@ -143,6 +144,23 @@ export function choicesInPlay(setting: { all: readonly { kind: string; packEntry
   return { ...withRequires(addOns, out) };
 }
 
+/**
+ * The choices with each attached pack's option also under its pack's key (`packChoiceKey`, cl-1), so a cross-pack key
+ * ("fen-rules:lift-kindred-limits=on", ZS-T3) reads that pack's switch: the option read by its bare id gives its choice
+ * in play (an add-on hidden at its default included); another pack's option of the same id, its own. A pack the
+ * campaign hasn't attached has no key, so a key naming it is off. A lookup built when the setting is read, not a store.
+ */
+export function withPackChoices(setting: { all: readonly { kind: string; packEntryId: string; packId: string; data: Record<string, unknown> }[]; packs: readonly CampaignPack[] }, choices: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = { ...choices };
+  const options = setting.all.filter((e) => e.kind === 'option');
+  for (const option of options) {
+    const first = options.find((o) => o.packEntryId === option.packEntryId);
+    const chosen = first === option ? choices[option.packEntryId] : choiceInPlay(setting, option.packEntryId, option.packId);
+    if (chosen !== undefined) out[packChoiceKey(option.packId, option.packEntryId)] = chosen;
+  }
+  return out;
+}
+
 /** The rule that counts for a `ruleKey` group (the campaign's effective choice for the topic); null when no attached pack has the key. */
 export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKey: string): { optionId: string; packId: string; choiceId: string } | null {
   const group = setting.ruleGroups.find((g) => g.ruleKey === ruleKey);
@@ -181,7 +199,8 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const allowedKeys = new Set(entries.filter((e) => !keptOut(e)).map(entryKey));
   const stackable = entries.filter((e) => e.kind === 'option' || e.kind === 'patch' || !keptOut(e) || !allowedKeys.has(entryKey(e)));
   const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
-  const choices = choicesInPlay({ all: stacked, packs });
+  // Each pack's own option also under its pack's key, for a cross-pack key (cl-1).
+  const choices = withPackChoices({ all: stacked, packs }, choicesInPlay({ all: stacked, packs }));
   // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
   // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
   // a choice that lifts a race's limits stays lifted: the one place race limits are read from (classLimits.ts).
