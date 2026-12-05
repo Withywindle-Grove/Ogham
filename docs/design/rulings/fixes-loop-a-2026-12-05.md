@@ -250,6 +250,8 @@ Francis: "the new pack is not displaying the map". Settled as not a fault: he im
 
 - 2026-12-05 — [packs] [ui] Fixes loop, sitting A (fxl-9): a pack file imported without its pictures says so and names the pack's .zip, as a row in the Imported panel and under New campaign's pack; Create campaign is never blocked — Francis, "Approve"; nothing told him why the map was missing.
 
+**Added item, ruled apart from the sitting** (5 Dec): Basic-only classes hidden from Advanced creation (fxb-1), `fixes-loop-basic-only-2026-12-05.md`.
+
 ## The critique's nine findings, after the rulings
 
 He picked none by number, so none is applied.
