@@ -200,12 +200,13 @@ function slotNotes(file) {
  * The app reads a rule only with a text category and a list of class categories; an entry it can't read is left out
  * without a word, so it's noted. When the file has classes, a class category no class carries (as its
  * weaponProficiencyCategory) and an exceptClasses id that isn't a class here are noted too: the rule would reach
- * nobody, or except nobody.
+ * nobody, or except nobody. `classFiles` are the files whose classes count as "here": the file alone, or every file of
+ * a stack (`exceptClassNotes`).
  */
-function weaponRuleNotes(file) {
+function weaponRuleNotes(file, classFiles = [file]) {
   const notes = [];
   const classes = entriesOf(file, 'classes');
-  const classIds = new Set(classes.filter((c) => isText(c.id)).map((c) => c.id.trim()));
+  const classIds = new Set(classFiles.flatMap((f) => entriesOf(f, 'classes')).filter((c) => isText(c.id)).map((c) => c.id.trim()));
   const categories = new Set(classes.filter((c) => isText(c.weaponProficiencyCategory)).map((c) => c.weaponProficiencyCategory.trim()));
   for (const rules of entriesOf(file, 'rulesSets')) {
     if (rules.weaponRules === undefined) continue;
@@ -237,6 +238,17 @@ function weaponRuleNotes(file) {
     });
   }
   return notes;
+}
+
+/** The exceptClasses lines of `weaponRuleNotes`. */
+const isExceptLine = (note) => note.includes(': exceptClasses names "');
+
+/**
+ * An exceptClasses id that is a class of no file of `files` (#596, item 20): with several files (`--stack`), a class of
+ * another pack of the stack is a class here. Checking alone leaves these lines to this check, so each is said once.
+ */
+export function exceptClassNotes(files) {
+  return files.flatMap((file) => weaponRuleNotes(file, files).filter(isExceptLine));
 }
 
 /**
