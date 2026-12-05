@@ -911,6 +911,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
               ? 'a reminder'
             : main.targetTable === 'check_results'
               ? 'a check result'
+            : main.targetTable === 'encounter_answers'
+              ? 'an encounter’s answer'
+            : main.targetTable === 'check_dismissals'
+              ? 'a dismissed check'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1718,6 +1722,30 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by('started a waiting encounter');
     case 'encounter.dismiss':
       return by('dismissed a waiting encounter');
+    // The encounter loop (EN2; spec encounter-loop, the EN2 table; 65-8): a card made at a place, in the queued hit's
+    // voice (the GM's, Verbose, SB-5); each step's line from the event alone, the other side's short name in brackets.
+    // The three open steps are every member's (a split party: the encounter's group's), the reaction the GM's alone.
+    case 'encounter.meet':
+      return by('queued an encounter from a place');
+    case 'encounter.surprise': {
+      const side = String(after.other_name ?? '');
+      if (after.answer === 'others') return `The other side was surprised (${side}).`;
+      if (after.answer === 'party') return 'The party was surprised.';
+      if (after.answer === 'both') return 'Both sides were surprised.';
+      return 'No one was surprised.';
+    }
+    case 'encounter.distance':
+      return `They met at ${String(after.distance ?? 0)} ${String(after.unit ?? '')}.`;
+    case 'encounter.initiative': {
+      if (after.answer === 'party') return 'The party won initiative.';
+      if (after.answer === 'others') return `The other side won initiative (${String(after.other_name ?? '')}).`;
+      return 'Initiative was tied.';
+    }
+    case 'encounter.reaction':
+      return `The reaction was ${String(after.answer ?? '')} (${String(after.other_name ?? '')}).`;
+    // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
+    case 'check.dismiss':
+      return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':

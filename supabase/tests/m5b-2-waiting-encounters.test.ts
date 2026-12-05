@@ -1,7 +1,8 @@
 // M5b step 2: Encounter waiting (supabase/migrations/20261103100000_m5b_2_waiting_encounters.sql; docs/05 "Encounter
 // waiting", ruled 2026-10-30, D11 and S2-4). TEST project only; invented checks.
 //   A hit queues exactly one card (a second queue of the same hit gives back the first); a miss can't be queued.
-//   Players never receive waiting encounters: no rows, no log lines, and they can't queue, start or dismiss one.
+//   Players never receive waiting encounters: no rows, no log lines (but the three open steps' lines, EN2), and they
+//   can't queue, start or dismiss one.
 //   Dismiss removes the card and Undo brings it back; Start marks it started (Undo puts it back); a card already
 //   started can't be dismissed. Undoing the hit hides its card; undoing the queue marks it undone (nothing removed).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -65,7 +66,10 @@ describe('Encounter waiting (D11, S2-4)', () => {
     expect(await waitingNames(world.playerA)).toEqual([]);
     expect(must(await world.playerA.db.from('waiting_encounters').select('id').eq('campaign_id', world.campaignId))).toEqual([]);
     expect(must(await world.playerB.db.from('waiting_encounters').select('id').eq('campaign_id', world.campaignId))).toEqual([]);
-    expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).like('type', 'encounter.%'))).toEqual([]);
+    // None but the encounter's three open steps (EN2, enc-21; supabase/tests/en2-encounter-commands.test.ts).
+    expect(
+      must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).like('type', 'encounter.%').not('type', 'in', '(encounter.surprise,encounter.distance,encounter.initiative)')),
+    ).toEqual([]);
     const card = must(await world.admin.from('waiting_encounters').select('id, check_result_id').eq('campaign_id', world.campaignId).limit(1))[0]!;
     expect((await world.playerA.db.rpc('queue_encounter', { result: card.check_result_id as string })).error?.code).toBe('42501');
     expect((await world.playerA.db.rpc('dismiss_encounter', { encounter: card.id as string })).error?.code).toBe('42501');

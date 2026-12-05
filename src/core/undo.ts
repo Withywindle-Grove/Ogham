@@ -99,6 +99,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   'stock.set',
   // B15 (p2p-29): the GM's eye on a magic item's piece makes the piece's show (as place.showPiece; Undo marks it undone).
   'place.showItemTruth',
+  // The encounter loop (EN2): a card made at a place, each step's answer (Back uses the same Undo), and a due check
+  // dismissed (G-225); each marked undone, never removed.
+  'encounter.meet', 'encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction', 'check.dismiss',
 ];
 
 /**
