@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 63, the character creation loop, sitting A (the spell-list pick; a kit's notes on Gear; a held score's "i"). Not yet approved</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-short:520px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  :root { --device-pc-w:1440px; --device-phone-h:812px; }
+  .light, :root { --book-label:#b5482c; }
+  .dark { --book-label:#c9875a; }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device: a tablet held sideways (1180), a PC window (1440, drawn only where it differs), a phone (375) */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); padding-bottom:var(--foot-h); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:var(--device-phone-h); --foot-h:calc(var(--tap) * 2 + var(--space-2) * 3); }
+  /* the creation step shell (cr-1): the bar, then one centred column, as built at a tablet's width (creation/final 21-F7) */
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .col { max-width:var(--device-cut-w); margin:0 auto; padding:var(--space-4) var(--space-5); box-sizing:border-box; }
+  .ph .col { padding:var(--space-3) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .why { margin:0 0 var(--space-2); }
+  .h3 { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; margin:var(--space-4) 0 var(--space-2); display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-1) var(--space-2); }
+  .h3 .c { font-family:var(--font-body); font-size:var(--text-14); font-weight:normal; color:var(--muted); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* an Option row (cr-1, 2026-11-12): the ⓘ at its start, the name, the button; the short line under it at full width */
+  .card { border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:var(--space-1) var(--space-2) var(--space-2); margin-bottom:var(--space-2); }
+  .card.picked { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .prow { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:var(--tap); }
+  .prow .nm { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .under { padding-left:calc(var(--tap) + var(--space-2)); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .under + .under { margin-top:var(--space-1); }
+  .under.ink { color:var(--ink); }
+  .giv { font-size:var(--text-14); color:var(--muted); font-weight:var(--weight-bold); letter-spacing:.04em; padding-right:var(--space-2); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.quiet { border-color:transparent; background:transparent; text-decoration:underline; font-weight:normal; }
+  .help { margin:0 0 var(--space-3); }
+  .wait { border:var(--line-hair) dashed var(--rule); border-radius:var(--radius); padding:var(--space-3); color:var(--muted); font-size:var(--text-14); }
+  /* the foot (cr-1): Decide later, the state, Back, Next */
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:var(--space-2); box-sizing:border-box; min-height:var(--foot-h); padding:var(--space-2) var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .foot .say { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .ph .foot { flex-wrap:wrap; padding:var(--space-2) var(--space-4); }
+  .ph .foot .say { flex:1 0 100%; order:-1; }
+  .ph .foot .btn:not(.quiet) { flex:1; }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--foot-h) + var(--space-3)); width:min(calc(100% - var(--space-4) * 2), calc(var(--device-cut-w) - var(--space-5) * 2)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; z-index:6; }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  /* a labelled line, the book's (shared/book.css .bk .ln): the label in the label colour */
+  .ln { margin:0 0 var(--space-1); }
+  .lb { color:var(--book-label); margin-right:var(--space-1); }
+  /* the scores strip (cr-10, `ScoresStrip`): the six scores under the title, a change as "17 → 18 stone kin +2" */
+  .strip { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); margin:0 0 var(--space-3); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); list-style:none; padding-left:0; }
+  .strip li { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); }
+  .strip .why { font-size:var(--text-14); color:var(--muted); }
+  .strip .held { border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-2); background:var(--sheet); }
+  .strip .held .hw { font-size:var(--text-14); font-weight:var(--weight-bold); }
+  /* the sheet and the pop-up (`Dialog`, `EntryPanel`) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .heldline { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
+  .grey { filter:grayscale(1); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only. "Fen Rules" stands for the setting, "The Reed Zine" for a supplement that requires it.
+// Classes, kindreds, spell lists, spells and kits are made up for this page.
+const X = `<span class="bar-x" aria-hidden="true">✕</span>`;
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const bar = (title) => `<div class="bar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const head = (step, why) => `<p class="counter">${step}</p><p class="why">${why}</p><div class="help"><span class="btn quiet" role="button">Help me choose</span></div>`;
+const row = (name, lines, state = 'pick') => `<div class="card${state === 'picked' ? ' picked' : ''}"><div class="prow">${info(name)}<span class="nm">${name}</span>${state === 'given' ? '<span class="giv">GIVEN</span>' : `<span class="btn${state === 'accent' ? ' pri' : ''}" role="button">${state === 'picked' ? 'Picked ✓' : 'Pick'}</span>`}</div>${lines.map((l) => `<div class="under${l.ink ? ' ink' : ''}">${l.t ?? l}</div>`).join('')}</div>`;
+const foot = (say, next = 'pri', later = true) => `<div class="foot">${later ? '<span class="btn quiet" role="button">Decide later</span>' : ''}<span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn${next === 'pri' ? ' pri' : ''}" role="button">Next</span></div>`;
+const toast = (w) => `<div class="toast" role="status"><span>${w}</span><span class="u" role="button">Undo</span></div>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn, l = 'Light', d = 'Dark') => `<div class="pair"><div><p>${l}</p>${fn('light')}</div><div><p>${d}</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+
+// ---- 63-A: the spell-list pick at the top of the first spells step (cl-4) ----
+const SPELLS_HEAD = head('Step 7 of 11', 'The spells your character starts with. Your class lets you choose which list they come from.');
+const LISTS = (picked) => `<div class="h3">Your spell list <span class="c">${picked ? '1 of 1 picked' : 'Pick 1'}</span></div>
+  ${row('Marsh rites', ['Old prayers of the fen: mending, warding, calm water.', '14 spells at level 1'], picked === 'marsh' ? 'picked' : 'pick')}
+  ${row('Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it', ['Lights, signs and the reading of smoke.', '9 spells at level 1'], picked === 'lamp' ? 'picked' : 'pick')}`;
+const L1 = (d, r) => `Level 1, ${d}, ${r}`;
+const MARSH = `<div class="h3">From your class <span class="c">always in your book</span></div>
+  ${row('Still Water', ['Calm a pool or a reach of river.', L1('1 turn', '60 feet')], 'given')}
+  <div class="h3">Pick 2 <span class="c">1 of 2 picked</span></div>
+  ${row('Mend the Net', ['Knots and tears close up as you watch.', L1('instant', 'touch')], 'picked')}
+  ${row('Heron’s Patience', ['Stand unseen while you do not move.', L1('until you move', 'self')])}
+  ${row('Fog Hand', ['A hand of fog that carries one small thing.', L1('3 turns', '30 feet')])}`;
+const LAMP = `<div class="h3">Pick 2 <span class="c">0 of 2 picked</span></div>
+  ${row('Glimmer', ['A small light that follows your hand.', L1('6 turns', 'touch')])}
+  ${row('Smoke Reading', ['Learn which way a fire’s maker went.', L1('1 turn', '30 feet')])}`;
+const WAIT = `<div class="wait">The spells follow once a list is picked.</div>`;
+const spellsNone = (ph) => `${bar('First spells')}<div class="col">${SPELLS_HEAD}${LISTS(null)}${WAIT}</div>${foot('Pick a spell list first', 'plain')}`;
+const spellsMarsh = `${bar('First spells')}<div class="col">${SPELLS_HEAD}${LISTS('marsh')}${MARSH}</div>${foot('1 spell to go', 'plain')}`;
+const spellsSwap = `${bar('First spells')}<div class="col">${SPELLS_HEAD}${LISTS('lamp')}${LAMP}</div>${toast('Lamp lore picked. 1 spell from Marsh rites put back.')}${foot('2 spells to go', 'plain')}`;
+const fA1 = dev('tab', '63-A1-no-list-tablet', spellsNone(false));
+const fA2 = dev('tab', '63-A2-list-picked-tablet', spellsMarsh);
+const fA3 = dev('tab', '63-A3-list-changed-tablet', spellsSwap);
+const fA4 = dev('pc', '63-A4-list-picked-pc', spellsMarsh);
+const fAp1 = dev('ph', '63-A5-no-list-375', spellsNone(true));
+const fAp2 = dev('ph', '63-A6-list-picked-375', spellsMarsh);
+
+// ---- 63-B: a kit's notes on the Gear step (cl-5) ----
+const GEAR_HEAD = head('Step 10 of 11', 'What you carry into your first adventure.');
+const NOTE = 'If your class can’t use a spear, take a bog sling in its place.';
+const kits = (taken, notesUnder) => `<div class="h3">To choose <span class="c">pick 1</span></div>
+  ${taken
+    ? row('Dredger’s kit', ['Reed rope, waxed coat, reed spear, eel hooks, dry rations ×2', ...(notesUnder ? [{ t: `<b>Note:</b> ${NOTE}`, ink: true }] : [])], 'picked')
+    : row('Dredger’s kit', ['A dredger’s working gear: a coat, two tools and one small thing. Free'], 'pick')}
+  ${row('Ferryman’s kit', ['Everything a ferryman carries on the long crossings. 20 silver'])}
+  ${row('Kit of the Night Ferry across the Drowned Causeway, with every lamp and pole it needs', ['The long way round, for a party that travels by night. 999 silver'])}`;
+const gearTaken = (notesUnder) => `${bar('Gear')}<div class="col">${GEAR_HEAD}<div class="h3">Starting coin</div><p class="small" style="margin:0">120 rolled, 0 spent: 120 left</p>${kits(true, notesUnder)}</div>${foot('1 kit taken')}`;
+const kitEntry = (ph) => `${bar('Gear')}<div class="col">${GEAR_HEAD}${kits(false)}</div>${foot('No kit yet')}<div class="scrim"></div>
+  <div class="pop" role="dialog" aria-label="Dredger’s kit"><div class="hd"><b>Dredger’s kit</b><span class="i44" role="button" aria-label="Close">✕</span></div>
+  <p class="ln"><span class="lb">About</span>A dredger’s working gear: a coat, two tools and one small thing.</p>
+  <p class="ln"><span class="lb">Note</span>${NOTE}</p>
+  <p class="ln"><span class="lb">Worn and held</span>Waxed coat, reed spear</p>
+  <p class="ln"><span class="lb">Carried</span>Reed basket</p>
+  <p class="ln"><span class="lb">In the reed basket</span>Reed rope, eel hooks, dry rations ×2</p>
+  <p class="ln"><span class="lb">Cost</span>Free</p>
+  <p class="small">From your setting’s rules: Fen Rules, p. 33.</p>
+  <div class="ef"><span class="btn pri" role="button">Pick</span></div></div>`;
+const fB1 = dev('tab', '63-B1-kit-taken-note-tablet', gearTaken(true));
+const fB2 = dev('tab', '63-B2-kit-entry-tablet', kitEntry(false));
+const fBp1 = dev('ph', '63-B3-kit-taken-note-375', gearTaken(true));
+const fBp2 = dev('ph', '63-B4-kit-entry-375', kitEntry(true));
+
+// ---- 63-C: a score held at the setting's range, and its "i" (cl-7) ----
+const KIN_HEAD = head('Step 3', 'Your character’s people. Some change your scores.');
+const strip = `<ul class="strip" aria-label="Your scores">
+  <li class="held" role="button" aria-label="Might 18, held: read why">MGT <b>17 → 18</b> <span class="why">stone kin +2,</span> <span class="hw">held</span></li>
+  <li>NIM <b>9</b></li><li>GRT <b>12 → 13</b> <span class="why">stone kin +1</span></li>
+  <li class="held" role="button" aria-label="Charm 3, held: read why">CHM <b>4 → 3</b> <span class="why">stone kin −2,</span> <span class="hw">held</span></li>
+  <li>WIT <b>10</b></li><li>LOR <b>0</b></li></ul>`;
+const KINS = `${row('Stone kin', ['Short, strong, and at home in the dark.', 'Might +2, Grit +1, Charm −2'], 'picked')}
+  ${row('Reed folk', ['Light-footed people of the fen edges.', 'Nimbleness +1'])}
+  ${row('Toad-kin of the Lower Sluice', ['From The Reed Zine', 'Grit +2, Nimbleness −1'])}`;
+const kindred = `${bar('Kindred')}<div class="col">${KIN_HEAD}${strip}${KINS}</div>${foot('Stone kin picked', 'pri', false)}`;
+const heldPop = `${kindred}<div class="scrim"></div><div class="pop" role="dialog" aria-label="Might"><div class="hd"><b>Might</b><span class="i44" role="button" aria-label="Close">✕</span></div>
+  <p>How hard your character hits, and how much they can lift and carry.</p>
+  <p>At 18: +3 to hit and damage up close.</p>
+  <p class="heldline"><b>Held at 18.</b> Your kindred’s +2 would take your 17 past 18, your setting’s highest score.</p></div>`;
+const fC1 = dev('tab', '63-C1-strip-held-tablet', kindred);
+const fC2 = dev('tab', '63-C2-score-held-popup-tablet', heldPop);
+const fCp1 = dev('ph', '63-C3-strip-held-375', kindred);
+const fCp2 = dev('ph', '63-C4-score-held-popup-375', heldPop);
+const fCg = dev('ph', '63-C5-held-grey-375', `<div class="col grey">${strip}</div>`);
+
+document.getElementById('out').innerHTML = `
+<h1>Page 63: the character creation loop, sitting A</h1>
+<p class="note"><b>Not yet approved.</b> Drawn 2026-12-05 by the designer as a studio worker, from the rulings in <code>docs/design/rulings/creation-loop-a-2026-12-05.md</code> (cl-4, cl-5, cl-7; cl-10: one page, three drawings). Built from the approved creation pages (creation/final 01, 02, 20-E1 and E2, 21-F1, F2, F6 and F7) and today’s built parts: the step shell, the Option row with its ⓘ, the scores strip, the pop-up (<code>Dialog</code>), the toast. Nothing new is invented as a part: the one new thing is a held score’s entry on the strip being a tap (critique 4). Tablet held sideways first (Francis approves), then the PC where it differs, then the phone (Claude’s). Light and dark side by side. Invented names only.</p>
+
+<h1>A. The spell list picked at the top of the first spells step (cl-4)</h1>
+${frame('63-A1', '<b>Tablet, no list picked yet.</b> The step opens with the pick, “Your spell list”, one Option row a list: its ⓘ (the list’s entry), its name, its blurb, how many spells it has at the character’s level. Under it one quiet line says what follows. Nothing carries the accent: there is no default list. The foot says what is missing; Next stays tappable and answers “Pick a spell list first” in a pop-up (never disabled). A long list name wraps.', pair(fA1))}
+${frame('63-A2', '<b>Tablet, a list picked.</b> The picked row on the wash with “Picked ✓”; the other stays, so the list can be changed until the GM approves the character. Then the step as built (20-E1, E2): “From your class”, the spells picked from this list, the foot counting down.', pair(fA2))}
+${frame('63-A3', '<b>Tablet, the list changed after a pick.</b> The spells picked from the old list go at once; the toast says so, with Undo. No confirm (rule 10).', pair(fA3))}
+${frame('63-A4', '<b>PC window (1440).</b> As built, the step keeps its one centred column; nothing differs from the tablet but the room round it. Drawn once, to show it; the other drawings are not repeated for the PC.', pair(fA4))}
+${frame('63-A5, A6', '<b>Phone, 375 (Claude’s to approve).</b> The same parts in one column; the foot’s state on its own line above Back and Next.', pair(fAp1) + gap + pair(fAp2))}
+
+<h1>B. A kit’s notes on the Gear step (cl-5)</h1>
+${frame('63-B1', '<b>Tablet, a kit taken.</b> The taken kit’s row (on the wash) shows what it gave, then the kit’s notes, led by “Note:” in bold, in ink, not muted: it is something to act on. Not in the book’s label colour, which on the Selected wash measures 4.42 to 1 in light (under 4.5). Untaken kits show only their blurb and price, as built. The other half of the ruling, <code>added: true</code> on a kit line, is data only and draws nothing.', pair(fB1))}
+${frame('63-B2', '<b>Tablet, a kit’s entry from its ⓘ.</b> The notes as a labelled line right after About, before what the kit holds (21-F6’s lines). The entry is where a player reads before taking; B1 is where they are reminded after. ' + F + ' 2: both places, or the entry only.', pair(fB2))}
+${frame('63-B3, B4', '<b>Phone, 375.</b> The same; the entry as a sheet from the foot.', pair(fBp1) + gap + pair(fBp2))}
+
+<h1>C. A score held at the setting’s range, and its “i” (cl-7)</h1>
+${frame('63-C1', '<b>Tablet, the Kindred step.</b> The scores strip as built (“17 → 18 stone kin +2”), with a held score saying so: “held” in bold, and the entry drawn as a control (a border), since it is now the tap to the score’s pop-up. Both ends are drawn: Might held at the top (17 + 2 stops at 18), Charm at the bottom (4 − 2 stops at 3). Messy: a score of 0, a supplement kindred with a long name.', pair(fC1))}
+${frame('63-C2', '<b>Tablet, the score’s pop-up.</b> The built pop-up (<code>AbilityExplained</code>): the setting’s words for the score, what it does at its value, then the one new line, marked by an edge in the info colour and led by “Held at 18.” The rolled score stays the record (the review keeps “18 (rolled 17)”). The same pop-up opens from the Adjust step’s tiles.', pair(fC2))}
+${frame('63-C3, C4', '<b>Phone, 375.</b> The strip wraps to three lines; the pop-up rises from the foot.', pair(fCp1) + gap + pair(fCp2))}
+${frame('63-C5', '<b>The strip in grey.</b> A held entry differs by its word “held” and its border, not by colour.', pair(fCg))}
+
+<h1>Critique (impeccable critique, followed by hand by the drawer: the skill is not installed here, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th></tr>
+<tr><td>1</td><td>Score 30 of 40 (status 3, language 3, control 4, consistency 3, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a new player making a caster whose class offers two lists; the same player on a phone; a player whose kindred pushes a score past the top.</td><td>For reading.</td></tr>
+<tr><td>2</td><td><b>The list’s row says how many spells, not what kind</b> (63-A1). A new player cannot tell the lists apart without opening both entries.</td><td>The blurb carries it (the pack’s words); the count stays. If a pack has no blurb on its lists, the row shows the count alone. No change drawn.</td></tr>
+<tr><td>3</td><td><b>A kit’s notes in two places</b> (63-B1, B2) say the same words twice to a player who opened the entry and then took the kit.</td><td>${F} 2 for Francis: both (the lean: the note is a thing to act on after taking, and an untaken row stays calm), or the entry only.</td></tr>
+<tr><td>4</td><td><b>The strip becomes tappable only where a score is held</b> (63-C1): a new kind of tap, found by its border. Ruled A put the words in the score’s “i”, but the strip has no “i”.</td><td>Make the held entry the tap, as drawn; or put an ⓘ on the strip’s held entries only. Not the whole strip: it is a reading line.</td></tr>
+<tr><td>5</td><td><b>“held” is the app’s word</b>, new to the voice guide (63-C1, C2).</td><td>Francis rules the word; alternatives “capped”, “stopped at 18”.</td></tr>
+<tr><td>6</td><td><b>The toast on a list change</b> (63-A3) names the list and a count, not the spells put back.</td><td>One spell: name it (“Mend the Net put back.”); two or more: the count. Not drawn.</td></tr>
+<tr><td>7</td><td><b>The empty space under the list pick</b> (63-A1) is one dashed line on a tablet: the step looks unfinished.</td><td>Accept: it is honest about what comes next, and it goes once a list is picked.</td></tr>
+<tr><td>8</td><td><b>The tablet’s column</b> leaves two thirds of a sideways tablet empty on A and B, as built (21-F7). Not this loop’s to change.</td><td>None here; the two-column steps (16) are a separate decision.</td></tr>
+</table>
+
+<h1>The questions these frames carry</h1>
+<table class="sc">
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th></tr>
+<tr><td>A</td><td>63-A1 to A4</td><td>Approve the spell-list pick at the top of the first spells step, as drawn?</td><td>As drawn.</td></tr>
+<tr><td>B</td><td>63-B1, B2</td><td>Approve the kit’s notes on Gear; both places or the entry only (${F} 2)?</td><td>Both.</td></tr>
+<tr><td>C</td><td>63-C1, C2</td><td>Approve the held score: the strip’s held entry as a tap, and the pop-up’s line?</td><td>As drawn; the word “held” is critique 5.</td></tr>
+<tr><td>1</td><td>none</td><td>A caster with a choice of lists whose first spells step is skipped today (the ruling’s ${F} 1).</td><td>The step shows with the list pick alone.</td></tr>
+</table>
+
+<h1>Self-review and the phone audit (impeccable audit by hand; Hallmark’s rules read and applied where they fit)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: each foot says what is left; the strip says “held”. Match: the setting’s own words for scores; “Pick”, “Picked ✓”, “Note” as the book’s labels. Control: a list, a kit and a kindred change until approval, with Undo. Consistency: the built shell, Option row, strip and pop-up only. Error prevention: Next is never disabled; it says what is missing. Recognition: the list’s count and blurb on its row. Flexibility: none added. Minimalism: one new line per drawing. Recovery: Undo on a list change. Help: Help me choose on each step, as built.</td></tr>
+<tr><td>Every state</td><td>Drawn: no list picked, a list picked, the list changed; a kit untaken, taken, its entry; a score held at the top and at the bottom, one changed and not held, a score of 0. Not drawn: loading, error, offline (as built for creation’s steps); a class with only one list (nothing changes from today); a list with no spells at the character’s level.</td></tr>
+<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>Measured from 06’s token values: ink on the page 17.11 / 15.87; muted words on the sheet 7.13 / 7.54 and on the Selected wash 5.89 / 5.98; ink on the Selected wash 14.78 / 11.45; the book’s label colour on the popup 5.35 / 5.26, but on the Selected wash 4.42 / 4.63, so the taken kit’s “Note:” is ink, not the label colour (63-B1); the info edge on the popup 7.05 / 7.10; a control’s border (the held entry) on the sheet 3.75 / 3.30; the toast’s words 17.11 / 15.87. Nothing rests on colour alone (63-C5).</td></tr>
+<tr><td>44 px, 8 px between</td><td>Every drawn button, ⓘ, Pick, strip entry and Undo is at least 44 px high; the ⓘ and Pick are 44 by 44 at least. The strip’s entries stand 16 px apart across and 4 px apart in height where they wrap: <b>under 8 px</b> between two held entries on two lines at 375 px (63-C3). Fix for the build: 8 px between the strip’s lines when an entry is a tap.</td></tr>
+<tr><td>375 px</td><td>Every phone frame is 375 wide; the long list, kit and kindred names wrap and push nothing off the screen; the foot’s state goes on its own line.</td></tr>
+<tr><td>Messy data</td><td>A 79-letter list name, an 84-letter kit name, a 999 price, a score of 0, a supplement kindred with a long name.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>Next is never greyed; no confirm; at most one accent on each screen (Next on the Kindred and Gear steps, Pick in the kit’s entry, none on the first spells step until its picks are done).</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above; one fault found (the strip’s 4 px between wrapped entries, 63-C3), its fix written for the spec. Hallmark: the drawings use the built parts and the setting’s words, nothing a template would add; nothing to change. Not approved until the fix is in the spec.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; the page’s own fonts (the pictures use the system’s fallbacks); WebKit; these frames beside the built screens (drawn from the approved pages and the code, not from pictures of the app).</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
