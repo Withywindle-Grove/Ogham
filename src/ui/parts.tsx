@@ -1,6 +1,6 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
@@ -102,6 +102,46 @@ export function CloseButton({ onClose, className }: { onClose: () => void; class
   );
 }
 
+/**
+ * Whether a row of answers stands as the vertical list (ButtonRow's `answers`): a name that doesn't fit its share of
+ * the row on one line turns it into the list. Measured on open, on a resize, as the names change and once the
+ * webfonts are in; a list goes back to the row only when the row gets wider than where it gave up (so the two never
+ * flip each other).
+ */
+function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | null>, boolean] {
+  const ref = useRef<HTMLDivElement>(null);
+  // The names the row gave up on: new names start as a row again.
+  const [listFor, setListFor] = useState<string | null>(null);
+  const list = listFor === names;
+  const gaveUpAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    let open = true;
+    const measure = () => {
+      if (!open) return;
+      const width = el.clientWidth;
+      if (list) {
+        if (gaveUpAt.current !== null && width > gaveUpAt.current + 0.5) setListFor(null);
+        return;
+      }
+      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 0.5)) {
+        gaveUpAt.current = width;
+        setListFor(names);
+      }
+    };
+    measure();
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    size?.observe(el);
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(measure) : undefined);
+    return () => {
+      open = false;
+      size?.disconnect();
+    };
+  }, [on, list, names]);
+  return [ref, list];
+}
+
 /** A choice whose options all fit one row at Standard text size (otherwise use a vertical list). */
 export function ButtonRow<T extends string>({
   label,
@@ -111,6 +151,7 @@ export function ButtonRow<T extends string>({
   small = false,
   sides = false,
   tick = false,
+  answers = false,
 }: {
   label: string;
   options: { value: T; label: string }[];
@@ -122,7 +163,25 @@ export function ButtonRow<T extends string>({
   sides?: boolean;
   /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
   tick?: boolean;
+  /**
+   * Variant **answers** (the encounter's sheets, enc-2; page 65, 65-3, 65-5 A and B, 65-13 A): each option is an answer
+   * that acts at once, never a pressed choice; one row of equal buttons where every name fits on one line, else **the
+   * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
+   */
+  answers?: boolean;
 }) {
+  const [listRef, list] = useAnswerList(answers, options.map((o) => o.label).join('\u0000'));
+  if (answers) {
+    return (
+      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label} style={{ '--answers': options.length } as CSSProperties}>
+        {options.map((o) => (
+          <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={`button-row${sides ? ' button-row--switch' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (

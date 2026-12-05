@@ -1,0 +1,13 @@
+/* The encounter run's sheets (EN3a; page 65, 65-3, 65-5, 65-12 A and C, 65-13 A): the pack's words and source line,
+   then the app's question in bold over the answers. */
+.encounter-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.encounter-run__question {
+  margin: var(--space-2) 0 0;
+  font-weight: var(--weight-bold);
+}

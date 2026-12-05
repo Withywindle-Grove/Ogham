@@ -2652,7 +2652,23 @@ const moveOn = new URLSearchParams(window.location.search).get('moveOn');
 const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
-if (viewPopUps) {
+const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
+if (encounterRun) {
+  // The encounter run alone (the encounter loop, EN3a; page 65): no screen opens it until EN4's Start encounter, so the
+  // page opens it over a plain page, the GM signed in, on a waiting encounter of its own.
+  const { EncounterRunLayoutPage, LAYOUT_RUN_ENCOUNTER } = await import('../gallery/EncounterRunSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  world.signInAs(gm);
+  world.tables.waiting_encounters.push({
+    id: LAYOUT_RUN_ENCOUNTER, campaign_id: campaign, expedition_id: null, check_result_id: null, watch: null, state: 'waiting', started_at: null,
+    dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z',
+  });
+  createRoot(root).render(
+    <StrictMode>
+      <EncounterRunLayoutPage state={encounterRun} db={world.db} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (viewPopUps) {
   // The GM's view's player-only pop-ups opened from inside a sheet (C15d, C15f): a travel day's activity, a town's stay.
   const { GmViewPopUpsLayoutPage } = await import('../gallery/GmViewPopUpSpecimens.tsx');
   await import('../gallery/Gallery.css');

@@ -139,6 +139,29 @@
   gap: var(--space-2);
 }
 
+/* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
+   doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
+.button-row--answers {
+  display: grid;
+  grid-template-columns: repeat(var(--answers, 1), minmax(0, 1fr));
+}
+
+.button-row--answers > button {
+  min-width: 0;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.button-row--answers.button-row--list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.button-row--answers.button-row--list > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .stepper {
   display: inline-flex;
   align-items: center;
