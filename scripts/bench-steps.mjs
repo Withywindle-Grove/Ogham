@@ -35,7 +35,7 @@ const nameHeading = (page) => page.getByRole('heading', { name: 'What should we 
 
 /**
  * Waits for whichever first screen the app shows once signed in: Your campaigns, or, for an account that has never
- * chosen a name, "What should we call you?". On the second it types the account's display name, taps Continue and
+ * chosen a name, "What should we call you?". On the second it types BENCH_NAME, taps Continue and
  * waits for Your campaigns; an account that has its name goes straight on. The name screen can come up later than a
  * quick look at the page would see it, so this waits for either heading rather than looking once.
  */
@@ -44,15 +44,16 @@ async function passFirstScreen(page, ctx) {
   const asking = nameHeading(page);
   await campaigns.or(asking).first().waitFor();
   if (!(await asking.isVisible())) return;
-  await page.getByLabel('Your name').fill(ctx.displayName);
+  await page.getByLabel('Your name').fill(BENCH_NAME);
   await page.getByRole('button', { name: 'Continue' }).click();
   try {
     await campaigns.waitFor({ timeout: 30_000 });
-  } catch {
+  } catch (error) {
+    if (error?.name !== 'TimeoutError') throw error;
     await shoot(page, ctx, 'name-not-saved');
-    throw new Error(`The app didn't take the name ${ctx.displayName} on its first-run screen: ${await saying(page)}`);
+    throw new Error(`The app didn't take the name ${BENCH_NAME} on its first-run screen: ${await saying(page)}`);
   }
-  ctx.namedAs = ctx.displayName;
+  ctx.namedAs = BENCH_NAME;
 }
 
 /** A picture of the page as it is, named for its screen. */
@@ -146,12 +147,11 @@ const OPEN = {
 /**
  * The bench's steps, in order: the import (with its pictures), then each other named screen. `ctx` holds where the
  * app starts (`home`), the file as Playwright takes it, the pack's name, the campaign's name, the folder for the
- * pictures and the screens; `displayName` (BENCH_NAME when left out) is what a new account is called on the app's
- * first-run screen. It comes back with the pictures saved, what the app said, and `namedAs`: the name given on that
+ * pictures and the screens. It comes back with the pictures saved, what the app said, and `namedAs`: the name given on that
  * screen, or null when the account already had one.
  */
 export async function runBenchSteps(page, input) {
-  const ctx = { ...input, displayName: input.displayName ?? BENCH_NAME, saved: [], notes: [], namedAs: null };
+  const ctx = { ...input, saved: [], notes: [], namedAs: null };
   const shots = pickScreens(input.screens);
   await importFile(page, ctx, shots);
   for (const name of shots) if (OPEN[name]) await OPEN[name](page, ctx);

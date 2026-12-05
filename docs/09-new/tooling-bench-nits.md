@@ -1,0 +1,1 @@
+- 2026-12-03 — [testing] A browser that isn't installed stops the Pack bench with the command that installs it (`npx playwright install webkit` or `chromium`, and the other browser to try), as chosen in #549; a missing system library (`npx playwright install-deps`) is a different fix and is told as it is — Claude (technical) — `docs/testing.md`, The Pack bench
