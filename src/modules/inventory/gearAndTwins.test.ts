@@ -26,7 +26,7 @@ describe('what a weapon category is (pp-22)', () => {
 
 describe('gear is not a weapon (pp-5)', () => {
   // Purpose: a torch or a flask of oil carrying a weapon block and weapon tags goes in hand for a class whose list
-  // lacks it, because its category holds no "weapon"; the class check agrees for the class's own verdict too.
+  // lacks it, because its category holds no "weapon", and the Pack row gives it no "By the … rule" note.
   it("gear with a weapon block or weapon tags is never refused by the class's list", () => {
     expect(isListedWeapon(torch)).toBe(false);
     expect(equipBlocks({ class: warden }, torch)).toEqual([]);
@@ -34,8 +34,14 @@ describe('gear is not a weapon (pp-5)', () => {
     expect(allowedByRule({ class: warden }, torch, [{ category: 'Melee', classCategories: ['martial'] }])).toBeNull();
   });
 
+  // Purpose (as built, ⚑ 1 of #621): the class's verdict the Attack sheet reads for its "Not your class's weapon" row is
+  // left as it was: a torch the class's list lacks is still outside the class there, so the attack line is unchanged.
+  it("leaves the Attack sheet's class verdict on gear as it was", () => {
+    expect(classAllowsWeapon({ class: warden }, torch)).toBe(false);
+  });
+
   // Purpose: an item in a weapon category is checked against the list as before; weapon tags alone, with no weapon
-  // category, never make it one; ammunition stays excused even in a category that also says "weapon".
+  // category, never make it one; ammunition stays excused.
   it('a weapon category is checked; tags alone are not; ammunition stays excused', () => {
     expect(equipBlocks({ class: warden }, { ...greatPike, category: 'weapons' })).toEqual(["Lantern Warden can't use Great pike."]);
     expect(equipBlocks({ class: warden }, { ...greatPike, category: 'gear' })).toEqual([]);
@@ -77,6 +83,24 @@ describe('a magic twin follows its base (pp-6)', () => {
     expect(weaponRuleFor([{ category: 'weapon', classCategories: ['martial'] }], mistBow)?.category).toBe('weapon');
     expect(equipBlocks({ class: warden }, mistBow, [{ category: 'Reed-bow', classCategories: ['martial'] }])).toEqual([]);
     expect(allows({ mode: 'tags', allowTags: ['reed-bow'] }, mistBow)).toBe(true);
+  });
+
+  // Purpose (as built, ⚑ 2 of #621): a class whose list excludes the base refuses the twin too, read through its base
+  // as the kindred's limit is.
+  it("is refused where the class's exclude names its base", () => {
+    const noPikes = { ...warden, weaponsAllowed: { mode: 'any', exclude: ['great-pike'] } };
+    expect(equipBlocks({ class: noPikes }, brightPike)).toEqual(["Lantern Warden can't use Bright pike."]);
+    expect(equipBlocks({ class: noPikes }, moonKnife)).toEqual([]);
+  });
+
+  // Purpose: the gate reads the base's category: magic arrows filed as "magic-weapon" whose base is ammunition stay
+  // excused as ammunition; a twin filed outside a weapon category whose base is a weapon is checked as a weapon.
+  it("reads the base's category, not the twin's own", () => {
+    const reedArrows = { id: 'reed-arrows', name: 'Reed arrows', category: 'ammo', weapon: { damage: '1d6' }, weaponTags: ['Missile'] };
+    const emberArrows: Value = { id: 'ember-arrows', name: 'Ember arrows', category: 'magic-weapon', baseId: 'reed-arrows', weapon: { magicBonus: 1 }, weaponTags: ['Missile'], base: reedArrows };
+    expect(equipBlocks({ class: warden }, emberArrows)).toEqual([]);
+    const oddPike: Value = { ...(brightPike as Record<string, Value>), category: 'magic-misc' };
+    expect(equipBlocks({ class: warden }, oddPike)).toEqual(["Lantern Warden can't use Bright pike."]);
   });
 
   // Purpose: a base the setting lacks leaves the twin read on its own: its own id, category and tags.
