@@ -21,10 +21,14 @@
 --     unidentified; a log line's snapshot of an identified line keeps it. When the line's entry is gone from its
 --     campaign's setting rules, its value is first copied to the line's GM-only part. Done quietly: no new log line,
 --     no version moved.
+--   Cleans shop asks made before this (Francis's ⚑ 2 on 2026-12-05, "Clean up"): a buy request for a thing that starts
+--     unidentified in its campaign loses the price written on its prompt (now ''), and so do its log lines' snapshots;
+--     its answer is left as it is. Done quietly too.
 --   One bump of the seen stamp of every campaign using an item that starts unidentified, so a device's pack cache
 --     fetches the face again, without the value.
--- Drops, renames or deletes no table, column or row; the clean-up removes the key `value` from the stored rows named
--- above only (Francis's explicit OK on the plain-words list in the ticket comes before any push).
+-- Drops, renames or deletes no table, column or row; the clean-up removes the key `value`, and empties the asks' `price`,
+-- on the stored rows named above only (Francis's OK on the plain-words list in the ticket, 2026-12-05, "Ok"; ⚑ 2 "Clean
+-- up").
 --
 -- builds on: private.item_face_data from 20261202130000_sf_409_replaces_off_face.sql
 -- builds on: public.tell_item from 20261128120000_dec5_d_face_unit.sql
@@ -293,9 +297,12 @@ alter table public.inventory_line_secrets add column value jsonb;
 -- supabase/tests/pp1-value-off-face.test.ts replays the block from the next line to "The clean-up ends".
 -- The clean-up (pp-21)
 do $cleanup$
+declare
+  asked uuid[];
 begin
   alter table public.inventory_lines disable trigger user;
   alter table public.inventory_line_secrets disable trigger user;
+  alter table public.requests disable trigger user;
   -- An unidentified line whose entry is gone from its campaign's setting rules keeps its value for the GM alone.
   insert into public.inventory_line_secrets as s (id, campaign_id, value)
   select l.id, l.campaign_id, l.item_data -> 'value'
@@ -318,7 +325,36 @@ begin
   where e.target_table = 'inventory_lines'
     and (((e.before ->> 'identified') = 'false' and jsonb_typeof(e.before -> 'item_data') = 'object' and (e.before -> 'item_data') ? 'value')
       or ((e.after ->> 'identified') = 'false' and jsonb_typeof(e.after -> 'item_data') = 'object' and (e.after -> 'item_data') ? 'value'));
+  -- Shop asks made before this (Francis's ⚑ 2, "Clean up"): an ask for a thing that starts unidentified in the asker's
+  -- campaign (its winning version, as private.stock_price_for picks it) loses the price written on it, as an ask now
+  -- stores none; so do its log lines. The answer it was given is left as it is.
+  select coalesce(array_agg(r.id), '{}') into asked
+  from public.requests r
+  where r.kind = 'buy' and jsonb_typeof(r.prompt) = 'object' and jsonb_typeof(r.prompt -> 'itemId') = 'string'
+    and coalesce(r.prompt ->> 'price', '') <> ''
+    and coalesce((
+      select private.starts_unidentified(r.campaign_id, e.data || coalesce(h.data, '{}'::jsonb))
+      from public.campaign_packs cp
+      join public.packs p on p.id = cp.pack_id
+      left join public.campaign_pack_secrets sec on sec.id = cp.id
+      join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'item' and e.pack_entry_id = r.prompt ->> 'itemId'
+      left join public.library_entry_secrets h on h.id = e.id
+      where cp.campaign_id = r.campaign_id
+      order by coalesce(sec.overrides ? ('item:' || e.pack_entry_id), false) desc, (p.kind = 'homebrew') desc,
+        cp.priority desc, cp.pack_id::text
+      limit 1
+    ), false);
+  update public.events e set
+    before = case when jsonb_typeof(e.before -> 'prompt') = 'object' and coalesce(e.before #>> '{prompt,price}', '') <> ''
+               then jsonb_set(e.before, '{prompt,price}', '""'::jsonb) else e.before end,
+    after = case when jsonb_typeof(e.after -> 'prompt') = 'object' and coalesce(e.after #>> '{prompt,price}', '') <> ''
+              then jsonb_set(e.after, '{prompt,price}', '""'::jsonb) else e.after end
+  where e.target_table = 'requests' and e.target_id = any (asked)
+    and ((jsonb_typeof(e.before -> 'prompt') = 'object' and coalesce(e.before #>> '{prompt,price}', '') <> '')
+      or (jsonb_typeof(e.after -> 'prompt') = 'object' and coalesce(e.after #>> '{prompt,price}', '') <> ''));
+  update public.requests r set prompt = jsonb_set(r.prompt, '{price}', '""'::jsonb) where r.id = any (asked);
   set constraints all immediate;
+  alter table public.requests enable trigger user;
   alter table public.inventory_line_secrets enable trigger user;
   alter table public.inventory_lines enable trigger user;
   -- Devices that stored the face of an item that starts unidentified read it again, without its value.

@@ -2635,7 +2635,7 @@ export function createFakeDb(): FakeWorld {
           const said = service.startsWith('place:') ? stored : (stored ?? stockDefault(whole.availability, null));
           decided = said === 'in' || said === 'out' ? said : null;
           // The price said is the entry's readable value, in priceText's words (private.stock_price_for).
-          if (decided === 'in') price = priceWords(visiblePart(whole).value);
+          if (decided === 'in') price = stockPriceOf(campaign, whole);
         }
       }
       const answer = decided === 'in' && price ? { kind: 'buy', result: 'inStock', price, note: '' } : decided === 'out' ? { kind: 'buy', result: 'notHere', price: '', note: '' } : null;
@@ -2644,7 +2644,7 @@ export function createFakeDb(): FakeWorld {
       // prompt's own fields as sent with the server's price: the entry's (waiting or not), '' with no thing named.
       const winner = item ? winningItem(campaign, item) : undefined;
       const stored: Row = Object.fromEntries(Object.entries(asked).filter(([key]) => ['serviceId', 'shop', 'itemId', 'item'].includes(key)));
-      stored.price = winner ? priceWords(visiblePart(wholeEntry(winner)).value) : '';
+      stored.price = winner ? stockPriceOf(campaign, wholeEntry(winner)) : '';
       try {
         return groupRpcs.send_request!({ campaign, actor, kind: 'buy', body: words, cost_text: '', prompt: stored }, tag);
       } finally {
@@ -2904,6 +2904,24 @@ export function createFakeDb(): FakeWorld {
           .map(([coin, amount]) => `${String(amount)} ${coin}`)
           .join(' ')
       : '';
+  // Like private.starts_unidentified (k22): a curse or a negative magic bonus, else the item's own startsUnidentified,
+  // else its category marked unidentified in a rules set of the campaign.
+  const startsUnidentifiedIn = (campaign: unknown, whole: Row): boolean => {
+    if (whole.cursed === true) return true;
+    if ([whole.weapon, whole.armour].some((b) => b !== null && typeof b === 'object' && typeof (b as Row).magicBonus === 'number' && Number((b as Row).magicBonus) < 0)) return true;
+    if (typeof whole.startsUnidentified === 'boolean') return whole.startsUnidentified;
+    return tables.campaign_packs
+      .filter((cp) => cp.campaign_id === campaign)
+      .some((cp) =>
+        tables.library_entries.some((e) => {
+          const cats = e.pack_id === cp.pack_id && e.kind === 'rulesSet' ? (e.data as Row | null)?.itemCategories : null;
+          return Array.isArray(cats) && (cats as Row[]).some((c) => c?.id === whole.category && c.unidentified === true);
+        }),
+      );
+  };
+  // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
+  // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
+  const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentifiedIn(campaign, whole) ? '' : priceWords(visiblePart(whole).value));
   // A group's town (M5b step 6e): its current visit's place in the newest expedition, when marked Safe or Hostile.
   function townPlaceOf(campaign: unknown, group: number): Row | undefined {
     const newest = tables.expeditions

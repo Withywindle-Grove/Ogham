@@ -7,7 +7,7 @@ import type { Line } from '../modules/library/describe.ts';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
 import { weaponLine } from '../modules/characters/weaponSkills.ts';
 import { EntryPanel } from '../ui/creation.tsx';
-import { priceText } from './AddItem.tsx';
+import { priceText } from '../modules/inventory/coinWords.ts';
 import { Lines } from './RulesBrowser.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -16,6 +16,9 @@
 //     value, and its log lines, carry none after it; the GM still reads the value on the entry, or, where the entry is
 //     gone, on the line's GM-only part, which no player reads; a log line of an identified line keeps its value; the
 //     seen stamp moves for the campaign using such an item and not for one without.
+//   The same clean-up of shop asks made before the fix (Francis's ⚑ 2, "Clean up"): an ask for the ring with its price
+//     written on it, and its log line, carry no price after it, for the asker and the GM alike; an ask for the plain
+//     lamp keeps its price.
 // The shop's answer for such an item: supabase/tests/dec-16-tc12-ask-at-once.test.ts (its town is set up there).
 // Not tested here: the log's and a pack update's reads of a patch (they read the same check as the library's,
 //   private.patch_hides_target_field, through private.patch_touches_face).
@@ -29,6 +32,7 @@ import { addItem, tellItem, type CarrierRef, type InventoryLine } from '../../sr
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { askFor } from '../../src/modules/requests/townRequests.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -201,6 +205,25 @@ describe('pp-21: lines and log lines made before the fix are cleaned', () => {
       must(await world.admin.from('inventory_lines').update({ notes: 'Found under the mere’s jetty.' }).eq('id', line.id).select('id'));
       expect(JSON.stringify(await logOf(world.gm, line.id))).toMatch(new RegExp(`"herons": ?${herons}`));
     }
+    // Shop asks as the database stored them before the fix: the ring's with its price on the request and in its log
+    // line (seeded with the request's rules off, as nothing may change a stored prompt); the lamp's as asked.
+    const askAs = async (itemId: string, item: string) =>
+      ok(as(world.playerA, askFor, { character: { id: world.wrenId, campaignId: world.campaignId, ownerUserId: world.playerA.id }, text: `${item}, The Mere Stall`, day: 1, prompt: { serviceId: 'pp1-mere-stall', shop: 'The Mere Stall', itemId, item, price: '' } }));
+    const ringAsk = await askAs('old-ring', 'Tin ring');
+    const lampAsk = await askAs('reed-lamp', 'Reed lamp');
+    runSql(
+      sqlTarget(),
+      `do $seed$ begin
+  alter table public.requests disable trigger user;
+  update public.requests set prompt = prompt || '{"price": "30 herons"}'::jsonb where id = '${ringAsk.id}';
+  update public.events set after = jsonb_set(after, '{prompt,price}', '"30 herons"') where target_table = 'requests' and target_id = '${ringAsk.id}' and jsonb_typeof(after -> 'prompt') = 'object';
+  set constraints all immediate;
+  alter table public.requests enable trigger user;
+end $seed$;`,
+    );
+    const askRead = async (person: Person, id: string) => JSON.stringify([must(await person.db.from('requests').select('prompt').eq('id', id)), (await logOf(person, id)).map((e) => [e.before, e.after])]);
+    expect(await askRead(world.gm, ringAsk.id)).toMatch(/"price": ?"30 herons".*"price": ?"30 herons"/);
+    expect(await askRead(world.gm, lampAsk.id)).toMatch(/"price": ?"2 herons"/);
     // The lost ring's entry leaves its setting rules.
     must(await world.admin.from('library_entries').delete().eq('id', entries['lost-ring']!).select('id'));
     const before = { here: await seenRev(world.campaignId), other: await seenRev(world.otherCampaignId) };
@@ -224,6 +247,12 @@ describe('pp-21: lines and log lines made before the fix are cleaned', () => {
     // An identified line and its log lines keep their value.
     expect((await lineRow(world.playerA, lamp.id)).item_data).toMatchObject({ value: { herons: 2 } });
     expect(JSON.stringify(await logOf(world.gm, lamp.id))).toMatch(/"value"/);
+    // The ring's ask and its log line hold no price, for the asker and the GM; the lamp's ask keeps its price.
+    for (const person of [world.playerA, world.gm]) {
+      expect(await askRead(person, ringAsk.id)).not.toContain('30 herons');
+      expect(must(await person.db.from('requests').select('prompt').eq('id', ringAsk.id))[0]?.prompt).toMatchObject({ itemId: 'old-ring', item: 'Tin ring', price: '' });
+      expect(await askRead(person, lampAsk.id)).toMatch(/"price": ?"2 herons"/);
+    }
     // The seen stamp moves once for the campaign using such an item, and not for one without.
     expect(await seenRev(world.campaignId)).toBe(before.here + 1);
     expect(await seenRev(world.otherCampaignId)).toBe(before.other);

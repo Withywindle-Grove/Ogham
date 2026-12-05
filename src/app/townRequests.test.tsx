@@ -17,7 +17,7 @@ import { PlayerViewContext } from './playerView.ts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../ui/icons.tsx';
 import { runCommand } from '../core/commands.ts';
-import { chooseStay } from '../modules/requests/townRequests.ts';
+import { askFor as askForCommand, chooseStay } from '../modules/requests/townRequests.ts';
 import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
@@ -631,6 +631,32 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(ropeRequests()[0]).toMatchObject({ status: 'answered', answer: { result: 'price', price: '2 sp' } });
     expect(ropeStock()).toEqual([]);
     expect(screen.queryByRole('dialog', { name: 'Wren asks for: Coil of rope' })).toBeNull();
+  });
+
+  // Purpose (ticket #619, pp-3; Francis's ⚑ 3, "Own copy"): an ask for a thing that starts unidentified (a cursed
+  // ring) is stored with no price, yet the GM's Price… still says the pack's price, read from his own copy of the
+  // setting; a flip right asks him for the price first and sends nothing on its own.
+  it('a cursed ring: the ask holds no price; Price… says the pack’s price from the GM’s own copy', async () => {
+    const { gm, sam, campaign, wren } = table();
+    world.tables.library_entries.push({ id: 'entry-grey-ring', pack_id: 'pack-quay', kind: 'item', pack_entry_id: 'grey-ring', name: 'Ring of Still Water', data: { id: 'grey-ring', name: 'Ring of Still Water', appearsAs: 'Grey ring', category: 'gear', cursed: true, value: { sp: 9 }, weightCoin: 1, availability: { chance: '3-in-6' } } });
+    await townReady(gm);
+    world.signInAs(sam);
+    const asked = await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, askForCommand, {
+      character: { id: wren, campaignId: campaign, ownerUserId: sam },
+      text: 'Grey ring, The Tinker’s Stall',
+      day: 1,
+      prompt: { serviceId: 'buy-gear', shop: 'The Tinker’s Stall', itemId: 'grey-ring', item: 'Grey ring', price: '9 sp' },
+    });
+    expect(asked.ok).toBe(true);
+    const ring = () => world.tables.requests.find((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'grey-ring')!;
+    expect(ring()).toMatchObject({ status: 'waiting', prompt: { price: '' } });
+    const user = await openAs(gm, 'Players');
+    const card = (await (await waiting()).findByText('Wren asks for: Grey ring')).closest('li')!;
+    await within(card).findByText('3-in-6');
+    await user.click(within(card).getByRole('radio', { name: 'In stock' }));
+    const pop = await screen.findByRole('dialog', { name: 'Wren asks for: Grey ring' });
+    expect(within(pop).getByText("The pack's price: 9 sp")).toBeTruthy();
+    expect(ring()).toMatchObject({ status: 'waiting', answer: null });
   });
 
   // Purpose: the flip's Undo takes back the answer and the stock line, newest first: the request waits again on "?" and the stock reads undecided.
