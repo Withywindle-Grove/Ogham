@@ -11,6 +11,7 @@
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
 //               (&kitNotes=1: the Warden's kit with notes and an added line, and a kit at 999 with a long name; 63-B)
+//               (&capped=1|long: the stone kin's score changes capped at the setting's range; 63-C)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
 //               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
@@ -1296,6 +1297,16 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
   spell('smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.', '1 turn', '30 feet');
   add('spellList', { id: 'marsh-rites', name: 'Marsh rites', blurb: 'Old prayers of the fen: mending, warding, calm water.', levels: [{ level: 1, spells: ['still-water', 'mend-net', 'herons-patience', 'fog-hand'] }] });
   add('spellList', { id: 'lamp-lore', name: 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it', blurb: 'Lights, signs and the reading of smoke.', levels: [{ level: 1, spells: ['glimmer-spark', 'smoke-reading'] }] });
+}
+
+// A capped score (cl-7, cl-11; frames 63-C1 to C5), only with ?gear=1&capped=1: in The Fen Muster the stone kin change
+// Muscle by +2, Grit by +1 and Charm by −2, as page 63 draws them, so a Muscle of 15 stops at the setting's 16 and a
+// Charm of 3 at its 2; with &capped=long their name is long, so the strip's capped entries wrap.
+const cappedFlag = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('capped') : null;
+if (cappedFlag === '1' || cappedFlag === 'long') {
+  const stoneKin = world.tables.library_entries.find((e) => e.id === 'entry-gear-race-stone-kin')!;
+  if (cappedFlag === 'long') stoneKin.name = 'Stone kin of the Lower Causeway Deeps';
+  stoneKin.data = { ...(stoneKin.data as Record<string, unknown>), name: stoneKin.name, abilityModifiers: { MUS: 2, GRT: 1, CHARM: -2 } };
 }
 
 // Every step of guided creation on the invented fixture pack (row test-creation-world), only with ?creation=full: "The
