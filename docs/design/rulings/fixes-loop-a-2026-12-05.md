@@ -147,7 +147,7 @@ Francis: "arrival locations should be numbered "0. Arrival"". Asked on frame 67-
 
 **What a player reads** does not widen: a place not yet explored reads "0. Unexplored", a number as any other (sf-9).
 
-**Still open, not asked at the sitting** ⚑: does the place's name for players (`playerView.name`) say "Arrival" too? Lean: yes, so the GM and the players read the same "0. Arrival". In `docs/10-open-questions.md`, for the Pack Creator before the packs are brought up.
+**Ruled after the sitting:** the place's name for players (`playerView.name`) says "Arrival" too, so the GM and the players read the same "0. Arrival" (Francis, "Yes", 2026-12-05, asked by the driver after the sitting). For the Pack Creator when the packs are brought up.
 
 **Not in this ruling:** Move on's "No time" row for the free trip back (ar-1) and being put at the arrival place on entering (G-251, G-254) stay loop B's.
 
@@ -222,9 +222,9 @@ His items 4 and 7, described without the packs' names: a place page lists one cr
 |---|---|
 | 14 | B: the app draws pieces of one place with the same words and the same stat block as one |
 
-**Still open, not asked at the sitting** ⚑: 07 says "a contents entry without a look falls back to the person's description", and that is not built. Build it, or strike the line? Lean: strike it, since a being is now written once and the fallback has no case left. In `docs/10-open-questions.md`.
+**Ruled after the sitting:** 07's line "a contents entry without a look falls back to the person's description" (never built) is struck: a being is now written once, so the fallback has no case left (Francis, "Strike it", 2026-12-05, asked by the driver after the sitting).
 
-**Docs to update:** 07 (the worked example; "a being is written once"; the fallback line marked not built) and `docs/pack-checker.md`. 05 and 06 are unchanged. 09: the fxl-8 line.
+**Docs to update:** 07 (the worked example; "a being is written once"; the fallback line struck) and `docs/pack-checker.md`. 05 and 06 are unchanged. 09: the fxl-8 line.
 
 - 2026-12-05 — [packs] [adventure] Fixes loop, sitting A (fxl-8): a being is written once in a pack, as a person or as a contents entry, never both; 07's example is corrected and the checker notes the pair; the app keeps one piece an entry — Francis, "A"; merging in the app would lose one of two beings that share a look.
 
@@ -268,8 +268,6 @@ He picked none by number, so none is applied.
 
 ## Left open
 
-- ⚑ 07's fallback line, built or struck (fxl-8, above).
-- ⚑ The arrival place's name for players (fxl-4, above).
 - The slow-taps review is its own loop, after this one and before loop B (the intent's order line; `docs/08-roadmap.md`).
 - The older fixes list (pp-19, enc-9) waits in the intent's parking lot until this loop is done.
 - The faults themselves (his items 1, 4 with 7, 6) are investigated by the driver, apart from this sitting.
