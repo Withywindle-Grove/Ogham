@@ -7,11 +7,12 @@
 // Prints one line per migration file and branch, oldest first: "<file>  <branch>".
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { withoutGitVariables } from './git-test-env.mjs';
 
 const MIGRATIONS = 'supabase/migrations/';
 
 function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
 /** The leading digits of a migration file name or a timestamp ("20261203100000_x.sql" gives "20261203100000"). */
