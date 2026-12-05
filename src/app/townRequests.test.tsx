@@ -1030,6 +1030,27 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(purse()).toEqual({ heron: 999 });
   });
 
+  // Purpose (⚑ 9, Francis 5 Dec, "Drop"): a left ask's card that comes back on a fresh start leaves out the "In stock" line when its answer has no price (an unidentified thing's, cleaned by pp-21); one that kept its price still says "In stock: <price>".
+  it('a left ask whose answer has no price shows no "In stock" line; one with a price keeps it', async () => {
+    const { campaign, sam, wren } = await heronTable();
+    const left = (id: string, item: string, price: string) =>
+      world.tables.requests.push({
+        id, campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'buy', direction: 'playerAsks',
+        text: `${item}, The Tinker’s Stall`, cost_text: '', prompt: { serviceId: 'buy-gear', shop: 'The Tinker’s Stall', itemId: null, item, price: '' }, entry: null, status: 'answered',
+        answer_kind: 'hitMissChoice', answer: { kind: 'buy', result: 'inStock', price, note: '' }, answered_at: '2026-11-21T10:05:00Z', reply: 'decline',
+        created_at: '2026-11-21T10:00:00Z', version: 1, undone: false,
+      } as never);
+    left('req-ring', 'Tin ring', '');
+    left('req-bell', 'A brass bell', '1 heron');
+    await sceneOf(sam);
+    const cards = await screen.findAllByRole('article', { name: "The GM's answer" });
+    const ring = cards.find((c) => c.textContent?.includes('Tin ring'))!;
+    const bell = cards.find((c) => c.textContent?.includes('A brass bell'))!;
+    expect(ring.textContent).not.toContain('In stock');
+    expect(within(ring).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(within(bell).getByText('In stock: 1 heron')).toBeTruthy();
+  });
+
   // Purpose: only Wren's player answers and pays: another player sees no card for Wren, and their Buy it, Leave it, Undo and Spend on Wren's purse are refused.
   it("another player can't Buy it, Leave it, undo or spend for Wren", async () => {
     const { campaign, sam, wren } = await heronTable();

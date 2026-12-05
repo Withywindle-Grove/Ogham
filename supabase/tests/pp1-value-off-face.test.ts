@@ -306,5 +306,6 @@ end $seed$;`,
     // The seen stamp moves once for the campaign using such an item, and not for one without.
     expect(await seenRev(world.campaignId)).toBe(before.here + 1);
     expect(await seenRev(world.otherCampaignId)).toBe(before.other);
-  });
+    // Five CLI runs of about 2 s each and many calls: about 45 s against the test project, more than the 20 s default.
+  }, 120_000);
 });
