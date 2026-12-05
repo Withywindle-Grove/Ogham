@@ -196,6 +196,25 @@ describe('reading a pack file', () => {
     ]);
   });
 
+  it.fails('keeps a whole-GM-only entry with a provenance hidden whole, not only its provenance (#596 item 23, hard rule 5)', () => {
+    // Purpose: an entry the players never read ("gmOnly": true on a GM reference panel or a table) keeps that mark when
+    // it has a provenance, so the reader never turns it into a list that hides the provenance alone and opens the rest;
+    // a kind players do read, whose `true` the database cannot honour, still gets the list that hides its provenance.
+    const read = readPackJson(
+      pack({
+        gmReference: [{ id: 'mire-rulings', title: 'Mire rulings', gmOnly: true, provenance: 'Ours', entries: [{ heading: 'Sinking', text: 'x' }] }],
+        tables: [{ id: 'bog-omens', name: 'Bog omens', die: 'd6', gmOnly: true, provenance: 'Ours', rows: [] }],
+        items: [{ id: 'odd-ring', name: 'Odd ring', gmOnly: true, provenance: 'Ours' }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)?.data ?? {};
+    expect(data('mire-rulings').gmOnly).toBe(true);
+    expect(data('mire-rulings').provenance).toBe('Ours');
+    expect(data('bog-omens').gmOnly).toBe(true);
+    expect(data('odd-ring').gmOnly).toEqual(['provenance']);
+  });
+
   it("keeps a table row's treasure whole, its magic item's truth included, on a table that is the GM's (F7, #308)", () => {
     // Purpose: an encounter row's treasure is read in the hoard's shape and kept as written, hidden part and all: a
     // table is the GM's, so the database keeps every row of it from players.
