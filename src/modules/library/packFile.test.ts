@@ -196,6 +196,39 @@ describe('reading a pack file', () => {
     ]);
   });
 
+  it('keeps a whole-GM-only entry with a provenance hidden whole, not only its provenance (#596 item 23, hard rule 5)', () => {
+    // Purpose: an entry the players never read ("gmOnly": true on a GM reference panel or a table) keeps that mark when
+    // it has a provenance, so the reader never turns it into a list that hides the provenance alone and opens the rest;
+    // a kind players do read, whose `true` the database cannot honour, still gets the list that hides its provenance.
+    const read = readPackJson(
+      pack({
+        gmReference: [{ id: 'mire-rulings', title: 'Mire rulings', gmOnly: true, provenance: 'Ours', entries: [{ heading: 'Sinking', text: 'x' }] }],
+        tables: [{ id: 'bog-omens', name: 'Bog omens', die: 'd6', gmOnly: true, provenance: 'Ours', rows: [] }],
+        items: [{ id: 'odd-ring', name: 'Odd ring', gmOnly: true, provenance: 'Ours' }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)?.data ?? {};
+    expect(data('mire-rulings').gmOnly).toBe(true);
+    expect(data('mire-rulings').provenance).toBe('Ours');
+    expect(data('bog-omens').gmOnly).toBe(true);
+    expect(data('bog-omens').provenance).toBe('Ours');
+    expect(data('odd-ring').gmOnly).toEqual(['provenance']);
+  });
+
+  it('hides only the provenance of a calendar marked "gmOnly": true, since every member reads calendars (#596 item 23 review, hard rule 5)', () => {
+    // Purpose: a calendar is not player-facing in the library, yet every member reads it through the campaign's
+    // calendars, which hide only an entry's gmOnly list; so its `true` becomes the list that hides its provenance, as
+    // an item's does, and only the kinds the database keeps from players whole keep `true`.
+    const read = readPackJson(
+      pack({ calendars: [{ id: 'fen-reckoning', name: 'Fen reckoning', months: [{ name: 'Thawmonth', days: 28 }], gmOnly: true, provenance: 'Ours' }] }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const calendar = read.pack.entries.find((e: PackEntry) => e.packEntryId === 'fen-reckoning')?.data ?? {};
+    expect(calendar.gmOnly).toEqual(['provenance']);
+    expect(calendar.provenance).toBe('Ours');
+  });
+
   it("keeps a table row's treasure whole, its magic item's truth included, on a table that is the GM's (F7, #308)", () => {
     // Purpose: an encounter row's treasure is read in the hoard's shape and kept as written, hidden part and all: a
     // table is the GM's, so the database keeps every row of it from players.
