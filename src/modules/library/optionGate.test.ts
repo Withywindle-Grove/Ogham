@@ -177,6 +177,15 @@ describe('fields for some classes or kindreds (cs-3, forClasses, forRaces)', () 
     expect(fieldForCharacter({ classes: [], races: ['stone-kin'] }, { classRef: 'reed-witch', raceRef: 'bog-folk' })).toBe(false);
   });
 
+  // Purpose (cl-6): a character with a class and no kindred (a plain class where the class is the race) matches no
+  // `forRaces`; with neither picked yet, a kindred field still shows.
+  it('a class with no kindred matches no kindred field', () => {
+    const gate = { classes: [], races: ['stone-kin'] };
+    expect(fieldForCharacter(gate, { classRef: 'lantern-warden', raceRef: null })).toBe(false);
+    expect(fieldForCharacter(gate, { classRef: null, raceRef: null })).toBe(true);
+    expect(fieldForCharacter({ classes: ['lantern-warden'], races: [] }, { classRef: 'lantern-warden', raceRef: null })).toBe(true);
+  });
+
   // Purpose: the fields hidden for a character are those whose option is off and those not for them, read by fieldsInPlay.
   it('hides option-off fields and fields not for the character in one set', () => {
     const setting = { fieldsOff: fieldsOff([layout], {}), fieldsFor: fieldsFor([layout]) };
