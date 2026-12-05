@@ -389,7 +389,7 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       created_at: '2026-12-02T12:00:00Z',
     });
 }
-// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off or setup (layoutSetting.ts).
+// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
