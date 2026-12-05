@@ -45,7 +45,7 @@ The older fixes list: the gap list's items 3, 6, 7, 71 and 59 (pp-19) and 8 and 
 The speed review (its own loop). Playing an Area's arrival and the free trip back (loop B: G-251, G-254). Any change to what a player's device receives. The older fixes list.
 
 ## Open questions
-See the ruling file's ⚑ A and ⚑ 1 to ⚑ 15.
+⚑ A and ⚑ 1 to ⚑ 15 were ruled at sitting A on 5 December 2026 (the ruling file). Two small ones were not asked and are in `docs/10-open-questions.md`: 07's fallback line (fxl-8) and the arrival place's name for players (fxl-4).
 
 ## Links (filled in later)
 Ruling: `docs/design/rulings/fixes-loop-a-2026-12-05.md` · Mockup: `docs/design/mockups/december/67-fixes-loop-sitting-a.html` · Spec: — · Pull request: —
