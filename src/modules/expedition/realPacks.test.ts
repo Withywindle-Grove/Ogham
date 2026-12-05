@@ -84,6 +84,23 @@ describe.skipIf(settingPacks.length === 0)('the procedure with the private setti
     const exploration = readExploration(rules);
     const raw = rules.map((r) => r.exploration).find((e) => isRecord(e) && Array.isArray(e.modes)) as { modes: Record<string, unknown>[] } | undefined;
 
+    /**
+     * Whether the pack prints this terrain chance for the terrain, on the terrain or on its class. Read from the pack's
+     * own data, so a chance it prints that the reader can't read still counts as printed. With no field or no pack data
+     * to read, it counts as printed (the strict case).
+     */
+    const printsChance = (modeId: string, terrainId: string, field: string | null): boolean => {
+      if (!raw || !field) return true;
+      const rawMode = raw.modes.find((m) => m.id === modeId);
+      const list = (key: string) => {
+        const value = rawMode?.[key];
+        return Array.isArray(value) ? value.filter(isRecord) : [];
+      };
+      const own = list('terrain').find((t) => t.id === terrainId);
+      const base = own ? list('terrainClasses').find((c) => c.id === own.class) : undefined;
+      return [own, base].some((t) => t !== undefined && t[field] !== undefined && t[field] !== null);
+    };
+
     it(`${label}: every mode, step, check, activity and terrain is read (nothing dropped), with symbols from the closed list`, () => {
       if (!raw) return expect(exploration.fallback).toBe(true);
       expect(exploration.modes).toHaveLength(raw.modes.length);
@@ -116,7 +133,10 @@ describe.skipIf(settingPacks.length === 0)('the procedure with the private setti
           const day = nextStep({ rules: exploration, mode, units, startedAt: 0, now: 0, situation: { terrainId: terrain.id } })!;
           const checks = [...day.prompts.flatMap((p) => (p.kind === 'check' ? [p] : [])), ...day.prompts.flatMap((p) => (p.kind === 'camp' ? p.checks : []))];
           for (const check of checks) {
-            if (mode.checks.find((c) => c.id === check.checkId)?.byTerrain) expect(check.chance, `${mode.id}/${terrain.id}/${check.checkId}`).not.toBeNull();
+            // A by-terrain check has a chance on every terrain the pack prints that chance for. On a terrain it prints
+            // none for, the check keeps its own chance or none (the GM judges): inventing one would be app-only content.
+            const printed = printsChance(mode.id, terrain.id, check.terrainChance);
+            if (mode.checks.find((c) => c.id === check.checkId)?.byTerrain && printed) expect(check.chance, `${mode.id}/${terrain.id}/${check.checkId}`).not.toBeNull();
             expect(check.hit.tables.length > 0 || check.hit.regionTables || check.hit.note !== null || check.hit.noteOnly, check.checkId).toBe(true);
           }
         }
