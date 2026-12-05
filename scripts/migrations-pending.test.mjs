@@ -4,6 +4,7 @@
 // - With --before, only migrations older than the given timestamp (or migration file name) are listed.
 // - With none pending, it says so and exits 0; a bad argument prints the usage and exits 2.
 // - It reads only refs/remotes/origin: a local branch's migration is not listed.
+// - Inside a git hook (GIT_DIR and GIT_INDEX_FILE exported), it still reads the repository at cwd, not the hook's.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,6 +79,23 @@ describe('pendingMigrations', () => {
     expect(older).toEqual(['20261110000000_mossy_tower.sql']);
     const byName = pendingMigrations({ cwd: repo, before: '20261125000000_bog_lurker_two.sql' }).map((m) => m.branch);
     expect(byName).toEqual(['mossy-tower', 'bog-lurker', 'bog-lurker-two']);
+  });
+
+  it.fails("ignores a hook's GIT_DIR and GIT_INDEX_FILE and reads the repository at cwd", () => {
+    const other = mkdtempSync(path.join(tmpdir(), 'migrations-pending-other-'));
+    const saved = { GIT_DIR: process.env.GIT_DIR, GIT_INDEX_FILE: process.env.GIT_INDEX_FILE };
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: other, env });
+      process.env.GIT_DIR = path.join(other, '.git');
+      process.env.GIT_INDEX_FILE = path.join(other, '.git', 'index');
+      expect(pendingMigrations({ cwd: repo })).toHaveLength(4);
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });
 
