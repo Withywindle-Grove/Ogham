@@ -323,13 +323,16 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // Who wrote a line is the GM's (F14, sp-16): `provenance` joins the entry's hidden fields, which the database's split
       // keeps from players (hard rule 5). A gmOnly that isn't a list hides nothing, so it becomes the list that hides it;
-      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out.
+      // an entry open to players whole ("gmOnly": false) has no hidden part, so its provenance is left out. An entry of a
+      // kind players never read that is marked "gmOnly": true (a GM reference panel, 07) keeps that mark, so it stays the
+      // GM's whole (#596 item 23); a kind players read can't be hidden whole by the database, so its provenance is listed.
       let data = raw;
       if (raw.provenance !== undefined) {
         if (raw.gmOnly === false) {
           data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
           warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
-        } else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
+        } else if (raw.gmOnly === true && !PLAYER_FACING.includes(kind)) data = raw;
+        else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
       // A patch that sets `provenance` through its `change` (review R1 of spec A): the patched entry's provenance would

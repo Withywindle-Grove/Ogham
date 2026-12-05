@@ -196,7 +196,7 @@ describe('reading a pack file', () => {
     ]);
   });
 
-  it.fails('keeps a whole-GM-only entry with a provenance hidden whole, not only its provenance (#596 item 23, hard rule 5)', () => {
+  it('keeps a whole-GM-only entry with a provenance hidden whole, not only its provenance (#596 item 23, hard rule 5)', () => {
     // Purpose: an entry the players never read ("gmOnly": true on a GM reference panel or a table) keeps that mark when
     // it has a provenance, so the reader never turns it into a list that hides the provenance alone and opens the rest;
     // a kind players do read, whose `true` the database cannot honour, still gets the list that hides its provenance.
