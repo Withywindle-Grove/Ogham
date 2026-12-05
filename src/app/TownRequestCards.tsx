@@ -23,6 +23,11 @@ import { StackedButton, StockToggle } from '../ui/parts.tsx';
 export interface TradeView {
   /** Buying: the thing's own chance as its availability writes it ("4-in-6", "always"); '' without one (TW8g). */
   chance: string;
+  /**
+   * Buying: the pack's price in words from the GM's own copy of the setting; '' without one. Price…'s line reads it
+   * where the request holds none (pp-3: a thing that starts unidentified is asked for with no price; ⚑ 3, "Own copy").
+   */
+  price: string;
   /** Selling: the suggested price in words, and the share it came from. */
   suggested: string | null;
   share: number | null;
@@ -142,7 +147,8 @@ export function GmBuyCard({ request, who, trade, onAnswer }: { request: Request;
         </span>
         <StockToggle thing={item} state="undecided" onChange={flip} />
       </div>
-      {pricing && <PricePopUp heading={heading} packPrice={packPrice} onSend={(price) => (pricing === 'in' ? onAnswer.flip('in', price) : onAnswer.price(price))} onClose={() => setPricing(null)} />}
+      {/* The line only: a flip right still opens Price… when the request holds no price, so the GM's own copy never answers. */}
+      {pricing && <PricePopUp heading={heading} packPrice={packPrice || trade?.price || ''} onSend={(price) => (pricing === 'in' ? onAnswer.flip('in', price) : onAnswer.price(price))} onClose={() => setPricing(null)} />}
     </li>
   );
 }

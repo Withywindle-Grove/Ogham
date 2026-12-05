@@ -36,15 +36,6 @@ import { ItemEntry } from './ItemEntry.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
 import { possessive } from '../core/nameWords.ts';
 
-/** An entry's price as a pack writes it ({ "gp": 40 } → "40 gp"). */
-export function priceText(value: unknown): string {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  return Object.entries(value as Record<string, unknown>)
-    .filter(([, amount]) => typeof amount === 'number')
-    .map(([coin, amount]) => `${String(amount)} ${coin}`)
-    .join(' ');
-}
-
 /** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
 export function forSale(entry: { data: Record<string, unknown> }): boolean {
   if (typeof entry.data.forSale === 'boolean') return entry.data.forSale;

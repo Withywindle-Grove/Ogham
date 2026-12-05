@@ -196,7 +196,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
         ) : request.status === 'answered' ? (
           <article key={request.id} className="request request--answered" aria-label="The GM's answer">
             <p className="request__title">The GM says</p>
-            <p className="request__answer">{answerWords(request)}</p>
+            {answerWords(request) && <p className="request__answer">{answerWords(request)}</p>}
             {request.answer && 'note' in request.answer && request.answer.note && <p className="request__note">{request.answer.note}</p>}
             {request.text && <p className="request__text">{`“${request.text}”`}</p>}
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setSeen((s) => [...s, request.id])}>

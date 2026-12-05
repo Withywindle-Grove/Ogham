@@ -11,7 +11,7 @@ import audit from '../../docs/plans/options-audit-2026-11-03.md?raw';
 import { firstSpellsPlan, firstSpellsProblem, rollRows } from '../modules/characters/firstSpells.ts';
 import { checkPrompt } from '../modules/expedition/checks.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
-import { entriesInPlay, entryOptionSpec, optionGate, optionSpecOn, specOptions, specParts } from '../modules/library/optionGate.ts';
+import { entriesInPlay, entryOptionSpec, optionGate, optionSpecOn, requiresOf, specOptions, specParts } from '../modules/library/optionGate.ts';
 import { readOptions, readPresets } from '../modules/library/options.ts';
 import { atPath, patchesInPlay, patchMatches, readPatches } from '../modules/library/patches.ts';
 import { offeredSources, presetChanges, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -34,6 +34,26 @@ const settingWith = (stack: StackedPack[], choice: { packId: string; optionId: s
 /** The stack's rule sources as the Rules screen builds them (of-1's extends applied), with each pack's choices. */
 const sourcesOf = (stack: StackedPack[], choices: Record<string, Record<string, string>> = {}): RuleSource[] =>
   withExtends(stack.map((p) => ({ packId: p.id, name: p.label, shortName: p.label, kind: p.kind, rules: readOptions(p.entries), choices: choices[p.id] ?? {}, presets: readPresets(p.entries) })));
+
+/**
+ * The same, with each parent the option `requires` also set to the first choice it needs. By 07's rule on `requires`,
+ * an add-on whose parent is off is read at its default, so its own choice can only be tested with its parent on. The
+ * parent's home is found as X1 finds it (the pack that has the option itself, not one that extends it).
+ */
+const settingWithParents = (stack: StackedPack[], choice: { packId: string; optionId: string; choiceId: string }, option: Record<string, unknown>): CampaignSetting => {
+  const choices: Record<string, Record<string, string>> = { [choice.packId]: { [choice.optionId]: choice.choiceId } };
+  for (const [parentId, needed] of Object.entries(requiresOf(option))) {
+    const home = sourcesOf(stack).find((s) => s.rules.some((r) => r.id === parentId && !r.extends));
+    // A parent the stack doesn't have, or one that needs a parent of its own, would leave the add-on at its default and
+    // test the wrong thing: this helper sets one level only, so either case stops the test with a message saying which.
+    if (!home) throw new Error(`${choice.optionId} requires ${parentId}, which no pack in its stack has as its own option`);
+    const parent = home.rules.find((r) => r.id === parentId && !r.extends)!;
+    if (parent.requires && Object.keys(parent.requires).length > 0)
+      throw new Error(`${choice.optionId} requires ${parentId}, which requires ${Object.keys(parent.requires).join(', ')} in turn: set that level too`);
+    choices[home.packId] = { ...choices[home.packId], [parentId]: needed[0]! };
+  }
+  return settingOfStack(stack, choices);
+};
 
 /** The audit's option rows: each names one or more option ids in its first cell. A struck row is an option that left the packs. */
 const auditRows = audit
@@ -76,7 +96,8 @@ describe.skipIf(packs.length === 0)('the options audit, row by row (private pack
         const choiceIds = (Array.isArray(option.data.choices) ? option.data.choices : []).filter(isRecord).map((c) => String(c.id ?? '')).filter(Boolean);
         expect(choiceIds.length).toBeGreaterThan(0);
         for (const choiceId of choiceIds) {
-          const setting = settingWith(stack, { packId: home!.id, optionId, choiceId });
+          // An add-on's parent is set to a choice it needs, so the add-on's own choice is the one read.
+          const setting = settingWithParents(stack, { packId: home!.id, optionId, choiceId }, option.data);
           const choices = { [optionId]: choiceId };
           const here = `${optionId}=${choiceId}`;
           for (const entry of setting.all) {
@@ -324,7 +345,8 @@ describe.skipIf(packs.length === 0)('the options audit, across all packs (privat
         if (!home) continue;
         for (const c of (Array.isArray(home.option.data.choices) ? home.option.data.choices : []).filter(isRecord)) {
           const choiceId = String(c.id ?? '');
-          const setting = settingWith(stack, { packId: home.pack.id, optionId, choiceId });
+          // An add-on's parent is set to a choice it needs, so the add-on's own choice is the one read.
+          const setting = settingWithParents(stack, { packId: home.pack.id, optionId, choiceId }, home.option.data);
           // Only the entries gated on this option alone (one gated on another option says nothing about this one).
           for (const entry of listed.filter((e) => specOptions(entryOptionSpec(e.data)).join() === optionId)) {
             const now = setting.all.find((e) => e.kind === entry.kind && e.packEntryId === entry.packEntryId && e.packId === entry.packId);
