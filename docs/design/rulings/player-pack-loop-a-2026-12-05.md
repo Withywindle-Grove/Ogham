@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the player tab and pack tab loop, sitting A (pp-1 to pp-20): the Player tab and the Pack tab read the rebuilt setting, its supplement and the adventures; an unidentified item's value kept from players
-absorbed-into: `docs/09-new/player-pack-loop-a.md` (the 09 lines); `docs/11-modelling-gaps.md` (statuses naming this loop or the parking lot); `docs/08-roadmap.md` (Later / maybe: pp-18, pp-19). Not yet absorbed: 05, 06 and 07, which the spec carries (`/to-spec`) once the ⚑ below are ruled
+absorbed-into: `docs/09-new/player-pack-loop-a.md` (the 09 lines); `docs/11-modelling-gaps.md` (statuses naming this loop or the parking lot); `docs/08-roadmap.md` (Later / maybe: pp-18, pp-19); `docs/design/mockups/index.md` (page 64 approved with fixes); `docs/10-open-questions.md` (G-222's line). The ⚑ below were ruled at sitting A (5 Dec), their results in the same 09 file. Not yet absorbed: 05, 06 and 07, which the spec carries (`/to-spec`)
 supersedes: none. pp-8 takes "AC by level" out of the creation loop's parking lot (cl-8, `creation-loop-a-2026-12-05.md`), as cl-8 said it would
 ---
 
@@ -9,21 +9,21 @@ supersedes: none. pp-8 takes "AC by level" out of the creation loop's parking lo
 
 Compiled by the designer as a studio worker from the driver's grill-me scope sitting with Francis (5 Dec 2026). His answers are quoted exactly from the sitting's record; the intent is `docs/intents/player-pack-loop-2026-12-05.md`. Item numbers are the driver's 5 Dec gap list; the issue rows are #596's. Nothing here is decided by the designer: where Francis did not say, it is under Assumptions, or a ⚑ with a lean for sitting A.
 
-**Mockup:** `docs/design/mockups/december/64-player-pack-loop-sitting-a.html` (page 64: A the traits and their counted bonuses, B a save tile's short word and the Light pop-up's rule, C a timed condition and its end, D a new effect ending the oldest; tablet landscape first, then PC, then the phone), with the critique's findings beside it. **Not yet approved.**
+**Mockup:** `docs/design/mockups/december/64-player-pack-loop-sitting-a.html` (page 64: A the traits and their counted bonuses, B a save tile's short word and the Light pop-up's rule, C a timed condition and its end, D a new effect ending the oldest; tablet landscape first, then PC, then the phone), with the critique's findings beside it. **Approved with fixes, 2026-12-05** (Francis: "Approve"), with critique findings 1, 4 and 6 (his numbers, counted from the first finding after the score; rows 2, 5 and 7 of the page's table) and frame D redrawn as the pop-up of ⚑ 9: no ", counts" on a trait's chip; a save tile with a short word heard with the whole words; "until you rest" a full ring; D1 and D3 the pop-up that asks which effect ends (renamed `64-D1-ask-which-ends-tablet` and `64-D3-ask-which-ends-375`). The phone frames are Claude's, approved by Home One after a hand audit against the 375 px rules.
 
 ## The ⚑ for sitting A (one at a time, in this order)
 
-| ⚑ | Ruling | Question | The lean |
-|---|---|---|---|
-| 1 | pp-11 | How a class weapon rule bars a weapon (item 13) | `bars` on a `weaponRules` entry; a bar beats every allow |
-| 2 | pp-12 | How an option lets a class wear an armour its list forbids (item 14) | No new field: the class's `byOption` changes `armourAllowed`; the equip check reads the merged class |
-| 3 | pp-13 | Minor spells for extra classes, and for a class with no spell list (item 28) | ZS-T1's patch form adds `spellcasting.known`; one new field, `known.listId` |
-| 4 | pp-15 | A short word for a save tile (item 54, G-222) | `short` beside `vs` |
-| 5 | pp-15 | A light rule's words (item 54, G-223) | Read the light type's `notes` under "The rule"; no new field |
-| 6 | pp-16 | A condition's length in rests, and by the caster's or the spell's level (item 46) | Unit `rest`; `level` and `spellLevel` in the formula, from the cast, else asked at + Status |
-| 7 | pp-16 | What shows when a timed condition ends (item 46, frame 64-C3) | The ring goes; a toast to the player and the GM; the log line |
-| 8 | pp-17 | Where the effects cap is written, and what counts (item 47) | `cap` on the class ability, naming its conditions; counted per caster |
-| 9 | pp-17 | What shows when a new effect ends the oldest (frame 64-D1) | One toast naming both, with Undo; no confirm |
+| ⚑ | Ruling | Question | The lean | Ruled at sitting A (5 Dec) |
+|---|---|---|---|---|
+| 1 | pp-11 | How a class weapon rule bars a weapon (item 13) | `bars` on a `weaponRules` entry; a bar beats every allow | Francis: "A". The lean as written |
+| 2 | pp-12 | How an option lets a class wear an armour its list forbids (item 14) | No new field: the class's `byOption` changes `armourAllowed`; the equip check reads the merged class | Francis: "A". The lean as written |
+| 3 | pp-13 | Minor spells for extra classes, and for a class with no spell list (item 28) | ZS-T1's patch form adds `spellcasting.known`; one new field, `known.listId` | Francis: "A". The lean as written |
+| 4 | pp-15 | A short word for a save tile (item 54, G-222) | `short` beside `vs` | Francis: "A". The lean as written |
+| 5 | pp-15 | A light rule's words (item 54, G-223) | Read the light type's `notes` under "The rule"; no new field | Francis: "A". The lean as written |
+| 6 | pp-16 | A condition's length in rests, and by the caster's or the spell's level (item 46) | Unit `rest`; `level` and `spellLevel` in the formula, from the cast, else asked at + Status | Francis: "A". The lean as written |
+| 7 | pp-16 | What shows when a timed condition ends (item 46, frame 64-C3) | The ring goes; a toast to the player and the GM; the log line | Francis: "A". The lean as written |
+| 8 | pp-17 | Where the effects cap is written, and what counts (item 47) | `cap` on the class ability, naming its conditions; counted per caster | Francis: "A". The lean as written |
+| 9 | pp-17 | What shows when a new effect ends the oldest (frame 64-D1) | One toast naming both, with Undo; no confirm | Francis: "Ask first". **Not the lean**: a pop-up asks which running effect ends before the new one goes on (pp-17); a named exception to hard rule 10 |
 
 ## pp-1. One loop for the Player tab and the Pack tab
 
@@ -136,6 +136,8 @@ Francis (Q14): "Both in" (13 and 14, format ruling first).
 **Synthesis (the lean).** As A, with: a bar wins over every allow, the class's own list included, since the bar is the book's sentence about the category (the rule's `note` says so in the pop-up); `exceptClasses` keeps its meaning (the rule does not apply to them, so neither does its bar); `races` in `bars` is kept because kindred limits by category have no other home (a kindred's `exclude` is by id); the base is read (pp-6); gear already held shows as a disallowed state, as today ("a pack already in a disallowed state shows it", 05). `pack:check` notes a `bars` naming a category, class or kindred no pack has.
 **Alternative B:** a rule with `classCategories` reversed by `"deny": true` (a second entry per category). Shorter to write, but two entries for one category break "the first rule for a category is read" (eq-7).
 
+**Ruled at sitting A (5 Dec):** ⚑ 1, Francis: "A". The lean as written: `bars` on a `weaponRules` entry, a bar beating every allow.
+
 **Docs to update:** 07 (Equipment, eq-7: `bars`); `pack-checker.md` (the note); 05 (Weapon rules). 09: the pp-11 line (with the ruling's result).
 
 ## pp-12. An option that lets some classes wear an armour their list forbids (item 14) ⚑ 2
@@ -151,6 +153,8 @@ Francis (Q14): "Both in".
 4. Armour worn when the option is turned off.
 
 **Synthesis (the lean).** As A: no new field; `byOption` on the class, or a `patches[]` entry for several classes (of-13), both existing shapes. `pack:check` already lists a `byOption` that narrows; the spec checks it notes an `armourAllowed` under `byOption` that drops a type the base had (technical). Armour worn when the option is turned off stays worn, shown as a disallowed state, as today. **Alternative B:** `armourAllowed.optional: { types, option }`, the weapons' twin: one more shape, but reads as the book does.
+
+**Ruled at sitting A (5 Dec):** ⚑ 2, Francis: "A". The lean as written: no new field; `byOption` on the class or a `patches[]` entry, the equip check reading the merged class.
 
 **Docs to update:** 07 (classes: the equip check reads the merged class; an example under `armourAllowed`); 05 (Equipping). 09: the pp-12 line.
 
@@ -168,6 +172,8 @@ Francis (Q2): "Yes" (28 in).
 
 **Synthesis (the lean).** As A, with: a class whose `spellcasting` holds `known` and no `listId` or slots is a **caster of minor spells only**: the spells step offers its minor picks (creation and level-up, by `known.byLevel`), the sheet shows them as known entries (G-49), and it has no slots and no spell book of its own; `castingType`, when the patch leaves it out, is read from the list named by `known.listId` (the list's `castingType`, else `arcane`; to confirm against the packs at the spec). `pack:check` notes a `known` with no list to read from. **Alternative B:** a rules-set field `minorSpells: { forClasses, byLevel, listId }`, one home outside the classes: shorter for many classes, but a second shape for what `known` already is.
 
+**Ruled at sitting A (5 Dec):** ⚑ 3, Francis: "A". The lean as written: ZS-T1's patch form adds `spellcasting.known`; one new field, `known.listId`; such a class a caster of minor spells only.
+
 **Docs to update:** 07 (`spellcasting.known.listId`; a minor-only caster; ZS-T1's example); `pack-checker.md`; 05 (Magic, minor spells). 11 (a row if none covers it: to add with the ruling). 09: the pp-13 line.
 
 ## pp-14. The kindred's and class's traits, with their bonuses counted (item 34)
@@ -182,9 +188,11 @@ Francis (Q8): "In".
 3. Retainer loyalty has no screen until M9's retainers; counting it now has nowhere to show.
 4. Bonus hit points by level: whether they are temporary (a status) or added to the maximum is the pack's `duration`.
 
-**Synthesis.** As A, with: a bonus with a `when` shows at times, never counted in (the 2026-11-25 rule, one rule for AC and saves); the trait's entry gains one labelled line, **Counts**, saying what it adds and where ("+1 to armour class", "+10 % to experience", "+1 to your retainers' loyalty"), drawn in frame 64-A3; the chip's added word is drawn as a proposal (critique 2), for Francis to keep or drop; retainer loyalty is counted where loyalty is shown today (the hireling's loyalty line, if any) and otherwise is the entry's Counts line alone until M9 (Assumption 5); `grantsTempHp.byLevel` is read where `grantsTempHp` is read (M7's temporary hit points), its row chosen by level.
+**Synthesis.** As A, with: a bonus with a `when` shows at times, never counted in (the 2026-11-25 rule, one rule for AC and saves); the trait's entry gains one labelled line, **Counts**, saying what it adds and where ("+1 to armour class", "+10 % to experience", "+1 to your retainers' loyalty"), drawn in frame 64-A3; the chip's added word was drawn as a proposal (critique 2), for Francis to keep or drop, and is dropped (below); retainer loyalty is counted where loyalty is shown today (the hireling's loyalty line, if any) and otherwise is the entry's Counts line alone until M9 (Assumption 5); `grantsTempHp.byLevel` is read where `grantsTempHp` is read (M7's temporary hit points), its row chosen by level.
 
-**Docs to update:** 05 (the sheet: Traits, Armour class, Experience bonus, retainers' loyalty); 06 (Traits section: the Counts line; Breakdown: the source rows), after the page's approval; 07 (ZS-T8, ZS-T11: read). 11 G-85, G-276, G-278. 09: the pp-14 line.
+**Ruled at sitting A (5 Dec):** critique finding 1 (the page's row 2), among Francis's picks, "1,4,6": **no ", counts" on a trait's chip**; the figures' Breakdowns and the entry's Counts line say what a trait counts. Frames 64-A1 to A6 redrawn. Page 64 approved with fixes: "Approve".
+
+**Docs to update:** 05 (the sheet: Traits, Armour class, Experience bonus, retainers' loyalty); 06 (Traits section: the Counts line, and no added word on the chip; Breakdown: the source rows), the page now approved; 07 (ZS-T8, ZS-T11: read). 11 G-85, G-276, G-278. 09: the pp-14 line.
 
 ## pp-15. A save tile's short word, and a light rule's words (item 54) ⚑ 4, ⚑ 5
 
@@ -198,7 +206,9 @@ Francis (Q6): "Both".
 **B — Critic.** `notes` may hold a reminder, not the rule; a new `rule` field would say what it is for. But a light type's `notes` show nowhere a player reads today, so there is nothing to clash with.
 **Synthesis (the lean, ⚑ 5).** As A: `notes` read as "The rule". **Alternative B:** a new `rule` field, `notes` kept for the rules browser. Frame 64-B2.
 
-**Docs to update:** 07 (`saveBonus.short`; `lightTypes[].notes` read by the Light pop-up); `pack-checker.md`; 06 (Save row's at-times line; the Light pop-up), after approval. 11 G-222, G-223. 10 (the G-222 line). 09: the pp-15 line.
+**Ruled at sitting A (5 Dec):** ⚑ 4, Francis: "A": `short` beside `vs`, as written. ⚑ 5, Francis: "A": the light type's `notes` read as "The rule", no new field. Critique finding 4 (the page's row 5, a short word can lose meaning), among his picks, "1,4,6", applied as the critique proposed: **the tile is heard with the whole words** (a screen reader reads "Doom 12, 10 vs marsh-rot fever"), the Breakdown says them whole, and `pack:check`'s 12-letter note stands; the short word is only what the eye reads on the tile. The drawing is unchanged.
+
+**Docs to update:** 07 (`saveBonus.short`; `lightTypes[].notes` read by the Light pop-up); `pack-checker.md`; 06 (Save row's at-times line, heard with the whole words; the Light pop-up). 11 G-222, G-223. 10 (the G-222 line). 09: the pp-15 line.
 
 ## pp-16. A condition's length read and counted down (item 46) ⚑ 6, ⚑ 7
 
@@ -216,7 +226,9 @@ Francis (Q4): "In".
 **Synthesis (the lean, ⚑ 6).** As A, with: `level` and `spellLevel` come from the cast when a spell's `conditionId` puts the status on; put on by hand, + Status asks for the one it needs ("Caster's level", a figure stepper; "Spell's level"), pre-filled from the GM's last answer for that condition (Assumption 6); `rest` means the rest the rules set calls a night's (its rest flow, B5); a rest of another kind would be a word, ◈ until a pack needs it; `duration` wins over `defaultRounds` outside a fight, `defaultRounds` stays the fight's; `durationHidden` keeps the ring's "time hidden"; a jump that ends several statuses gives one toast naming them ("3 statuses ended: …").
 **⚑ 7, what shows when it ends (frame 64-C3).** The lean: the ring goes at once; one toast to the character's player and the GM, "Reed-pollen sneeze ended for Bram."; the log line ("ended: its time ran out"). No Undo on the toast (nothing was done by a person; the GM can put it on again). The ring's "ran out" state (06) is then not used for a timed condition.
 
-**Docs to update:** 07 (AS-T1: read; unit `rest`; `level` and `spellLevel` for conditions); 05 (Statuses: timed); 06 (Status ring and its sheet: the time left in days and rests; the end toast), after approval. 11 G-289. 09: the pp-16 line.
+**Ruled at sitting A (5 Dec):** ⚑ 6, Francis: "A". The lean as written: unit `rest`, `level` and `spellLevel` from the cast, else asked at + Status. ⚑ 7, Francis: "A". The lean as written: the ring goes, one toast to the player and the GM, the log line, no Undo. Critique finding 6 (the page's row 7, "until you rest" under a dashed ring reads as no end), among his picks, "1,4,6", applied as the critique's one alternative: **a status lasting until a rest shows a full ring** until the rest (06's "past the span: a full ring"), not the dashed track, which stays "no end" (Assumption 9). Frames 64-A1 to A4, C1 to C3 and C5 to C7 redrawn.
+
+**Docs to update:** 07 (AS-T1: read; unit `rest`; `level` and `spellLevel` for conditions); 05 (Statuses: timed); 06 (Status ring and its sheet: the time left in days and rests, a rest's full ring; the end toast). 11 G-289. 09: the pp-16 line.
 
 ## pp-17. A cap on effects running at once, the oldest ending (item 47) ⚑ 8, ⚑ 9
 
@@ -230,9 +242,11 @@ Francis (Q5): "In".
 3. "Oldest": by when it was put on, or by time left?
 4. Ending an effect without asking is surprising: the player may have wanted another one ended.
 
-**Synthesis (the lean, ⚑ 8).** As A, with: the cap counts the statuses of those conditions whose **Source** is the character, on anyone; + Status asks "Whose?" for a capped condition when the GM puts it on by hand (the casters who have the ability); "oldest" is the earliest put on. **⚑ 9, what shows (frame 64-D1).** The lean: no confirm (rule 10): the oldest ends at once, one toast names both, "Lamp ward on Ada. Mist ward on Bram ended: 2 at once.", with Undo, which puts the oldest back and takes the new one off; the caster's player sees the same toast. The status sheet of a capped effect says "2 of 2 running".
+**Synthesis (the lean, ⚑ 8).** As A, with: the cap counts the statuses of those conditions whose **Source** is the character, on anyone; + Status asks "Whose?" for a capped condition when the GM puts it on by hand (the casters who have the ability); "oldest" is the earliest put on. **⚑ 9, what shows (frame 64-D1).** The lean was: no confirm (rule 10): the oldest ends at once, one toast names both, with Undo. The status sheet of a capped effect says "2 of 2 running".
 
-**Docs to update:** 07 (a class ability's `cap`, ZS-F13); `pack-checker.md`; 05 (Statuses: the cap); 06 (the toast; the status sheet's line), after approval. 11 G-270. 09: the pp-17 line.
+**Ruled at sitting A (5 Dec):** ⚑ 8, Francis: "A". The lean as written: `cap` on the class ability, naming its conditions, counted per caster by Source. ⚑ 9, Francis: **"Ask first"**, not the lean. When a caster at the cap puts on a new capped effect, **a pop-up asks which running effect ends** before the new one goes on ("Which ward ends?", frames 64-D1 and 64-D3, redrawn): the Player tab's pop-up you act in (tfb-1; the centred card on a tablet, the sheet from the foot on a phone), with one full-width row for each running effect, the oldest first and named so ("The oldest. 2 turns left"), each row ending that effect and putting the new one on at once, as the Light pick's rows act ("Which light?", page 35). Nothing is picked first; no accent; no Got it. **Nothing ends until they choose**: ✕, Escape or a tap outside closes it and the new effect does not go on. This is a **named exception to hard rule 10** (undo over confirm: a dialog only for an irreversible or high-cost action), ruled knowingly by Francis: ending a ward on another character is the caster's choice to make, not the app's. What shows after the choice (Assumption 7): the new ring appears, the chosen effect's ring goes from its wearer, and the log keeps one line naming both; no toast. The status sheet keeps "2 of 2 running" (64-D2, unchanged). Critique finding 8 (the page's row 8, ending someone's effect without asking) is overtaken: nothing ends without the caster's choice.
+
+**Docs to update:** 07 (a class ability's `cap`, ZS-F13); `pack-checker.md`; 05 (Statuses: the cap, asked first); 06 (the pop-up "Which ward ends?" and its rows; the status sheet's line; rule 10's exception); 11 G-270 (its proposed answer still says the app ends the oldest: to bring in line at the spec). 09: the pp-17 line, and the `[ui]` line for the exception to rule 10.
 
 ## pp-18. The parking lot
 
@@ -262,9 +276,11 @@ After the creation loop and this one: a small fixes loop for items 3, 6, 7, 71 a
 
 Francis (Q17): "Yes".
 
-Page 64 draws: A the traits and their counted bonuses (pp-14); B a save tile's short word and "The rule" in the Light pop-up (pp-15); C a timed condition, its time left and its end (pp-16); D a new effect ending the oldest (pp-17). Everything else in the loop that a person sees (pp-4, pp-5, pp-7, pp-9, pp-10, pp-11, pp-12, pp-13) is approved from pictures of the real screen at sitting C.
+Page 64 draws: A the traits and their counted bonuses (pp-14); B a save tile's short word and "The rule" in the Light pop-up (pp-15); C a timed condition, its time left and its end (pp-16); D a caster at the cap asked which effect ends (pp-17; drawn first as the oldest ending, redrawn to ⚑ 9's ruling). Everything else in the loop that a person sees (pp-4, pp-5, pp-7, pp-9, pp-10, pp-11, pp-12, pp-13) is approved from pictures of the real screen at sitting C.
 
-**Docs to update:** `design/mockups/index.md` (page 64's rows). 09: the pp-20 line.
+**Ruled at sitting A (5 Dec):** page 64 **approved with fixes**, Francis: "Approve" (asked: approve page 64 with fixes 1, 4, 6 and frame D redrawn, ask first?). The fixes are drawn (see the header's Mockup line). The phone frames are Claude's, approved by Home One.
+
+**Docs to update:** `design/mockups/index.md` (page 64's rows, approved 2026-12-05). 09: the pp-20 line.
 
 ## Assumptions (the designer's, for Francis to correct)
 1. A status already on a character when its condition's option is turned off stays until taken off (pp-4).
@@ -273,7 +289,10 @@ Page 64 draws: A the traits and their counted bonuses (pp-14); B a save tile's s
 4. A `tableRef` to a table the viewer may not see draws nothing, title included (pp-9).
 5. Retainer loyalty from a kindred is shown in the trait's Counts line until M9's retainers have a loyalty figure (pp-14).
 6. + Status remembers the GM's last caster's level for a condition (pp-16).
+7. After the caster chooses in "Which ward ends?" (pp-17), no toast shows to anyone: the new ring appears, the chosen effect's ring goes from its wearer's head, and the log keeps one line naming both. The wearer's player learns of it from the ring and the log.
+8. When the GM puts a capped effect on by hand for a caster at the cap (+ Status, "Whose?"), the same pop-up asks the GM which effect ends (pp-17).
+9. Critique finding 6 offered one change, "a full ring until the rest"; Francis's pick is read as that change (pp-16).
 
 ## Left open
 - ◈ A rest other than a night's, as a condition's length (pp-16), until a pack needs it.
-- ◈ The words of the toasts and the Counts lines beyond their leads are the voice guide's; the drawings' words are a draft.
+- ◈ The words of the toasts, the Counts lines and the pop-up "Which ward ends?" beyond their leads are the voice guide's; the drawings' words are a draft.

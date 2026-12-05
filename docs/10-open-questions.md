@@ -106,7 +106,7 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 
 **Save bonuses in the number** (the four questions here were ruled on 2026-11-25: `plans/dec-15-save-bonus.md`, Ruled 2026-11-25; `09`). What is left is work to come, not a question:
 - A status that changes saves (a blessing's +1 for some turns), a save set by hand, and creation's review: each stays as built until it has its own frame. The fight's save prompt is ◈ CS-3, above.
-- The shapes of the two pack-format flags (G-220, G-221) and a condition's short word (G-222): designed with the Pack Creator (`11`); the plan's row 8 is held until then. The short word's shape is proposed as ⚑ 4 of `design/rulings/player-pack-loop-a-2026-12-05.md` (pp-15), for the player and pack loop's sitting A.
+- The shapes of the two pack-format flags (G-220, G-221): designed with the Pack Creator (`11`); the plan's row 8 is held until then.
 - At the 5 December session: look at the 12 px line at the real table, at arm's length on a tablet lying flat. Nothing to build.
 
 **Wide PC screens** (2026-11-26, clo-21, `design/rulings/dec-creation-leftovers-2026-11-21.md`)
