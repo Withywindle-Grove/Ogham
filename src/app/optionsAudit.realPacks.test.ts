@@ -44,7 +44,13 @@ const settingWithParents = (stack: StackedPack[], choice: { packId: string; opti
   const choices: Record<string, Record<string, string>> = { [choice.packId]: { [choice.optionId]: choice.choiceId } };
   for (const [parentId, needed] of Object.entries(requiresOf(option))) {
     const home = sourcesOf(stack).find((s) => s.rules.some((r) => r.id === parentId && !r.extends));
-    if (home) choices[home.packId] = { ...choices[home.packId], [parentId]: needed[0]! };
+    // A parent the stack doesn't have, or one that needs a parent of its own, would leave the add-on at its default and
+    // test the wrong thing: this helper sets one level only, so either case stops the test with a message saying which.
+    if (!home) throw new Error(`${choice.optionId} requires ${parentId}, which no pack in its stack has as its own option`);
+    const parent = home.rules.find((r) => r.id === parentId && !r.extends)!;
+    if (parent.requires && Object.keys(parent.requires).length > 0)
+      throw new Error(`${choice.optionId} requires ${parentId}, which requires ${Object.keys(parent.requires).join(', ')} in turn: set that level too`);
+    choices[home.packId] = { ...choices[home.packId], [parentId]: needed[0]! };
   }
   return settingOfStack(stack, choices);
 };
