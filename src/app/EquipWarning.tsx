@@ -37,8 +37,13 @@ export interface EquipCheck {
  * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03).
  */
 export const asItem = (line: InventoryLine, context?: EquipContext | null): Value => {
-  const item: Record<string, Value> = { ...(line.details as Record<string, Value>), id: line.sourceEntryId ?? line.id, name: line.name };
+  const details = line.details as Record<string, Value>;
+  // The category the equip check reads (pp-5): the item's own, else the line's copy of it.
+  const category = typeof details.category === 'string' ? details.category : (line.category ?? '');
   const lookup = context?.item;
+  // An item with a base is read through it (pp-6, eq-1): the setting's base entry rides along; a base the setting lacks, none.
+  const base = lookup && typeof details.baseId === 'string' && details.baseId ? lookup(details.baseId) : null;
+  const item: Record<string, Value> = { ...details, category, id: line.sourceEntryId ?? line.id, name: line.name, ...(base ? { base } : {}) };
   const choices = lookup ? baseArmourChoices(line.details.armour) : null;
   if (!lookup || !choices) return item;
   const chosen = line.baseArmourId ? lookup(line.baseArmourId) : null;
@@ -50,7 +55,7 @@ export interface EquipContext {
   hooks: Record<string, unknown>[];
   /** The character, with its class, kindred and current class form (`formId`, eq-8). */
   character: Value;
-  /** The setting's item by its pack id (magic armour's bases), or null; without it a base isn't checked. */
+  /** The setting's item by its pack id (magic armour's bases, an item's `baseId`), or null; without it a base isn't checked. */
   item?: (id: string) => Value | null;
   /** The rules sets' weapon rules (07 `weaponRules`, eq-7), the pack on top first; null without any. */
   weaponRules?: Value;
