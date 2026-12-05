@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 64, the player and pack loop, sitting A (counted traits; a save tile's short word and the Light pop-up's rule; a timed condition and its end; a new effect ending the oldest). Approved with fixes, 2026-12-05</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), light and dark.
+     --text-save-line is 06's ruled 12 px for the at-times line (Save row; not built yet). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2); font-weight:600; }
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-save-line:12px; --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-36:36px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --sheet-side-column:320px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-pc-w:1440px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --light-glow:#B97F1C; --book-label:#B5482C; --bar-track:#E6E4DE; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --light-glow:#E6BA66; --book-label:#C9875A; --bar-track:#2A251E; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); }
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  /* the Player screen at a sideways tablet: the play column, and the sheet beside (06, Layouts) */
+  .two { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--sheet-side-column) + var(--space-8) * 3); height:calc(100% - var(--tap) - var(--space-3) - var(--tap) - var(--space-4)); }
+  .pc .two { grid-template-columns:minmax(0,1fr) calc(var(--sheet-side-column) + var(--space-8) * 4); }
+  .play { padding:var(--space-4) var(--space-5); overflow:hidden; }
+  .side { padding:var(--space-4); border-left:var(--line-hair) solid var(--rule); background:var(--surface); overflow:hidden; }
+  .one { padding:var(--space-3) var(--space-4); }
+  .tabs { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-around; min-height:calc(var(--tap) + var(--space-4)); border-top:var(--line-hair) solid var(--rule); background:var(--surface); align-items:center; font-size:var(--text-14); color:var(--muted); }
+  .tabs b { color:var(--ink); }
+  .head { display:flex; align-items:flex-start; gap:var(--space-3); flex-wrap:wrap; }
+  .portrait { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--bar-track); border:var(--line-hair) solid var(--rule); flex:none; }
+  .who { min-width:0; }
+  .who .nm { font-family:var(--font-heading); font-size:var(--text-30); font-weight:var(--weight-heading); line-height:1.1; overflow-wrap:anywhere; }
+  .who .sub { font-size:var(--text-14); color:var(--muted); }
+  .rings { display:flex; gap:var(--space-2); flex-wrap:wrap; margin-left:auto; }
+  .hsec { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); margin:var(--space-4) 0 var(--space-2); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* the Status ring (06): 52 px, 5 px stroke; tile 72 × 88; beside: words at its right */
+  .ring { display:inline-flex; flex-direction:column; align-items:center; width:72px; min-height:88px; text-align:center; font-size:var(--text-14); line-height:1.2; }
+  .ring.beside { flex-direction:row; width:auto; min-height:var(--tap); gap:var(--space-2); text-align:left; max-width:calc(var(--sheet-side-column) - var(--space-8)); }
+  .ring .w b { display:block; overflow-wrap:anywhere; }
+  .ring .w span { color:var(--muted); }
+  .ring svg { flex:none; }
+  .ring svg .trk { stroke:var(--rule); }
+  .ring svg text { font-family:var(--font-body); font-weight:var(--weight-bold); }
+  /* the HP box, as built: the figure and its squares */
+  .hp { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); }
+  .hp .lbl { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .hp .fig { font-size:var(--text-48); font-weight:var(--weight-bold); line-height:1; }
+  .hp .sq { width:56px; height:56px; border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-24); background:var(--sheet); }
+  .hpbar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--bar-track); margin-top:var(--space-2); }
+  .hpbar i { display:block; height:100%; width:80%; border-radius:var(--radius-pill); background:var(--ink); }
+  .item { display:flex; align-items:center; justify-content:space-between; min-height:var(--tap); border-bottom:var(--line-hair) solid var(--rule); font-size:var(--text-20); }
+  .item .s { font-size:var(--text-14); color:var(--muted); }
+  /* Stat tiles and Save tiles (06): the label in plain words, muted; the figure; the at-times line at 12 px */
+  .tiles { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:var(--space-1); }
+  .tile { background:var(--sheet); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:var(--space-1); text-align:center; min-height:var(--tap); display:flex; flex-direction:column; align-items:center; }
+  .tile .l { font-size:var(--text-14); color:var(--muted); overflow-wrap:break-word; hyphens:none; }
+  .tile .f { font-size:var(--text-24); font-weight:var(--weight-bold); line-height:1.1; }
+  .tile .at { font-size:var(--text-save-line); line-height:1.25; }
+  .tile .at b { color:var(--ink); font-weight:normal; }
+  .tile .at span { color:var(--muted); }
+  .acrow { display:flex; gap:var(--space-2); }
+  .acrow .tile { flex:1; }
+  .acrow .tile .f { font-size:var(--text-36); }
+  /* the Traits section (06, cs-7): trait chips grouped by source */
+  .tg { font-size:var(--text-14); color:var(--muted); margin:var(--space-2) 0 var(--space-1); }
+  .chips { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+  .chip { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius-sheet); background:var(--sheet); box-sizing:border-box; overflow-wrap:anywhere; max-width:100%; }
+  .chip .q { color:var(--muted); }
+  .pip { display:inline-block; width:var(--space-2); height:var(--space-2); border-radius:var(--radius-pill); background:var(--ink); margin-left:var(--space-1); }
+  .pip.o { background:transparent; border:var(--line-hair) solid var(--ink); box-sizing:border-box; }
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--ink); flex:none; font-size:var(--text-20); }
+  /* the pop-up in the book's format (Player tab pop-ups, tfb-1): title, lines with the label colour, Got it */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 2); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) auto var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .pop .hd .big { font-size:var(--text-36); font-weight:var(--weight-bold); }
+  .pop p { margin:0 0 var(--space-2); }
+  .ln { margin:0 0 var(--space-1); }
+  .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .rows { margin:0 0 var(--space-2); padding:0; list-style:none; }
+  .rows li { display:flex; justify-content:space-between; gap:var(--space-3); min-height:var(--space-6); align-items:center; border-bottom:var(--line-hair) solid var(--rule); }
+  .rows li.at { color:var(--muted); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; max-height:calc(100% - var(--space-8)); overflow:hidden; }
+  .new { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  /* the toast (06, Toast): above the tab bar */
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--tap) + var(--space-4) + var(--space-3)); width:min(calc(100% - var(--space-4) * 2), calc(var(--device-cut-w) - var(--space-5) * 2)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; z-index:6; }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  /* a figure stepper (06, Stepper, figure variant) */
+  .stepper { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .stepper .v { min-width:var(--space-8); text-align:center; font-size:var(--text-24); font-weight:var(--weight-bold); }
+  .ph .hp { flex-wrap:wrap; }
+  .ph .hp .lbl { flex-basis:100%; }
+  .hp .fig { white-space:nowrap; }
+  .grey { filter:grayscale(1); }
+  /* a pick in a pop-up you act in (the Light pick, “Which light?”, page 35): one full-width row a choice, each acting at once */
+  .pick { display:flex; flex-direction:column; gap:var(--space-2); margin:0 0 var(--space-2); }
+  .pick .btn { width:100%; justify-content:flex-start; text-align:left; white-space:normal; flex-direction:column; align-items:flex-start; gap:0; padding:var(--space-2) var(--space-3); }
+  .pick .btn span { font-weight:normal; color:var(--muted); font-size:var(--text-14); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only. "Fen Rules" stands for the setting. Kindreds, classes, traits, conditions,
+// spells and lights are made up for this page.
+const TONE = { boon:'var(--info)', harm:'var(--danger)', light:'var(--light-glow)', neutral:'var(--ink)' };
+// a Status ring: frac of time left (null: no end, dashed), tone, the letter standing for its symbol
+const ringSvg = (frac, tone, sym, size = 52, sw = 5) => {
+  const r = (size - sw) / 2, c = 2 * Math.PI * r, col = TONE[tone];
+  const arc = frac == null ? '' : `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${c*frac} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/>`;
+  return `<svg width="${size}" height="${size}" aria-hidden="true"><circle class="trk" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke-width="${sw}" ${frac == null ? `stroke-dasharray="4 4"` : ''}/>${arc}<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="${col}" font-size="${size/2.6}">${sym}</text></svg>`;
+};
+const ring = (name, left, frac, tone, sym, beside = true) => `<span class="ring${beside ? ' beside' : ''}" role="button" aria-label="${name}, ${left}: open it">${ringSvg(frac, tone, sym)}<span class="w"><b>${name}</b><span>${left}</span></span></span>`;
+const bar = (t) => `<div class="bar"><span class="ico" role="button" aria-label="Menu">☰</span><span class="t">${t}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const tabs = `<div class="tabs" role="tablist"><b>Player</b><span>Pack</span><span>Spells</span><span>Party</span><span>Log</span></div>`;
+const head = (rings, name = 'Bram Underhollow') => `<div class="head"><span class="portrait"></span><div class="who"><div class="nm">${name}</div><div class="sub">Stone kin Lantern Warden, level 5</div></div><div class="rings">${rings}</div></div>`;
+const hp = `<div class="hp"><span class="lbl">Hit points</span><span class="fig">22 of 27</span><span style="flex:1"></span><span class="sq" role="button" aria-label="Take 1 damage">−</span><span class="sq" role="button" aria-label="Heal 1">+</span></div><div class="hpbar"><i></i></div>`;
+const atHand = `<div class="hsec">At hand</div><div class="item"><span>Reed spear <span class="s">1d6</span></span></div><div class="item"><span>Storm lantern <span class="s">Lit, 4 turns left</span></span></div>`;
+const tile = (l, f, at = '', heard = '') => `<span class="tile" role="button" aria-label="${l} ${f}${at ? ', ' + (heard || at.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')) : ''}: where it comes from"><span class="l">${l}</span><span class="f">${f}</span>${at ? `<span class="at">${at}</span>` : ''}</span>`;
+const at = (n, w) => `<b>${n}</b>&nbsp;<span>vs ${w}</span>`;
+// finding 4 (the critique's row 5): the tile shows the short word and is heard with the whole words, as its Breakdown says them
+const saves = (short = true) => `<div class="hsec">Saves</div><div class="tiles">${tile('Doom', 12, at(10, short ? 'rot' : 'marsh-rot fever'), '10 vs marsh-rot fever')}${tile('Wands', 13)}${tile('Stone', 11)}${tile('Breath', 14, at(13, short ? 'smoke' : 'the smoke of burning peat'), '13 vs the smoke of burning peat')}${tile('Spells', 15)}</div>`;
+const acRow = `<div class="acrow">${tile('Armour class', 15, '<span>16 in the dark</span>')}${tile('Attack', '+3')}</div>`;
+const chip = (name, extra = '') => `<span class="chip" role="button" aria-label="${name.replace(/<[^>]+>/g, '')}${extra.replace(/<[^>]+>/g, '')}: open its entry"><span>${name}${extra ? `<span class="q">${extra}</span>` : ''}</span></span>`;
+// finding 1 (the critique's row 2): no ", counts" on a chip; the Breakdowns and the entry's Counts line say it
+const traits = () => `<div class="hsec">Traits</div>
+  <div class="tg">Kindred: Stone kin</div><div class="chips">${chip('Dark sight')}${chip('Stone-sure')}${chip('Kin of the Long Halls beneath the Drowned Causeway')}</div>
+  <div class="tg">Class: Lantern Warden</div><div class="chips">${chip('Lantern ward<span class="pip"></span><span class="pip o"></span>')}${chip('Unarmoured grace')}${chip('Far glow', ', lv 7')}</div>
+  <div class="tg">Picked: Hedge gifts</div><div class="chips">${chip('Bark hide')}</div>`;
+const sideA = `${acRow}${saves(true)}${traits()}`;
+const playerA = (kind) => `${bar('Bram Underhollow')}<div class="two"><div class="play">${head(ring('Lamp-dazzle', 'until you rest', 1, 'harm', 'L'))}${hp}${atHand}</div><div class="side">${sideA}</div></div>${tabs}`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const X = `<span class="i44" role="button" aria-label="Close">✕</span>`;
+const pop = (title, body, fig = '') => `<div class="scrim"></div><div class="pop" role="dialog" aria-label="${title}"><div class="hd"><b>${title}</b>${fig ? `<span class="big">${fig}</span>` : '<span></span>'}${X}</div>${body}<div class="ef"><span class="btn" role="button">Got it</span></div></div>`;
+const toast = (w, undo = true) => `<div class="toast" role="status"><span>${w}</span>${undo ? '<span class="u" role="button">Undo</span>' : ''}</div>`;
+
+// ---- 64-A: the traits, and the bonuses counted (pp-14; AC by level, pp-8) ----
+const acPop = pop('Armour class', `<ul class="rows">
+  <li><span>Unarmoured, Lantern Warden level 5</span><b>13</b></li>
+  <li><span>Stone kin (kindred)</span><b>+1</b></li>
+  <li><span>Bark hide (trait)</span><b>+1</b></li>
+  <li class="at"><span>In the dark: Stone-sure (kindred)</span><b>+1, at times</b></li></ul>
+  <p class="small">No armour worn, so your class’s armour class for your level is used. At times: 16 in the dark.</p>`, '15');
+const entryPop = pop('Stone-sure', `<p>Stone kin stand firm and see by the faintest glow under the hills.</p>
+  <p class="ln new"><span class="lb">Counts</span>+1 to armour class, in the dark only (shown on your Armour class tile). +10 % to experience (in your Experience bonus). +1 to your retainers’ loyalty.</p>
+  <p class="ln"><span class="lb">From</span>Kindred: Stone kin</p>
+  <p class="small">From your setting’s rules: Fen Rules, p. 12.</p>`);
+const hpEntry = pop('Bark hide', `<p>Your skin toughens like old bark when you rest among trees.</p>
+  <p class="ln new"><span class="lb">Counts</span>+1 to armour class. Bonus hit points at your level (5): 2d4, until you rest.</p>
+  <p class="ln"><span class="lb">From</span>Picked: Hedge gifts</p>`);
+const fA1 = dev('tab', '64-A1-traits-counted-tablet', playerA());
+const fA2 = dev('tab', '64-A2-ac-breakdown-tablet', playerA() + acPop);
+const fA3 = dev('tab', '64-A3-trait-counts-tablet', playerA() + entryPop);
+const fA4 = dev('pc', '64-A4-traits-counted-pc', playerA());
+const sheetPh = `${bar('Sheet')}<div class="one">${acRow}${saves(true)}${traits()}</div>${tabs}`;
+const fAp1 = dev('ph', '64-A5-traits-counted-375', sheetPh);
+const fAp2 = dev('ph', '64-A6-trait-counts-375', sheetPh + hpEntry);
+
+// ---- 64-B: a save tile's short word (pp-15, ⚑ 4); "The rule" in the Light pop-up (⚑ 5) ----
+const sideB = (short) => `${saves(short)}`;
+const playerB = (short) => `${bar('Bram Underhollow')}<div class="two"><div class="play">${head('')}${hp}${atHand}</div><div class="side">${sideB(short)}<p class="small" style="margin-top:var(--space-2)">${short ? 'With <code>short</code>: “10 vs rot”.' : 'Today, with no short word: the whole words wrap.'}</p></div></div>${tabs}`;
+const lightPop = pop('Storm lantern', `<div style="display:flex;gap:var(--space-3);align-items:center;margin-bottom:var(--space-2)">${ringSvg(4/6, 'light', 'S')}<span><b>Lit, 4 turns left.</b> 3 refills left.</span></div>
+  <p class="ln"><span class="lb">The rule</span>Lights a 30-foot circle. Put down, it keeps burning; dropped in a fight, it goes out on 1–2 on a d6. Refill from a flask of lamp oil.</p>
+  <div class="ef" style="justify-content:flex-start;margin-top:0"><span class="btn" role="button">Put out</span></div>`);
+const sceneB = `${bar('Scene')}<div class="two"><div class="play"><div class="hsec">The Sunken Stair</div><p>Water to the ankle; the steps go down into the dark.</p></div><div class="side"><div class="hsec">Party</div><p class="small">Bram, Ada, Cole</p></div></div>${tabs}${lightPop}`;
+const fB1 = dev('tab', '64-B1-save-short-word-tablet', playerB(true));
+const fB1b = dev('tab', '64-B1b-save-no-short-word-tablet', playerB(false));
+const fB2 = dev('tab', '64-B2-light-the-rule-tablet', sceneB);
+const fBp1 = dev('ph', '64-B3-save-short-word-375', `${bar('Sheet')}<div class="one">${saves(true)}${gap}${saves(false)}</div>${tabs}`);
+const fBp2 = dev('ph', '64-B4-light-the-rule-375', `${bar('Scene')}<div class="one"><div class="hsec">The Sunken Stair</div></div>${tabs}${lightPop}`);
+
+// ---- 64-C: a timed condition, its time left, and its end (pp-16, ⚑ 6, ⚑ 7) ----
+const R3 = ring('Reed-pollen sneeze', '1 turn left', 1/5, 'harm', 'R', false) + ring('Mire-sleep', '2 days left', 2/4, 'harm', 'M', false) + ring('Lamp-dazzle', 'until you rest', 1, 'harm', 'L', false);
+const R2 = ring('Mire-sleep', '2 days left', 2/4, 'harm', 'M') + ring('Lamp-dazzle', 'until you rest', 1, 'harm', 'L');
+const playerC = (rings, extra = '') => `${bar('Bram Underhollow')}<div class="two"><div class="play">${head(rings)}${hp}${atHand}</div><div class="side">${acRow}${saves(true)}</div></div>${tabs}${extra}`;
+const statusSheet = pop('Mire-sleep', `<div style="display:flex;gap:var(--space-3);align-items:center;margin-bottom:var(--space-2)">${ringSvg(2/4, 'harm', 'M', 84, 7)}<span><b>2 of 4 days left.</b><br>Ends after 4 days: the caster’s level (4).</span></div>
+  <p>Drowsy and slow: −1 to hit, and you wake last.</p>
+  <p class="ln"><span class="lb">Source</span>Hettie’s Mire-sleep (a spell)</p>
+  <p class="ln"><span class="lb">Set by</span>Your GM, day 3 of the Thaw</p>`);
+const gmAsk = `${bar('Add a status')}<div class="one" style="max-width:var(--device-cut-w);margin:0 auto"><div class="hsec">Mire-sleep on Bram</div><p>Lasts as many days as the caster’s level.</p>
+  <p class="ln"><b>Caster’s level</b></p><div class="stepper"><span class="btn" role="button" aria-label="One less">−</span><span class="v">4</span><span class="btn" role="button" aria-label="One more">+</span></div><p class="small">4 days. Last time: 4.</p>
+  <div style="display:flex;justify-content:flex-end;gap:var(--space-2)"><span class="btn" role="button">Back</span><span class="btn pri" role="button">Add Mire-sleep</span></div></div>`;
+const fC1 = dev('tab', '64-C1-timed-rings-tablet', playerC(R3));
+const fC2 = dev('tab', '64-C2-timed-sheet-tablet', playerC(R3, statusSheet));
+const fC3 = dev('tab', '64-C3-timed-ended-tablet', playerC(R2, toast('Reed-pollen sneeze ended for Bram.', false)));
+const fC4 = dev('tab', '64-C4-gm-asks-level-tablet', gmAsk);
+const phC = (rings, extra = '', who = 'Bram Underhollow') => `${bar(who)}<div class="one">${head(rings, who.split(' ')[0])}${hp}${atHand}</div>${tabs}${extra}`;
+const R3ph = ring('Reed-pollen sneeze', '1 turn left', 1/5, 'harm', 'R', false) + ring('Mire-sleep', '2 days left', 2/4, 'harm', 'M', false) + ring('Lamp-dazzle', 'until you rest', 1, 'harm', 'L', false);
+const fCp1 = dev('ph', '64-C5-timed-sheet-375', phC(R3ph, statusSheet));
+const fCp2 = dev('ph', '64-C6-timed-ended-375', phC(R2.replace(/ beside/g, ''), toast('Reed-pollen sneeze ended for Bram.', false)));
+const fCg = dev('ph', '64-C7-rings-grey-375', `<div class="one grey"><div class="rings">${R3ph}${ring('Lantern ward', '3 turns left', 3/6, 'boon', 'W', false)}</div></div>`);
+
+// ---- 64-D: a caster at the cap asked which effect ends (pp-17, ⚑ 8; ⚑ 9 ruled "Ask first") ----
+const RD = ring('Lamp ward', '6 turns left', 1, 'boon', 'W');
+const wardSheet = pop('Lamp ward', `<div style="display:flex;gap:var(--space-3);align-items:center;margin-bottom:var(--space-2)">${ringSvg(1, 'boon', 'W', 84, 7)}<span><b>6 of 6 turns left.</b><br>Yours: 2 of 2 running (on Ada, on Cole).</span></div>
+  <p>+1 to saves while the lamp burns.</p><p class="ln"><span class="lb">Source</span>Ada’s Lantern wards</p>`);
+// a pop-up you act in (Player tab pop-ups, tfb-1): its title, ✕, the words, one row a running effect; no Got it, no accent, nothing picked first
+const askPop = `<div class="scrim"></div><div class="pop" role="dialog" aria-label="Which ward ends?"><div class="hd"><b>Which ward ends?</b><span></span>${X}</div>
+  <p>Your Lantern wards: 2 of 2 running. End one, and Lamp ward goes on Ada.</p>
+  <div class="pick"><span class="btn" role="button" aria-label="End Mist ward on Bram Underhollow, the oldest, 2 turns left">Mist ward on Bram Underhollow<span>The oldest. 2 turns left</span></span><span class="btn" role="button" aria-label="End Lamp ward on Cole Ashgrove-under-the-Long-Causeway, 5 turns left">Lamp ward on Cole Ashgrove-under-the-Long-Causeway<span>5 turns left</span></span></div>
+  <p class="small">Close this and nothing changes: Lamp ward does not go on.</p></div>`;
+const playerD = (extra, rings = RD) => `${bar('Ada Fenwright')}<div class="two"><div class="play">${head(rings, 'Ada Fenwright')}${hp}${atHand}</div><div class="side">${acRow}${saves(true)}</div></div>${tabs}${extra}`;
+const fD1 = dev('tab', '64-D1-ask-which-ends-tablet', playerD(askPop, ''));
+const fD2 = dev('tab', '64-D2-ward-sheet-tablet', playerD(wardSheet));
+const fDp1 = dev('ph', '64-D3-ask-which-ends-375', phC('', askPop, 'Ada Fenwright'));
+
+document.getElementById('out').innerHTML = `
+<h1>Page 64: the player and pack loop, sitting A</h1>
+<p class="note"><b>Approved with fixes, 2026-12-05.</b> Francis at sitting A: “Approve”, with the critique’s findings he picked by number, “1,4,6” (numbered from the first finding after the score: the rows 2, 5 and 7 below), and frame D redrawn to his ⚑ 9 ruling, “Ask first”. ⚑ 1 to ⚑ 8 were ruled “A”, the leans as drawn. The phone frames are Claude’s, approved by Home One after a hand audit against the 375 px rules. The fixes, drawn here: no “, counts” on a trait’s chip (A1 to A6); a save tile with a short word is heard with the whole words (B1, B3; the picture is unchanged); “until you rest” is a full ring, not a dashed track (A1 to A4, C1 to C3, C5 to C7); D1 and D3 are the pop-up that asks which effect ends. Four drawings (pp-20): A the traits and their counted bonuses (pp-14, with AC by level, pp-8); B a save tile’s short word and “The rule” in the Light pop-up (pp-15); C a timed condition, its time left and its end (pp-16); D a caster at the cap asked which effect ends (pp-17). Tablet landscape first, then the PC where it differs, then the phone. The rulings are in <code>docs/design/rulings/player-pack-loop-a-2026-12-05.md</code>. Drawn from 06’s component rows and the approved pages (players/05, december/26, 28, 35, 42), not from pictures of the built app: the play column is simplified to its head, hit points and At hand, and the sheet beside is drawn wide enough for 06’s 97 px save tiles at 1180 px.</p>
+
+<h1>A. The traits, and the bonuses counted (pp-14)</h1>
+${frame('64-A1', '<b>Tablet, the Player screen with the sheet beside.</b> The Traits section as built (chips by source, cs-7). A trait whose bonus is counted has no word of its own on the chip (finding 1, the critique’s row 2, dropped “, counts”): the figures’ Breakdowns and the entry’s Counts line say it; “, lv 7” stays as built. The Armour class tile shows the counted figure, 15, and its at-times line, “16 in the dark”, since that bonus only holds at times. Messy: a 48-letter trait name wraps inside its chip.', pair(fA1))}
+${frame('64-A2', '<b>Tablet, the Armour class tile tapped.</b> The Breakdown as built: one row a part. New: the unarmoured row from the class’s level (pp-8), the kindred’s and a picked trait’s rows named by source, the at-times row muted and not added in.', pair(fA2))}
+${frame('64-A3', '<b>Tablet, a trait’s entry.</b> One new labelled line, <b>Counts</b>, after what it does: what it adds and where it shows. Experience and retainers’ loyalty have no tile here, so the line is where a player learns of them.', pair(fA3))}
+${frame('64-A4', '<b>PC (1440).</b> The same; the sheet beside is wider. Nothing else differs.', pair(fA4))}
+${frame('64-A5, A6', '<b>Phone, 375 (Claude’s).</b> The full sheet in one column; the entry as a sheet from the foot, here a trait with bonus hit points by level.', pair(fAp1) + gap + pair(fAp2))}
+
+<h1>B. A save tile’s short word, and the Light pop-up’s rule (pp-15)</h1>
+${frame('64-B1', '<b>Tablet, with <code>short</code> (⚑ 4, ruled A).</b> The at-times line reads “10 vs rot” and “13 vs smoke”, one line each; the Breakdown keeps the whole words, and the tile is heard with them (“Doom 12, 10 vs marsh-rot fever”; finding 4, the critique’s row 5), so the short word is only what the eye reads.', pair(fB1))}
+${frame('64-B1b', '<b>Tablet, the same today, with no short word.</b> For comparison: the ruled wrap of 2026-11-25. A pack with no <code>short</code> keeps this.', pair(fB1b))}
+${frame('64-B2', '<b>Tablet, the Light pop-up (PL8) with its rule.</b> Under the state, the labelled line “The rule”, read from the light type’s <code>notes</code> (⚑ 5, ruled A). With none, no line. Put out and Got it are drawn from the Light pop-up’s description, not from a picture of it (to check at the spec).', pair(fB2))}
+${frame('64-B3, B4', '<b>Phone, 375.</b> Five tiles across at about 59 px. Top, with <code>short</code>: “10 vs rot” on one line, “13 vs smoke” on two (the ruled break, “13 vs” / “smoke”). Below, today with none: three and four lines. The pop-up as a sheet from the foot.', pair(fBp1) + gap + pair(fBp2))}
+
+<h1>C. A timed condition, its time left and its end (pp-16)</h1>
+${frame('64-C1', '<b>Tablet, three timed statuses in the head.</b> Three or more are bare rings with their name and time under them (06). Turns, days and a rest: “1 turn left”, “2 days left”, “until you rest”, a full ring until the rest (finding 6, the critique’s row 7: a dashed track reads as no end).', pair(fC1))}
+${frame('64-C2', '<b>Tablet, the status’s sheet.</b> The big ring; “2 of 4 days left.”; how it ends, with the caster’s level the length came from (⚑ 6, ruled A).', pair(fC2))}
+${frame('64-C3', '<b>Tablet, the moment it ends (⚑ 7, ruled A).</b> The ring goes at once and the rest close up; a toast with no Undo, since nobody did anything; the log keeps “ended: its time ran out”.', pair(fC3))}
+${frame('64-C4', '<b>Tablet, the GM’s + Status for a length by the caster’s level (⚑ 6, ruled A).</b> Put on by hand, it asks the one figure it needs, with a figure stepper, filled from last time. A spell that puts it on skips this.', pair(fC4))}
+${frame('64-C5, C6', '<b>Phone, 375.</b> The sheet from the foot; the end’s toast above the tab bar.', pair(fCp1) + gap + pair(fCp2))}
+${frame('64-C7', '<b>The rings in grey.</b> Harm and boon differ by colour, and also by symbol and words; nothing rests on colour alone.', pair(fCg))}
+
+<h1>D. A caster at the cap is asked which effect ends (pp-17)</h1>
+${frame('64-D1', '<b>Tablet, Ada puts on a third ward with two running (⚑ 9, ruled “Ask first”; redrawn).</b> Before anything changes, a pop-up you act in asks “Which ward ends?”: one row a running ward, the oldest first and named so, each row ending that ward and putting the new one on at once. Nothing is picked first; no accent; no Got it. ✕, Escape or a tap outside closes it and nothing changes: the new ward does not go on. A named exception to hard rule 10 (undo over confirm), ruled knowingly by Francis. After the choice: Ada’s ring appears, the chosen ward’s ring goes from its wearer, and the log keeps one line naming both; no toast (an assumption). Behind it, Ada’s head has no ring yet. Messy: a long name wraps inside its row.', pair(fD1))}
+${frame('64-D2', '<b>Tablet, the ward’s sheet, after the choice.</b> One line says how many of the caster’s run and on whom (⚑ 8, ruled A: counted by Source). Unchanged.', pair(fD2))}
+${frame('64-D3', '<b>Phone, 375.</b> The same pop-up as a sheet from the foot; each row 44 px or more, 8 px apart; the long name wraps in its row.', pair(fDp1))}
+
+<h1>Critique (impeccable critique, followed by hand by the drawer: the skill is not installed here, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Sitting A (Francis’s number)</th></tr>
+<tr><td>1</td><td>Score 29 of 40 (status 3, language 3, control 3, consistency 3, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 3, help 3). Walked as: a player checking why their armour class is 15; a player glancing at saves in a fight; the GM putting a timed condition on by hand; a caster putting on a third ward.</td><td>For reading.</td><td>Not a finding to pick.</td></tr>
+<tr><td>2</td><td><b>“, counts” on a chip</b> (64-A1) is a new word on a calm list, and a player still has to open the entry to learn what it counts.</td><td>Drop it: the figures’ Breakdowns and the entry’s Counts line say it. Or keep it as drawn. Francis picks.</td><td><b>Picked (1).</b> Dropped: A1 to A6.</td></tr>
+<tr><td>3</td><td><b>The at-times row in the Breakdown</b> (64-A2) reads “+1, at times” in muted words beside counted rows; a player may add it in by eye.</td><td>Keep it muted, under the total’s line, with the tile’s “16 in the dark” saying the sum. No change drawn.</td><td>Not picked (2).</td></tr>
+<tr><td>4</td><td><b>The Counts line mixes three figures</b> (64-A3); with five it becomes a paragraph.</td><td>One sentence a figure, as drawn; past three, a list (the book format’s list block).</td><td>Not picked (3).</td></tr>
+<tr><td>5</td><td><b>A short word loses meaning</b> (64-B1): “vs rot” for “marsh-rot fever” may be read as any rot.</td><td>The pack’s choice; the Breakdown says it whole, and the tile is heard with the whole words. The checker’s 12-letter note keeps it short.</td><td><b>Picked (4).</b> As proposed: the tile is heard with the whole words, the Breakdown says them whole, the checker’s note stands (B1, B3; the drawing is unchanged).</td></tr>
+<tr><td>6</td><td><b>The end’s toast has no action</b> (64-C3), so it is a notice in a place made for Undo.</td><td>Accept: the Toast part holds a toast without Undo (06). Alternative: the log line alone, no toast. Francis picks with ⚑ 7.</td><td>Not picked (5); ⚑ 7 ruled A: the toast stays.</td></tr>
+<tr><td>7</td><td><b>“until you rest”</b> (64-C1) under a dashed ring reads as “no end” to someone who knows the dashed track.</td><td>The words carry it; the dashed track stays “no arc to count”. Or a full ring until the rest. Lean: as drawn.</td><td><b>Picked (6).</b> A full ring until the rest (06: “past the span: a full ring”): A1 to A4, C1 to C3, C5 to C7.</td></tr>
+<tr><td>8</td><td><b>Ending someone else’s effect without asking</b> (64-D1): Bram’s player loses Mist ward from Ada’s tap.</td><td>Bram’s player gets the toast “Mist ward ended: Ada’s new ward took its place.” (not drawn); Undo is Ada’s.</td><td>Not picked (7); overtaken by ⚑ 9, “Ask first”: nothing ends without the caster choosing.</td></tr>
+<tr><td>9</td><td><b>The GM’s caster-level ask</b> (64-C4) is a step more for a status put on by hand.</td><td>Filled from last time; a spell skips it. Accept.</td><td>Not picked (8).</td></tr>
+</table>
+
+<h1>Self-review and the phone audit (impeccable audit by hand; Hallmark’s rules read and applied where they fit)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: time left on every ring, the end announced, the cap’s count on the sheet. Match: the setting’s words; “until you rest”. Control: a caster at the cap chooses which ward ends, and can close the pop-up to change nothing; the GM can put an ended status back. Consistency: built parts only (Status ring, Breakdown, Traits section, Save row, Toast, Stepper, the book format’s labelled line). Error prevention: the caster’s level asked, not guessed; no ward ended by surprise (D1). Recognition: the Counts line says where a bonus shows. Flexibility: none added. Minimalism: one new line per drawing; the chips’ extra word dropped. Recovery: closing D1’s pop-up changes nothing. Help: the entries.</td></tr>
+<tr><td>Every state</td><td>Drawn: counted and at-times bonuses; a short word and none; a light with and without its rule (none: no line, not drawn); turns, days, a rest; the end; the cap reached and the ask (D1, D3), and the sheet after it (D2). Not drawn: loading, error, offline (as built for these parts); a jump of the clock ending several at once (one toast, “3 statuses ended: …”, words only); a status whose length is words (no timer, as today).</td></tr>
+<tr><td>Contrast (worked out from tokens.css, light / dark)</td><td>Ink on the sheet 17.89 / 14.44 and on the surface 15.82 / 14.63; muted on the sheet 7.13 / 7.54 and on the surface 6.31 / 7.63; the book label on the popup 5.35 / 5.26; the info edge on the popup 7.05 / 7.10; the danger arc on the page 7.79 / 7.82 and on the popup 8.15 / 6.41; the info arc on the page 6.74 / 8.66; the light glow on the page 3.28 / 10.47 and on the popup 3.43 / 8.59 (a graphic: 3 to 1 needed); a control’s edge on the sheet 3.75 / 3.83 and on the pop-up 3.75 / 3.45; ink on the pop-up 17.89 / 13.01; muted on the pop-up (D1’s rows’ second lines and the foot line) 7.13 / 6.79. The at-times line at 12 px is ink and muted on the sheet, as above. These are computed from the token values, not measured on the pictures.</td></tr>
+<tr><td>Colour alone</td><td>Harm and boon rings differ by tone; each also has its symbol and words (64-C7 in grey). “Counts” is a word, not a colour.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Chips, tiles, rings (72 × 88 tiles, 44 px beside), Got it, Undo, the stepper’s − and +, D1’s rows (8 px apart) and ✕: all 44 px or more; chips and rings 8 px apart; save tiles 4 px apart as built (each tile is one tap that opens the same Breakdown sheet, so the gap is the built one, not changed here).</td></tr>
+<tr><td>375 px</td><td>Every phone frame is 375 wide; five save tiles across at about 59 px, “10 vs rot” on one line; the long trait name wraps in its chip; C6’s toast holds one line; D3’s rows wrap their long name inside the row. Three rings under a head at 375 wrap below the name.</td></tr>
+<tr><td>Messy data</td><td>A 48-letter trait name; a 37-letter character name in D1’s rows; “the smoke of burning peat” as a condition with no short word; three statuses; 0 of a bonus not drawn (a trait with nothing counted shows no Counts line).</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No greyed button; one ask before acting (D1, D3): the named exception to rule 10 Francis ruled for ⚑ 9, “Ask first”; no other confirm; one accent at most (C4’s Add Mire-sleep; none elsewhere, none in D1).</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above, after the fixes and D3’s redraw. Approved by Claude (Home One), 2026-12-05.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; WebKit; the real Status ring symbols (a letter stands in for each); these frames beside pictures of the built screens; the D pop-up’s heading is drawn in ink here, as every pop-up on this page, where the built Player tab pop-up you act in takes the book’s red heading (tfb-1).</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
