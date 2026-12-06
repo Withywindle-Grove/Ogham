@@ -15,3 +15,19 @@
   display: flex;
   padding-top: var(--space-1);
 }
+
+/* The Mark variant (65-9; 65-14): after a log line's words, the closed eye and "Only you" in the ink and bold, on one
+   line of their own if the words run long. */
+.gm-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-1);
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.gm-mark svg {
+  flex: none;
+}

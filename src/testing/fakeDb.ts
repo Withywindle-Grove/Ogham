@@ -83,6 +83,8 @@ export interface FakeWorld {
     | 'table_pins'
     | 'table_reads'
     | 'waiting_encounters'
+    | 'check_dismissals'
+    | 'encounter_answers'
     | 'character_lights'
     | 'weather_rolls'
     | 'marching_orders'
@@ -199,6 +201,10 @@ export function createFakeDb(): FakeWorld {
     table_reads: [],
     // Encounter waiting cards (M5b step 2), the GM's alone.
     waiting_encounters: [],
+    // Due encounter checks the GM dismissed (G-225, EN2's check_dismissals), the GM's alone.
+    check_dismissals: [],
+    // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
+    encounter_answers: [],
     // Lights (M5 step 7): one row per character, made by the database with it (here, when first read).
     character_lights: [],
     // Today's weather (M5b).
@@ -399,6 +405,10 @@ export function createFakeDb(): FakeWorld {
             table === 'table_reads' ||
             // Like the database (M5b step 2): waiting encounters are the GM's alone.
             table === 'waiting_encounters' ||
+            // Like the database (G-225, EN2): a dismissed check's line is the GM's alone.
+            table === 'check_dismissals' ||
+            // Like the database (EN2, enc-21): the reaction's line is the GM's alone; surprise, distance and initiative are everyone's.
+            (table === 'encounter_answers' && row.kind === 'reaction') ||
             // Like the database (M5b step 1): Lost lines are the GM's (players read the state itself). So is a change
             // to a travel row that isn't a travel command's own line or its undo (fm-1: an activity's cost, a secret
             // activity the GM accepted).
@@ -727,7 +737,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -874,7 +884,7 @@ export function createFakeDb(): FakeWorld {
       Object.assign(row, before);
       // Like the database (…_m8b_0_safe_place_answer.sql): an expedition under way again forgets In a safe place?.
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
-      if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
+      if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
     }
     return { data: cameBack, error: null };
@@ -1070,6 +1080,7 @@ export function createFakeDb(): FakeWorld {
       | 'check_results'
       | 'table_pins'
       | 'waiting_encounters'
+      | 'check_dismissals'
       | 'character_lights'
       | 'inventory_lines'
       | 'marching_orders'
@@ -3769,6 +3780,109 @@ export function createFakeDb(): FakeWorld {
       log('waiting_encounters', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like public.meet_encounter (EN2): a waiting card made at a place, for the pieces the GM picked there, with no hit;
+    // in a split party `party_group` names the group that meets them. Its line is the GM's, Verbose.
+    meet_encounter: ({ place, pieces, party_group }, tag) => {
+      const made = madeBy('waiting_encounters', tag);
+      if (made) return copy(tables.waiting_encounters.find((w) => w.id === made.target_id));
+      const met = tables.places.find((p) => p.id === place);
+      if (!met || !isGmOf(met.campaign_id)) return refused("You don't have permission to do that.");
+      if (met.undone) return raised('That place was undone.');
+      if (!Array.isArray(pieces) || pieces.length === 0) return raised('Pick who they meet first.');
+      for (const picked of pieces as unknown[]) {
+        const p = (picked && typeof picked === 'object' ? picked : {}) as Record<string, unknown>;
+        if (!p.piece && !trimmed(p.statBlockId) && !trimmed(p.npcId)) return raised("That isn't someone at this place.");
+        // A count is a whole number from 1 to 999, or a short dice count as the book writes it (C2 "A").
+        const dice = typeof p.count === 'string' && p.count.length <= 12 && /^[0-9]{0,2}d[0-9]{1,3}([+-][0-9]{1,3})?$/i.test(p.count);
+        if (p.count !== undefined && !dice && (!Number.isInteger(p.count) || Number(p.count) < 1 || Number(p.count) > 999)) return raised("That isn't someone at this place.");
+        if (p.piece && !tables.place_pieces.some((pp) => pp.id === p.piece && pp.place_id === met.id && !pp.undone)) return raised("That isn't someone at this place.");
+      }
+      const row: Row = {
+        id: newId('waiting'),
+        campaign_id: met.campaign_id,
+        expedition_id: tables.expeditions.find((x) => x.campaign_id === met.campaign_id && x.ended_at === null && !x.undone)?.id ?? null,
+        check_result_id: null,
+        place_id: met.id,
+        pieces: structuredClone(pieces),
+        group_number: typeof party_group === 'number' ? party_group : null,
+        watch: null,
+        state: 'waiting',
+        started_at: null,
+        dismissed_at: null,
+        created_by: me(),
+        undone: false,
+        version: 1,
+        created_at: new Date().toISOString(),
+      };
+      tables.waiting_encounters.push(row);
+      log('waiting_encounters', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
+    dismiss_check: ({ campaign, check_key, name }, tag) => {
+      const made = madeBy('check_dismissals', tag);
+      if (made) return copy(tables.check_dismissals.find((d) => d.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const key = typeof check_key === 'string' ? check_key.trim() : '';
+      if (!key || key.length > 300) return plain("That isn't a check on the card.");
+      const shown = (typeof name === 'string' ? name.trim() : '') || 'Encounter check';
+      const row: Row = {
+        id: newId('dismissal'),
+        campaign_id: campaign,
+        expedition_id: tables.expeditions.find((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone)?.id ?? null,
+        check_key: key,
+        name: shown.slice(0, 200),
+        clock_seconds: Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0),
+        undone: false,
+        version: 1,
+        created_by: me(),
+        created_at: new Date().toISOString(),
+      };
+      tables.check_dismissals.push(row);
+      log('check_dismissals', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.answer_encounter (EN2, …_en2_encounter_answers.sql): one record a step answered in a run, refused for
+    // a card undone or dismissed, an answer that isn't the step's, or a step already answered in that run.
+    answer_encounter: ({ encounter, run, kind, answer, other_name, distance, unit }, tag) => {
+      const made = madeBy('encounter_answers', tag);
+      if (made) return copy(tables.encounter_answers.find((a) => a.id === made.target_id));
+      const card = tables.waiting_encounters.find((w) => w.id === encounter);
+      if (!card || !isGmOf(card.campaign_id)) return refused("You don't have permission to do that.");
+      if (card.undone) return raised('That encounter was undone.');
+      if (card.state === 'dismissed') return raised('That encounter was dismissed.');
+      if (!['surprise', 'distance', 'initiative', 'reaction'].includes(String(kind))) return raised("That isn't a step of an encounter.");
+      if (!Number.isInteger(run) || Number(run) < 1 || Number(run) > 1000) return raised("That isn't a run of this encounter.");
+      const named = trimmed(other_name);
+      if (!named) return raised('Name the other side first.');
+      const said = trimmed(answer) || null;
+      if (kind === 'distance') {
+        if (!Number.isInteger(distance) || Number(distance) < 0) return raised('The distance is a whole number, 0 or more.');
+        if (!trimmed(unit)) return raised("Give the distance's unit.");
+      } else if ((kind === 'surprise' && !['party', 'others', 'both', 'neither'].includes(String(said))) || (kind === 'initiative' && !['party', 'others', 'tie'].includes(String(said))) || (kind === 'reaction' && !said)) {
+        return raised("That isn't an answer to that step.");
+      }
+      if (tables.encounter_answers.some((a) => a.encounter_id === card.id && a.run === run && a.kind === kind && !a.undone)) return raised('That step was answered. Undo it first.');
+      const row: Row = {
+        id: newId('answer'),
+        campaign_id: card.campaign_id,
+        encounter_id: card.id,
+        run,
+        kind,
+        answer: kind === 'distance' ? null : said,
+        other_name: named,
+        distance: kind === 'distance' ? distance : null,
+        unit: kind === 'distance' ? trimmed(unit) : null,
+        group_number: null,
+        undone: false,
+        version: 1,
+        created_by: me(),
+        created_at: new Date().toISOString(),
+      };
+      tables.encounter_answers.push(row);
+      log('encounter_answers', null, structuredClone(row), tag);
+      return copy(row);
+    },
     start_encounter: ({ encounter, seen_version }, tag) => settleEncounter(encounter, 'started', seen_version, tag),
     dismiss_encounter: ({ encounter, seen_version }, tag) => settleEncounter(encounter, 'dismissed', seen_version, tag),
     read_table_by_hand: ({ campaign, table_id, roll, row_text }, tag) => {
@@ -6068,7 +6182,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'encounter_answers' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -6426,7 +6540,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

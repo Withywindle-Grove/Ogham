@@ -51,6 +51,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `character.uncastSpell` | simple | Player A: a player can undo a cast of their own character | Outsider: an outsider can't undo a cast |
 | `character.useAbility` | verbose | Player A: a player can mark a use of their own character’s ability | Player B: a player can't mark a use of someone else's ability<br>Outsider: an outsider can't mark a use |
 | `check.again` | verbose | GM: the GM can check again | Player B: a player can't check again |
+| `check.dismiss` | simple | GM: the GM can dismiss a due encounter check | Player A: a player can't dismiss a due encounter check<br>Outsider: an outsider can't dismiss a due encounter check |
 | `check.now` | simple | GM: the GM can check now | Player B: a player can't check now |
 | `check.record` | simple | GM: the GM can record a check as a hit or a miss | Player A: a player can't record a check |
 | `check.reveal` | simple | GM: the GM can reveal a secret check result to the players | Player B: a player can't reveal a check result |
@@ -70,8 +71,13 @@ Every change goes through one of these commands, which checks `can(user, command
 | `downtime.end` | simple | GM: the GM can end downtime | Player B: a player can't end downtime |
 | `downtime.start` | simple | GM: the GM can start downtime | Player A: a player can't start downtime |
 | `encounter.dismiss` | simple | GM: the GM can dismiss a waiting encounter | Player A: a player can't dismiss a waiting encounter |
+| `encounter.distance` | simple | GM: the GM can answer how far apart | Player B: a player can't answer how far apart<br>Outsider: an outsider can't answer how far apart |
+| `encounter.initiative` | simple | GM: the GM can answer who won initiative | Player A: a player can't answer who won initiative<br>Outsider: an outsider can't answer who won initiative |
+| `encounter.meet` | verbose | GM: the GM can make a waiting encounter at a place | Player A: a player can't make a waiting encounter at a place<br>Outsider: an outsider can't make a waiting encounter at a place |
 | `encounter.queue` | verbose | GM: the GM can queue a hit as an encounter waiting | Player A: a player can't queue an encounter |
+| `encounter.reaction` | simple | GM: the GM can log the reaction | Player B: a player can't log the reaction<br>Outsider: an outsider can't log the reaction |
 | `encounter.start` | simple | GM: the GM can start a waiting encounter | Player B: a player can't start a waiting encounter |
+| `encounter.surprise` | simple | GM: the GM can answer who was surprised | Player A: a player can't answer who was surprised<br>Outsider: an outsider can't answer who was surprised |
 | `encounter.watch` | verbose | GM: the GM can say which watch was awake | Player A: a player can't say which watch was awake |
 | `event.undo` | simple | Player A: a player can undo their own change<br>GM: the GM can undo a player's change<br>Player A: a player can undo their own forced march<br>GM: the GM can undo a player's forced march | Player B: a player can't undo another player's change<br>Outsider: an outsider can't undo anything<br>Player B: a player can't undo another player's forced march |
 | `expedition.end` | simple | GM: the GM can end the expedition | Player B: a player can't end the expedition |

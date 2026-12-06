@@ -76,7 +76,7 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
   const [watches, setWatches] = useState<string[][]>([['reed'], ['moss', 'wick', 'fern']]);
   return (
     <>
-      <Specimen name="Encounter waiting cards (GM), one encounter one card (sf-4; page 44, EN1 B): An encounter, the row's words, a creature's detail row, the picked line with Change…, then Reveal…, Message… and Done (the accent, no other here); a card whose words stand, its pressed “Revealed” under the line “Players see: …” (EN1 C); a camp night's hit has Who is awake…; answered, it reads Awake; a long row; a hit with no row picked yet">
+      <Specimen name="Encounter waiting cards (GM), one encounter one card (sf-4; page 44, EN1 B): An encounter, the row's words, a creature's detail row, the picked line with Change…, Start encounter (the horn, the accent while no answer stands; EN4, 65-1), then Reveal…, Message… and Done; a card whose words stand, its pressed “Revealed” under the line “Players see: …” (EN1 C); a camp night's hit has Who is awake…; answered, it reads Awake; a long row; a hit with no row picked yet">
         <EncounterWaitingSource
           cards={cards}
           tables={TABLES}
@@ -98,6 +98,8 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
           onMessage={() => undefined}
           watchChoices={(c) => (c.encounter.id === 'night' ? ['1st watch, Reed of the Long Sedge Causeway and the Nine Drowned Steps', '2nd watch, Moss, Wick'] : null)} // words: names
           accent
+          // The encounter loop (EN4; 65-1): the lurkers' card names a creature, so it has Start encounter, the accent.
+          loopFor={(c) => (c.encounter.id === 'lurkers' ? { results: null, onStart: () => undefined, onAgain: () => undefined } : null)}
           onWatch={(c, w) => setCards((all) => all.map((x) => (x.encounter.id === c.encounter.id ? { ...x, encounter: { ...x.encounter, watch: w } } : x)))}
         />
       </Specimen>

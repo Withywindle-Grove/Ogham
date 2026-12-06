@@ -155,7 +155,7 @@ describe('town requests (M5b step 6e)', () => {
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
 
     cleanup();
     const user = await openAs(gm, 'Players');
@@ -187,7 +187,7 @@ describe('town requests (M5b step 6e)', () => {
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
@@ -267,7 +267,7 @@ describe('town requests (M5b step 6e)', () => {
     await pick(player, 'Sell…', 'Otter pelt');
     await pick(player, 'Sell…', 'The Pelt Buyer');
     await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
 
     cleanup();
     const user = await openAs(gm, 'Players');
@@ -325,7 +325,7 @@ describe('town requests (M5b step 6e)', () => {
     await pick(player, 'Things to do', 'Hear the gossip');
     expect(within(screen.getByRole('dialog', { name: 'Things to do' })).getByText('A rumour, at the GM’s choice')).toBeTruthy();
     await player.click(within(screen.getByRole('dialog', { name: 'Things to do' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
 
     cleanup();
     const user = await openAs(gm, 'Players');
@@ -520,7 +520,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await askFor(player, 'rope', 'Coil of rope');
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
@@ -554,7 +554,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await askFor(player, 'lantern', 'Hooded lantern');
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     await openAs(gm, 'Players');
     const card = (await waiting()).getByText('Wren asks for: Hooded lantern').closest('li')!;
@@ -601,7 +601,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     await pick(player, 'Ask for…', 'Something not listed…');
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
@@ -756,7 +756,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await askFor(player, 'rope', 'Coil of rope');
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask for…' })).toBeNull());
     await askFor(player, 'rope', 'Coil of rope');
     await waitFor(() => expect(ropeRequests()).toHaveLength(2));
@@ -848,7 +848,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'rope');
     await pick(player, 'Ask for…', 'Coil of rope');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     const gmUser = await openAs(gm, 'Players');
     const list = await waiting();
@@ -1292,7 +1292,7 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     expect(lanternAsks()[0]!.prompt).toMatchObject({ serviceId: 'place:reed-market', shop: '3. The Reed Market' });
   });
 
@@ -1303,7 +1303,7 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     packTown(gm, campaign);
     let player = await playerTown(sam);
     await askAtReedMarket(player);
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     expect(lanternAsks()[0]).toMatchObject({ status: 'waiting', text: 'Hooded lantern, 3. The Reed Market', prompt: { serviceId: 'place:reed-market', shop: '3. The Reed Market', itemId: 'hooded-lantern' } });
     cleanup();
 
@@ -1335,7 +1335,7 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     packTown(gm, campaign);
     const player = await playerTown(sam);
     await askAtReedMarket(player);
-    await screen.findByText('Sent to the GM');
+    await screen.findAllByText('Sent to the GM');
     cleanup();
     world.tables.places.find((p) => p.id === 'place-reed-market')!.pack_key = '7';
     await openAs(gm, 'Players');

@@ -2492,6 +2492,44 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       world.tables.waiting_encounters.push({ id: `waiting-reed-${i}`, campaign_id: campaign, expedition_id: started.data.id, check_result_id: check, watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: `2026-11-14T10:0${i}:00Z` });
     }
   }
+  // &encounter=before|after|skipped (the encounter loop, EN4; page 65, 65-1, 65-7 A and B, 65-8, 65-11 A and B, 65-13 B,
+  // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
+  // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
+  // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
+  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+    world.tables.library_entries.push(
+      { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
+      {
+        id: 'entry-reed-loop-harbour', pack_id: 'pack-reed', kind: 'table', pack_entry_id: 'reed-loop-harbour', name: 'Encounters in the harbour',
+        data: { id: 'reed-loop-harbour', name: 'Encounters in the harbour', die: 'd20', rows: [{ min: 1, max: 14, result: 'A cold mist' }, { min: 15, max: 16, result: 'Two bog lurkers rise from the weed and reach for the oars.', statBlockIds: [{ statBlockId: 'reed-loop-lurker', count: 2 }] }] },
+      },
+      {
+        id: 'entry-reed-loop-reaction', pack_id: 'pack-reed', kind: 'table', pack_entry_id: 'reed-loop-reaction', name: 'Reaction',
+        data: { id: 'reed-loop-reaction', name: 'Reaction', die: '2d8', uses: ['encounters.reaction'], rows: [{ min: 2, max: 7, result: 'Wary', meaning: 'Keeps its distance' }, { min: 8, max: 10, result: 'Neutral', meaning: 'Waits to see what the party does' }, { min: 11, max: 16, result: 'Friendly', meaning: 'Offers help or company' }] },
+      },
+    );
+    world.tables.check_results.push({
+      id: 'check-reed-loop', campaign_id: campaign, expedition_id: started.data.id, check_key: 'place:drowned-harbour:loop', name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+      table_id: 'reed-loop-harbour', roll: '15–16', row_text: 'Encounters in the harbour: Two bog lurkers rise from the weed and reach for the oars.', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T10:30:00Z',
+    });
+    world.tables.waiting_encounters.push({ id: 'waiting-reed-loop', campaign_id: campaign, expedition_id: started.data.id, check_result_id: 'check-reed-loop', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T10:30:00Z' });
+    if (encounterFlag !== 'before') {
+      const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
+      const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
+      if (encounterFlag === 'after') {
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...step, result: 'Neutral' });
+      } else {
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'both' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'tie' });
+      }
+    }
+  }
   // &asks=1|long (TC13 piece B; TW8g): Wren's asks waiting for the GM in "Waiting for you", each on "?": the eel trap
   // with its chance (3-in-6), a reed rope that reads "Always", and a spyglass not on the list (no chance); `long` adds a
   // thing named at length, not listed either. Names and prices are invented.
@@ -2777,7 +2815,23 @@ const moveOn = new URLSearchParams(window.location.search).get('moveOn');
 const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
-if (viewPopUps) {
+const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
+if (encounterRun) {
+  // The encounter run alone (the encounter loop, EN3a; page 65): no screen opens it until EN4's Start encounter, so the
+  // page opens it over a plain page, the GM signed in, on a waiting encounter of its own.
+  const { EncounterRunLayoutPage, LAYOUT_RUN_ENCOUNTER } = await import('../gallery/EncounterRunSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  world.signInAs(gm);
+  world.tables.waiting_encounters.push({
+    id: LAYOUT_RUN_ENCOUNTER, campaign_id: campaign, expedition_id: null, check_result_id: null, watch: null, state: 'waiting', started_at: null,
+    dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z',
+  });
+  createRoot(root).render(
+    <StrictMode>
+      <EncounterRunLayoutPage state={encounterRun} db={world.db} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (viewPopUps) {
   // The GM's view's player-only pop-ups opened from inside a sheet (C15d, C15f): a travel day's activity, a town's stay.
   const { GmViewPopUpsLayoutPage } = await import('../gallery/GmViewPopUpSpecimens.tsx');
   await import('../gallery/Gallery.css');

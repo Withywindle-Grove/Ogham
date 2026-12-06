@@ -2,6 +2,7 @@
 // Each command has a name, a typed input, a permission rule and a run step.
 // Screens call runCommand; can() lets them hide controls the user can't use.
 // The database's access rules stay the real gate. Event writing is added inside run() in M2.
+import { forgetOwnRequest, noteOwnRequest, ownWriteDone } from './ownWrites.ts';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
@@ -125,8 +126,19 @@ export async function runCommand<Input, Target, Output>(
     const fiat = command.fiat?.(user, target) ?? false;
     const tagged =
       log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId });
-    const result = await command.run(tagged, user, input, { requestId });
-    return withRequest(result, requestId);
+    // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
+    if (log !== 'none') noteOwnRequest(requestId);
+    let done = false;
+    try {
+      const result = await command.run(tagged, user, input, { requestId });
+      done = result.ok;
+      return withRequest(result, requestId);
+    } finally {
+      // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.
+      if (log !== 'none' && !done) forgetOwnRequest(requestId);
+      // Done or failed, what it changed is in the database: the screens reload now, once, and not for its own lines.
+      if (log !== 'none') ownWriteDone();
+    }
   } catch (error) {
     return withRequest(failed<Output>(error instanceof Error ? error.message : 'Something went wrong.'), requestId);
   }

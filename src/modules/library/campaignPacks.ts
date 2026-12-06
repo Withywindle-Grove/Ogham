@@ -165,6 +165,36 @@ export async function loadSeenRev(db: Db, campaignId: string): Promise<number | 
 
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */
 export const LIBRARY_PAGE = 1000;
+/** How many times one page of the library is asked for at most, and the least waits between the tries (ms). */
+const LIBRARY_TRIES = 3;
+const LIBRARY_WAITS = [500, 1500];
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/**
+ * Is a failed read worth another try? Yes when the database stopped the query at its time limit (57014), ran short
+ * of room or connections (53…, 08…, PGRST000 to PGRST003), or the request never got an answer (no code, no status).
+ * No for everything else: a refusal or a wrong request gives the same answer again.
+ */
+export function worthAnotherTry(error: unknown, status?: number): boolean {
+  const code = codeOf(error);
+  // No code: the request never got an answer (status 0), or a server in front of the database answered for it. Only
+  // a server's own failure (500 and up) is worth another try; its refusal (401, 403, 429…) is final.
+  if (code === '') return status === undefined || status === 0 || status >= 500;
+  return code === '57014' || code.startsWith('53') || code.startsWith('08') || /^PGRST00[0-3]$/.test(code);
+}
+
+function codeOf(error: unknown): string {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : '';
+}
+
+/**
+ * How many times a page is asked for after this failure. A query the database stopped at its time limit cost it the
+ * whole limit: it is asked for once more only, so a busy database isn't loaded three times over.
+ */
+function triesFor(error: unknown): number {
+  return codeOf(error) === '57014' ? 2 : LIBRARY_TRIES;
+}
 type LibraryRow = { id: string; pack_id: string; kind: string; pack_entry_id: string; name: string; data: Json; removed: boolean };
 
 /**
@@ -174,7 +204,13 @@ type LibraryRow = { id: string; pack_id: string; kind: string; pack_entry_id: st
  * Asked of the database by campaign (`campaign_library`; ruled hd-2, 2026-11-11): a pack's entries carry no campaign,
  * so a plain read of them can't keep one campaign's reveal out of another campaign on the same pack.
  */
-export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: readonly string[]): Promise<CampaignEntry[] | null> {
+export async function loadCampaignEntries(
+  db: Db,
+  campaignId: string,
+  packIds?: readonly string[],
+  /** The wait before another try of a page; the tests wait no time. */
+  wait: (ms: number) => Promise<void> = sleep,
+): Promise<CampaignEntry[] | null> {
   let ids = packIds ? [...packIds] : null;
   if (!ids) {
     const links = await db.from('campaign_packs').select('pack_id').eq('campaign_id', campaignId);
@@ -186,12 +222,17 @@ export async function loadCampaignEntries(db: Db, campaignId: string, packIds?: 
   // A page at a time by key (the last id received), not by offset: each page costs the database the same.
   const data: LibraryRow[] = [];
   for (let after: string | null = null; ; ) {
-    const page: { data: LibraryRow[] | null; error: unknown } = await db.rpc('campaign_library', {
-      campaign: campaignId,
-      packs: wanted,
-      page_size: LIBRARY_PAGE,
-      ...(after ? { after_id: after } : {}),
-    });
+    const args = { campaign: campaignId, packs: wanted, page_size: LIBRARY_PAGE, ...(after ? { after_id: after } : {}) };
+    let page: { data: LibraryRow[] | null; error: unknown; status?: number } = await db.rpc('campaign_library', args);
+    // A page the database gave up on, or that never reached it, is asked for again (it only reads, so asking twice
+    // changes nothing): on 5 December one page passed the database's time limit while three devices reloaded, and the
+    // whole character screen failed to open for it. A refusal or a wrong request is final.
+    for (let tried = 1; page.error && tried < triesFor(page.error) && worthAnotherTry(page.error, page.status); tried += 1) {
+      // Up to as much again is added to the wait, so three devices that failed together don't ask together again.
+      const ms = LIBRARY_WAITS[Math.min(tried - 1, LIBRARY_WAITS.length - 1)]!;
+      await wait(ms + Math.floor(Math.random() * ms));
+      page = await db.rpc('campaign_library', args);
+    }
     if (page.error || !page.data) return null;
     data.push(...page.data);
     if (page.data.length < LIBRARY_PAGE) break;

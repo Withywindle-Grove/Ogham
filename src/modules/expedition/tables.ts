@@ -158,7 +158,8 @@ function readItems(value: unknown): { name: string; qty: number }[] {
 
 const keyOf = (value: string) => value.replace(/\s+/g, '').replace(/[\\|,]/g, '/');
 
-function readRow(data: Record<string, unknown>): TableRow | null {
+/** One row as written, read leniently; null when it has no range, key or label, or no words. */
+export function readRow(data: Record<string, unknown>): TableRow | null {
   const min = int(data.min);
   const max = int(data.max);
   const range = min !== null ? { min, max: max ?? min } : (rangeOf(data.roll) ?? rangeOf(data.level) ?? (data.key !== undefined && !String(data.key).includes('/') ? rangeOf(data.key) : null));

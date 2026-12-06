@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { noteOwnRequest, ownWriteDone } from '../core/ownWrites.ts';
 import { CampaignLog, LogButton, useLogVersion } from './campaignLog.tsx';
 
 // The log itself is tested elsewhere; here it's a stand-in that can report an undo.
@@ -30,15 +31,16 @@ afterEach(() => {
 const user = { id: 'user-sam', roles: {} } as unknown as CurrentUser;
 // A stand-in for the live connection: `arrive` plays a new log entry from another device.
 const listeners = new Set<(payload: { new: Record<string, unknown> }) => void>();
-const arrive = (targetTable = 'actors') => {
-  for (const listener of listeners) listener({ new: { target_table: targetTable } });
+const arrive = (targetTable = 'actors', requestId?: string) => {
+  for (const listener of listeners) listener({ new: { target_table: targetTable, request_id: requestId } });
 };
 const db = {
   channel: () => {
     let listener: ((payload: { new: Record<string, unknown> }) => void) | null = null;
     const channel = {
-      on: (_kind: string, _filter: unknown, onNew: (payload: { new: Record<string, unknown> }) => void) => {
-        listener = onNew;
+      on: (_kind: string, filter: { table?: string }, onNew: (payload: { new: Record<string, unknown> }) => void) => {
+        // Only the log's lines are played here; the rows players follow directly are another channel.
+        if (filter.table === 'events') listener = onNew;
         return channel;
       },
       subscribe: () => {
@@ -148,6 +150,86 @@ describe('the Log button in the top row', () => {
         arrive();
       });
       expect(screen.getByText('Reloaded 0 times')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A tap on this device reloads the screens once, at the moment its command answers, and not again for the
+  // command's own log lines coming back over the live connection, before or after the answer.
+  it('this device’s own command reloads the screen behind once, at its answer, and its own lines reload nothing more', () => {
+    vi.useFakeTimers();
+    try {
+      app();
+      noteOwnRequest('request-own');
+      act(() => arrive('actors', 'request-own'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 0 times')).toBeTruthy();
+      act(() => ownWriteDone());
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+      act(() => arrive('inventory_lines', 'request-own'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+      act(() => arrive('events', 'request-own'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Each command that answers reloads the screens for its own answer: three answers, three reloads, and no more
+  // after the wait.
+  it('each own command that answers reloads the screen behind once', () => {
+    vi.useFakeTimers();
+    try {
+      app();
+      act(() => ownWriteDone());
+      act(() => ownWriteDone());
+      act(() => ownWriteDone());
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A line of another device's command (another request id, or none) still reloads, as before.
+  it('a line with another request id still reloads the screen behind', () => {
+    vi.useFakeTimers();
+    try {
+      app();
+      noteOwnRequest('request-own');
+      act(() => arrive('actors', 'request-of-another-device'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A change to the setting rules forgets the kept copy only when its line arrives, so that line reloads even when
+  // the command was this device's own.
+  it('an own line about the setting rules still reloads the screen behind', () => {
+    vi.useFakeTimers();
+    try {
+      app();
+      noteOwnRequest('request-rules');
+      act(() => arrive('library_entries', 'request-rules'));
       act(() => {
         vi.advanceTimersByTime(500);
       });

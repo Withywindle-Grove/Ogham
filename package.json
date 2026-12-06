@@ -33,11 +33,13 @@
     "pack:diff": "node scripts/diff-pack.mjs",
     "names:check": "node scripts/check-names.mjs --all",
     "pr-text:scan": "node scripts/pr-text-scan.mjs",
+    "pr-text:post": "node scripts/pr-text-post.mjs",
     "migrations:pending": "node scripts/migrations-pending.mjs",
     "hooks:install": "node scripts/hooks-install.mjs",
     "docs:gen": "node scripts/docs-gen.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "docs:fold": "node scripts/fold-09.mjs",
+    "docs:merge": "node scripts/docs-merge.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   },
   "dependencies": {

@@ -3,12 +3,14 @@
 // follows the finger and closes on a swipe down from near the top (or Close, or Escape). The screen behind stays
 // as it was. The whole log is there, Verbose included; who sees what doesn't change (the database decides).
 // CampaignLog wraps a campaign's screens: the TopRow finds it and shows the button. Live updates (2026-10-24):
-// any new log entry this person may see, from any device, bumps `version` (once per burst), so the screens
+// any new log entry this person may see, from another device, bumps `version` (once per burst), and so does each
+// command of this device when it answers (its own lines then bump nothing, 2026-12-06), so the screens
 // behind reload their data in place (useLogVersion); a change to the campaign's setting rules also forgets the
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { watchLog, watchRows } from '../core/events.ts';
+import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
@@ -43,7 +45,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     };
     const listen = () => {
       const stopLog = watchLog(db, campaignId, (event) => {
-        if (event?.targetTable && RULES_TABLES.has(event.targetTable)) forgetCampaignSetting(campaignId);
+        const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
+        if (rules) forgetCampaignSetting(campaignId);
+        // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
+        // A change to the setting rules still reloads: the kept copy was forgotten only now.
+        if (!rules && isOwnRequest(event?.requestId)) return;
         bump();
       });
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
@@ -54,6 +60,10 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       };
     };
     let stop = listen();
+    // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
+    // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
+    // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
+    const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // listen afresh and reload what's on screen.
@@ -69,6 +79,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     window.addEventListener('online', back);
     return () => {
       stop();
+      stopOwn();
       if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
