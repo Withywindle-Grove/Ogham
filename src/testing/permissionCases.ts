@@ -40,7 +40,7 @@ import {
   type CharacterRef,
 } from '../modules/characters/commands.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { undoChange } from '../core/undo.ts';
 import { addNote, editNote } from '../core/notes.ts';
@@ -563,6 +563,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change a player character's HP", 'gm', setHp, (w) => ({ character: w.ash, hpCurrent: -2 }), true),
   rule("a player can't change another player's character's HP", 'playerB', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
   rule("an outsider can't change a character's HP", 'outsider', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
+  // pp-32: bonus hit points, allowed exactly as HP is (invented source).
+  rule('a player can grant their own character bonus hit points', 'playerA', grantBonusHp, (w) => ({ character: w.wren, amount: 3, source: { id: 'reed-luck', name: 'Reed luck' }, ends: 'rest' as const }), true),
+  rule("the GM can grant a player's character bonus hit points", 'gm', grantBonusHp, (w) => ({ character: w.ash, amount: 5, source: { name: 'Lantern blessing' }, ends: null }), true),
+  rule("a player can't grant another player's character bonus hit points", 'playerB', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
+  rule("an outsider can't grant a character bonus hit points", 'outsider', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
   rule('a player can undo their own change', 'playerA', undoChange, (w) => w.freshChange('playerA'), true),
   rule("a player can't undo another player's change", 'playerB', undoChange, (w) => w.freshChange('playerA'), false),
   rule("the GM can undo a player's change", 'gm', undoChange, (w) => w.freshChange('playerA'), true),
@@ -1232,6 +1237,11 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can put a status on any character, with a secret timer', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: true }, status: fenSight }), true),
   rule("a player can't keep a status's timer secret", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: true }, status: fenSight }), false),
   rule("an outsider can't put a status on anyone", 'outsider', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: muddyBoots }), false),
+  // pp-26 (#629): the add's caster, its length's figures and the status it ends in the same request; still the GM's.
+  rule('the GM can put a status on with its caster and the figures of its length', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...fenSight, secret: false, caster: w.ash.id, figures: { level: 3 } } }), true),
+  rule("a player can't put a status on with a caster", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, caster: w.wren.id } }), false),
+  rule('the GM can end one status and put another on in one request', 'gm', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('ash')).id } }), true),
+  rule("a player can't end a status by putting another on", 'playerA', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('wren')).id } }), false),
   rule('a player can remove a status from their own character', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), true),
   rule("a player can't remove a status from someone else's character", 'playerB', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), false),
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),

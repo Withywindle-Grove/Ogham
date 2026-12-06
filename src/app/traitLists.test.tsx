@@ -196,7 +196,8 @@ describe('trait lists on the sheet', () => {
     expect((reedRecord().fields as { background: string }).background).toBe('eel-catcher');
     expect((reedRecord().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]);
     // The sheet shows the name, never the id.
-    expect(await screen.findByText('Eel catcher')).toBeTruthy();
+    // In Details, and as its chip in Traits' Picked group (#691).
+    expect((await screen.findAllByText('Eel catcher')).length).toBeGreaterThan(0);
     expect(screen.queryByText('eel-catcher')).toBeNull();
   });
 

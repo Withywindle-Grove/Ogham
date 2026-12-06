@@ -119,8 +119,11 @@ export interface LightGroup {
   /** "Group 1". */
   name: string;
   dark: boolean;
-  /** The lights lit in the group, with the steps each has left (null: it never runs out). */
-  lights: { name: string; stepsLeft: number | null }[];
+  /**
+   * The lights lit in the group, with the steps each has left (null: it never runs out), and its light type's id (the
+   * Light pop-up's rule, pp-15; null or absent for none).
+   */
+  lights: { name: string; stepsLeft: number | null; typeId?: string | null }[];
 }
 
 /** The light that runs out first (one that never runs out comes last). */
@@ -270,6 +273,41 @@ export function lightSheetLines(groups: readonly LightGroup[], stepWord: string)
     if (g.lights.length === 0) return [{ label: named(g, 'Nothing lit'), words: '' }];
     return g.lights.map((l) => ({ label: named(g, l.name), words: l.stepsLeft === null ? '' : `${plural(l.stepsLeft, stepWord)} left.` }));
   });
+}
+
+/** A light type as the Light pop-up's rule reads it (pp-15): its name, its `notes`, and the pack it comes from. */
+export interface LightTypeRule {
+  name: string;
+  notes: unknown;
+  packId: string | null;
+}
+
+/** One "The rule" line of the Light pop-up (pp-15): its label, the light type's words with their link marks, their pack. */
+export interface LightRuleLine {
+  label: string;
+  text: string;
+  home: string | null;
+}
+
+/**
+ * The Light pop-up's rule (pp-15, ⚑ 5 ruled A; frames 64-B2, 64-B4): under the state, a labelled line "The rule." a
+ * light type the state names, with the light type's `notes` as the pack writes them (plain words, link marks drawn by
+ * the caller). Only the lights lit name a type, so none in the dark or with nothing lit; none for a type with no notes,
+ * or one the setting doesn't hold. Two lit lights of one type give one line; with more than one type, each line is
+ * led by its type's name ("Rushlight: The rule."), as a split party's lines are led by their group's.
+ */
+export function lightRuleLines(groups: readonly LightGroup[], typeOf: (typeId: string) => LightTypeRule | undefined): LightRuleLine[] {
+  const seen = new Set<string>();
+  const found: { type: LightTypeRule; text: string }[] = [];
+  for (const light of groups.flatMap((g) => (g.dark ? [] : g.lights))) {
+    const id = light.typeId;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const type = typeOf(id);
+    const text = typeof type?.notes === 'string' ? type.notes.trim() : '';
+    if (type && text) found.push({ type, text });
+  }
+  return found.map(({ type, text }) => ({ label: found.length > 1 && type.name ? `${type.name}: The rule.` : 'The rule.', text, home: type.packId }));
 }
 
 /** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule ("You pushed on."). */

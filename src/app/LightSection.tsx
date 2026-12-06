@@ -42,7 +42,8 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { litWords } from '../modules/expedition/darkness.ts';
-import type { FactLine } from '../modules/expedition/sceneTop.ts';
+import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 import { FactSheet } from './SceneBand.tsx';
 import { InfoButton, StackedButton, StackedGroup, Switch, WarningSign } from '../ui/parts.tsx';
 import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
@@ -499,8 +500,10 @@ function LightPick({ view, act, onClose }: { view: CharacterLightView; act: Extr
 }
 
 /**
- * The players' Light pop-up (page 18, PL8, approved 2026-11-14): the group's light as `FactSheet`'s lines, then its one
- * act, "Light", the stacked button with the torch at the foot's right, lighting the player's own light as At hand does
+ * The players' Light pop-up (page 18, PL8, approved 2026-11-14): the group's light as `FactSheet`'s lines; under them
+ * "The rule." a lit light type that has `notes` (pp-15, frames 64-B2 and 64-B4: `rules`, from `lightRuleLines`), its
+ * words with their link marks as the Link in text (`LinkedNote`: a link `links` can open opens its book entry, any other
+ * is its label); then its one act, "Light", the stacked button with the torch at the foot's right, lighting the player's own light as At hand does
  * (`lightAct`: one at once, several through the pick, after a burnout Light another's act), with its "Lit a torch."
  * toast and Undo. No button while their light is lit, with nothing to light, or while the light can't be read (`view`
  * null for the GM). With several, the pick "Which light?" is a step inside the same card (the audit of #86, pick 3):
@@ -508,7 +511,21 @@ function LightPick({ view, act, onClose }: { view: CharacterLightView; act: Extr
  * pop-up closes and focus goes back to the Light fact); when lighting fails it stays open under its toast, on its first
  * step with focus on Light.
  */
-export function LightFactSheet({ lines, view, onClose, onLit }: { lines: readonly FactLine[]; view: CharacterLightView | null; onClose: () => void; onLit: () => void }) {
+export function LightFactSheet({
+  lines,
+  rules = [],
+  links = null,
+  view,
+  onClose,
+  onLit,
+}: {
+  lines: readonly FactLine[];
+  rules?: readonly LightRuleLine[];
+  links?: LinkDetails | null;
+  view: CharacterLightView | null;
+  onClose: () => void;
+  onLit: () => void;
+}) {
   const [picking, setPicking] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
   const act = view ? lightAct(blockOf(view)) : null;
@@ -529,6 +546,11 @@ export function LightFactSheet({ lines, view, onClose, onLit }: { lines: readonl
       title="Light"
       lines={lines}
       rule={[]}
+      ruleLines={rules.map((r) => (
+        <p key={r.label} className="book-line">
+          <span className="book-label">{r.label}</span><LinkedNote text={r.text} home={r.home} links={links} />
+        </p>
+      ))}
       onClose={onClose}
       foot={
         act && (

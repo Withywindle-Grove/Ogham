@@ -18,6 +18,7 @@ import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
 import { accepter, readAccepts } from './pack-accepts.mjs';
 import { exceptClassNotes } from './pack-equipment.mjs';
+import { weaponBarAndArmourLibraryNotes } from './pack-weapon-bars.mjs';
 import { repeatedSentenceNotes } from './pack-repeated-sentence.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
 import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
@@ -25,6 +26,8 @@ import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes,
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, sheetFieldsOf, ungatedHomes } from './pack-sheet-fields.mjs';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
 import { uncommonReferenceNotes } from './pack-uncommon-spells.mjs';
+import { knownListNotes } from './pack-minor-spells.mjs';
+import { abilityCapNotes } from './pack-ability-caps.mjs';
 import { saveModifierNotes } from './pack-save-modifiers.mjs';
 import { keyedReversibleFinding } from './pack-reversible.mjs';
 import { raceOptionNotes } from '../src/modules/library/raceOptions.ts';
@@ -121,10 +124,10 @@ async function checkOne(path) {
     for (const [part, count] of Object.entries(newParts))
       console.log(`  ${part}: ${count}`);
   }
-  // In a run of several files, an uncommon spell's list and place ids are checked together below (us-1): the file's
-  // own "check it together" lines would repeat or contradict that, so they're left out, as the carry-bonus notes are.
-  // So are a save modifier's raceField lines naming a field no kindred carries (pf-21): the stack may carry it.
-  const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...exceptClassNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
+  // In a run of several files these are checked together below, so the file's own "check it together" lines are left out
+  // (as the carry-bonus notes are): an uncommon spell's list and place ids (us-1), a save modifier's raceField (pf-21), a
+  // weapon rule's bars and a narrowing armourAllowed (pp-11, pp-12), minor spells known (pp-13), an ability's cap (pp-17).
+  const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...exceptClassNotes([file]), ...weaponBarAndArmourLibraryNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
   const notes = formatNotes(file).filter((n) => !togetherLater.has(n));
   // A Markdown pack's conditions need their brief effect too (07, conditions): checked on what the reader made of them.
   if (file === null) {
@@ -153,8 +156,7 @@ async function checkOne(path) {
   // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
-  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file)); // fxl-4, fxl-8 (FX6)
-  notes.push(...classMarkNotes(entries)); // fxb-5 (FX7)
+  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
@@ -346,12 +348,14 @@ if (packs.length > 1) {
   const bandsAlone = new Set(packs.flatMap((p) => carryBonusBandNotes([p.file])));
   const bands = carryBonusBandNotes(packs.map((p) => p.file)).filter((n) => !bandsAlone.has(n));
   const uncommon = uncommonReferenceNotes(packs.map((p) => p.file), true);
+  // Minor spells known with no list to read from (pp-13), and an ability's cap naming a condition no pack has (pp-17).
+  const [minor, caps] = [knownListNotes(packs.map((p) => p.file), true), abilityCapNotes(packs.map((p) => p.file), true)];
   // A save modifier's raceField no kindred in the stack carries (pf-21).
   const raceFields = saveModifierNotes(packs.map((p) => p.file), true);
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
   const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
   const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
-  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...raceFields, ...exceptClassNotes(packs.map((p) => p.file))]);
+  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0

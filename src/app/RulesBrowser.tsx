@@ -13,6 +13,8 @@ import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/s
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
+import { tablesOf, type TableOf } from '../modules/expedition/placeRules.ts';
+import { RuleText } from '../ui/RuleText.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { KIND_WORDS } from './PackPreview.tsx';
 import { TopRow } from './TopRow.tsx';
@@ -180,6 +182,7 @@ export function RulesBrowser({
       shortName={shortName}
       titlesOf={titlesOf}
       layoutOf={layoutOf}
+      tableOf={tablesOf(shown, chosen.packId ?? null)}
       from={from(chosen)}
       notAllowed={(entry) => articleWords(entry, stack)}
       gm={gm}
@@ -244,6 +247,7 @@ function EntryDetail({
   shortName,
   titlesOf,
   layoutOf,
+  tableOf,
   from,
   notAllowed,
   gm,
@@ -267,6 +271,8 @@ function EntryDetail({
   titlesOf: (packId: string | undefined) => SourceTitles;
   /** A pack's stat block layout (pf-13), for a stat block. */
   layoutOf: (packId: string | undefined) => StatBlockLayout | null;
+  /** The tables these setting rules hold, the entry's own pack's first: a table its text names by id draws (pp-9). */
+  tableOf: TableOf;
   from: string | null;
   /** Why a version isn't in the campaign (`articleWords`); '' while it is. */
   notAllowed: (entry: BrowsedEntry) => string;
@@ -446,7 +452,7 @@ function EntryDetail({
               {note}
             </p>
           ))}
-          {lines.length > 0 && <Lines lines={lines} />}
+          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} />}
           {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
         </>
       )}
@@ -459,16 +465,29 @@ function EntryDetail({
  * on #552): each line a kv row, the label at the left and the value at the right edge ("Slot", "hand"), as the sheet's
  * How many row; a nested group still sits under its label.
  */
-export function Lines({ lines, kv = false }: { lines: Line[]; kv?: boolean }) {
+export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: boolean; tableOf?: TableOf }) {
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
         <div key={`${line.label}-${index}`} className="rules-browser__line">
           <dt>{line.label}</dt>
-          <dd>{line.lines ? <Lines lines={line.lines} /> : line.value}</dd>
+          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} /> : line.text ? <LineText text={line.text} tableOf={tableOf} /> : line.value}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A line's rule text in blocks (a spell's notes, a class ability's note): its other words, then its blocks set out as
+ * the book does (RuleText), a table it names by id drawn there from `tableOf` (pp-9).
+ */
+function LineText({ text, tableOf }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined }) {
+  return (
+    <>
+      {text.rest && <p className="rules-browser__line-rest">{text.rest}</p>}
+      <RuleText text={text.blocks} tableOf={tableOf} />
+    </>
   );
 }
 

@@ -5,6 +5,7 @@
 // for a group in the dark; the statuses, each a symbol with its word (mc-2), the word dropping in a narrow circle on a
 // phone (mc-3). The whole circle is one button that opens the character overview. No "You" tag (ds-12).
 import type { Db } from '../core/supabase.ts';
+import { bonusWords } from '../modules/characters/hp.ts';
 import { hpSegments } from '../modules/characters/play.ts';
 import { ringArc } from '../modules/expedition/statusLook.ts';
 import { StatusIcon } from '../ui/icons.tsx';
@@ -49,8 +50,11 @@ export function PartyCircle({
   light: CircleLight | null;
   /** The group is in darkness and this character carries no light: "No light" under the name. */
   dark: boolean;
-  /** Null when this viewer may not see them, or the character has no maximum; `current` null: not set ("—"). */
-  hp: { current: number | null; max: number } | null;
+  /**
+   * Null when this viewer may not see them, or the character has no maximum; `current` null: not set ("—"). `bonus`:
+   * bonus hit points held, said in words under the small bar, no pips (pp-33; page 66, R4, 66-C2); hidden with HP.
+   */
+  hp: { current: number | null; max: number; bonus?: number } | null;
   statuses: readonly RingView[];
   /** What a screen reader hears for the whole circle. */
   label: string;
@@ -95,6 +99,7 @@ export function PartyCircle({
             <b className="party-circle__hp-now">{hp.current ?? '—'}</b> of {hp.max}
           </span>
           <HpBar fills={fills} small whole={wholeBar} />
+          {hp.bonus ? <b className="party-circle__bonus">{bonusWords(hp.bonus)}</b> : null}
         </span>
       )}
       {light ? (

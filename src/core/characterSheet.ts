@@ -1,5 +1,5 @@
 // One character's full sheet, for its owner or the GM.
-import type { Approval } from './myCharacters.ts';
+import { keptBonusHpOf, type Approval, type KeptBonusHp } from './myCharacters.ts';
 import type { Db } from './supabase.ts';
 import { loadAlignments, withAlignment } from './alignments.ts';
 
@@ -15,6 +15,8 @@ export interface SheetCharacter {
   level: number;
   hpCurrent: number | null;
   hpMax: number | null;
+  /** Bonus hit points as kept (pp-32); the hit points box shows them as its band (pp-33). */
+  bonusHp?: KeptBonusHp;
   backstory: string;
   notes: string;
   /** Values for the campaign's character fields, by key. */
@@ -42,7 +44,7 @@ export async function loadCharacterSheet(db: Db, characterId: string): Promise<S
   const { data, error } = await db
     .from('actors')
     .select(
-      'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields',
+      'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at',
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -72,6 +74,7 @@ export async function loadCharacterSheet(db: Db, characterId: string): Promise<S
     xp: firstClassXp(data.classes),
     spellBook: data.spell_book,
     editedFields: data.edited_fields ?? [],
+    bonusHp: keptBonusHpOf(data),
   };
 }
 

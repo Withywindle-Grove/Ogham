@@ -232,6 +232,8 @@ export function GuidedCreation({
   const toast = useToast();
   const picks = methodsOf(setting);
   const races = entriesInPlay(setting.all).filter((e) => e.kind === 'race');
+  // The spell lists, for a minor-only caster's casting type on its class entry (pp-13).
+  const spellLists = setting.all.filter((e) => e.kind === 'spellList');
   // The packs in stack order: between two rows of one name on Kindred and Class, the higher pack's first (cs-38).
   const packOrder = stackOrder(setting.packs).map((p) => p.packId);
   // A class gated by an optional rule that's off isn't offered at all (kindred-as-class classes; ct-10; of-3).
@@ -688,7 +690,7 @@ export function GuidedCreation({
         meta={sourceOf(chipEntry)}
         lead={blurbOf(chipEntry.data)}
         description={descriptionOf(chipEntry.data)}
-        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race))}
+        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
         extra={levelTableOf(chipEntry)}
         onClose={() => setChipClass(null)}
         backTo={openEntry ? openEntry.name : undefined}
@@ -832,7 +834,7 @@ export function GuidedCreation({
         meta={sourceOf(openEntry)}
         lead={blurbOf(openEntry.data)}
         description={descriptionOf(openEntry.data)}
-        headings={classHeadings(openEntry, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race))}
+        headings={classHeadings(openEntry, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
         extra={levelTableOf(openEntry)}
         picked={openPicked}
         onPick={openBlocked ? undefined : () => pickClass(openEntry)}
