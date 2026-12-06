@@ -14,6 +14,7 @@ import { attachPack, startHomebrew } from '../../src/modules/library/campaignPac
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { PACK_PARTS, PLAYER_FACING, readPackJson, type EntryKind } from '../../src/modules/library/packFile.ts';
 import { commandIdentifiers, uncoveredCommands, waitingListProblems } from '../../scripts/log-undo-coverage.mjs';
+import { NO_LOG_UNDO_TEST_YET, WRITTEN_BY_THE_DATABASE } from '../../scripts/log-undo-waiting.mjs';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -48,55 +49,8 @@ function everyKind(version: string, suffix = '') {
   return read.pack;
 }
 
-// The logged commands no database test undoes from the log yet (found 6 Dec, retro of the magic loop, #670). A new
-// logged command needs its log-Undo test; an entry whose test now exists is stale, and the check below fails on it.
-const WAITING = 'no log-Undo test yet (found 6 Dec)';
-const NO_LOG_UNDO_TEST_YET: Record<string, string> = {
-  'calendar.seasonNotNow': WAITING,
-  'camp.apply': WAITING,
-  'campaign.clearSigil': WAITING,
-  'campaign.create': WAITING,
-  'campaign.update': WAITING,
-  'character.archive': WAITING,
-  'character.arrange': WAITING,
-  'character.assignCompany': WAITING,
-  'character.chooseSpells': WAITING,
-  'character.clearPortrait': WAITING,
-  'character.movePin': WAITING,
-  'character.pin': WAITING,
-  'character.prepare': WAITING,
-  'character.restore': WAITING,
-  'character.resubmit': WAITING,
-  'character.sameAsYesterday': WAITING,
-  'character.setAc': WAITING,
-  'character.setForm': WAITING,
-  'character.setPortrait': WAITING,
-  'character.useAbility': WAITING,
-  'company.answer': WAITING,
-  'company.ask': WAITING,
-  'company.cancel': WAITING,
-  'company.create': WAITING,
-  'company.delete': WAITING,
-  'company.rename': WAITING,
-  'field.delete': WAITING,
-  'field.reorder': WAITING,
-  'field.update': WAITING,
-  'inventory.atHand': WAITING,
-  'inventory.equipAnyway': WAITING,
-  'inventory.pin': WAITING,
-  'inventory.recharge': WAITING,
-  'inventory.revealCharges': WAITING,
-  'inventory.revealSpent': WAITING,
-  'invite.create': WAITING,
-  'invite.redeem': WAITING,
-  'invite.revoke': WAITING,
-  'member.setActiveCharacter': WAITING,
-  'note.edit': WAITING,
-  'rest.taken': WAITING,
-  'rules.setOptions': WAITING,
-  'time.downtime': WAITING,
-  'town.askFor': WAITING,
-};
+// The waiting list and the lines the database writes itself: scripts/log-undo-waiting.mjs (also checked in `npm run
+// check`, with no database, by scripts/log-undo-waiting.test.mjs).
 
 // The app's source (for each command's export names) and these database tests, as text.
 const asFiles = (files: Record<string, string>) => Object.entries(files).map(([path, text]) => ({ path, text }));
@@ -111,10 +65,8 @@ describe('1. the logged commands are a table that matches the app', () => {
       const level = registry.logLevel(name);
       expect([name, inDatabase.get(name)]).toEqual([name, level === 'none' ? undefined : level]);
     }
-    // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), and a light burning
-    // out as the clock moves (M5 step 7), and a status timer ending and a rest taken with the clock's move (M5 step 9).
-    const writtenByTheDatabase = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied'];
-    expect([...inDatabase.keys()].filter((name) => !registry.has(name) && !writtenByTheDatabase.includes(name))).toEqual([]);
+    // Lines the database writes itself, with no command on any device (scripts/log-undo-waiting.mjs).
+    expect([...inDatabase.keys()].filter((name) => !registry.has(name) && !WRITTEN_BY_THE_DATABASE.includes(name))).toEqual([]);
   });
 
   it("a GM-only command is one the app doesn't let a player run", async () => {

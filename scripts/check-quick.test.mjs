@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { changedPaths, coveringDbTests, directTests, notRun, pickFiles, testBudget, verdict } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -17,6 +17,42 @@ describe('the quick check keeps its tests within a budget', () => {
     expect(testBudget('0')).toBe(150);
     expect(testBudget('soon')).toBe(150);
     expect(testBudget('2.5')).toBe(150);
+  });
+});
+
+describe('the quick check compares a ticket branch with its integration branch', () => {
+  // A ticket or fix branch (`<spec-name>-<suffix>`) compares with the integration branch it was cut from, so it checks
+  // its own files, not every other ticket's too (retro of the player-pack loop, finding 6).
+  const remotes = ['origin/main', 'origin/bog-loop', 'origin/bog-loop-664-lantern', 'origin/mire'];
+
+  it('takes the longest origin/<prefix> of the branch name that exists', () => {
+    expect(defaultBase('bog-loop-664-lantern', remotes)).toBe('origin/bog-loop');
+    expect(defaultBase('bog-loop-review-fixes', remotes)).toBe('origin/bog-loop');
+    expect(defaultBase('bog-loop-664-lantern-two', remotes)).toBe('origin/bog-loop-664-lantern');
+  });
+
+  // Any other branch, the integration branch itself, and a detached HEAD compare with origin/main.
+  it('takes origin/main otherwise', () => {
+    expect(defaultBase('bog-loop', remotes)).toBe('origin/main');
+    expect(defaultBase('main-fix-lantern', remotes)).toBe('origin/main');
+    expect(defaultBase('reed-gate', remotes)).toBe('origin/main');
+    expect(defaultBase('HEAD', remotes)).toBe('origin/main');
+  });
+});
+
+describe('the quick check keeps each command line short enough for Windows', () => {
+  // Windows refuses a command line over about 8,000 characters ("The command line is too long").
+  it('reads the limit from OGHAM_QUICK_ARG_CHARS, or takes 6000', () => {
+    expect(argChars(undefined)).toBe(6000);
+    expect(argChars('40')).toBe(40);
+    expect(argChars('-1')).toBe(6000);
+  });
+
+  // The paths go in parts, in order, each within the limit with a space after each path; a longer path goes alone.
+  it('splits the paths into parts within the limit', () => {
+    expect(chunkPaths(['src/a.ts', 'src/b.ts', 'src/c.ts'], 18)).toEqual([['src/a.ts', 'src/b.ts'], ['src/c.ts']]);
+    expect(chunkPaths(['src/a-very-long-name.ts', 'src/b.ts'], 10)).toEqual([['src/a-very-long-name.ts'], ['src/b.ts']]);
+    expect(chunkPaths([], 10)).toEqual([]);
   });
 });
 
@@ -114,6 +150,9 @@ describe('the quick check says how many related test files did not run', () => {
       'check:quick: passed in part in 160 s (types): 40 of 66 related test files did not run (the 150 s budget ran out). The full check runs them.',
     );
     expect(verdict({ tests: 'stopped', secs: 160, done })).toContain('some related test files did not run');
+    expect(verdict({ tests: 'stopped', secs: 160, done, missed: { notRun: 4, total: 5 }, unstarted: 12 })).toContain(
+      '4 of 5 related test files did not run, nor the tests related to 12 more changed files (the 150 s budget ran out)',
+    );
     expect(verdict({ tests: 'passed', secs: 20, done })).toBe('check:quick: passed in 20 s (types). Not the full check: commit through the hook.');
   });
 });
@@ -203,6 +242,15 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(result.stderr).toContain('20261110000000_mossy_tower.sql: its stamp 20261110000000 is not newer than 20261120000000');
     expect(last).toMatch(/^check:quick: FAILED at the migration stamp order/);
     expect(calls).toEqual(['tsc --noEmit']);
+  });
+
+  // A long list of paths goes to eslint in parts, so Windows' command line is never too long.
+  it('lints the changed files in parts when they pass the limit', () => {
+    const { result, calls } = runQuickCheck({ OGHAM_QUICK_ARG_CHARS: '10' }, (repo) => {
+      writeFileSync(join(repo, 'src', 'b.ts'), 'export const b = 1;\n');
+    });
+    expect(result.status).toBe(0);
+    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual(['eslint --no-warn-ignored src/a.ts', 'eslint --no-warn-ignored src/b.ts']);
   });
 
   // When the budget stops the related tests, the last line says how many of them did not run.

@@ -8,13 +8,19 @@
 // check: commit through the hook. It lists the database tests that import a changed file: the cloud has no Postgres,
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
-// order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4).
+// order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
+// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1).
+// "Changed" is against OGHAM_QUICK_BASE when it is set; else, on a ticket or fix branch (`<spec-name>-<suffix>`), the
+// integration branch it was cut from; else origin/main. Against origin/main a ticket branch carried every other
+// ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The paths go to each command in
+// parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters, default 6000).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
+import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
@@ -41,6 +47,45 @@ export function pickFiles(paths, exists = existsSync) {
 export function testBudget(value) {
   const secs = Number(value);
   return Number.isInteger(secs) && secs > 0 ? secs : 150;
+}
+
+/** The most characters of paths on one command line: OGHAM_QUICK_ARG_CHARS when a whole number above 0, else 6000. */
+export function argChars(value) {
+  const chars = Number(value);
+  return Number.isInteger(chars) && chars > 0 ? chars : 6000;
+}
+
+/**
+ * The base to compare with when OGHAM_QUICK_BASE is not set. A ticket or fix branch is named `<spec-name>-<suffix>`
+ * (`bog-loop-664-lantern`, `bog-loop-review-fixes`): its base is the longest `origin/<prefix>` of its name, cut at a
+ * hyphen, that is in `remotes` (as `origin/<name>`). Any other branch, and a detached HEAD, takes origin/main.
+ */
+export function defaultBase(branch, remotes) {
+  const have = new Set(remotes);
+  const parts = branch.split('-');
+  for (let count = parts.length - 1; count > 0; count--) {
+    const name = `origin/${parts.slice(0, count).join('-')}`;
+    if (name !== 'origin/main' && have.has(name)) return name;
+  }
+  return 'origin/main';
+}
+
+/** `paths` in parts, in order, each at most `limit` characters with a space after each path (a longer path alone). */
+export function chunkPaths(paths, limit) {
+  const parts = [];
+  let part = [];
+  let size = 0;
+  for (const path of paths) {
+    if (part.length > 0 && size + path.length + 1 > limit) {
+      parts.push(part);
+      part = [];
+      size = 0;
+    }
+    part.push(path);
+    size += path.length + 1;
+  }
+  if (part.length > 0) parts.push(part);
+  return parts;
 }
 
 const DB_TESTS = 'supabase/tests';
@@ -87,11 +132,15 @@ export function notRun(progress) {
   return { notRun: Math.max(Number(total[1]) - done.size, 0), total: Number(total[1]) };
 }
 
-/** The quick check's last line, when nothing failed: `tests` is 'passed' or 'stopped'; `missed` is from notRun(). */
-export function verdict({ tests, secs, done, missed = null, budget = 150 }) {
+/**
+ * The quick check's last line, when nothing failed: `tests` is 'passed' or 'stopped'; `missed` is from notRun();
+ * `unstarted` counts the changed files whose part of the related tests never started.
+ */
+export function verdict({ tests, secs, done, missed = null, budget = 150, unstarted = 0 }) {
   if (tests !== 'stopped') return `check:quick: passed in ${secs} s (${done}). Not the full check: commit through the hook.`;
   const count = missed ? `${missed.notRun} of ${missed.total} related test files did not run` : 'some related test files did not run';
-  return `check:quick: passed in part in ${secs} s (${done}): ${count} (the ${budget} s budget ran out). The full check runs them.`;
+  const more = unstarted > 0 ? `, nor the tests related to ${unstarted} more changed files` : '';
+  return `check:quick: passed in part in ${secs} s (${done}): ${count}${more} (the ${budget} s budget ran out). The full check runs them.`;
 }
 
 /** The code files under `dir` whose repo-relative path matches `keep`, with their text. */
@@ -143,7 +192,9 @@ function timedStep(name, command, args, secs) {
 
 async function main() {
   const started = Date.now();
-  const base = process.env.OGHAM_QUICK_BASE ?? 'origin/main';
+  const remotes = gitLines(['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']).split('\n').filter(Boolean);
+  const base = process.env.OGHAM_QUICK_BASE ?? defaultBase(gitLines(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), remotes);
+  console.log(`check:quick: the files changed against ${base}`);
   const paths = changedPaths([
     gitLines(['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`]),
     gitLines(['diff', '--name-only', '--diff-filter=d', '--cached']),
@@ -160,30 +211,54 @@ async function main() {
   if (!step('type check (tsc --noEmit)', 'npx', ['tsc', '--noEmit'])) fail('the type check');
   console.log('\ncheck:quick: migration stamp order (scripts/migration-stamp-order.mjs)');
   if (stampOrder() !== 0) fail('the migration stamp order');
+  console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');
+  if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
+  const limit = argChars(process.env.OGHAM_QUICK_ARG_CHARS);
+  const inParts = (name, list) => {
+    const parts = chunkPaths(list, limit);
+    return parts.map((part, index) => ({ part, name: parts.length > 1 ? `${name}, part ${index + 1} of ${parts.length}` : name }));
+  };
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
-  else if (!step(`lint (${lint.length} changed files)`, 'npx', ['eslint', '--no-warn-ignored', ...lint])) fail('lint');
+  for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint)) {
+    if (!step(name, 'npx', ['eslint', '--no-warn-ignored', ...part])) fail('lint');
+  }
   const direct = directTests(paths, [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)]);
-  if (direct.length > 0) {
-    const args = ['vitest', 'run', '--maxWorkers=1', ...direct];
-    if (!step(`tests that import a changed file, or changed (${direct.length} files, no time limit)`, 'npx', args))
-      fail('the tests that import a changed file');
+  for (const { part, name } of inParts(`tests that import a changed file, or changed (${direct.length} files, no time limit)`, direct)) {
+    if (!step(name, 'npx', ['vitest', 'run', '--maxWorkers=1', ...part])) fail('the tests that import a changed file');
   }
   let tests = 'passed';
   let missed = null;
+  let unstarted = 0;
   const budget = testBudget(process.env.OGHAM_QUICK_TEST_SECS);
   if (related.length === 0) console.log('\ncheck:quick: tests: no changed source or test file');
   else {
     const scratch = mkdtempSync(join(tmpdir(), 'check-quick-'));
-    const progress = join(scratch, 'progress.txt');
-    process.env.OGHAM_QUICK_PROGRESS = progress;
     // The config's reporters (the short one in an agent session, and the slow-test one), with ours added. A reporter
     // named on the command line replaces them all, so each is named again; relative, as the config names its own, so a
     // folder with a space in its path does not split the argument under Windows' shell.
     const reporters = [...vitestDefaults.reporters, './scripts/slow-tests.mjs', './scripts/check-quick-reporter.mjs'];
-    const skip = direct.flatMap((path) => ['--exclude', `**/${path}`]);
-    const args = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...reporters.map((r) => `--reporter=${r}`), ...skip, ...related];
-    tests = await timedStep(`the other tests related to ${related.length} changed files`, 'npx', args, budget);
-    if (tests === 'stopped') missed = notRun(existsSync(progress) ? readFileSync(progress, 'utf8') : '');
+    // The tests already run are left out; when their list alone would fill half a command line, they run again instead.
+    const excluded = direct.map((path) => `**/${path}`);
+    const skip = excluded.join(' ').length > limit / 2 ? [] : excluded.flatMap((pattern) => ['--exclude', pattern]);
+    const fixed = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...reporters.map((r) => `--reporter=${r}`), ...skip];
+    const parts = inParts(`the other tests related to ${related.length} changed files`, related);
+    const testsStarted = Date.now();
+    for (const [index, { part, name }] of parts.entries()) {
+      const left = budget - Math.floor((Date.now() - testsStarted) / 1000);
+      if (left <= 0) {
+        tests = 'stopped';
+        unstarted = parts.slice(index).reduce((sum, rest) => sum + rest.part.length, 0);
+        break;
+      }
+      const progress = join(scratch, `progress-${index}.txt`);
+      process.env.OGHAM_QUICK_PROGRESS = progress;
+      tests = await timedStep(name, 'npx', [...fixed, ...part], left);
+      if (tests === 'stopped') {
+        missed = notRun(existsSync(progress) ? readFileSync(progress, 'utf8') : '');
+        unstarted = parts.slice(index + 1).reduce((sum, rest) => sum + rest.part.length, 0);
+      }
+      if (tests !== 'passed') break;
+    }
     rmSync(scratch, { recursive: true, force: true });
     if (tests === 'failed') fail('the related tests');
   }
@@ -193,7 +268,7 @@ async function main() {
     for (const path of covering) console.log(`  ${path}`);
   }
   const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file, tests related to ${related.length} files`;
-  console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget })}`);
+  console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget, unstarted })}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
