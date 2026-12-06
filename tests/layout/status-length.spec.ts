@@ -149,3 +149,17 @@ test.describe("a condition's length, a tablet held upright", () => {
     expect(await layoutProblems(page)).toEqual([]);
   });
 });
+
+test.describe("a condition's length, the ask's messy data at 375", () => {
+  test.use({ viewport: { width: 375, height: 812 }, colorScheme: 'light' });
+  test('a 64-letter name, a level and then a roll: everything fits, targets 44 px', async ({ page }) => {
+    const add = await openGmAdd(page);
+    await add.getByRole('searchbox').fill('Seventh');
+    await add.getByRole('button', { name: /^Add The long-drowned/ }).click();
+    await expect(add.getByRole('heading', { name: /^The long-drowned .* on Brannoch Fenward$/ })).toBeVisible();
+    await expect(add.getByRole('group', { name: "Caster's level" })).toBeVisible();
+    await expect(add.getByRole('group', { name: 'Roll 1d4' })).toBeVisible();
+    await page.screenshot({ path: shot('pp16-ask-long-name-375-light') });
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+});

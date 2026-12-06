@@ -14,6 +14,8 @@ export const TIMED_CONDITIONS = [
   { id: 'reed-sneeze', name: 'Reed-pollen sneeze', icon: 'drop', tone: 'harm', notes: 'Can’t keep quiet.', duration: { roll: '1d6', unit: 'turn' } },
   { id: 'mire-sleep', name: 'Mire-sleep', icon: 'bed', tone: 'harm', notes: 'Drowsy and slow: −1 to hit, and you wake last.', duration: { formula: 'level', unit: 'day' } },
   { id: 'lamp-dazzle', name: 'Lamp-dazzle', icon: 'eye-half', tone: 'harm', notes: 'Spots before the eyes.', duration: { value: 1, unit: 'rest' } },
+  // The ask's messy data: a long name, a level and then a roll (no status on: it shows only in + Status).
+  { id: 'long-sleep', name: 'The long-drowned lantern-bearer’s mire-sleep of the Seventh Sluice', icon: 'bed', tone: 'harm', notes: 'Sleeps where they stand.', duration: { formula: 'level d4', unit: 'turn' } },
 ];
 
 /** Puts the three statuses on, through the P1 file's own `status` maker (its id, condition, name and extra columns). */

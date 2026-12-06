@@ -705,7 +705,7 @@ function LengthAsk({
   const lastWords = last && figureNames.every((f) => last[f] !== undefined) ? ` Last time: ${figureNames.map((f) => (figureNames.length > 1 ? `${FIGURE_LABEL[f].toLowerCase()} ${last[f]}` : String(last[f]))).join(', ')}.` : '';
   const sentence = lengthSentence(condition.duration, units);
   const add = () => {
-    if (!worked.timer) return setLimit("That length can't be worked out. Go back and pick How long instead.");
+    if (!worked.timer) return setLimit(figureNames.length > 0 ? 'That gives no time at all. Step the figure up.' : "That length can't be worked out. Go back and pick How long instead.");
     onAdd(worked.timer, worked.figures);
   };
   return (
@@ -747,7 +747,7 @@ function LengthAsk({
         </div>
       )}
       <p className="auth__meta" role="status">
-        {span ? `${span.value} ${span.unit}${span.value === 1 ? '' : 's'}.${lastWords}` : lastWords.trim()}
+        {span ? `${span.value} ${span.unit}${span.value === 1 ? '' : 's'}.${lastWords}` : `No time at that figure.${lastWords}`}
       </p>
       {limit && (
         <p className="auth__meta" role="alert">

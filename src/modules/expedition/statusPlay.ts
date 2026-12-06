@@ -296,6 +296,11 @@ function durationUnit(duration: unknown, units: TimeUnits): string | null {
 export function lengthPlan(condition: Pick<Condition, 'duration' | 'defaultRounds'>, units: TimeUnits, inFight = false): LengthPlan {
   if (condition.duration === undefined || (inFight && condition.defaultRounds)) return { kind: 'chips' };
   const figures = durationFigures(condition.duration);
+  // A formula with a figure is asked whenever its unit is the clock's and it reads at some level (one giving 0 at
+  // level 1, "level - 1", is still asked: the GM's figure decides).
+  if (figures.length > 0 && durationUnit(condition.duration, units) && [1, 2, 99].some((n) => readDuration(condition.duration, units, n, n) !== null)) {
+    return { kind: 'ask', figures };
+  }
   const lasting = readDuration(condition.duration, units);
   if (!lasting) return { kind: 'chips' };
   if (figures.length > 0 || lasting.kind === 'roll') return { kind: 'ask', figures };

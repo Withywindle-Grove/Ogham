@@ -268,3 +268,13 @@ describe('a caster or an ended-for id that is gone (pp-26)', () => {
     expect(statusLabel(gone, statusTime(gone, new Map(), 0, units, 'player'))).toBe('Glowing');
   });
 });
+
+describe('a formula giving no time at level 1 (pp-16)', () => {
+  it('is still asked, and at a level that gives time it sets the timer', () => {
+    const half = readCondition('c', { name: 'Fen-dim', duration: { formula: 'floor(level / 2)', unit: 'turn' } })!;
+    expect(lengthPlan(half, units)).toEqual({ kind: 'ask', figures: ['level'] });
+    expect(askedLength(half, units, { level: 1 }).timer).toBeNull();
+    expect(askedLength(half, units, { level: 4 }).timer).toEqual({ seconds: 2 * TURN, unit: 'turn' });
+    expect(lengthPlan(readCondition('c', { name: 'Fen-dim', duration: { formula: 'level - 1', unit: 'turn' } })!, units)).toEqual({ kind: 'ask', figures: ['level'] });
+  });
+});
