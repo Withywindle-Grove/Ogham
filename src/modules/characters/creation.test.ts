@@ -1,7 +1,7 @@
 // Guided creation's choices (docs/05, 07 "Creation methods"; ruled 2026-10-25). Invented setting throughout.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodsToPick, raceStep, cappedLine, raceScores, readScore, unmet, withRace } from './creation.ts';
+import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodHides, methodsToPick, raceStep, cappedLine, raceScores, readScore, unmet, withRace } from './creation.ts';
 
 const option = {
   packEntryId: 'kin-and-calling',
@@ -60,6 +60,32 @@ describe('races and classes offered', () => {
     const plainFolk = { packEntryId: 'plain-folk', name: 'Plain folk', data: { classMaxLevels: {} } };
     const warden = { packEntryId: 'lantern-warden', name: 'Lantern Warden', data: {} };
     expect(classesFor([warden], null, plainFolk, {}).map((o) => o.entry.packEntryId)).toEqual(['lantern-warden']);
+  });
+
+  // Purpose (fxb-1 to fxb-5, FX7): a method hides a class only when the class is marked exactly true, its
+  // creationMethods lists at least one id, and the list leaves the method out; no method hides nothing.
+  it('a method hides a class marked as offered only by its own methods, and nothing else', () => {
+    const rolled = { id: 'rolled', name: 'Rolled', races: 'required' as const, methods: [] };
+    const pointBuy = { id: 'point-buy', name: 'Point buy', races: 'required' as const, methods: [] };
+    const chaplain = (data: Record<string, unknown>) => ({ packEntryId: 'marsh-chaplain', name: 'Marsh Chaplain', data });
+    // Marked and left out: hidden. Marked and named by the method: not.
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: true }), pointBuy)).toBe(true);
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: true }), rolled)).toBe(false);
+    // Left out and not marked: offered with the GM's special approval, as before (ca-3).
+    expect(methodHides(chaplain({ creationMethods: ['rolled'] }), pointBuy)).toBe(false);
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: false }), pointBuy)).toBe(false);
+    // "yes" or 1 is not the mark.
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: 'yes' }), pointBuy)).toBe(false);
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: 1 }), pointBuy)).toBe(false);
+    // Marked with no creationMethods, an empty list or one that is not a list: never hidden.
+    expect(methodHides(chaplain({ creationMethodsOnly: true }), pointBuy)).toBe(false);
+    expect(methodHides(chaplain({ creationMethods: [], creationMethodsOnly: true }), pointBuy)).toBe(false);
+    expect(methodHides(chaplain({ creationMethods: 'rolled', creationMethodsOnly: true }), pointBuy)).toBe(false);
+    // No method hides nothing.
+    expect(methodHides(chaplain({ creationMethods: ['rolled'], creationMethodsOnly: true }), null)).toBe(false);
+    // A method the campaign sets hides as one the player picks does: the rule reads the method, not how it came.
+    const set = creationMethods([{ packEntryId: 'kin-and-calling', data: { ...option.data, default: 'split' } }], () => undefined)!.chosen;
+    expect(methodHides(chaplain({ creationMethods: ['classic'], creationMethodsOnly: true }), set)).toBe(true);
   });
 
   it("a race's fixed changes apply to the scores", () => {

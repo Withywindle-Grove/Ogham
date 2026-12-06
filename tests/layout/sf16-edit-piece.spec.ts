@@ -25,7 +25,8 @@ async function openCard(page: Page, scheme: 'light' | 'dark') {
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&sf8=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  await expect(page.locator('.place-page__piece').filter({ hasText: 'Bronze ring.' }).locator('button.place-page__piece-words')).toBeVisible();
+  // The Bronze ring opens once the setting is read: Give… stands where its arrow stood (fxl-1).
+  await expect(page.getByRole('button', { name: 'Bronze ring: give its things' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -39,7 +40,7 @@ async function shot(page: Page, frame: string, width: number, scheme: string) {
 
 /** Edit piece for the Bronze ring, from its sheet's last row (TR1, EP1's example). */
 async function ringForm(page: Page) {
-  await page.locator('.place-page__piece').filter({ hasText: 'Bronze ring.' }).locator('.place-page__piece-words').click();
+  await page.getByRole('button', { name: 'Bronze ring: give its things' }).click();
   await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
   await expect(form(page)).toBeVisible();
 }

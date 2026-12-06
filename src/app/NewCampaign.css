@@ -36,6 +36,19 @@
   display: inline-flex;
 }
 
+/* Under a pack whose pictures did not come with its file (fxl-9; page 67, frame 67-9): the warning row, then "Import the
+   .zip…" at the end, small and plain. */
+.new-campaign__left-behind {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.new-campaign__left-behind .new-campaign__import {
+  align-self: flex-end;
+}
+
 /* The real file input stays reachable for screen readers and keyboards, but out of sight. */
 .new-campaign__file {
   position: absolute;

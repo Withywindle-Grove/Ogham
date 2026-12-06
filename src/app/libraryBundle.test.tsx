@@ -146,9 +146,10 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
   });
 
-  // Purpose: a pack with no pictures imports as it always has: the same words, no panel, nothing kept.
+  // Purpose: a pack that names no picture imports as it always has: the same words, no panel, nothing kept. (A plain
+  // file that names maps opens the Pictures left behind panel since fxl-9: picturesLeftBehindScreens.test.tsx.)
   it('a plain pack file imports as before', async () => {
-    await importFile(new File([saltwick], 'saltwick-island.pack.json'));
+    await importFile(new File([JSON.stringify({ ...JSON.parse(saltwick), images: [] })], 'saltwick-island.pack.json'));
     await screen.findByText('Saltwick Island was added to your library.');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(kept()).toEqual([]);

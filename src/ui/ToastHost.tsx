@@ -139,7 +139,9 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // pop-up is the sheet from the foot, the toast sits just above the sheet's top edge, so it never covers a row or the
   // foot. The sheet gives up the toast's height at its top (`--toast-above-height`, parts.css), so a sheet at full height
   // never pushes the toast over its title or ✕ (Home Two's audit of #50, finding 1); it keeps that room until it closes,
-  // so it doesn't jump back when the toast goes. Elsewhere, and on a tablet, the screen's foot.
+  // so it doesn't jump back when the toast goes. A Side sheet that asks for it by name (`data-toast-above="side"`: the
+  // Imported panel, fxl-11 and fxl-12; page 67, 67-19 A) is the whole screen on a phone: it gives up the same room at its
+  // top, so the toast stands above it too. Elsewhere, and on a tablet, the screen's foot.
   const host = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
@@ -147,7 +149,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
     const place = () => {
       const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
       const card = open[open.length - 1];
-      const above = card && window.innerWidth < SHEET_PHONE && card.classList.contains('dialog--sheet') && card.querySelector('[data-toast-above]');
+      const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : card?.classList.contains('dialog--side') ? '[data-toast-above="side"]' : null;
+      const above = card && asks && window.innerWidth < SHEET_PHONE && card.querySelector(asks);
       const height = above ? (host.current?.firstElementChild?.getBoundingClientRect().height ?? 0) : 0;
       if (above) card.style.setProperty('--toast-above-height', `${Math.ceil(height)}px`);
       // offsetTop, not the box: it leaves out the sheet's rising transform while it opens; read after the room is made.

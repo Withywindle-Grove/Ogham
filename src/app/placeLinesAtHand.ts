@@ -10,16 +10,16 @@ import type { Db } from '../core/supabase.ts';
 import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { sourceLine } from '../modules/library/describe.ts';
-import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { describeEntry, sourceLine } from '../modules/library/describe.ts';
+import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
+import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 
-/** Under a shown piece's GM-only rows (l4-2); under a hidden piece the words stay "Only you see this." (`GM_ONLY_LABEL`). */
-export const GM_ONLY_DETAILS_LABEL = 'Only you see these details.';
 /** The fold's quiet line where pieces carry lines (sf-24). */
 export const ON_THEIR_ROWS = 'The other stat lines and the items are on their own rows.';
 
@@ -42,6 +42,50 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 // A creature's count after its id in the stored line: "reed-ferryman ×3 (asleep)" → "3"; "×1d4" → "1d4".
 const COUNT = /^\S+ ×(\S+)/;
+
+/**
+ * A range set out in bands (G-219) as the row's one figure (FX1 ⚑ 1, ruled by Francis 2026-12-06, "Bands as one
+ * figure"): each band's far end in order, then the pack's own unit word, "10 / 30 / 50 feet". The row's reader of its
+ * own: the item's sheet keeps the bands as lines. Where the first band starts (`from`) and the wilderness's unit are
+ * the sheet's, not the row's. Pure.
+ */
+export const bandedRangeFigure = (range: WeaponRange): string => `${range.bands.map((b) => b.upTo).join(' / ')} ${range.unit}`;
+
+/**
+ * What an item's detail row reads under its name (fxl-7; page 67, frame 67-3 A): its `weapon` block's Damage and Range,
+ * labelled and written by the reader the item's own sheet uses (`describeEntry`), then the first words of its
+ * `description`, else of its `notes`. A weapon whose figures sit in its modes gives its first mode's (SB-6). A range set
+ * out in bands (G-219), which that reader writes only as lines of its own, is one figure by the row's own reader
+ * (`bandedRangeFigure`); a range the bands' reader can't trust (`rangeOf`) is no figure on the row. Pure.
+ */
+export function itemRowParts(data: Record<string, unknown>, nameOf: (id: string) => string | undefined = () => undefined): { figures: Figure[]; rule: string | null } {
+  const rule = text(data.description) || text(data.notes) || null;
+  const weapon = isObject(data.weapon) ? data.weapon : null;
+  if (!weapon) return { figures: [], rule };
+  // The first mode the modes reader keeps, read from the pack's own words for it.
+  const first = weaponModesOf(data)?.list[0];
+  const modes = isObject(weapon.modes) ? list(weapon.modes.list) : [];
+  const mode = first ? (modes.find((m): m is Record<string, unknown> => isObject(m) && text(m.id) === first.id) ?? null) : null;
+  const picked = Object.fromEntries((['damage', 'range'] as const).flatMap((key) => {
+    const value = weapon[key] ?? mode?.[key];
+    return value === undefined || value === null ? [] : [[key, value]];
+  }));
+  const banded = rangeOf(picked.range);
+  const plain = banded ? Object.fromEntries(Object.entries(picked).filter(([key]) => key !== 'range')) : picked;
+  const read = describeEntry({ kind: 'item', packEntryId: '', name: '', data: plain }, nameOf).lines.flatMap((l) => (l.value ? [{ label: l.label, value: l.value }] : []));
+  // Damage, then Range, as the sheet orders them.
+  const figures = banded ? [...read, { label: 'Range', value: bandedRangeFigure(banded) }] : read;
+  return { figures, rule };
+}
+
+// "Lamp oil." and "lamp oil" read as the one name: trimmed, one closing full stop let go, capitals not counted.
+const bare = (words: string) => words.trim().replace(/\.$/, '').trim().toLocaleLowerCase();
+
+/**
+ * Count alone (fxl-6; page 67, 67-3 B): whether a Treasure piece's words are only the thing's own name ("Lamp oil."
+ * against the item "Lamp oil"), so the row under it drops the name. Any other word keeps it. Pure.
+ */
+export const onlyTheName = (words: string, name: string): boolean => bare(words) !== '' && bare(words) === bare(name);
 
 /**
  * The lines a piece's GM facts name (`idsInFacts`), each with the piece's count for a creature. On a place the GM made
@@ -85,6 +129,10 @@ export function bookReader(read: AtHandRead, first: string | null) {
     return sourceLine(e.data.source, pack?.shortName ?? '', nameOf, undefined, pack?.sourceTitles ?? {});
   };
   const blockOf = (e: { packId: string; data: Record<string, unknown> }) => layOutStatBlock(e.data, packOf(e.packId)?.statBlockLayout ?? null, nameOf);
+  // An item's pop-up reads by the item reader (fxl-5): its Slot and Category in words, the category by the campaign's
+  // own word for it (`categoryWord`, over the stack's rules sets), so a stored category never reads as an entry's name.
+  const rulesSets = rulesSetsLowestFirst(read.packs, read.entries);
+  const categoryOf = (category: string) => categoryWord(category, rulesSets);
 
   const lineOf = (ref: string): HandLine<BookDetail> | null => {
     const found = byRef(ref);
@@ -94,8 +142,8 @@ export function bookReader(read: AtHandRead, first: string | null) {
     if (!name) return null;
     if (kind === 'statBlock') return { ref, kind, name, line: ref, detail: { name, shown: blockOf(found), source: sourceOf(found) } };
     if (kind === 'item') {
-      const rule = text(found.data.description) || null;
-      return { ref, kind, name, line: ref, detail: { name, rule, shown: layOutStatBlock(found.data, null, nameOf), source: sourceOf(found) } };
+      const { figures, rule } = itemRowParts(found.data, nameOf);
+      return { ref, kind, name, line: ref, detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`); their line is that block's, so a
     // second name with the same block is the short row, and one with a block of their own keeps their own.
