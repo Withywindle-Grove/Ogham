@@ -162,4 +162,35 @@ describe('Start encounter on the place card', () => {
     await waitFor(() => expect(document.querySelector('.waiting-encounter')).toBeNull());
     expect(world.tables.place_pieces.length).toBe(pieces);
   });
+
+  // Purpose (review of #647, finding 2): a card made at a place before the party split names no group; in the split
+  // party it is group 1's, as the database sends its open lines, so the Actions sheet's Modifier line names group 1's
+  // caller, not "No caller".
+  it('reads a card with no group as group 1 in a split party', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
+    const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-rules')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), encounterSequence: [{ id: 'act', kind: 'actions', modifier: { column: 'abilityModifiers.CHARM' } }] };
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const jo = world.addPerson('jo@lantern.example', 'Jo');
+    const wren = world.addCharacter(t.campaign, 'Wren', { ownerId: sam });
+    const ash = world.addCharacter(t.campaign, 'Ash', { ownerId: jo });
+    world.addMember(t.campaign, sam, 'player', wren);
+    world.addMember(t.campaign, jo, 'player', ash);
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { caller: wren };
+    // The card is made while the party is one group: it names none.
+    const made = await world.db.rpc('meet_encounter', { place: t.row.placeId!, pieces: [{ npcId: 'mother-sedge' }] });
+    if (made.error) throw new Error(made.error.message);
+    expect(world.tables.waiting_encounters[0]!.group_number).toBeNull();
+    // Then Ash goes off on his own: Wren and the caller stay in group 1.
+    world.signInAs(jo);
+    const split = await world.db.rpc('choose_party_group', { actor: ash });
+    if (split.error) throw new Error(split.error.message);
+    world.signInAs(t.user.id);
+    const tap = scene(t);
+    await waitFor(() => expect(card()).toBeTruthy());
+    await tap.click(await within(card()).findByRole('button', { name: 'Start encounter' }));
+    const sheet = await screen.findByRole('dialog', { name: /1 of 1/ }, { timeout: 3000 });
+    expect(await within(sheet).findByText(/Wren \(the caller/)).toBeTruthy();
+    expect(within(sheet).queryByText('No caller')).toBeNull();
+  });
 });

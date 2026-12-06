@@ -141,14 +141,16 @@ export function EncounterLoop({
   const panel = useWaitingState();
   const askedCard = asked ? (cards ?? []).find((c) => c.encounter.id === asked) : undefined;
   const askedLoop = askedCard ? loopFor(askedCard) : null;
+  // The ask is kept until the card's loop is read (who they meet, the mode), so the sheet opens then, not never.
+  const askedReady = askedLoop !== null;
   useEffect(() => {
-    if (!askedCard) return;
+    if (!askedCard || !askedLoop) return;
     ask(null);
     panel?.open(`encounter:${askedCard.encounter.id}`);
-    askedLoop?.onStart();
-    // Runs once per card asked for: `ask(null)` clears it.
+    askedLoop.onStart();
+    // Runs once per card asked for, once its loop is read: `ask(null)` clears it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askedCard]);
+  }, [askedCard, askedReady]);
 
   const ended = useCallback(() => setOpen(null), []);
   const changed = useCallback(() => setRead((n) => n + 1), []);

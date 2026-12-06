@@ -5,10 +5,21 @@
 //   * the pack's creatures and people at the place count once, even when a piece names them too;
 //   * a name no attached pack has counts for nothing;
 //   * the card made from the picked pieces has each one's Detail row with its count, and the other side's names.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { meetablesAt, metCardParts } from './placeMeet.ts';
 import type { AtHandPlace, AtHandRead } from './placeLinesAtHand.ts';
+
+// The facts reader names one creature or person a piece; a stat line of "two-blocks" stands for a piece whose facts
+// name two stat blocks (review of #647, finding 3), so the keys can be checked for it.
+vi.mock('../modules/expedition/pieceNames.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../modules/expedition/pieceNames.ts')>();
+  return {
+    ...real,
+    idsInFacts: (gm: Parameters<typeof real.idsInFacts>[0]) =>
+      gm.statLine === 'two-blocks' ? [{ kind: 'statBlock' as const, id: 'reed-ferryman' }, { kind: 'statBlock' as const, id: 'mud-crab' }] : real.idsInFacts(gm),
+  };
+});
 
 const read: AtHandRead = {
   packs: [{ packId: 'pack-reed' }],
@@ -34,6 +45,16 @@ describe('the piece-kind rule', () => {
     ]);
     expect(found[0]!.meet).toEqual({ piece: ferry.id, statBlockId: 'reed-ferryman', count: 3 });
     expect(found[1]!.meet).toEqual({ piece: harl.id, npcId: 'old-harl' });
+  });
+
+  // Purpose (review of #647, finding 3): a piece whose facts name two stat blocks gives two rows in "Who do they
+  // meet?", each with its own key, so the list never has two rows of one key.
+  it('keys each row of a piece that names two stat blocks apart', () => {
+    const both = piece('person', 'two-blocks');
+    const found = meetablesAt([both], null, read);
+    expect(found.map((m) => m.name)).toEqual(['Ferryman', 'Mud crab']);
+    expect(new Set(found.map((m) => m.key)).size).toBe(2);
+    expect(found.map((m) => m.meet.piece)).toEqual([both.id, both.id]);
   });
 
   it('gives nothing to a place with only a treasure, a hazard or a description', () => {

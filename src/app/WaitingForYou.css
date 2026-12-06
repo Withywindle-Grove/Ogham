@@ -189,14 +189,15 @@
   min-width: 0;
 }
 
-/* The results line (EN4; 65-7, 65-11 B): the picked line's shape, its words in ink at body size, wrapping; Again at
-   its end. */
+/* The results line (EN4; 65-7, 65-11 B): the picked line's shape, its words bold in ink at body size, wrapping; Again
+   at its end. */
 .waiting-encounter__results {
   flex: 1;
   min-width: 0;
   margin: 0;
   color: var(--ink);
   font-size: var(--text-16);
+  font-weight: var(--weight-bold);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
