@@ -47,6 +47,9 @@ export const ADVICE = {
  */
 const FOOTER = /^(?!\s*(?:[-*+]|\d+[.)])\s)[^\p{L}\p{N}]*Generated (?:with|by)\b/iu;
 
+/** Whether a line is a footer line (FOOTER above); pr-text-post puts an appended section before the first one. */
+export const isFooterLine = (line) => FOOTER.test(line);
+
 /**
  * Finds the paperwork errors of a text. Returns { line, kind } entries, kind "no picture", "second gallery line" or
  * "second footer".
