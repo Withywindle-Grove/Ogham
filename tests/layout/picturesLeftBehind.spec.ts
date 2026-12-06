@@ -6,6 +6,10 @@
 //     for the file, the warning row and its quiet line, "Import the .zip…" a 44 px target at the sheet's foot; the
 //     words wrap inside the panel; nothing scrolls sideways; axe finds no serious problem;
 //   * the pack's .zip picked there: the panel gives way to the built toast;
+//   * a pack file picked there (fxl-11; 67-17, 67-19 A): the error toast in its own words, the panel open; on a phone
+//     the toast stands above the panel's top edge and covers nothing of it;
+//   * after an Update (fxl-12; 67-18 B and C, 67-19 B and C): Undo at the foot's start, a 44 px target, its middle level
+//     with the accent's at the end, 8 px apart at least; tapped, the panel closes and the toast says so;
 //   * New campaign (67-9 right, the row and its button): the row under the pack, "Import the .zip…" a 44 px target;
 //     Next keeps the accent; nothing scrolls sideways.
 // A long pack name keeps everything inside at 375. Saves `test-results/layout-screens/fx5-*.png`.
@@ -23,11 +27,11 @@ const PIXEL = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ
 const MAPS = ['wheel-room', 'grain-loft', 'sluice-gate', 'cellar'];
 const LONG = 'The Sunken Mill and the Drowned Wheel Rooms of the Lantern Coast, the whole of the Millrace cycle';
 
-const mill = (name: string) =>
+const mill = (name: string, version = '1') =>
   JSON.stringify({
     format: 'tabletop-pack',
     formatVersion: 2,
-    meta: { id: 'the-sunken-mill', name, kind: 'adventure' },
+    meta: { id: 'the-sunken-mill', name, kind: 'adventure', version },
     locations: [{ id: 'sluice', name: 'The Sluice' }],
     images: MAPS.map((id) => ({ id, file: `images/${id}.png`, type: 'map', title: `Map of ${id}`, alt: `A drawing of ${id}.`, locationIds: ['sluice'] })),
   });
@@ -90,6 +94,62 @@ for (const size of [
         await sheet.getByLabel("Choose The Sunken Mill's .zip").setInputFiles({ name: 'the-sunken-mill.zip', mimeType: 'application/zip', buffer: Buffer.from(bundle) });
         await expect(page.getByText('The Sunken Mill imported, with 4 maps.')).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+
+      // Purpose (fxl-11; 67-17, 67-19 A): a pack file picked under "Import the .zip…" gets its own words in the error
+      // toast and the panel stays; on a phone the toast stands above the panel's top edge, so it covers nothing of it.
+      test('a pack file picked for the .zip: its own words, the panel open', async ({ page }) => {
+        await importInLibrary(page);
+        const sheet = page.getByRole('dialog', { name: 'Imported: The Sunken Mill' });
+        await sheet.getByLabel("Choose The Sunken Mill's .zip").setInputFiles(packFile());
+        const toast = page.locator('.toast').filter({ hasText: "That's a pack file, not a .zip. Pick The Sunken Mill's .zip here." });
+        await expect(toast).toBeVisible();
+        await expect(sheet).toBeVisible();
+        if (size.name === 'phone') {
+          // Let the panel make the toast's room at its top, then measure: the toast ends above the panel.
+          await expect.poll(async () => (await toast.boundingBox())!.y + (await toast.boundingBox())!.height <= (await page.locator('.dialog--side').boundingBox())!.y).toBe(true);
+          const card = (await page.locator('.dialog--side').boundingBox())!;
+          expect(card.y + card.height).toBeLessThanOrEqual(size.height + 1);
+          await expect(sheet.getByRole('button', { name: 'Close' })).toBeInViewport();
+        }
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/fx5-pack-file-${size.width}-${scheme}.png` });
+      });
+
+      // Purpose (fxl-12; 67-18 B and C, 67-19 B and C): after an Update whose maps stayed behind, the panel carries Undo
+      // at its foot's start, a 44 px target level with the accent at the end and apart from it; tapped, the Update is
+      // undone, the panel closes and the toast says so.
+      test('after an Update: Undo on the panel', async ({ page }) => {
+        await page.goto('/layout.html?as=gm');
+        await page.getByRole('button', { name: 'Account and device options' }).click();
+        await page.getByRole('button', { name: 'Rules library' }).click();
+        await expect(page.getByText('River Rules')).toBeVisible();
+        await page.getByLabel('Import a file').setInputFiles(packFile());
+        await page.getByRole('button', { name: 'Save to your library' }).click();
+        await page.getByRole('dialog', { name: 'Imported: The Sunken Mill' }).getByRole('button', { name: 'Close' }).click();
+        await page.getByLabel('Update The Sunken Mill from a file').setInputFiles({ ...packFile(), buffer: Buffer.from(mill('The Sunken Mill', '2')) });
+        await page.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Updated: The Sunken Mill' });
+        const undo = sheet.getByRole('button', { name: 'Undo' });
+        const zip = sheet.getByRole('button', { name: 'Import the .zip…' });
+        await expect(undo).toBeVisible();
+        const [u, z] = [(await undo.boundingBox())!, (await zip.boundingBox())!];
+        expect(Math.min(u.width, u.height)).toBeGreaterThanOrEqual(44);
+        expect(u.x + u.width + 8).toBeLessThanOrEqual(z.x);
+        expect(Math.abs(u.y + u.height / 2 - (z.y + z.height / 2))).toBeLessThanOrEqual(1);
+        const card = (await page.locator('.dialog--side').boundingBox())!;
+        expect(u.x - card.x).toBeLessThanOrEqual(48);
+        expect(card.x + card.width - (z.x + z.width)).toBeLessThanOrEqual(48);
+        await expect(page.locator('.dialog .button-primary')).toHaveCount(1);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '.dialog')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/fx5-update-undo-${size.width}-${scheme}.png` });
+        await undo.click();
+        await expect(page.getByText("The Sunken Mill's update was undone.")).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/fx5-undone-${size.width}-${scheme}.png` });
       });
 
       // Purpose (67-9 right): on New campaign the row stands under the pack, "Import the .zip…" small and plain and a

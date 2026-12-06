@@ -5,7 +5,8 @@
 //     a .zip never shows the row;
 //   * the words: "1 picture did not come with this file." and "4 pictures did not come with this file.";
 //   * "Import the .zip…" reads the picked file as a bundle of the same pack (told by its meta id), refuses another
-//     pack's in the app's words, and gives the built message for a file that is not a .zip;
+//     pack's in the app's words, says a pack file is not a .zip and names the pack's .zip (fxl-11), and gives the
+//     built message for any other file that is not a .zip (⚑ C-2);
 //   * the owner's read of which maps' pictures are kept with their pack.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
@@ -107,10 +108,23 @@ describe('"Import the .zip…": reading the picked file (SB-3)', () => {
     expect(await readPackZip(await zipOf({ 'beach.pack.json': other }, 'beach.zip'), mill)).toEqual({ ok: false, message: "That .zip holds another pack. Pick The Sunken Mill's .zip." });
   });
 
-  // Purpose: a file that is not a .zip, or a .zip with no pack in it, gives the built message for it.
-  it('gives the built message for a file that is not a .zip, or a .zip with no pack file', async () => {
-    const notZip = await readPackZip(new File([millFile([])], 'the-sunken-mill.pack.json'), mill);
-    expect(notZip).toEqual({ ok: false, message: "That .zip couldn't be read: it looks damaged. Make it again and try once more." });
+  // Purpose (fxl-11, ⚑ C-1 B): a pack file, JSON or Markdown, this pack's or another's, gets its own words, naming the
+  // pack whose .zip the button wants.
+  it("says a pack file is not a .zip, naming the pack's .zip", async () => {
+    const words = { ok: false, message: "That's a pack file, not a .zip. Pick The Sunken Mill's .zip here." };
+    expect(await readPackZip(new File([millFile([])], 'the-sunken-mill.pack.json'), mill)).toEqual(words);
+    const beach = JSON.stringify({ format: 'tabletop-pack', meta: { id: 'the-shingle-beach', name: 'The Shingle Beach', kind: 'adventure' }, locations: [{ id: 'beach', name: 'The Beach' }] });
+    expect(await readPackZip(new File([beach], 'beach.json'), mill)).toEqual(words);
+    expect(await readPackZip(new File(['# Pack: Mill gear\n\n## item: Sluice key\nweight: 1 coin\n'], 'mill-gear.md'), mill)).toEqual(words);
+  });
+
+  // Purpose (⚑ C-2): any other file that is not a .zip (a photo, a JSON file that is no pack), or a .zip with no pack in
+  // it, keeps the built message for it.
+  it('gives the built message for any other file that is not a .zip, or a .zip with no pack file', async () => {
+    const damaged = { ok: false, message: "That .zip couldn't be read: it looks damaged. Make it again and try once more." };
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46])], 'mill-at-dusk.jpg', { type: 'image/jpeg' });
+    expect(await readPackZip(photo, mill)).toEqual(damaged);
+    expect(await readPackZip(new File(['{"shopping": ["rope", "lamp oil"]}'], 'list.json'), mill)).toEqual(damaged);
     expect(await readPackZip(await zipOf({ 'images/cellar.png': 'cellar' }), mill)).toEqual({ ok: false, message: 'That .zip holds no pack file (a .json or .md file). Nothing was read.' });
   });
 });

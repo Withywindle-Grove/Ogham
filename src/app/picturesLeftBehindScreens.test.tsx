@@ -7,10 +7,16 @@
 //     or an Update whose pictures are all kept, opens no panel;
 //   * "Import the .zip…": every picture in it, the panel closes with the built toast and the pictures are kept with the
 //     pack, its words not imported again; one missing, the panel becomes IM1b; another pack's .zip, or a file that is
-//     not a .zip, is refused in plain words with the panel open;
+//     not a .zip, is refused in plain words with the panel open; a pack file gets its own words naming the pack's .zip
+//     (fxl-11), a photo the damaged-zip words (⚑ C-2);
+//   * Undo on the panel after an Update (fxl-12; 67-18, 67-19 B and C): at the foot's start, a small plain button, the
+//     accent kept at the end; tapped, the Update is undone, the panel closes and the toast says so with no Undo; one
+//     that can't be made gives the built words and the panel stays; a first import's panel has none; the .zip read from
+//     the panel gives way to the toast with the Update's Undo; IM1b after an Update has the same Undo (⚑ C-3);
 //   * New campaign: the same row under the pack with "Import the .zip…" a small secondary; Next keeps the accent and
-//     Create campaign now works with the row showing; a .zip of the pack read there takes the row away.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//     Create campaign now works with the row showing; a .zip of the pack read there takes the row away; a pack file
+//     picked there gets fxl-11's words.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -136,11 +142,23 @@ describe("the Rules library's Imported panel: Pictures left behind", () => {
     expect(kept()).toEqual([]);
   });
 
-  // Purpose: a file that is not a .zip gets the built message for it, and the panel stays.
-  it('a file that is not a .zip: the built message, the panel open', async () => {
+  // Purpose (fxl-11, ⚑ C-1 B; 67-17): a pack file picked under "Import the .zip…" gets its own words in the error toast,
+  // naming the pack whose .zip the button wants, and the panel stays for another pick.
+  it("a pack file: its own words, naming the pack's .zip, the panel open", async () => {
     const user = await importFile(packFile());
     const panel = await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' });
     await user.upload(within(panel).getByLabelText("Choose The Sunken Mill's .zip"), packFile());
+    await screen.findByText("That's a pack file, not a .zip. Pick The Sunken Mill's .zip here.");
+    expect(screen.queryByText(/looks damaged/)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Imported: The Sunken Mill' })).toBeTruthy();
+  });
+
+  // Purpose (⚑ C-2): any other file that is not a .zip, a photo, keeps the built damaged-zip words, and the panel stays.
+  it('a photo: the built message, the panel open', async () => {
+    const user = await importFile(packFile());
+    const panel = await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' });
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46])], 'mill-at-dusk.jpg', { type: 'image/jpeg' });
+    await user.upload(within(panel).getByLabelText("Choose The Sunken Mill's .zip"), photo);
     await screen.findByText("That .zip couldn't be read: it looks damaged. Make it again and try once more.");
     expect(screen.getByRole('dialog', { name: 'Imported: The Sunken Mill' })).toBeTruthy();
   });
@@ -163,6 +181,139 @@ describe("the Rules library's Imported panel: Pictures left behind", () => {
     await user.click(await screen.findByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }));
     await screen.findByText('The Sunken Mill was updated.');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe("the panel's Undo after an Update (fxl-12)", () => {
+  const version = () => world.tables.packs.find((p) => p.name === 'The Sunken Mill')?.version;
+  const UPDATE = /^Update( in \d+ campaigns?)?$/;
+
+  /** Imports the .zip with these pictures and closes its panel, then updates the pack from this file. */
+  const updateFrom = async (pictures: readonly string[], file: File) => {
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
+      </ToastHost>,
+    );
+    await user.upload(await screen.findByLabelText('Import a file'), await zipOf(pictures));
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' })).getByRole('button', { name: 'Close' }));
+    await user.upload(await screen.findByLabelText('Update The Sunken Mill from a file'), file);
+    await user.click(await screen.findByRole('button', { name: UPDATE }));
+    return user;
+  };
+  const newer = () => new File([mill(MAPS, { version: '2' })], 'the-sunken-mill.pack.json');
+
+  // Purpose (67-18 B, 67-19 B): the panel opened by an Update carries Undo at its foot's start, a small plain button with
+  // the turned-back arrow, never the toast's underlined word; "Import the .zip…" keeps the one accent at the end.
+  it("carries Undo at the foot's start, the accent kept at the end", async () => {
+    await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    const undo = within(panel).getByRole('button', { name: 'Undo' });
+    expect(undo.className).toContain('button-secondary--small');
+    expect(undo.className).not.toContain('toast__undo');
+    expect(undo.querySelector('svg')).not.toBeNull();
+    const foot = undo.parentElement!;
+    expect(foot.className).toContain('sheet-foot--split');
+    // On a phone the panel asks for a toast above its top edge (67-19 A), by name, as a Side sheet must.
+    expect(foot.getAttribute('data-toast-above')).toBe('side');
+    const zip = within(panel).getByRole('button', { name: 'Import the .zip…' });
+    expect(undo.compareDocumentPosition(zip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect(version()).toBe('2');
+  });
+
+  // Purpose (67-18 C, 67-19 C): Undo tapped undoes the Update by its own Undo: the pack is back at its version, the panel
+  // closes, and the toast says so, with no Undo of its own.
+  it('undoes the Update, closes the panel and says so', async () => {
+    const user = await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    await user.click(within(panel).getByRole('button', { name: 'Undo' }));
+    await screen.findByText("The Sunken Mill's update was undone.");
+    expect(version()).toBe('1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  // Purpose: two taps on Undo before the first is done undo the Update once: the second says the last change is still
+  // being saved, and never ends in "That's changed since".
+  it('a second tap while the first runs says so, and undoes nothing twice', async () => {
+    await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
+    const undo = within(await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' })).getByRole('button', { name: 'Undo' });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(screen.getByText('One moment: the last change is still being saved.')).toBeTruthy();
+    await screen.findByText("The Sunken Mill's update was undone.");
+    expect(version()).toBe('1');
+    expect(screen.queryByText("That's changed since. Here's the latest.")).toBeNull();
+    expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+  });
+
+  // Purpose: an Undo that can't be made (the pack saved again since) gives the built words, and the panel stays.
+  it("an Undo that can't be made: the built words, the panel open", async () => {
+    const user = await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    world.tables.packs.find((p) => p.name === 'The Sunken Mill')!.updated_at = '2031-01-01T00:00:00Z';
+    await user.click(within(panel).getByRole('button', { name: 'Undo' }));
+    await screen.findByText("That's changed since. Here's the latest.");
+    expect(version()).toBe('2');
+    expect(screen.getByRole('dialog', { name: 'Updated: The Sunken Mill' })).toBeTruthy();
+  });
+
+  // Purpose: a first import's panel has no Undo, as its toast has none.
+  it("a first import's panel has no Undo", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
+      </ToastHost>,
+    );
+    await user.upload(await screen.findByLabelText('Import a file'), packFile());
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    const panel = await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' });
+    expect(within(panel).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Import the .zip…' }).parentElement!.className).not.toContain('sheet-foot--split');
+  });
+
+  // Purpose (67-18 D): the pack's .zip read from the panel gives way to the built toast, which keeps the Update's Undo;
+  // its tap undoes the Update (keeping the pictures does not stamp the pack, so the Undo is not stale).
+  it("the .zip read from the panel: the toast keeps the Update's Undo", async () => {
+    const user = await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    await user.upload(within(panel).getByLabelText("Choose The Sunken Mill's .zip"), await zipOf(['cellar']));
+    await screen.findByText('The Sunken Mill updated, with 1 map.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(version()).toBe('1'));
+  });
+
+  // Purpose (⚑ C-3): an Update from a .zip with a picture missing opens IM1b, "Updated", with the same Undo at its
+  // foot's start, "Add it…" kept as the accent; tapped, the Update is undone and the toast says so.
+  it('IM1b after an Update has the same Undo', async () => {
+    const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    expect(within(panel).getByText('1 picture missing: images/cellar.png')).toBeTruthy();
+    const undo = within(panel).getByRole('button', { name: 'Undo' });
+    expect(undo.className).toContain('button-secondary--small');
+    expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it…' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(version()).toBe('2');
+    await user.click(undo);
+    await screen.findByText("The Sunken Mill's update was undone.");
+    expect(version()).toBe('1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose (⚑ C-3, as Addition 2 for the .zip): the missing picture added with "Add it…" gives way to the built toast,
+  // which keeps the Update's Undo; its tap undoes the Update.
+  it("IM1b after an Update: the picture added, the toast keeps the Update's Undo", async () => {
+    const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    await user.upload(within(panel).getByLabelText('Choose the missing picture: images/cellar.png'), new File(['cellar'], 'cellar.png', { type: 'image/png' }));
+    await screen.findByText('The Sunken Mill updated, with 4 maps.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(version()).toBe('1'));
   });
 });
 
@@ -223,6 +374,15 @@ describe('New campaign: the row under the pack', () => {
     const beach = JSON.stringify({ format: 'tabletop-pack', meta: { id: 'the-shingle-beach', name: 'The Shingle Beach', kind: 'adventure' }, locations: [{ id: 'beach', name: 'The Beach' }] });
     await user.upload(within(row()).getByLabelText("Choose The Sunken Mill's .zip"), await zipOf([], beach, 'beach.zip'));
     await screen.findByText("That .zip holds another pack. Pick The Sunken Mill's .zip.");
+    expect(within(row()).getByText('4 pictures did not come with this file.')).toBeTruthy();
+  });
+
+  // Purpose (fxl-11): a pack file picked under the row's "Import the .zip…" gets the same words as on the library's
+  // panel, and the row stays.
+  it("a pack file picked there: fxl-11's words, the row stays", async () => {
+    const user = await importThere(packFile());
+    await user.upload(within(row()).getByLabelText("Choose The Sunken Mill's .zip"), packFile());
+    await screen.findByText("That's a pack file, not a .zip. Pick The Sunken Mill's .zip here.");
     expect(within(row()).getByText('4 pictures did not come with this file.')).toBeTruthy();
   });
 });

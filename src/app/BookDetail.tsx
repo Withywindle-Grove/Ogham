@@ -26,7 +26,10 @@ export interface BookDetail {
   source: string | null;
   /** A named character: the stat block they use, under its name; null when the packs have none. Absent otherwise. */
   uses?: { name: string; shown: StatBlockShown } | null;
-  /** An item: its rule's first words, for the row (its `description`, else its `notes`; fxl-7). */
+  /**
+   * An item: its rule's words (its `description`, else its `notes`; fxl-7), whole: the row shows two lines of them,
+   * ending "…" (fxl-10, BookDetail.css), and the pop-up all of them.
+   */
   rule?: string | null;
   /** An item: its weapon's figures (Damage, Range; fxl-7), on the row before its rule. */
   figures?: Figure[];

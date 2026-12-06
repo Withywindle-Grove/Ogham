@@ -198,12 +198,21 @@ export const leftBehindWords = (count: number): string => `${count === 1 ? '1 pi
 export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.";
 
 /**
- * "Import the .zip…" (SB-3): reads the picked file as a bundle of the pack already imported. A file that is not a .zip,
- * or one that can't be read, gives the built message for it; a .zip of another pack is refused. The same pack is told
- * by its own id (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken.
+ * A pack file picked where its .zip was asked for (fxl-11, ⚑ C-1 B; page 67, 67-17, 67-19 A): the button it was picked
+ * under, said in words that name the pack whose .zip it wants.
+ */
+export const packFileNotZipWords = (packName: string): string => `That's a pack file, not a .zip. Pick ${packName}'s .zip here.`;
+
+/**
+ * "Import the .zip…" (SB-3): reads the picked file as a bundle of the pack already imported. A pack file (JSON or
+ * Markdown, any pack's) gets its own words (fxl-11); any other file that is not a .zip, or a .zip that can't be read,
+ * gives the built message for it (⚑ C-2); a .zip of another pack is refused. The same pack is told by its own id
+ * (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken.
  */
 export async function readPackZip(file: Blob & { name: string }, pack: Pick<ReadPack, 'meta'>): Promise<{ ok: true; bundle: ChosenBundle } | { ok: false; message: string }> {
-  const read = await readBundle(new Uint8Array(await file.arrayBuffer()));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isZip(bytes) && readPackFile(file.name, new TextDecoder().decode(bytes)).ok) return { ok: false, message: packFileNotZipWords(pack.meta.name) };
+  const read = await readBundle(bytes);
   if (!read.ok) return read;
   const inside = readPackFile(read.bundle.fileName, read.bundle.text);
   if (!inside.ok) return { ok: false, message: inside.message };
