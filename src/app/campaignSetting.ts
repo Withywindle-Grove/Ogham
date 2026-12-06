@@ -407,8 +407,11 @@ const keptRows = new Map<string, RowsRead>();
 // let the next screen start another whole download beside it, and a change of the rules brings a forget per log
 // line: the live project's log showed 15 downloads of the library in 28 seconds from one device, 8 of them at once.
 const runningRows = new Map<string, Promise<void>>();
-// The device store's writes of the last read, so the next read's stamp check finds what was just downloaded.
-const storing = new Map<string, Promise<unknown>>();
+/**
+ * How long a read waits for the running one (ms). A read that hangs (the tablet slept while it was in flight, and the
+ * connection is gone) must not hold up the reload on coming back: after this, the next read asks beside it.
+ */
+const WAIT_FOR_RUNNING = 5000;
 
 /** Entries in the order one read of them all would give (by row id), whichever copies they came from. */
 const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (b.entryId ?? '') ? -1 : (a.entryId ?? '') > (b.entryId ?? '') ? 1 : 0);
@@ -424,7 +427,6 @@ const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (
  */
 async function readThroughStore(db: Db, userId: string, campaignId: string): Promise<PacksAndEntries | null> {
   await claimDevice(userId);
-  await storing.get(`${userId}:${campaignId}`);
   // The database library answers a failed request with an error, not a throw; a throw (a stand-in, a bug) counts the same.
   const [packs, seenRev] = await Promise.all([loadCampaignPacks(db, campaignId), loadSeenRev(db, campaignId)]).catch(() => [null, null] as const);
   if (!packs || seenRev === null) {
@@ -442,17 +444,13 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
   const savedAt = new Date().toISOString();
   // Stored as received, by pack, under the stamps read before the download (a change in between moves a stamp, so
   // the copy is downloaded again next time: never kept wrongly).
-  const writes: Promise<unknown>[] = [];
+  // Not waited for: the screen gets its rows at once. The next read finds them all the same, because the device's
+  // store does one thing at a time and that read's first step (claimDevice) queues behind these writes.
   for (const packId of stale) {
     const pack = packs.find((p) => p.packId === packId)!;
-    writes.push(Promise.resolve(storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) })));
+    void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
   }
-  writes.push(Promise.resolve(storeCampaign({ userId, campaignId, packs, seenRev, savedAt })));
-  // Not waited for here (the screen gets its rows at once); the next read of this campaign waits for them.
-  const key = `${userId}:${campaignId}`;
-  const written = Promise.allSettled(writes);
-  storing.set(key, written);
-  void written.then(() => storing.get(key) === written && storing.delete(key));
+  void storeCampaign({ userId, campaignId, packs, seenRev, savedAt });
   const entries = [...packs.flatMap((pack) => current(pack)?.entries ?? []), ...downloaded].sort(byEntryId);
   return { packs, entries };
 }
@@ -465,7 +463,13 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
  * goes through the device's store again (fix 2b: a stamp check, then only what moved). Each call gets its own lists,
  * so a screen sorting or filtering them can't change another's.
  */
-export async function loadCampaignPacksAndEntries(db: Db, userId: string | null, campaignId: string): Promise<PacksAndEntries | null> {
+export async function loadCampaignPacksAndEntries(
+  db: Db,
+  userId: string | null,
+  campaignId: string,
+  /** How long to wait for a read that is still running; the tests shorten it. */
+  waitForRunning = WAIT_FOR_RUNNING,
+): Promise<PacksAndEntries | null> {
   // Outside a campaign's screens nobody is named to keep them for (or to store them under): read them afresh.
   if (userId === null) {
     return Promise.all([loadCampaignPacks(db, campaignId), loadCampaignEntries(db, campaignId)]).then(([packs, entries]) => (packs && entries ? { packs, entries } : null));
@@ -473,14 +477,17 @@ export async function loadCampaignPacksAndEntries(db: Db, userId: string | null,
   const key = `${userId}:${campaignId}`;
   let read = keptRows.get(key);
   if (!read) {
-    // After the rules were forgotten while a read was still running: this read waits for that one to end, then asks.
+    // After the rules were forgotten while a read was still running: this read waits for that one to end (but not
+    // for long: see WAIT_FOR_RUNNING), then asks.
     const before = runningRows.get(key);
     const mine: RowsRead = { started: !before, promise: Promise.resolve(null) };
     const start = () => {
       mine.started = true;
       return readThroughStore(db, userId, campaignId);
     };
-    mine.promise = before ? before.then(start) : start();
+    mine.promise = before
+      ? Promise.race([before, new Promise<void>((done) => setTimeout(done, waitForRunning))]).then(start)
+      : start();
     keptRows.set(key, mine);
     const ended = mine.promise.then(
       () => undefined,
@@ -537,8 +544,5 @@ export function forgetCampaignSetting(campaignId?: string): void {
   // a new one: it stays, and the screens that come now share it. With no campaign named (sign-out, a test's start)
   // everything goes.
   for (const [key, read] of [...keptRows]) if (named(key) && (read.started || campaignId === undefined)) keptRows.delete(key);
-  if (campaignId === undefined) {
-    runningRows.clear();
-    storing.clear();
-  }
+  if (campaignId === undefined) runningRows.clear();
 }

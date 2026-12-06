@@ -31,6 +31,10 @@ let entriesBroken: boolean;
 let entriesSlow: boolean;
 /** The most entry reads that ran at the same time. */
 let mostAtOnce: number;
+/** Set to make an entry read never answer. */
+let entriesHang: boolean;
+/** How many reads of the rows began: each starts with the campaign's packs, whose exceptions are asked for once. */
+let stampReads: number;
 
 beforeEach(() => {
   forgetCampaignSetting();
@@ -58,14 +62,18 @@ beforeEach(() => {
   entriesBroken = false;
   entriesSlow = false;
   mostAtOnce = 0;
+  entriesHang = false;
+  stampReads = 0;
   let running = 0;
   // The campaign's entries are asked for by campaign (`campaign_library`, hd-2): each ask is one read.
   const counted = world.db as unknown as { rpc: (name: string, args: Record<string, unknown>) => unknown };
   const rpc = counted.rpc.bind(counted);
   vi.spyOn(counted, 'rpc').mockImplementation((name, args) => {
+    if (name === 'campaign_exceptions') stampReads += 1;
     if (name === 'campaign_library') {
       entryReads += 1;
       if (entriesBroken) throw new Error('offline');
+      if (entriesHang) return new Promise(() => undefined);
       if (entriesSlow) {
         running += 1;
         mostAtOnce = Math.max(mostAtOnce, running);
@@ -194,6 +202,8 @@ describe('the kept setting rules', () => {
     }
     await Promise.all([first, ...later]);
     expect(mostAtOnce).toBe(1);
+    // The six screens shared one read after the first: two reads of the stamp in all, not seven.
+    expect(stampReads).toBe(2);
   });
 
   // Purpose: the read that follows a forget asks the database after the forget, so it holds the change that caused it.
@@ -206,7 +216,7 @@ describe('the kept setting rules', () => {
     const second = loadCampaignPacksAndEntries(world.db, user.id, campaignId);
     await first;
     expect((await second)?.entries.map((e) => e.name)).toContain('Reed Witch');
-    // A second change, forgotten while the follow-up read is already asking: a third read is made for it.
+    // A second change, forgotten after the follow-up read: one more read is made for it.
     world.tables.library_entries.push({ id: 'e-eel', pack_id: 'pack-mire', kind: 'monster', pack_entry_id: 'mud-eel', name: 'Mud eel', data: { id: 'mud-eel' } });
     forgetCampaignSetting(campaignId);
     expect((await loadCampaignPacksAndEntries(world.db, user.id, campaignId))?.entries.map((e) => e.name)).toContain('Mud eel');
@@ -222,6 +232,19 @@ describe('the kept setting rules', () => {
     await expect(first).rejects.toThrow('offline');
     entriesBroken = false;
     expect((await second)?.entries).toHaveLength(2);
+  });
+
+  // Purpose: a download that never ends (the tablet slept, the connection is gone) holds up the reload on coming
+  // back only for the set wait; then the next read asks by itself.
+  it('a read does not wait for ever behind a download that hangs', async () => {
+    const user = await signedIn();
+    const reader = `${user.id}-hung`;
+    entriesHang = true;
+    void loadCampaignPacksAndEntries(world.db, reader, campaignId);
+    await waitFor(() => expect(entryReads).toBe(1));
+    entriesHang = false;
+    forgetCampaignSetting(campaignId);
+    expect((await loadCampaignPacksAndEntries(world.db, reader, campaignId, 10))?.entries).toHaveLength(2);
   });
 
   it('a failed read is not kept: the next screen tries again', async () => {
