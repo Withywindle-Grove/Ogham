@@ -89,7 +89,7 @@ export function classEntry(ctx: EntryContext, classId: string | null): ValueEntr
   const races = ctx.all.filter((e) => e.kind === 'race');
   const race = findEntry(ctx, 'race', ctx.raceRef);
   const raceWord = stepTitle(ctx.rulesSets, 'race', STEP_TITLES.race);
-  return { key: `class:${klass.packEntryId}`, name: klass.name, meta: sourceOf(ctx, klass), lead: blurbOf(klass.data), description: descriptionOf(klass.data), headings: classHeadings(klass, race, ctx.scores, ctx.rulesSets, ctx.label, races, raceWord) };
+  return { key: `class:${klass.packEntryId}`, name: klass.name, meta: sourceOf(ctx, klass), lead: blurbOf(klass.data), description: descriptionOf(klass.data), headings: classHeadings(klass, race, ctx.scores, ctx.rulesSets, ctx.label, races, raceWord, ctx.all.filter((e) => e.kind === 'spellList')) };
 }
 
 /** An alignment's entry: its line from the pack's `alignmentNotes`, and the setting's general note. Null when the setting has none. */

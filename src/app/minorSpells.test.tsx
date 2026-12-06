@@ -1,0 +1,140 @@
+// Minor spells only (pp-13, ticket #625; docs/specs/player-pack-loop.md, Seam 2): a patch gives a class with no
+// spellcasting a count of minor spells known by level (ZS-T1's third form, read by cl-3), from the list `known.listId`
+// names. Such a class is offered its picks at creation, shows them as known entries, and has no slots, no spell book
+// and no casting status. Every name is invented: the Reed Zine gives the Fen rules' Lantern Warden reed charms.
+import { describe, expect, it } from 'vitest';
+import { applyPatches, readPatches } from '../modules/library/patches.ts';
+import { castingTypeOf, isMinorCaster, knownListId } from '../modules/library/minorCaster.ts';
+import { bookOf, firstSpellsPlan, type SpellEntry } from '../modules/characters/firstSpells.ts';
+import { magicOf } from '../modules/characters/magic.ts';
+import { classHeadings } from '../modules/characters/creationSteps.ts';
+import { castingStatus, castingStoppedBy } from '../modules/inventory/equipWarnings.ts';
+import { hasSpells } from './MagicTab.tsx';
+import { slotsOf } from '../modules/characters/playState.ts';
+
+const spell = (id: string, name: string): SpellEntry => ({ packEntryId: id, name, data: { id, name } });
+const spells = [spell('frog-chorus', 'Frog chorus'), spell('dry-boots', 'Dry boots'), spell('knot-charm', 'Knot charm'), spell('glimmer', 'Glimmer')];
+const charms = (extra: Record<string, unknown> = {}): SpellEntry => ({
+  packEntryId: 'reed-charms',
+  name: 'Reed charms',
+  data: { levels: [{ level: 0, spells: ['frog-chorus', 'dry-boots', 'knot-charm'] }, { level: 1, spells: ['glimmer'] }], ...extra },
+});
+const warden = (): SpellEntry => ({
+  packEntryId: 'lantern-warden',
+  name: 'Lantern Warden',
+  data: { name: 'Lantern Warden', progression: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }] },
+});
+const patch = (known: Record<string, unknown>) =>
+  readPatches([{ kind: 'patch', packId: 'reed', packEntryId: 'reed-charms-for-wardens', data: { byOption: 'reed-charms=on', match: { kind: 'class', ids: ['lantern-warden'] }, change: { spellcasting: { known } } } }], [{ packId: 'reed', name: 'The Reed Zine' }]);
+/** The Lantern Warden as played with the Reed Zine's patch. */
+const patched = (known: Record<string, unknown> = { byLevel: [{ level: 1, count: 2 }, { level: 2, count: 3 }], listLevel: 0, listId: 'reed-charms' }): SpellEntry => {
+  const w = warden();
+  return { ...w, data: applyPatches({ kind: 'class', ...w }, patch(known)).data };
+};
+const setting = (lists: SpellEntry[] = [charms()]) => ({ spells, lists, tables: [], choices: {} });
+
+describe('a class given known by a patch (pp-13)', () => {
+  // Purpose: the patch adds the whole section to a class that had none, so the class now holds `known` alone.
+  it('is a caster of minor spells only once the patch is applied', () => {
+    expect(isMinorCaster(warden().data)).toBe(false);
+    expect(isMinorCaster(patched().data)).toBe(true);
+  });
+
+  // Purpose: at creation the step offers its minor picks from the list `known.listId` names, by `known.byLevel`.
+  it('is offered its minor picks at creation from known.listId', () => {
+    const plan = firstSpellsPlan(patched(), 1, setting())!;
+    expect(plan.cantrips?.count).toBe(2);
+    expect(plan.cantrips?.options.map((o) => o.id)).toEqual(['frog-chorus', 'dry-boots', 'knot-charm']);
+    expect(plan.choose).toBeNull();
+    expect(plan.given).toEqual([]);
+    // Named by its list, as any known powers of a class that is neither a book nor a prayer caster.
+    expect(plan.knownTitle).toBe('Reed charms');
+  });
+
+  // Purpose: a character made at level 2 is offered level 2's count (creation reads `byLevel` at its start level).
+  it('is offered the count for its starting level', () => {
+    expect(firstSpellsPlan(patched(), 2, setting())!.cantrips?.count).toBe(3);
+  });
+
+  // Purpose: with no list to read from (none named, or one no attached pack has) the class is offered nothing, never
+  // another list's spells: the group is an empty level, as for any known powers whose list isn't found (#611's pin).
+  it('is offered nothing from a list that is not there', () => {
+    expect(firstSpellsPlan(patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0 }), 1, setting())!.cantrips?.options).toEqual([]);
+    expect(firstSpellsPlan(patched(), 1, setting([]))!.cantrips?.options).toEqual([]);
+  });
+
+  // Purpose: the sheet shows the picks as known entries under the list's name: no spell book and no spells a day.
+  it('shows its picks on the sheet as known entries, with no spell book and no slots', () => {
+    const plan = firstSpellsPlan(patched(), 1, setting())!;
+    const book = bookOf(plan, { chosen: [], rolled: {}, cantrips: ['frog-chorus', 'knot-charm'] });
+    const magic = magicOf({ klass: patched(), race: null, level: 1, book, prepared: [], slots: [], spells, lists: [charms()] })!;
+    expect(magic.perDay).toEqual([]);
+    expect(magic.tabs.map((t) => t.title)).toEqual(['Reed charms']);
+    expect(magic.tabs[0]!.rows.map((r) => r.name)).toEqual(['Frog chorus', 'Knot charm']);
+    expect(magic.tabs.some((t) => t.id === 'book' || t.id === 'prepared')).toBe(false);
+    // Before any pick, the list's tab is there and empty, as for any known-magic class.
+    const none = magicOf({ klass: patched(), race: null, level: 1, book: [], prepared: [], slots: [], spells, lists: [charms()] })!;
+    expect(none.tabs.map((t) => [t.title, t.rows.length, t.empty])).toEqual([['Reed charms', 0, 'No reed charms yet.']]);
+  });
+
+  // Purpose: the Magic tab (spells ready to cast, Prepare) is for a caster with slots: a minor-only class has none.
+  it('gets no Magic tab and no slots', () => {
+    const filled = {};
+    expect(slotsOf(filled)).toEqual([]);
+    expect(hasSpells({ klass: patched().data, filled } as never, { prepared: [] })).toBe(false);
+  });
+
+  // Purpose: no casting status, even when the patch also writes gear that stops casting: the class has nothing to stop.
+  it('gets no casting status from gear', () => {
+    const blocked = patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0, listId: 'reed-charms' });
+    const withBlock = { ...blocked.data, spellcasting: { ...(blocked.data.spellcasting as object), blockedBy: { armour: 'any' } } };
+    const mail = { name: 'Reed mail', slot: 'armour', armourType: 'heavy' };
+    expect(castingStoppedBy({ class: withBlock }, mail)).toBeNull();
+    expect(castingStatus({ class: withBlock }, [mail])).toBeNull();
+    // A caster with slots and the same rule still gets it, as before.
+    const fullCaster = { spellcasting: { listId: 'reed-charms', blockedBy: { armour: 'any' } }, progression: [{ level: 1, spellSlots: [1] }] };
+    expect(castingStatus({ class: fullCaster }, [mail])?.statusName).toBe("Can't cast");
+  });
+});
+
+describe('the list and casting type of a minor-only caster (pp-13)', () => {
+  // Purpose: `known.listId` names the list; without it, the class's own `spellcasting.listId`.
+  it('reads known.listId, else spellcasting.listId', () => {
+    expect(knownListId({ known: { listId: 'reed-charms' }, listId: 'witch-list' })).toBe('reed-charms');
+    expect(knownListId({ known: {}, listId: 'witch-list' })).toBe('witch-list');
+    expect(knownListId({ known: {} })).toBe('');
+    expect(knownListId(undefined)).toBe('');
+  });
+
+  // Purpose: a minor-only class's casting type, when the patch leaves it out, is its list's, else arcane.
+  it("reads the list's casting type, else arcane", () => {
+    expect(castingTypeOf(patched().data, [charms({ castingType: 'divine' })])).toBe('divine');
+    expect(castingTypeOf(patched().data, [charms()])).toBe('arcane');
+    expect(castingTypeOf(patched().data, [])).toBe('arcane');
+    const own = { spellcasting: { castingType: 'lamp', known: { listId: 'reed-charms' } } };
+    expect(castingTypeOf(own, [charms({ castingType: 'divine' })])).toBe('lamp');
+  });
+
+  // Purpose: the class's entry at creation says the casting type it reads.
+  it('says its casting type on the class entry at creation', () => {
+    const headings = classHeadings(patched(), null, {}, [], (k) => k, [], 'Kindred', [charms({ castingType: 'divine' })]);
+    expect(headings.find((h) => h.label === 'Spellcasting')?.text).toBe('divine');
+    expect(classHeadings(patched(), null, {}, [], (k) => k).find((h) => h.label === 'Spellcasting')?.text).toBe('arcane');
+  });
+});
+
+describe('a class with both a spell list and a known list (pp-13)', () => {
+  // Purpose: `known.listId` beside a class's own list: the minor picks come from it, the first spells from the class's.
+  it('offers its minor picks from known.listId and its first spells from its own list', () => {
+    const witchList: SpellEntry = { packEntryId: 'witch-list', name: 'Witch spells', data: { levels: [{ level: 1, spells: ['glimmer'] }] } };
+    const witch: SpellEntry = {
+      packEntryId: 'reed-witch',
+      name: 'Reed witch',
+      data: { spellcasting: { listId: 'witch-list', type: 'book', fromLevel: 1, firstSpells: { choose: 1 }, known: { byLevel: [{ level: 1, count: 1 }], listLevel: 0, listId: 'reed-charms' } } },
+    };
+    const plan = firstSpellsPlan(witch, 1, setting([witchList, charms()]))!;
+    expect(plan.choose?.options.map((o) => o.id)).toEqual(['glimmer']);
+    expect(plan.cantrips?.options.map((o) => o.id)).toEqual(['frog-chorus', 'dry-boots', 'knot-charm']);
+    expect(isMinorCaster(witch.data)).toBe(false);
+  });
+});
