@@ -180,7 +180,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
 
   // Retro of #651, item 3 (the toast's door): the toast's Undo takes back this character's grant, even when the same
   // person granted another character bonus hit points between the grant and the look-up of its change.
-  it.fails('the toast’s Undo takes back this character’s grant, not another’s made just after', async () => {
+  it('the toast’s Undo takes back this character’s grant, not another’s made just after', async () => {
     const { campaign, reed } = fenWorld();
     const { moth, grantMoth } = addMoth(campaign, reed);
     const { user, entry } = await openTrait('Moss hide');

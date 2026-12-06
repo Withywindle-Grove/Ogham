@@ -107,7 +107,7 @@ export function BonusHpTake({
       return toast({ text: result.message, error: true });
     }
     // The taking's own event, kept for its Undo (the log's: what was there before comes back, its source and end too).
-    const found = await findLatestChange(db, character.campaignId, grantBonusHp.name, user.id);
+    const found = await findLatestChange(db, character.campaignId, grantBonusHp.name, user.id, { table: 'actors', id: character.id });
     const eventId = found.kind === 'found' ? found.eventId : null;
     setBusy(false);
     onClose();

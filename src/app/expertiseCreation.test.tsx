@@ -264,7 +264,7 @@ describe('To finish after a level (ex-5, X5)', () => {
 
   // Purpose (retro of #651, item 3): Done's Undo puts back this character's points, even when the same person changed
   // another character between the save and the look-up of its change; the other character's change stays.
-  it.fails('Done’s Undo puts back this character’s points, not another character’s change made just after', async () => {
+  it('Done’s Undo puts back this character’s points, not another character’s change made just after', async () => {
     const row = finish(2, { SW: 1, SS: 1, WL: 1 });
     const me = row.owner_user_id as string;
     const campaign = row.campaign_id as string;

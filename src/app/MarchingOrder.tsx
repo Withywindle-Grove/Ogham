@@ -215,7 +215,7 @@ export function MarchingOrder({
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     // This change's own event, kept for its Undo.
-    const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id);
+    const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id, { table: 'campaigns', id: campaign.id });
     const eventId = found.kind === 'found' ? found.eventId : null;
     const who = callers.find((m) => m.id === id)?.name;
     show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });

@@ -136,7 +136,8 @@ export function isJoin(type: string, event: { before: unknown; after: unknown })
  * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find.
  */
 export async function latestChange(db: Db, campaignId: string, type: string, userId: string): Promise<string | null> {
-  const found = await findLatestChange(db, campaignId, type, userId);
+  // Any target: the newest of the kind is what this asks for.
+  const found = await findLatestChange(db, campaignId, type, userId, null);
   return found.kind === 'found' ? found.eventId : null;
 }
 
@@ -146,9 +147,10 @@ export async function latestChange(db: Db, campaignId: string, type: string, use
  */
 export type LatestChange = { kind: 'found'; eventId: string } | { kind: 'nothing' } | { kind: 'couldNotCheck'; message: string };
 
-export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on?: { table: string; id: string }): Promise<LatestChange> {
+export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on: { table: string; id: string } | null): Promise<LatestChange> {
   // `on`: only a change to that one row (a character's HP box undoes its own character's change, not the newest of
-  // the kind this person made to anyone; review of #651, finding 4).
+  // the kind this person made to anyone; review of #651, finding 4). Required, so each caller says which row its change
+  // is on, or `null` with its reason where any row is meant (retro of #651, item 3).
   let query = db.from('events').select('id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
   if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
   const { data, error } = await query.order('seq', { ascending: false }).limit(1);
@@ -172,7 +174,8 @@ export type UndoLatest =
  * The registry and the database come from the caller, as for `runCommand` (hard rule 6).
  */
 export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string): Promise<UndoLatest> {
-  const found = await findLatestChange(db, campaignId, type, user.id);
+  // Any target: a toast's Undo of "the newest change of this kind" (arch1-4); a row's own change is undoChangeOn's.
+  const found = await findLatestChange(db, campaignId, type, user.id, null);
   if (found.kind !== 'found') return found;
   const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.eventId, authorUserId: user.id });
   return { kind: 'undone', result };

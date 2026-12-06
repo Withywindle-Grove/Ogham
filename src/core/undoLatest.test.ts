@@ -40,7 +40,7 @@ const undoAs = (user: CurrentUser, type: string) => {
 };
 const findAs = (user: CurrentUser, type: string) => {
   world.signInAs(user.id);
-  return findLatestChange(world.db, campaign, type, user.id);
+  return findLatestChange(world.db, campaign, type, user.id, null);
 };
 const rope = () => world.tables.inventory_lines.find((l) => l.id === ROPE)!;
 const reverts = () => world.tables.events.filter((e) => e.reverts_event_id);

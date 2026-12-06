@@ -77,7 +77,7 @@ describe('+ Map on a place whose pack names a map', () => {
 
   // Purpose (retro of #651, item 3): the toast's Undo unties this place's map, even when the GM tied another place's
   // map after it; the other place keeps its map.
-  it.fails("Undo unties this place's map, not another place's tied since", async () => {
+  it("Undo unties this place's map, not another place's tied since", async () => {
     const mill = { id: 'p-mill', name: 'The Sunken Mill', version: 1 };
     world.tables.places.push({ id: mill.id, campaign_id: campaign, name: mill.name, description: '', pack_id: 'pack-marsh', pack_entry_id: 'mill', map_asset_id: null, version: 1, undone: false });
     const user = userEvent.setup();
