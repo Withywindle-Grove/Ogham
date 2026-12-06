@@ -500,6 +500,8 @@ async function splitLine(db: Db, line: { id: string; version?: number }, qty: nu
  */
 export const moveItem = defineCommand({
   name: 'inventory.move',
+  // Every table `move_into_stack` can write (read from the local database's function texts, 2026-12-06; reload by table).
+  changes: ['inventory_line_secrets', 'inventory_lines', 'known_items'],
   target: (input: { line: LineRef; to: CarrierRef; containerLineId?: string | null; qty: number; of: number }) => ({
     from: input.line.carrier,
     to: input.to,

@@ -4,7 +4,7 @@
 // The database's access rules stay the real gate. Event writing is added inside run() in M2.
 import { forgetOwnRequest, noteOwnRequest, ownWriteDone } from './ownWrites.ts';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { taggedDb, type LogLevel } from './eventTags.ts';
+import { taggedDb, type LogLevel, type TablesSeen } from './eventTags.ts';
 import type { Db } from './supabase.ts';
 
 export type BaseRole = 'gm' | 'player';
@@ -53,6 +53,13 @@ export interface Command<Input, Target, Output> {
   fiat?(user: CurrentUser, target: Target): boolean;
   /** True only for bringing a retired campaign back: every other command in a retired campaign is refused. */
   whileRetired?: boolean;
+  /**
+   * Every table its database functions write, when it calls any (performance review 2026-12-06, fix A1). With it, the
+   * screens reload only the parts that read those tables, or the tables it names with `from`, when it answers. Leave it
+   * out when unsure: the screens then reload everything, as before. A table missed here is reloaded late, when its log
+   * line comes back, if that table is fully logged (`loggedTables.ts`); so name the others with care.
+   */
+  changes?: readonly string[];
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -124,8 +131,9 @@ export async function runCommand<Input, Target, Output>(
     // The database logs every change this command makes under its name (see eventTags.ts).
     const log = command.log ?? 'simple';
     const fiat = command.fiat?.(user, target) ?? false;
+    const seen: TablesSeen = { tables: new Set(), functions: false };
     const tagged =
-      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId });
+      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, seen);
     // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
@@ -137,7 +145,8 @@ export async function runCommand<Input, Target, Output>(
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.
       if (log !== 'none' && !done) forgetOwnRequest(requestId);
       // Done or failed, what it changed is in the database: the screens reload now, once, and not for its own lines.
-      if (log !== 'none') ownWriteDone();
+      // By table when the device knows every table written: those it named, and those its functions write (`changes`).
+      if (log !== 'none') ownWriteDone(requestId, seen.functions && !command.changes ? null : [...seen.tables, ...(command.changes ?? [])]);
     }
   } catch (error) {
     return withRequest(failed<Output>(error instanceof Error ? error.message : 'Something went wrong.'), requestId);

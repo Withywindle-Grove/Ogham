@@ -42,10 +42,17 @@ export function encodeEventTag(tag: EventTag): string {
 type Headed = { headers?: { set?: (name: string, value: string) => void }; setHeader?: (name: string, value: string) => unknown };
 
 /**
+ * What a command touched through its tagged connection (`runCommand`): the tables it named with `from` (reads
+ * included: more than it wrote, never less), and whether it called a database function, whose writes the device
+ * cannot see.
+ */
+export type TablesSeen = { tables: Set<string>; functions: boolean };
+
+/**
  * The same database connection, but every request made through it carries this tag, numbered in the order the
  * command makes them (run the same command again with the same request id and the numbers match).
  */
-export function taggedDb(db: Db, tag: EventTag): Db {
+export function taggedDb(db: Db, tag: EventTag, seen?: TablesSeen): Db {
   const fixed = { ...tag, requestId: tag.requestId ?? crypto.randomUUID() };
   let part = 0;
   const next = () => encodeEventTag({ ...fixed, part: part++ });
@@ -53,6 +60,7 @@ export function taggedDb(db: Db, tag: EventTag): Db {
     get(target, property, receiver) {
       if (property === 'from') {
         return (relation: string) => {
+          seen?.tables.add(relation);
           const query = target.from(relation as never) as unknown as Headed;
           // Each query copies the client's headers, so this tags only this request.
           query.headers?.set?.(EVENT_HEADER, next());
@@ -61,6 +69,7 @@ export function taggedDb(db: Db, tag: EventTag): Db {
       }
       if (property === 'rpc') {
         return (...args: unknown[]) => {
+          if (seen) seen.functions = true;
           const call = (target.rpc as (...a: unknown[]) => unknown)(...args) as Headed;
           return typeof call.setHeader === 'function' ? call.setHeader(EVENT_HEADER, next()) : call;
         };

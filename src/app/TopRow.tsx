@@ -255,7 +255,8 @@ export function DrawerStart({ title, drawerTitle = title, onYourCampaigns, bare 
 // "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on
 // screen (the whole name stays in the text, for screen readers).
 function CampaignBack({ db, campaign, version = 0 }: { db: Db; campaign: OpenCampaign; version?: number }) {
-  const logVersion = useLogVersion();
+  // Reads the campaign's own row only: it reloads for a change of that table (reload by table, fix A1).
+  const logVersion = useLogVersion(['campaigns']);
   const [heading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
 
   useEffect(() => {

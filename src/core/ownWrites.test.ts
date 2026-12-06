@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRegistry, defineCommand, ok, runCommand, type CurrentUser } from './commands.ts';
-import { isOwnRequest, noteOwnRequest, onOwnWrite } from './ownWrites.ts';
+import { isOwnRequest, noteOwnRequest, onOwnWrite, ownLineOwesReload, ownWriteDone } from './ownWrites.ts';
 import type { Db } from './supabase.ts';
 
 // A stand-in database: these commands never read or write through it.
@@ -120,5 +120,93 @@ describe('this device’s own writes', () => {
     onOwnWrite(heard)();
     await runCommand(registryWith(light), db, player, light, {});
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+// A stand-in connection that takes a table or a function call and answers nothing: the commands below only name them.
+const naming = {
+  from: () => ({ headers: new Headers() }),
+  rpc: () => ({ setHeader: () => ({}) }),
+} as unknown as Db;
+
+/** Runs a test command and gives back what the listeners heard: its tables, or null for "not known". */
+async function heardFrom(command: Parameters<typeof registryWith>[0]): Promise<(readonly string[] | null)[]> {
+  const heard: (readonly string[] | null)[] = [];
+  const stop = onOwnWrite((tables) => heard.push(tables));
+  await runCommand(registryWith(command), naming, player, command as never, {} as never);
+  stop();
+  return heard;
+}
+
+describe('the tables an own command tells the screens (reload by table, fix A1)', () => {
+  // The screens reload only the parts that read what a command wrote, so the command must pass on every table it named.
+  it('a command that writes rows itself tells the tables it named', async () => {
+    const stow = defineCommand({
+      name: 'test.stowRope',
+      target: () => ({}),
+      allowed: () => true,
+      run: async (tagged: Db) => {
+        tagged.from('inventory_lines' as never);
+        tagged.from('actors' as never);
+        return ok('stowed');
+      },
+    });
+    expect(await heardFrom(stow)).toEqual([['inventory_lines', 'actors']]);
+  });
+
+  // The device cannot see what a database function writes: with no list from the command, every part must reload.
+  it('a command that calls a database function, and names no tables for it, tells "not known"', async () => {
+    const ring = defineCommand({
+      name: 'test.ringBell',
+      target: () => ({}),
+      allowed: () => true,
+      run: async (tagged: Db) => {
+        tagged.from('actors' as never);
+        (tagged.rpc as unknown as (name: string) => unknown)('ring_bell');
+        return ok('rung');
+      },
+    });
+    expect(await heardFrom(ring)).toEqual([null]);
+  });
+
+  // A command that says what its function writes gets a reload by table: its own list, with the tables it named.
+  it('a command that calls a database function and lists its tables tells both lists', async () => {
+    const ring = defineCommand({
+      name: 'test.ringBellListed',
+      target: () => ({}),
+      allowed: () => true,
+      changes: ['sessions'],
+      run: async (tagged: Db) => {
+        tagged.from('actors' as never);
+        (tagged.rpc as unknown as (name: string) => unknown)('ring_bell');
+        return ok('rung');
+      },
+    });
+    expect(await heardFrom(ring)).toEqual([['actors', 'sessions']]);
+  });
+});
+
+describe('an own line that comes back after the answer (reload by table, fix A1)', () => {
+  // A command's list of tables can miss one. Its log line then says so, and the parts that read that table must
+  // reload late and not never; a table the answer's reload covered must not reload twice.
+  it('owes a reload only for a table the answer did not cover, and only once', () => {
+    noteOwnRequest('request-listed');
+    ownWriteDone('request-listed', ['actors']);
+    expect(ownLineOwesReload('request-listed', 'actors')).toBe(false);
+    expect(ownLineOwesReload('request-listed', 'sessions')).toBe(true);
+    expect(ownLineOwesReload('request-listed', 'sessions')).toBe(false);
+  });
+
+  // When the answer reloaded everything, no line of that command owes anything more.
+  it('owes nothing when the answer reloaded everything', () => {
+    noteOwnRequest('request-all');
+    ownWriteDone('request-all');
+    expect(ownLineOwesReload('request-all', 'sessions')).toBe(false);
+  });
+
+  // A line that comes back before the answer: the answer's reload is still to come and will cover it.
+  it('owes nothing before the command has answered', () => {
+    noteOwnRequest('request-early');
+    expect(ownLineOwesReload('request-early', 'sessions')).toBe(false);
   });
 });

@@ -236,6 +236,9 @@ export function SceneTime({
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const logVersion = useLogVersion();
+  // Parts that read one fully logged table reload for that table only (reload by table, fix A1).
+  const campaignRowVersion = useLogVersion(['campaigns']);
+  const remindersVersion = useLogVersion(['reminders']);
   // The GM's place page holds the screen's accent (Move on): the main advance is then plain (5b).
   const accentHeld = useAccentHeld();
   const waitingAccent = useWaitingAccentItem();
@@ -563,7 +566,7 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, idle, campaign.id, logVersion, version]);
+  }, [db, idle, campaign.id, remindersVersion, version]);
   useEffect(() => {
     if (idle) return;
     let current = true;
@@ -721,14 +724,14 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion]);
+  }, [db, campaign.id, campaignRowVersion]);
   useEffect(() => {
     let current = true;
     void loadTownSwitches(db, campaign.id).then((found) => current && setSwitches(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, campaignRowVersion, version]);
   useEffect(() => {
     let current = true;
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));

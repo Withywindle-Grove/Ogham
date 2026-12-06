@@ -571,10 +571,23 @@ const advance = async (db: Db, input: Advance) => {
   return error ? fromError(error) : moved;
 };
 
+/**
+ * Every table `advance_clock` and `apply_camps` can write, the functions they call and those tables' triggers included
+ * (read from the local database's function texts, 2026-12-06): what the screens reload for when the clock moves
+ * (`Command.changes`, reload by table). A table missed here that is fully logged reloads late, from its log line.
+ */
+// prettier-ignore
+const ADVANCE_CHANGES = [
+  'campaign_clocks', 'camps', 'character_lights', 'character_rests', 'character_statuses', 'events', 'group_places',
+  'inventory_line_secrets', 'inventory_lines', 'known_items', 'place_notes', 'places', 'status_secrets',
+  'travel_group_secrets', 'travel_groups',
+] as const;
+
 /** The mode's main advance (Next turn, or the mode's step), and its long press +N: the clock moves on. */
 export const advanceTime = defineCommand({
   name: 'time.advance',
   log: 'verbose',
+  changes: ADVANCE_CHANGES,
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => advance(db, input),
