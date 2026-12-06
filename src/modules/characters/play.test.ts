@@ -16,8 +16,10 @@ import {
   saveRules,
   savesOf,
   skillOdds,
+  ruleDamage,
   weaponBreakdown,
   weaponFigures,
+  weaponRolls,
   skillsOf,
   classSkillsNote,
   startsUnidentified,
@@ -437,6 +439,37 @@ describe('weaponFigures with descending AC (A4)', () => {
     const rulesSets = [{ attack: { weaponDamage: 'd6' } }];
     const options = { direction: 'descending' as const, targetLabel: 'THAC0', damageReason: 'All weapons d6', damageDelta: -1 };
     expect(weaponFigures({ weapon: { damage: '1d8' }, weaponTags: ['Melee'] }, scores, lantern, 1, rulesSets, options)).toBe('THAC0 18, d6−1, All weapons d6');
+  });
+});
+
+// pp-7: while a rule sets every weapon's die, a weapon with no damage figure of its own (a net) gets no die, in every
+// reader of the rule's die. Invented weapons.
+describe('no damage figure, no die (pp-7)', () => {
+  const rulesSets = [{ attack: { weaponDamage: 'd6' } }];
+  const lantern = { progression: [{ level: 1, attackBonus: 1 }] };
+  const scores = { 'abilityModifiers.STR': { melee: 1 } };
+  const net = { weapon: {}, weaponTags: ['Missile'] };
+  const sword = { weapon: { damage: '1d8' }, weaponTags: ['Melee'] };
+  const reason = { damageReason: 'All weapons d6' };
+
+  // Purpose: At hand's line for a net shows no die and no reason, while a sword shows the rule's die with its reason.
+  it('shows no die and no reason for a net, the rule’s die for a sword', () => {
+    expect(weaponFigures(net, scores, null, 1, rulesSets, reason)).toBeNull();
+    expect(weaponFigures(sword, scores, null, 1, rulesSets, reason)).toBe('d6, All weapons d6');
+  });
+
+  // Purpose: the breakdown and the Attack sheet's rolls agree with the line: no damage row and no damage roll for a net.
+  it('leaves a net’s damage out of the breakdown and the rolls too', () => {
+    expect(weaponBreakdown(net, scores, lantern, 1, rulesSets, reason).some((r) => r.label.startsWith('Damage'))).toBe(false);
+    expect(weaponBreakdown(sword, scores, lantern, 1, rulesSets, reason).find((r) => r.label.startsWith('Damage'))).toEqual({ label: 'Damage, All weapons d6', value: 'd6' });
+    expect(weaponRolls(net, scores, lantern, 1, rulesSets).some((r) => r.roll === 'damage')).toBe(false);
+    expect(weaponRolls(sword, scores, lantern, 1, rulesSets).find((r) => r.roll === 'damage')?.dice).toBe('d6');
+  });
+
+  // Purpose: the die the mode sheet takes (ruleDamage) is none for a net, and the rule's with a patch's delta for a sword.
+  it('gives the mode sheet no die for a net', () => {
+    expect(ruleDamage(rulesSets, 0, net.weapon)).toBeNull();
+    expect(ruleDamage(rulesSets, -1, sword.weapon)).toBe('d6−1');
   });
 });
 

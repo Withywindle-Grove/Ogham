@@ -200,6 +200,8 @@ export interface Condition {
   duration?: unknown;
   /** The holder sees the symbol without its time left (07 `durationHidden`, pp-16): the timer is the GM's. */
   durationHidden?: boolean;
+  /** Its option is switched off (pp-4): never offered, but a status already on keeps its symbol, tone and words. */
+  off?: boolean;
 }
 
 /** A condition entry's data, read leniently; null without a name. */
@@ -222,12 +224,26 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
   };
 }
 
-/** The setting's conditions (stacked entries of kind "condition"), by name. */
-export function conditionsOf(entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]): Condition[] {
+/** An entry as the setting keeps it: `optionOff` is set when the campaign's options switch it off (of-3). */
+type ConditionEntry = { kind: string; packEntryId: string; data: Record<string, unknown>; optionOff?: string };
+
+/**
+ * The setting's conditions (stacked entries of kind "condition"), by name: the LOOKUP of a status already on, so one
+ * whose option is off is kept, marked `off` (pp-4). What is offered is `offeredConditions`.
+ */
+export function conditionsOf(entries: readonly ConditionEntry[]): Condition[] {
   return entries
     .filter((e) => e.kind === 'condition')
-    .flatMap((e) => readCondition(e.packEntryId, e.data) ?? [])
+    .flatMap((e) => {
+      const condition = readCondition(e.packEntryId, e.data);
+      return condition ? [e.optionOff ? { ...condition, off: true } : condition] : [];
+    })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+/** What is OFFERED (pp-4): + Status, the camp's list and At hand's "inflicts" read this one, so they agree. */
+export function offeredConditions(entries: readonly ConditionEntry[]): Condition[] {
+  return conditionsOf(entries).filter((c) => !c.off);
 }
 
 /** Conditions whose name (or family) holds the words typed (any order, any case); all of them for an empty search. */

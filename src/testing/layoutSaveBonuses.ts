@@ -11,6 +11,8 @@
 //   With `savesmessy` and `saves20` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts), so
 //   all five labels fit five across a phone and the at-times lines are seen not to drop the row (ruling 7).
 
+import type { FakeWorld } from './fakeDb.ts';
+
 /** The long condition (`savesmessy`, Wisps). */
 export const P1_LONG_CONDITION = 'barrow-lights and will-o’-the-wisps';
 /** The word too wide for any tile (`savesmessy`, Barrow; ruling 7). */
@@ -81,4 +83,47 @@ export function withAcByLevel(head: string, kind: string, data: Record<string, u
     acBonus: { value: 1, when: 'in the dark' },
     progression: (data.progression as Record<string, unknown>[]).map((row) => (typeof row.level === 'number' && byLevel[row.level] ? { ...row, armourClass: byLevel[row.level] } : row)),
   };
+}
+
+// The bonuses counted head (pp-14, ticket #626; frames 64-A1, A2, A4 and A5 of december/64, approved 2026-12-05),
+// `?p1=traits`: Brannoch wears no armour (his waxed coat stays in the pack, layoutP1Character.ts), so his armour class
+// is the class's figure for level 3 (12), with his Nimbleness +1, his kindred's +1 and the picked Bark hide's +1 added:
+// 15. The second gift, named at 48 letters, adds 1 in the dark (at times: "16 in the dark") and 1 to Fever. His kindred
+// gives 10% experience and Bark hide 5%.
+
+export const TRAITS_HEAD = 'traits';
+/** The 48-letter picked trait (the spec's messy data, seam 3). */
+export const P1_LONG_TRAIT = 'Gift of the Long Halls beneath the Drowned Cairn';
+/** The field that keeps the picks (a list field naming the list), and what it keeps: both entries, the list rolled twice. */
+export const P1_TRAIT_FIELD = { key: 'gift', label: 'Hedge gifts', listId: 'p1-hedge-gifts', value: 'bark-hide; long-halls' };
+
+/** The list Brannoch picked from: rolled twice; Bark hide and the long-named gift. */
+export const P1_HEDGE_GIFTS = {
+  id: 'p1-hedge-gifts',
+  name: 'Hedge gifts',
+  rolls: 2,
+  entries: [
+    { id: 'bark-hide', name: 'Bark hide', notes: 'Your skin toughens like old bark when you rest among trees.', acBonus: 1, xpBonus: 5 },
+    { id: 'long-halls', name: P1_LONG_TRAIT, notes: 'You see by the faintest glow under the hills.', acBonus: { value: 1, when: 'in the dark' }, saveBonus: { bonus: 1, saves: ['fever'] } },
+  ],
+};
+
+/**
+ * The `traits` head's list, the field that keeps the picks, and Brannoch's picks (`entry` adds a library entry to the
+ * fixture pack). Called once he is made.
+ */
+export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void) {
+  entry('traitList', P1_HEDGE_GIFTS);
+  world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
+  const actor = world.tables.actors.find((a) => a.id === actorId)!;
+  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: P1_TRAIT_FIELD.value };
+}
+
+/** The class (`lantern-warden`) with an armour class by level; the kindred (`bog-folk`) with a bonus that always counts and an experience bonus. */
+export function withTraitBonuses(head: string, kind: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (head !== TRAITS_HEAD) return data;
+  if (kind === 'race' && data.id === 'bog-folk') return { ...data, acBonus: 1, xpBonus: 10 };
+  if (kind !== 'class' || data.id !== 'lantern-warden' || !Array.isArray(data.progression)) return data;
+  const byLevel: Record<number, number> = { 1: 11, 3: 12 };
+  return { ...data, progression: (data.progression as Record<string, unknown>[]).map((row) => (typeof row.level === 'number' && byLevel[row.level] ? { ...row, armourClass: byLevel[row.level] } : row)) };
 }

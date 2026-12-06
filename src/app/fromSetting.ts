@@ -6,7 +6,9 @@ import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
 import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
-import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, type AcBonus, type ClassUnarmouredAc } from '../modules/characters/bonuses.ts';
+import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
+import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
+import { campaignChoices } from './weaponSetup.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { groupChoice, type CampaignSetting } from './campaignSetting.ts';
@@ -65,11 +67,28 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
 }
 
-/** The kindred's and class's AC bonuses for a character (cs-7), the race as the class plays it. */
-export function characterAcBonuses(setting: CampaignSetting, character: Pick<FillFor, 'level' | 'classRef' | 'raceRef'>): AcBonus[] {
+/**
+ * The kindred's, class's and picked traits' AC bonuses for a character (cs-7, pp-14), the race as the class plays it.
+ * `picked`: the trait-list entries picked (pickedBonuses); creation passes none.
+ */
+export function characterAcBonuses(setting: CampaignSetting, character: Pick<FillFor, 'level' | 'classRef' | 'raceRef'>, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting.all, kind, id)?.data ?? null) : null);
   const klass = entry('class', character.classRef);
-  return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass), klass, character.level);
+  return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass), klass, character.level, picked);
+}
+
+/**
+ * What the character's picked trait-list entries count into the figures (ZS-T8, pp-14, pp-23): each entry once, named
+ * by the entry, with its `acBonus`, `saveBonus` and `xpBonus`; the same steps the sheet's trait powers read.
+ */
+export function pickedBonuses(setting: CampaignSetting, character: { fields: unknown; raceRef: string | null }, fieldDefs: readonly FieldDefinition[]): PickedBonuses[] {
+  const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
+  return pickedTraitEntries(steps, isRecord(character.fields) ? character.fields : {}).map(({ entry }) => ({
+    name: entry.name,
+    ...(entry.acBonus !== undefined ? { acBonus: entry.acBonus } : {}),
+    ...(entry.saveBonus !== undefined ? { saveBonus: entry.saveBonus } : {}),
+    ...(entry.xpBonus !== undefined ? { xpBonus: entry.xpBonus } : {}),
+  }));
 }
 
 /** The class's armour class by level for a character (pp-8): the base AC works from with no armour worn; null without one. */
@@ -136,6 +155,10 @@ export interface CharacterFigures {
   acBonuses: AcBonus[];
   /** The class's armour class by level (pp-8): `ac`'s base with no armour worn; null when the class gives none. */
   classAc: ClassUnarmouredAc | null;
+  /** The picked trait-list entries' bonuses (pp-14): their `acBonus` is in `acBonuses`; the saves' working reads `saveBonus`. */
+  pickedTraits: PickedBonuses[];
+  /** The kindred's and picked traits' experience bonuses (pp-23), added to the Experience bonus with a row each. */
+  xpBonuses: XpBonusPart[];
   /** For tap-to-explain (ruled 2026-10-26). */
   explaining: Explaining;
   /** What a worked-out figure's breakdown reads beyond `explaining` (ct3-9). */
@@ -251,7 +274,9 @@ export function characterFigures(
   }
   const filled = fills?.filled ?? {};
   const notes = fills?.notes ?? {};
-  const acBonuses = setting && character.classRef ? characterAcBonuses(setting, character) : [];
+  // The picked trait-list entries' bonuses (pp-14), counted beside the kindred's.
+  const pickedTraits = setting ? pickedBonuses(setting, character, fieldDefs) : [];
+  const acBonuses = setting && character.classRef ? characterAcBonuses(setting, character, pickedTraits) : [];
   const classAc = setting ? characterClassAc(setting, character) : null;
   const fieldNotes = Object.fromEntries(fieldDefs.flatMap((f) => (f.fill && notes[f.fill.trim()] ? [[f.key, notes[f.fill.trim()]!] as const] : [])));
   // Explanations use the long names (N23, ruled 2026-10-28).
@@ -272,6 +297,8 @@ export function characterFigures(
     fieldNotes,
     acBonuses,
     classAc,
+    pickedTraits,
+    xpBonuses: xpBonusesOf(race, pickedTraits),
     explaining,
     figureCtx,
     explain: (name) => explainFigure(name, explaining, figureCtx),

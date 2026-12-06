@@ -6,7 +6,7 @@ import { classSkillScale, successChance, type SkillChance } from '../library/ski
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
-import { ruleWeaponDamage } from './weaponDamage.ts';
+import { ruleDieFor } from './weaponDamage.ts';
 import { adjustDice } from '../library/patches.ts';
 import { skillOdds } from './skillOdds.ts';
 import { isAmmunition } from '../../core/useWords.ts';
@@ -214,8 +214,8 @@ export function weaponMagic(
  * (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); null when no rule sets one. The one reading for the at-hand
  * figure, its breakdown and the mode sheet's rows.
  */
-export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta = 0): string | null {
-  const ruleDie = ruleWeaponDamage(rulesSets);
+export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta: number, weapon: unknown): string | null {
+  const ruleDie = ruleDieFor(weapon, rulesSets);
   if (!ruleDie) return null;
   return damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie;
 }
@@ -254,8 +254,8 @@ export function weaponFigures(
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return null;
   // A rule that sets every weapon's die (of-8) wins over the weapon's own, then takes the patches' deltas
   // (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); the reason follows the damage when given.
-  const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
   const reason = ruleDie ? damageReason : null;
   const row = progressionRow(klass, level);
   // With descending AC the figure is the target number (`thac0`), which a score's modifier lowers (A4, bq3-13).
@@ -329,8 +329,8 @@ export function weaponBreakdown(
   const { damageReason = null, damageDelta = 0, shortName = (a: string) => a } = options;
   const magic = options.magic ?? NO_MAGIC;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
   const target = typeof row?.thac0 === 'number' ? row.thac0 : typeof row?.attack === 'number' && row.attackBonus === undefined ? row.attack : null;
@@ -470,7 +470,7 @@ export function weaponRolls(
   const skill = skillParts(options.skill);
   const { damageReason = null, damageDelta = 0, longName = (a: string) => a } = options;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleWeaponDamage(rulesSets);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
   const die = ruleDie ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
@@ -722,6 +722,8 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
+  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
+  traits?: readonly { name: string; saveBonus?: unknown }[];
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -785,7 +787,7 @@ export function saveModifierParts(m: Record<string, unknown>, input: SaveModifie
  *  - a save modifier read from the kindred's own field (`{ raceField }`, pf-21): "Vs hexes: +2 from Marsh-born.", nothing
  *    at 0; a value carrying two shapes is read fill, then raceField, then from, as explain.ts reads it;
  *  - the kindred's bonus by its Constitution row (`saveBonusByCon`) for the saves it names ("Vs poison: +3 from Stone
- *    kin."), and the kindred's and class's `saveBonus` ("To the roll: +2 from Lantern Warden.").
+ *    kin."), and the kindred's, class's and each picked trait's `saveBonus` ("To the roll: +2 from Lantern Warden.").
  * A part that gives nothing is left out; none at all means no section. The class-and-level number is where the save
  * comes from, not a modifier, so it is never here. No new arithmetic: each part is a number the pack gives.
  */
@@ -807,6 +809,7 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
   }
   for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
   for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
+  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
   return lines;
 }
 

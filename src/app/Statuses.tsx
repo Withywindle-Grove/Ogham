@@ -28,6 +28,7 @@ import {
   conditionLengthWords,
   conditionRows,
   conditionsOf,
+  offeredConditions,
   customCondition,
   durationChoices,
   FIGURE_LABEL,
@@ -83,6 +84,8 @@ export interface StatusBook {
   now: number;
   units: TimeUnits;
   conditions: Condition[];
+  /** What + Status offers (pp-4): `conditions` less those an option switched off, which only a status already on looks up. */
+  offered: Condition[];
 }
 
 /** The campaign's statuses as this person may see them (a player's device never gets secret timers). */
@@ -111,6 +114,7 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
         now,
         units: campaignUnits(settings ?? null, setting?.rulesSets ?? []),
         conditions: conditionsOf(setting?.all ?? []),
+        offered: offeredConditions(setting?.all ?? []),
       });
     });
     return () => {
@@ -854,7 +858,7 @@ function AddStatus({
   const [customName, setCustomName] = useState('');
   const [does, setDoes] = useState('');
   const [stacks, setStacks] = useState(false);
-  const rows = useMemo(() => conditionRows(book.conditions, typed), [book.conditions, typed]);
+  const rows = useMemo(() => conditionRows(book.offered, typed), [book.offered, typed]);
   const choices = durationChoices(book.units);
   const timed = duration === 'turn' || duration === 'hour' || duration === 'other';
 
@@ -892,7 +896,7 @@ function AddStatus({
     const name = customName.trim();
     if (!name) return setProblem('Give the status a name.');
     if (name.length > 80) return setProblem('Keep the name to 80 characters.');
-    const known = book.conditions.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    const known = book.offered.find((c) => c.name.toLowerCase() === name.toLowerCase());
     if (known) return setProblem(`${known.name} is in the list already: add it from there.`);
     const time = chosenTime(null);
     if (typeof time === 'string') return setProblem(time);

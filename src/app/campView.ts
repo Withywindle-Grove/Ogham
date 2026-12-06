@@ -8,7 +8,7 @@ import { campSteps, nightOf, TALK_FACT, type CampStep } from '../modules/expedit
 import { daylightOf, daylightOn } from '../modules/expedition/daylight.ts';
 import { readLightType } from '../modules/expedition/light.ts';
 import { campOf, optionOn, type Camp, type Mode } from '../modules/expedition/modes.ts';
-import { conditionsOf, type Condition } from '../modules/expedition/statusPlay.ts';
+import { offeredConditions, type Condition } from '../modules/expedition/statusPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import type { Choices } from '../modules/library/options.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
@@ -88,7 +88,7 @@ export function campInfo(input: { setting: CampaignSetting; mode: Mode; modes: r
     foodItems,
     night,
     casterClasses,
-    conditions: conditionsOf(input.setting.all),
+    conditions: offeredConditions(input.setting.all),
     season,
   };
 }

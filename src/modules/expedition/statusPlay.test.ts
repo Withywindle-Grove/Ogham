@@ -11,6 +11,7 @@ import {
   lengthWords,
   readLengthFigures,
   conditionsOf,
+  offeredConditions,
   customCondition,
   durationChoices,
   readCondition,
@@ -56,6 +57,28 @@ describe('conditions from the setting rules', () => {
     expect(all.map((c) => c.id)).toEqual(['bog-sick', 'weary']);
     expect(searchConditions(all, 'SICK bog').map((c) => c.id)).toEqual(['bog-sick']);
     expect(searchConditions(all, '  ')).toHaveLength(2);
+  });
+});
+
+// pp-4: a condition whose option is off is offered nowhere, but one already on a character keeps its symbol, tone and words.
+describe('conditions switched off (pp-4)', () => {
+  const entries = [
+    { kind: 'condition', packEntryId: 'weary', data: { name: 'Weary' } },
+    { kind: 'condition', packEntryId: 'fen-sting', data: { name: 'Fen sting', icon: 'F', tone: 'harm', notes: 'Slow for a turn.' }, optionOff: 'mire-stings=none' },
+  ];
+
+  // Purpose: the one offer reader leaves out a condition marked off, so + Status, the camp's list and "inflicts" cannot disagree.
+  it('offers only the conditions whose option is on', () => {
+    expect(offeredConditions(entries).map((c) => c.id)).toEqual(['weary']);
+  });
+
+  // Purpose: the lookup still finds a switched-off condition, so a status already on keeps its symbol, tone and effect words.
+  it('still finds a switched-off condition for a status already on', () => {
+    const all = conditionsOf(entries);
+    expect(all.map((c) => c.id)).toEqual(['fen-sting', 'weary']);
+    const on = { conditionId: 'fen-sting', note: null };
+    expect(statusEffect(on, all)).toBe('Slow for a turn.');
+    expect(all.find((c) => c.id === 'fen-sting')).toMatchObject({ icon: 'F', tone: 'harm' });
   });
 });
 

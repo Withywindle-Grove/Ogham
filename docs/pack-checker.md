@@ -29,6 +29,7 @@
 - **A table with no rows** (#592): a table whose `rows` is an empty list is a format note; **Tables with no description** lists each table with no `description` (07, G-44), a list apart from the format notes (`scripts/pack-descriptions.mjs`).
 - **A kit's added lines** (cl-5, #610; `scripts/pack-kit-added.mjs`): **Added kit lines, per kit** counts and lists the lines of a kit's `items`, or of a roll row's `items`, marked `added: true` (a roll row's line named by its roll and range), for reviewers to read; a pack with none prints nothing.
 - **A kit line's `added` that is not `true`** (cl-5, #610): a format note naming the kit and the line; the line reads as the book's own.
+- **An experience or loyalty bonus that isn't a whole number** (pp-23, #626; `scripts/pack-creation.mjs`): a kindred's or a trait-list entry's `xpBonus` (a whole percent) or `retainerLoyaltyBonus` (a whole number) written otherwise is a format note naming the entry; the app doesn't count it.
 - **Expected notes** (I4, #320, spec supplement-import): "Good to know" lists the real notes first, then one line with the count ("3 expected notes"), then the notes the reader tags as expected, indented; the list is `EXPECTED_NOTES` in `src/modules/library/expectedNotes.ts` (07, "Expected import notes").
 
 ## A stack
