@@ -76,6 +76,10 @@ const READERS_EXEMPT = [
   'scripts/docs-only.mjs',
   'scripts/docs-only.test.mjs',
   'scripts/fold-09.mjs', // part of the docs check, which a docs-only commit runs
+  // Names 05 and 06 as the files it merges, and reads only git's stages of them during a merge; its tests build their
+  // own repository, so a docs-only change to the real files cannot break them.
+  'scripts/docs-merge.mjs',
+  'scripts/docs-merge.test.mjs',
 ];
 
 function walk(dir) {

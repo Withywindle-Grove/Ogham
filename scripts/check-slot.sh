@@ -24,6 +24,21 @@ if [ -L node_modules/node_modules ]; then
   rm node_modules/node_modules && echo "$(date -u +%T) removed link node_modules/node_modules $PWD" >>"$LOG"
 fi
 
+# Free disk on this folder's filesystem, printed at the start of each run; under OGHAM_CHECK_MIN_FREE_GB (default 5)
+# the run stops at once, before the lock, with an end line so a waiting builder sees it (retro of the creation loop,
+# finding 2: a full disk failed a commit after 275 s). Where `df` can't say, the run goes ahead.
+free_kb=$(df -Pk . 2>/dev/null | awk 'NR == 2 { print $4 }')
+if [ -n "$free_kb" ] && [ "$free_kb" -eq "$free_kb" ] 2>/dev/null; then
+  free_gb=$((free_kb / 1048576))
+  echo "check-slot: $free_gb GB free on this folder's disk."
+  if [ "$free_gb" -lt "${OGHAM_CHECK_MIN_FREE_GB:-5}" ]; then
+    echo "check-slot: stopped: the disk is nearly full ($free_gb GB free; a check needs ${OGHAM_CHECK_MIN_FREE_GB:-5} GB)."
+    echo "Free space first: remove each finished worktree (git worktree remove <folder>), then run this again."
+    echo "$(date -u +%T) end disk rc=1 secs=0 $PWD" >>"$LOG"
+    exit 1
+  fi
+fi
+
 # A commit runs the check only through the pre-commit hook: with the hooks off it would run none, so refuse it.
 if [ "$1" = "git" ] && [ "$2" = "commit" ]; then
   hooks=$(git rev-parse --git-path hooks 2>/dev/null)

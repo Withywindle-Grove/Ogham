@@ -1,0 +1,144 @@
+// The docs merge helper (retro of the creation loop, finding 4): at a main merge, 05 and 06 conflict whenever two
+// loops edit the same stretch of their long one-line table rows. Each row is one line, so the conflict resolves line by
+// line: every row either side added is kept, a row only one side changed takes that change, and a row both sides
+// changed differently (or one changed and the other removed) is refused, named by its first cell. Then the file is
+// staged. On a refusal nothing is written: the file stays as git left it, for a person to merge that row.
+//
+// Usage, in a merge that stopped on conflicts: npm run docs:merge [-- <file> …]
+// With no files: docs/05-features.md and docs/06-screens-and-design.md, those of them still in conflict.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const DEFAULT_FILES = ['docs/05-features.md', 'docs/06-screens-and-design.md'];
+/** Longer than any run of = or < a doc line holds, so a marker is never mistaken for text. */
+const MARKER = 17;
+
+/** What names a row: a table row's first cell ("| Lantern |"), any other line itself. */
+const keyOf = (line) => {
+  const cell = /^\|([^|]*)\|/.exec(line);
+  return cell ? `| ${cell[1].trim()} |` : line;
+};
+
+/** Each line keyed by what names it, a repeat counted ("#2"), so blank lines and repeated rows stay apart. */
+function keyed(lines) {
+  const seen = new Map();
+  return lines.map((line) => {
+    const name = keyOf(line);
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return { key: `${name}#${n}`, name, line };
+  });
+}
+
+/**
+ * One conflict, row by row: `{ lines }` resolved, or `{ conflict }` naming the first row both sides changed differently.
+ * Ours keeps its order; a row only theirs has goes after the row it follows in theirs.
+ */
+export function resolveHunk(base, ours, theirs) {
+  const b = new Map(keyed(base).map((r) => [r.key, r.line]));
+  const o = keyed(ours);
+  const t = keyed(theirs);
+  const oMap = new Map(o.map((r) => [r.key, r.line]));
+  const tMap = new Map(t.map((r) => [r.key, r.line]));
+  const pick = (key, name) => {
+    const [bl, ol, tl] = [b.get(key) ?? null, oMap.get(key) ?? null, tMap.get(key) ?? null];
+    if (ol === tl) return { line: ol };
+    if (ol === bl) return { line: tl };
+    if (tl === bl) return { line: ol };
+    return { conflict: name };
+  };
+  for (const r of [...keyed(base), ...o, ...t]) {
+    const got = pick(r.key, r.name);
+    if (got.conflict) return { conflict: got.conflict };
+  }
+  const out = o.map((r) => ({ key: r.key, line: pick(r.key).line }));
+  let after = -1; // where in `out` the last theirs row that ours also has sits
+  for (const r of t) {
+    const at = out.findIndex((x) => x.key === r.key);
+    if (at >= 0) {
+      after = at;
+      continue;
+    }
+    const { line } = pick(r.key);
+    if (line === null) continue;
+    out.splice(after + 1, 0, { key: r.key, line });
+    after += 1;
+  }
+  return { lines: out.map((x) => x.line).filter((line) => line !== null) };
+}
+
+/** A file merged by `git merge-file --diff3`, each conflict resolved: `{ text }`, or `{ conflict }` naming the row. */
+export function resolveMerged(text) {
+  const lines = text.split('\n');
+  const out = [];
+  const marker = (ch) => (line) => line.startsWith(ch.repeat(MARKER)) && line[MARKER] !== ch;
+  const [start, mid, sep, end] = ['<', '|', '=', '>'].map(marker);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!start(lines[i])) {
+      out.push(lines[i]);
+      continue;
+    }
+    const part = { ours: [], base: [], theirs: [] };
+    let into = 'ours';
+    for (i += 1; i < lines.length && !end(lines[i]); i += 1) {
+      if (mid(lines[i])) into = 'base';
+      else if (sep(lines[i])) into = 'theirs';
+      else part[into].push(lines[i]);
+    }
+    const got = resolveHunk(part.base, part.ours, part.theirs);
+    if (got.conflict) return { conflict: got.conflict };
+    out.push(...got.lines);
+  }
+  return { text: out.join('\n') };
+}
+
+/** Runs git in the current folder; its output, or a thrown error naming the command. */
+function git(args, encoding = 'utf8') {
+  const r = spawnSync('git', args, { encoding });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${String(r.stderr).trim()}`);
+  return r.stdout;
+}
+
+/** Resolves one conflicted file in the working tree and stages it; a message naming the row on a refusal, else null. */
+export function mergeFile(path) {
+  const stage = (n) => git(['show', `:${n}:${path}`]);
+  const dir = mkdtempSync(join(tmpdir(), 'docs-merge-'));
+  try {
+    const [ours, base, theirs] = ['ours', 'base', 'theirs'].map((name) => join(dir, name));
+    writeFileSync(ours, stage(2));
+    writeFileSync(base, stage(1));
+    writeFileSync(theirs, stage(3));
+    const merged = spawnSync('git', ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, ours, base, theirs], { encoding: 'utf8' });
+    if (merged.status < 0 || merged.status === null || merged.stdout === undefined) throw new Error(`git merge-file failed on ${path}`);
+    const got = resolveMerged(merged.stdout);
+    if (got.conflict) return `${path}: the row ${got.conflict} was changed differently on both sides; merge it by hand.`;
+    writeFileSync(path, got.text);
+    git(['add', '--', path]);
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function main(args) {
+  const conflicted = new Set(git(['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean));
+  const files = (args.length ? args : DEFAULT_FILES).filter((f) => conflicted.has(f));
+  if (files.length === 0) {
+    console.log('docs:merge: none of those files is in conflict; nothing to do.');
+    return 0;
+  }
+  let failed = 0;
+  for (const file of files) {
+    const refused = mergeFile(file);
+    if (refused) {
+      console.error(`docs:merge: ${refused}`);
+      failed += 1;
+    } else console.log(`docs:merge: ${file} merged row by row and staged.`);
+  }
+  return failed ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = main(process.argv.slice(2));
