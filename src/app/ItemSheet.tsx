@@ -58,6 +58,7 @@ import type { Line } from '../modules/library/describe.ts';
 import { usePlayerView } from './playerView.ts';
 import { factsOf, RevealPopup } from './RevealPopup.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
+import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
 /**
  * The sheet's own state (which pop-up is open, what's typed). It lives with the item's row, not the sheet, so it
@@ -261,6 +262,9 @@ export function ItemSheet(props: ItemSheetProps) {
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
   const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
+  // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
+  const links = useLinkDetails(db, campaign.id);
+  const linksHome = entry?.packId ?? line.sourcePackId;
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
@@ -377,7 +381,9 @@ export function ItemSheet(props: ItemSheetProps) {
           {atHand.describe && (
             <>
               {[...shown.notes, ...lineNotes].map((note) => (
-                <p key={note}>{note}</p>
+                <p key={note}>
+                  <LinkedNote text={note} home={linksHome} links={links} />
+                </p>
               ))}
               {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
               {source && <p className="auth__meta">{source}</p>}
@@ -421,7 +427,9 @@ export function ItemSheet(props: ItemSheetProps) {
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {traits && <p className="pack__traits">{traits}</p>}
         {[...lookLines, ...shown.notes, ...lineNotes].map((note) => (
-          <p key={note}>{note}</p>
+          <p key={note}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
         ))}
         {notice && (
           <p>

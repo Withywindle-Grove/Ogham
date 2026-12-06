@@ -2,17 +2,18 @@
 // lists, a titled table, a boxed aside, the source line); nothing written by the app. Made for a place's rules (December
 // dec-7 piece 3; #783) and moved here to be shared (dec-8 B, mm-12: the Magic tab's opened spell).
 // A trait's note in blocks (tfb-5, row C9) is drawn here too, inside its entry (`EntryPanel`, src/ui/creation.tsx).
-import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import './RuleText.css';
 
 /**
  * A rule's text as its book sets it out; every block drawn, nothing dropped (mc-34). Given its drawn `blocks`, or a
  * `text` the shared reader read (readRuleText or readTraitNote, src/modules/library/ruleText.ts), turned into blocks by
- * `blocksOfRead`. `className` adds the host's spacing (an entry's paragraph gap in the book format).
+ * `blocksOfRead`; with `tableOf`, a table the text names by id draws where it stands from the tables the viewer's
+ * setting holds (pp-9). `className` adds the host's spacing (an entry's paragraph gap in the book format).
  */
-export function RuleText(props: { blocks: readonly RuleBlock[]; className?: string } | { text: RuleTextBlocks; className?: string }) {
-  const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text);
+export function RuleText(props: { blocks: readonly RuleBlock[]; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
+  const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text, props.tableOf);
   return <div className={props.className ? `rule-text ${props.className}` : 'rule-text'}>{blocks.map(ruleBlock)}</div>;
 }
 
@@ -43,7 +44,7 @@ function ruleBlock(block: RuleBlock, i: number) {
   if (block.kind === 'table')
     return (
       <div key={i} className="rule-text__table-wrap">
-        <table className="rule-text__table">
+        <table className={block.byRoll ? 'rule-text__table rule-text__table--by-roll' : 'rule-text__table'}>
           {block.title && <caption>{block.title}</caption>}
           {block.columns.some(Boolean) && (
             <thead>

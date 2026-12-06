@@ -117,9 +117,16 @@
   overflow-wrap: anywhere;
 }
 
-/* Nested lines (abilities, rows of a table) sit under the label, full width. */
-.rules-browser__line:has(> dd > dl) {
+/* Nested lines (abilities, rows of a table) sit under the label, full width; so does a text set out in blocks (a
+   spell's notes, an ability's note; pp-9), its table room to stand. */
+.rules-browser__line:has(> dd > dl),
+.rules-browser__line:has(> dd > .rule-text) {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* A line's other words before its text in blocks ("From level 3"). */
+.rules-browser__line-rest {
+  margin: 0 0 var(--space-2);
 }
 
 /* The kv variant (the item sheet): the label at the left, the value at the right edge; a long label wraps by 60 %
@@ -132,11 +139,13 @@
   text-align: end;
 }
 
-.rules-browser__lines--kv > .rules-browser__line:has(> dd > dl) {
+.rules-browser__lines--kv > .rules-browser__line:has(> dd > dl),
+.rules-browser__lines--kv > .rules-browser__line:has(> dd > .rule-text) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.rules-browser__lines--kv > .rules-browser__line:has(> dd > dl) > dd {
+.rules-browser__lines--kv > .rules-browser__line:has(> dd > dl) > dd,
+.rules-browser__lines--kv > .rules-browser__line:has(> dd > .rule-text) > dd {
   text-align: start;
 }
 

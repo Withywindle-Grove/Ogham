@@ -625,6 +625,34 @@ line('line-arrows', wren, 'Reed arrows', { weight_coin: 1, qty: 18, stack: 20 })
 line('line-chalk', wren, 'Chalk');
 line('line-wand', wren, 'Glow wand', { category: 'magic-wand', weight_coin: 10 });
 line('line-ewer', null, 'Silver ewer', { weight_coin: 30 });
+// A table where a spell's notes name it, and links in an item's notes (#623, pp-9, pp-10), only with ?links=1: with
+// ?magic=1 too, Mire grip's notes name a table players may read (drawn where it stands) and a GM-only one (never on a
+// player's device, so it draws nothing); Wren's reed lantern's notes link a thing she may read (a fen candle) and a
+// creature she may not (a bog lurker, its label in plain words). Invented.
+if (new URLSearchParams(window.location.search).get('links') === '1') {
+  const fen = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  fen('table', 'mud-lets-go', 'Where the mud lets go', {
+    gmOnly: false,
+    die: 'd6',
+    rows: [
+      { min: 1, max: 2, result: 'At the ankles: the held creature stumbles free and falls prone' },
+      { min: 3, max: 5, result: 'At the knees' },
+      { min: 6, max: 6, result: 'Not at all' },
+    ],
+  });
+  fen('table', 'mud-whispers', 'What the mud whispers', { die: 'd4', rows: [{ min: 1, max: 4, result: 'A name the caster forgot' }] });
+  const grip = world.tables.library_entries.find((e) => e.id === 'entry-mire-grip');
+  const notes = grip ? ((grip.data as Record<string, unknown>).notes as { blocks: unknown[] } | undefined) : undefined;
+  if (notes) notes.blocks.splice(2, 0, { tableRef: 'mud-lets-go' }, { tableRef: 'mud-whispers' });
+  // Prepared, so the Magic tab opens its whole description.
+  const play = world.tables.character_play.find((p) => p.actor_id === wren);
+  if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });
+  fen('item', 'fen-candle', 'Fen candle', { category: 'gear', weightCoin: 1, description: 'A stub of rush and tallow that burns green.' });
+  fen('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A thing of reeds and mud.' });
+  const lanternNotes = 'Burns a [[item:fen-candle|fen candle]] a night; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
+  line('line-reed-lantern', wren, 'Reed lantern', { weight_coin: 10, item_data: { notes: lanternNotes }, source_pack_id: 'pack-fen' });
+}
 // Take from the stash (K12, PK4b), only with ?stash=1: a stack of 999 with a long name (the "Take" sheet), and a heavy
 // chest that puts Wren over the limit (the toast's warning).
 if (new URLSearchParams(window.location.search).get('stash') === '1') {

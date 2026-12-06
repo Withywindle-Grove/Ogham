@@ -25,6 +25,7 @@ import { forSale } from './AddItem.tsx';
 import { priceText } from '../modules/inventory/coinWords.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -97,6 +98,8 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   const logVersion = useLogVersion();
   const [find, setFind] = useState('');
   const [reading, setReading] = useState<StockRead['things'][number] | null>(null);
+  // pp-10: an opened item's notes open what their links name.
+  const links = useLinkDetails(db, campaignId);
 
   useEffect(() => {
     let live = true;
@@ -213,7 +216,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       {opened && reading && (
         // The entry opened from the sheet keeps its own form (a pop-up, not placed in the sheet).
         <SheetScope.Provider value={false}>
-          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} onClose={() => setReading(null)} />
+          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </div>
