@@ -29,8 +29,8 @@
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
   --selected: #f3e7e3; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #6e2a1f; /* the Accent */
-  --book-label: #b5482c; /* a stat block's labels (cr-c2, 2026-11-12): brick in light, the copper in dark */
-  --book-subhead: #6f3221; /* the book format's sub-headings (dec-10 S3): the label brick 55% over ink, as drawn */
+  --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
+  --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
@@ -100,11 +100,9 @@
   --font-book-label: 'Bitter', Georgia, serif;
   --font-book-descriptor: 'Alegreya Sans SC', 'Atkinson Hyperlegible', sans-serif;
   --weight-book-text: 400;
-  --weight-book-name: 700;
+  --weight-book-name: 700; /* an entry's name in the book format and its sub-headings (cef-2, finding 1) */
   --weight-book-label: 400; /* regular, coloured (cr-c2): weight and colour change here, in one line each */
   --weight-book-descriptor: 700;
-  --weight-book-heading: 900; /* an entry's name in the book format (dec-10 S3) */
-  --weight-book-subhead: 800; /* its sub-headings */
 
   /* Type scale (text-14…text-48), scaled by the device's text size. Nothing below 14. */
   --text-14: calc(14px * var(--text-scale, 1));
@@ -117,6 +115,7 @@
   --line-body: 1.5;
   --line-heading: 1.2;
   --tracking-label: 0.04em; /* a small-capitals label's letter spacing: the Pack's group heads (PK1, ⚑ 20) */
+  --tracking-book-bar: 0.06em; /* a book table's title bar, its capitals (ds-8; finding 14 of page 70) */
   --reading-width: 65ch;
 
   /* Older names, kept pointing at the scale until every screen uses the scale's names. */
@@ -203,8 +202,8 @@
     --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
     --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
     --selected-edge: #c9875a; /* Copper */
-    --book-label: #c9875a; /* Copper */
-    --book-subhead: #dbb494;
+    --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
+    --book-subhead: var(--muted);
     --book-band: #36312a;
     --scrim: rgb(0 0 0 / 55%);
     /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
@@ -266,8 +265,8 @@
   --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
   --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #c9875a; /* Copper */
-  --book-label: #c9875a; /* Copper */
-  --book-subhead: #dbb494;
+  --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
+  --book-subhead: var(--muted);
   --book-band: #36312a;
   --scrim: rgb(0 0 0 / 55%);
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */

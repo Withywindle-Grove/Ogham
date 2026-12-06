@@ -931,7 +931,7 @@
   margin: 0 0 var(--space-2);
   color: var(--book-subhead);
   font-size: var(--text-20);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
 }
 
