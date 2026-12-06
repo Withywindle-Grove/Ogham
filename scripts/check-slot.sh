@@ -32,9 +32,17 @@ if [ -n "$free_kb" ] && [ "$free_kb" -eq "$free_kb" ] 2>/dev/null; then
   free_gb=$((free_kb / 1048576))
   echo "check-slot: $free_gb GB free on this folder's disk."
   if [ "$free_gb" -lt "${OGHAM_CHECK_MIN_FREE_GB:-5}" ]; then
-    echo "check-slot: stopped: the disk is nearly full ($free_gb GB free; a check needs ${OGHAM_CHECK_MIN_FREE_GB:-5} GB)."
-    echo "Free space first: remove each finished worktree (git worktree remove <folder>), then run this again."
-    echo "$(date -u +%T) end disk rc=1 secs=0 $PWD" >>"$LOG"
+    # The message also goes to an out file named on an `out disk` line, as a real run's does, so a builder reading the
+    # newest out line after this end line reads this stop, not an older run's log (review of #681, finding 2).
+    mkdir -p "$OUTD"
+    out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+    {
+      echo "check-slot: stopped: the disk is nearly full ($free_gb GB free; a check needs ${OGHAM_CHECK_MIN_FREE_GB:-5} GB)."
+      echo "Free space first: remove each finished worktree (git worktree remove <folder>), then run this again."
+    } >"$out" 2>/dev/null
+    cat "$out" 2>/dev/null || echo "check-slot: stopped: the disk is nearly full ($free_gb GB free)."
+    now=$(date -u +%T)
+    printf '%s\n%s\n' "$now end disk rc=1 secs=0 $PWD" "$now out disk $out" >>"$LOG"
     exit 1
   fi
 fi

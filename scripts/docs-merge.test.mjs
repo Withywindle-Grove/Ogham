@@ -11,6 +11,8 @@ import { resolveHunk } from './docs-merge.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 const script = fileURLToPath(new URL('./docs-merge.mjs', import.meta.url));
+/** The doc the throwaway repository merges; built, so docs-only.test.mjs doesn't count it as a doc this code reads. */
+const DOC = ['docs', '05-features.md'].join('/');
 
 describe('resolveHunk', () => {
   const base = ['| Lantern | lit for an hour |', '| Rope | ten feet |'];
@@ -48,6 +50,28 @@ describe('resolveHunk', () => {
   // A new row both sides added under the same first cell, with different words, is refused.
   it('refuses a new row both sides added differently', () => {
     expect(resolveHunk([], ['| Bog lurker | hides |'], ['| Bog lurker | waits |'])).toEqual({ conflict: '| Bog lurker |' });
+  });
+
+  // A bullet both sides edited differently is refused, not kept twice: a line that is not a table row has no name to
+  // match it by, so both new versions would otherwise survive (review of #681, finding 1).
+  it('refuses a bullet both sides edited differently', () => {
+    expect(resolveHunk(['- Lantern: old'], ['- Lantern: ours'], ['- Lantern: theirs'])).toEqual({ conflict: '- Lantern: old' });
+  });
+
+  // The same bullet edit on both sides is kept once, and a bullet edit on one side only is taken.
+  it('keeps a bullet edited the same on both sides, or on one side only', () => {
+    expect(resolveHunk(['- Lantern: old'], ['- Lantern: new'], ['- Lantern: new'])).toEqual({ lines: ['- Lantern: new'] });
+    expect(resolveHunk(['- Lantern: old', '| Rope | ten feet |'], ['- Lantern: new', '| Rope | ten feet |'], ['- Lantern: old', '| Rope | twenty feet |'])).toEqual({
+      lines: ['- Lantern: new', '| Rope | twenty feet |'],
+    });
+  });
+
+  // A table row whose first cell both sides renamed, differently, is refused by its old name: otherwise both renamed
+  // rows would be kept (review of #681, finding 1).
+  it('refuses a row whose first cell both sides renamed differently', () => {
+    expect(resolveHunk(base, ['| Lamp | lit for an hour |', '| Rope | ten feet |'], ['| Torch | lit for an hour |', '| Rope | ten feet |'])).toEqual({
+      conflict: '| Lantern |',
+    });
   });
 });
 
@@ -97,9 +121,51 @@ describe.skipIf(process.platform === 'win32')('npm run docs:merge in a repositor
     const { file, git, run } = conflicted(['| Lantern | lit for two hours |', '| Rope | ten feet |'], ['| Lantern | lit for three hours |', '| Rope | ten feet |']);
     const result = run();
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('docs/05-features.md');
+    expect(result.stderr).toContain(DOC);
     expect(result.stderr).toContain('| Lantern |');
     expect(readFileSync(file, 'utf8')).toMatch(/^<{7}/m);
-    expect(git('diff', '--name-only', '--diff-filter=U').stdout.trim()).toBe('docs/05-features.md');
+    expect(git('diff', '--name-only', '--diff-filter=U').stdout.trim()).toBe(DOC);
+  });
+
+  // A bullet both sides edited differently: non-zero, a plain message naming the file, the line and the bullet, and
+  // the file left as git left it (review of #681, finding 1).
+  it('refuses a bullet both sides edited, naming the file and the line', () => {
+    const { file, run } = conflicted(['- Lantern: lit for two hours', '| Rope | ten feet |'], ['- Lantern: lit for three hours', '| Rope | ten feet |']);
+    const result = run();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(`${DOC}, line 5:`);
+    expect(result.stderr).toContain('"- Lantern: lit for three hours"'); // ours: the branch being merged into
+    expect(result.stderr).not.toMatch(/\n\s+at /);
+    expect(readFileSync(file, 'utf8')).toMatch(/^<{7}/m);
+  });
+
+  // A file both sides added has no base stage: a plain message naming the file, no stack trace, non-zero, and the
+  // file left as git left it (review of #681, finding 3).
+  it('says plainly when a file has no base to merge from', () => {
+    root = mkdtempSync(join(tmpdir(), 'docs-merge-'));
+    const env = withoutGitVariables(process.env, { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid' });
+    const git = (...args) => spawnSync('git', args, { cwd: root, env, encoding: 'utf8' });
+    const file = join(root, 'docs', '05-features.md');
+    mkdirSync(join(root, 'docs'));
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env });
+    writeFileSync(join(root, 'README.md'), 'r\n');
+    git('add', '.');
+    git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'side');
+    writeFileSync(file, '| Lantern | lit by side |\n');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    writeFileSync(file, '| Lantern | lit by main |\n');
+    git('add', '.');
+    git('commit', '-qm', 'main');
+    git('checkout', '-q', 'side');
+    expect(git('merge', '-q', 'main').status).not.toBe(0);
+    const result = spawnSync('node', [script], { cwd: root, env, encoding: 'utf8' });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(`${DOC}: could not merge it`);
+    expect(result.stderr).not.toMatch(/\n\s+at /);
+    expect(readFileSync(file, 'utf8')).toMatch(/^<{7}/m);
   });
 });

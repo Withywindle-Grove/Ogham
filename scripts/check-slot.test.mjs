@@ -23,6 +23,8 @@ function setUp(extraEnv = {}) {
   mkdirSync(locks);
   const env = withoutGitVariables(process.env, {
     OGHAM_CHECK_TMP: locks,
+    // No disk floor unless a test sets one: the host may have under 5 GB free (review of #681, finding 4).
+    OGHAM_CHECK_MIN_FREE_GB: '0',
     GIT_AUTHOR_NAME: 'Test',
     GIT_AUTHOR_EMAIL: 'test@example.invalid',
     GIT_COMMITTER_NAME: 'Test',
@@ -209,5 +211,9 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'ran'))).toBe(false);
     expect(log()).toMatch(new RegExp(` end disk rc=1 secs=0 ${repo}\n`));
     expect(log()).not.toContain('start ');
+    // The end line is followed by an out line naming a file that holds the stop's message (review of #681, finding 2).
+    const out = /^\S+ out disk (\S+)$/m.exec(log())?.[1];
+    expect(out).toBeDefined();
+    expect(readFileSync(out, 'utf8')).toContain('the disk is nearly full');
   });
 });

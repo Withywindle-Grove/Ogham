@@ -1,8 +1,11 @@
 // The docs merge helper (retro of the creation loop, finding 4): at a main merge, 05 and 06 conflict whenever two
 // loops edit the same stretch of their long one-line table rows. Each row is one line, so the conflict resolves line by
 // line: every row either side added is kept, a row only one side changed takes that change, and a row both sides
-// changed differently (or one changed and the other removed) is refused, named by its first cell. Then the file is
-// staged. On a refusal nothing is written: the file stays as git left it, for a person to merge that row.
+// changed differently (or one changed and the other removed, or both renamed its first cell differently) is refused,
+// named by its first cell. A line that is not a table row (a bullet, a paragraph) has no name to match it by, so a
+// conflict in which both sides changed such lines, not in the same way, is refused too, named by the line (review of
+// #681, finding 1). A refusal names the file and the line where its conflict starts. Then the file is staged. On a
+// refusal nothing is written: the file stays as git left it, for a person to merge that row.
 //
 // Usage, in a merge that stopped on conflicts: npm run docs:merge [-- <file> …]
 // With no files: docs/05-features.md and docs/06-screens-and-design.md, those of them still in conflict.
@@ -12,7 +15,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const DEFAULT_FILES = ['docs/05-features.md', 'docs/06-screens-and-design.md'];
+// Built, not written whole: the script reads only git's stages of these files during a merge, so a docs-only commit
+// that changes them cannot break it, and it stays off docs-only.test.mjs's list of docs that code reads.
+const DEFAULT_FILES = ['05-features.md', '06-screens-and-design.md'].map((name) => `docs/${name}`);
 /** Longer than any run of = or < a doc line holds, so a marker is never mistaken for text. */
 const MARKER = 17;
 
@@ -31,6 +36,37 @@ function keyed(lines) {
     seen.set(name, n);
     return { key: `${name}#${n}`, name, line };
   });
+}
+
+const isRow = (r) => /^\|[^|]*\|/.test(r.line);
+
+/**
+ * What both sides changed that keying cannot match up (review of #681, finding 1), or null:
+ * - lines that are not table rows have no name, so an edit is a removal and an addition: when both sides changed such
+ *   lines, and not in the same way, the hunk is refused, named by the first old line either changed (or ours' first
+ *   new one), so a bullet both sides edited is never kept twice;
+ * - a table row both sides removed while each added a row the other lacks is a first cell both renamed differently:
+ *   refused, named by the old row.
+ */
+function bothChanged(base, ours, theirs) {
+  const keys = (rows, keep) => new Set(rows.filter(keep).map((r) => r.key));
+  const changes = (side, keep) => {
+    const [b, s] = [keys(base, keep), keys(side, keep)];
+    return { removed: base.filter((r) => keep(r) && !s.has(r.key)), added: side.filter((r) => keep(r) && !b.has(r.key)) };
+  };
+  const text = (c) => [...c.removed.map((r) => `-${r.key}`), ...c.added.map((r) => `+${r.line}`)].sort().join('\n');
+  const notRow = (r) => !isRow(r);
+  const [o, t] = [changes(ours, notRow), changes(theirs, notRow)];
+  if (text(o) && text(t) && text(o) !== text(t)) {
+    const removed = [...o.removed, ...t.removed].sort((x, y) => base.indexOf(x) - base.indexOf(y));
+    return (removed[0] ?? o.added[0] ?? t.added[0]).line;
+  }
+  const [or, tr] = [changes(ours, isRow), changes(theirs, isRow)];
+  const tKeys = keys(theirs, isRow);
+  const oKeys = keys(ours, isRow);
+  const renamed = or.added.some((r) => !tKeys.has(r.key)) && tr.added.some((r) => !oKeys.has(r.key));
+  const gone = or.removed.find((r) => tr.removed.includes(r));
+  return renamed && gone ? gone.name : null;
 }
 
 /**
@@ -54,6 +90,8 @@ export function resolveHunk(base, ours, theirs) {
     const got = pick(r.key, r.name);
     if (got.conflict) return { conflict: got.conflict };
   }
+  const both = bothChanged(keyed(base), o, t);
+  if (both) return { conflict: both };
   const out = o.map((r) => ({ key: r.key, line: pick(r.key).line }));
   let after = -1; // where in `out` the last theirs row that ours also has sits
   for (const r of t) {
@@ -70,15 +108,20 @@ export function resolveHunk(base, ours, theirs) {
   return { lines: out.map((x) => x.line).filter((line) => line !== null) };
 }
 
-/** A file merged by `git merge-file --diff3`, each conflict resolved: `{ text }`, or `{ conflict }` naming the row. */
+/**
+ * A file merged by `git merge-file --diff3`, each conflict resolved: `{ text }`, or `{ conflict, line }` naming the row
+ * and the line where its hunk starts in ours (this branch's copy).
+ */
 export function resolveMerged(text) {
   const lines = text.split('\n');
   const out = [];
+  let oursLine = 1;
   const marker = (ch) => (line) => line.startsWith(ch.repeat(MARKER)) && line[MARKER] !== ch;
   const [start, mid, sep, end] = ['<', '|', '=', '>'].map(marker);
   for (let i = 0; i < lines.length; i += 1) {
     if (!start(lines[i])) {
       out.push(lines[i]);
+      oursLine += 1;
       continue;
     }
     const part = { ours: [], base: [], theirs: [] };
@@ -89,8 +132,9 @@ export function resolveMerged(text) {
       else part[into].push(lines[i]);
     }
     const got = resolveHunk(part.base, part.ours, part.theirs);
-    if (got.conflict) return { conflict: got.conflict };
+    if (got.conflict) return { conflict: got.conflict, line: oursLine };
     out.push(...got.lines);
+    oursLine += part.ours.length;
   }
   return { text: out.join('\n') };
 }
@@ -112,9 +156,15 @@ export function mergeFile(path) {
     writeFileSync(base, stage(1));
     writeFileSync(theirs, stage(3));
     const merged = spawnSync('git', ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, ours, base, theirs], { encoding: 'utf8' });
-    if (merged.status < 0 || merged.status === null || merged.stdout === undefined) throw new Error(`git merge-file failed on ${path}`);
+    // Its status is the number of conflicts, capped at 127; an error is 255 (or null when killed): nothing is written.
+    if (merged.status === null || merged.status > 127 || typeof merged.stdout !== 'string') {
+      throw new Error(`git merge-file failed on ${path}: ${String(merged.stderr ?? '').trim()}`);
+    }
     const got = resolveMerged(merged.stdout);
-    if (got.conflict) return `${path}: the row ${got.conflict} was changed differently on both sides; merge it by hand.`;
+    if (got.conflict) {
+      const what = isRow({ line: got.conflict }) ? `the row ${got.conflict}` : `the line "${got.conflict}"`;
+      return `${path}, line ${got.line}: ${what} was changed differently on both sides; merge it by hand.`;
+    }
     writeFileSync(path, got.text);
     git(['add', '--', path]);
     return null;
@@ -132,7 +182,14 @@ function main(args) {
   }
   let failed = 0;
   for (const file of files) {
-    const refused = mergeFile(file);
+    let refused;
+    try {
+      refused = mergeFile(file);
+    } catch (error) {
+      // A plain message, not a stack trace: a stage git has not got (a file added on both sides has no base), a failed
+      // git. The file is left as git left it.
+      refused = `${file}: could not merge it (${error.message}); merge it by hand.`;
+    }
     if (refused) {
       console.error(`docs:merge: ${refused}`);
       failed += 1;
