@@ -34,6 +34,7 @@ import {
   lengthPlan,
   lengthSentence,
   lengthWords,
+  loadClockEnds,
   loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
@@ -44,6 +45,7 @@ import {
   setStatusTime,
   shownName,
   statusEffect,
+  statusesEndedWords,
   sourceWords,
   statusLabel,
   statusTime,
@@ -102,7 +104,9 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
       if (!statuses || !secrets || now === null) return setBook('error');
       setBook({
         campaignId,
-        statuses,
+        // pp-16 (64-C3): a status whose time is up has no ring, never "ran out": the database ends it with the clock's
+        // move, and a read caught in the middle of that move drops it here at once.
+        statuses: statuses.filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
         secrets,
         now,
         units: campaignUnits(settings ?? null, setting?.rulesSets ?? []),
@@ -115,6 +119,44 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
   }, [db, user.id, campaignId, gm, refresh, version]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
+}
+
+/**
+ * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
+ * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
+ * first read only notes what is on; a read that fails keeps the last one.
+ */
+export function useStatusEndToast(db: Db, book: StatusBook | null | 'error', character: { id: string; name: string }): void {
+  const show = useToast();
+  const seen = useRef<{ id: string; on: Map<string, CharacterStatus> } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!book || book === 'error') return;
+    const on = new Map(book.statuses.filter((s) => s.actorId === character.id).map((s) => [s.id, s]));
+    const before = seen.current?.id === character.id ? seen.current.on : null;
+    const mark = { id: character.id, on };
+    seen.current = mark;
+    if (!before) return;
+    const gone = [...before.values()].filter((s) => !on.has(s.id));
+    if (gone.length === 0) return;
+    void loadClockEnds(db, gone.map((s) => s.id)).then((found) => {
+      if (!alive.current || seen.current?.id !== mark.id) return;
+      // Not read, or still on in the database (a read caught mid-move): looked at again after the next read.
+      for (const s of gone) if (!found || found.on.has(s.id)) seen.current.on.set(s.id, s);
+      const ended = found ? gone.filter((s) => found.ended.has(s.id)) : [];
+      if (ended.length > 0) show({ text: statusesEndedWords(ended.map(shownName), character.name) });
+    });
+    // Only a new read of the statuses looks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book]);
 }
 
 /** A status's symbol as this viewer sees it: the ring drains with its timer, unless the timer is hidden from them. */

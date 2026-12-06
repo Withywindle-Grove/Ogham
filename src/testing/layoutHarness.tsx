@@ -1873,6 +1873,11 @@ const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
 const p1Head = p1Flag === '1' ? 'four' : p1Page?.P1_HEADS.find((h) => h === p1Flag);
 if (p1Page && p1Head) {
   const p1Id = await p1Page.addP1Character(world, { gm, sam, fenPack, head: p1Head });
+  // ?p1=timed: the GM's clock moving on while the page is open, `window.__timedEnds` (pp-16, frames 64-C3, C6).
+  if (p1Head === 'timed') {
+    const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
+    (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
+  }
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);

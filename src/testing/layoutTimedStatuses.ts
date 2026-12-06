@@ -2,7 +2,10 @@
 // docs/design/mockups/december/64-player-pack-loop-sitting-a.html): three conditions with a length of their own, and
 // three statuses from them: "1 turn left" of five (a roll of 5), "2 days left" of four (by the caster's level, 4) and
 // until the next rest. With `as=gm`, + Status offers the conditions, Mire-sleep asking the caster's level (64-C4).
-// Every name and number is invented (hard rule 2). Read by src/testing/layoutP1Character.ts only.
+// The ends (pp-16, #630; frames 64-C3, C6): `window.__timedEnds('one' | 'several')`, the GM's clock moving on a turn
+// while the page is open (layoutHarness.tsx sets it up).
+// Every name and number is invented (hard rule 2). Read by src/testing/layoutP1Character.ts and layoutHarness.tsx.
+import type { FakeWorld } from './fakeDb.ts';
 
 const TURN = 600;
 const DAY = 24 * 3600;
@@ -23,4 +26,32 @@ export function addTimedStatuses(status: (id: string, conditionId: string, name:
   status('status-p1-sneeze', 'reed-sneeze', 'Reed-pollen sneeze', { ends_at: NOW + TURN, total_seconds: 5 * TURN, unit: 'turn', length_figures: { roll: 5 } });
   status('status-p1-mire', 'mire-sleep', 'Mire-sleep', { ends_at: NOW + 2 * DAY, total_seconds: 4 * DAY, unit: 'day', length_figures: { level: 4 } });
   status('status-p1-dazzle', 'lamp-dazzle', 'Lamp-dazzle', { until_rest: true });
+}
+
+/**
+ * 64-C3, C6: `window.__timedEnds('one')` moves the GM's clock on one turn, as his Advance by… does, so Reed-pollen
+ * sneeze runs out (the database ends it with the move); `'several'` first brings Mire-sleep's end into that turn too,
+ * so two end in one move. The storm lantern keeps 3 of its turns, so no burnout toast comes with it. `back` signs the
+ * page's own person in again.
+ */
+export function exposeTimedEnds(world: FakeWorld, gm: string, back: () => void): void {
+  (window as unknown as { __timedEnds: (which: 'one' | 'several') => Promise<string> }).__timedEnds = async (which) => {
+    const [{ runCommand }, { createAppRegistry }, { advanceTimeBy }] = await Promise.all([
+      import('../core/commands.ts'),
+      import('../app/commandRegistry.ts'),
+      import('../modules/expedition/play.ts'),
+    ]);
+    const mire = world.tables.character_statuses.find((s) => s.id === 'status-p1-mire')!;
+    if (which === 'several') mire.ends_at = NOW + TURN;
+    const campaignId = String(mire.campaign_id);
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaignId)!;
+    world.signInAs(gm);
+    const moved = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaignId]: 'gm' } }, advanceTimeBy, {
+      campaignId,
+      clock: { id: String(clock.id), campaignId, seconds: Number(clock.seconds), version: Number(clock.version) },
+      seconds: TURN,
+    });
+    back();
+    return moved.ok ? 'ok' : moved.message;
+  };
 }

@@ -40,7 +40,7 @@ import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight } from './LightSection.tsx';
 import { Darkness, useNoLight } from './Darkness.tsx';
 import { noLightNotice } from './player/PlayerNotices.tsx';
-import { useStatusBook } from './Statuses.tsx';
+import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
@@ -283,6 +283,8 @@ export function PlayerScreen({
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, logVersion);
+  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
+  useStatusEndToast(db, statuses.book, character);
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   const casting = useCastingStatus(db, user.id, character.campaignId, character.id, logVersion);
 

@@ -151,6 +151,27 @@ export async function loadStatuses(db: Db, campaignId: string): Promise<Characte
   return ((data ?? []) as Record<string, unknown>[]).map(toCharacterStatus);
 }
 
+/**
+ * pp-16 (64-C3): of these statuses, those the clock ended (`end_reason` "timer", not undone) and those still on in the
+ * database. A status removed, stepped off, rested off or undone is in neither. Null on error.
+ */
+export async function loadClockEnds(db: Db, ids: readonly string[]): Promise<{ ended: Set<string>; on: Set<string> } | null> {
+  const { data, error } = await db.from('character_statuses').select('id, ended_at, end_reason, undone').in('id', [...ids]);
+  if (error) return null;
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const idsWhere = (keep: (r: Record<string, unknown>) => boolean) => new Set(rows.filter((r) => r.undone !== true && keep(r)).map((r) => String(r.id)));
+  return { ended: idsWhere((r) => r.ended_at !== null && r.end_reason === 'timer'), on: idsWhere((r) => r.ended_at === null) };
+}
+
+/**
+ * pp-16 (64-C3, 64-C6; ⚑ B-6): the toast when statuses end on their own, with no Undo. One: "Reed-pollen sneeze ended
+ * for Bram."; several in one move of the clock: "3 statuses ended: Reed-pollen sneeze, Mire-sleep and Lamp-dazzle.".
+ */
+export function statusesEndedWords(names: readonly string[], characterName: string): string {
+  if (names.length === 1) return `${names[0]} ended for ${characterName.trim() || 'someone'}.`;
+  return `${names.length} statuses ended: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`;
+}
+
 /** The campaign's secret timers, by status id: the GM's only (a player's device gets none). Null on error. */
 export async function loadStatusSecrets(db: Db, campaignId: string): Promise<Map<string, StatusSecret> | null> {
   const { data, error } = await db.from('status_secrets').select('*').eq('campaign_id', campaignId);
