@@ -1,0 +1,118 @@
+---
+status: pending
+milestone: the fixes loop, sitting C (fxl-10 to fxl-14), held 2026-12-06: five questions from the local review of #671 and its fix round, all ruled; three drawn on page 67 (67-14 to 67-19), waiting for approval; three new questions (⚑ C-1 to ⚑ C-3) pending
+absorbed-into: `docs/09-new/fixes-loop.md` (the 09 lines); the spec `docs/specs/fixes-loop.md` (Sitting C, in Further Notes, and the lines it changes in FX1 and FX5); 05 (A pack file imported without its pictures; Details at hand), 06 (Detail row, Import result, GM's line) and 07 (items, What a thing does), each written as ruled and not built where it is not built; `docs/design/mockups/index.md` (page 67). Not yet absorbed: the fold of the 09 lines into `docs/09-decisions-log.md`
+supersedes: none whole. fxl-10 settles what "the first words" means in fxl-7 (`fixes-loop-a-2026-12-05.md`): two lines on the place card. fxl-13 replaces fxl-9's "Create campaign keeps the accent" (`fixes-loop-a-2026-12-05.md`) with the step as built. fxl-14 replaces "ft" in frame 67-3's example and in the 09 line of FX1 ⚑ 1 (`docs/09-new/fixes-loop.md`, "its short form open") with the pack's own unit word
+---
+
+# The fixes loop: sitting C, 6 December 2026
+
+Written by the designer as a studio worker, from Home Two's brief. **Sitting C was held on 6 December 2026, Francis with the driver.** He answered the five questions of #671's "For sitting C" (the local review's Important 1 and 3, and the fix round's two departures); every answer was (a). Nothing new here is built yet.
+
+**Mockup:** `docs/design/mockups/december/67-fixes-loop-sitting-a.html` (page 67), frames 67-14 to 67-19, added 6 December. **Not approved:** the tablet frames (67-14, 67-17, 67-18) and the PC's (67-15) wait for Francis; the phone frames (67-16, 67-19) wait for Claude (Home Two), after the audit on the page. A ruling in words is not an approval of a screen.
+
+**Ids.** `fxl-10` to `fxl-14`, after sitting A's `fxl-1` to `fxl-9`.
+
+## The rulings, in one list
+
+| # | Ruling | Question | Ruled | Francis | Drawn |
+|---|---|---|---|---|---|
+| 1 | fxl-10 | A long note on an item's row (review Important 1) | **(a)**: two lines on the place card, ending "…"; the pop-up whole | "a" | 67-14, 67-15, 67-16 |
+| 2 | fxl-11 | A `.pack.json` picked under "Import the .zip…" (FX5 ⚑ 1) | **(a)**: its own words, naming the right way in | "a" | 67-17, 67-19 A |
+| 3 | fxl-12 | An Update that leaves maps behind (FX5, Not done) | **(a)**: the panel carries a plain Undo | "a" | 67-18, 67-19 B, C |
+| 4 | fxl-13 | The accent on the Setting rules step (FX5 departure) | **(a)**: as built; 06 reworded | "a" | none |
+| 5 | fxl-14 | The unit word on a banded range | **(a)**: the pack's own word, "feet" | "a" (not the lean) | none; one word in 67-3, 67-4, 67-10 |
+
+His answers came through the driver; the words above are as relayed.
+
+## fxl-10. A long note on an item's row · RULED
+
+As built, an item's row on the GM's place card shows its words (`description`, else `notes`) whole: one long note takes eight lines or more on a phone. fxl-7 and 06 said "the first words"; no cut was built.
+
+**Ruled (a)** (frames 67-14, 67-15, 67-16):
+
+- On the GM's place card, an item's words stop at the end of their **second line**, ending "…". Words that fit in two lines show whole, with no "…".
+- Only the words are cut. The figures (Damage, Range) stand on their own line first, as built, and break between pairs; they are never cut.
+- Every item row on the place card: under a piece (the Count alone row too) and in "From the book, for the GM". The encounter's waiting card, the Rules browser and an item's own sheet are untouched.
+- The pop-up the row opens is as built: the words whole.
+- The cut is by the row's width: a PC shows more words in its two lines than a phone. It is visual only: a screen reader hears the words whole, and the row's spoken name is as built.
+
+| # | Not chosen |
+|---|---|
+| 1 | (b): the words whole; the spec, 06 and fxl-7 say "its words" |
+
+**Docs to update:** 06 (Detail row), 05 (Details at hand), 07 (What a thing does), the spec (FX1, stories 57, 63, 64; Sitting C). 09: the fxl-10 line.
+
+## fxl-11. A pack file picked under "Import the .zip…" · RULED
+
+As built, "Import the .zip…" reads the picked file as a .zip; a `.pack.json` is not one, so the error toast says "That .zip couldn't be read: it looks damaged. Make it again and try once more." The file is fine; it is the wrong button.
+
+**Ruled (a)** (frames 67-17, 67-19 A):
+
+- A file the app reads as a pack file (JSON or Markdown), picked under "Import the .zip…", gets its own words in the error toast: **"That's a pack file, not a .zip. Pick it with Import a file."** The words are the lean's, with the button's label as built: the Rules library's "Import a file" (New campaign's reads "Import a file…"; the same words serve there, in its step's error toast).
+- The panel stays open for another pick, as for every refused file.
+- On a phone the panel asks for the toast above its top edge (K22d's `data-toast-above`), so the toast does not cover "Import the .zip…" for its 5 seconds (critique finding 14, drawn in 67-19 A; Claude's to approve with the phone frame). On a tablet the toast stays at the screen's foot, as built.
+- Any other file that is not a .zip keeps the built words (⚑ C-2).
+
+| # | Not chosen |
+|---|---|
+| 2 | (b): keep the damaged-zip words |
+
+**Docs to update:** 06 (Import result), 05 (A pack file imported without its pictures), the spec (FX5's table; Sitting C). 09: the fxl-11 line.
+
+## fxl-12. An Update that leaves maps behind keeps its Undo · RULED
+
+As built, after an Update from a `.pack.json` whose maps did not come with it, the panel ("Updated" over the pack's name) stands in place of the Update's toast, and its Undo is lost with the toast.
+
+**Ruled (a)** (frames 67-18, 67-19 B and C):
+
+- The panel carries **Undo** at its foot's start: the small secondary Button with the turned-back arrow (ic-2), never underlined (fl-1). "Import the .zip…" keeps the one accent, at the foot's end.
+- Only after an Update. A first import's panel ("Imported") has no Undo, as its toast has none.
+- The Undo lasts as long as the panel: ✕ or Escape closes the panel and the Undo goes with it, as a toast's does when it runs out.
+- **Undo tapped:** the Update is undone by the built Undo (`updateWithUndo`), the panel closes, and a toast says **"The Sunken Mill's update was undone."** (the pack's name), with no Undo of its own (critique finding 12: the designer's words; a toast's Undo says nothing today). An Undo that cannot be made gives the built error toast ("Couldn't undo that. Check your connection and try again.", or the stale words when the pack was saved again since), and the panel stays.
+- **The .zip read instead:** the panel gives way to the toast as built ("The Sunken Mill updated, with 4 maps."), and that toast carries the Update's Undo, as an Update from a .zip with every picture has it today (#317).
+
+| # | Not chosen |
+|---|---|
+| 3 | (b): accept the loss, as IM1b does for an import, and say so in 05 |
+
+**Docs to update:** 06 (Import result), 05 (A pack file imported without its pictures), the spec (FX5; Sitting C). 09: the fxl-12 line.
+
+## fxl-13. The accent on the Setting rules step · RULED
+
+fxl-9, the spec and 06 said "Create campaign keeps the accent" under New campaign's notice. On the built Setting rules step the one accent is **Next**, and "Create campaign now" is a quiet button.
+
+**Ruled (a):** as built. Next keeps the step's accent; "Create campaign now" stays quiet; neither is ever blocked. The words of 06, 05 and the spec follow the step as built. No drawing: frame 67-9 B was a sketch of one card, where only the row and its button were approved.
+
+| # | Not chosen |
+|---|---|
+| 4 | (b): the accent moves to "Create campaign now" |
+
+**Docs to update:** 06 (Import result), the spec (FX5, story 82, the tests line). 09: the fxl-13 line.
+
+## fxl-14. The unit word on a banded range · RULED
+
+FX1 ⚑ 1 ("Bands as one figure") was built with the pack's own unit word, so the real packs read "Range 10 / 30 / 50 feet"; Francis's example and frame 67-3 said "ft". Home Two leaned to short forms ("ft", "yd") from a list of known words.
+
+**Ruled (a), against the lean:** the pack's own word, as built. No list of short forms. The pop-up and the item's sheet keep the pack's words as before. Frames 67-3, 67-4 and 67-10 now read "feet" (one word changed after their approval, said in each caption).
+
+| # | Not chosen |
+|---|---|
+| 5 | (b): short forms on the row ("ft", "yd"), any other word as written (the lean) |
+
+**Docs to update:** 06 (Detail row), 07 (What a thing does), the spec (FX1's figures line, SB-6). 09: the fxl-14 line.
+
+## Pending: three questions the drawing raised
+
+- **⚑ C-1. The words of fxl-11.** The panel opens only after the pack file is imported, so "Pick it with Import a file" may send the GM to import the same file again. The alternative, drawn in 67-17: "That's a pack file, not a .zip. Pick The Sunken Mill's .zip here." Built as ruled until Francis says otherwise.
+- **⚑ C-2. A file that is neither** (a photo) picked under "Import the .zip…" still hears that the .zip looks damaged. Offered: "That's not a .zip. Pick The Sunken Mill's .zip." Not drawn.
+- **⚑ C-3. An Update from a .zip with a picture missing** opens IM1b ("Updated") in place of the toast, and loses its Undo the same way. The same Undo there? Not drawn.
+
+## The critique's findings (10 to 17)
+
+On the page, beside the frames. None is picked yet. 10: the ruled words may send the GM round in a circle (⚑ C-1). 11: a photo still hears "damaged" (⚑ C-2). 12: the toast after Undo is new words. 13: two dresses for one Undo. 14: a toast over the open panel covers its foot (fix drawn on the phone). 15: the cut hides how long the note is. 16: two lines by the row's width. 17: the panel's Undo ends with the panel.
+
+## Left open
+
+- `docs/testing.md`, gate items 35 and 50 (review nit 7): not in this brief; left for the designer's next docs pass.
+- 67-18 D's Undo after the .zip's pictures are kept was not tried: if keeping a picture stamps the pack, that Undo gives the stale words. The builder checks it.
