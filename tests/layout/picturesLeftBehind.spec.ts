@@ -80,6 +80,9 @@ for (const size of [
         const card = await page.locator('.dialog--side').boundingBox();
         expect(card!.y + card!.height - (box!.y + box!.height)).toBeLessThanOrEqual(32);
         if (size.name === 'phone') expect(Math.round(card!.width)).toBeLessThanOrEqual(size.width);
+        // A plain accent at its own width, at the foot's end, on a phone too (67-9, 67-12 E; FX5 ⚑ 2): never the sheet's width.
+        expect(box!.width).toBeLessThan(card!.width * 0.75);
+        expect(card!.x + card!.width - (box!.x + box!.width)).toBeLessThanOrEqual(48);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.dialog')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx5-imported-panel-${size.width}-${scheme}.png` });

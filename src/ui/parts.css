@@ -1498,6 +1498,12 @@ details[open] > summary > .disclosure::before {
   padding-inline-end: var(--space-2);
 }
 
+/* A plain accent in a sheet's foot keeps its own width on a phone too, as a dialog's accent does (Dialog.css): the
+   phone's full-width primary (App.css) would stretch it across the sheet ("Import the .zip…", page 67, 67-12 E). */
+.sheet-foot > .button-primary {
+  width: auto;
+}
+
 /* Reduced motion: rings, bars and skeletons step or hold still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton__row,
