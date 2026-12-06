@@ -645,6 +645,13 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
   const grip = world.tables.library_entries.find((e) => e.id === 'entry-mire-grip');
   const notes = grip ? ((grip.data as Record<string, unknown>).notes as { blocks: unknown[] } | undefined) : undefined;
   if (notes) notes.blocks.splice(2, 0, { tableRef: 'mud-lets-go' }, { tableRef: 'mud-whispers' });
+  // The Lantern Warden's ability whose note names the same table (the rules browser's class, pp-9).
+  const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden');
+  if (warden) {
+    const data = warden.data as Record<string, unknown>;
+    const note = { blocks: [{ p: 'From level 2 the warden reads which way the mud will give.' }, { tableRef: 'mud-lets-go' }] };
+    data.abilities = [...(Array.isArray(data.abilities) ? data.abilities : []), { name: 'Mud sense', note }];
+  }
   // Prepared, so the Magic tab opens its whole description.
   const play = world.tables.character_play.find((p) => p.actor_id === wren);
   if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });

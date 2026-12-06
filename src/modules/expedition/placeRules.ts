@@ -35,7 +35,7 @@ export type RuleBlock =
   | { kind: 'p'; lead: string; text: string }
   | { kind: 'h'; text: string }
   | { kind: 'list'; items: string[]; numbered?: true }
-  /** `byRoll`: a table drawn from a table entry (pp-9), its first column the die's ranges, kept whole. */
+  /** `byRoll`: a table drawn from a table entry with a die (pp-9), its first column the die's ranges, kept whole. */
   | { kind: 'table'; title: string; columns: string[]; rows: string[][]; byRoll?: true }
   | { kind: 'box'; title: string; blocks: RuleBlock[] }
   | { kind: 'source'; text: string };
@@ -169,8 +169,9 @@ export type TableOf = (tableId: string) => ReadTable | null;
  * the text's own pack (`home`) comes first, else any attached pack's, as `pack:check` reads a `tableRef` ("fine if
  * another attached pack has it"). Only what the entries hold: nothing here decides who may see a table (hard rule 5).
  */
-export function tablesOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; packId?: string }[], home: string | null = null): TableOf {
-  const tables = entries.filter((e) => e.kind === 'table');
+export function tablesOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; packId?: string; optionOff?: string }[], home: string | null = null): TableOf {
+  // A table an option switches off is kept in the setting (bq3-17 (6)) but not in play: it draws nothing.
+  const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
   return (tableId) => {
     const id = tableId.trim();
     const named = tables.filter((e) => e.packEntryId === id);
@@ -186,7 +187,7 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
 function tableBlock(table: ReadTable): RuleBlock {
   const matrix = pickColumns(table);
   const rows = table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => words(resultOf(table, row, column) ?? '')) : [words(rowText(table, row, null))])]);
-  return { kind: 'table', title: words(table.name), columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])], rows, byRoll: true };
+  return { kind: 'table', title: words(table.name), columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])], rows, ...(table.die ? { byRoll: true as const } : {}) };
 }
 
 /**

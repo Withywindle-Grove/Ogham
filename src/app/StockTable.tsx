@@ -39,6 +39,8 @@ interface Entry {
   packEntryId: string;
   name: string;
   data: Record<string, unknown>;
+  /** Its pack: a link in its notes naming no pack is looked for there (pp-10). */
+  packId?: string;
 }
 
 /** The stock as read: the list's name, its things (with their entries), the campaign's day and the day's answers. */

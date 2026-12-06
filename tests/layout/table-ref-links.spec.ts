@@ -7,6 +7,8 @@
 //      draws nothing, title included; nothing spills sideways, and the layout and accessibility checks find nothing.
 //   2. The item's sheet draws its notes' link to the candle as a link with a 44 px tap area, the lurker's name as plain
 //      words; a tap opens the candle's entry, and nothing spills or fails a check, in the sheet or its pop-up.
+//   3. The player's Setting rules (the rules browser, over the stack) draws the table in Mire grip's Notes line and
+//      under the Lantern Warden's "Mud sense", full width; the GM-only table draws nothing; nothing spills or fails.
 // At a phone's 375 px, a tablet held sideways (1180 × 820) and a PC (1440 × 900), light and dark. Each picture is saved
 // into layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -24,6 +26,13 @@ async function open(page: Page, scheme: 'light' | 'dark', size: { width: number;
   await page.setViewportSize(size);
   await page.goto('/layout.html?as=player&magic=1&links=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+}
+
+/** The player's ⋯ (a phone's Menu) → Setting rules: the campaign's rules browser, over the player's read. */
+async function openRules(page: Page, width: number) {
+  if (width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+  else await page.getByRole('button', { name: 'Character options' }).click();
+  await page.getByRole('button', { name: 'Setting rules' }).click();
 }
 
 /** Waits for fonts and for any sheet still sliding to come to rest, so what is measured is where it stays. */
@@ -62,6 +71,36 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/pp623-spell-table-${size.width}-${scheme}.png` });
+      });
+
+      test(`3. the rules browser draws the table in a spell's notes and a class ability's note (${size.width}, ${scheme})`, async ({ page }) => {
+        await open(page, scheme, size);
+        await openRules(page, size.width);
+        await page.getByText(/^Spells: /).click();
+        await page.getByRole('button', { name: /^Mire grip/ }).click();
+        const spell = page.getByRole('article', { name: 'Mire grip' });
+        const notes = spell.locator('.rules-browser__line').filter({ has: page.getByText('Notes', { exact: true }) });
+        await expect(notes.getByRole('table', { name: 'Where the mud lets go' })).toBeVisible();
+        await expect(spell.getByText('What the mud whispers')).toHaveCount(0);
+        await settled(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/pp623-rules-spell-${size.width}-${scheme}.png`, fullPage: true });
+
+        await open(page, scheme, size);
+        await openRules(page, size.width);
+        await page.getByText(/^Classes: /).click();
+        await page.getByRole('button', { name: /^Lantern Warden/ }).click();
+        const klass = page.getByRole('article', { name: 'Lantern Warden' });
+        const ability = klass.locator('.rules-browser__line').filter({ has: page.getByText('Mud sense', { exact: true }) }).last();
+        await expect(ability.getByText('From level 2 the warden reads which way the mud will give.')).toBeVisible();
+        await expect(ability.getByRole('table', { name: 'Where the mud lets go' })).toBeVisible();
+        await settled(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/pp623-rules-ability-${size.width}-${scheme}.png`, fullPage: true });
       });
 
       test(`2. an item's notes draw their links; the creature's name is words (${size.width}, ${scheme})`, async ({ page }) => {
