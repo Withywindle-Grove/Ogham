@@ -26,9 +26,9 @@ import { GmMark } from '../ui/GmLine.tsx';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
-// dismissed encounter check; EN4 adds the reaction's, 65-8), in the whole log and in its "Recently" lines alike. Other
-// GM-alone lines stay unmarked, as built.
-const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss']);
+// dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14), in the whole log and in its
+// "Recently" lines alike. Other GM-alone lines stay unmarked, as built.
+const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.reaction']);
 
 /** The run an activity's line made (M5b step 3), not yet undone: its Undo is the activity's own. */
 const activityRunOf = (entry: LogEntry): string | null =>

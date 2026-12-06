@@ -1888,6 +1888,7 @@ export function StackedButton({
   'aria-haspopup': hasPopup,
   submit = false,
   pressed,
+  wide = false,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -1908,8 +1909,13 @@ export function StackedButton({
    * it (the encounter's "Revealed"). Left out on a button that is not a toggle.
    */
   pressed?: boolean;
+  /**
+   * Variant **wide** (the encounter loop, EN4; page 65, 65-1, 65-11 A): the button takes its row's whole width, on a row
+   * of its own (Start encounter on the GM's "An encounter" card).
+   */
+  wide?: boolean;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', className].filter(Boolean).join(' ');
+  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', className].filter(Boolean).join(' ');
   return (
     <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />

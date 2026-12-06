@@ -176,6 +176,8 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
+import { EncounterLoop } from './EncounterCardRun.tsx';
+import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -697,6 +699,8 @@ export function SceneTime({
     return {
       name: entry.name,
       description: statBlockLines.get(id) ?? null,
+      // The pack's short name (G-293): the other side's name on the encounter's answers (enc-16).
+      shortName: shortNameOf(entry.data),
       full: { shown: layOutStatBlock(entry.data, pack?.statBlockLayout ?? null, entryName), source: sourceLine(entry.data.source, pack?.shortName ?? '', entryName, undefined, pack?.sourceTitles ?? {}) },
     };
   };
@@ -2908,7 +2912,23 @@ export function SceneTime({
           {/* The cards are a source of "Waiting for you" (S8a, sceneWaiting.tsx): in its panel on the GM's place page;
               else here. */}
           {gm && expedition && (
+            <EncounterLoop
+              db={db}
+              user={user}
+              campaignId={campaign.id}
+              cards={waiting}
+              tables={tables}
+              statBlock={statBlockRef}
+              setting={setting}
+              mode={mode}
+              settings={settings}
+              // The encounter's group's characters (a split party), else the whole party's (SB-6).
+              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? groupOfCheckName(card.hit.name)))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              refresh={`${logVersion}:${version}`}
+            >
+              {(loopFor) => (
               <EncounterWaitingSource
+                loopFor={loopFor}
                 cards={waiting}
                 tables={tables}
                 statBlock={statBlockRef}
@@ -2931,6 +2951,8 @@ export function SceneTime({
                 accent={owner === 'waiting'}
                 lead={waitingOn ? hitItems : []}
               />
+              )}
+            </EncounterLoop>
           )}
           {/* One way to the tables (the approval's fix 3, 2026-11-18; sf-3, ⚑ 4): during an expedition the ⋯ menu's
               "Encounter tables", with the library ("Table library ›", the pins) at the foot of its screen; without one,

@@ -2115,6 +2115,12 @@ details[open] > summary > .disclosure::before {
   width: auto;
 }
 
+/* Variant wide (EN4; page 65, 65-1, 65-11 A): the row's whole width, on a row of its own (Start encounter). */
+.stacked-button--wide,
+.button-primary.stacked-button--wide {
+  inline-size: 100%;
+}
+
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */
 .stacked-button[aria-pressed='true'] {
   border-color: var(--selected-edge);
