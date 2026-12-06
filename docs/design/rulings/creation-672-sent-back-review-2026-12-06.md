@@ -27,7 +27,7 @@ Also kept, without a ⚑: the counter "Step N of N, Review" (22-G5); a step open
 ## Left open, for the spec
 
 - Whether the build already keeps a sent-back character's changes when the player taps Back (sb-6), and already knows when a ticked part has changed (the Resend pop-up's rule, 05). If either one fails, the builder reports to the driver before building that part.
-- The tablet and PC frames redrawn after these rulings (B3, C1) are the tablet frames Francis approves. Their approval of record is set when the spec names the page.
+- **Tablet frames approved by Francis on 2026-12-06** ("Frames approved", from the light pictures of 18-A1, 18-B1, 18-B3, 18-C1 and 18-C2). The PC frame 18-A2 was not shown to him: it waits for his look where it differs.
 
 ## Docs to update
 
