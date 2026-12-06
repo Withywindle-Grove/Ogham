@@ -122,6 +122,19 @@ The service worker precaches 55 files, 3.8 MB. Every release changes every chunk
 
 Rank is by seconds a person waits, from the measurements above.
 
+### C0. A read that fails stops the whole screen (reported with a picture, 6 December)
+
+Francis sent a picture from the live app on his tablet (5 December, 9:25 PM his time, Wi-Fi on): a character's screen reads "Couldn't open this character. Check your connection and try again." with Try again.
+
+- Where it comes from: `src/app/player/PlayerStates.tsx:20-27`. The Player screen shows it when one of two reads fails at the first open (`src/app/PlayerScreen.tsx:216-244`): the setting rules (`loadCampaignSetting`, which holds the large `rpc/campaign_library` read: 318 kB for a player and 0.8 MB twice for the GM in the invented campaign) or the play state (`loadCharacterPlay`, `src/modules/characters/playState.ts:129-132`, one small row). Any error counts, tried once, with no second try.
+- The words blame the connection for every kind of failure. The picture shows the connection was up.
+- Not reproduced: 34,056 local requests in this review all answered. So the cause on the live project is not proven. What the measurements do show:
+  - The player's opening sends about 100 reads at once, and the two reads that gate the screen are among them.
+  - The reads queue on the server even with no network delay: a one-row read that takes about 15 ms alone took a median of 61 ms and up to 362 ms inside a burst, on a local machine doing nothing else. The hosted free-tier database has less processor and a small connection pool.
+  - A database request by a signed-in person is stopped after 8 seconds (`statement_timeout=8s` on the `authenticated` role, the hosted default as well). A read stopped that way, or refused by the pool or a rate limit, is an error, and one error is enough for this screen.
+- The likely chain, in order of likelihood: (1) a gating read waited behind the burst on the hosted database and was stopped or refused; (2) `campaign_library` itself ran past 8 seconds with the real packs; (3) a real, short network fault. The live project's API log for 6 December about 02:25 UTC names which (a line with status 429, 500, 503 or 504, or Postgres error 57014).
+- So the request burst is likely a cause of failures, not only of waits. Fixes A1 to A6 reduce it. Two more fixes follow from this picture: A10 below, and the words (B9).
+
 ### C1. One counter reloads everything (the main cause)
 
 - `src/app/campaignLog.tsx:38-52`: any new `events` row seen over Realtime calls `bump`, which raises `version` after 400 ms (`SETTLE`, line 28). It does not use which table changed, except to forget the setting rules.
@@ -187,6 +200,7 @@ Estimates are from the measured counts; none is built or tested. Order within a 
 | A7 | **One commit per reload**, and split `SceneTime` so a change redraws its own part only. | C6: 20 to 50 commits become a few. | `SceneTime` is large; the split is a refactor with the layout checks as its net. |
 | A8 | **Split the bundle by role and screen**; fix the `GmReference` import; ship `.woff2` only; fetch the next chunks when idle. | C7: a player's first load loses the GM's screens; the precache loses about 440 kB of fonts. | A lazy screen shows its loading state for a moment on first use; where that state is new on a screen, it is a group B matter. |
 | A9 | **A speed check that counts requests.** The measuring script of this review, kept as a test: each tap has a budget of reads; a pull request that raises one fails. It runs on the local Supabase the database job already starts. | The slow return of C1 to C3. | A few CI minutes per run; the amount is in question 7. |
+| A10 | **Try a failed read again** (twice, with a short wait) before a screen says it could not open; and let the two reads that gate a screen go before the rest of the burst. | C0: a single slow or refused read no longer stops the screen. | A real outage shows its message a few seconds later. |
 
 A1, A2 and A4 come first: they are small, they need no new idea in the code, and they should cut the wait of rows 1 to 13 by more than half. A3 and A7 are the lasting repair.
 
@@ -202,6 +216,7 @@ A1, A2 and A4 come first: they are small, they need no new idea in the code, and
 | B6 | **Reach Supabase through the app's own address** (a Vercel rewrite), so the browser sends no preflight. | It may raise spend or meet limits of the free Vercel plan; Realtime cannot go that way. | Removes up to two requests in three early in a session. Worth it only if a TEST measurement says preflights cost real time. |
 | B7 | **The numbers that mean "fast enough"**, held by the check in A9. | They become a gate on every pull request. | Keeps the gain. |
 | B8 | **A measurement on the TEST project and on the iPad**, from the PC, with the same script. | It needs the PC seat and his tablet. | Replaces this report's local request times with real ones before any fix is judged. |
+| B9 | **The words of a failed open.** "Check your connection" is said for every failure; say what is known (the server did not answer; try again) and keep the connection words for a device that is offline. | Visible: words on screen (the voice guide in 06). | A person is not sent to check a connection that works. |
 
 ## Responsiveness: where a tap can answer at once
 
@@ -225,6 +240,7 @@ Asked for on 6 December ("look for opportunities to increase responsiveness"). A
 
 | Measure, on the Wi-Fi profile of this review | Today (worst common tap) | Target |
 |---|---|---|
+| A screen that fails to open while the device is online | seen on 5 December | never from one failed read |
 | First visible change after a tap | 545 ms | 100 ms |
 | Result on screen, a tap that opens something | 2,017 ms | 400 ms |
 | Result on screen, a tap that changes something | 686 to 2,017 ms | 100 ms (with B1), else 400 ms |
