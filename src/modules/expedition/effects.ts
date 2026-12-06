@@ -10,30 +10,55 @@ export type Lasting =
   | { kind: 'concentration' }
   | { kind: 'untilBroken' }
   | { kind: 'permanent' }
-  /** Dice in the duration: the GM enters the roll first. */
-  | { kind: 'roll'; dice: string; unit: string };
+  /** Dice in the duration (`{ roll, unit }`, or a formula left with dice): the GM enters the roll first. */
+  | { kind: 'roll'; dice: string; unit: string }
+  /** `{ "value": 1, "unit": "rest" }`: the status's "until rest" mark (pp-16); it ends at its character's next rest. */
+  | { kind: 'untilRest' }
+  /** Plain words ("until the moon sets"): no timer; the words are its length (pp-16). */
+  | { kind: 'words'; text: string };
+
+/** The figures a duration's formula asks for, in the order + Status asks them (pp-16): `level`, then `spellLevel`. */
+export type DurationFigure = 'level' | 'spellLevel';
+
+/** Which figures a duration's formula uses (none for a number, a roll or words). */
+export function durationFigures(duration: unknown): DurationFigure[] {
+  if (typeof duration !== 'object' || duration === null) return [];
+  const formula = (duration as { formula?: unknown }).formula;
+  if (typeof formula !== 'string') return [];
+  const text = formula.toLowerCase();
+  return [...(/\blevel\b/.test(text) ? ['level' as const] : []), ...(/\bspelllevel\b/.test(text) ? ['spellLevel' as const] : [])];
+}
 
 /**
- * A duration as a pack writes it: a number or formula with a unit ({value | formula, unit}), or "concentration",
- * "until broken", "permanent". Null when it can't be read (no timer is guessed).
+ * A duration as a pack writes it: a number, formula or roll with a unit ({value | formula | roll, unit}), one rest
+ * ({ value: 1, unit: "rest" }), or "concentration", "until broken", "permanent", or other words. A formula is worked
+ * out at `level` and `spellLevel` (1 each unless given); one left with dice becomes a roll. Null when it can't be read
+ * (no timer is guessed).
  */
-export function readDuration(duration: unknown, units: TimeUnits, level = 1): Lasting | null {
+export function readDuration(duration: unknown, units: TimeUnits, level = 1, spellLevel = 1): Lasting | null {
   if (duration === 'concentration') return { kind: 'concentration' };
   if (duration === 'until broken' || duration === 'untilBroken') return { kind: 'untilBroken' };
   if (duration === 'permanent') return { kind: 'permanent' };
+  if (typeof duration === 'string') return duration.trim() ? { kind: 'words', text: duration.trim().slice(0, 200) } : null;
   if (typeof duration !== 'object' || duration === null) return null;
-  const d = duration as { value?: unknown; formula?: unknown; unit?: unknown };
-  if (typeof d.unit !== 'string' || !units[unitName(d.unit, units)]) return null;
+  const d = duration as { value?: unknown; formula?: unknown; roll?: unknown; unit?: unknown };
+  if (typeof d.unit !== 'string') return null;
+  if (/^rests?$/i.test(d.unit.trim())) return d.value === 1 ? { kind: 'untilRest' } : null;
+  if (!units[unitName(d.unit, units)]) return null;
   const unit = unitName(d.unit, units);
   if (typeof d.value === 'number') {
     const seconds = toSeconds({ value: d.value, unit }, units);
     return seconds === null ? null : { kind: 'timed', seconds };
   }
   if (typeof d.formula === 'string') {
-    const worked = workOut(d.formula, level);
+    const worked = workOut(d.formula, level, spellLevel);
     if (!worked) return null;
-    if (/^\d+$/.test(worked.text)) return { kind: 'timed', seconds: Number(worked.text) * units[unit]! };
+    if (/^\d+$/.test(worked.text)) return Number(worked.text) > 0 ? { kind: 'timed', seconds: Number(worked.text) * units[unit]! } : null;
     return { kind: 'roll', dice: worked.text, unit };
+  }
+  if (typeof d.roll === 'string') {
+    const worked = workOut(d.roll, level, spellLevel);
+    return worked ? { kind: 'roll', dice: worked.text, unit } : null;
   }
   return null;
 }

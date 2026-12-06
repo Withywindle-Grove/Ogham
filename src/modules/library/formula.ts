@@ -17,35 +17,44 @@ const MAX_LEVEL = 99;
 /** Bigger answers are a broken formula, not a game value (and would show as "Infinity"). */
 const MAX_RESULT = 1_000_000_000;
 
-/** Only the formula parts of the language: numbers, level, + - * /, floor() and dice. */
-function formulaOnly(node: Node): boolean {
+/**
+ * Only the formula parts of the language: numbers, level, + - * /, floor() and dice; `spellLevel` too where the caller
+ * gives one (a condition's length, pp-16). The text is lower-cased before it is read, so the name is `spelllevel`.
+ */
+function formulaOnly(node: Node, spell: boolean): boolean {
   switch (node.type) {
     case 'number':
       return true;
     case 'name':
-      return node.name === 'level';
+      return node.name === 'level' || (spell && node.name === 'spelllevel');
     case 'dice':
-      return node.count === null || formulaOnly(node.count);
+      return node.count === null || formulaOnly(node.count, spell);
     case 'unary':
-      return node.op === '-' && formulaOnly(node.of);
+      return node.op === '-' && formulaOnly(node.of, spell);
     case 'binary':
-      return ['+', '-', '*', '/'].includes(node.op) && formulaOnly(node.left) && formulaOnly(node.right);
+      return ['+', '-', '*', '/'].includes(node.op) && formulaOnly(node.left, spell) && formulaOnly(node.right, spell);
     case 'call':
-      return node.name === 'floor' && node.args.length === 1 && formulaOnly(node.args[0]!);
+      return node.name === 'floor' && node.args.length === 1 && formulaOnly(node.args[0]!, spell);
     default:
       return false;
   }
 }
 
-/** The formula at this level, e.g. "2 + level" at 3 → "5", "level d6 + 1" at 3 → "3d6 + 1"; null if unreadable. */
-export function workOut(formula: string, level: number): Worked | null {
+/**
+ * The formula at this level, e.g. "2 + level" at 3 → "5", "level d6 + 1" at 3 → "3d6 + 1"; null if unreadable. With
+ * `spellLevel` given, the formula may use it too (a condition's length, pp-16); without, a formula naming it is
+ * unreadable, as before.
+ */
+export function workOut(formula: string, level: number, spellLevel?: number): Worked | null {
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return null;
+  if (spellLevel !== undefined && (!Number.isInteger(spellLevel) || spellLevel < 1 || spellLevel > MAX_LEVEL)) return null;
   if (formula.length === 0 || formula.length > MAX_LENGTH) return null;
   try {
     const node = parseExpression(formula.toLowerCase());
-    if (!formulaOnly(node)) return null;
+    if (!formulaOnly(node, spellLevel !== undefined)) return null;
     let roundedDown = false;
-    const result = evaluate(node, { names: { level }, onRoundDown: () => (roundedDown = true) });
+    const names: Record<string, number> = spellLevel === undefined ? { level } : { level, spelllevel: spellLevel };
+    const result = evaluate(node, { names, onRoundDown: () => (roundedDown = true) });
     const value = result instanceof Dice ? result : typeof result === 'number' ? new Dice(result, new Map()) : null;
     if (!value || !Number.isFinite(value.constant) || Math.abs(value.constant) > MAX_RESULT) return null;
     const constant = Math.floor(value.constant + 1e-9);

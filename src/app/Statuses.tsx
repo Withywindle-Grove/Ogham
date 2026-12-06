@@ -24,10 +24,17 @@ import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import {
   addStatus,
+  askedLength,
+  conditionLengthWords,
   conditionRows,
   conditionsOf,
   customCondition,
   durationChoices,
+  FIGURE_LABEL,
+  lengthPlan,
+  lengthSentence,
+  lengthWords,
+  loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
   mayAddStatus,
@@ -48,6 +55,7 @@ import {
   type CharacterStatus,
   type Condition,
   type DurationChoice,
+  type LengthFigures,
   type NewStatus,
   type StatusSecret,
 } from '../modules/expedition/statusPlay.ts';
@@ -168,6 +176,7 @@ export function CharacterStatuses({
   extra,
   onOpenLog,
   hp,
+  crowded = 'bare',
 }: {
   db: Db;
   user: CurrentUser;
@@ -183,9 +192,15 @@ export function CharacterStatuses({
   /**
    * The Player screen's head (dec-13 C2, ps-5; frames P1 and P2): with `rings`, the rings sit beside the portrait with
    * no heading. Up to four show; with more, this many show and "+N" opens every status. One or two read their name and
-   * time in words beside the ring; three or more are the ring alone.
+   * time in words beside the ring; three or more as `crowded` says.
    */
   inView?: number;
+  /**
+   * In the head, how three or more are drawn: `bare` (the ring alone, ps-5) or `tile` (the name and time left under
+   * each ring, 64-C1, pp-16). The head's rings on their own row (one column) are tiles; beside the portrait (a tablet
+   * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
+   */
+  crowded?: 'bare' | 'tile';
   /** Rings drawn before the statuses in the row (the derived casting status); in the head, drawn in the given layout. */
   extra?: ReactNode | ((layout: RingLayout) => ReactNode);
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -286,6 +301,7 @@ export function CharacterStatuses({
           book={book}
           gm={viewer === 'gm'}
           who={character.name}
+          loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
             const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
@@ -346,8 +362,9 @@ export function CharacterStatuses({
     const count = others.length + leading;
     if (count === 0 && !addButton) return null;
     const shown = count <= HEAD_RINGS ? count : Math.min(inView, count);
-    // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1).
-    const layout: RingLayout = count <= 2 ? 'beside' : 'bare';
+    // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
+    // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
+    const layout: RingLayout = count <= 2 ? 'beside' : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (
@@ -508,7 +525,8 @@ function StatusSheet({
             {view.count && <p className="status-sheet__line status-sheet__count">{view.count}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
             {status.stacks > 1 && <p className="status-sheet__line">{`${status.stacks} stacks`}</p>}
-            <p className="auth__meta">{time.ends}</p>
+            {/* pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length. */}
+            <p className="auth__meta">{lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends}</p>
           </div>
         </div>
         {levels && (
@@ -649,6 +667,105 @@ const RowSymbol = ({ name }: { name: string }) => (
   </span>
 );
 
+/** The most a level the ask takes goes to (the formula reader's own top). */
+const LEVEL_MAX = 99;
+
+/**
+ * + Status's ask for a condition's length (pp-16; frame 64-C4, approved 2026-12-05): "<Condition> on <who>", how the
+ * length is worked out, a figure stepper for each figure its formula uses ("Caster's level", "Spell's level"),
+ * filled from the last answer for that condition (else 1), then, while the length still has dice, a stepper for the
+ * roll ("Roll 1d6"; no frame, approved from a picture at sitting C, pp-27); the length it gives, with "Last time";
+ * Back, and Add <condition> (the one accent).
+ */
+function LengthAsk({
+  condition,
+  last,
+  units,
+  who,
+  busy,
+  onBack,
+  onAdd,
+}: {
+  condition: Condition;
+  last: LengthFigures | null;
+  units: TimeUnits;
+  who: string;
+  busy: boolean;
+  onBack: () => void;
+  onAdd: (timer: { seconds: number; unit: string }, figures: LengthFigures) => void;
+}) {
+  const needs = lengthPlan(condition, units);
+  const figureNames = needs.kind === 'ask' ? needs.figures : [];
+  const [answers, setAnswers] = useState<LengthFigures>(() => Object.fromEntries(figureNames.map((f) => [f, last?.[f] ?? 1])));
+  const [roll, setRoll] = useState(1);
+  const [limit, setLimit] = useState<string | null>(null);
+  const before = askedLength(condition, units, answers);
+  const worked = before.dice ? askedLength(condition, units, { ...answers, roll }) : before;
+  const span = worked.timer ? inUnit(worked.timer.seconds, worked.timer.unit, units) : null;
+  const lastWords = last && figureNames.every((f) => last[f] !== undefined) ? ` Last time: ${figureNames.map((f) => (figureNames.length > 1 ? `${FIGURE_LABEL[f].toLowerCase()} ${last[f]}` : String(last[f]))).join(', ')}.` : '';
+  const sentence = lengthSentence(condition.duration, units);
+  const add = () => {
+    if (!worked.timer) return setLimit(figureNames.length > 0 ? 'That gives no time at all. Step the figure up.' : "That length can't be worked out. Go back and pick How long instead.");
+    onAdd(worked.timer, worked.figures);
+  };
+  return (
+    <div className="add-status add-status--ask">
+      <h3 className="add-status__title">{`${condition.name} on ${who}`}</h3>
+      {sentence && <p>{sentence}</p>}
+      {figureNames.map((f) => (
+        <div key={f} className="add-status__figure">
+          <span className="label" aria-hidden="true">
+            {FIGURE_LABEL[f]}
+          </span>
+          <Stepper
+            label={FIGURE_LABEL[f]}
+            value={answers[f] ?? 1}
+            min={1}
+            max={LEVEL_MAX}
+            onChange={(value) => {
+              setLimit(null);
+              setAnswers((a) => ({ ...a, [f]: value }));
+            }}
+            onLimit={(side) => setLimit(side === 'min' ? `${FIGURE_LABEL[f]} starts at 1.` : `${FIGURE_LABEL[f]} stops at ${LEVEL_MAX}.`)}
+          />
+        </div>
+      ))}
+      {before.dice && (
+        <div className="add-status__figure">
+          <span className="label" aria-hidden="true">{`Roll ${before.dice}`}</span>
+          <Stepper
+            label={`Roll ${before.dice}`}
+            value={roll}
+            min={1}
+            max={TIME_LEFT_MAX}
+            onChange={(value) => {
+              setLimit(null);
+              setRoll(value);
+            }}
+            onLimit={(side) => setLimit(side === 'min' ? 'The roll starts at 1.' : `The roll stops at ${TIME_LEFT_MAX}.`)}
+          />
+        </div>
+      )}
+      <p className="auth__meta" role="status">
+        {span ? `${span.value} ${span.unit}${span.value === 1 ? '' : 's'}.${lastWords}` : `No time at that figure.${lastWords}`}
+      </p>
+      {limit && (
+        <p className="auth__meta" role="alert">
+          {limit}
+        </p>
+      )}
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary" onClick={onBack}>
+          Back
+        </button>
+        <button type="button" className="button-primary" onClick={add}>
+          {busy ? 'Saving…' : `Add ${condition.name}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * + Status (M5 gate B6; a wide pop-up, the whole screen on a phone): How long on one chip row, then the setting's
  * conditions, each with its brief effect and Add; a family row opens its kinds; + Custom status… gives a name, What
@@ -662,6 +779,7 @@ function AddStatus({
   onClose,
   onAdd,
   onCustom,
+  loadLast,
 }: {
   book: StatusBook;
   gm: boolean;
@@ -669,8 +787,10 @@ function AddStatus({
   onClose: () => void;
   onAdd: (status: NewStatus) => Promise<void> | void;
   onCustom: (custom: CustomStatus) => Promise<void> | void;
+  /** pp-16: the last figures given for a condition in the campaign, to fill the ask (Assumption 6); null for none. */
+  loadLast: (conditionId: string) => Promise<LengthFigures | null>;
 }) {
-  const [view, setView] = useState<{ kind: 'list' } | { kind: 'family'; name: string } | { kind: 'custom' }>({ kind: 'list' });
+  const [view, setView] = useState<{ kind: 'list' } | { kind: 'family'; name: string } | { kind: 'custom' } | { kind: 'ask'; condition: Condition; last: LengthFigures | null }>({ kind: 'list' });
   const [typed, setTyped] = useState('');
   const [duration, setDuration] = useState<DurationChoice>('removed');
   const units = timerUnits(book.units);
@@ -710,10 +830,19 @@ function AddStatus({
     return { timer: { seconds, unit: inUnit }, untilRest: false };
   }
 
+  /** A timer kept from players: the GM's Hide time left, or the condition's own `durationHidden` (pp-16). */
+  const keptSecret = (condition: Condition | null, timer: unknown) => gm && (secret || condition?.durationHidden === true) && timer !== null;
+
   function add(condition: Condition) {
-    const time = chosenTime(condition);
+    // pp-16: the condition's own length first (outside a fight); a formula with a level, or a roll, is asked.
+    const plan = lengthPlan(condition, book.units);
+    if (plan.kind === 'ask') {
+      void once(async () => setView({ kind: 'ask', condition, last: await loadLast(condition.id) }));
+      return;
+    }
+    const time = plan.kind === 'set' ? plan : chosenTime(condition);
     if (typeof time === 'string') return setProblem(time);
-    void once(() => onAdd({ name: condition.name, condition, timer: time.timer, untilRest: time.untilRest, secret: gm && secret && time.timer !== null }));
+    void once(() => onAdd({ name: condition.name, condition, timer: time.timer, untilRest: time.untilRest, secret: keptSecret(condition, time.timer) }));
   }
 
   function addCustom(event: FormEvent) {
@@ -816,6 +945,26 @@ function AddStatus({
       </button>
     </div>
   );
+
+  if (view.kind === 'ask') {
+    const asked = view.condition;
+    return (
+      <Dialog label={`Add a status to ${who}`} onClose={onClose} wide>
+        <LengthAsk
+          condition={asked}
+          last={view.last}
+          units={book.units}
+          who={who}
+          busy={busy}
+          onBack={() => {
+            setView({ kind: 'list' });
+            setProblem(null);
+          }}
+          onAdd={(timer, figures) => void once(() => onAdd({ name: asked.name, condition: asked, timer, untilRest: false, secret: keptSecret(asked, timer), figures }))}
+        />
+      </Dialog>
+    );
+  }
 
   if (view.kind === 'custom') {
     return (

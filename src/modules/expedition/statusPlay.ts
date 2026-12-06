@@ -13,6 +13,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
+import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
 import { STATUS_TONES } from './statusLook.ts';
 import { showTimer, type StatusTimer, type TimerShown } from './statusTimer.ts';
 
@@ -52,6 +53,12 @@ export interface CharacterStatus {
   secret: boolean;
   /** M5b g6 (B6): it ends when a rest is applied to its character ("Until rest"). */
   untilRest?: boolean;
+  /** pp-26: the character whose effect it is (pp-17's count), or null. */
+  casterId?: string | null;
+  /** pp-26: the figures its length was worked out from (pp-16's sheet line); null without, or for a secret length. */
+  lengthFigures?: LengthFigures | null;
+  /** pp-26: the status whose adding ended this one (pp-17), or null. */
+  endedFor?: string | null;
   endedAt: number | null;
   version: number;
 }
@@ -62,6 +69,28 @@ export interface StatusSecret {
   endsAt: number;
   totalSeconds: number;
   unit: string | null;
+  /** pp-26: a secret length's figures, kept here so a player's device never gets them. */
+  lengthFigures?: LengthFigures | null;
+}
+
+/** pp-26: the figures a status's length was worked out from (+ Status's ask, pp-16): the levels and the roll. */
+export interface LengthFigures {
+  level?: number;
+  spellLevel?: number;
+  roll?: number;
+}
+
+const FIGURE_KEYS = ['level', 'spellLevel', 'roll'] as const;
+
+/** A stored figures object, read leniently: whole numbers from 1 to 9999 under the known keys; null with none. */
+export function readLengthFigures(value: unknown): LengthFigures | null {
+  if (!isRecord(value)) return null;
+  const figures: LengthFigures = {};
+  for (const key of FIGURE_KEYS) {
+    const n = value[key];
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 9999) figures[key] = n;
+  }
+  return Object.keys(figures).length > 0 ? figures : null;
 }
 
 function levelsOf(value: unknown): StatusLevel[] | null {
@@ -91,13 +120,22 @@ export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus
     unit: textOrNull(row.unit),
     secret: row.secret === true,
     untilRest: row.until_rest === true,
+    casterId: textOrNull(row.caster_id),
+    lengthFigures: readLengthFigures(row.length_figures),
+    endedFor: textOrNull(row.ended_for),
     endedAt: numOrNull(row.ended_at),
     version: numOrNull(row.version) ?? 1,
   };
 }
 
 export function toStatusSecret(row: Record<string, unknown>): StatusSecret {
-  return { id: String(row.id), endsAt: numOrNull(row.ends_at) ?? 0, totalSeconds: numOrNull(row.total_seconds) ?? 1, unit: textOrNull(row.unit) };
+  return {
+    id: String(row.id),
+    endsAt: numOrNull(row.ends_at) ?? 0,
+    totalSeconds: numOrNull(row.total_seconds) ?? 1,
+    unit: textOrNull(row.unit),
+    lengthFigures: readLengthFigures(row.length_figures),
+  };
 }
 
 /** The statuses on now (not ended, not undone) that this person can see in the campaign, oldest first. Null on error. */
@@ -137,6 +175,10 @@ export interface Condition {
   family?: string | null;
   /** Its ring's colour (07 `conditions[].tone`, R3-6, 2026-11-08): light, harm, boon or neutral; null when not given. */
   tone?: string | null;
+  /** Its own length (07 AS-T1, pp-16): as the pack writes it, read by `readDuration`; undefined without one. */
+  duration?: unknown;
+  /** The holder sees the symbol without its time left (07 `durationHidden`, pp-16): the timer is the GM's. */
+  durationHidden?: boolean;
 }
 
 /** A condition entry's data, read leniently; null without a name. */
@@ -154,6 +196,8 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
     note: textOrNull(data.notes) ?? textOrNull(data.note),
     family: textOrNull(data.family)?.slice(0, 80) ?? null,
     tone: (STATUS_TONES as readonly unknown[]).includes(data.tone) ? String(data.tone) : null,
+    ...(data.duration !== undefined && data.duration !== null ? { duration: data.duration } : {}),
+    ...(data.durationHidden === true ? { durationHidden: true } : {}),
   };
 }
 
@@ -221,6 +265,168 @@ export function durationChoices(units: TimeUnits): { value: DurationChoice; labe
     { value: 'removed', label: 'Until removed' },
     { value: 'other', label: 'Other…' },
   ];
+}
+
+// A condition's own length (pp-16; 07 AS-T1) ------------------------------------------------------------------------
+
+/** The longest timer the database takes (100 years of seconds). */
+const MAX_TIMER_SECONDS = 3153600000;
+
+/** What + Status does with a condition's length (pp-16). */
+export type LengthPlan =
+  /** Set at once: a timer (a number, or a formula with no figure to ask), "until rest", or none (words). */
+  | { kind: 'set'; timer: { seconds: number; unit: string } | null; untilRest: boolean }
+  /** Asked first: the figures its formula uses (the caster's level, the spell's level) and, for dice, the roll. */
+  | { kind: 'ask'; figures: DurationFigure[] }
+  /** No length of its own the app can read: the How long chips decide, as before (and `defaultRounds` first). */
+  | { kind: 'chips' };
+
+/** A duration's unit as the clock names it ("days" → "day"), or null for one the campaign's clock has no unit for. */
+function durationUnit(duration: unknown, units: TimeUnits): string | null {
+  const unit = isRecord(duration) && typeof duration.unit === 'string' ? unitName(duration.unit, units) : null;
+  return unit && units[unit] !== undefined ? unit : null;
+}
+
+/**
+ * How + Status sets a condition's length (pp-16): outside a fight its `duration` wins; in a fight `defaultRounds`
+ * stays the fight's (the app has no fight yet, M6, so `inFight` is false everywhere today). A number sets the timer at
+ * once; a formula with `level` or `spellLevel`, or a roll, is asked; `{ value: 1, unit: "rest" }` is "until rest";
+ * words (and concentration, until broken, permanent) set no timer. A length the app can't read leaves it to the chips.
+ */
+export function lengthPlan(condition: Pick<Condition, 'duration' | 'defaultRounds'>, units: TimeUnits, inFight = false): LengthPlan {
+  if (condition.duration === undefined || (inFight && condition.defaultRounds)) return { kind: 'chips' };
+  const figures = durationFigures(condition.duration);
+  // A formula with a figure is asked whenever its unit is the clock's and it reads at some level (one giving 0 at
+  // level 1, "level - 1", is still asked: the GM's figure decides).
+  if (figures.length > 0 && durationUnit(condition.duration, units) && [1, 2, 99].some((n) => readDuration(condition.duration, units, n, n) !== null)) {
+    return { kind: 'ask', figures };
+  }
+  const lasting = readDuration(condition.duration, units);
+  if (!lasting) return { kind: 'chips' };
+  if (figures.length > 0 || lasting.kind === 'roll') return { kind: 'ask', figures };
+  if (lasting.kind === 'untilRest') return { kind: 'set', timer: null, untilRest: true };
+  if (lasting.kind === 'timed') {
+    const unit = durationUnit(condition.duration, units);
+    if (!unit || lasting.seconds < 1 || lasting.seconds > MAX_TIMER_SECONDS) return { kind: 'chips' };
+    return { kind: 'set', timer: { seconds: lasting.seconds, unit }, untilRest: false };
+  }
+  return { kind: 'set', timer: null, untilRest: false };
+}
+
+/** What the asked figures (and the roll) give (pp-16): the dice still to roll, or the timer and the figures to keep. */
+export interface AskedLength {
+  /** The dice named ("1d4 + 3") while the roll is still to be given; null once there are none to roll. */
+  dice: string | null;
+  /** The timer, once worked out; null while the roll is still to be given, or when it can't be read. */
+  timer: { seconds: number; unit: string } | null;
+  /** The figures it came from, to keep on the status (pp-26). */
+  figures: LengthFigures;
+}
+
+/**
+ * A condition's asked length (pp-16): its formula worked out at the figures given (each 1 unless given), then the
+ * roll, when the result still has dice.
+ */
+export function askedLength(condition: Pick<Condition, 'duration'>, units: TimeUnits, answers: LengthFigures): AskedLength {
+  const needs = durationFigures(condition.duration);
+  const kept: LengthFigures = {};
+  for (const f of needs) if (answers[f] !== undefined) kept[f] = answers[f];
+  const lasting = readDuration(condition.duration, units, answers.level ?? 1, answers.spellLevel ?? 1);
+  const unit = durationUnit(condition.duration, units);
+  if (!lasting || !unit) return { dice: null, timer: null, figures: kept };
+  if (lasting.kind === 'timed') {
+    const ok = lasting.seconds >= 1 && lasting.seconds <= MAX_TIMER_SECONDS;
+    return { dice: null, timer: ok ? { seconds: lasting.seconds, unit } : null, figures: kept };
+  }
+  if (lasting.kind !== 'roll') return { dice: null, timer: null, figures: kept };
+  if (answers.roll === undefined) return { dice: lasting.dice, timer: null, figures: kept };
+  const seconds = timerSeconds(answers.roll, unit, units);
+  return { dice: lasting.dice, timer: seconds && seconds <= MAX_TIMER_SECONDS ? { seconds, unit } : null, figures: { ...kept, roll: answers.roll } };
+}
+
+const FIGURE_WORDS: Record<keyof LengthFigures, string> = { level: "the caster's level", spellLevel: "the spell's level", roll: 'the roll' };
+
+/** The ask's labels (64-C4): "Caster's level", "Spell's level". */
+export const FIGURE_LABEL: Record<DurationFigure, string> = { level: "Caster's level", spellLevel: "Spell's level" };
+
+const unitPlural = (unit: string) => `${unit}s`;
+
+/**
+ * The ask's line on how the length is worked out (64-C4): "Lasts as many days as the caster's level.", "Lasts 2 + the
+ * caster's level turns.", "Lasts 1d6 turns, rolled."; the pack's own `text` when it gives one.
+ */
+export function lengthSentence(duration: unknown, units: TimeUnits): string | null {
+  if (!isRecord(duration)) return null;
+  const unit = durationUnit(duration, units);
+  if (!unit) return null;
+  const own = textOrNull(duration.text);
+  if (own) return `${own.charAt(0).toUpperCase()}${own.slice(1)}${/[.!?]$/.test(own) ? '' : '.'}`;
+  const formula = textOrNull(duration.formula);
+  if (formula) {
+    const plain = formula.replace(/\s+/g, ' ').trim();
+    if (/^level$/i.test(plain)) return `Lasts as many ${unitPlural(unit)} as the caster's level.`;
+    if (/^spelllevel$/i.test(plain)) return `Lasts as many ${unitPlural(unit)} as the spell's level.`;
+    // `level` first: it never matches inside `spellLevel` (no word break there).
+    const words = plain.replace(/\blevel\b/gi, FIGURE_WORDS.level).replace(/\bspellLevel\b/gi, FIGURE_WORDS.spellLevel);
+    return `Lasts ${words} ${unitPlural(unit)}.`;
+  }
+  const roll = textOrNull(duration.roll);
+  return roll ? `Lasts ${roll} ${unitPlural(unit)}, rolled.` : null;
+}
+
+/** The figures a status's length came from, as this viewer may see them: a secret length's are the GM's (pp-26). */
+export function figuresOf(status: CharacterStatus, secrets: ReadonlyMap<string, StatusSecret>, viewer: 'gm' | 'player'): LengthFigures | null {
+  if (status.secret) return viewer === 'gm' ? (secrets.get(status.id)?.lengthFigures ?? null) : null;
+  return status.lengthFigures ?? null;
+}
+
+/**
+ * The sheet's line on how its length was worked out (64-C2): "Ends after 4 days: the caster's level (4)."; null
+ * without figures, or for a length this viewer doesn't get. The length is worked out again from the condition and
+ * the figures, so the GM's time-left stepper (which grows the whole length) never makes it disagree with them; the
+ * stored whole length stands in only when the setting no longer has the condition.
+ */
+export function lengthWords(status: CharacterStatus, secrets: ReadonlyMap<string, StatusSecret>, units: TimeUnits, viewer: 'gm' | 'player', conditions: readonly Condition[] = []): string | null {
+  const figures = figuresOf(status, secrets, viewer);
+  if (!figures) return null;
+  const condition = status.conditionId ? conditions.find((c) => c.id === status.conditionId) : undefined;
+  const worked = condition?.duration !== undefined ? askedLength(condition, units, figures).timer : null;
+  const secret = status.secret ? secrets.get(status.id) : undefined;
+  const total = worked ? worked.seconds : secret ? secret.totalSeconds : status.totalSeconds;
+  const unit = worked ? worked.unit : ((secret ? secret.unit : status.unit) ?? 'turn');
+  const span = total !== null ? inUnit(total, unit, units) : null;
+  if (!span) return null;
+  const parts = FIGURE_KEYS.flatMap((k) => (figures[k] !== undefined ? [`${FIGURE_WORDS[k]} (${figures[k]})`] : []));
+  return `Ends after ${plural(span.value, span.unit)}: ${parts.join(' and ')}.`;
+}
+
+/** A condition's length in words, for a status with no timer whose condition gives words (pp-16): "Lasts until dawn." */
+export function conditionLengthWords(status: Pick<CharacterStatus, 'conditionId'>, conditions: readonly Condition[], units: TimeUnits): string | null {
+  const condition = status.conditionId ? conditions.find((c) => c.id === status.conditionId) : undefined;
+  const lasting = condition?.duration !== undefined ? readDuration(condition.duration, units) : null;
+  return lasting?.kind === 'words' ? `Lasts ${lasting.text}${/[.!?]$/.test(lasting.text) ? '' : '.'}` : null;
+}
+
+/**
+ * The last figures given for a condition in the campaign (pp-16, Assumption 6: + Status's ask is filled from the
+ * last answer), newest first; a secret length's from the GM's own table. Null when none was given (or on error).
+ */
+export async function loadLastFigures(db: Db, campaignId: string, conditionId: string, secrets: ReadonlyMap<string, StatusSecret>): Promise<LengthFigures | null> {
+  const { data, error } = await db
+    .from('character_statuses')
+    .select('id, secret, undone, length_figures, created_at')
+    .eq('campaign_id', campaignId)
+    .eq('condition_id', conditionId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) return null;
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    // An add taken back with Undo was no answer.
+    if (row.undone === true) continue;
+    const figures = row.secret === true ? (secrets.get(String(row.id))?.lengthFigures ?? null) : readLengthFigures(row.length_figures);
+    if (figures && (figures.level !== undefined || figures.spellLevel !== undefined)) return figures;
+  }
+  return null;
 }
 
 /**
@@ -454,6 +660,12 @@ export interface NewStatus {
   untilRest?: boolean;
   /** A typed status's own Stacks (a condition's comes from the pack). */
   stacks?: boolean;
+  /** pp-26: the character whose effect it is (pp-17's "Whose?"). */
+  caster?: string | null;
+  /** pp-26: the figures its length was worked out from (pp-16's ask); kept only with a timer. */
+  figures?: LengthFigures | null;
+  /** pp-26: a running status ended in the same request (pp-17's "Which ward ends?"); Undo takes both back. */
+  endStatus?: string | null;
 }
 
 async function statusRows(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<CharacterStatus[]>> {
@@ -477,6 +689,9 @@ const addArgs = (input: { target: StatusTarget; status: NewStatus }, source: Sta
   note: input.status.note ?? undefined,
   source,
   until_rest: input.status.untilRest === true,
+  caster: input.status.caster ?? undefined,
+  end_status: input.status.endStatus ?? undefined,
+  length_figures: input.status.timer && input.status.figures ? (input.status.figures as unknown as Json) : undefined,
 });
 
 /**
