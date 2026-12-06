@@ -3,6 +3,8 @@
 //      log levels, and GM-only ones the app lets only the GM run.
 //   4 and 8. Every kind of entry is hidden from players or shown to them exactly as the app's PLAYER_FACING
 //      says: reading entries, the campaign log, and the lines a pack update writes.
+// Retro of the magic loop (#670), change 1: every logged command is undone from the log in some database test. An
+// Undo has two doors, the toast and the log; the log's door is the one a test of the toast alone misses.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -11,6 +13,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { attachPack, startHomebrew } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { PACK_PARTS, PLAYER_FACING, readPackJson, type EntryKind } from '../../src/modules/library/packFile.ts';
+import { commandIdentifiers, uncoveredCommands, waitingListProblems } from '../../scripts/log-undo-coverage.mjs';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -45,6 +48,63 @@ function everyKind(version: string, suffix = '') {
   return read.pack;
 }
 
+// The logged commands no database test undoes from the log yet (found 6 Dec, retro of the magic loop, #670). A new
+// logged command needs its log-Undo test; an entry whose test now exists is stale, and the check below fails on it.
+const WAITING = 'no log-Undo test yet (found 6 Dec)';
+const NO_LOG_UNDO_TEST_YET: Record<string, string> = {
+  'calendar.seasonNotNow': WAITING,
+  'camp.apply': WAITING,
+  'campaign.clearSigil': WAITING,
+  'campaign.create': WAITING,
+  'campaign.update': WAITING,
+  'character.archive': WAITING,
+  'character.arrange': WAITING,
+  'character.assignCompany': WAITING,
+  'character.castSpell': WAITING,
+  'character.chooseSpells': WAITING,
+  'character.clearPortrait': WAITING,
+  'character.movePin': WAITING,
+  'character.pin': WAITING,
+  'character.prepare': WAITING,
+  'character.restore': WAITING,
+  'character.resubmit': WAITING,
+  'character.sameAsYesterday': WAITING,
+  'character.setAc': WAITING,
+  'character.setForm': WAITING,
+  'character.setPortrait': WAITING,
+  'character.uncastSpell': WAITING,
+  'character.useAbility': WAITING,
+  'company.answer': WAITING,
+  'company.ask': WAITING,
+  'company.cancel': WAITING,
+  'company.create': WAITING,
+  'company.delete': WAITING,
+  'company.rename': WAITING,
+  'field.delete': WAITING,
+  'field.reorder': WAITING,
+  'field.update': WAITING,
+  'inventory.atHand': WAITING,
+  'inventory.equipAnyway': WAITING,
+  'inventory.pin': WAITING,
+  'inventory.recharge': WAITING,
+  'inventory.revealCharges': WAITING,
+  'inventory.revealSpent': WAITING,
+  'invite.create': WAITING,
+  'invite.redeem': WAITING,
+  'invite.revoke': WAITING,
+  'member.setActiveCharacter': WAITING,
+  'note.edit': WAITING,
+  'rest.taken': WAITING,
+  'rules.setOptions': WAITING,
+  'time.downtime': WAITING,
+  'town.askFor': WAITING,
+};
+
+// The app's source (for each command's export names) and these database tests, as text.
+const asFiles = (files: Record<string, string>) => Object.entries(files).map(([path, text]) => ({ path, text }));
+const SOURCES = asFiles(import.meta.glob<string>(['../../src/**/*.{ts,tsx}', '!../../src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }));
+const DB_TESTS = asFiles(import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true }));
+
 describe('1. the logged commands are a table that matches the app', () => {
   it('every app command that logs is in it at the same level; the others ("none") are not', async () => {
     const rows = must(await world.playerA.db.from('logged_commands').select('name, level, gm_only'));
@@ -68,6 +128,16 @@ describe('1. the logged commands are a table that matches the app', () => {
     for (const { name } of rows) {
       expect([name, Boolean(registry.can(player, name as string, target))]).toEqual([name, false]);
     }
+  });
+
+  it('every logged command is undone from the log in some database test, or waits on the list with its reason', async () => {
+    const rows = must(await world.playerA.db.from('logged_commands').select('name'));
+    const uncovered = uncoveredCommands({
+      names: rows.map((row) => row.name as string),
+      identifiers: commandIdentifiers(SOURCES),
+      testFiles: DB_TESTS,
+    });
+    expect(waitingListProblems(uncovered, NO_LOG_UNDO_TEST_YET)).toEqual([]);
   });
 
   it('nobody can change the list', async () => {

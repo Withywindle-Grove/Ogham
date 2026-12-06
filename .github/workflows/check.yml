@@ -524,6 +524,22 @@ jobs:
           path: test-results/
           retention-days: 1 # failure screenshots; read the same day
           if-no-files-found: ignore
+      # The names of the pictures this shard drew, one per line (paths under test-results/), in a small artifact of its
+      # own, so the driver fetches the indexes first and then only the shards holding the pictures it needs (retro of
+      # the magic loop, change 5). It changes nothing that is compared or kept.
+      - name: List the pictures drawn
+        if: always()
+        run: |
+          if [ -d test-results ]; then find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt
+      - name: Keep the pictures index
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: layout-screens-index-${{ matrix.shard }}
+          path: layout-screens-index.txt
+          retention-days: 1 # read with the screenshots, the same day
+          if-no-files-found: ignore
       - name: Say when pictures weren't kept
         if: always() && (steps.keep_gallery.outcome == 'failure' || steps.keep_screens.outcome == 'failure')
         run: |

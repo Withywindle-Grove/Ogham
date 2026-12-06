@@ -9,9 +9,9 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
 
-const MIGRATIONS = 'supabase/migrations/';
+export const MIGRATIONS = 'supabase/migrations/';
 
-function git(args, cwd) {
+export function git(args, cwd) {
   return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
@@ -22,12 +22,12 @@ export function timestampOf(name) {
 }
 
 /** Compares two timestamps as numbers, so a shorter one sorts first. */
-function compareTimestamps(a, b) {
+export function compareTimestamps(a, b) {
   return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 /** The migration file names one ref holds. */
-function migrationsOn(ref, cwd) {
+export function migrationsOn(ref, cwd) {
   const out = git(['ls-tree', '--name-only', ref, MIGRATIONS], cwd);
   return out
     .split('\n')
@@ -35,15 +35,20 @@ function migrationsOn(ref, cwd) {
     .map((line) => line.slice(MIGRATIONS.length));
 }
 
+/** The remote branches as the last fetch left them (refs/remotes/origin/*, origin/HEAD left out), as full ref names. */
+export function remoteBranches(cwd) {
+  return git(['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'], cwd)
+    .split('\n')
+    .filter(Boolean)
+    .filter((ref) => ref !== 'refs/remotes/origin/HEAD');
+}
+
 /**
  * The migrations each remote branch has and origin/main lacks, as { file, timestamp, branch } entries sorted by
  * timestamp, then file, then branch. With `before`, only those whose timestamp is older than it.
  */
 export function pendingMigrations({ cwd = process.cwd(), before } = {}) {
-  const refs = git(['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'], cwd)
-    .split('\n')
-    .filter(Boolean)
-    .filter((ref) => ref !== 'refs/remotes/origin/main' && ref !== 'refs/remotes/origin/HEAD');
+  const refs = remoteBranches(cwd).filter((ref) => ref !== 'refs/remotes/origin/main');
   const onMain = new Set(migrationsOn('refs/remotes/origin/main', cwd));
   const limit = before === undefined ? undefined : timestampOf(before);
   const pending = [];
