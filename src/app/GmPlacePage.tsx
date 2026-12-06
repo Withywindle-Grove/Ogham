@@ -401,7 +401,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Knowledge of a place the party's Location sits in (its Area: ppf-2, the one thing written while reading ahead);
   // anywhere else read ahead, the page's pop-up and nothing written, as every other eye there (B2).
   const readingHolder = !!reading && !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, reading));
-  // sf-13 (spec scene-pack, piece C): a Location's Area's knowledge under its own, and how far a share reaches (sf-21).
+  // sf-13 (spec scene-pack, piece C; fxl-3, spec fixes-loop, FX4): the nearest Area's knowledge under the place's own, at
+  // any place inside it, and how far a share reaches (sf-21).
   // Read ahead, every eye on the sheet keeps B2's pop-up but on the party's own Area's sheet (ppf-2), its Area part too,
   // and the party's Area's part on another of its Locations' sheets (⚑ 7).
   const { area: knowledgeArea, reach } = knowledgeParts(NO_FACTS, placeChain);
@@ -419,7 +420,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     group,
     groupLabel,
     place: chainOf && hereEntry ? { packId: chainOf.packId, entryId: hereEntry.entryId, oldIds: oldIdsOf(placeChain, hereEntry) } : chainOf,
-    area: knowledgeArea && areaEntry ? { entryId: areaEntry.entryId, oldIds: oldIdsOf(placeChain, areaEntry) } : knowledgeArea,
+    area: knowledgeArea && areaEntry ? { entryId: areaEntry.entryId, name: knowledgeArea.name, oldIds: oldIdsOf(placeChain, areaEntry) } : knowledgeArea,
     reach,
     turns,
     open: knowledgeOpen,
