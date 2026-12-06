@@ -149,6 +149,7 @@ import {
   StatRow,
   StatTile,
   TapValue,
+  TraitChips,
   WarningLine,
 } from "../ui/parts.tsx";
 import { namesakeSource } from "../modules/library/namesakes.ts";
@@ -2068,13 +2069,16 @@ function SheetView({
   // The powers of the trait-list entries picked or rolled (07 entries[].abilities, G-213; retest 4 T9): an Abilities
   // row each, its uses in words (the dots are the Player screen's); one with uses named like a class or race power
   // stays with the class or race. Its spell resolves in any attached pack.
+  const pickSteps = setting
+    ? traitSteps(fieldDefs, traitListsOf(setting.all), {
+        layout: layoutHints(setting.all),
+        raceId: idsOfRef(setting.all, "race", character.raceRef),
+        choices,
+      })
+    : [];
   const traitPowers = setting
     ? pickedTraitAbilities(
-        traitSteps(fieldDefs, traitListsOf(setting.all), {
-          layout: layoutHints(setting.all),
-          raceId: idsOfRef(setting.all, "race", character.raceRef),
-          choices,
-        }),
+        pickSteps,
         isPlainRecord(character.fields) ? character.fields : {},
         new Set(
           limitedAbilities(figures.klass, figures.race, character.level).map(
@@ -2208,6 +2212,25 @@ function SheetView({
         ]
       : []),
   ];
+  // A Details value picked from a trait list (#691; frames 64-A1, A4, A5): in Traits, the quiet label "Picked: <list
+  // name>" over a chip per picked entry, each opening its own entry with its Counts line; the chip adds no word.
+  const pickedGroups = entryCtx
+    ? pickSteps.flatMap((step) => {
+        const entries = fieldEntries(entryCtx, step.field, values[step.field.key], fieldDefs);
+        return entries.length > 0 ? [{ id: `picked:${step.field.key}`, title: `Picked: ${step.list.name}`, entries }] : [];
+      })
+    : [];
+  const pickedChips =
+    pickedGroups.length > 0 ? (
+      <TraitChips
+        groups={pickedGroups.map((g) => ({
+          id: g.id,
+          title: g.title,
+          chips: g.entries.map((e) => ({ key: e.key, name: e.name, uses: 0, drawback: false, laterLevel: null, label: e.name })),
+        }))}
+        onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
+      />
+    ) : null;
   // On the Player tab a pinned ability or trait is in the right column's list (row P3; pg28-3, ⚑ 26): it leaves its
   // foot row's line, so each thing shows once; the row still opens every one, a pinned one with the Pinned mark.
   const pinnedHere = new Set(hosted && pins ? pins.names : []);
@@ -2245,15 +2268,16 @@ function SheetView({
       {rowsOf(abilityFoot)}
     </SheetSection>
   );
-  const traitsBlock = traitsFoot.length > 0 && (
+  const traitsBlock = (traitsFoot.length > 0 || pickedChips) && (
     <SheetSection
       key="traits"
       label="Traits"
       {...(hosted
-        ? { row: true, summary: footLine(traitsFoot) }
+        ? { row: true, summary: footLine([...traitsFoot, ...pickedGroups.flatMap((g) => g.entries)]) }
         : {})}
     >
-      {rowsOf(traitsFoot)}
+      {traitsFoot.length > 0 && rowsOf(traitsFoot)}
+      {pickedChips}
       {!hosted && <p className="auth__meta">Tap a row for the full rule</p>}
     </SheetSection>
   );

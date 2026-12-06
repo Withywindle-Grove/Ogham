@@ -1176,7 +1176,10 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     await screen.findByRole("button", { name: "Back to Wren" });
     await screen.findByRole("button", { name: "Bog folk: open its entry" });
     // The identity line's kindred and class, and the Details ledger's Background: every entry's name, boxed.
-    const boxed = screen.getAllByRole("button", { name: /: open its entry$/ });
+    // Traits' Picked chips (#691) are chips, not values: left out.
+    const boxed = screen
+      .getAllByRole("button", { name: /: open its entry$/ })
+      .filter((t) => !t.closest(".trait-chips"));
     expect(boxed.length).toBeGreaterThanOrEqual(3);
     expect(boxed.filter((t) => t.closest(".sheet__ledger")).length).toBeGreaterThan(0);
     for (const tap of boxed) expect(tap.classList.contains("tap-value")).toBe(true);

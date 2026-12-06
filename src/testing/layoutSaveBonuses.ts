@@ -144,16 +144,24 @@ const COUNTS_GIFTS = {
   ),
 };
 
+// The Picked chip group head (ticket #691; frames 64-A1, A4 and A5), `?p1=pickedlong`: one pick, Bark hide, from a
+// list named at length, so the group's label wraps (the spec's messy data, seam 3).
+export const PICKED_LONG_HEAD = 'pickedlong';
+/** The long list name (58 letters). */
+export const P1_LONG_LIST = 'Hedge gifts of the Long Halls beneath the Drowned Causeway';
+
 /**
  * The `traits` head's list, the field that keeps the picks, and Brannoch's picks (`entry` adds a library entry to the
- * fixture pack); with `traitcounts`, the long gift first and counting every figure. Called once he is made.
+ * fixture pack); with `traitcounts`, the long gift first and counting every figure; with `pickedlong`, Bark hide alone
+ * from the long-named list. Called once he is made.
  */
 export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void, head: string = TRAITS_HEAD) {
   const counts = head === TRAIT_COUNTS_HEAD;
-  entry('traitList', counts ? COUNTS_GIFTS : P1_HEDGE_GIFTS);
+  const long = head === PICKED_LONG_HEAD;
+  entry('traitList', counts ? COUNTS_GIFTS : long ? { ...P1_HEDGE_GIFTS, name: P1_LONG_LIST } : P1_HEDGE_GIFTS);
   world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
-  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : P1_TRAIT_FIELD.value };
+  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : long ? 'bark-hide' : P1_TRAIT_FIELD.value };
 }
 
 /** The class (`lantern-warden`) with an armour class by level; the kindred (`bog-folk`) with a bonus that always counts and an experience bonus. */
