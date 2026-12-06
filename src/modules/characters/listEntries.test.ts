@@ -87,7 +87,7 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(raceEntry({ ...bonused, level: undefined }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
   });
 
-  it.fails('a Counts line names a save’s tile by the word the tile shows (its short word), the save found by key or id (#718)', () => {
+  it('a Counts line names a save’s tile by the word the tile shows (its short word), the save found by key or id (#718)', () => {
     // Purpose: "shown on your … tile" names the tile by the save's short word, as the tile itself is labelled, not by the
     // save's whole name, which a one-word tile doesn't show; the save itself keeps its whole name. A save the rules set
     // lists by `id` is found the same way.
