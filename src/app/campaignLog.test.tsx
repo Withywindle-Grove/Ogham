@@ -159,9 +159,9 @@ describe('the Log button in the top row', () => {
     }
   });
 
-  // A tap on this device reloads the screens once, a moment after its command answers, and not again for the
+  // A tap on this device reloads the screens once, at the moment its command answers, and not again for the
   // command's own log lines coming back over the live connection, before or after the answer.
-  it('this device’s own command reloads the screen behind once, and its own lines reload nothing more', () => {
+  it('this device’s own command reloads the screen behind once, at its answer, and its own lines reload nothing more', () => {
     vi.useFakeTimers();
     try {
       app();
@@ -172,6 +172,7 @@ describe('the Log button in the top row', () => {
       });
       expect(screen.getByText('Reloaded 0 times')).toBeTruthy();
       act(() => ownWriteDone());
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
       act(() => arrive('inventory_lines', 'request-own'));
       act(() => {
         vi.advanceTimersByTime(500);
@@ -187,20 +188,19 @@ describe('the Log button in the top row', () => {
     }
   });
 
-  // Several commands answered in one burst (hit points tapped quickly) reload the screens once.
-  it('a burst of own commands reloads the screen behind once', () => {
+  // Each command that answers reloads the screens for its own answer: three answers, three reloads, and no more
+  // after the wait.
+  it('each own command that answers reloads the screen behind once', () => {
     vi.useFakeTimers();
     try {
       app();
-      act(() => {
-        ownWriteDone();
-        ownWriteDone();
-        ownWriteDone();
-      });
+      act(() => ownWriteDone());
+      act(() => ownWriteDone());
+      act(() => ownWriteDone());
       act(() => {
         vi.advanceTimersByTime(500);
       });
-      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

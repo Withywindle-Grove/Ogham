@@ -60,10 +60,10 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       };
     };
     let stop = listen();
-    // This device's own command has answered: reload once, after the same short wait as for a log line, so the part
-    // that was tapped shows its own result first and a burst of commands reloads once (ownWrites.ts). Measured
-    // 2026-12-06: a reload of everything at the answer itself made the tapped part 200 ms slower on Wi-Fi.
-    const stopOwn = onOwnWrite(bump);
+    // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
+    // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
+    // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
+    const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // listen afresh and reload what's on screen.
