@@ -47,6 +47,9 @@ export const ADVICE = {
  */
 const FOOTER = /^(?!\s*(?:[-*+]|\d+[.)])\s)[^\p{L}\p{N}]*Generated (?:with|by)\b/iu;
 
+/** Whether a line is a footer line (FOOTER above); pr-text-post puts an appended section before the first one. */
+export const isFooterLine = (line) => FOOTER.test(line);
+
 /**
  * Finds the paperwork errors of a text. Returns { line, kind } entries, kind "no picture", "second gallery line" or
  * "second footer".
@@ -79,26 +82,37 @@ export function scanText(text, names) {
   return problems.sort((a, b) => a.line - b.line);
 }
 
+/**
+ * The private names to scan for: GRIMOIRE_NAMES, else the denylist file. With none, `error` in a cloud session
+ * (CLAUDE_CODE_REMOTE set: the notes repository can be cloned beside Ogham there), else `warning`.
+ */
+export function loadNames(env = process.env) {
+  const listPath = findDenylist();
+  const names = parseDenylist(env.GRIMOIRE_NAMES || (listPath ? readFileSync(listPath, 'utf8') : ''));
+  if (names.length > 0) return { names };
+  if (env.CLAUDE_CODE_REMOTE) return { names, error: 'no private names list: in a cloud session, clone the notes repository beside Ogham' };
+  return { names, warning: 'WARNING: no private list here, so names were not checked; only local paths were.' };
+}
+
+/** One finding as printed: the file, the line number, the kind and its advice (never the matched text). */
+export function formatProblem(file, { line, kind }) {
+  return `${file}:${line}: ${kind}${ADVICE[kind] ? `: ${ADVICE[kind]}` : ''}`;
+}
+
 function main(argv) {
   const file = argv[0];
   if (!file || !existsSync(file)) {
     console.error('Usage: npm run pr-text:scan -- <file>   (the file must exist)');
     return 2;
   }
-  const listPath = findDenylist();
-  const listText = process.env.GRIMOIRE_NAMES || (listPath ? readFileSync(listPath, 'utf8') : '');
-  const names = parseDenylist(listText);
-  if (names.length === 0) {
-    if (process.env.CLAUDE_CODE_REMOTE) {
-      console.error('no private names list: in a cloud session, clone the notes repository beside Ogham');
-      return 1;
-    }
-    console.warn('WARNING: no private list here, so names were not checked; only local paths were.');
+  const { names, error, warning } = loadNames();
+  if (error) {
+    console.error(error);
+    return 1;
   }
+  if (warning) console.warn(warning);
   const problems = scanText(readFileSync(file, 'utf8'), names);
-  for (const { line, kind } of problems) {
-    console.error(`${file}:${line}: ${kind}${ADVICE[kind] ? `: ${ADVICE[kind]}` : ''}`);
-  }
+  for (const problem of problems) console.error(formatProblem(file, problem));
   if (problems.length > 0) {
     console.error('Fix these before posting.');
     return 1;
