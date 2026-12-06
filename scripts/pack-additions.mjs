@@ -261,6 +261,7 @@ function gearAndSpellNotes(file) {
       for (const key of Object.keys(entry.spells).filter((k) => !['add', 'replace', 'roll'].includes(k))) notes.push(`${at}.${key} isn't read; the block takes add, replace and roll.`);
       // rc-2, bq3-18: one spell of a list's level, rolled under the entry's pick on its own step.
       if (entry.spells.roll !== undefined) notes.push(...spellRollNotes(`${at}.roll`, entry.spells.roll, file, lenient));
+      notes.push(...oldSpellFormNotes(at, entry.spells));
       if (entry.spells.add !== undefined) {
         if (!Array.isArray(entry.spells.add)) notes.push(`${at}.add should be a list of spell ids.`);
         else for (const id of entry.spells.add) {
@@ -282,6 +283,11 @@ function gearAndSpellNotes(file) {
     }
   }
   return notes;
+}
+
+/** A trait entry's `spells.add` and `spells.replace` (mg-13, G-62): the app reads neither; patrons replaced them (G-204). */
+function oldSpellFormNotes(at, spells) {
+  return ['add', 'replace'].filter((key) => spells[key] !== undefined).map((key) => `${at}.${key} is not read: write a patron.`);
 }
 
 /** The spell lists a pack names: its `spellLists` ids and every key of its spells' `lists`. */
@@ -311,7 +317,7 @@ function knownNotes(where, spellcasting, file, classId) {
     notes.push(`${at}.byLevel should be a list like [{ "level": 1, "count": 2 }].`);
   }
   if (known.usesPerDay !== undefined && !(isWhole(known.usesPerDay) && known.usesPerDay >= 1)) notes.push(`${at}.usesPerDay should be a whole number of 1 or more.`);
-  if (known.memorise !== undefined && !(known.memorise === 'all' || (isWhole(known.memorise) && known.memorise >= 0))) notes.push(`${at}.memorise should be "all" or a whole number.`);
+  notes.push(...memoriseNotes(at, known));
   // of-6 (G-119): any list level; noted only when it isn't a level number, or the class's list has no spells there.
   if (known.listLevel !== undefined) {
     if (!(isWhole(known.listLevel) && known.listLevel >= 0)) notes.push(`${at}.listLevel should be a list level: a whole number, 0 (the default) or more.`);
@@ -319,6 +325,27 @@ function knownNotes(where, spellcasting, file, classId) {
       const levels = listLevelsOf(file, isText(spellcasting.listId) ? spellcasting.listId.trim() : '', classId);
       if (levels && !levels.has(known.listLevel)) notes.push(`${at}.listLevel ${known.listLevel}: the class's spell list has no spells at that level in this pack, so creation asks for none.`);
     }
+  }
+  return notes;
+}
+
+/** A memorise the reader takes (cantripGroupOf): "all", or a whole number of 1 or more. */
+const isMemorise = (value) => value === 'all' || (isWhole(value) && value >= 1);
+
+/**
+ * How a `known` block's cantrips are ready (mg-8, SB-7): the block's `memorise` and each `byLevel` row's own are
+ * "all" or a whole number of 1 or more; a block with none anywhere is read as always ready, so the author is asked to
+ * say it once. Notes only: the exit code stays.
+ */
+function memoriseNotes(at, known) {
+  const notes = [];
+  const rows = Array.isArray(known.byLevel) ? known.byLevel : [];
+  if (known.memorise !== undefined && !isMemorise(known.memorise)) notes.push(`${at}.memorise should be "all" or a whole number of 1 or more.`);
+  rows.forEach((row, i) => {
+    if (isObject(row) && row.memorise !== undefined && !isMemorise(row.memorise)) notes.push(`${at}.byLevel, row ${i + 1} (level ${row.level ?? '?'}): memorise should be "all" or a whole number of 1 or more.`);
+  });
+  if (known.memorise === undefined && !rows.some((row) => isObject(row) && row.memorise !== undefined)) {
+    notes.push(`${at} has no memorise: say whether these are always ready or prepared ("all", or a number a day); without it they are always ready.`);
   }
   return notes;
 }
