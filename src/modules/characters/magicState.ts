@@ -8,7 +8,7 @@
 // devices can't both spend the last casting; the GM's set goes through set_spells, which refuses anyone else.
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { preparedProblem, readPlay, type CharacterPlay, type PreparedSpell } from './playState.ts';
+import { preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 
@@ -94,11 +94,12 @@ function listProblem(list: PreparedSpell[]): string | null {
 export const chooseSpells = defineCommand({
   name: 'character.chooseSpells',
   log: 'simple',
-  target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[] }) => input.character,
+  /** `glimmers`: a prepared cantrip group's room (`cantripGroupOf`), so its level-0 choices fit (SB-3); none without one. */
+  target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[]; glimmers?: GroupRoom | null }) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<PreparedSpell[] | null>> => {
     if (input.chosen) {
-      const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots);
+      const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots, input.glimmers ?? null);
       if (problem) return failed(problem);
     }
     // Read first: open or not decides where the list goes (a missing row reads as open).
