@@ -46,9 +46,10 @@ import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
+import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
-import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
+import { listFormLines, listFormNotes, memberChangeErrors } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
 import { CHECKOUT, packPaths } from './pack-paths.mjs';
 import { crossPart } from './pack-stack-names.mjs';
@@ -153,6 +154,8 @@ async function checkOne(path) {
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
+  // A kit line's `added` that is not a plain true (cl-5, #610).
+  notes.push(...kitAddedNotes(file));
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -173,6 +176,11 @@ async function checkOne(path) {
       `\nAdded links, per Area (links the book doesn't draw; take them to the GM before the pack is finalized):\n${added.map((m) => `  - ${m}`).join("\n")}`,
     );
 
+  // Each kit's added lines (cl-5, #610): lines the pack wrote where the book prints none, for reviewers to read.
+  const kitAdded = kitAddedLines(file);
+  if (kitAdded.length > 0)
+    console.log(`\nAdded kit lines, per kit (${kitAddedCount(file)}; lines the book doesn't print; reviewers read them):\n${kitAdded.map((m) => `  - ${m}`).join('\n')}`);
+
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
   const manual = manualOptions(entries);
   if (manual.length > 0)
@@ -184,9 +192,9 @@ async function checkOne(path) {
   const bare = tablesWithoutDescription(file);
   if (bare.length > 0) console.log(`\nTables with no description; the GM's list shows a bare name (${bare.length}):\n${bare.map((m) => `  - ${m}`).join('\n')}`);
 
-  // Patches into a list (ZS-T1): a list, not a fault; the app doesn't apply them yet (spec zine-rebuild, Further Notes 2).
+  // Patches into a list (ZS-T1): a list, not a fault, so a slip of the pen shows; the app applies them (cl-3, #607).
   const listForms = listFormLines(file);
-  if (listForms.length > 0) console.log(`\nPatches into a list, which the app doesn't apply yet; keep each as words too until it does (${listForms.length}):\n${listForms.map((m) => `  - ${m}`).join('\n')}`);
+  if (listForms.length > 0) console.log(`\nPatches into a list (${listForms.length}):\n${listForms.map((m) => `  - ${m}`).join('\n')}`);
 
   // Abilities an option switches (F2, plf-11): a list, not a fault, so a gate on the wrong ability shows.
   const switched = abilityOptionList(entries);
@@ -243,7 +251,7 @@ async function checkOne(path) {
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
