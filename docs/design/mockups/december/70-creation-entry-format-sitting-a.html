@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 70, creation's entry format, sitting A, redrawn to Francis's answers (the one chosen design, every entry kind). Drawn 2026-12-06; not approved</title>
+<title>December: page 70, creation's entry format, sitting A, redrawn to Francis's answers (the one chosen design, every entry kind). Drawn 2026-12-06; tablet and PC approved by Francis 2026-12-06, the phone by Claude 2026-12-06</title>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
@@ -25,7 +25,10 @@
     --device-tablet-w:1180px; --device-tablet-h:820px; --device-pc-w:1440px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:812px;
   }
   .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --book-label:#B5482C; --book-subhead:#6F3221; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
-  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --book-label:#C9875A; --book-subhead:#DBB494; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --book-label:#E9877C; --book-subhead:#DBB494; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  /* finding 8 (Francis, 6 Dec: fix; the value proposed, ⚑): in dark, --book-label leaves the accent's copper for a rose brick, #E9877C,
+     so the name and labels part from the link and Pick (--accent). Today's dark value was the accent's own; A0 keeps it. */
+  .dark .pop.built { --book-label:var(--accent); }
   body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
   h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
   .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
@@ -65,12 +68,14 @@
 
   /* the pop-up (Dialog, EntryPanel's book variant): centred and fitted on a tablet or PC, drawn at its cap; the sheet from the foot on a phone */
   .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
-  .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; font-family:var(--font-book-text); }
+  /* centred on a tablet and PC, as built (Francis, 6 Dec, finding 4: "as built") */
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; font-family:var(--font-book-text); }
   .pop.alone { position:relative; left:auto; top:auto; transform:none; width:var(--popup-width-max); }
   .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow-y:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
   /* the head row: 8 px under it (finding 4), so a two-line name keeps its distance */
-  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); margin-bottom:var(--space-2); }
-  .pop .hd h2 { margin:0; font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  /* ✕ at the top right, as built (.dialog__head, tf-8; finding 11): the name's first line centred on ✕, a second line below it */
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { margin:0; padding-top:calc((var(--tap) - var(--text-24) * var(--line-heading)) / 2); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
   .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
   .pop p { margin:0 0 var(--space-2); }
   /* labelled lines 8 px apart (finding 2) */
@@ -78,6 +83,8 @@
   .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
   /* sub-headings under the name (finding 1): in ink, at the name's weight, 4 px smaller; the name is the one red heading */
   .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); color:var(--ink); }
+  /* in dark the sub-headings take --muted (Francis, 6 Dec, finding 3), so the name leads; light keeps ink (17.89:1; --muted would be 7.13:1, no contrast reason to move) */
+  .dark .pop .sh { color:var(--muted); }
   .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
   .pop li + li { margin-top:var(--space-1); }
   .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); }
@@ -95,8 +102,8 @@
   .t-built { font-family:var(--font-book-text); font-weight:var(--weight-book-heading); text-transform:uppercase; letter-spacing:.02em; color:var(--book-label); }
   /* the Link in text (pw-5): the accent, underlined; never broken inside itself (finding 15) */
   .lk { position:relative; white-space:nowrap; color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
-  /* its invisible 44 px tap box, drawn here as a dashed outline (finding 15) */
-  .showtap .lk::after { content:""; position:absolute; left:0; right:0; top:50%; height:var(--tap); transform:translateY(-50%); outline:var(--line-hair) dashed var(--control); }
+  /* its invisible 44 px tap box, drawn here as a tint behind the words (finding 15; second pass 10: no line through the words) */
+  .showtap .lk::after { content:""; position:absolute; left:0; right:0; top:50%; height:var(--tap); transform:translateY(-50%); background:var(--selected); z-index:-1; }
   /* a book table, small (ds-8) */
   .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
   .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; }
@@ -118,7 +125,8 @@ const pair = (fn, l = 'Light', d = 'Dark') => `<div class="pair"><div><p>${l}</p
 const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
 const F = '<span class="flag">⚑</span>';
 const vbar = (title) => `<div class="vbar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
-const opt = (name, line) => `<div class="card"><div class="prow">${info(name)}<span class="nm">${name}</span><span class="btn" role="button">Pick</span></div><div class="under">${line}</div></div>`;
+// a row whose entry has nothing beyond its short line has no ⓘ (cef-9): its 44 px column stays, empty, so the names line up
+const opt = (name, line, o = {}) => `<div class="card"><div class="prow">${o.noInfo ? '<span aria-hidden="true"></span>' : info(name)}<span class="nm">${name}</span><span class="btn" role="button">Pick</span></div><div class="under">${line}</div></div>`;
 
 const link = (w) => `<span class="lk" role="link">${w}</span>`;
 const source = (book, page) => `<p class="src">From your setting’s rules: ${book}, p. ${page}.</p>`;
@@ -189,8 +197,8 @@ const rowBody = `${ln('Roll', '1–2 on d4')}
   ${source('Fen Rules', 15)}`;
 
 // ---- the step behind, as built (cr-1), in creation's book type ----
-const step = (title, n, why, rows, say) => `${vbar(title)}<div class="col"><p class="counter">Step ${n}</p><p class="why">${why}</p>${rows}</div>
-  <div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Next</span></div><div class="scrim"></div>`;
+const step = (title, n, why, rows, say, scrim = true) => `${vbar(title)}<div class="col"><p class="counter">Step ${n}</p><p class="why">${why}</p>${rows}</div>
+  <div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Next</span></div>${scrim ? '<div class="scrim"></div>' : ''}`;
 const bloodline = step('Bloodline', '6 of 11', 'Your character’s blood, rolled or picked.', opt('Frost-touched', '7–8: Pale skin, cold breath.') + opt('Heron-kin', '9–10: Long legs, keen eyes.'), 'Roll d10, then tap, or pick');
 const classes = step('Class', '3 of 11', 'What your character does.', opt('Lantern Warden', 'Keepers of the marsh lights') + opt('Causeway Warden', 'Keepers of the old stones'), 'Pick one');
 const kindreds = step('Kindred', '2 of 11', 'Who your character’s people are.', opt('Bog folk', 'Small, patient folk of the drowned meadows') + opt('Stone kin', 'Broad and slow, from the causeways'), 'Pick one');
@@ -212,10 +220,12 @@ const E1 = dev('pc', '70-E1-pc', bloodline + pop('Frost-touched', traitBody));
 
 const F1 = dev('ph', '70-F1-trait-375', bloodline + pop('Frost-touched', traitBody), ' showtap');
 const F2 = dev('ph', '70-F2-class-375', classes + pop('Lantern Warden', classBody));
-const F3 = dev('ph', '70-F3-long-name-375', backgrounds + pop(LONG, `${ln('Rules', 'Once a day you can relight any flame you can see.')}
+const longBg = step('Background', '7 of 11', 'What your character did before.', opt(LONG, 'Walked the fens with a light for the lost.') + opt('Fen courier', 'Carried the post across the fens.'), 'Pick one');
+const noInfoBg = step('Background', '7 of 11', 'What your character did before.', opt('Fen courier', 'Carried the post across the fens.') + opt('Net mender', 'Knots, and the gossip that goes with them.', { noInfo: true }) + opt('Eel smoker', 'Smoke, salt and patience.'), 'Pick one', false);
+const F3 = dev('ph', '70-F3-long-name-375', longBg + pop(LONG, `${ln('Rules', 'Once a day you can relight any flame you can see.')}
   ${ln('Starts with', 'Storm lantern, a coil of tarred rope, three tallow candles, oilskin cloak, added to your pack when picked')}
   ${ln('Money', 'Adds 999 to your starting money')}${source('Fen Rules', 31)}`));
-const F4 = dev('ph', '70-F4-empty-375', backgrounds + pop('Net mender', `<p class="empty">Your setting says nothing more about Net mender.</p>`));
+const F4 = dev('ph', '70-F4-no-info-375', noInfoBg);
 const F5a = dev('ph', '70-F5-overflow-375-top', classes + pop('Causeway Warden', longClassBody));
 const F5b = dev('ph', '70-F5-overflow-375-end', classes + pop('Causeway Warden', longClassBody), '" data-scroll="end');
 
@@ -224,15 +234,16 @@ const G2 = card('70-G2-player-tab-kindred', 'Bog folk', kinBody, { word: 'Got it
 const gap = '<div style="height:var(--space-4)"></div>';
 document.getElementById('out').innerHTML = `
 <h1>Page 70: creation’s entry format, the chosen design</h1>
-<div class="note"><p><b>Redrawn 2026-12-06 to Francis’s answers at sitting A (cef-1 to cef-7) and the findings he picked (1, 2, 4, 6, 11, 13, 15). Not approved.</b> One design, drawn for every entry kind. The frames he did not choose (A2, A3, B1 to B3, C2, G1) are gone; A0 stays as today’s build, to compare. Rulings: <code>../../rulings/creation-entry-format-a-2026-12-06.md</code>.</p>
+<div class="note"><p><b>Approved.</b> Tablet and PC (A1, D1 to D4, E1) by Francis, 2026-12-06, with his picks on the second pass below; the phone (F1 to F5) by Claude, 2026-12-06, once 10 and 11 were drawn (the audit’s verdict below). <b>The second pass’s picks, as drawn (Francis, 6 Dec):</b> <b>3:</b> in dark the sub-headings take <code>--muted</code> (6.79:1), so the red name leads; light keeps ink (17.89:1; nothing in contrast argues for a change). <b>4:</b> the tablet and PC card is drawn centred, as built. <b>5:</b> a row whose entry has nothing beyond its short line has no ⓘ (cef-9; F4 redrawn). <b>8 (${F} the value):</b> in dark the name and labels take a rose brick, <code>--book-label</code> #E9877C (6.10:1 on the pop-up), apart from the link and Pick in the copper <code>--accent</code>. <b>10:</b> F1’s tap box is a tint behind the words. <b>11:</b> F3’s ✕ at the top right, its entry a row behind it. 1, 2, 6, 7 and 14 are the ruling’s words (cef-10, cef-8 A, the kinds listed, <code>.dialog__got-it</code>, a tracking token); 9, 12 and 13 stand.</p>
+<p><b>Redrawn 2026-12-06 to Francis’s answers at sitting A (cef-1 to cef-7) and the findings he picked (1, 2, 4, 6, 11, 13, 15).</b> One design, drawn for every entry kind. The frames he did not choose (A2, A3, B1 to B3, C2, G1) are gone; A0 stays as today’s build, to compare. Rulings: <code>../../rulings/creation-entry-format-a-2026-12-06.md</code>.</p>
 <p><b>The design.</b> The name in Bitter 700, its own case, in the heading’s red (cef-2 A, in red). The words in Bitter (cef-3 A). No “In short”: a trait’s, a background’s and a rolled row’s entry has no blurb line; the row under the name keeps it (cef-4 B). A class’s and a kindred’s opening line stays: it is their blurb, not “In short”. The link in the accent (cef-5 A). “From your setting’s rules: …” (cef-6 A). No rule over Pick (cef-7 A). Every pop-up with the book’s heading looks like this, the Player tab’s included (cef-1 A; G2).</p>
 <p><b>The first pass’s findings, as drawn</b> (its numbers, not the second pass’s below). <b>1:</b> the sub-headings now sit below the name by <b>colour and weight</b>: in ink, not the sub-heading colour, and at the name’s weight (700, down from 800), 4 px smaller; the red name is the only red heading. <b>2:</b> labelled lines 8 px apart (<code>--space-2</code>, was 4); every tablet and PC pop-up is drawn at <b>720 px</b>, the built cap (06, Pop-up widths), which a long Rules line reaches. <b>4:</b> 8 px under the head row. <b>6:</b> one list style: <b>Powers takes the Advantages’ style</b>, a sub-heading over bullets with bold lead-ins closed by a full stop (“<b>Frost breath.</b> Once a day.”). <b>11:</b> no rule over Pick. <b>13:</b> F5, a long class that scrolls inside the sheet, at its top and its end. <b>15:</b> the link never breaks inside itself; F1 draws its 44 px tap box as a dashed outline (invisible in the build).</p>
-<p>${F} <b>New, for Francis: a wider entry pop-up.</b> 68-E1 was 760 px wide; the build caps every fitted card at 720 (pw-1). Recommended: <b>keep 720</b>. With the 8 px lines most of 68-E1’s ease is back, and widening one card breaks the one rule for every pop-up. B: lift the cap to 760 for book entries only.</p></div>
+<p><b>cef-8, a wider entry pop-up: A, keep 720</b> (Francis, 6 Dec, from his yes on the second pass’s finding 2: the measure argues for it).</p></div>
 
 <h1>A. The chosen look (tablet landscape)</h1>
 ${frame('70-A0', '<b>Today, as built</b>, to compare: Bitter 900 capitals in brick, “In short”, labelled lines 4 px apart, Powers as indented lines, a rule over the foot. Drawn at 720 px like the rest.', pair(A0))}
-${frame('70-A1', '<b>Chosen.</b> A trait with powers: the red name in its own case, 8 px under the head row, Roll and Rules 8 px apart, Powers as a sub-heading in ink with bullets, the link in the accent, the source, Pick with no rule above it.', pair(A1))}
-${frame('70-C1 grey', '<b>Colour alone, greyscale.</b> A class card (720 px) with the colour taken away. The name is told from the sub-headings by size (24 against 20) and place, not only its red; the labels from their words by colour and place (cr-c1); the link by its underline. Measured on the pop-up: the name and labels (<code>--book-label</code>) 5.35:1 light, 5.26:1 dark; the sub-headings (ink) 17.89:1 and 13.01:1; label against words 3.34:1 and 2.47:1.', `<div class="grey">${pair(C1g)}</div>`)}
+${frame('70-A1', '<b>Chosen.</b> A trait with powers, the card centred as built: the red name in its own case, 8 px under the head row, Roll and Rules 8 px apart, Powers as a sub-heading in ink (<code>--muted</code> in dark) with bullets, the link in the accent, the source, Pick with no rule above it.', pair(A1))}
+${frame('70-C1 grey', '<b>Colour alone, greyscale.</b> A class card (720 px) with the colour taken away. The name is told from the sub-headings by size (24 against 20) and place, not only its red; the labels from their words by colour and place (cr-c1); the link by its underline. On the pop-up: the name and labels (<code>--book-label</code>) 5.35:1 light, 6.10:1 dark (#E9877C, finding 8); the sub-headings 17.89:1 light (ink), 6.79:1 dark (<code>--muted</code>, finding 3); label against words 3.34:1 and 2.13:1 (was 2.47); in dark, label against link 1.16:1 (was 1.00): they part by hue (rose against copper) and the link’s underline, not by grey. The dark values worked out from the tokens.', `<div class="grey">${pair(C1g)}</div>`)}
 
 <h1>D. Every entry kind (tablet)</h1>
 ${frame('70-D1', '<b>A class.</b> The opening line, the labelled lines, Advantages and Disadvantages as sub-headings in ink under the red name, the source, Pick.', pair(D1))}
@@ -247,8 +258,8 @@ ${frame('70-E1', '<b>The PC does not differ:</b> the same centred card at 720 px
 ${frame('70-G2', 'A kindred opened from the Player tab (tfb-1: an entry “as it is”, ending with Got it), in the chosen look. A pop-up you act in (Hit points) takes the same red name over its own buttons.', pair(G2))}
 
 <h1>F. Phone, 375 by 812 (Claude’s to approve)</h1>
-${frame('70-F1, F2', '<b>The sheet from the foot.</b> F1 the trait with powers: the link moves whole to its own line, and its 44 px tap box is drawn dashed (finding 15); the box reaches 10 px into the lines above and below, as pw-5’s invisible box does, the line’s height unchanged; F2 a class.', `${pair(F1)}${gap}${pair(F2)}`)}
-${frame('70-F3, F4', '<b>Messy data.</b> F3: a 46-letter name in two lines, 8 px above Rules (finding 4); 999 in Money; a long Starts with. F4: an entry with nothing past its row’s blurb, as built (“Your setting says nothing more about …”); with “In short” gone, the row keeps the blurb and the pop-up has nothing more.', `${pair(F3)}${gap}${pair(F4)}`)}
+${frame('70-F1, F2', '<b>The sheet from the foot.</b> F1 the trait with powers: the link moves whole to its own line, and its 44 px tap box is drawn as a tint behind the words (finding 15; second pass 10); measured, the box reaches 12 px into the item’s first line above (no target there) and stops 2 px short of the source line, as pw-5’s invisible box does, the line’s height unchanged; F2 a class.', `${pair(F1)}${gap}${pair(F2)}`)}
+${frame('70-F3, F4', '<b>Messy data.</b> F3: a 46-letter name, the first row behind, in two lines in the row and in the sheet, 8 px above Rules (finding 4); ✕ at the top right, level with the name’s first line, as built (second pass 11); 999 in Money; a long Starts with. F4 (cef-9, redrawn): Net mender’s entry has nothing beyond its short line, so its row has no ⓘ. The row reads as its siblings do, the ⓘ’s 44 px column left empty so the three names line up; its name and short line are all there is, and Pick works as on any row. Nothing opens, so the empty entry (“Your setting says nothing more about …”) is no longer reached from a row.', `${pair(F3)}${gap}${pair(F4)}`)}
 ${frame('70-F5', '<b>Overflow</b> (finding 13): a long class, its level cap table and two disadvantages, past the sheet’s 90% cap. Left its top, right scrolled to its end (the sheet 731 px, its content 936; no scroll bar shows in the drawing’s browser). As built, the whole sheet scrolls: the name and ✕ leave at the top, Pick arrives at the end (keeping them in view is sweep row S-25, not this loop).', `${pair(F5a, 'Top, light', 'Top, dark')}${gap}${pair(F5b, 'Scrolled to the end, light', 'Scrolled to the end, dark')}`)}
 
 <h1>Critique of the redraw (impeccable critique, run from the skill’s text)</h1>
@@ -277,7 +288,7 @@ ${frame('70-F5', '<b>Overflow</b> (finding 13): a long class, its level cap tabl
 <tr><td>7</td><td><b>Low. A second foot rule outside the entry.</b> G2’s Got it sits in the entry’s own foot (<code>.entry-panel__foot</code>, read from <code>EntryPanel</code>), so cef-7 already reaches it. But the Player tab’s pop-ups you only read (a figure explained) end with Got it in a different foot, <code>.dialog__got-it</code> (Dialog.css), with its own rule over it. cef-1 says one look for every pop-up with the book’s heading; the ruling’s build cost names only the entry’s foot.</td><td>Name <code>.dialog__got-it</code> in the spec, so cef-7 reaches the figure pop-ups too, or say they keep their rule.</td><td>polish</td></tr>
 <tr><td>8</td><td><b>Low. In dark mode the accent is not rare.</b> The name, the labels, the link and Pick’s fill are one colour (label to link 1.00:1). The first pass’s 7, passed over; the red name now joins them. The link keeps its underline; nothing is lost but rarity.</td><td>None in this loop. A dark label colour a step off the accent would be a token change in 06.</td><td>colorize</td></tr>
 </table>
-<p class="note"><b>Questions the critique raises</b> (not ⚑s): should the ink sub-heading reach the Scene’s pop-ups and creation’s step headings (finding 1)? Does a patron’s ladder become bullets too (finding 6)?</p>
+<p class="note"><b>Francis’s picks, 6 December:</b> 1 B (every book sub-heading and line, cef-10); 2 yes (cef-8 A); 3 muted (dark only); 4 as built (centred); 5 A (no ⓘ, cef-9); 6 list them (in the ruling); 7 fix; 8 fix (the split proposed, its value ${F}); 9 OK (S-25); 10 and 11 fix (drawn); 12, 13 OK; 14 OK, a tracking token in the build. The rows above are the pass as run, unchanged.</p>
 
 <h1>The phone audit (impeccable audit on F1 to F5, run from the skill’s text; Hallmark’s floor read)</h1>
 <p class="note">The skill’s four heads, walked on F1 to F5 in light and dark, numbered on from the critique. No detector or linter ran; the measurements are by script, as above. Line numbers are this page’s source.</p>
@@ -291,18 +302,18 @@ ${frame('70-F5', '<b>Overflow</b> (finding 13): a long class, its level cap tabl
 <tr><td>14</td><td>Theming</td><td><b>Low. Raw letter-spacing:</b> .06em on the book table’s title bar (line 102, F5) and .02em on A0’s built heading (line 95), which leaves with the capitals under cef-2. The first pass’s 18, passed over.</td><td>A tracking token, if the bar keeps it.</td></tr>
 </table>
 <p class="note"><b>What passed, by script, light and dark.</b> <b>Accessibility:</b> the name and labels 5.35 / 5.26:1; the words and sub-headings 17.89 / 13.01; the source 7.13 / 6.79; the empty line 7.13 / 6.79; Pick 10.43 / 6.42; the table’s title bar 10.43 / 6.42; nothing under 4.5:1. ✕ 44 by 44, Pick 58 by 44, more than 8 px apart; no words under 14 px; headings are h2 then h3. <b>Performance:</b> nothing to measure in a still drawing (no motion, no pictures); the build’s sheet keeps its reduced-motion rule. <b>Theming:</b> every colour and face in the sheet is a token; dark mode is the tokens’ own. <b>Responsive:</b> F1 to F5 at 375 by 812 (the device’s border box): nothing passes either edge, nothing scrolls sideways; the link moves whole to its own line (one box, F1); the 46-letter name takes two lines with 8 px under them (F3); 999 fits; a Money of 0 leaves its line out (read from <code>traitHeadings</code>), so no frame needs it; the table fits 343 px; Pick sits at the right at its own width (ft-1), and the build’s phone sheet adds the home bar’s safe area under it (<code>.dialog--sheet</code>, read from Dialog.css). <b>Hallmark:</b> a rule-set for new pages, read for its floor only. The frames keep it where it fits an app screen: tokens, no card inside a card, no button label that wraps, contrast, body 16 at 1.5. Its measure (45 to 75) is finding 2, which is the tablet’s, not the phone’s. Its bans on tracked capitals and on dashes do not fit the book table’s bar (ds-8) or a die range (7–8): the brief (cs-4) wins.</p>
-<p class="note"><b>Phone verdict, a recommendation for Home Two</b> (06, Accessibility and calm; CLAUDE.md, Mockups first): <b>yes, with fixes 10 and 11</b> (drawing only). F1 to F5 meet the 375 px rules: no word under 14 px, 44 px targets 8 px apart, nothing past an edge, the messy data holds. F5’s scroll (finding 9) is the build’s behaviour and S-25’s to change, not a reason to hold these frames. Not checked behind the verdict: Larger text at 375 px, WebKit, a screen reader.</p>
+<p class="note"><b>Approved by Claude, 2026-12-06</b>, with 10 and 11 drawn. <b>Phone verdict, a recommendation for Home Two</b> (06, Accessibility and calm; CLAUDE.md, Mockups first): <b>yes, with fixes 10 and 11</b> (drawing only). F1 to F5 meet the 375 px rules: no word under 14 px, 44 px targets 8 px apart, nothing past an edge, the messy data holds. F5’s scroll (finding 9) is the build’s behaviour and S-25’s to change, not a reason to hold these frames. Not checked behind the verdict: Larger text at 375 px, WebKit, a screen reader.</p>
 <p class="note"><b>The first pass’s findings (1 to 18):</b> settled by the redraw or a ruling, 1 to 6, 9 to 15 (12 by cef-6 A; 14 by drawing every device at its border box); passed over and found again, 7, 8, 16, 17 and 18 (now 8, 4, 12, 13 and 14).</p>
 
 <h1>Self-review</h1>
 <table class="sc">
 <tr><th>Check</th><th>Found</th></tr>
-<tr><td>Hierarchy</td><td>The name (24, red, 700) over the sub-headings (20, ink, 700) over the labelled lines (16, red label at 400). On a class the eye still meets the name first; the ink sub-headings are darker than the red name (17.89 against 5.35 in light), so size and place carry the lead, not contrast; in dark the sub-headings are the brightest heads (finding 3).</td></tr>
-<tr><td>States</td><td>Empty (F4). Overflow (F5, scrolling). Loading: the entry opens from data already on the step. Error and offline: none of its own (the pack is loaded).</td></tr>
-<tr><td>Contrast</td><td>Nothing under 4.5:1: the name and labels 5.35 / 5.26; the words and sub-headings 17.89 / 13.01; the link 10.43 / 5.26; the source 7.13 / 6.79 (measured again on this drawing by the critique: the same values).</td></tr>
+<tr><td>Hierarchy</td><td>The name (24, red, 700) over the sub-headings (20, ink, 700) over the labelled lines (16, red label at 400). On a class the eye still meets the name first; the ink sub-headings are darker than the red name (17.89 against 5.35 in light), so size and place carry the lead, not contrast; in dark the sub-headings now take <code>--muted</code> (6.79:1) under the rose name (6.10:1), so colour joins size and place there (finding 3).</td></tr>
+<tr><td>States</td><td>Nothing more to read (F4: no ⓘ, cef-9). Overflow (F5, scrolling). Loading: the entry opens from data already on the step. Error and offline: none of its own (the pack is loaded).</td></tr>
+<tr><td>Contrast</td><td>Nothing under 4.5:1 (light / dark, on the pop-up): the name and labels 5.35 / 6.10; the words 17.89 / 13.01; the sub-headings 17.89 / 6.79; the link 10.43 / 5.26; the source 7.13 / 6.79. The dark name, labels and sub-headings worked out from the tokens after the second pass; the rest measured by the critique.</td></tr>
 <tr><td>Targets</td><td>✕ 44 by 44; Pick 44 high; chips 46 high, 8 apart; the link’s tap box 44 high (F1, drawn; worked out from the CSS, finding 10), one box on one line (measured).</td></tr>
 <tr><td>375 px</td><td>F1 to F5: nothing passes either edge; the link moves whole to its own line; the long name takes two lines with 8 px under them; F5 scrolls inside the sheet. The phone audit above (findings 9 to 14): recommended yes, with fixes 10 and 11; Home Two approves.</td></tr>
-<tr><td>Colour alone</td><td>The greyscale strip (70-C1 grey) and its measures, for Francis to judge. In dark mode the red name, the labels, the link and Pick’s fill are one colour (finding 8).</td></tr>
+<tr><td>Colour alone</td><td>The greyscale strip (70-C1 grey) and its measures, for Francis to judge. In dark mode the name and labels (rose brick) part from the link and Pick (copper) by hue, 1.16:1 in grey: the link keeps its underline and Pick is a filled button, so nothing rests on hue alone (finding 8).</td></tr>
 <tr><td>One accent</td><td>Pick is the only accent in the pop-up; Got it on the Player tab is plain.</td></tr>
 <tr><td>Not checked</td><td>A screen reader; Larger text; WebKit (Chromium only); these frames beside the built screen; a Hit points pop-up drawn in the red name; the frames finding 6 names. The critique and audit were run from the skill’s text by a second worker, not by a person or a tool.</td></tr>
 </table>
