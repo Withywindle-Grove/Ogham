@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 71, the performance loop's states, sitting A (a refused tap, a tap that waits, last content while fresh data arrives, the server did not answer, access taken away). Drawn 2026-12-06; not approved</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. --toast-bar-ink is ruled (tr-6) and not built. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --info-1:#E2E7E8; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --info-1:#212424; --scrim:rgb(0 0 0 / 55%); }
+  .light, .dark { --toast-bar-ink:color-mix(in srgb, var(--page) 65%, transparent); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* the device */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .tab.norail { grid-template-columns:minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  /* the landscape column, folded to its icons (SectionNav, collapsed) */
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toprow .r { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; }
+  /* the phone's bars */
+  .pbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar .t { text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph .page { padding:var(--space-3) var(--gutter); position:relative; }
+  .tabbar { display:grid; grid-template-columns:repeat(4,1fr); min-height:var(--tab-bar); border-top:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .tabbar span { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; font-size:var(--text-14); color:var(--muted); }
+  .tabbar span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-hair) * 3) 0 var(--accent); }
+  .tabbar.none span { visibility:hidden; }
+
+  /* buttons as plain blocks */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-24); padding:0; }
+
+  /* the Player tab, as built (page 64's left column) */
+  .pl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-5); }
+  .ph .pl { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .who { display:flex; gap:var(--space-3); align-items:center; }
+  .av { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); }
+  .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hprow { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-4); }
+  .hprow .k { white-space:nowrap; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .hprow .v { font-weight:var(--weight-bold); font-size:var(--text-48); line-height:var(--line-heading); flex:1; white-space:nowrap; }
+  .ph .hprow .v { font-size:var(--text-30); }
+  .bar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); margin:var(--space-3) 0 var(--space-4); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ink); border-radius:var(--radius-pill); }
+  h3.sec { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin:var(--space-2) 0 var(--space-1); }
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .row .w { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .row .w b { font-weight:var(--weight-bold); }
+  .row .w small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .chev { color:var(--muted); flex:none; }
+  .boxes { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); }
+  .box { border:var(--line-hair) solid var(--control); border-radius:var(--radius); text-align:center; padding:var(--space-2); }
+  .box .v { font-size:var(--text-30); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
+  .foot { display:flex; align-items:center; justify-content:space-between; border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
+  .ph .foot { display:none; }
+
+  /* the waiting tag (SyncTag, dashed; 06 Offline and sync states), shown after 1 s */
+  .wt { display:inline-block; white-space:nowrap; margin-left:var(--space-1); padding:0 var(--space-1); border:var(--line-hair) dashed var(--muted); border-radius:var(--radius); color:var(--muted); font-size:var(--text-14); font-weight:400; line-height:var(--line-body); vertical-align:middle; }
+  /* the info pill (OfflinePill, catching-up), shown after 1 s */
+  .pill { display:inline-flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--info); border-radius:var(--radius); background:var(--info-1); color:var(--ink); font-size:var(--text-14); white-space:nowrap; box-sizing:border-box; }
+  .pill .ii { color:var(--info); font-weight:var(--weight-bold); }
+  .ph .pillrow { margin:0 0 var(--space-3); }
+  /* the Error line (PlayerStateLine's, as built in .form-error), with the warning sign first (06: every semantic colour carries a shape) */
+  .errline { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); margin:0 0 var(--space-4); }
+  .errline p { margin:0; flex:1 1 auto; padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--warning); background:var(--surface); color:var(--warning); font-weight:var(--weight-bold); display:flex; gap:var(--space-2); align-items:center; }
+  .ph .errline { flex-direction:column; align-items:stretch; }
+  .ph .errline .btn { align-self:flex-start; }
+  .wsign { flex:none; }
+  /* access taken away: one line, one secondary button, under a nameless header */
+  .gone { max-width:calc(var(--space-8) * 7); margin:var(--space-8) auto 0; text-align:center; }
+  .gone p { margin:0 0 var(--space-4); font-size:var(--text-20); }
+
+  /* the toast (dress D, tr-1; not built, plan dec-17): ink back, page words, the sheet's corner, the draining bar */
+  .toasthost { position:absolute; left:var(--gutter); right:var(--gutter); bottom:var(--space-3); display:flex; justify-content:center; z-index:5; }
+  .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
+  .toast { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); min-height:calc(var(--tap) + var(--space-4)); min-width:calc(var(--tap) * 5); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
+  .ph .toast { width:100%; max-width:none; }
+  .toast .w { flex:1 1 0; min-width:0; display:flex; gap:var(--space-2); align-items:flex-start; }
+  .toast .undo { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
+  .toast .tb { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); border-radius:var(--radius-pill); background:var(--toast-bar-ink); }
+  .toast .disc { flex:none; width:var(--space-5); height:var(--space-5); border-radius:var(--radius-pill); background:var(--page); color:var(--ink); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); font-weight:var(--weight-bold); margin-top:calc((var(--text-16) * var(--line-body) - var(--space-5)) / 2); }
+  .band { position:absolute; left:0; right:0; bottom:var(--tab-bar); height:calc(var(--space-3) + var(--radius-sheet)); background:var(--page); z-index:4; }
+  .grey { filter:grayscale(1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="../creation/final/final.js"></script>
+<script src="../scene/scene.js"></script>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons.
+// The player is "they" in every caption (Francis, 6 Dec).
+const LONG = 'Oilskin satchel of the Drowned Lantern-keepers'; // 46 letters
+const WS = `<svg class="wsign" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3L22 20H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>`;
+const chev = `<span class="chev">${svg('<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 20)}</span>`;
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.hp ? ' hp' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}>${w}</span>`;
+const wt = '<span class="wt">waiting</span>';
+const pill = '<span class="pill" role="button" aria-label="Catching up: read why"><span class="ii" aria-hidden="true">ⓘ</span><span>Catching up…</span></span>';
+
+// ---- shells ----
+const rail = (on) => `<div class="rail">${[['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']].map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${sym(k, 24)}</span>`).join('')}</div>`;
+const topRowOf = (title, o = {}) => `<div class="toprow">${o.noBack ? '<span></span>' : '<span><span class="back" role="link">‹ The Reed Marches</span></span>'}<span class="t">${title}</span><span class="r">${o.pill ? pill : ''}${o.noIcons ? '' : `${ico('mail', 'Messages')}${ico('book', 'Log')}`}<span class="ico" role="button" aria-label="More">${I.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}${o.noRail ? ' norail' : ''}" data-shot="${shot}-${m}">${o.noRail ? '' : rail(on)}<div class="main">${topRowOf(title, o)}<div class="page">${inner}</div>${o.toast || ''}</div></div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.pill ? `<div class="pillrow">${pill}</div>` : ''}${inner}</div>${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
+// the toast: words, then Undo (no middle dot, voice rule 11); the error toast: the ✕ on a disc, no Undo, no action (Q1, Q4)
+const toast = (words, o = {}) => `<div class="toasthost"><div class="toast" role="${o.err ? 'alert' : 'status'}"><span class="w">${o.err ? '<span class="disc" aria-hidden="true">✕</span>' : ''}<span>${o.err ? '<span class="sr">Problem: </span>' : ''}${words}</span></span>${o.undo ? '<span class="undo" role="button">Undo</span>' : ''}<span class="tb" style="width:${o.bar || 70}%"></span></div></div>`;
+
+// ---- the Player tab (page 64's layout, trimmed) ----
+const player = (hp, o = {}) => `${o.line || ''}<div class="pl"><div>
+  <div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Bog folk Lantern Warden, level 3</div></div></div>
+  <div class="hprow"><span class="k">Hit points</span><span class="v">${hp} of 22${o.hpTag || ''}</span>${btn('−', { hp: true, label: 'Lose hit points' })}${btn('+', { hp: true, label: 'Gain hit points' })}</div>
+  <div class="bar"><i style="width:${Math.round(hp / 22 * 100)}%"></i></div>
+  <h3 class="sec">At hand</h3>
+  <div class="row"><span class="w">Reed spear <small>1d6</small></span></div>
+  <div class="row"><span class="w">Storm lantern <small>Lit, 4 turns left</small></span></div>
+  </div><div>
+  <div class="boxes"><div class="box"><div class="sub">Armour class</div><div class="v">13</div></div><div class="box"><div class="sub">Attack</div><div class="v">+1</div></div></div>
+  <h3 class="sec">Traits</h3><div class="sub">Kindred: Bog folk. Wader, Reed-speech.</div>
+  </div></div>`;
+
+// ---- the Pack tab (page 32's list, trimmed) ----
+const pack = (o = {}) => `${o.line || ''}<div class="pl"><div>
+  <div class="row" role="button"><span class="w"><b>Coin</b><small>${o.coin ?? 32} herons${o.coinTag || ''}</small></span>${chev}</div>
+  <div class="over"><span>At hand</span><span>2 items</span></div>
+  <div class="row" role="button"><span class="w"><b>Reed spear</b><small>1d6</small></span>${chev}</div>
+  ${o.lantern ? '<div class="row" role="button"><span class="w"><b>Storm lantern</b><small>Unlit, 3 refills left</small></span>' + chev + '</div>' : ''}
+  <div class="over"><span>Carried</span><span>${o.rope === false ? 2 : 3} items</span></div>
+  <div class="row" role="button"><span class="w"><b>Rations</b><small>×3</small></span>${chev}</div>
+  ${o.rope === false ? '' : `<div class="row" role="button"><span class="w"><b>${o.long ? LONG : 'Rope, 50 feet'}</b><small>${o.long ? 'Holds 6 things' : 'Coiled'}</small></span>${chev}</div>`}
+  <div class="row" role="button"><span class="w"><b>Tallow candles</b><small>×4</small></span>${chev}</div>
+  <div class="row" role="button"><span class="w"><b>Party stash</b><small>${o.stash ?? 11} things${o.stashTag || ''}</small></span>${chev}</div>
+  <div class="foot"><span class="sub">${o.count ?? 7} items</span>${btn('Add item', { pri: true })}</div>
+  </div><div class="tabside"></div></div>`;
+
+// ---- frames ----
+const A1 = tabDev('71-A1-hp-at-the-tap-tablet', 'Player', 'Wren', player(19), { toast: toast('Wren took 3 damage.', { undo: true, bar: 92 }) });
+const A2 = tabDev('71-A2-hp-refused-tablet', 'Player', 'Wren', player(20), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
+const A3 = tabDev('71-A3-take-refused-tablet', 'Pack', 'Wren’s pack', pack({ stash: 10 }), { toast: toast('Not taken: Tam took the Storm lantern first. It is in Tam’s pack.', { err: true, bar: 95 }) });
+const A4 = tabDev('71-A4-spend-refused-tablet', 'Pack', 'Wren’s pack', pack({ coin: 8 }), { toast: toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true, bar: 95 }) });
+const B1 = tabDev('71-B1-two-taps-waiting-tablet', 'Pack', 'Wren’s pack', pack({ coin: 28, coinTag: wt, rope: false, stash: 12, stashTag: wt, count: 6 }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
+const C1 = tabDev('71-C1-catching-up-tablet', 'Pack', 'Wren’s pack', pack(), { pill: true });
+const errNo = `<div class="errline"><p role="alert">${WS}The server didn’t answer.</p>${btn('Try again')}</div>`;
+const errOff = `<div class="errline"><p role="alert">${WS}Couldn’t open this character. Check your connection and try again.</p>${btn('Try again')}</div>`;
+const D1 = tabDev('71-D1-no-answer-with-content-tablet', 'Player', 'Wren', player(22, { line: errNo }));
+const D2 = tabDev('71-D2-no-answer-nothing-yet-tablet', 'Player', '', errNo);
+const D3 = tabDev('71-D3-offline-words-kept-tablet', 'Player', '', errOff);
+const D4 = tabDev('71-D4-tap-no-answer-tablet', 'Player', 'Wren', player(22), { toast: toast('The server didn’t answer.', { err: true, bar: 95 }) });
+const gone = (where) => `<div class="gone"><p>You can no longer see this.</p>${btn(where)}</div>`;
+const E1 = tabDev('71-E1-access-gone-tablet', 'none', '', gone('Go to the Scene'));
+const E2 = tabDev('71-E2-campaign-gone-tablet', '', '', gone('See your campaigns'), { noRail: true, noBack: true, noIcons: true });
+// phone
+const P1 = phoneDev('71-P1-hp-refused-375', 'Player', 'Wren', player(20), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
+const P2 = phoneDev('71-P2-two-taps-waiting-375', 'Pack', 'Wren’s pack', pack({ coin: 999, coinTag: wt, long: true, stash: 12, stashTag: wt }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
+const P3 = phoneDev('71-P3-catching-up-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true });
+const P4 = phoneDev('71-P4-no-answer-375', 'Player', 'Wren', player(22, { line: errNo }));
+const P5 = phoneDev('71-P5-access-gone-375', '', '', gone('Go to the Scene'));
+const P6 = phoneDev('71-P6-campaign-gone-375', '', '', gone('See your campaigns'), { noTabs: true });
+const G1 = (m) => `<div class="${m}" data-shot="71-G1-greyscale-${m}" style="display:inline-block;background:var(--page);padding:var(--space-4);border-radius:var(--radius-sheet)"><div class="grey" style="display:flex;flex-direction:column;gap:var(--space-3);align-items:flex-start;position:relative">
+  <div class="row" style="min-width:calc(var(--space-8) * 5)"><span class="w"><b>Coin</b><small>28 herons${wt}</small></span></div>
+  ${pill}
+  <div style="position:relative;height:calc(var(--tap) + var(--space-5));width:calc(var(--space-8) * 7)">${toast('Spent 4 herons.', { undo: true })}</div>
+  <div style="position:relative;height:calc(var(--tap) + var(--space-5));width:calc(var(--space-8) * 7)">${toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true })}</div>
+  <div class="errline" style="margin:0"><p>${WS}The server didn’t answer.</p>${btn('Try again')}</div></div></div>`;
+
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+
+document.getElementById('out').innerHTML = `
+<h1>Page 71: the performance loop’s states, sitting A</h1>
+<div class="note">
+<p><b>Not approved.</b> Drawn 2026-12-06 for ruling pa-10 (<code>../../rulings/performance-architecture-2026-12-06.md</code>). Rulings of this page: <code>../../rulings/perf-states-a-2026-12-06.md</code> (pst-1 to pst-5), from five questions: Q1 to Q3 answered by Francis, Q4 and Q5 by the Fable advisor, for Francis (his rule of 6 Dec for this loop). Francis approves the tablet landscape (A to E); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet (the toast is as wide as its words from 600 px; the rest is the same column), so it is not drawn.</p>
+<p><b>The five states.</b> 1, a tap the database refused (pst-1): the value goes back at once and the same toast turns into the error toast; if it has gone, a fresh one. No Try again on a refusal: the control is the retry. 2, a tap that waits behind another (pst-2): nothing for 1 s, then the dashed “waiting” tag beside each value not yet saved. 3, last content while fresh data arrives (pst-3): full strength and tappable; after 1 s the ⓘ “Catching up…” pill in the header. 4, the server did not answer (pst-4): the Error line “The server didn’t answer.” and Try again; a tap with no answer goes back with the error toast “The server didn’t answer.”. 5, access taken away (pst-5): “You can no longer see this.” under a nameless header, with one button that names where it goes.</p>
+<p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons. Hard rule 10: no confirm, no disabled button, toast and Undo.</p>
+</div>
+
+<h1>A. A tap the database refused (tablet landscape)</h1>
+${frame('71-A1', '<b>At the tap.</b> Wren’s player taps − with 3: the hit points show 19 at once, with the toast and Undo, before the database answers (pa-4).', pair(A1))}
+${frame('71-A2', '<b>Refused.</b> The value goes back to the database’s, 20 (the GM’s change of the same moment), and the same toast turns into the error toast in place: the ✕ disc, no Undo, no Try again (pst-1). 16 words, inside the 20 (tr-19).', pair(A2))}
+${frame('71-A3', '<b>Move an item, refused.</b> Wren’s player tapped Take on the Storm lantern in the Party stash; Tam’s player took it first. The lantern never joins At hand and the stash reads 10; the toast says where it is.', pair(A3))}
+${frame('71-A4', '<b>Spend coin, refused after the toast had gone.</b> The spend toast went after its 5 s; the refusal comes later, so a fresh error toast shows and the coin line reads 8 again.', pair(A4))}
+
+<h1>B. A tap that waits behind another (tablet)</h1>
+${frame('71-B1', '<b>Two taps, one saved, one waiting.</b> Wren’s player put the rope in the Party stash, then spent 4 herons; the spend waits for the first answer. Drawn after 1 s: the dashed “waiting” tag beside the stash’s count and the coin, each gone when saved (pst-2). Under 1 s nothing shows. The toast is the newest one; the log keeps the first one’s Undo (tr-7).', pair(B1))}
+
+<h1>C. Last content while fresh data arrives (tablet)</h1>
+${frame('71-C1', '<b>Back to the Pack.</b> It shows what it held last time, at full strength and tappable. Drawn after 1 s: the ⓘ “Catching up…” pill in the header, before the icons, until the fresh data is in (pst-3); values change in place. A tap on the pill opens its one sentence, as the other pills do ' + F + ' 1: its words.', pair(C1))}
+
+<h1>D. The server did not answer (tablet)</h1>
+${frame('71-D1', '<b>With last content.</b> The Error line at the top, the warning sign first, then Try again, a secondary button; the content stays under it and still works (pst-4).', pair(D1))}
+${frame('71-D2', '<b>With nothing yet.</b> The Player tab opened for the first time on this device: the line stands alone.', pair(D2))}
+${frame('71-D3', '<b>Offline, to compare: kept as built.</b> “Check your connection” stays only for a device that is offline (B9). The words are today’s (<code>PlayerStateLine</code>); the sign is added here, as on D1.', pair(D3))}
+${frame('71-D4', '<b>A tap that got no answer.</b> The hit points go back to 22 and the error toast says so (pst-4). No Try again: tapping − again is the retry.', pair(D4))}
+
+<h1>E. A screen emptied because access was taken away (tablet)</h1>
+${frame('71-E1', '<b>A thing taken away.</b> Wren’s player had a shared character open; the GM took it back. In the same read everything that named it goes: the header’s title, the avatar, the browser tab’s title, the row that led there. One line and one button to a place they can still see (pst-5). The same words for a character, the stash, a reveal taken back or a role change.', pair(E1))}
+${frame('71-E2', '<b>The campaign itself gone</b> (a member removed). No campaign link, no sections, no icons: the button leads to the campaign list.', pair(E2))}
+
+<h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
+${frame('71-P1, P2', '<b>P1</b> the refusal on the phone: the error toast fills the width, the page colour under it to the tab bar (tr-18); three lines. <b>P2</b> two taps waiting, messy: 999 herons, a 46-letter container name, both tags wrapping with their words.', `<div class="pair"><div><p>P1 light</p>${P1('light')}</div><div><p>P1 dark</p>${P1('dark')}</div><div><p>P2 light</p>${P2('light')}</div><div><p>P2 dark</p>${P2('dark')}</div></div>`)}
+${frame('71-P3, P4', '<b>P3</b> Catching up: the bar has no room for a pill beside the title, so the pill takes its own row at the top of the page (0 herons). <b>P4</b> the server did not answer: the line, then Try again under it at the left.', `<div class="pair"><div><p>P3 light</p>${P3('light')}</div><div><p>P3 dark</p>${P3('dark')}</div><div><p>P4 light</p>${P4('light')}</div><div><p>P4 dark</p>${P4('dark')}</div></div>`)}
+${frame('71-P5, P6', '<b>P5</b> access taken away inside the campaign: the tab bar stays, no tab marked. <b>P6</b> the campaign gone: the tab bar’s tabs go too.', `<div class="pair"><div><p>P5 light</p>${P5('light')}</div><div><p>P5 dark</p>${P5('dark')}</div><div><p>P6 light</p>${P6('light')}</div><div><p>P6 dark</p>${P6('dark')}</div></div>`)}
+
+<h1>G. Colour alone (greyscale)</h1>
+${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting tag is a dashed box and a word; the pill has ⓘ and words; the error toast has the ✕ disc and no Undo; the Error line has the warning sign. The strip, grey, for Francis to judge.', pair(G1))}
+
+<h1>Self-review (the drawer’s; not the critique)</h1>
+<table class="sc">
+<tr><th>Check</th><th>What I found</th></tr>
+<tr><td>Contrast (measured from the tokens)</td><td id="contrast">computed below</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>Every button, the pill and the rows are 44 px or more; − and + are 56 px. The toast’s Undo is 44 px tall. Try again sits 12 px from the line.</td></tr>
+<tr><td>375 px</td><td>P1 to P6. The refused-HP toast is three lines on the phone (16 words); the 46-letter name wraps; the pill moves to its own row.</td></tr>
+<tr><td>Messy data</td><td>999 and 0 herons (P2, P3), a 46-letter name (P2, P3). Not drawn: a 20-word error toast at its 6 s, a tag on a value already wrapped to three lines.</td></tr>
+<tr><td>Every state</td><td>Empty and nothing-yet (D2), loading as “Catching up…” (C1), partial (B1), error (A, D), offline (D3). Not drawn: two refusals in a row (the second replaces the first, tr-7).</td></tr>
+<tr><td>Hard rule 10</td><td>No confirm, no disabled button. Try again is never on a refused tap’s toast (pst-1).</td></tr>
+<tr><td>One accent button</td><td>Add item on the Pack; none on the Player tab or on E (Go to the Scene is secondary, as ruled).</td></tr>
+<tr><td>Not drawn</td><td>The toast’s own motion (in place, no slide); the pill’s tap sentence (⚑ 1); a reduced-motion bar; a screen reader’s reading of the swap (“Problem” first, tr-13).</td></tr>
+</table>
+
+<h1>Findings (impeccable critique)</h1>
+<p class="note"><b>Pending: Home Two.</b> Francis’s standing rule: every new mockup page gets the real <code>impeccable critique</code> from Home Two, never a hand critique. The phone’s <code>impeccable audit</code> is pending too; the phone is not approved until it has run.</p>
+
+<h1>Left open</h1>
+<p class="note">${F} 1. The sentence the “Catching up…” pill opens on a tap (drawn without; a proposal: “Showing what this held last time. Fresh values arrive in a moment.”). ${F} 2. On the Error line the warning sign is drawn first, which the built <code>.form-error</code> does not draw; Francis to say if the sign joins the built line too.</p>
+`;
+// measured contrast (WCAG), from the tokens of each mode
+const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
+const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+const M = { light: { page: '#FAFAF7', surface: '#F2F1EC', ink: '#191714', muted: '#5E574C', info: '#2F5D7C', info1: '#E2E7E8', warning: '#7A4A00' }, dark: { page: '#12100D', surface: '#1C1915', ink: '#F1EADC', muted: '#B5AA96', info: '#8DB4D0', info1: '#212424', warning: '#F2D46B' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = M[m]; return `<b>${m}:</b> toast words ${cr(t.page, t.ink)}:1; waiting tag ${cr(t.muted, t.page)}:1 (its dashed edge the same); pill words ${cr(t.ink, t.info1)}:1, its edge ${cr(t.info, t.info1)}:1; Error line ${cr(t.warning, t.surface)}:1.`; }).join('<br>');
+</script>
+</body>
+</html>
