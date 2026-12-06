@@ -95,12 +95,13 @@
   .pill { display:inline-flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--info); border-radius:var(--radius); background:var(--info-1); color:var(--ink); font-size:var(--text-14); white-space:nowrap; box-sizing:border-box; }
   .pill .ii { color:var(--info); font-weight:var(--weight-bold); }
   .ph .pillrow { margin:0 0 var(--space-3); }
-  /* the Error line (PlayerStateLine's, as built in .form-error), with the warning sign first (06: every semantic colour carries a shape) */
+  /* the Error line (PlayerStateLine's, as built in .form-error): no sign (pst-7) */
   .errline { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); margin:0 0 var(--space-4); }
   .errline p { margin:0; flex:1 1 auto; padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--warning); background:var(--surface); color:var(--warning); font-weight:var(--weight-bold); display:flex; gap:var(--space-2); align-items:center; }
   .ph .errline { flex-direction:column; align-items:stretch; }
   .ph .errline .btn { align-self:flex-start; }
-  .wsign { flex:none; }
+  .pillsay { position:absolute; top:calc(var(--tap) + var(--space-3)); right:var(--space-8); z-index:6; max-width:calc(var(--space-8) * 5); padding:var(--space-3) var(--space-4); background:var(--popup); color:var(--ink); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); }
+  .ph .pillsay { top:calc(var(--tap) * 2 + var(--space-6)); left:var(--gutter); right:var(--gutter); max-width:none; }
   /* access taken away: one line, one secondary button, under a nameless header */
   .gone { max-width:calc(var(--space-8) * 7); margin:var(--space-8) auto 0; text-align:center; }
   .gone p { margin:0 0 var(--space-4); font-size:var(--text-20); }
@@ -127,17 +128,17 @@
 // Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons.
 // The player is "they" in every caption (Francis, 6 Dec).
 const LONG = 'Oilskin satchel of the Drowned Lantern-keepers'; // 46 letters
-const WS = `<svg class="wsign" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3L22 20H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>`;
 const chev = `<span class="chev">${svg('<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 20)}</span>`;
 const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.hp ? ' hp' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}>${w}</span>`;
 const wt = '<span class="wt">waiting</span>';
+const SAY = 'Showing the last values read. Fresh ones are on the way.';
 const pill = '<span class="pill" role="button" aria-label="Catching up: read why"><span class="ii" aria-hidden="true">ⓘ</span><span>Catching up…</span></span>';
 
 // ---- shells ----
 const rail = (on) => `<div class="rail">${[['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']].map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${sym(k, 24)}</span>`).join('')}</div>`;
 const topRowOf = (title, o = {}) => `<div class="toprow">${o.noBack ? '<span></span>' : '<span><span class="back" role="link">‹ The Reed Marches</span></span>'}<span class="t">${title}</span><span class="r">${o.pill ? pill : ''}${o.noIcons ? '' : `${ico('mail', 'Messages')}${ico('book', 'Log')}`}<span class="ico" role="button" aria-label="More">${I.more}</span></span></div>`;
-const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}${o.noRail ? ' norail' : ''}" data-shot="${shot}-${m}">${o.noRail ? '' : rail(on)}<div class="main">${topRowOf(title, o)}<div class="page">${inner}</div>${o.toast || ''}</div></div>`;
-const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.pill ? `<div class="pillrow">${pill}</div>` : ''}${inner}</div>${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}${o.noRail ? ' norail' : ''}" data-shot="${shot}-${m}">${o.noRail ? '' : rail(on)}<div class="main">${topRowOf(title, o)}<div class="page">${inner}</div>${o.toast || ''}${o.say ? `<div class="pillsay" role="status">${SAY}</div>` : ''}</div></div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.pill ? `<div class="pillrow">${pill}</div>` : ''}${inner}</div>${o.say ? `<div class="pillsay" role="status">${SAY}</div>` : ''}${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
 // the toast: words, then Undo (no middle dot, voice rule 11); the error toast: the ✕ on a disc, no Undo, no action (Q1, Q4)
 const toast = (words, o = {}) => `<div class="toasthost"><div class="toast" role="${o.err ? 'alert' : 'status'}"><span class="w">${o.err ? '<span class="disc" aria-hidden="true">✕</span>' : ''}<span>${o.err ? '<span class="sr">Problem: </span>' : ''}${words}</span></span>${o.undo ? '<span class="undo" role="button">Undo</span>' : ''}<span class="tb" style="width:${o.bar || 70}%"></span></div></div>`;
 
@@ -175,8 +176,9 @@ const A3 = tabDev('71-A3-take-refused-tablet', 'Pack', 'Wren’s pack', pack({ s
 const A4 = tabDev('71-A4-spend-refused-tablet', 'Pack', 'Wren’s pack', pack({ coin: 8 }), { toast: toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true, bar: 95 }) });
 const B1 = tabDev('71-B1-two-taps-waiting-tablet', 'Pack', 'Wren’s pack', pack({ coin: 28, coinTag: wt, rope: false, stash: 12, stashTag: wt, count: 6 }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
 const C1 = tabDev('71-C1-catching-up-tablet', 'Pack', 'Wren’s pack', pack(), { pill: true });
-const errNo = `<div class="errline"><p role="alert">${WS}The server didn’t answer.</p>${btn('Try again')}</div>`;
-const errOff = `<div class="errline"><p role="alert">${WS}Couldn’t open this character. Check your connection and try again.</p>${btn('Try again')}</div>`;
+const C2 = tabDev('71-C2-catching-up-tapped-tablet', 'Pack', 'Wren’s pack', pack(), { pill: true, say: true });
+const errNo = `<div class="errline"><p role="alert">The server didn’t answer.</p>${btn('Try again')}</div>`;
+const errOff = `<div class="errline"><p role="alert">Couldn’t open this character. Check your connection and try again.</p>${btn('Try again')}</div>`;
 const D1 = tabDev('71-D1-no-answer-with-content-tablet', 'Player', 'Wren', player(22, { line: errNo }));
 const D2 = tabDev('71-D2-no-answer-nothing-yet-tablet', 'Player', '', errNo);
 const D3 = tabDev('71-D3-offline-words-kept-tablet', 'Player', '', errOff);
@@ -187,7 +189,7 @@ const E2 = tabDev('71-E2-campaign-gone-tablet', '', '', gone('See your campaigns
 // phone
 const P1 = phoneDev('71-P1-hp-refused-375', 'Player', 'Wren', player(20), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
 const P2 = phoneDev('71-P2-two-taps-waiting-375', 'Pack', 'Wren’s pack', pack({ coin: 999, coinTag: wt, long: true, stash: 12, stashTag: wt }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
-const P3 = phoneDev('71-P3-catching-up-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true });
+const P3 = phoneDev('71-P3-catching-up-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true, say: true });
 const P4 = phoneDev('71-P4-no-answer-375', 'Player', 'Wren', player(22, { line: errNo }));
 const P5 = phoneDev('71-P5-access-gone-375', '', '', gone('Go to the Scene'));
 const P6 = phoneDev('71-P6-campaign-gone-375', '', '', gone('See your campaigns'), { noTabs: true });
@@ -196,7 +198,7 @@ const G1 = (m) => `<div class="${m}" data-shot="71-G1-greyscale-${m}" style="dis
   ${pill}
   <div style="position:relative;height:calc(var(--tap) + var(--space-5));width:calc(var(--space-8) * 7)">${toast('Spent 4 herons.', { undo: true })}</div>
   <div style="position:relative;height:calc(var(--tap) + var(--space-5));width:calc(var(--space-8) * 7)">${toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true })}</div>
-  <div class="errline" style="margin:0"><p>${WS}The server didn’t answer.</p>${btn('Try again')}</div></div></div>`;
+  <div class="errline" style="margin:0"><p>The server didn’t answer.</p>${btn('Try again')}</div></div></div>`;
 
 const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
 const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
@@ -205,7 +207,7 @@ const F = '<span class="flag">⚑</span>';
 document.getElementById('out').innerHTML = `
 <h1>Page 71: the performance loop’s states, sitting A</h1>
 <div class="note">
-<p><b>Not approved.</b> Drawn 2026-12-06 for ruling pa-10 (<code>../../rulings/performance-architecture-2026-12-06.md</code>). Rulings of this page: <code>../../rulings/perf-states-a-2026-12-06.md</code> (pst-1 to pst-5), from five questions: Q1 to Q3 answered by Francis, Q4 and Q5 by the Fable advisor, for Francis (his rule of 6 Dec for this loop). Francis approves the tablet landscape (A to E); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet (the toast is as wide as its words from 600 px; the rest is the same column), so it is not drawn.</p>
+<p><b>Not approved.</b> Drawn 2026-12-06 for ruling pa-10 (<code>../../rulings/performance-architecture-2026-12-06.md</code>). Rulings of this page: <code>../../rulings/perf-states-a-2026-12-06.md</code> (pst-1 to pst-7), from five questions and two follow-ups: Q1 to Q3 answered by Francis, Q4, Q5 and the follow-ups by the Fable advisor, for Francis (his rule of 6 Dec for this loop). Francis approves the tablet landscape (A to E); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet (the toast is as wide as its words from 600 px; the rest is the same column), so it is not drawn.</p>
 <p><b>The five states.</b> 1, a tap the database refused (pst-1): the value goes back at once and the same toast turns into the error toast; if it has gone, a fresh one. No Try again on a refusal: the control is the retry. 2, a tap that waits behind another (pst-2): nothing for 1 s, then the dashed “waiting” tag beside each value not yet saved. 3, last content while fresh data arrives (pst-3): full strength and tappable; after 1 s the ⓘ “Catching up…” pill in the header. 4, the server did not answer (pst-4): the Error line “The server didn’t answer.” and Try again; a tap with no answer goes back with the error toast “The server didn’t answer.”. 5, access taken away (pst-5): “You can no longer see this.” under a nameless header, with one button that names where it goes.</p>
 <p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons. Hard rule 10: no confirm, no disabled button, toast and Undo.</p>
 </div>
@@ -220,12 +222,13 @@ ${frame('71-A4', '<b>Spend coin, refused after the toast had gone.</b> The spend
 ${frame('71-B1', '<b>Two taps, one saved, one waiting.</b> Wren’s player put the rope in the Party stash, then spent 4 herons; the spend waits for the first answer. Drawn after 1 s: the dashed “waiting” tag beside the stash’s count and the coin, each gone when saved (pst-2). Under 1 s nothing shows. The toast is the newest one; the log keeps the first one’s Undo (tr-7).', pair(B1))}
 
 <h1>C. Last content while fresh data arrives (tablet)</h1>
-${frame('71-C1', '<b>Back to the Pack.</b> It shows what it held last time, at full strength and tappable. Drawn after 1 s: the ⓘ “Catching up…” pill in the header, before the icons, until the fresh data is in (pst-3); values change in place. A tap on the pill opens its one sentence, as the other pills do ' + F + ' 1: its words.', pair(C1))}
+${frame('71-C1', '<b>Back to the Pack.</b> It shows what it held last time, at full strength and tappable. Drawn after 1 s: the ⓘ “Catching up…” pill in the header, before the icons, until the fresh data is in (pst-3); values change in place.', pair(C1))}
+${frame('71-C2', '<b>The pill tapped.</b> Its one sentence, as the other pills give theirs: “' + SAY + '” No time is promised; the values are from this session (the store is in memory only, pa-3). A tap anywhere closes it (pst-6).', pair(C2))}
 
 <h1>D. The server did not answer (tablet)</h1>
-${frame('71-D1', '<b>With last content.</b> The Error line at the top, the warning sign first, then Try again, a secondary button; the content stays under it and still works (pst-4).', pair(D1))}
+${frame('71-D1', '<b>With last content.</b> The Error line at the top, as built (no sign, pst-7), then Try again, a secondary button; the content stays under it and still works (pst-4).', pair(D1))}
 ${frame('71-D2', '<b>With nothing yet.</b> The Player tab opened for the first time on this device: the line stands alone.', pair(D2))}
-${frame('71-D3', '<b>Offline, to compare: kept as built.</b> “Check your connection” stays only for a device that is offline (B9). The words are today’s (<code>PlayerStateLine</code>); the sign is added here, as on D1.', pair(D3))}
+${frame('71-D3', '<b>Offline, to compare: kept as built.</b> “Check your connection” stays only for a device that is offline (B9). The words and the line are today’s (<code>PlayerStateLine</code>).', pair(D3))}
 ${frame('71-D4', '<b>A tap that got no answer.</b> The hit points go back to 22 and the error toast says so (pst-4). No Try again: tapping − again is the retry.', pair(D4))}
 
 <h1>E. A screen emptied because access was taken away (tablet)</h1>
@@ -234,11 +237,11 @@ ${frame('71-E2', '<b>The campaign itself gone</b> (a member removed). No campaig
 
 <h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
 ${frame('71-P1, P2', '<b>P1</b> the refusal on the phone: the error toast fills the width, the page colour under it to the tab bar (tr-18); three lines. <b>P2</b> two taps waiting, messy: 999 herons, a 46-letter container name, both tags wrapping with their words.', `<div class="pair"><div><p>P1 light</p>${P1('light')}</div><div><p>P1 dark</p>${P1('dark')}</div><div><p>P2 light</p>${P2('light')}</div><div><p>P2 dark</p>${P2('dark')}</div></div>`)}
-${frame('71-P3, P4', '<b>P3</b> Catching up: the bar has no room for a pill beside the title, so the pill takes its own row at the top of the page (0 herons). <b>P4</b> the server did not answer: the line, then Try again under it at the left.', `<div class="pair"><div><p>P3 light</p>${P3('light')}</div><div><p>P3 dark</p>${P3('dark')}</div><div><p>P4 light</p>${P4('light')}</div><div><p>P4 dark</p>${P4('dark')}</div></div>`)}
+${frame('71-P3, P4', '<b>P3</b> Catching up, tapped: the bar has no room for a pill beside the title, so the pill takes its own row at the top of the page; its sentence opens under it, the page’s width, over the coin line (0 herons, read when it closes). <b>P4</b> the server did not answer: the line, then Try again under it at the left.', `<div class="pair"><div><p>P3 light</p>${P3('light')}</div><div><p>P3 dark</p>${P3('dark')}</div><div><p>P4 light</p>${P4('light')}</div><div><p>P4 dark</p>${P4('dark')}</div></div>`)}
 ${frame('71-P5, P6', '<b>P5</b> access taken away inside the campaign: the tab bar stays, no tab marked. <b>P6</b> the campaign gone: the tab bar’s tabs go too.', `<div class="pair"><div><p>P5 light</p>${P5('light')}</div><div><p>P5 dark</p>${P5('dark')}</div><div><p>P6 light</p>${P6('light')}</div><div><p>P6 dark</p>${P6('dark')}</div></div>`)}
 
 <h1>G. Colour alone (greyscale)</h1>
-${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting tag is a dashed box and a word; the pill has ⓘ and words; the error toast has the ✕ disc and no Undo; the Error line has the warning sign. The strip, grey, for Francis to judge.', pair(G1))}
+${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting tag is a dashed box and a word; the pill has ⓘ and words; the error toast has the ✕ disc and no Undo; the Error line has its words, its weight and its left bar. The strip, grey, for Francis to judge.', pair(G1))}
 
 <h1>Self-review (the drawer’s; not the critique)</h1>
 <table class="sc">
@@ -250,14 +253,14 @@ ${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting 
 <tr><td>Every state</td><td>Empty and nothing-yet (D2), loading as “Catching up…” (C1), partial (B1), error (A, D), offline (D3). Not drawn: two refusals in a row (the second replaces the first, tr-7).</td></tr>
 <tr><td>Hard rule 10</td><td>No confirm, no disabled button. Try again is never on a refused tap’s toast (pst-1).</td></tr>
 <tr><td>One accent button</td><td>Add item on the Pack; none on the Player tab or on E (Go to the Scene is secondary, as ruled).</td></tr>
-<tr><td>Not drawn</td><td>The toast’s own motion (in place, no slide); the pill’s tap sentence (⚑ 1); a reduced-motion bar; a screen reader’s reading of the swap (“Problem” first, tr-13).</td></tr>
+<tr><td>Not drawn</td><td>The toast’s own motion (in place, no slide); a reduced-motion bar; a screen reader’s reading of the swap (“Problem” first, tr-13).</td></tr>
 </table>
 
 <h1>Findings (impeccable critique)</h1>
 <p class="note"><b>Pending: Home Two.</b> Francis’s standing rule: every new mockup page gets the real <code>impeccable critique</code> from Home Two, never a hand critique. The phone’s <code>impeccable audit</code> is pending too; the phone is not approved until it has run.</p>
 
 <h1>Left open</h1>
-<p class="note">${F} 1. The sentence the “Catching up…” pill opens on a tap (drawn without; a proposal: “Showing what this held last time. Fresh values arrive in a moment.”). ${F} 2. On the Error line the warning sign is drawn first, which the built <code>.form-error</code> does not draw; Francis to say if the sign joins the built line too.</p>
+<p class="note">Nothing. The two ⚑ of the first drawing were ruled by the Fable advisor, for Francis, 6 Dec: the pill’s sentence (pst-6, frames C2 and P3) and no sign on the Error line (pst-7, D1 to D3, P4).</p>
 `;
 // measured contrast (WCAG), from the tokens of each mode
 const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
