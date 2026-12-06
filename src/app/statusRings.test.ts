@@ -1,8 +1,11 @@
 // A status as its Status ring reads it (plan m5b-creation-retest-3 F). Invented statuses. Purposes:
-//   A status with 4 of 6 turns left draws a two-thirds arc, "4 turns" under it, and "4 of 6 turns left" in its sheet.
+//   A status with 4 of 6 turns left draws a two-thirds arc, "4 turns left" under it (64-C1), and "4 of 6 turns left"
+//   in its sheet.
+//   A status lasting until a rest (pp-16) has an end: a full ring and "until you rest"; so does the rest condition
+//   pushed on (#629 ⚑1, ruled "a").
 //   Its symbol and tone come from its condition (07 `icon`, `tone`); the stored icon stands in when the setting no
 //   longer has the condition, and a status from no condition has no tone (ink).
-//   No end: the dashed track and no arc, "until removed" (or "until rest", "until stepped down").
+//   No end: the dashed track and no arc, "until removed" (or "until stepped down").
 //   0 left: an empty ring, "ran out"; 999 left: its words.
 //   A secret timer: a player gets the track with no arc and "time hidden"; the GM gets the time, marked hidden.
 //   ⚑ 1 (proposed answer): a timer in a unit the ring can't read is dashed, with the words the app has.
@@ -45,11 +48,11 @@ const venom: Condition = { id: 'bog-adder-venom', name: 'Bog adder venom', icon:
 const book = (now: number, secrets: ReadonlyMap<string, StatusSecret> = new Map(), conditions: Condition[] = [venom]) => ({ secrets, now, units, conditions });
 
 describe('the ring of a timed status', () => {
-  it('4 of 6 turns: a two-thirds arc, "4 turns", "4 of 6 turns left"', () => {
+  it('4 of 6 turns: a two-thirds arc, "4 turns left" (64-C1), "4 of 6 turns left"', () => {
     const view = ringView(status(), book(2 * TURN), 'player');
     expect(view.fraction).toBeCloseTo(2 / 3);
     expect(view.endless).toBe(false);
-    expect(view.words).toBe('4 turns');
+    expect(view.words).toBe('4 turns left');
     expect(view.count).toBe('4 of 6 turns left');
   });
 
@@ -62,7 +65,7 @@ describe('the ring of a timed status', () => {
   it('0 left: an empty ring and "ran out"; 999 left: its words and a full ring', () => {
     expect(ringView(status(), book(6 * TURN), 'player')).toMatchObject({ fraction: 0, words: 'ran out', count: 'Ran out' });
     const long = ringView(status({ endsAt: 999 * TURN, totalSeconds: 999 * TURN }), book(0), 'player');
-    expect(long).toMatchObject({ fraction: 1, words: '999 turns', count: '999 of 999 turns left' });
+    expect(long).toMatchObject({ fraction: 1, words: '999 turns left', count: '999 of 999 turns left' });
   });
 
   it('names its stacks with the name', () => {
@@ -74,8 +77,21 @@ describe('a status with no end', () => {
   it('is the dashed track with no arc, and says how it ends', () => {
     const none = { endsAt: null, totalSeconds: null, unit: null };
     expect(ringView(status(none), book(0), 'player')).toMatchObject({ fraction: null, endless: true, words: 'until removed', count: null });
-    expect(ringView(status({ ...none, untilRest: true }), book(0), 'player').words).toBe('until rest');
     expect(ringView(status({ ...none, levels: [{ id: 'a', name: 'Dazed' }], level: 0 }), book(0), 'player').words).toBe('until stepped down');
+  });
+});
+
+describe('a status lasting until a rest (pp-16, 64-C1)', () => {
+  it('has an end: a full ring, "until you rest", for the player and the GM', () => {
+    const until = status({ endsAt: null, totalSeconds: null, unit: null, untilRest: true });
+    expect(ringView(until, book(0), 'player')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest', count: null });
+    expect(ringView(until, book(0), 'gm')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest' });
+  });
+
+  // #629 ⚑1, ruled "a": the rest condition pushed on (Push on's "Weary") ends at the next rest too, and reads the same.
+  it('the rest condition pushed on draws the same full ring, "until you rest"', () => {
+    const weary = status({ endsAt: null, totalSeconds: null, unit: null, source: 'rest' });
+    expect(ringView(weary, book(0), 'player')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest', count: null });
   });
 });
 
@@ -86,7 +102,7 @@ describe('a secret timer', () => {
     expect(ringView(secret, book(2 * TURN), 'player')).toMatchObject({ fraction: null, endless: false, words: 'time hidden', count: "Time left is the GM's" });
   });
   it('the GM gets the time left, marked hidden from players', () => {
-    expect(ringView(secret, book(2 * TURN, secrets), 'gm')).toMatchObject({ words: '4 turns', count: '4 of 6 turns left, hidden from players' });
+    expect(ringView(secret, book(2 * TURN, secrets), 'gm')).toMatchObject({ words: '4 turns left', count: '4 of 6 turns left, hidden from players' });
   });
 });
 

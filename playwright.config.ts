@@ -28,9 +28,19 @@ export default defineConfig({
   metadata: CI ? { runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? '', sha: process.env.GITHUB_SHA ?? '' } : {},
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Motion off by default, so a check never races an animation; the gallery spec turns it back on (retro, finding 4a).
+    // So every other spec's pictures, the layout-screens ones shown at sitting C included, show the still look (the lit
+    // tab's still glow, not the moving one): a picture of an animation is judged from the gallery (review of #710, 6).
+    reducedMotion: 'reduce',
     ...devices['Desktop Safari'],
   },
-  projects: [{ name: 'webkit', use: { browserName: 'webkit' } }],
+  // Chromium runs one spec file only (pp-24; ruling 5 of docs/plans/dec-15-save-bonus.md): the at-times line's 80 px
+  // check, "20 vs venom" on one line or broken after "vs" in both engines. CI's Playwright image carries Chromium; on a
+  // PC it is a one-time download, `npx playwright install chromium` (docs/testing.md), no new package.
+  projects: [
+    { name: 'webkit', use: { browserName: 'webkit' } },
+    { name: 'chromium', testMatch: /saveBonusTile\.spec\.ts$/, use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
+  ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/layout.html`,

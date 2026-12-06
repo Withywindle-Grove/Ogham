@@ -267,7 +267,7 @@ const ticketWithFlags = [
   '## LW2 (#902): the Lantern Warden\'s roll',
   '',
   '### 4. Not done, fragile or a workaround',
-  '- A long roll is not cut.',
+  '- [note] A long roll is not cut.',
   '',
   '### 5. ⚑ for Francis',
   '1. **A Bog lurker\'s hide picked under "Import the .zip…".** Keep the damaged-zip words,',
@@ -332,9 +332,9 @@ describe('reading the open flags of a ticket\'s text', () => {
 describe('gathering the open flags at the top', () => {
   // With no "## Open flags" yet, one is made just before the body's first "##", after the title block.
   it('makes "## Open flags" before the first heading, each flag prefixed with its section\'s heading', () => {
-    const body = 'The loop\'s one pull request.\n\nGallery pictures expected to change: none\n\n## Not done\n- Later.\n';
+    const body = 'The loop\'s one pull request.\n\nGallery pictures expected to change: none\n\n## Not done\n- [note] Later.\n';
     expect(addOpenFlags(body, 'LW2 #902', ['1. A first.', '2. A second.'])).toBe(
-      'The loop\'s one pull request.\n\nGallery pictures expected to change: none\n\n## Open flags\n\n- LW2 #902: 1. A first.\n- LW2 #902: 2. A second.\n\n## Not done\n- Later.\n',
+      'The loop\'s one pull request.\n\nGallery pictures expected to change: none\n\n## Open flags\n\n- LW2 #902: 1. A first.\n- LW2 #902: 2. A second.\n\n## Not done\n- [note] Later.\n',
     );
   });
 
@@ -360,7 +360,7 @@ describe('gathering the open flags at the top', () => {
 
   // The whole --append run: the ticket's section goes at the end and its flags at the top, both in the posted body.
   it('posts the appended section with its flags gathered at the top', () => {
-    const { gh, calls } = fakeGh('The loop\'s one pull request.\n\n## Not done\n- Later.\n');
+    const { gh, calls } = fakeGh('The loop\'s one pull request.\n\n## Not done\n- [note] Later.\n');
     const file = textFile(ticketWithFlags);
     expect(runWith(['42', file, '--append', 'LW2 #902'], { gh }).code).toBe(0);
     const body = JSON.parse(patches(calls)[0].input).body;

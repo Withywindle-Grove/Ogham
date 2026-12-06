@@ -20,6 +20,9 @@ const CI = !!process.env.CI;
 // and a stack's own pull request into main, compare in full (Francis, 2026-11-18, ci-held-gallery). Set by check.yml.
 const INTO_HELD_STACK = !!process.env.PR_BASE && process.env.PR_BASE !== 'main';
 
+// The gallery's pictures show the default look, lit tab's moving glow included; the configs turn motion off elsewhere.
+test.use({ reducedMotion: 'no-preference' });
+
 for (const size of WIDTHS) {
   for (const theme of THEMES) {
     test.describe(`${size.name} ${theme}`, () => {

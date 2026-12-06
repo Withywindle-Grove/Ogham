@@ -1,6 +1,7 @@
 // The kindred's and class's own bonuses (cs-7, ruled 2026-11-03; the creation survey's PR 5): AC bonuses counted in
 // the AC fill and its breakdown when their condition holds, and save bonuses shown beside the saves. Pure: from the
-// race as the class plays it (a kindred-class's own fields replace its kindred's, cs-4) and the class at a level.
+// race as the class plays it (a kindred-class's own fields replace its kindred's, cs-4) and the class at a level. A
+// picked trait-list entry's `acBonus`, `saveBonus` and `xpBonus` (ZS-T8, pp-14, pp-23) are read the same way.
 //
 // Pack shapes read (07, the survey's fields):
 //  - a race's or class's `acBonus`: a whole number, or `{ value, when? }` with `when` in words ("unarmoured or Light
@@ -57,7 +58,7 @@ export function readArmourWhen(when: string): ArmourState[] | null {
 }
 
 /** An `acBonus` field as a bonus: a number, or `{ value, when? }`; null when it gives nothing. */
-function bonusOf(field: unknown, source: string): AcBonus | null {
+export function bonusOf(field: unknown, source: string): AcBonus | null {
   const value = whole(field) ?? (isRecord(field) ? whole(field.value) ?? whole(field.bonus) : null);
   if (value === null || value === 0) return null;
   const when = isRecord(field) ? text(field.when) : '';
@@ -70,12 +71,43 @@ function rowAt(klass: Record<string, unknown> | null, level: number): Record<str
   return rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0] ?? null;
 }
 
+/** A class's armour class with no armour worn (pp-8, G-61): the progression's `armourClass` as the pack writes it, and its Breakdown name. */
+export interface ClassUnarmouredAc {
+  /** "Unarmoured, Lantern Warden level 5". */
+  label: string;
+  /** A whole number, or `{ ac, aac }` (one figure for each AC direction), read by the AC working in the campaign's direction. */
+  figure: unknown;
+}
+
 /**
- * The AC bonuses a character has from its kindred and class (cs-7): the race's `acBonus` (as the class plays it, so
- * a kindred-class's replaces its kindred's), the class's own `acBonus`, and the class's progression `acBonus` at this
- * level. In that order; none that are 0.
+ * The class's `armourClass` at a level (pp-8): from the latest progression row at or below the level that gives one, so
+ * a pack that writes it only where it changes keeps it between. Null when the class gives none.
  */
-export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number): AcBonus[] {
+export function classUnarmouredAcOf(klass: Record<string, unknown> | null, level: number): ClassUnarmouredAc | null {
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord);
+  const row = rows
+    .filter((r) => typeof r.level === 'number' && r.level <= level && r.armourClass !== undefined && r.armourClass !== null)
+    .sort((a, b) => (b.level as number) - (a.level as number))[0];
+  if (!row) return null;
+  const name = text(klass?.name);
+  return { label: name ? `Unarmoured, ${name} level ${level}` : `Unarmoured, level ${level}`, figure: row.armourClass };
+}
+
+/** A picked trait-list entry as the bonuses read it (ZS-T8, pp-14): its name and its fields in the race shape. */
+export interface PickedBonuses {
+  name: string;
+  acBonus?: unknown;
+  saveBonus?: unknown;
+  xpBonus?: number;
+}
+
+/**
+ * The AC bonuses a character has from its kindred, class and picked traits (cs-7, pp-14): the race's `acBonus` (as the
+ * class plays it, so a kindred-class's replaces its kindred's), the class's own `acBonus`, the class's progression
+ * `acBonus` at this level, then each picked trait-list entry's `acBonus`, named by the entry. In that order; none
+ * that are 0.
+ */
+export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const raceName = text(race?.name) || 'Your kindred';
   const className = text(klass?.name) || 'Your class';
   const out: AcBonus[] = [];
@@ -85,6 +117,32 @@ export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<
   if (fromClass) out.push(fromClass);
   const byLevel = bonusOf(rowAt(klass, level)?.acBonus, `${className} at level ${level}`);
   if (byLevel) out.push(byLevel);
+  for (const trait of picked) {
+    const fromTrait = bonusOf(trait.acBonus, trait.name);
+    if (fromTrait) out.push(fromTrait);
+  }
+  return out;
+}
+
+/** One part of the Experience bonus beyond the prime requisite's (pp-23): who gives it and its whole percent. */
+export interface XpBonusPart {
+  /** "Stone kin", "Bark hide". */
+  source: string;
+  value: number;
+}
+
+/**
+ * The experience bonuses beyond the prime requisite's (pp-23, ⚑ B-3 ruled A): the kindred's `xpBonus` (the race as the
+ * class plays it), then each picked trait-list entry's, named by its source; a whole percent each, none that are 0.
+ */
+export function xpBonusesOf(race: Record<string, unknown> | null, picked: readonly PickedBonuses[] = []): XpBonusPart[] {
+  const out: XpBonusPart[] = [];
+  const fromRace = whole(race?.xpBonus);
+  if (fromRace) out.push({ source: text(race?.name) || 'Your kindred', value: fromRace });
+  for (const trait of picked) {
+    const value = whole(trait.xpBonus);
+    if (value) out.push({ source: trait.name, value });
+  }
   return out;
 }
 
@@ -108,21 +166,26 @@ export function acBonusCounts(bonus: AcBonus, state: ArmourState | null): 'count
   return states.includes(state) ? 'counts' : 'not-now';
 }
 
-/** A save bonus as the pack gives it: how much, against what (or null for every roll), and which saves (or all). */
-interface SaveBonus {
+/**
+ * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all), and the
+ * pack's short word for what it is against (`short`, pp-15: only a Save tile's at-times line shows it; null for none).
+ */
+export interface SaveBonus {
   bonus: number;
   against: string | null;
   saves: string[] | null;
+  short: string | null;
 }
 
-function saveBonusesOf(field: unknown): SaveBonus[] {
+export function saveBonusesOf(field: unknown): SaveBonus[] {
   const list = Array.isArray(field) ? field : field === undefined || field === null ? [] : [field];
   return list.flatMap((entry): SaveBonus[] => {
     const bonus = whole(entry) ?? (isRecord(entry) ? whole(entry.bonus) ?? whole(entry.value) : null);
     if (bonus === null || bonus === 0) return [];
     const against = isRecord(entry) ? text(entry.vs) || text(entry.against) || text(entry.when) : '';
     const saves = isRecord(entry) && Array.isArray(entry.saves) ? entry.saves.filter((s): s is string => typeof s === 'string' && s.trim() !== '').map((s) => s.trim()) : null;
-    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null }];
+    const short = isRecord(entry) ? text(entry.short) : '';
+    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null, short: short || null }];
   });
 }
 
@@ -154,12 +217,12 @@ export function saveBonusNotes(entry: Record<string, unknown> | null, saveKeys: 
 /**
  * An entry's `saveBonus` that reaches one save, as numbers (cs-7; the save's "Modifiers", plan dec-player-figure-sheet,
  * the lead's ruling on ⚑ 1): each non-zero bonus that names this save, or names none (then every save), with what it
- * is against. The same reading as `saveBonusNotes`.
+ * is against, and the pack's short word for it (`short`, pp-15; null for none). The same reading as `saveBonusNotes`.
  */
-export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null }[] {
+export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null; short: string | null }[] {
   return saveBonusesOf(entry?.saveBonus)
     .filter((b) => !b.saves || b.saves.includes(saveKey))
-    .map((b) => ({ bonus: b.bonus, against: b.against }));
+    .map((b) => ({ bonus: b.bonus, against: b.against, short: b.short }));
 }
 
 /** What a save bonus is against, as a Modifiers line's lead: "Vs poison", "Otherwise", "To the roll" (none named). */
@@ -196,6 +259,11 @@ export interface Trait {
   fromOption: boolean;
   /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
   roll?: AbilityRoll;
+  /**
+   * A kindred's trait's bonus hit points (07 Temporary HP, ZS-T11; pp-14): its entry's Counts line names them for the
+   * level (#627). A class ability's stay M7's (the spec's scope checks), so a class trait never carries it.
+   */
+  grantsTempHp?: Record<string, unknown>;
 }
 
 /**
@@ -225,6 +293,7 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
           kind: a.kind === 'disadvantage' ? 'disadvantage' : 'advantage',
           fromOption: a.option !== undefined || a.onlyWithOption !== undefined,
           ...(roll ? { roll } : {}),
+          ...(from === 'kindred' && isRecord(a.grantsTempHp) ? { grantsTempHp: a.grantsTempHp } : {}),
         },
       ];
     });

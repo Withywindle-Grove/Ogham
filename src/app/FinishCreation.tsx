@@ -360,7 +360,7 @@ export function ExpertisePopUp({
       toast({ text: saved.message });
       return false;
     }
-    const found = await findLatestChange(db, character.campaignId, 'character.edit', user.id);
+    const found = await findLatestChange(db, character.campaignId, 'character.edit', user.id, { table: 'actors', id: character.id });
     const eventId = found.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);

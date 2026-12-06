@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { CurrentUser } from '../core/commands.ts';
+import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
@@ -40,7 +40,7 @@ import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight } from './LightSection.tsx';
 import { Darkness, useNoLight } from './Darkness.tsx';
 import { noLightNotice } from './player/PlayerNotices.tsx';
-import { useStatusBook } from './Statuses.tsx';
+import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
@@ -284,6 +284,9 @@ export function PlayerScreen({
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, logVersion);
+  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
+  // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
+  useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   const casting = useCastingStatus(db, user.id, character.campaignId, character.id, logVersion);
 
@@ -500,6 +503,8 @@ export function PlayerScreen({
               acOverride={play?.acOverride ?? null}
               downAt={downAt}
               hpShown={hpShown}
+              // The clock as the status book keeps it (read again as it moves): bonus hit points past their end go (pp-33).
+              {...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {})}
               onSaved={onHpChange}
               onMaxSaved={onDataChange}
               onAcSaved={() => setPlayVersion((v) => v + 1)}

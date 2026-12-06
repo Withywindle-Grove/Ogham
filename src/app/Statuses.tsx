@@ -21,13 +21,24 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { inUnit, toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
-import { campaignUnits } from '../modules/expedition/play.ts';
+import { campaignUnits, loadParty } from '../modules/expedition/play.ts';
+import { anyCaps, capAsk, capAskTitle, capLine, capOn, capSource, castersFor, capsOfClass, runningUnder, runningWords, type CapAsk, type Caster } from '../modules/expedition/statusCaps.ts';
 import {
   addStatus,
+  askedLength,
+  conditionLengthWords,
   conditionRows,
   conditionsOf,
+  offeredConditions,
   customCondition,
   durationChoices,
+  FIGURE_LABEL,
+  lengthPlan,
+  lengthSentence,
+  lengthWords,
+  loadClockEnds,
+  loadActorNames,
+  loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
   mayAddStatus,
@@ -37,6 +48,7 @@ import {
   setStatusTime,
   shownName,
   statusEffect,
+  statusesEndedWords,
   sourceWords,
   statusLabel,
   statusTime,
@@ -48,11 +60,13 @@ import {
   type CharacterStatus,
   type Condition,
   type DurationChoice,
+  type LengthFigures,
   type NewStatus,
   type StatusSecret,
 } from '../modules/expedition/statusPlay.ts';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import { BookPopUpScope, Dialog } from '../ui/Dialog.tsx';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
+import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -73,6 +87,31 @@ export interface StatusBook {
   now: number;
   units: TimeUnits;
   conditions: Condition[];
+  /** What + Status offers (pp-4): `conditions` less those an option switched off, which only a status already on looks up. */
+  offered: Condition[];
+  /**
+   * pp-17: the characters in play whose class has an ability with a `cap`, each cap at their level ("Whose?", the count,
+   * the sheet's line); read only when the setting has a cap at all. Absent: no cap counts.
+   */
+  casters?: Caster[];
+  /** pp-17: the names of the campaign's characters and hirelings, for "on whom" (read with `casters`). */
+  names?: ReadonlyMap<string, string>;
+}
+
+/** pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. */
+async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEntry[] | undefined): Promise<Pick<StatusBook, 'casters' | 'names'>> {
+  if (!anyCaps(all)) return {};
+  const [party, actors] = await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
+  // Unread, the caps count nothing on this device until the next read (the add still goes on, uncounted).
+  if (!party) return {};
+  // A ward may be on anyone the reader sees, a hireling too: their names from every actor read, the party's as a fallback.
+  return {
+    casters: party.flatMap((c) => {
+      const caps = capsOfClass(entryByRef(all, 'class', c.classRef)?.data ?? null, c.level);
+      return caps.length > 0 ? [{ id: c.ref.id, name: c.name, caps, level: c.level }] : [];
+    }),
+    names: new Map([...party.map((c) => [c.ref.id, c.name] as const), ...(actors ?? [])]),
+  };
 }
 
 /** The campaign's statuses as this person may see them (a player's device never gets secret timers). */
@@ -89,16 +128,22 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
       loadClockNow(db, campaignId),
       loadCampaignSettings(db, campaignId),
       loadCampaignSetting(db, user.id, campaignId),
-    ]).then(([statuses, secrets, now, settings, setting]) => {
+    ]).then(async ([statuses, secrets, now, settings, setting]) => {
       if (!current) return;
       if (!statuses || !secrets || now === null) return setBook('error');
+      const caps = await loadCasters(db, campaignId, setting?.all);
+      if (!current) return;
       setBook({
         campaignId,
-        statuses,
+        // pp-16 (64-C3): a status whose time is up has no ring, never "ran out": the database ends it with the clock's
+        // move, and a read caught in the middle of that move drops it here at once.
+        statuses: statuses.filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
         secrets,
         now,
         units: campaignUnits(settings ?? null, setting?.rulesSets ?? []),
         conditions: conditionsOf(setting?.all ?? []),
+        offered: offeredConditions(setting?.all ?? []),
+        ...caps,
       });
     });
     return () => {
@@ -107,6 +152,48 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
   }, [db, user.id, campaignId, gm, refresh, version]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
+}
+
+/**
+ * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
+ * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
+ * first read only notes what is on; a read that fails keeps the last one. pp-17 (`replaced`, the player's view): an
+ * effect ended by "Which ward ends?" toasts the same way ("Mist ward ended for Bram Underhollow.").
+ */
+export function useStatusEndToast(db: Db, book: StatusBook | null | 'error', character: { id: string; name: string }, options: { replaced?: boolean } = {}): void {
+  const replaced = options.replaced === true;
+  const show = useToast();
+  const seen = useRef<{ id: string; on: Map<string, CharacterStatus> } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!book || book === 'error') return;
+    const on = new Map(book.statuses.filter((s) => s.actorId === character.id).map((s) => [s.id, s]));
+    const before = seen.current?.id === character.id ? seen.current.on : null;
+    const mark = { id: character.id, on };
+    seen.current = mark;
+    if (!before) return;
+    const gone = [...before.values()].filter((s) => !on.has(s.id));
+    if (gone.length === 0) return;
+    void loadClockEnds(db, gone.map((s) => s.id)).then((found) => {
+      if (!alive.current || seen.current?.id !== mark.id) return;
+      // Not read, or still on in the database (a read caught mid-move): looked at again after the next read.
+      for (const s of gone) if (!found || found.on.has(s.id)) seen.current.on.set(s.id, s);
+      // pp-17: a ward ended by "Which ward ends?" toasts the wearer's player too; the GM, who chose it, has the
+      // choice's own toast, so their view leaves it out (one toast each).
+      const ended = found ? gone.filter((s) => found.ended.has(s.id) || (replaced && found.replaced.has(s.id))) : [];
+      if (ended.length > 0) show({ text: statusesEndedWords(ended.map(shownName), character.name) });
+    });
+    // Only a new read of the statuses looks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book]);
 }
 
 /** A status's symbol as this viewer sees it: the ring drains with its timer, unless the timer is hidden from them. */
@@ -168,6 +255,7 @@ export function CharacterStatuses({
   extra,
   onOpenLog,
   hp,
+  crowded = 'bare',
 }: {
   db: Db;
   user: CurrentUser;
@@ -183,9 +271,15 @@ export function CharacterStatuses({
   /**
    * The Player screen's head (dec-13 C2, ps-5; frames P1 and P2): with `rings`, the rings sit beside the portrait with
    * no heading. Up to four show; with more, this many show and "+N" opens every status. One or two read their name and
-   * time in words beside the ring; three or more are the ring alone.
+   * time in words beside the ring; three or more as `crowded` says.
    */
   inView?: number;
+  /**
+   * In the head, how three or more are drawn: `bare` (the ring alone, ps-5) or `tile` (the name and time left under
+   * each ring, 64-C1, pp-16). The head's rings on their own row (one column) are tiles; beside the portrait (a tablet
+   * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
+   */
+  crowded?: 'bare' | 'tile';
   /** Rings drawn before the statuses in the row (the derived casting status); in the head, drawn in the given layout. */
   extra?: ReactNode | ((layout: RingLayout) => ReactNode);
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -198,6 +292,8 @@ export function CharacterStatuses({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // pp-17: "Which ward ends?", open while a capped effect waits on the caster's choice (nothing is added until then).
+  const [asking, setAsking] = useState<{ ask: CapAsk; status: NewStatus } | null>(null);
   // The head's "+N" sheet: every status, each a tile that opens its own sheet (dec-13 C2).
   const [all, setAll] = useState(false);
   // The GM's time-left taps, one after another, so quick taps land in the order they were made.
@@ -281,13 +377,39 @@ export function CharacterStatuses({
           }}
         />
       )}
+      {asking && (
+        <CapAskSheet
+          ask={asking.ask}
+          status={asking.status}
+          wearer={character.name}
+          book={book}
+          viewer={viewer}
+          onClose={() => setAsking(null)}
+          onEnd={async (ending) => {
+            const result = await runCommand(registry, db, user, addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: asking.status.secret }, status: { ...asking.status, endStatus: ending.id } });
+            onChanged();
+            setAsking(null);
+            // One toast, with no Undo: the caster has just chosen it (pp-17); the log's Undo takes both back.
+            show(result.ok ? { text: statusesEndedWords([shownName(ending)], book.names?.get(ending.actorId) ?? 'someone') } : { text: result.message, error: true });
+          }}
+        />
+      )}
       {adding && (
         <AddStatus
           book={book}
           gm={viewer === 'gm'}
           who={character.name}
+          casters={book.casters}
+          loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
+            // pp-17: at the cap, before anything changes, the caster is asked which running effect ends.
+            const ask = capAsk(book.statuses, book.casters, { casterId: status.caster, conditionId: status.condition?.id, wearerId: character.id });
+            if (ask) {
+              setAdding(false);
+              setAsking({ ask, status });
+              return;
+            }
             const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
             const name = status.condition?.name ?? status.name.trim();
             const words = before?.stacking ? `${name} ×${before.stacks + 1} on ${character.name}` : before?.levels ? `${character.name} steps up: ${name}` : before ? `${character.name} has ${name} already` : `Added ${name} to ${character.name}`;
@@ -346,8 +468,9 @@ export function CharacterStatuses({
     const count = others.length + leading;
     if (count === 0 && !addButton) return null;
     const shown = count <= HEAD_RINGS ? count : Math.min(inView, count);
-    // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1).
-    const layout: RingLayout = count <= 2 ? 'beside' : 'bare';
+    // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
+    // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
+    const layout: RingLayout = count <= 2 ? 'beside' : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (
@@ -497,6 +620,8 @@ function StatusSheet({
   const log = useStatusLog(db, user, character.campaignId, status);
   const timed = time.words !== null;
   const bookLines = useContext(BookPopUpScope);
+  const cap = capLine(status, book.statuses, book.casters, book.names, character.id);
+  const source = capSource(status, book.casters) ?? sourceWords(status);
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
@@ -506,9 +631,12 @@ function StatusSheet({
           <div>
             <p className="status-sheet__line">{character.name}</p>
             {view.count && <p className="status-sheet__line status-sheet__count">{view.count}</p>}
+            {/* pp-17 (64-D2): a capped effect says how many of its caster's run, and on whom. */}
+            {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
             {status.stacks > 1 && <p className="status-sheet__line">{`${status.stacks} stacks`}</p>}
-            <p className="auth__meta">{time.ends}</p>
+            {/* pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length. */}
+            <p className="auth__meta">{lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends}</p>
           </div>
         </div>
         {levels && (
@@ -528,7 +656,7 @@ function StatusSheet({
           // of 2026-11-19).
           <>
             <p className="book-line">
-              <span className="book-label">Source</span> {sourceWords(status)}
+              <span className="book-label">Source</span> {source}
             </p>
             {log?.setBy && (
               <p className="book-line">
@@ -540,7 +668,7 @@ function StatusSheet({
         ) : (
           <>
             <RowList label="About this status">
-              <ListRow label title="Source" sub={sourceWords(status)} />
+              <ListRow label title="Source" sub={source} />
               {log?.setBy && <ListRow label title="Set by" sub={log.setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
@@ -649,6 +777,111 @@ const RowSymbol = ({ name }: { name: string }) => (
   </span>
 );
 
+/** The most a level the ask takes goes to (the formula reader's own top). */
+const LEVEL_MAX = 99;
+
+/**
+ * + Status's ask for a condition's length (pp-16; frame 64-C4, approved 2026-12-05): "<Condition> on <who>", how the
+ * length is worked out, a figure stepper for each figure its formula uses ("Caster's level", "Spell's level"),
+ * filled from the last answer for that condition (else 1; the caster's level from the caster picked in "Whose?",
+ * #631 ⚑2 ruled A), then, while the length still has dice, a stepper for the
+ * roll ("Roll 1d6"; no frame, approved from a picture at sitting C, pp-27); the length it gives, with "Last time";
+ * Back, and Add <condition> (the one accent).
+ */
+function LengthAsk({
+  condition,
+  last,
+  casterLevel,
+  units,
+  who,
+  busy,
+  onBack,
+  onAdd,
+}: {
+  condition: Condition;
+  last: LengthFigures | null;
+  /** The level of the caster picked in "Whose?": "Caster's level" starts there, not at the last answer. */
+  casterLevel?: number | undefined;
+  units: TimeUnits;
+  who: string;
+  busy: boolean;
+  onBack: () => void;
+  onAdd: (timer: { seconds: number; unit: string }, figures: LengthFigures) => void;
+}) {
+  const needs = lengthPlan(condition, units);
+  const figureNames = needs.kind === 'ask' ? needs.figures : [];
+  const [answers, setAnswers] = useState<LengthFigures>(() =>
+    Object.fromEntries(figureNames.map((f) => [f, f === 'level' && casterLevel !== undefined ? Math.min(LEVEL_MAX, Math.max(1, casterLevel)) : (last?.[f] ?? 1)])),
+  );
+  const [roll, setRoll] = useState(1);
+  const [limit, setLimit] = useState<string | null>(null);
+  const before = askedLength(condition, units, answers);
+  const worked = before.dice ? askedLength(condition, units, { ...answers, roll }) : before;
+  const span = worked.timer ? inUnit(worked.timer.seconds, worked.timer.unit, units) : null;
+  const lastWords = last && figureNames.every((f) => last[f] !== undefined) ? ` Last time: ${figureNames.map((f) => (figureNames.length > 1 ? `${FIGURE_LABEL[f].toLowerCase()} ${last[f]}` : String(last[f]))).join(', ')}.` : '';
+  const sentence = lengthSentence(condition.duration, units);
+  const add = () => {
+    if (!worked.timer) return setLimit(figureNames.length > 0 ? 'That gives no time at all. Step the figure up.' : "That length can't be worked out. Go back and pick How long instead.");
+    onAdd(worked.timer, worked.figures);
+  };
+  return (
+    <div className="add-status add-status--ask">
+      <h3 className="add-status__title">{`${condition.name} on ${who}`}</h3>
+      {sentence && <p>{sentence}</p>}
+      {figureNames.map((f) => (
+        <div key={f} className="add-status__figure">
+          <span className="label" aria-hidden="true">
+            {FIGURE_LABEL[f]}
+          </span>
+          <Stepper
+            label={FIGURE_LABEL[f]}
+            value={answers[f] ?? 1}
+            min={1}
+            max={LEVEL_MAX}
+            onChange={(value) => {
+              setLimit(null);
+              setAnswers((a) => ({ ...a, [f]: value }));
+            }}
+            onLimit={(side) => setLimit(side === 'min' ? `${FIGURE_LABEL[f]} starts at 1.` : `${FIGURE_LABEL[f]} stops at ${LEVEL_MAX}.`)}
+          />
+        </div>
+      ))}
+      {before.dice && (
+        <div className="add-status__figure">
+          <span className="label" aria-hidden="true">{`Roll ${before.dice}`}</span>
+          <Stepper
+            label={`Roll ${before.dice}`}
+            value={roll}
+            min={1}
+            max={TIME_LEFT_MAX}
+            onChange={(value) => {
+              setLimit(null);
+              setRoll(value);
+            }}
+            onLimit={(side) => setLimit(side === 'min' ? 'The roll starts at 1.' : `The roll stops at ${TIME_LEFT_MAX}.`)}
+          />
+        </div>
+      )}
+      <p className="auth__meta" role="status">
+        {span ? `${span.value} ${span.unit}${span.value === 1 ? '' : 's'}.${lastWords}` : `No time at that figure.${lastWords}`}
+      </p>
+      {limit && (
+        <p className="auth__meta" role="alert">
+          {limit}
+        </p>
+      )}
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary" onClick={onBack}>
+          Back
+        </button>
+        <button type="button" className="button-primary" onClick={add}>
+          {busy ? 'Saving…' : `Add ${condition.name}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * + Status (M5 gate B6; a wide pop-up, the whole screen on a phone): How long on one chip row, then the setting's
  * conditions, each with its brief effect and Add; a family row opens its kinds; + Custom status… gives a name, What
@@ -659,18 +892,30 @@ function AddStatus({
   book,
   gm,
   who,
+  casters,
   onClose,
   onAdd,
   onCustom,
+  loadLast,
 }: {
   book: StatusBook;
   gm: boolean;
   who: string;
+  /** pp-17: the characters with a capped ability; a condition one of them caps asks "Whose?" first. */
+  casters?: readonly Caster[];
   onClose: () => void;
   onAdd: (status: NewStatus) => Promise<void> | void;
   onCustom: (custom: CustomStatus) => Promise<void> | void;
+  /** pp-16: the last figures given for a condition in the campaign, to fill the ask (Assumption 6); null for none. */
+  loadLast: (conditionId: string) => Promise<LengthFigures | null>;
 }) {
-  const [view, setView] = useState<{ kind: 'list' } | { kind: 'family'; name: string } | { kind: 'custom' }>({ kind: 'list' });
+  const [view, setView] = useState<
+    | { kind: 'list' }
+    | { kind: 'family'; name: string }
+    | { kind: 'custom' }
+    | { kind: 'whose'; condition: Condition; casters: Caster[]; from: 'list' | string }
+    | { kind: 'ask'; condition: Condition; last: LengthFigures | null; caster: string | null; casterLevel?: number | undefined }
+  >({ kind: 'list' });
   const [typed, setTyped] = useState('');
   const [duration, setDuration] = useState<DurationChoice>('removed');
   const units = timerUnits(book.units);
@@ -692,7 +937,7 @@ function AddStatus({
   const [customName, setCustomName] = useState('');
   const [does, setDoes] = useState('');
   const [stacks, setStacks] = useState(false);
-  const rows = useMemo(() => conditionRows(book.conditions, typed), [book.conditions, typed]);
+  const rows = useMemo(() => conditionRows(book.offered, typed), [book.offered, typed]);
   const choices = durationChoices(book.units);
   const timed = duration === 'turn' || duration === 'hour' || duration === 'other';
 
@@ -710,10 +955,33 @@ function AddStatus({
     return { timer: { seconds, unit: inUnit }, untilRest: false };
   }
 
-  function add(condition: Condition) {
-    const time = chosenTime(condition);
+  /** A timer kept from players: the GM's Hide time left, or the condition's own `durationHidden` (pp-16). */
+  const keptSecret = (condition: Condition | null, timer: unknown) => gm && (secret || condition?.durationHidden === true) && timer !== null;
+
+  /**
+   * pp-17: a condition a character's ability caps asks "Whose?" first (`caster` undefined); then, with the caster (or
+   * null for a condition no ability caps), its length as pp-16 reads it.
+   */
+  function add(condition: Condition, caster?: string | null) {
+    if (caster === undefined) {
+      const whose = castersFor(casters, condition.id);
+      if (whose.length > 0) {
+        setProblem(null);
+        setView({ kind: 'whose', condition, casters: whose, from: view.kind === 'family' ? view.name : 'list' });
+        return;
+      }
+    }
+    const by = caster ?? null;
+    // pp-16: the condition's own length first (outside a fight); a formula with a level, or a roll, is asked.
+    const plan = lengthPlan(condition, book.units);
+    if (plan.kind === 'ask') {
+      const casterLevel = by ? casters?.find((c) => c.id === by)?.level : undefined;
+      void once(async () => setView({ kind: 'ask', condition, last: await loadLast(condition.id), caster: by, casterLevel }));
+      return;
+    }
+    const time = plan.kind === 'set' ? plan : chosenTime(condition);
     if (typeof time === 'string') return setProblem(time);
-    void once(() => onAdd({ name: condition.name, condition, timer: time.timer, untilRest: time.untilRest, secret: gm && secret && time.timer !== null }));
+    void once(() => onAdd({ name: condition.name, condition, timer: time.timer, untilRest: time.untilRest, secret: keptSecret(condition, time.timer), caster: by }));
   }
 
   function addCustom(event: FormEvent) {
@@ -721,7 +989,7 @@ function AddStatus({
     const name = customName.trim();
     if (!name) return setProblem('Give the status a name.');
     if (name.length > 80) return setProblem('Keep the name to 80 characters.');
-    const known = book.conditions.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    const known = book.offered.find((c) => c.name.toLowerCase() === name.toLowerCase());
     if (known) return setProblem(`${known.name} is in the list already: add it from there.`);
     const time = chosenTime(null);
     if (typeof time === 'string') return setProblem(time);
@@ -816,6 +1084,77 @@ function AddStatus({
       </button>
     </div>
   );
+
+  if (view.kind === 'ask') {
+    const asked = view.condition;
+    return (
+      <Dialog label={`Add a status to ${who}`} onClose={onClose} wide>
+        <LengthAsk
+          condition={asked}
+          last={view.last}
+          casterLevel={view.casterLevel}
+          units={book.units}
+          who={who}
+          busy={busy}
+          onBack={() => {
+            setView({ kind: 'list' });
+            setProblem(null);
+          }}
+          onAdd={(timer, figures) => void once(() => onAdd({ name: asked.name, condition: asked, timer, untilRest: false, secret: keptSecret(asked, timer), figures, caster: view.caster }))}
+        />
+      </Dialog>
+    );
+  }
+
+  if (view.kind === 'whose') {
+    // pp-17 ("Whose?"; no frame, approved from a picture at sitting C, pp-27): one row a character with the ability,
+    // what they have running under it; a tap goes on to the length, as a condition's Add does.
+    const asked = view.condition;
+    const from = view.from;
+    return (
+      <Dialog label={`Add a status to ${who}`} onClose={onClose} wide>
+        <div className="add-status">
+          <div className="add-status__back">
+            <button
+              type="button"
+              className="dialog__back"
+              aria-label={from === 'list' ? 'Back to the list' : `Back to ${from}`}
+              onClick={() => {
+                setView(from === 'list' ? { kind: 'list' } : { kind: 'family', name: from });
+                setProblem(null);
+              }}
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
+            <h3 className="add-status__title">Whose?</h3>
+          </div>
+          <p>{`${asked.name} on ${who}. It counts toward its caster's limit.`}</p>
+          <ul className="cap-ask__rows" aria-label="Whose it is">
+            {view.casters.map((c) => {
+              const cap = capOn(c, asked.id)!;
+              const counted = runningWords(runningUnder(book.statuses, c.id, cap).length, cap.count);
+              return (
+                <li key={c.id}>
+                  <button type="button" className="button-secondary cap-ask__row" aria-label={`${c.name}, ${cap.ability}: ${counted}`} onClick={() => add(asked, c.id)}>
+                    <span className="cap-ask__name">{c.name}</span>
+                    <span className="cap-ask__sub">{`${cap.ability}: ${counted}`}</span>
+                  </button>
+                </li>
+              );
+            })}
+            {/* #631 ⚑1, ruled A: a capped condition from a scroll or a potion goes on with no caster, counted by no one. */}
+            <li>
+              <button type="button" className="button-secondary cap-ask__row" aria-label="No one's (not counted)" onClick={() => add(asked, null)}>
+                <span className="cap-ask__name">No one's (not counted)</span>
+              </button>
+            </li>
+          </ul>
+          {errorLine}
+          {close}
+        </div>
+      </Dialog>
+    );
+  }
 
   if (view.kind === 'custom') {
     return (
@@ -929,5 +1268,71 @@ function AddStatus({
         {close}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * "Which ward ends?" (pp-17; frames 64-D1, D3, approved 2026-12-05; the GM's view from a picture at sitting C, pp-27):
+ * a pop-up you act in (tfb-1: the centred card on a tablet, the sheet from the foot on a phone, the book's red heading
+ * on the Player tab), titled from the ability. A line with the count and what goes on where; one full-width row a
+ * running effect, the oldest first and named so ("The oldest. 2 turns left"); a row ends that one and puts the new one
+ * on in one request. Nothing picked first, no accent, no Got it; ✕, Escape or a tap outside close it with nothing
+ * changed. A named exception to hard rule 10 (09's [ui] line): the caster's choice, not the app's. In this loop the GM
+ * is the one asked (pp-25), so the line names the caster.
+ */
+function CapAskSheet({
+  ask,
+  status,
+  wearer,
+  book,
+  viewer,
+  onClose,
+  onEnd,
+}: {
+  ask: CapAsk;
+  status: NewStatus;
+  wearer: string;
+  book: StatusBook;
+  viewer: 'gm' | 'player';
+  onClose: () => void;
+  onEnd: (ending: CharacterStatus) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const newName = status.condition?.name ?? status.name.trim();
+  const end = async (ending: CharacterStatus) => {
+    // One choice: a second tap while the first is saving does nothing.
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onEnd(ending);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    // 64-D3: on a phone the sheet from the foot, wherever it opens (the Scene's card, where the GM asks, included).
+    <SheetScope.Provider value>
+      <Dialog label={capAskTitle(ask.cap.ability)} onClose={onClose}>
+        <div className="cap-ask">
+          <p>{`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}</p>
+          <ul className="cap-ask__rows" aria-label={`Running ${ask.cap.ability}, the oldest first`}>
+            {ask.running.map((s, i) => {
+              const time = statusTime(s, book.secrets, book.now, book.units, viewer);
+              const left = time.words ?? time.ends.replace(/\.$/, '');
+              const on = `${shownName(s)} on ${book.names?.get(s.actorId) ?? 'someone'}`;
+              return (
+                <li key={s.id}>
+                  <button type="button" className="button-secondary cap-ask__row" aria-label={`End ${on}${i === 0 ? ', the oldest' : ''}, ${left}`} onClick={() => void end(s)}>
+                    <span className="cap-ask__name">{on}</span>
+                    <span className="cap-ask__sub">{i === 0 ? `The oldest. ${left}` : left}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="auth__meta cap-ask__foot">{`Close this and nothing changes: ${newName} does not go on.`}</p>
+        </div>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

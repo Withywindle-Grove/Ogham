@@ -4,6 +4,22 @@ import { loadAlignments, withAlignment } from './alignments.ts';
 
 export type Approval = 'draft' | 'pending' | 'approved' | 'rejected';
 
+/**
+ * A character's bonus hit points as kept on its row (pp-32): the amount, what granted them, the until-rest mark and the
+ * end on the clock. Read through `bonusHpNow` (characters/hp.ts), which says none once the clock passes the end.
+ */
+export interface KeptBonusHp {
+  bonus_hp: number | null;
+  bonus_hp_source: unknown;
+  bonus_hp_until_rest: boolean;
+  bonus_hp_ends_at: number | null;
+}
+
+/** The four columns of a row read, none when a column is missing. */
+export function keptBonusHpOf(row: { bonus_hp?: number | null; bonus_hp_source?: unknown; bonus_hp_until_rest?: boolean | null; bonus_hp_ends_at?: number | null }): KeptBonusHp {
+  return { bonus_hp: row.bonus_hp ?? null, bonus_hp_source: row.bonus_hp_source ?? null, bonus_hp_until_rest: row.bonus_hp_until_rest === true, bonus_hp_ends_at: row.bonus_hp_ends_at ?? null };
+}
+
 export interface MyCharacter {
   id: string;
   campaignId: string;
@@ -14,6 +30,8 @@ export interface MyCharacter {
   level: number;
   hpCurrent: number | null;
   hpMax: number | null;
+  /** Bonus hit points as kept (pp-32); the hit points box shows them as its band (pp-33). */
+  bonusHp?: KeptBonusHp;
   backstory: string;
   /** The GM's note when they sent it back. */
   reviewNote: string;
@@ -39,7 +57,7 @@ export interface MyCharacter {
 }
 
 const COLUMNS =
-  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise';
+  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at';
 
 /** Oldest first. Null if they couldn't be loaded. */
 export async function loadMyCharacters(db: Db, campaignId: string, userId: string): Promise<MyCharacter[] | null> {
@@ -74,6 +92,7 @@ type ActorRow = {
   hp_current: number | null; hp_max: number | null; backstory: string; review_note: string; review_sections: string[] | null; fields: unknown;
   portrait_asset_id: string | null; company_id: string | null; classes: unknown; race_ref: string | null; creation: unknown; edited_fields: string[] | null;
   spell_book: unknown; weapon_skills: unknown; expertise: unknown;
+  bonus_hp?: number | null; bonus_hp_source?: unknown; bonus_hp_until_rest?: boolean | null; bonus_hp_ends_at?: number | null;
 };
 
 function toMyCharacter(row: ActorRow, active: boolean, alignment: Parameters<typeof withAlignment>[1]): MyCharacter {
@@ -102,6 +121,7 @@ function toMyCharacter(row: ActorRow, active: boolean, alignment: Parameters<typ
     spellBook: row.spell_book ?? [],
     weaponSkills: row.weapon_skills ?? [],
     expertise: row.expertise ?? {},
+    bonusHp: keptBonusHpOf(row),
   };
 }
 

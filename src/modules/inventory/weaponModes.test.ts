@@ -190,6 +190,13 @@ describe('weapon modes (G-211)', () => {
     expect(modeIntro(spear.button, 'Eel spear')).toMatch(/^How the Eel spear is (held|used)\.$/);
   });
 
+  // Purpose: pp-4: a condition its option switched off is left out of "inflicts", as it is of + Status.
+  it('leaves out an inflicted condition whose option is off', () => {
+    const conditions = [{ id: 'fen-sting', name: 'Fen sting', note: null, off: true }, { id: 'smoulder', name: 'Smouldering', note: null }];
+    const embers = line('Ember arrows', { sourceEntryId: 'ember-arrows', details: { applies: { conditionId: 'smoulder' } } });
+    expect(inflictedBy({ applies: { conditionId: 'fen-sting' } }, embers, conditions)).toEqual([{ name: 'Smouldering', note: null }]);
+  });
+
   // Purpose: what an attack inflicts (Design on #569): applies.conditionId on the weapon or on the stack in use, named
   // from the setting's conditions with its brief effect; an id the setting lacks shows as written; nothing when none.
   it('names the conditions an attack inflicts, from the weapon or its stack', () => {

@@ -127,6 +127,8 @@ test("the town switches' two-part toast keeps the toast's rule (375 px)", async 
 // the bar's scale shrinks over a short wait. The gallery's toasts run for minutes, so the change in a second is under a
 // pixel: it is read from the bar's computed transform (its horizontal scale), not from its box.
 test('with motion allowed, the bar still drains (375 px)', async ({ page }) => {
+  // The configs turn motion off for every spec; this test is about motion, so it turns it back on.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/gallery.html?theme=light');
   await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();

@@ -133,6 +133,8 @@ Every entry from the book reads one way, on every screen: the name in the book's
 
 **No migration, no command, no stored data.** Every change is CSS, a pure content function or a row's rendering.
 
+**A `tableRef` in a creation entry** (Francis's ruling C on ⚑ #623, 6 Dec): it is drawn as the table, as in the other entry readers (a spell's notes, a class ability: pp-9 of `specs/player-pack-loop.md`), not as nothing; a table the viewer may not see still draws nothing. Built in #706 (CEF3).
+
 ## Testing Decisions
 
 - A good test checks what a player sees or hears, through the highest seam that shows it, not how a function is built. Each test's purpose is written first as a plain sentence.

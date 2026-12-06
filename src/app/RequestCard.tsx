@@ -196,7 +196,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
         ) : request.status === 'answered' ? (
           <article key={request.id} className="request request--answered" aria-label="The GM's answer">
             <p className="request__title">The GM says</p>
-            <p className="request__answer">{answerWords(request)}</p>
+            {answerWords(request) && <p className="request__answer">{answerWords(request)}</p>}
             {request.answer && 'note' in request.answer && request.answer.note && <p className="request__note">{request.answer.note}</p>}
             {request.text && <p className="request__text">{`“${request.text}”`}</p>}
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setSeen((s) => [...s, request.id])}>
@@ -460,12 +460,14 @@ export function GmRequestCard({
       if (stock && prompt?.serviceId && prompt.itemId) {
         const seconds = units ? await loadClockNow(db, campaign.id) : null;
         if (!units || seconds === null) return "Couldn't read the campaign's clock. Nothing was sent. Try again.";
-        const was = await findLatestChange(db, campaign.id, setStock.name, user.id);
+        // Any target: the stock line this flip writes is a row not known before the write, so its event is told apart
+        // as the newest line before and after it.
+        const was = await findLatestChange(db, campaign.id, setStock.name, user.id, null);
         const before = was.kind === 'found' ? was.eventId : null;
         const set = await runCommand(registry, db, user, setStock, { campaignId: campaign.id, serviceId: prompt.serviceId, itemId: prompt.itemId, day: readClock(seconds, units).day, answer: stock });
         if (!set.ok) return set.message;
         // A stock line made by this flip (none when the day's answer was already this one: nothing changed to undo).
-        const now = await findLatestChange(db, campaign.id, setStock.name, user.id);
+        const now = await findLatestChange(db, campaign.id, setStock.name, user.id, null);
         const after = now.kind === 'found' ? now.eventId : null;
         if (after && after !== before) stockLines.current = [...stockLines.current, after];
       }
