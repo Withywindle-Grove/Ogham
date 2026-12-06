@@ -39,7 +39,12 @@ async function traitsView(page: Page, fullSheet: boolean): Promise<Locator> {
   const row = page.getByRole('region', { name: 'Traits' }).getByRole('button', { name: /^Traits/ });
   await row.scrollIntoViewIfNeeded();
   await row.click();
-  return page.getByRole('dialog', { name: 'Traits' });
+  const sheet = page.getByRole('dialog', { name: 'Traits' });
+  // A phone's sheet slides up (200 ms, sheet-up): measured once it has come to rest, or each chip's box is read at a
+  // different point of the slide and the gap between them comes out short (WebKit, #651).
+  await expect(sheet).toBeVisible();
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  return sheet;
 }
 
 /** Each chip at least 44 px tall, and chips on one row 8 px apart or more. */
