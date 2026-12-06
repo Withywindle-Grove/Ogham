@@ -1,97 +1,62 @@
 ---
 status: pending
-milestone: the creation entry format loop, sitting A (cef-1 to cef-7, all ⚑, none ruled): creation's entry pop-up in frame 68-E1's style, for every entry kind
+milestone: the creation entry format loop, sitting A (cef-1 to cef-7 ruled, Francis, sitting A, 2026-12-06; cef-8 still ⚑): creation's entry pop-up, one look for every entry kind and every pop-up with the book's heading
 absorbed-into: none yet
-supersedes: none yet. If ruled as recommended, cef-2 changes cs-4's and cs-41's "the name as the brick heading" (dec-10 S3; 06, Entry, book format) and cef-4 adds to it; cef-1 A reaches tfb-1's "the book's red heading" (06, Player tab pop-ups)
+supersedes: none (no ruling file is replaced). In part it changes cs-4's and cs-41's "the name as the brick heading" and dec-10 S3's sub-headings (`dec-creation-sweep-2026-11-12.md`, `dec-evening-2026-11-13.md`; 06, Entry, book format), mg-12's Powers label (`magic-loop-a-2026-12-05.md`), and reaches tfb-1's "the book's red heading" (06, Player tab pop-ups)
 ---
 
-# Creation's entry format: sitting A, 6 December 2026 (draft)
+# Creation's entry format: sitting A, 6 December 2026
 
-Drafted by the designer as a studio worker for the driver. At the magic loop's sitting C (6 Dec), Francis compared approved frame 68-E1 with the built entry: "The approved looks much better than what's built." Nothing here is ruled: each item is a ⚑, one decision, the recommended option first.
+Francis, sitting A, 2026-12-06. At the magic loop's sitting C (6 Dec) he compared approved frame 68-E1 with the built entry: "The approved looks much better than what's built." This sitting chose one look; the draft's options are in this file's history (commit fd696001).
 
-**Mockup:** `docs/design/mockups/december/70-creation-entry-format-sitting-a.html` (page 70). Tablet landscape first (A to D, G), the PC (E, no difference), the phone (F). Not approved.
+**Mockup:** `docs/design/mockups/december/70-creation-entry-format-sitting-a.html` (page 70), redrawn 2026-12-06 to these answers. Tablet landscape (A0 today, A1, D1 to D4, G2), the PC (E1, no difference), the phone (F1 to F5, Claude's). **Drawn, not yet approved:** Home Two runs impeccable on the redraw first.
 
-**Ruled so far:** `docs/design/notes/creation-entry-ruled-so-far-2026-12-06.md`.
+**Ruled so far before the sitting:** `docs/design/notes/creation-entry-ruled-so-far-2026-12-06.md`.
 
-**Found first.** Page 68 loads no font files: 68-E1's picture shows Georgia and the system's sans, not EB Garamond and Atkinson, and not creation's Bitter. Part of what looks better is the fallback faces. Frame 70-A2 draws 68-E1 in the faces it named; 70-A1 is the recommendation in creation's own face.
+**Found first.** Page 68 loads no font files: 68-E1's picture shows Georgia and the system's sans, not the app's faces. Part of what looked better was the fallback faces; part was its spacing and width (finding 2).
 
-## ⚑ cef-1. How far the change reaches
+## Ruled
 
-The book format's heading is one class (`.book-heading`), shared by creation's entries and every Player tab pop-up (tfb-1).
+| # | Ruling | Francis | Frames |
+|---|---|---|---|
+| cef-1 | The new look reaches every entry and pop-up with the book's heading: creation, the Player tab, the Magic tab, Prepare, Add item, the full sheet. One part, one look. | "A" | G2 |
+| cef-2 | An entry's name: Bitter 700 (`--weight-book-name`), its own case, in the heading's red (`--book-label`), 24 px. Not capitals, not 900, not ink. | "A, but in red" | A1, D1 to D4 |
+| cef-3 | The entry's words stay in Bitter, as all of creation (ts-1 to ts-3). | "A" | all |
+| cef-4 | "In short" is dropped: a trait's, a background's and a rolled row's entry shows no blurb line; the row under the name keeps it. A class's and a kindred's unlabelled opening line is unchanged (it is their blurb, cs-32). | "B" | A1, D3, D4 |
+| cef-5 | The link ("Casts <spell>") stays the Link in text: the accent, underlined (pw-5). | "A" | A1, F1 |
+| cef-6 | The source keeps its words: "From your setting's rules: <book>, p. N." | "A" | all |
+| cef-7 | No rule over the entry's foot: Pick stands alone at the right. | "A" (finding 11) | all |
 
-- **A (recommended):** every entry and pop-up that takes the book's heading: creation, the Player tab, the Magic tab, Prepare, Add item, the full sheet. One look; the same kindred reads one way everywhere (frames 70-G1, G2).
-- **B:** creation's entries only. The Player tab keeps the brick capitals; a kindred opened from the sheet reads differently from the same one at creation.
-- **C:** entries everywhere, but a pop-up you act in (Hit points, an item) keeps the red heading.
+**Findings picked** (impeccable critique and phone audit of the first drawing; Francis picked 1, 2, 4, 6, 11, 13, 15). Drawn on page 70 as follows; their approval comes with the page's.
 
-Why A: one class, one change; B and C make two looks for one part. Cost: A changes the Player tab's pictures too (more layout baselines to redraw).
+| Finding | As drawn |
+|---|---|
+| 1, the sub-headings out-ranked the name | Sub-headings in **ink** (not `--book-subhead`) and at the name's weight, 700 (down from 800), 20 px. The red name is the only red heading; it leads by size, colour and place. `--weight-book-subhead` and `--book-subhead` may go unused. |
+| 2, spacing and width | Labelled lines 8 px apart (`--space-2`, was 4). Pop-ups drawn at 720 px, the built cap (`--popup-width-max`), which a long Rules line reaches. A wider card is cef-8. |
+| 4, room under the name | 8 px (`--space-2`) under the head row, so a two-line name keeps its distance (F3, measured 8). |
+| 6, one list style | Powers takes the Advantages' style: a sub-heading "Powers" over bullets, each power a bold lead-in closed by a full stop ("**Frost breath.** Once a day."). This changes mg-12's "under a Powers label". |
+| 11 | cef-7. |
+| 13, overflow on a phone | F5: a long class scrolls inside the sheet (90% cap), as built; keeping the head and Pick in view stays sweep row S-25. |
+| 15, the link's tap | A link never breaks inside itself (`white-space: nowrap`); its 44 px invisible box is pw-5's, drawn dashed in F1. |
 
-**Docs to update:** 06 (Entry, book format; Player tab pop-ups). 09: `2026-12-06 — [ui] Creation entry format, sitting A (cef-1): the new entry look reaches every pop-up with the book's heading — Francis, "<answer>"; one part, one look`.
+## ⚑ cef-8. A wider entry pop-up (new, from finding 2)
 
-## ⚑ cef-2. The entry's name
+68-E1 was 760 px wide; every fitted card is capped at 720 (pw-1).
 
-- **A (recommended):** Bitter at the book's name weight (700, `--weight-book-name`), its own case, in ink, 24 px (frame 70-A1).
-- **B:** EB Garamond 600, its own case, in ink: 68-E1's intent with its font loaded (70-A2, 70-A3).
-- **C:** as built: Bitter 900, capitals, brick (70-A0).
+- **A (recommended):** keep 720. The 8 px lines bring back most of 68-E1's ease; one cap for every pop-up.
+- **B:** 760 for book entries only.
 
-Why A: quiet as 68-E1, and the same face as the words and the step's own title; no new token. B mixes Garamond with Bitter inside creation (70-A3).
+## Docs to update
 
-**Docs to update:** 06 (Entry, book format: "the name as the heading (Bitter 700, its own case, ink)"); `--weight-book-heading` may then go unused. 09: `… (cef-2): an entry's name is Bitter 700 in its own case, in ink, not brick capitals — Francis, "<answer>"; 68-E1 looks calmer`.
-
-## ⚑ cef-3. The entry's words: which face
-
-- **A (recommended):** Bitter, as all of creation (ts-1 to ts-3).
-- **B:** Atkinson Hyperlegible, as 68-E1 (70-A2). The pop-up would be the only part of creation not in Bitter.
-
-Why A: B reverses ts-1 for one part; if Francis prefers A2 overall, the honest question is creation's face as a whole, a bigger loop.
-
-**Docs to update (B only):** 06 (Creation in the book's type). 09: `… (cef-3): an entry's words stay in Bitter — Francis, "<answer>"`.
-
-## ⚑ cef-4. "In short"
-
-Today a trait list's entry (a trait, a background, a rolled row) shows its blurb as a labelled line, "In short", between Roll and Rules (`traitHeadings`). A class and a kindred show their blurb as an unlabelled opening line. The row under the name already shows the same blurb.
-
-- **A (recommended):** fold it into the opening line, unlabelled, before Roll, as a class does (frame 70-B2).
-- **B:** drop it, as 68-E1 drew (70-B1).
-- **C:** the small-capitals line under the name (70-B3).
-
-Why A: one rule for every entry kind; on a phone the sheet covers the row, so the blurb is not lost. B is quieter still.
-
-**Docs to update:** 06 (Entry, book format; Trait list step). 09: `… (cef-4): a trait's blurb opens its entry unlabelled, as a class's does; no "In short" — Francis, "<answer>"; one rule for every entry`.
-
-## ⚑ cef-5. The link's colour ("Casts <spell>")
-
-- **A (recommended):** the accent, underlined: Link in text, as built (pw-5; frame 70-C1).
-- **B:** the info colour, as 68-E1 drew (70-C2).
-
-Measured on the pop-up: accent 10.43:1 light, 5.26:1 dark; info 7.05:1 and 7.10:1. Against the ink beside it: accent 1.72 and 2.47; info 2.54 and 1.83. Told by its underline either way (greyscale strip, 70-C1 grey). In dark the accent equals the label colour (1.00:1): the underline tells them apart.
-
-Why A: pw-5 is the app's one link; the info colour is "always with ⓘ" (06).
-
-**Docs to update (B only):** 06 (Link in text). 09: `… (cef-5): the entry's link stays the Link in text, in the accent — Francis, "<answer>"`.
-
-## ⚑ cef-6. The source line's words
-
-- **A (recommended):** as ruled: "From your setting's rules: Fen Rules, p. 14." (cs-4, cs-41).
-- **B:** the short form 68-E1 drew: "Fen Rules, p. 14".
-
-Why A: it tells a new player what the line is. B is shorter.
-
-**Docs to update (B only):** 06 (Entry, book format). 09: `… (cef-6): the source keeps its words — Francis, "<answer>"`.
-
-## ⚑ cef-7. The rule over the foot
-
-- **A (recommended):** drop it, as 68-E1 (70-A1).
-- **B:** keep the hairline over Pick, as built (70-A0).
-
-Why A: one line fewer in a short card; the padding parts reading from acting.
-
-**Docs to update:** 06 (Entry, book format). 09: `… (cef-7): no rule over an entry's foot — Francis, "<answer>"`.
+- 06, Entry, book format: the name (Bitter 700, its own case, `--book-label`); sub-headings in ink at 700; labelled lines 8 px apart; 8 px under the head row; no "In short"; Powers in the Advantages' style; no rule over the foot; a link never broken inside itself.
+- 06, Player tab pop-ups (tfb-1): "the book's red heading" is the name as above.
+- 09: the lines in `docs/09-new/creation-entry-format-sitting-a.md`.
+- Not yet done in this commit: the 06 lines above wait for the page's approval.
 
 ## Caveats
 
-- 68-E1 is approved (mg-14) and the build follows the book format (cs-41): neither is wrong. This loop chooses between them.
-- The magic loop's Powers lines (mg-12) are on `magic-loop`, not yet on `main`; page 70 draws them as 68-E1 does.
-- Frames 16-A2, 16-A2b and 18-C3, named in 06, have no file in the repository.
-- The phone frames wait on cef-2 to cef-4 before Claude approves them.
-- Not checked: a screen reader, Larger text, WebKit. The critique and the phone audit on page 70 were run from the `impeccable` skill's text by a second worker on 2026-12-06 (findings 1 to 18; no detector or linter ran). Findings 3 and 5 bear on cef-4's why: on page 70's phone frames the sheet does not cover the opened row.
-- Build cost: small if A throughout (CSS on `.book-heading` and `.entry-panel__foot`, one change in `traitHeadings` and `BookBody`), but cef-1 A redraws the Player tab's layout baselines.
+- In greyscale the red name reads lighter than the ink sub-headings (70-C1 grey): size and place carry the lead there, not contrast. For Francis to judge.
+- In dark mode the red name, the labels, the link and Pick's fill are one colour (finding 7, not picked).
+- The tablet card is still drawn three taps down, not centred (finding 8, not picked).
+- Build cost: CSS on `.book-heading`, `.book-subhead`, `.book-line` and `.entry-panel__foot`; `traitHeadings` loses "In short"; Powers' lines become a list; the Player tab's layout baselines are redrawn (cef-1).
+- Not checked: a screen reader, Larger text, WebKit; the frames beside the built screen.
