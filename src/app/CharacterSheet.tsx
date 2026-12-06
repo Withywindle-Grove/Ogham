@@ -89,6 +89,7 @@ import {
 import { columnKinds } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
+  countsContext,
   fieldEntries,
   languageEntries,
   raceEntry,
@@ -1159,6 +1160,8 @@ function SheetView({
         raceRef: character.raceRef,
         classRef: character.classRef,
         creation: character.creation,
+        // A picked trait's entry gains its Counts line (pp-14, #627), its bonus hit points for this level.
+        level: character.level,
       }
     : null;
   const { explain } = figures;
@@ -1381,6 +1384,8 @@ function SheetView({
           t.from === "class"
             ? packOf("class", character.classRef)
             : packOf("race", character.raceRef),
+          // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
+          countsContext(rulesSets, character.level),
         )
       : null;
   };

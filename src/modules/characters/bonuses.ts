@@ -58,7 +58,7 @@ export function readArmourWhen(when: string): ArmourState[] | null {
 }
 
 /** An `acBonus` field as a bonus: a number, or `{ value, when? }`; null when it gives nothing. */
-function bonusOf(field: unknown, source: string): AcBonus | null {
+export function bonusOf(field: unknown, source: string): AcBonus | null {
   const value = whole(field) ?? (isRecord(field) ? whole(field.value) ?? whole(field.bonus) : null);
   if (value === null || value === 0) return null;
   const when = isRecord(field) ? text(field.when) : '';
@@ -170,14 +170,14 @@ export function acBonusCounts(bonus: AcBonus, state: ArmourState | null): 'count
  * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all), and the
  * pack's short word for what it is against (`short`, pp-15: only a Save tile's at-times line shows it; null for none).
  */
-interface SaveBonus {
+export interface SaveBonus {
   bonus: number;
   against: string | null;
   saves: string[] | null;
   short: string | null;
 }
 
-function saveBonusesOf(field: unknown): SaveBonus[] {
+export function saveBonusesOf(field: unknown): SaveBonus[] {
   const list = Array.isArray(field) ? field : field === undefined || field === null ? [] : [field];
   return list.flatMap((entry): SaveBonus[] => {
     const bonus = whole(entry) ?? (isRecord(entry) ? whole(entry.bonus) ?? whole(entry.value) : null);
@@ -259,6 +259,11 @@ export interface Trait {
   fromOption: boolean;
   /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
   roll?: AbilityRoll;
+  /**
+   * A kindred's trait's bonus hit points (07 Temporary HP, ZS-T11; pp-14): its entry's Counts line names them for the
+   * level (#627). A class ability's stay M7's (the spec's scope checks), so a class trait never carries it.
+   */
+  grantsTempHp?: Record<string, unknown>;
 }
 
 /**
@@ -288,6 +293,7 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
           kind: a.kind === 'disadvantage' ? 'disadvantage' : 'advantage',
           fromOption: a.option !== undefined || a.onlyWithOption !== undefined,
           ...(roll ? { roll } : {}),
+          ...(from === 'kindred' && isRecord(a.grantsTempHp) ? { grantsTempHp: a.grantsTempHp } : {}),
         },
       ];
     });

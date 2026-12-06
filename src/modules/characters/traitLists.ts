@@ -61,6 +61,11 @@ export interface TraitEntry {
   xpBonus?: number;
   /** What it adds to retainers' loyalty, a whole number (pp-23; said in the entry's Counts line, PP8b); absent without. */
   retainerLoyaltyBonus?: number;
+  /**
+   * The bonus hit points it grants (07 Temporary HP, ZS-T11's `byLevel` included): its Counts line names them for the
+   * character's level (pp-14, #627); the grant is PPhp1's and PPhp2's. Absent without.
+   */
+  grantsTempHp?: Record<string, unknown>;
 }
 
 /** One power a trait-list entry gives (G-213): `uses` for the dots; `spellId` the spell it casts (any attached pack). */
@@ -188,6 +193,7 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
             ...(raw.saveBonus !== undefined && raw.saveBonus !== null ? { saveBonus: raw.saveBonus } : {}),
             ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
             ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
+            ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
           },
         ];
       }),

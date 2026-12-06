@@ -130,20 +130,35 @@ export const P1_HEDGE_GIFTS = {
   ],
 };
 
+// The Counts line head (pp-14, ticket #627; frames 64-A3 and 64-A6), `?p1=traitcounts`: as `traits`, but the 48-letter
+// gift is picked first, so its entry is the one Details opens, and it counts every figure the line says: 1 in the
+// dark, 1 to Fever, 5% experience, 1 to retainers' loyalty and bonus hit points by level (2d4 at level 3).
+export const TRAIT_COUNTS_HEAD = 'traitcounts';
+/** The long gift's Counts line, as the entry says it at level 3. */
+export const P1_LONG_TRAIT_COUNTS =
+  '+1 to armour class, in the dark only (shown on your Armour class tile). +1 to your Fever save. +5% to experience (in your Experience bonus). +1 to your retainers’ loyalty. Bonus hit points at your level (3): 2d4, until you rest.';
+const COUNTS_GIFTS = {
+  ...P1_HEDGE_GIFTS,
+  entries: P1_HEDGE_GIFTS.entries.map((e) =>
+    e.id === 'long-halls' ? { ...e, xpBonus: 5, retainerLoyaltyBonus: 1, grantsTempHp: { byLevel: [{ level: 1, dice: '1d4' }, { level: 3, dice: '2d4' }], duration: 'until rest' } } : e,
+  ),
+};
+
 /**
  * The `traits` head's list, the field that keeps the picks, and Brannoch's picks (`entry` adds a library entry to the
- * fixture pack). Called once he is made.
+ * fixture pack); with `traitcounts`, the long gift first and counting every figure. Called once he is made.
  */
-export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void) {
-  entry('traitList', P1_HEDGE_GIFTS);
+export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void, head: string = TRAITS_HEAD) {
+  const counts = head === TRAIT_COUNTS_HEAD;
+  entry('traitList', counts ? COUNTS_GIFTS : P1_HEDGE_GIFTS);
   world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
-  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: P1_TRAIT_FIELD.value };
+  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : P1_TRAIT_FIELD.value };
 }
 
 /** The class (`lantern-warden`) with an armour class by level; the kindred (`bog-folk`) with a bonus that always counts and an experience bonus. */
 export function withTraitBonuses(head: string, kind: string, data: Record<string, unknown>): Record<string, unknown> {
-  if (head !== TRAITS_HEAD) return data;
+  if (head !== TRAITS_HEAD && head !== TRAIT_COUNTS_HEAD) return data;
   if (kind === 'race' && data.id === 'bog-folk') return { ...data, acBonus: 1, xpBonus: 10 };
   if (kind !== 'class' || data.id !== 'lantern-warden' || !Array.isArray(data.progression)) return data;
   const byLevel: Record<number, number> = { 1: 11, 3: 12 };
