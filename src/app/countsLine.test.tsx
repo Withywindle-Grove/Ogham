@@ -128,7 +128,8 @@ describe('the full sheet (pp-14)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openFullSheetFromMenu(user);
-    await user.click(await screen.findByRole('button', { name: 'Owl eye: open its entry' }));
+    // The Details value and its chip in Traits' Picked group (#691) open the same entry.
+    await user.click((await screen.findAllByRole('button', { name: 'Owl eye: open its entry' }))[0]!);
     const owl = within(await screen.findByRole('dialog', { name: 'Owl eye' }));
     expect(owl.getByText('Counts')).toBeTruthy();
     expect(owl.getByText(COUNTS)).toBeTruthy();
@@ -146,7 +147,7 @@ describe('the full sheet (pp-14)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openFullSheetFromMenu(user);
-    await user.click(await screen.findByRole('button', { name: 'Reed whistle: open its entry' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Reed whistle: open its entry' }))[0]!);
     const reed = within(await screen.findByRole('dialog', { name: 'Reed whistle' }));
     expect(reed.getByText('Hedge gifts')).toBeTruthy();
     expect(reed.queryByText('Counts')).toBeNull();

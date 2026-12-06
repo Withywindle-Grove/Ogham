@@ -124,7 +124,8 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     // Straight after it in the entry's order: the Counts line, then the button.
     expect(counts.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(entry.getByRole('button', { name: 'Got it' }));
-    await user.click(await screen.findByRole('button', { name: 'Reed whistle: open its entry' }));
+    // The pick shows twice since #691: as a chip and as its Details value; both open the same entry.
+    await user.click((await screen.findAllByRole('button', { name: 'Reed whistle: open its entry' }))[0]!);
     const reed = within(await screen.findByRole('dialog', { name: 'Reed whistle' }));
     expect(reed.queryByRole('button', { name: 'Take bonus hit points' })).toBeNull();
   });
