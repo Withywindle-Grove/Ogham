@@ -119,6 +119,7 @@ import {
   type StartPlace,
   type WentCharacter,
 } from '../modules/expedition/play.ts';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
@@ -138,7 +139,7 @@ import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextS
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, lightFact, lightLeftWords, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -690,6 +691,9 @@ export function SceneTime({
     // A row's stat block and next table may be in another attached pack (December 5a): resolved once, here.
     return withRowLinks(map, { packs: setting?.packs ?? [], entries: setting?.all ?? [] });
   }, [setting]);
+  // The reader of a link's book entry over this person's setting (pw-5), for the Light pop-up's rule (pp-15): the
+  // setting already read here, so no second load.
+  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all }) : null), [setting]);
   // The place's check, named by p2p-18 (B9): its own name, else its table's, else "Encounter check"; never its id.
   const placeCheck: PlaceCheck | null = useMemo(
     () => (placeCheckRead ? placeCheckOf(placeCheckRead.chain, placeCheckRead.switches, (id) => tables.get(id)?.name ?? null) : null),
@@ -2167,7 +2171,7 @@ export function SceneTime({
     dark: darkGroups.includes(g),
     lights: litNow
       .filter((l) => g.ids.includes(l.id))
-      .map((l) => ({ name: l.name, stepsLeft: l.seconds === null || !perStep ? null : Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep)) })),
+      .map((l) => ({ name: l.name, stepsLeft: l.seconds === null || !perStep ? null : Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep)), typeId: l.typeId })),
   }));
   const bandFacts: Fact[] =
     sessionNow === 'none'
@@ -2692,6 +2696,12 @@ export function SceneTime({
       {lightAbout && (
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
+          // pp-15: "The rule." a lit light type with `notes`, its link marks read over this person's setting.
+          rules={lightRuleLines(lightGroups, (id) => {
+            const entry = (setting?.all ?? []).find((e) => e.kind === 'lightType' && e.packEntryId === id);
+            return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
+          })}
+          links={settingLinks}
           // PL8: the player's one act here, lighting their own light as At hand does; none with nothing to light.
           view={tableView?.light ?? null}
           onClose={() => setLightAbout(false)}

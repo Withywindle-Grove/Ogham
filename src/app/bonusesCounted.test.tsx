@@ -119,7 +119,7 @@ describe('a picked trait’s save bonus, in the one counting (pp-14)', () => {
     const worked = doom('bark-hide');
     expect(worked.counted).toEqual([{ bonus: 1, from: 'Bark hide', kind: 'trait', more: false, number: 11, held: null }]);
     expect(worked.figure).toBe(11);
-    expect(worked.atTimes).toEqual([{ condition: 'rot', parts: [{ bonus: 2, from: 'Stone kin', kind: 'kindred', more: false }], bonus: 2, number: 9, held: null }]);
+    expect(worked.atTimes).toEqual([{ condition: 'rot', short: null, parts: [{ bonus: 2, from: 'Stone kin', kind: 'kindred', more: false }], bonus: 2, number: 9, held: null }]);
   });
 
   // Purpose 3: Owl eye's "+2 vs rot" joins the kindred's for the same condition: one at-times row, both summed.

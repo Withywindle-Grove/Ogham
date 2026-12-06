@@ -50,6 +50,7 @@ import { reversibleNotes } from './pack-reversible.mjs';
 import { weaponBonusNotes } from './pack-weapon-bonus.mjs';
 import { uncommonReferenceNotes, uncommonSpellNotes } from './pack-uncommon-spells.mjs';
 import { saveModifierNotes } from './pack-save-modifiers.mjs';
+import { saveShortNotes } from './pack-save-short.mjs';
 import { expertiseNotes } from './pack-expertise.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
@@ -796,7 +797,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));

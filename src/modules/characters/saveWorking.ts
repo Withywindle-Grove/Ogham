@@ -14,6 +14,10 @@
 //  - The direction is `rolls.save` (rolls.ts rollInForce): a bonus lowers the number where a high roll succeeds and
 //    raises it where a low roll succeeds. With no `rolls.save`, or a save that is not a whole number, nothing.
 //  - A bonus of 0 gives no row (S4).
+//  - A condition's short word (`short`, pp-15; ruled ⚑ 4, A): beside the whole words, on a `saveBonus` entry, on the
+//    kindred's `saveBonusByCon` (one for its whole table) and on a `saveModifiers` entry. Only a Save tile's at-times
+//    line shows it; it is heard, and every other place says it, in the whole words. Two sources on one condition are
+//    one row: the first short word given wins (`pack:check` notes two different ones).
 //  - The stops (row 2): the easy end is the die's lowest face (the highest where low rolls succeed); a row past it
 //    shows the stop and is marked with the stop's number, a row landing on it exactly is not. The hard end has no stop
 //    by default: the worked number as it is, for the figure and the at-times numbers alike (ruling 1). Both are
@@ -52,6 +56,8 @@ export interface CountedRow extends SavePart {
 export interface AtTimesRow {
   /** The condition as the pack words it, without a leading "vs" ("venom"). */
   condition: string;
+  /** The pack's short word for it (`short`, pp-15: "rot" for "marsh-rot fever"), for the tile's line only; null for none. */
+  short: string | null;
   parts: SavePart[];
   bonus: number;
   number: number;
@@ -63,6 +69,8 @@ export interface SharedRow {
   id: string;
   name: string;
   appliesWhen: string;
+  /** The entry's short word (`short`, pp-15); carried, shown nowhere yet (no tile carries a shared row). Null for none. */
+  short: string | null;
   parts: SavePart[];
   bonus: number;
   number: number;
@@ -127,22 +135,25 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
   const kindred = input.raceName ?? (text(input.race?.name) || null);
   const klass = input.klass ? (input.className ?? (text(input.klass.name) || null)) : null;
   const always: SavePart[] = [];
-  const atTimes: { condition: string; parts: SavePart[] }[] = [];
-  const addAtTimes = (condition: string, part: SavePart) => {
+  const atTimes: { condition: string; short: string | null; parts: SavePart[] }[] = [];
+  const addAtTimes = (condition: string, part: SavePart, short: string | null) => {
     const found = atTimes.find((r) => r.condition.toLowerCase() === condition.toLowerCase());
-    if (found) found.parts.push(part);
-    else atTimes.push({ condition, parts: [part] });
+    if (found) {
+      found.parts.push(part);
+      found.short ??= short;
+    } else atTimes.push({ condition, short, parts: [part] });
   };
 
   // The kindred's bonus by its Constitution row: whole saves always, "F(marsh-rot)" at times.
   const byCon = conSaveBonus(input.race, input.scores);
   const table = isRecord(input.race?.saveBonusByCon) ? input.race.saveBonusByCon : null;
   if (byCon && table && Array.isArray(table.saves)) {
+    const short = text(table.short) || null;
     for (const s of table.saves.filter((x): x is string => typeof x === 'string' && x.trim() !== '')) {
       const { key, against } = saveKeyOf(s);
       if (key !== saveKey) continue;
       const part: SavePart = { bonus: byCon, from: kindred, kind: 'kindred', more: false };
-      if (against) addAtTimes(bare(against), part);
+      if (against) addAtTimes(bare(against), part, short);
       else always.push(part);
     }
   }
@@ -162,7 +173,7 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
         continue;
       }
       const bonus = b.bonus - otherwise;
-      if (bonus !== 0) addAtTimes(bare(b.against), { bonus, from, kind, more: otherwise !== 0 });
+      if (bonus !== 0) addAtTimes(bare(b.against), { bonus, from, kind, more: otherwise !== 0 }, b.short);
     }
   }
 
@@ -180,7 +191,7 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
       own !== null ? (own !== 0 ? [{ bonus: own, from: null, kind: 'rule', more: false }] : []) : saveModifierParts(m, input).map((p) => ({ ...p, from: p.kind === 'kindred' ? kindred : p.from, more: false }));
     const bonus = summed(parts);
     if (bonus === 0) return [];
-    return [{ id: text(m.id), name: saveModifierName(m), appliesWhen: text(m.appliesWhen), parts, bonus, ...shown(move(total, bonus), true) }];
+    return [{ id: text(m.id), name: saveModifierName(m), appliesWhen: text(m.appliesWhen), short: text(m.short) || null, parts, bonus, ...shown(move(total, bonus), true) }];
   });
 
   return {
@@ -195,7 +206,7 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
     figure: shown(total).number,
     atTimes: atTimes.flatMap((r) => {
       const bonus = summed(r.parts);
-      return bonus === 0 ? [] : [{ condition: r.condition, parts: r.parts, bonus, ...shown(move(total, bonus), true) }];
+      return bonus === 0 ? [] : [{ condition: r.condition, short: r.short, parts: r.parts, bonus, ...shown(move(total, bonus), true) }];
     }),
     shared,
     stops: { easy, hard },

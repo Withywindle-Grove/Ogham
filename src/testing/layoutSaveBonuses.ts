@@ -8,6 +8,9 @@
 //     a long condition that wraps on Wisps; a word too wide for the tile on Barrow (ruling 7: it breaks inside itself
 //     and the row stays five across); Drowning 10 counted; two armour class lines, one long.
 //   `saves20`: the widest figures (42-29's "the widest figures"): "20 vs venom" on Barrow, "1 vs venom" on Mire.
+//   `savesshort` (pp-15, ticket #628; frames 64-B1 and 64-B3): the pack's short words, Fever 13 with "10 vs rot" for
+//     "marsh-rot fever" (the kindred's) and Barrow 15 with "13 vs smoke" for "choking marsh smoke" (the class's); the
+//     tiles are heard with the whole words.
 //   With `savesmessy` and `saves20` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts), so
 //   all five labels fit five across a phone and the at-times lines are seen not to drop the row (ruling 7).
 
@@ -20,7 +23,7 @@ export const P1_UNBREAKABLE_CONDITION = 'Fenfirelanternwardensbane';
 /** The long armour class `when` (`savesmessy`). */
 export const P1_LONG_AC_WHEN = 'when wading against bog lurkers in deep water';
 
-export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20'] as const;
+export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20', 'savesshort'] as const;
 type SaveBonusHead = (typeof SAVE_BONUS_HEADS)[number];
 
 const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
@@ -47,12 +50,14 @@ const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
       { bonus: -5, vs: 'venom', saves: ['barrow'] },
     ],
   },
+  savesshort: { saveBonus: { bonus: 3, vs: 'marsh-rot fever', short: 'rot', saves: ['fever'] } },
 };
 
 const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
   saves: { acBonus: { value: 1, when: 'in the dark' } },
   savesmessy: { saveBonus: { bonus: 1, vs: 'venom', saves: ['fever'] }, acBonus: { value: 2, when: P1_LONG_AC_WHEN } },
   saves20: {},
+  savesshort: { saveBonus: { bonus: 2, vs: 'choking marsh smoke', short: 'smoke', saves: ['barrow'] } },
 };
 
 const isHead = (head: string): head is SaveBonusHead => (SAVE_BONUS_HEADS as readonly string[]).includes(head);

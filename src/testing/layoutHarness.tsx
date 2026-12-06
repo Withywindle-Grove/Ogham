@@ -31,6 +31,7 @@
 //               with your proposal, `players-other` with another's, `queue` the proposals' queue worked by hand
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
+//   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -798,6 +799,9 @@ if (findsFlag) {
     return undone === null ? 'nothing to undo' : undone.ok ? 'ok' : undone.message;
   };
 }
+/** The rushlight's rule with &lights=rule (pp-15; invented). */
+const LIGHT_RULE_NOTES =
+  'Lights a 30-foot circle. Put down, it keeps burning; dropped in a fight, it goes out on 1–2 on a d6. Hung over the water from an [[item:eel-trap|eel trap]], it draws eels. A [[item:tinder-box|tinder box]] lights it.';
 // A light (M5 step 7, invented): River Rules' rushlight, used up when it burns out, and four of them in Wren's pack,
 // so Light lights one in one tap (key journey 5).
 world.tables.library_entries.push({
@@ -806,7 +810,18 @@ world.tables.library_entries.push({
   kind: 'lightType',
   pack_entry_id: 'rushlight',
   name: 'Rushlight',
-  data: { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+  data: {
+    id: 'rushlight',
+    name: 'Rushlight',
+    duration: 6,
+    unit: 'turn',
+    radius: '30 ft',
+    warnAt: 1,
+    consumed: true,
+    // &lights=rule (pp-15, 64-B2, 64-B4): the light type's rule, long enough to wrap on a phone, with one link mark to a
+    // thing the setting holds (it opens) and one to a thing it doesn't (its label in plain words).
+    ...(new URLSearchParams(window.location.search).get('lights') === 'rule' ? { notes: LIGHT_RULE_NOTES } : {}),
+  },
 });
 line('line-rushlights', wren, 'Rushlights', { category: 'light', qty: 4, stack: 10, item_data: { lightTypeId: 'rushlight' } });
 // &lights=several (PL8's Light button, the local review): two reed lamps too, so the Light pop-up's Light opens
@@ -1866,7 +1881,8 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
 // ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
 // ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
-// ?p1=saves|savesmessy|saves20: save and armour class bonuses, the tiles' at-times lines (pp-24; layoutSaveBonuses.ts).
+// ?p1=saves|savesmessy|saves20|savesshort: save and armour class bonuses, the tiles' at-times lines (pp-24; with the
+// pack's short words, pp-15; layoutSaveBonuses.ts).
 // ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
@@ -2234,6 +2250,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (sessionFlag === 'running' || sessionFlag === 'paused') {
     const session = (await world.db.rpc('start_session' as never, { campaign } as never)) as unknown as { data: { id: string; version: number } | null };
     if (sessionFlag === 'paused' && session.data) await world.db.rpc('end_session' as never, { session: session.data.id, seen_version: session.data.version } as never);
+  }
+  // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
+  if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &party=five (S12, the marching order as circles): five in the party, in two ranks; Ash's statuses as above, Tam
   // Exhausted ×2, Pell's hit points not set (— of 9), and Wren the caller (the campaign's settings, clr-1).
