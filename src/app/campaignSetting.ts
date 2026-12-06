@@ -399,7 +399,19 @@ export interface PacksAndEntries {
   asOf?: string;
 }
 
-const keptRows = new Map<string, Promise<PacksAndEntries | null>>();
+/** A read of the rows: `started` turns true when it begins to ask the database (a read waits its turn; see below). */
+type RowsRead = { promise: Promise<PacksAndEntries | null>; started: boolean };
+const keptRows = new Map<string, RowsRead>();
+// One read of a campaign's rows at a time per person and campaign (performance review 2026-12-06). The read still in
+// flight, kept here through a forget: the next read starts when it has ended. Before, every forget while a read ran
+// let the next screen start another whole download beside it, and a change of the rules brings a forget per log
+// line: the live project's log showed 15 downloads of the library in 28 seconds from one device, 8 of them at once.
+const runningRows = new Map<string, Promise<void>>();
+/**
+ * How long a read waits for the running one (ms). A read that hangs (the tablet slept while it was in flight, and the
+ * connection is gone) must not hold up the reload on coming back: after this, the next read asks beside it.
+ */
+const WAIT_FOR_RUNNING = 5000;
 
 /** Entries in the order one read of them all would give (by row id), whichever copies they came from. */
 const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (b.entryId ?? '') ? -1 : (a.entryId ?? '') > (b.entryId ?? '') ? 1 : 0);
@@ -432,6 +444,8 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
   const savedAt = new Date().toISOString();
   // Stored as received, by pack, under the stamps read before the download (a change in between moves a stamp, so
   // the copy is downloaded again next time: never kept wrongly).
+  // Not waited for: the screen gets its rows at once. The next read finds them all the same, because the device's
+  // store does one thing at a time and that read's first step (claimDevice) queues behind these writes.
   for (const packId of stale) {
     const pack = packs.find((p) => p.packId === packId)!;
     void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
@@ -449,24 +463,46 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
  * goes through the device's store again (fix 2b: a stamp check, then only what moved). Each call gets its own lists,
  * so a screen sorting or filtering them can't change another's.
  */
-export async function loadCampaignPacksAndEntries(db: Db, userId: string | null, campaignId: string): Promise<PacksAndEntries | null> {
+export async function loadCampaignPacksAndEntries(
+  db: Db,
+  userId: string | null,
+  campaignId: string,
+  /** How long to wait for a read that is still running; the tests shorten it. */
+  waitForRunning = WAIT_FOR_RUNNING,
+): Promise<PacksAndEntries | null> {
   // Outside a campaign's screens nobody is named to keep them for (or to store them under): read them afresh.
   if (userId === null) {
     return Promise.all([loadCampaignPacks(db, campaignId), loadCampaignEntries(db, campaignId)]).then(([packs, entries]) => (packs && entries ? { packs, entries } : null));
   }
   const key = `${userId}:${campaignId}`;
-  let loading = keptRows.get(key);
-  if (!loading) {
-    loading = readThroughStore(db, userId, campaignId);
+  let read = keptRows.get(key);
+  if (!read) {
+    // After the rules were forgotten while a read was still running: this read waits for that one to end (but not
+    // for long: see WAIT_FOR_RUNNING), then asks.
+    const before = runningRows.get(key);
+    const mine: RowsRead = { started: !before, promise: Promise.resolve(null) };
+    const start = () => {
+      mine.started = true;
+      return readThroughStore(db, userId, campaignId);
+    };
+    mine.promise = before
+      ? Promise.race([before, new Promise<void>((done) => setTimeout(done, waitForRunning))]).then(start)
+      : start();
+    keptRows.set(key, mine);
+    const ended = mine.promise.then(
+      () => undefined,
+      () => undefined,
+    );
+    runningRows.set(key, ended);
+    void ended.then(() => runningRows.get(key) === ended && runningRows.delete(key));
     // A failed load isn't kept, so the next visit tries again.
-    keptRows.set(key, loading);
-    const mine = loading;
-    loading.then(
+    mine.promise.then(
       (value) => value === null && keptRows.get(key) === mine && keptRows.delete(key),
       () => keptRows.get(key) === mine && keptRows.delete(key),
     );
+    read = mine;
   }
-  const rows = await loading;
+  const rows = await read.promise;
   return rows && { packs: [...rows.packs], entries: [...rows.entries], ...(rows.asOf ? { asOf: rows.asOf } : {}) };
 }
 
@@ -502,7 +538,11 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
 
 /** Forget a campaign's setting rules (after the GM changes them), for everyone signed in on this device; all of them without one. */
 export function forgetCampaignSetting(campaignId?: string): void {
-  for (const map of [kept, keptRows]) {
-    for (const key of [...map.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) map.delete(key);
-  }
+  const named = (key: string) => campaignId === undefined || key.endsWith(`:${campaignId}`);
+  for (const key of [...kept.keys()]) if (named(key)) kept.delete(key);
+  // A read of the rows that is still waiting its turn will ask the database after this moment, so it is as fresh as
+  // a new one: it stays, and the screens that come now share it. With no campaign named (sign-out, a test's start)
+  // everything goes.
+  for (const [key, read] of [...keptRows]) if (named(key) && (read.started || campaignId === undefined)) keptRows.delete(key);
+  if (campaignId === undefined) runningRows.clear();
 }

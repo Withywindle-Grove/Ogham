@@ -68,7 +68,8 @@ import {
 import { dueOnJump } from '../modules/expedition/schedule.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { hitQueuesEncounter, setEncounterWatch, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { hitQueuesEncounter, setEncounterWatch, loadMetEncounters, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
 import {
@@ -175,6 +176,9 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
+import { EncounterLoop } from './EncounterCardRun.tsx';
+import { metCardParts } from './placeMeet.ts';
+import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -345,6 +349,26 @@ export function SceneTime({
   const [departPick, setDepartPick] = useState<string | null>(null);
   // The reminder card (this device's, the GM's): what came due, merged with counts, and what the last advance added.
   const [card, setCard] = useSticky<CardLine[]>(sticky('card'), []);
+  // The due encounter checks this device dismissed (check.dismiss, EN6), by the dismissal's id: an Undo of one, from the
+  // toast or the log (one Undo), puts its line back on this card. Another device has none, so its card is never rebuilt
+  // (SB-2).
+  const [dismissedHere, setDismissedHere] = useSticky<Record<string, CardLine>>(sticky('dismissed'), {});
+  // A dismissal undone (the toast's Undo or the log's, SB-2): its line comes back on this device's card, once.
+  useEffect(() => {
+    const ids = Object.keys(dismissedHere);
+    if (ids.length === 0) return;
+    let live = true;
+    void loadUndoneDismissals(db, ids).then((undone) => {
+      if (!live || !undone || undone.length === 0) return;
+      const back = undone.map((id) => dismissedHere[id]).filter((l): l is CardLine => !!l);
+      setDismissedHere((was) => Object.fromEntries(Object.entries(was).filter(([id]) => !undone.includes(id))));
+      setCard((c) => mergeCard(c, back.map((l) => ({ ...l, count: 1 }))));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, dismissedHere, setDismissedHere, setCard, version, logVersion]);
+
   const [cardTitle, setCardTitle] = useSticky<string | null>(sticky('cardTitle'), null);
   const [lastFresh, setLastFresh] = useSticky<CardLine[]>(sticky('lastFresh'), []);
   // The same lines, read by a toast's Undo: the toast is made during its advance, before this render's lastFresh
@@ -614,12 +638,15 @@ export function SceneTime({
   }, [db, gm, compact, campaign.id, logVersion, version]);
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
   const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
+  // The cards made at a place (EN5, encounter.meet), drawn after the hits' cards.
+  const [metCards, setMetCards] = useState<MetCard[] | null>([]);
   useEffect(() => {
     if (!gm || compact || !expeditionId) return;
     let current = true;
-    void loadWaitingEncounters(db, campaign.id, expeditionId).then((found) => {
+    void Promise.all([loadWaitingEncounters(db, campaign.id, expeditionId), loadMetEncounters(db, campaign.id, expeditionId)]).then(([found, atPlaces]) => {
       if (!current) return;
       setWaiting(found);
+      setMetCards(atPlaces);
       setWaitingRead({ expedition: expeditionId, ok: found !== null });
     });
     return () => {
@@ -676,9 +703,14 @@ export function SceneTime({
     return {
       name: entry.name,
       description: statBlockLines.get(id) ?? null,
+      // The pack's short name (G-293): the other side's name on the encounter's answers (enc-16).
+      shortName: shortNameOf(entry.data),
       full: { shown: layOutStatBlock(entry.data, pack?.statBlockLayout ?? null, entryName), source: sourceLine(entry.data.source, pack?.shortName ?? '', entryName, undefined, pack?.sourceTitles ?? {}) },
     };
   };
+  // A card made at a place (EN5): each piece met as its Detail row, and as the other side's name reads it.
+  const atHandRead = useMemo(() => (setting ? { packs: setting.packs, entries: setting.all } : null), [setting]);
+  const metPartsOf = (card: MetCard) => (atHandRead ? metCardParts(card.encounter.pieces ?? [], atHandRead) : { details: [], others: [] });
   const tables = useMemo(() => {
     const map = new Map<string, ReadTable>();
     // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
@@ -1290,11 +1322,12 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: EncounterCard) {
-    const shown = revealOf(card);
+  async function doneWaiting(card: WaitingCard) {
+    // A card made at a place (EN5) has no hit, and so no reveal.
+    const shown = card.hit ? revealOf(card) : null;
     const done = await act(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
-    if (hit?.result.id === card.hit.id) setHit(null);
+    if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
@@ -1368,7 +1401,26 @@ export function SceneTime({
   function dismissCheck(line: CardLine) {
     setCard((c) => takeOne(c, line.key));
     const encounter = line.check ? hitQueuesEncounter(line.check, reminders) : false;
-    show({ text: encounter ? 'Encounter check dismissed.' : `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+    if (!encounter) {
+      show({ text: `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+      return;
+    }
+    void dismissEncounterCheckNow(line);
+  }
+
+  /**
+   * EN6 (G-225; 65-9): an encounter check's Dismiss is check.dismiss, the GM's line by the check's shown name. The toast's
+   * Undo is the log's Undo (event.undo of the newest check.dismiss); either way the line comes back on this card when
+   * the undone dismissal is read back (below). Refused, the line comes back at once with the reason.
+   */
+  async function dismissEncounterCheckNow(line: CardLine) {
+    const made = await act(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
+    if (!made) {
+      setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+      return;
+    }
+    setDismissedHere((was) => ({ ...was, [made.id]: line }));
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss') });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
@@ -1731,6 +1783,8 @@ export function SceneTime({
     setSwitches({ ...SWITCHES_OFF });
     // The expedition's own lines leave the card; the GM's reminders stay.
     setCard((c) => c.filter((l) => l.group === 'gm'));
+    // So are the encounter checks dismissed on it: an Undo of one now rebuilds no line (SB-2).
+    setDismissedHere({});
     // Those lines are gone, so an Undo after this takes nothing off the card (the GM's lines stay).
     setEndedLines({ id: expedition.id, lines: lastFreshNow.current });
     setLastFresh([]);
@@ -2866,8 +2920,28 @@ export function SceneTime({
           {/* The cards are a source of "Waiting for you" (S8a, sceneWaiting.tsx): in its panel on the GM's place page;
               else here. */}
           {gm && expedition && (
+            <EncounterLoop
+              db={db}
+              user={user}
+              campaignId={campaign.id}
+              cards={[...(waiting ?? []), ...(metCards ?? [])]}
+              tables={tables}
+              statBlock={statBlockRef}
+              setting={setting}
+              mode={mode}
+              settings={settings}
+              // The encounter's group's characters (a split party), else the whole party's (SB-6). A card that names no
+              // group (made before a split, or the party's own check) is group 1's, as the database sends its lines.
+              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null) ?? 1))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              metPieces={(card) => metPartsOf(card).others}
+              refresh={`${logVersion}:${version}`}
+            >
+              {(loopFor) => (
               <EncounterWaitingSource
+                loopFor={loopFor}
                 cards={waiting}
+                met={metCards}
+                metDetails={(card) => metPartsOf(card).details}
                 tables={tables}
                 statBlock={statBlockRef}
                 describe={describeRow}
@@ -2889,6 +2963,8 @@ export function SceneTime({
                 accent={owner === 'waiting'}
                 lead={waitingOn ? hitItems : []}
               />
+              )}
+            </EncounterLoop>
           )}
           {/* One way to the tables (the approval's fix 3, 2026-11-18; sf-3, ⚑ 4): during an expedition the ⋯ menu's
               "Encounter tables", with the library ("Table library ›", the pins) at the foot of its screen; without one,

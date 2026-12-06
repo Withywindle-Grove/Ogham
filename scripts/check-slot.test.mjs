@@ -1,5 +1,6 @@
 // Tests for the check slot (scripts/check-slot.sh): it refuses a commit that would run no check, lets a docs-only
-// commit through without its lock, and removes a node_modules/node_modules link before it runs. Bash and symlinks: skipped on Windows (CI runs them on Linux).
+// commit through without its lock, removes a node_modules/node_modules link before it runs, and stops at once when
+// the disk is nearly full. Bash and symlinks: skipped on Windows (CI runs them on Linux).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,7 @@ let root;
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
 
 /** A throwaway repository, with its own lock and log folder for the slot. */
-function setUp() {
+function setUp(extraEnv = {}) {
   root = mkdtempSync(join(tmpdir(), 'check-slot-'));
   const repo = join(root, 'repo');
   const locks = join(root, 'locks');
@@ -22,10 +23,13 @@ function setUp() {
   mkdirSync(locks);
   const env = withoutGitVariables(process.env, {
     OGHAM_CHECK_TMP: locks,
+    // No disk floor unless a test sets one: the host may have under 5 GB free (review of #681, finding 4).
+    OGHAM_CHECK_MIN_FREE_GB: '0',
     GIT_AUTHOR_NAME: 'Test',
     GIT_AUTHOR_EMAIL: 'test@example.invalid',
     GIT_COMMITTER_NAME: 'Test',
     GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    ...extraEnv,
   });
   execFileSync('git', ['init', '-q'], { cwd: repo, env });
   const run = (...args) => spawnSync('bash', [slot, ...args], { cwd: repo, env, encoding: 'utf8' });
@@ -185,5 +189,31 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(lstatSync(join(repo, 'node_modules', 'node_modules')).isDirectory()).toBe(true);
     expect(existsSync(join(repo, 'node_modules', 'node_modules', 'keep.txt'))).toBe(true);
     expect(log()).not.toContain('removed link');
+  });
+
+  // Each run says how much disk is free on the folder's filesystem before it starts (retro of the creation loop,
+  // finding 2: a full disk failed a commit after 275 s).
+  it('prints the free disk at the start of a run', () => {
+    const { run } = setUp();
+    const result = run('true');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^check-slot: \d+ GB free on this folder's disk\.$/m);
+  });
+
+  // Under the floor (5 GB; a test lowers the disk's reading by raising the floor), the run stops at once, before the
+  // lock and the command, with a plain message, and writes an end line so a waiting builder sees it stopped.
+  it('stops at once, with a plain message and an end line, when the disk is nearly full', () => {
+    const { repo, run, log } = setUp({ OGHAM_CHECK_MIN_FREE_GB: '999999' });
+    const result = run('sh', '-c', 'touch ran');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('the disk is nearly full');
+    expect(result.stdout).toContain('git worktree remove');
+    expect(existsSync(join(repo, 'ran'))).toBe(false);
+    expect(log()).toMatch(new RegExp(` end disk rc=1 secs=0 ${repo}\n`));
+    expect(log()).not.toContain('start ');
+    // The end line is followed by an out line naming a file that holds the stop's message (review of #681, finding 2).
+    const out = /^\S+ out disk (\S+)$/m.exec(log())?.[1];
+    expect(out).toBeDefined();
+    expect(readFileSync(out, 'utf8')).toContain('the disk is nearly full');
   });
 });

@@ -1,0 +1,80 @@
+// Start encounter on the GM's place card (the encounter loop, EN5: docs/specs/encounter-loop.md, "EN5. The place";
+// page 65, 65-2 and 65-11 C, approved 2026-12-05). On the card's foot beside "+ Piece", plain, where at least one piece
+// can meet the party (the piece-kind rule, placeMeet.ts). One such piece: the tap runs `encounter.meet` for it, and the
+// run of sheets opens over the new "An encounter" card in "Waiting for you" (runAsk.tsx asks the cards' run host).
+// Two or more: "Who do they meet?" first, the find sheet's rows, one a piece by its name and count, then "All of them";
+// a row's tap meets that piece, "All of them" every one. The pick writes nothing by itself.
+import { useRef, useState, type ReactNode } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { meetEncounter } from '../modules/expedition/encounterPlay.ts';
+import { Dialog } from '../ui/Dialog.tsx';
+import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { countedName } from './BookDetail.tsx';
+import { useLogChanged } from './campaignLog.tsx';
+import type { Meetable } from './placeMeet.ts';
+import { useAskRun } from './runAsk.tsx';
+import { registry } from './services.ts';
+import './HoardSheet.css';
+
+/** The words of "Who do they meet?"'s last row. */
+export const ALL_OF_THEM = 'All of them';
+
+/**
+ * Start encounter for a place's card (null where no piece can meet the party), and "Who do they meet?" while it is
+ * open. `group` is the group that meets them in a split party (null with one group).
+ */
+export function useMeetAtPlace({
+  db,
+  user,
+  campaignId,
+  placeId,
+  group,
+  placeName,
+  meetables,
+  phone,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  placeId: string | null;
+  group: number | null;
+  placeName: string;
+  meetables: readonly Meetable[];
+  phone: boolean;
+}): { button: ReactNode; sheet: ReactNode } {
+  const show = useToast();
+  const ask = useAskRun();
+  const changed = useLogChanged();
+  const [picking, setPicking] = useState(false);
+  const busy = useRef(false);
+
+  const meet = async (picked: readonly Meetable[]) => {
+    setPicking(false);
+    if (!placeId || busy.current) return;
+    busy.current = true;
+    const result = await runCommand(registry, db, user, meetEncounter, { campaignId, placeId, pieces: picked.map((m) => m.meet), group });
+    busy.current = false;
+    if (!result.ok) return show({ text: result.message, error: true });
+    // The card is drawn by the Scene's waiting cards, read again now; the run opens over it once it is there.
+    ask(result.value.id);
+    changed();
+  };
+
+  const button =
+    meetables.length > 0 && placeId ? (
+      <StackedButton icon="hunting-horn" label="Start encounter" aria-haspopup="dialog" onClick={() => (meetables.length === 1 ? void meet(meetables) : setPicking(true))} />
+    ) : null;
+  const sheet = picking ? (
+    <Dialog label="Who do they meet?" over={placeName || undefined} side={!phone} onClose={() => setPicking(false)}>
+      <RowList label="Who do they meet?" dotted>
+        {meetables.map((m) => (
+          <ListRow key={m.key} title={<span className="hoard-sheet__name">{countedName(m.name, m.count)}</span>} openLabel={countedName(m.name, m.count)} onOpen={() => void meet([m])} />
+        ))}
+        <ListRow title={ALL_OF_THEM} onOpen={() => void meet(meetables)} />
+      </RowList>
+    </Dialog>
+  ) : null;
+  return { button, sheet };
+}

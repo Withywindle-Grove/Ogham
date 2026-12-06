@@ -240,6 +240,10 @@ export interface Mode {
   fallback: boolean;
   /** The wilderness parts (travel budget, routes, sleep, cooking; M5b; wildPack.ts). */
   wild: WildRules;
+  /** The unit an encounter's distance is measured in, as the pack wrote it (07 `distanceUnit`, G-292); absent when it gives none. */
+  distanceUnit?: string;
+  /** The roll that gives an encounter's distance, as written (07 `distanceRoll`, G-292); read by encounterSequence.ts. */
+  distanceRoll?: string;
 }
 
 export interface SpecialSeason {
@@ -544,6 +548,8 @@ export function readMode(data: Record<string, unknown>): Mode | null {
     note: noteOf(data),
     fallback: false,
     wild: readWild(data),
+    ...(text(data.distanceUnit) ? { distanceUnit: (data.distanceUnit as string).trim() } : {}),
+    ...(text(data.distanceRoll) ? { distanceRoll: (data.distanceRoll as string).trim() } : {}),
   };
 }
 

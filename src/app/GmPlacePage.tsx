@@ -79,6 +79,8 @@ import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
+import { meetablesAt } from './placeMeet.ts';
+import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
@@ -462,6 +464,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     [linesPackId, linesEntryId, packData],
   );
   const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
+  // Start encounter (EN5; page 65, 65-2): who the party can meet here, the party's place only, during an expedition.
+  const meetables = useMemo(() => (!reading && !between && cardLines ? meetablesAt(ordered, linesPlace, cardLines.read) : []), [reading, between, cardLines, ordered, linesPlace]);
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, phone });
   const foldRows = !reading && cardLines ? { statLines: cardLines.fold.statLines, items: cardLines.fold.items, onPieces: cardLines.onPieces } : null;
   const foldHasRows = !!foldRows && foldRows.statLines.length + foldRows.items.length > 0;
 
@@ -701,7 +706,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       )}
       {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
           at the right; the form takes the whole line, so they stay in view under it. */}
-      <div className="place-page__foot">
+      {/* With Start encounter, on a phone the three stacked buttons share one row and the count has its own line (65-11 C). */}
+      <div className={`place-page__foot${meeting.button ? ' place-page__foot--meet' : ''}`}>
         {editing ? (
           <AddPiece
             key={`edit:${editing.id}:${editing.version}`}
@@ -721,11 +727,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             page
             first={!pieces.some((p) => p.kind === 'description')}
             onAdd={actions.add}
-            beside={<PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />}
+            beside={
+              <>
+                <PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />
+                {meeting.button}
+              </>
+            }
           />
         )}
         {footEnd}
       </div>
+      {meeting.sheet}
     </div>
   );
 
