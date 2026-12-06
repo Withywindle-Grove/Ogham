@@ -93,5 +93,5 @@ Why A: one line fewer in a short card; the padding parts reading from acting.
 - The magic loop's Powers lines (mg-12) are on `magic-loop`, not yet on `main`; page 70 draws them as 68-E1 does.
 - Frames 16-A2, 16-A2b and 18-C3, named in 06, have no file in the repository.
 - The phone frames wait on cef-2 to cef-4 before Claude approves them.
-- Not checked: a screen reader, Larger text, WebKit, an independent critique (the `impeccable` skill is not installed here; done by hand).
+- Not checked: a screen reader, Larger text, WebKit. The critique and the phone audit on page 70 were run from the `impeccable` skill's text by a second worker on 2026-12-06 (findings 1 to 18; no detector or linter ran). Findings 3 and 5 bear on cef-4's why: on page 70's phone frames the sheet does not cover the row.
 - Build cost: small if A throughout (CSS on `.book-heading` and `.entry-panel__foot`, one change in `traitHeadings` and `BookBody`), but cef-1 A redraws the Player tab's layout baselines.
