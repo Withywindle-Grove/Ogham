@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>December: page 69, encounter loop B, sitting A (arriving at an Area’s arrival place from Depart, the free trip back on Move on, what players read, the distance’s unit indoors). For sitting A, 6 December 2026; not ruled, not approved</title>
+<link rel="stylesheet" href="../creation/final/final.css">
+<link rel="stylesheet" href="../scene/scene.css">
+<link rel="stylesheet" href="../scene/scene-seq.css">
+<link rel="stylesheet" href="december.css">
+<link rel="stylesheet" href="../shared/book.css">
+<style>
+  /* This page's own rules. Type, the book format, the stacked button, the sheet's title, the pop-up, the tapped table and
+     the corners come from ../shared/book.css and are not restated here. */
+  /* (1) copied as they stand from page 24 (and through it pages 04, 12, 16, 18 and 23): the layout of the parts reused here */
+  .lbl { font-size:14px; color:var(--muted); margin:0 0 var(--space-2); }
+  .rem { justify-content:center; } .rem .gap { display:none; }
+  .phone .rem .step .nm { display:none; }
+  .ibs { display:inline-flex; gap:var(--space-2); }
+  .btn.sq.ib { padding:6px; }
+  .dcap { display:inline-flex; align-items:center; gap:var(--space-1); font-size:16px; letter-spacing:.04em; margin-right:var(--space-2); vertical-align:bottom; }
+  .dcap svg { color:var(--muted); flex:none; }
+  .phone .dcap { font-size:14px; }
+  .phband { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; margin-top:var(--space-1); }
+  .phibs { display:flex; gap:var(--space-2); margin-top:var(--space-2); }
+  .four { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-4); align-items:start; }
+  .mseq { font-size:14px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .mx { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; flex:none; }
+  .flab { display:block; font-size:14px; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .wait .wb { grid-column:1 / -1; align-items:stretch; }
+  .bk td:first-child, .bk th:first-child { width:96px; }
+  .phone .pdest { grid-template-columns:auto minmax(0,1fr); }
+  .phone .pdest .modes { grid-column:1 / -1; justify-content:flex-start; }
+  .phone .pcard { margin-top:var(--space-3); padding:var(--space-3); }
+  .pdest .modes .btn.stk { width:auto; }
+  .pdest .ot b { overflow-wrap:break-word; word-break:normal; }
+  .dev .band .acts .btn.sq { width:52px; min-height:52px; }
+  .maptools .btn.sq { height:44px; padding:0; }
+  .kw22 { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .inforce .own22 { display:block; margin-top:var(--space-1); }
+  .pk23 { display:flex; align-items:center; gap:var(--space-2); min-height:44px; border-bottom:1px dotted var(--rule); }
+  .due23 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; font-weight:700; margin-top:var(--space-1); }
+  .shown23 p { margin:var(--space-2) 0 0; }
+  .phs23 { display:grid; grid-auto-flow:column; grid-auto-columns:343px; gap:var(--space-4) var(--space-6); align-items:start; }
+  .behind { position:relative; height:52px; overflow:hidden; box-sizing:border-box; }
+  .sheetup.flow { position:relative; max-height:none; }
+  /* (2) new on this page */
+  .fr44 { margin:0 0 var(--space-6); }
+  .fr44 > .cap { font-size:14px; }
+  /* the pop-up's head: its title (or an entry's name) and the X on one line */
+  .pu44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:var(--space-2); align-items:center; margin-bottom:var(--space-2); }
+  .pu44 .ehead, .pu44 .sheet-title { overflow-wrap:break-word; min-width:0; }
+  .popb.w44 { width:440px; }
+  .popb.w72 { width:640px; max-width:720px; }
+  .phone .popb.w44, .popb.ph44 { width:auto; max-width:none; }
+  /* a pop-up centred over a dimmed screen */
+  .pc44 { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:var(--space-4); box-sizing:border-box; }
+  /* tiles centred: each keeps a quarter of the row (two across on a phone) */
+  .facts.c44 { display:flex; flex-wrap:wrap; justify-content:center; }
+  .facts.c44 .fact { flex:0 0 calc((100% - 3 * var(--space-3)) / 4); }
+  .phone .facts.c44 { gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .facts.c44 .fact { flex:0 0 calc((100% - var(--space-2)) / 2); padding-left:var(--space-2); padding-right:var(--space-2); column-gap:var(--space-2); }
+  .phone .facts.c44 .fact .v { font-size:16px !important; white-space:nowrap; }
+  .phone .facts.c44 .fact .k { white-space:nowrap; letter-spacing:0 !important; }
+  .phone .facts.c44 .fact .fi svg { width:20px; height:20px; }
+  .phone .facts.c44 .fact:last-child .v { font-size:14px !important; }
+  .phone .two.pp44 { grid-template-columns:minmax(0,1fr); }
+  /* the encounter's one card: the icon and what was rolled on the first line, the rest across the card */
+  .wait.e44 .wi { grid-row:1; }
+  .wait.e44 > .all { grid-column:1 / -1; }
+  .shown44 { display:flex; align-items:center; gap:var(--space-2); font-size:14px; margin-top:var(--space-2); }
+  /* the detail row: a name the pack links, with its stat line or its rule's first words; the whole row is the tap */
+  .dt44 { display:grid; grid-template-columns:minmax(0,1fr) 20px; gap:var(--space-2); align-items:center; min-height:44px; padding:var(--space-2) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-top:var(--space-2); box-sizing:border-box; }
+  .dt44 .nm { font-weight:700; }
+  .dt44 .st { display:block; font-size:14px; line-height:1.4; overflow-wrap:break-word; }
+  .pr44 { margin-right:var(--space-2); }
+  .gm44 { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-2); }
+  .dot44 { border:0; border-top:1px dotted var(--rule); margin:var(--space-2) 0; }
+  /* the fold "From the book, for the GM": its head is one row, with no eye */
+  .fb44 { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; min-height:44px; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); margin-top:var(--space-3); }
+  .fb44 b { display:block; }
+  .fb44 small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fbb44 { padding:var(--space-3) 0; border-bottom:1px dotted var(--rule); }
+  /* a piece with an arrow before its eye */
+  .piece.ar44 { grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); }
+  .piece > .un44 { grid-column:1 / -1; margin-top:calc(-1 * var(--space-2)); }
+  .un44 .gm44:first-child { margin-top:0; }
+  .sent44 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; margin-top:var(--space-1); }
+  /* the Depart list: the group's head with its fold square; the back row; the search field's label */
+  .gh44 { display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:var(--space-2); align-items:center; min-height:52px; border-bottom:1.5px solid var(--ink); margin-top:var(--space-3); }
+  .gh44 .sclab { margin:0; }
+  .gh44 .btn.sq { width:44px; }
+  .pk23 .ar { margin-left:auto; color:var(--muted); font-size:14px; }
+  .back44 { display:inline-flex; align-items:center; gap:var(--space-1); min-height:44px; padding:0 var(--space-3) 0 var(--space-2); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); margin-bottom:var(--space-2); }
+  .ind44 { padding-left:var(--space-5); }
+  /* "Where to?": an Area's name over its rows */
+  .ah44 { margin:var(--space-3) 0 0; }
+  .ah44:first-child { margin-top:0; }
+  /* the Move on pop-up's foot: Back at the left, Move at the right */
+  .mf44 { display:flex; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-4); }
+  /* the Edit piece form */
+  .fld44 { margin:0 0 var(--space-3); }
+  .fld44 .fl { display:block; font-weight:700; margin-bottom:var(--space-1); }
+  .fld44 .field.area { min-height:96px; }
+  .kind44 { display:grid; grid-template-columns:auto minmax(0,1fr) 20px; gap:var(--space-3); align-items:center; min-height:44px; padding:0 var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); }
+  /* the encounter tables page */
+  .chips44 { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .tp44 { max-width:640px; }
+  .tt .tr { grid-template-columns:4.6em minmax(0,1fr) 24px; }
+  ol.q44 { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.q44 li { margin-bottom:var(--space-2); }
+  .note.big { font-size:16px; color:var(--ink); max-width:760px; }
+  /* the critique: its score table and its numbered findings, as pages 40 and 42 have them */
+  ol.crit { font-size:16px; max-width:760px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  table.sc { border-collapse:collapse; font-size:14px; max-width:760px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  /* (3) redrawn 2026-11-26, to Francis's rulings and the critique's findings he picked */
+  /* the band: a thin rule sets the fold mark apart from the actions; with the words under the marks (a wide screen) the row is the stacked button's height */
+  .vr44 { width:1px; align-self:stretch; background:var(--control); margin:var(--space-1) 0; }
+  .dev .band.w44 .acts .btn.big, .dev .band.w44 .acts .btn.sq { min-height:56px; }
+  .dev .band.w44 .acts .btn.sq { width:56px; }
+  /* the detail row loses its box: a dotted rule above and below, as a piece has (finding 13) */
+  .dt44 { border:0; border-top:1px dotted var(--rule); border-bottom:1px dotted var(--rule); border-radius:0; background:transparent; padding:var(--space-2) 0; }
+  .dt44 + .dt44 { margin-top:0; border-top:0; }
+  .dt44 .st.meta { color:var(--muted); }
+  /* a stat line breaks between pairs; a die stays with its number (finding 12) */
+  .pr44 { display:inline-block; max-width:100%; }
+  .nw44 { white-space:nowrap; }
+  /* the encounter's card: the words at body size; the line that says what was picked, with "Change…" */
+  .ew44 { font-size:16px; line-height:1.5; }
+  .rl44 { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin-top:var(--space-1); }
+  .rl44 .meta { font-size:14px; min-width:0; }
+  .shown44 { align-items:flex-start; }
+  .shown44 svg { flex:none; margin-top:1px; }
+  .phone .wait.e44 .wb.w3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .phone .wait.e44 .wb.w3 .btn.stk { min-width:0 !important; width:100%; padding-left:var(--space-1); padding-right:var(--space-1); }
+  /* at 375 px the encounter's card has no box of its own inside "Waiting for you": two boxes deep, and room for three 88 px buttons */
+  .phone .pcard .wait.e44 { border:0; padding:0; background:transparent; }
+  /* the tapped table's picked row, in the roll's pop-up */
+  table.tap tr.on44 td { background:var(--wash); font-weight:700; }
+  table.tap tr.on44 { outline:2px solid var(--accent); outline-offset:-2px; }
+  /* N2 (picked 2026-11-26): a row found by number has a rule at its leading edge and its range in bold; the wash is the tapped row's */
+  table.tap tr.at44 td:first-child { font-weight:700; box-shadow:inset var(--space-1) 0 0 var(--ink); }
+  .tk44 { float:right; margin-left:var(--space-2); display:inline-flex; }
+  /* N1 (picked 2026-11-26): a reveal waiting to be sent keeps "Reveal…", with the "waiting" tag on the button */
+  .btn.stk .waittag { margin:2px 0 0; font-weight:700; }
+  /* a warning line under a field */
+  .wl44 { display:flex; align-items:center; gap:var(--space-1); font-weight:700; color:var(--warn); margin:calc(-1 * var(--space-1)) 0 var(--space-2); }
+  /* the "…" menu, as page 32 draws it */
+  .menu44 { border:1px solid var(--rule); border-radius:8px; background:var(--popup); box-shadow:0 4px 16px rgb(0 0 0 / 25%); padding:var(--space-1) 0; }
+  .menu44 .mi { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:0 var(--space-4); }
+  .menu44 .mi svg { color:var(--muted); flex:none; }
+  .mdiv44 { border:0; border-top:1px solid var(--rule); margin:var(--space-1) 0; }
+  .sw44 { width:52px; height:44px; display:inline-flex; align-items:center; flex:none; }
+  .sw44 i { display:block; width:52px; height:28px; border-radius:14px; border:1.5px solid var(--control); background:var(--sheet); position:relative; box-sizing:border-box; }
+  .sw44 i::after { content:""; position:absolute; left:3px; top:3px; width:19px; height:19px; border-radius:50%; background:var(--control); }
+  /* skeleton rows; a pop-up that stops at the screen's height, its rows scrolling */
+  .sk44 { height:16px; border-radius:4px; background:var(--rule); margin:0 0 var(--space-3); }
+  .popb.tall44 { display:flex; flex-direction:column; max-height:520px; }
+  .scr44 { position:relative; overflow:hidden; min-height:0; flex:1 1 auto; padding-right:var(--space-3); }
+  .sb44 { position:absolute; right:0; top:var(--space-1); width:4px; height:38%; border-radius:2px; background:var(--control); }
+  .gn44 { display:grid; grid-template-columns:auto 96px; gap:var(--space-3); align-items:center; justify-content:start; margin:0 0 var(--space-3); }
+  .gn44 .fl { font-weight:700; }
+  /* a piece's words that are a tap of their own (a Treasure piece) keep the row's height */
+  .piece .lead[role="button"] { min-height:44px; display:flex; align-items:center; }
+  /* the Depart list: a second level of indent inside a pack */
+  .gh44.ind44 { margin-top:0; padding:var(--space-1) 0 var(--space-1) var(--space-4); border-bottom:1px dotted var(--rule); }
+  .pk23.ind2 { padding-left:calc(var(--space-4) + var(--space-5)); }
+  /* "Where to?": the closed eye and what the players read */
+  .ns44 { display:inline-flex; align-items:center; gap:var(--space-1); }
+  /* the players' pair at 375 px: two stacked buttons of one width; the third tile takes the row */
+  .two.pp44.ph { grid-template-columns:auto minmax(0,1fr); }
+  .two.pp44.ph .btn.stk { width:100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child { flex:0 0 100%; }
+  .phone .facts.c44 .fact:nth-child(3):last-child .v { font-size:16px !important; }
+  /* Knowledge: an unfolded section, its eye on its own heading */
+  .ksec.k44 { align-items:center; }
+  .ksec.k44.open { display:block; }
+  .kh44 { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; gap:var(--space-2); align-items:center; }
+  .kh44 h4 { margin:0; }
+  .ksec.k44 .when { display:flex; align-items:flex-start; gap:var(--space-1); }
+  .ksec.k44 .when svg { flex:none; margin-top:2px; }
+  .ksec.k44 .bk { margin-top:var(--space-1); }
+  /* "Edit piece": the kinds unfold in place; "Remove this piece" as a quiet row */
+  .kind44 { grid-template-columns:minmax(0,1fr) 20px; }
+  .kl44 { border:1.5px solid var(--control); border-top:0; border-radius:0 0 4px 4px; padding:0 var(--space-3); }
+  .kl44 .pk23:last-child { border-bottom:0; }
+  .rm44 { border-bottom:0; margin-top:calc(-1 * var(--space-1)); }
+  table.sc td b.ok { font-weight:700; }
+  /* Page 50’s own rules (G-228): layout only, and the "Checks here" list of page 11 (.chk, copied as drawn). Every value
+     is a token from docs/06: spacing 4/8/12/16/24/32, type 14/16/20, the tap 44. Nothing here is a new part but the "Carries" list: the piece is
+     page 44’s DT1 and TR1, the sheet is the find sheet (TR1). */
+  .phone { width:375px; }
+  .phs23 { grid-auto-columns:375px; }
+  .chk { min-height:44px; display:flex; align-items:center; border-bottom:1px dotted var(--rule); }
+  .chk:last-child { border-bottom:0; }
+  .note.big { font-size:16px; color:var(--ink); max-width:1100px; }
+  .flag { display:inline-block; border:1.5px dashed var(--warn); border-radius:4px; padding:0 var(--space-1); color:var(--ink); font-weight:700; font-size:14px; }
+  table.sc { border-collapse:collapse; font-size:14px; margin:var(--space-2) 0 var(--space-4); color:var(--ink); max-width:1100px; }
+  table.sc td, table.sc th { border:1px solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  ol.crit { font-size:16px; max-width:1100px; padding-left:var(--space-5); color:var(--ink); }
+  ol.crit li { margin-bottom:var(--space-2); }
+  .grey { filter:grayscale(1); }
+  /* the person's things on the piece: one quiet line under "Only you see this." (the Carries line) */
+  .carry { display:block; font-size:14px; color:var(--muted); margin-top:var(--space-1); overflow-wrap:break-word; }
+  .st .carry { margin:0 0 var(--space-1); }
+  .carry b { color:var(--ink); font-weight:700; }
+  .was { font-size:14px; color:var(--muted); margin:var(--space-2) 0 0; }
+
+  /* Page 65's own rules (the encounter loop, sitting A): layout only. Every value is a token from docs/06: spacing
+     4/8/12/16/24/32, type 14/16, the tap 44, the control line 1.5 px, the corner 4 px. No new part: the answers are the
+     Button row (one row, or one under another), a reaction row is its vertical list with two lines of words, the results
+     line is the picked line's shape. */
+  .two65 { display:grid; grid-template-columns:repeat(2, 640px); gap:var(--space-5); align-items:start; }
+  .two65 .pcard { max-width:480px; }
+  .start65 { margin-top:var(--space-2); }
+  .wait.e44 .start65 + .wb { margin-top:var(--space-2); }
+  .res65 { margin-top:var(--space-2); }
+  .res65 > span:first-child { font-size:16px; font-weight:700; min-width:0; overflow-wrap:break-word; }
+  .q65 { font-weight:700; margin:var(--space-4) 0 var(--space-2) !important; }
+  .row4, .row3 { display:grid; gap:var(--space-2); }
+  .row4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  .row3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .col65 { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .col65 .btn { white-space:normal; text-align:center; overflow-wrap:break-word; }
+  /* Distance (enc-23): the Stepper's minus and plus either side of the field (44 px each, 8 px between), the unit, then Next */
+  .dist65 { display:grid; grid-template-columns:44px 96px 44px auto minmax(0,1fr); gap:var(--space-2); align-items:center; }
+  .phone .dist65 { grid-template-columns:44px minmax(56px,1fr) 44px auto auto; }
+  .dist65 .field { text-align:center; }
+  .dist65 .nx65 { justify-self:end; min-width:88px; }
+  .avg65 { font-size:14px; color:var(--muted); margin:var(--space-2) 0 0 !important; }
+  /* the head of sheets 2 to 4 (enc-22, finding 1): a quiet Back at the left, the heading, the X */
+  .pu44.pu65 { grid-template-columns:auto minmax(0,1fr) 44px; }
+  .bk65 { display:inline-flex; align-items:center; gap:var(--space-1); min-height:44px; min-width:44px; padding-right:var(--space-2); font-size:14px; color:var(--muted); box-sizing:border-box; }
+  /* a question Francis has ruled: the mark's line is whole, in the control colour */
+  .flag.ok { border-style:solid; border-color:var(--control); font-weight:400; }
+  /* 06's dark Control border as it stands since sp-22 (2026-11-30): #807564, 3 to 1 or more on every ground it sits on.
+     The shared sheet this page loads still carries the value it replaced (2.97 to 1 on the pop-up). */
+  .dark { --control:#807564; }
+  .rx65 { display:grid; grid-template-columns:4em minmax(0,1fr); gap:var(--space-3); align-items:center; min-height:52px; padding:var(--space-1) var(--space-3); border:1.5px solid var(--control); border-radius:4px; background:var(--sheet); box-sizing:border-box; box-shadow:0 1px 2px rgb(0 0 0 / 18%); }
+  .rx65 .rg { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .rx65 small { display:block; font-size:14px; color:var(--muted); line-height:1.25; }
+  .mod65 { margin:0 0 var(--space-3); }
+  .only65 { display:flex; align-items:center; gap:var(--space-1); font-size:14px; color:var(--muted); margin:var(--space-3) 0 0 !important; }
+  .tag65 { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--ink) !important; font-weight:700; white-space:nowrap; margin-left:var(--space-1); }
+  .logl .tag65 svg { flex:none; }
+  /* the phone's sheet: the pack's words scroll, the answers stay at the foot */
+  .phone.tall65 { position:relative; }
+  .sheetup.pin65 { display:flex; flex-direction:column; max-height:85%; box-sizing:border-box; padding-bottom:var(--space-4); }
+  .pin65 .scr65 { flex:1 1 auto; min-height:0; overflow:hidden; }
+  .pin65 .foot65 { flex:none; border-top:1px solid var(--rule); padding-top:var(--space-1); }
+  .pin65 .foot65 .q65 { margin-top:var(--space-2) !important; }
+  .phone .row4 .btn, .phone .row3 .btn { padding-left:var(--space-1); padding-right:var(--space-1); }
+  .pf65 { display:grid; grid-template-columns:repeat(3, auto); justify-content:space-between; gap:var(--space-2); margin-top:var(--space-2); }
+  .phone .pf65 .btn.stk { min-width:88px; padding-left:var(--space-1); padding-right:var(--space-1); }
+
+
+  /* Page 67's own rules (the fixes loop, sitting A): layout only. Every value is a token from docs/06: spacing
+     4/8/12/16/24/32, type 14/16/20, the tap 44, the control line 1.5 px, the corner 4 px. No new part: the Give button is
+     the Stacked button, the two sends are small secondary buttons in a Button row, the Area's fold is the card's fold
+     ("From the book, for the GM"), the item's rows are the Pack tab's sheet rows (pages 33 and 45, .kv2), the notice is
+     the Imported panel's row (page 24, IM1b). */
+  .two67 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-5); align-items:start; width:1024px; }
+  .three67 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-4); align-items:start; width:1024px; }
+  .two67 .pcard, .three67 .pcard { margin:0; }
+  .two67 .popb, .three67 .popb { max-width:none; width:auto; }
+  /* a Treasure piece whose arrow's place holds the Give button (option A): the words, the button, the eye */
+  .piece.gv67 { grid-template-columns:minmax(0,1fr) auto 44px; align-items:center; }
+  /* option B: the sends under a thing's words, in a Button row */
+  .gvrow67 { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-top:var(--space-2); }
+  .gvrow67 .btn { min-height:44px; }
+  /* a row of a find sheet with a small button at its end in place of the arrow */
+  .pk23 .btn.small { min-height:44px; flex:none; }
+  .pk23.gv { padding:var(--space-1) 0; }
+  /* the crossed eye at the head of a shown piece's GM-only rows (⚑ 6's second option) */
+  .ce67 { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-2); align-items:start; }
+  .ce67 > span { padding-top:var(--space-3); color:var(--muted); display:inline-flex; }
+  /* the Pack tab's item sheet rows, as pages 33 and 45 draw them */
+  .kv67 { display:flex; justify-content:space-between; gap:var(--space-3); min-height:var(--space-6); align-items:center; border-bottom:1px dotted var(--rule); }
+  .kv67 > span:last-child { text-align:right; overflow-wrap:anywhere; min-width:0; }
+  .kv67.gone > span { text-decoration:line-through; color:var(--muted); }
+  /* the GM's line on an item (page 32, M3g): the closed eye, then the words, in the info colour at body size */
+  .gl67 { display:flex; align-items:flex-start; gap:var(--space-2); color:var(--info); margin:var(--space-2) 0; }
+  .gl67 svg { flex:none; margin-top:var(--space-1); }
+  /* a notice row in the Imported panel: the warning sign, the words, what to do */
+  .im67 { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); gap:var(--space-2); align-items:start; padding:var(--space-2) 0; border-bottom:1px dotted var(--rule); }
+  .im67 small { display:block; font-size:14px; color:var(--muted); }
+  .im67 .wn { color:var(--warn); }
+  .opt67 { font-size:14px; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  /* (3) new on page 69 */
+  /* the Depart pop-up's parts, as page 24 wrote them (DP1) */
+  .mfoot { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-4); }
+  .sw3 { display:flex; flex-wrap:nowrap; }
+  .sw3 > span { flex:1 1 auto; justify-content:center; padding:0 var(--space-2); white-space:nowrap; }
+  .phone .sw3 > span { padding:0 var(--space-1); }
+  .pk23.sel { font-weight:700; }
+  /* an Area's heading with its Arrive button: the name, the count, the button, the fold mark */
+  .gh44.gh69 { grid-template-columns:minmax(0,1fr) auto auto 44px; }
+  .gh44.gh69 { padding-bottom:var(--space-1); }
+  .gh69 .btn.small { min-height:44px; }
+  /* on a phone the count goes under the Area's name, so a long name keeps three quarters of the row (the audit's fix) */
+  .phone .gh44.gh69 { grid-template-columns:minmax(0,1fr) auto 44px; row-gap:0; }
+  .phone .gh69 .sclab { grid-column:1; grid-row:1; align-self:end; }
+  .phone .gh69 .meta { grid-column:1; grid-row:2; align-self:start; }
+  .phone .gh69 .btn { grid-row:1 / span 2; }
+  .gh44 .sclab { overflow-wrap:break-word; min-width:0; }
+  /* the Distance sketch's entry row */
+  .dist69 { display:flex; align-items:center; gap:var(--space-2); }
+  .dist69 .field { width:96px; text-align:center; }
+  .dist69 .btn.sq { width:44px; height:44px; padding:0; }
+  .u69 { margin-left:var(--space-1); }
+</style>
+</head>
+<body>
+<script src="../creation/final/final.js"></script>
+<script src="../scene/scene.js"></script>
+<script src="../scene/scene-seq.js"></script>
+<script src="december.js"></script>
+<script src="icons/icons.js"></script>
+<script src="strip.js"></script>
+<script src="../shared/book.js"></script>
+<script>
+{
+// ---- page 44’s parts, copied as drawn (its frames left out) ----
+// ---- parts of pages 18, 23, 24, 30 and 33, as those pages wrote them ----
+const sep = svg(SY.right, 16);
+const go = svg(SY.right, 20);
+const NEW = '<b>Approved by Francis, 2026-11-26: “Approve with picks”.</b>';
+// a part redrawn after his approval, to one of his picks: he has not seen that part as drawn
+const RD = (what) => `<b>Redrawn after his approval, to ${what}.</b>`;
+const AG = '<b>Agreed by Home Two, approved by Francis 26 Nov:</b>';
+const stk = (words, k, o = {}) => `<span class="btn stk${o.accent ? ' accent' : ''}${o.on ? ' on' : ''}" role="button"${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}${o.label ? ` aria-label="${o.label}"` : ''}>${o.sym ? sym(k, 24) : gi(k, 24)}<span>${words}</span></span>`;
+const ruleBtn = (k, words) => `<span class="btn big sqb" role="button" aria-label="${words}">${gi(k, 34)}</span>`;
+const splash = ruleBtn('water-splash', 'Someone fell in');
+const moreBtn = `<span class="btn sq" role="button" aria-label="More">${I.more}</span>`;
+const stt = (label, html) => `<div><p class="lbl">${label}</p>${html}</div>`;
+const num22 = (name) => { const m = /^([0-9]+[.]) (.*)$/.exec(name); return m ? `<span class="keyno">${m[1]}</span>${m[2]}` : name; };
+const STEP5 = [['trumpet', 'Describe'], ['ball', 'Question'], ['sword-brandish', 'Act'], ['wizard', 'Test'], ['chest', 'Resolve']];
+const stripRow = remRow('Sequence of play', STEP5.map(([k, n]) => remStep(gi(k, 32), n, false)));
+const nextTurn = b('Next turn', { big: true, icon: 'clock' });
+// ⚑ 1, ruled 2026-11-26: the encounter's mark is the icon set's crossed swords, in the band, the tile and the card alike
+const SW = (w) => gi('crossed-swords', w);
+const swap = (html, w) => html.split(sym('encounter', w)).join(SW(w));
+// the band's three marks, as built: 52 px squares, read aloud by their words
+const ib = (k, words) => `<span class="btn sq ib" role="button" aria-label="${words}">${gi(k, 30)}</span>`;
+const bandMarks = `<span class="ibs" role="group">${ib('camping-tent', 'Make camp')}${ib('crossed-swords', 'Encounter check')}${ib('exit-door', 'Leave the dungeon')}</span>`;
+// finding 18: where the band has room (1180 px and wider) each mark has its word under it (the stacked button)
+const bandTools = `<span class="ibs" role="group" data-stkgroup>${stk('Camp', 'camping-tent', { label: 'Make camp' })}${stk('Encounter', 'crossed-swords', { label: 'Encounter check' })}${stk('Leave', 'exit-door', { label: 'Leave the dungeon' })}</span>`;
+const dl = (date, rest = '') => `<span class="dcap">${gi('sprout', 18)}${date}</span>${rest}`;
+const DATE = dl('14 Reedmonth, spring', 'Two hours of light left.');
+// finding 5: one fold mark on the page, the chevron (down while folded, up while open); "+" is left to mean "add"
+const foldMark = (open, w = 24) => svg(open ? '<path d="M6 15l6-6 6 6" ' + W + '/>' : '<path d="M6 9l6 6 6-6" ' + W + '/>', w);
+const foldBtn = (open) => `<span class="btn sq fold23" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold the top away' : 'Show the top'}">${foldMark(open)}</span>`;
+const foldSq = (open, name) => `<span class="btn sq" role="button" aria-expanded="${open}" aria-label="${open ? 'Fold' : 'Unfold'} ${name}">${foldMark(open)}</span>`;
+const vr = '<span class="vr44" aria-hidden="true"></span>';
+const dueLine = `<span class="due23" role="status">${I.warn}No light</span>`;
+const F_W = fact('weather', 'Weather', 'Drizzle', 'Wet.');
+const F_L = fact('flame', 'Light', 'Ash’s torch', '4 turns left.');
+const F_R = fact('rest', 'Rest', 'In 5 turns', 'One turn in six.');
+const F_E = swap(fact('encounter', 'Encounter check', 'On every move', `${dieMark(20, 16)}d20`).replace('class="v"', 'class="v" style="font-size:20px;white-space:nowrap"'), 28);
+const tiles = (list) => `<div class="facts c44">${list.join('')}</div>`;
+const T3 = tiles([F_L, F_R, F_E]);
+// the GM's band: the three marks, Next turn, a rule, the fold mark, then the menu last (F3 a, ruled 2026-11-25)
+const gmBand = (title, o = {}) => `${band({ over: 'Session 1. Saltwick Island.', title, ident: DATE + (o.under || ''), acts: [o.words ? bandTools : bandMarks, nextTurn, vr, foldBtn(o.fold === undefined ? true : o.fold), moreBtn] }).replace('class="band"', o.words ? 'class="band w44"' : 'class="band"')}<hr class="dbl">`;
+const gmTop = (title, o = {}) => `${gmBand(title, o)}${T3}${stripRow}`;
+const trail = (last, area = 'The Drowned Harbour') => `<div class="crumb"><a class="x">Saltwick Island</a>${sep}<a class="x">${area}</a>${sep}<b>${last}</b></div>`;
+const headOf = (name, acts) => `<div class="band"><div><h3 class="display">${num22(name)}</h3></div><div class="acts two">${acts}</div></div>`;
+const pair = `<div class="two">${b('Knowledge', { icon: 'book' })}${b('Rules', { icon: 'scales' })}</div>`;
+const SENT = `${dieMark(20, 16)}Roll d20 for an encounter each time the party rows to a new Location.`;
+const waitHead = '<div class="hrow" style="min-height:0;margin-bottom:var(--space-2)"><h2>Waiting for you</h2></div>';
+const waitNone = `<div class="pcard"><h2 style="margin-top:0">Waiting for you</h2><p class="meta" style="margin:0">Nothing waits.</p></div>`;
+const pX = `<span class="mx" role="button" aria-label="Close">${I.close}</span>`;
+const toast = (words, undo = true) => `<div class="toastb" role="status"><span class="tmsg">${words}</span>${undo ? `<span class="tu" role="button">${gi('anticlockwise-rotation', 20)}Undo</span>` : ''}<span class="tb" aria-hidden="true"></span></div>`;
+const frame = (id, cap, body, w = 1024) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:${w}px;max-width:${w}px">${cap}</p><div class="wall bit">${body}</div></div>`;
+const dframe = (id, html) => `<div data-frame="${id}" class="fr44">${html}</div>`;
+const shortPad = (role, inner, cap) => ipad(role, inner, cap).replace('class="dev ipad"', 'class="dev ipad short"');
+const overPop = (role, back, pop, h) => `<div class="dev ipad fixed" style="height:${h}px">${railOf(role)}<div class="main">${topRow(role)}<div class="page">${back}</div></div><div class="veil"></div><div class="pc44">${pop}</div></div>`;
+const phSheet = (behind, inner, o = {}) => `<div class="phone"><div class="behind">${behind}<div class="dim"></div></div><div class="sheetup flow" role="dialog"${o.label ? ` aria-label="${o.label}"` : ''}>${inner}</div></div>`;
+const phBehind = `${phoneBar('The Reed Marches')}`;
+const phGm = (inner, foot = '') => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${foot}${tabBar('gm')}</div>`;
+const phPl = (inner) => `<div class="phone">${phoneBar('The Reed Marches')}<div class="inner">${inner}</div>${tabBar('player')}</div>`;
+const fld = (label, value, o = {}) => `<div class="fld44"><span class="fl">${label}</span><span class="field${o.area ? ' area' : ''}${value ? '' : ' empty'}" role="textbox" aria-label="${label}">${value || '&nbsp;'}</span></div>`;
+const warnLine = (words) => `<p class="wl44" role="alert">${I.warn}<span>${words}</span></p>`;
+const waitTag = '<span class="waittag" style="margin-right:var(--space-1)">waiting</span>';
+
+// ---- the book's figures, invented (the labels are the gallery's own: Level, Armour, Hit points, Attacks, Speed, Morale) ----
+// finding 12: a stat line breaks only between a label and the next label; a die never parts from its number
+const dn = (n, words) => `<span class="nw44">${dieMark(n, 16)}${words}</span>`;
+const fig = (pairs) => pairs.map(([k, v]) => `<span class="pr44"><span class="lbk">${k}</span>${v}</span>`).join(' ');
+const LURK1 = [['Level', '2'], ['Armour', '7'], ['Hit points', dn(8, '2d8 (9)')], ['Attacks', `Bite <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span> and drag under`], ['Speed', '60 swimming'], ['Morale', '8']];
+const EEL1 = [['Level', '1'], ['Armour', '8'], ['Hit points', dn(8, '1d8 (4)')], ['Attacks', `Pinch <span class="nw44">(+0, ${dieMark(4, 16)}1d4)</span>`], ['Speed', '20'], ['Morale', '6']];
+const FERRY1 = [['Level', '1'], ['Armour', '9'], ['Hit points', dn(6, '1d6 (3)')], ['Attacks', `Boat hook <span class="nw44">(+0, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '7']];
+// the detail row: one part, in three homes. Finding 13: no box of its own, a dotted rule above and below; the whole row is the tap.
+// A short row (no line) is the name alone, where the same line already stands once on the card (finding 9; ⚑ 9, ruled 2026-11-26).
+const dRow = (name, o = {}) => `<div class="dt44 all" role="button" aria-label="${name}: read it"><span><span class="nm">${name}${o.count ? ` ×${o.count}` : ''}</span>${o.as ? `<span class="meta">, ${o.as}</span>` : ''}${o.line ? `<span class="st bk">${o.line}</span>` : ''}${o.note ? `<span class="st meta">${o.note}</span>` : ''}</span>${go}</div>`;
+const lurkRow = (n) => dRow('Bog lurker', { count: n, line: fig(LURK1) });
+const eelRow = dRow('Mud crab', { count: 4, line: fig(EEL1) });
+const harlRow = dRow('Old Harl', { as: 'a ferryman', line: fig(FERRY1) });
+// ⚑ 9, ruled 2026-11-26 ("Home Two's fix"): a line is printed once per identical line. Old Harl uses the Ferryman's block, so his row is short;
+// with a block of his own he keeps his own line
+const harlSame = dRow('Old Harl', { as: 'a ferryman', note: 'Same stat line as the Ferryman.' });
+const HARL1 = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (7)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const harlOwn = dRow('Old Harl', { as: 'a ferryman', line: fig(HARL1) });
+const ferryRow = dRow('Ferryman', { count: 3, line: fig(FERRY1) });
+const OIL_L = 'One flask fills a lantern once. Thrown and lit, it burns where it lands.';
+const RING_L = 'Its wearer is steadier against harm. Cursed: it does not come off within sight of the sea.';
+const oilRow = dRow('Lamp oil', { count: 8, line: OIL_L });
+const ringRow = dRow('Ring of the Drowned Bell', { line: RING_L });
+
+// ================= DT: details at hand (⚑ 9, ruled 2026-11-26: "Home Two's fix") =================
+const bookFold = (open, inner = '') => `<div class="fb44" role="button" aria-expanded="${open}"><span><b>From the book, for the GM</b>${open ? '' : '<small>A cog on her side on the bar. Three ferrymen sleep under the sailcloth…</small>'}</span><span class="mx">${foldMark(open, 20)}</span></div>${open ? `<div class="fbb44 bk">${inner}</div>` : ''}`;
+const BOOK = `<p>A cog on her side on the bar, decks awash. Three ferrymen sleep under the sailcloth by day and strip her by night. <b>Old Harl</b> comes for them at dusk.</p><p><b>Below.</b> The hold is flooded to the knee. Four mud crabs have the run of it and pinch at anything that wades.</p><p><b>Stern cabin.</b> A crate of eight flasks of lamp oil, dry, under the fallen beams.</p><div class="aside"><p style="margin-bottom:var(--space-1)"><b>RING OF THE DROWNED BELL</b></p><p>Cast from the bronze of a sunken bell. Its wearer is steadier against harm, and cannot take it off within sight of the sea.</p></div>`;
+const SRC = '<p class="source">p.&nbsp;14</p>';
+// each stat line and each item's line is printed once, on the piece that names it; the fold keeps only the rows no piece names
+const TO_PIECES = '<p class="meta" style="margin:var(--space-2) 0 0">The other stat lines and the items are on their pieces.</p>';
+const bookRows = (harl) => `<h4>Stat lines</h4>${harl}${TO_PIECES}${SRC}`;
+// ⚑ 7, ruled: every piece has the arrow. On a Treasure piece it opens the find sheet (and so do the words); on any other it opens "Edit piece".
+const pieceRow = (html, shown, o = {}) => `<div class="piece ar44"><div class="lead"${o.send ? ' role="button"' : ''}><span>${html}</span></div><span class="mx" role="button" aria-label="${o.send || o.edit}">${go}</span>${eyeBtn(shown)}${o.under ? `<div class="un44">${o.under}</div>` : ''}</div>`;
+const gmOnly = (row) => `<span class="gm44">Only you see this.</span>${row}`;
+const P_DESC = pieceRow(`A cog on her side on the bar, decks awash, her <b class="kw22">mast</b> showing at every tide. Someone has stretched a <b class="kw22">sailcloth</b> over the stern.`, true, { edit: 'The description: edit this piece' });
+const P_SAIL = (row) => pieceRow('<b>Sailcloth.</b> Three men sleep under it, a boat hook beside them.', false, { edit: 'Sailcloth: edit this piece', under: gmOnly(row) });
+const P_HOLD = (row) => pieceRow('<b>Hold.</b> Black water to the knee. Something moves in it.', false, { edit: 'Hold: edit this piece', under: gmOnly(row) });
+const P_BOX = pieceRow('<b>Strongbox.</b> 240 herons, two moon opals, four boat hooks and a hooded lantern, under a rotted sailcloth.', false, { send: 'Strongbox: send its things' });
+const P_RING = (sent, row = ringRow) => pieceRow('<b>Bronze ring.</b> A plain band of old bronze, on a hook by the cabin door.', true, { send: sent ? 'Bronze ring: sent to Wren. Open it' : 'Bronze ring: send it', under: `${sent ? `<span class="sent44">${sym('check', 16)}Sent to Wren.</span>` : ''}${gmOnly(row)}` });
+const P_OIL = (row = oilRow) => pieceRow('<b>Crate.</b> Eight flasks of lamp oil, dry.', true, { send: 'Lamp oil: send it', under: gmOnly(row) });
+const pieceFoot = (n, of) => `<div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2)">${stk('+ Piece', 'jigsaw-piece')}<span class="meta" style="flex:1;text-align:right">${n} of ${of} shown</span>${stk('Hide all', 'cancel').replace(gi('cancel', 24), sym('eyeshut', 24))}</div>`;
+const WRECK = '2. The Wreck, turn&nbsp;3';
+const wreckHead = (accent = true) => `${trail('2. The Wreck')}${headOf('2. The Wreck', splash + b('Move on', { big: true, accent, icon: 'travel' }))}`;
+// ================= TR: found treasure =================
+const sendHead = (over, title) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">${over}</span><span class="sheet-title">${title}</span></span>${pX}</div>`;
+// a list row: with the arrow it opens something; without, it acts at once (finding 5: the arrow means only "opens")
+const lrow = (k, words, o = {}) => `<div class="pk23" role="button">${o.sym ? sym(k, 24) : gi(k, 24)}<span style="flex:1">${words}</span>${o.act ? '' : go}</div>`;
+const editRow = lrow('quill-ink', 'Edit the piece’s words');
+const RINGW = '<div class="bk"><p>A plain band of old bronze, on a hook by the cabin door.</p></div>';
+const ringSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}${editRow}`;
+const oilSheet = `${sendHead('2. The Wreck', 'Crate')}<div class="bk"><p>Eight flasks of lamp oil, dry.</p></div><div class="pk23" role="button"><span style="flex:1"><b>Lamp oil ×8</b></span>${go}</div>${editRow}<div class="mf44" style="justify-content:flex-end">${stk('Send all', 'open-palm', { accent: true })}</div>`;
+const sentSheet = `${sendHead('2. The Wreck', 'Bronze ring')}${RINGW}<p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;3.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}${editRow}`;
+// ---- this page ----
+// Invented names and numbers only. Mother Sedge, the customs warden, is a pack's person (`npcs`) with
+// `"holds": [ { "itemId": "mf-wardens-lantern" }, { "itemId": "mf-iron-key", "note": "On a cord at her neck" } ]`.
+// She shows to the GM as a person piece at "4. The Customs Shed" (the room's `playerView.people` names her `npcId`).
+const SHED = '4. The Customs Shed';
+const SHEDT = '4. The Customs Shed, turn&nbsp;6';
+const WATCH = '6. The Watch House';
+const SEDGE = [['Level', '2'], ['Armour', '8'], ['Hit points', dn(6, '2d6 (8)')], ['Attacks', `Boat hook <span class="nw44">(+1, ${dieMark(6, 16)}1d6)</span>`], ['Speed', '40'], ['Morale', '9']];
+const sedgeRow = dRow('Mother Sedge', { as: 'the customs warden', line: fig(SEDGE) });
+// finding 5 (ruled dg-19): on a phone the Carries line sits above the stat line, under her name
+const sedgeRowPh = (carry) => dRow('Mother Sedge', { as: 'the customs warden', line: `${carry}${fig(SEDGE)}` });
+const carryLine = (things, before = '') => `<span class="carry">${things ? `<b>Carries:</b> ${things}.` : '<b>Carries</b> nothing now.'}${before ? ` ${before}` : ''}</span>`;
+const P_SHED = pieceRow('A low shed of tarred planks, a brazier, a ledger chained to the desk.', true, { edit: 'The description: edit this piece' });
+const P_SEDGE = (things, before, phone = false) => pieceRow('<b>A tall woman</b> in a salt-stiff coat, a lantern on a pole at her side.', true, { send: 'Mother Sedge: her things', under: gmOnly(phone ? sedgeRowPh(carryLine(things, before)) : `${sedgeRow}${carryLine(things, before)}`) });
+const shedHead = (accent = true) => `${trail(SHED, 'Port Saltwick')}${headOf(SHED, b('Move on', { big: true, accent, icon: 'travel' }))}`;
+const BOTH = 'Warden’s lantern, iron key';
+const SEDGEW = '<div class="bk"><p>A tall woman in a salt-stiff coat, a lantern on a pole at her side.</p></div>';
+const thing = (name, line = '') => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b>${line ? `<small class="meta" style="display:block">${line}</small>` : ''}</span>${go}</div>`;
+const sentThing = (name, to) => `<div class="pk23" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${name}</b><span class="sent44">${sym('check', 16)}Sent to ${to}.</span></span>${go}</div>`;
+// The person's sheet: the find sheet (TR1) in the person's dress: over it the place, its title her name; the piece's
+// words; "Carries" and a row a thing; the edit row. Finding 1 (ruled dg-19): no "Send all" on a person's sheet
+const herSheet = (rows, o = {}) => `${sendHead(o.at || SHED, 'Mother Sedge')}${SEDGEW}<p class="sclab" style="margin-top:var(--space-2)">Carries</p>${rows}${o.was || ''}${editRow}`;
+const sheetBoth = herSheet(`${thing('Warden’s lantern', 'A lantern on a pole')}${thing('Iron key', 'On a cord at her neck')}`);
+// One thing, tapped: the one-thing sheet of TR1, over it her name
+const lanternSheet = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div>${lrow('open-palm', 'To a character')}${lrow('swap-bag', 'To the party stash')}`;
+const lanternSent = `${sendHead('Mother Sedge', 'Warden’s lantern')}<div class="bk"><p>A lantern on a pole.</p></div><p class="sent44" role="status" style="margin:0 0 var(--space-2)">${sym('check', 16)}Sent to Wren, turn&nbsp;6.</p>${lrow('anticlockwise-rotation', 'Take it back', { act: true })}`;
+const sheetOneSent = herSheet(`${sentThing('Warden’s lantern', 'Wren')}${thing('Iron key', 'On a cord at her neck')}`);
+// ---- page 44’s “Where to?” rows (WT1) and Knowledge sheet (KN1), copied as drawn ----
+const MI = { Row: 'paddles', Swim: 'double-fish', Walk: 'leather-boot' };
+const wayBtn = ([w, t]) => `<span class="btn stk" role="button">${gi(MI[w], 24)}<span>${w}</span><small>${t}</small></span>`;
+const dest = (to, sub, modes) => `<div class="pdest"><span>${sym('travel', 24)}</span><span class="ot"><b>${num22(to)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="modes" data-stkgroup>${modes.map(wayBtn).join('')}</span></div>`;
+const areaHead = (name) => `<p class="sclab ah44" data-sc>${name}</p>`;
+const R1 = [['Row', '1&nbsp;turn']], R2 = [['Row', '1&nbsp;turn'], ['Swim', '3&nbsp;turns']], W2 = [['Walk', '2&nbsp;turns']];
+// finding 21: the closed eye and what the players read, in place of a sentence on every row
+const notShown = (reads) => `<span class="ns44" role="note" aria-label="Not shown yet. Players read: ${reads}">${sym('eyeshut', 16)}${reads}</span>`;
+const kHead = (over) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">${over}</span><span class="sheet-title">Knowledge</span></span>${pX}</div>`;
+const kFacts = (rows) => rows.map(([k, v]) => `<p style="margin:0 0 var(--space-1)"><b>${k}.</b> ${v}</p>`).join('');
+const AREA = 'The Drowned Harbour';
+// finding 4, ruled "Whole Area": a folded section has no eye; unfolded, the eye is on the section's own heading, and one line says how far a share goes
+const kSec = (title, first, o = {}) => (o.open
+  ? `<div class="ksec k44 open"><div class="kh44"><h4>${title}</h4>${eyeBtn(!!o.shared)}<span class="mx" role="button" aria-expanded="true" aria-label="Fold ${title}">${foldMark(true, 20)}</span></div><div class="bk">${o.open}</div><div class="when" role="status">${o.shared ? `${sym('eye', 16)} ${o.shared}` : o.reach}</div></div>`
+  : `<div class="ksec k44" role="button" aria-expanded="false" aria-label="Unfold ${title}"><div><h4>${title}</h4><p class="first">${first}</p>${o.shared ? `<div class="when">${sym('eye', 16)} ${o.shared}</div>` : ''}</div><span class="mx">${foldMark(false, 20)}</span></div>`);
+// ================= parts of page 67 (the fixes loop, sitting A), as that page wrote them =================
+// Invented names, words and numbers only: Saltwick Island, The Drowned Harbour, The Sunken Mill, Wren, Ash, a bog lurker's
+// kin. Nothing here is copied from a book or a private pack. The rulings: docs/design/rulings/fixes-loop-a-2026-12-05.md.
+const FL = (n) => `<span class="flag">⚑ ${n}</span>`;
+const RULED = (w) => `<span class="flag ok">Ruled 5 Dec: ${w}</span>`;
+const OKC = (w) => `<span class="flag ok">${w}</span>`;
+const NC = '<b>Not chosen.</b>';
+const cap67 = (id, cap, html, w = 1024) => `<div data-frame="${id}" class="fr44"><p class="cap" style="width:${w}px;max-width:${w}px">${cap}</p>${html}</div>`;
+const optl = (w) => `<p class="opt67">${w}</p>`;
+
+// ================= page 69: encounter loop B, sitting A =================
+// Invented names, words and numbers only: Saltwick Island, Reedmouth, The Drowned Harbour, The Shingle Beach, The Sunken
+// Mill. Nothing here is copied from a book or a private pack. The draft rulings: docs/design/rulings/encounter-loop-b-a-2026-12-06.md.
+const LEAN = '<span class="flag ok">The lean</span>';
+const OPEN = (n) => `<span class="flag">⚑ ${n}, open</span>`;
+const ASB = '<b>As built.</b>';
+const cap69 = cap67;
+const AREA2 = 'The Sunken Mill';
+// ---- parts of page 24 (DP1) and page 44 (DP3), as those pages wrote them ----
+const bg = (words, k, o = {}) => b(words, o).replace('>' + words + '<', '>' + gi(k, o.big ? 24 : 20) + words + '<');
+const TDATE = dl('12 Reedmonth, spring', 'Morning.');
+const townBand = `${band({ over: 'Session 1. In town.', title: 'Reedmouth, day 1', ident: TDATE, acts: [bg('Advance time', 'hourglass', { big: true }), bg('Depart', 'journey', { big: true, accent: true }), moreBtn] })}<hr class="dbl">`;
+const sw3 = (on) => `<span class="sw2 sw3" role="group" aria-label="Exploration method">${['Dungeon', 'Wilderness', 'Point to point'].map((m) => `<span${m === on ? ' class="on"' : ''} role="button" aria-pressed="${m === on}">${m}</span>`).join('')}</span>`;
+const startBtn = `<div class="mfoot">${stk('Start', 'campfire', { accent: true })}</div>`;
+const depHead = `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">Reedmouth, day 1</span><span class="sheet-title">Depart</span></span>${pX}</div>`;
+const whereBtn = (name, area) => opt(name, area, { icon: 'travel', right: go }).replace('class="opt"', 'class="opt" style="margin-top:0"');
+const departBody = (name, area, method) => `${depHead}<span class="flab" style="margin-top:0">Where?</span>${whereBtn(name, area)}<span class="flab">Exploration method</span>${sw3(method)}${startBtn}`;
+const DEP_NONE = departBody('Pick a Location', '', '');
+const DEP_ARR = departBody(num22('0. Arrival'), 'The Sunken Mill', 'Point to point');
+const DEP_DUN = departBody(num22('0. Arrival'), 'The Sunken Mill', 'Dungeon');
+const DEP_LONG = departBody(num22('0. Arrival'), 'The Drowned Harbour and the Wrecks of the Outer Bar', 'Point to point');
+const needPop = `<div class="popb" role="dialog" aria-label="Pick a Location first"><div class="hd"><span class="sheet-title">Pick a Location first</span>${pX}</div><p>An expedition starts at a Location.</p><div style="display:flex;justify-content:flex-end;margin-top:var(--space-3)">${stk('Got it', 'check-mark')}</div></div>`;
+const pkRow = (name, o = {}) => `<div class="pk23${o.ind ? ' ind44' : ''}${o.sel ? ' sel' : ''}" role="button"><span style="flex:1;min-width:0;overflow-wrap:break-word">${num22(name)}${o.sub ? `<small class="meta" style="display:block">${o.sub}</small>` : ''}</span>${o.area ? `<span class="ar">${o.area}</span>` : ''}</div>`;
+const nPlaces = (n) => `${n} place${n === 1 ? '' : 's'}`;
+// an Area's heading in the list: o.arrive adds the plain button that picks its arrival place (⚑ 1 A)
+const arriveBtn = (area) => `<span class="btn small" role="button" aria-label="${area}: arrive at 0. Arrival">${gi('journey', 20)}Arrive</span>`;
+const grp = (area, n, open, rows = [], o = {}) => `<div class="gh44${o.arrive ? ' gh69' : ''}"><span class="sclab" data-sc>${area}</span><span class="meta">${nPlaces(n)}</span>${o.arrive ? arriveBtn(area) : ''}${foldSq(open, area)}</div>${open ? rows.map((r) => pkRow(r)).join('') : ''}`;
+const searchField = (v) => `<span class="flab" style="margin-top:0">Search places by name or map number</span><span class="field${v ? '' : ' empty'}" role="textbox" aria-label="Search places by name or map number">${v || '&nbsp;'}</span>`;
+const otherRow = `<div style="margin-top:var(--space-3)">${b('Other… a place that isn’t listed')}</div>`;
+const whereHead = `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">Depart</span><span class="sheet-title">Where?</span></span>${pX}</div>`;
+const MILL = ['0. Arrival', '1. The Sluice Gate', '2. The Wheel Pit', '3. The Miller’s Rooms', '4. The Grain Loft', '5. The Mill Race'];
+const HARB = ['0. Arrival', '1. The Jetty', '2. The Wreck', '3. The Breakwater', '4. The Customs Shed', '5. The Sea Cave'];
+const recent = `<p class="sclab" data-sc>Recently visited</p>${pkRow('2. The Wreck', { area: 'The Drowned Harbour' })}`;
+const listA = `${whereHead}${searchField('')}${recent}${grp('The Sunken Mill', 6, true, MILL, { arrive: true })}${grp('The Drowned Harbour', 6, false, [], { arrive: true })}${grp('Fenwick Hole', 4, false)}${otherRow}`;
+const listC = `${whereHead}${searchField('')}${recent}${grp('The Sunken Mill', 6, true, MILL)}${grp('The Drowned Harbour', 6, false)}${grp('Fenwick Hole', 4, false)}${otherRow}`;
+const areaHit = (area) => `<div class="pk23" role="button" aria-label="${area}: arrive at 0. Arrival">${gi('journey', 24)}<span style="flex:1;min-width:0;overflow-wrap:break-word"><b>${area}</b><small class="meta" style="display:block">Arrive at 0. Arrival</small></span><span class="ar">Area</span></div>`;
+const listS = `${whereHead}${searchField('mill')}<p class="meta" style="margin:var(--space-2) 0 0">3 places.</p>${areaHit('The Sunken Mill')}${pkRow('3. The Miller’s Rooms', { area: 'The Sunken Mill' })}${pkRow('5. The Mill Race', { area: 'The Sunken Mill' })}`;
+const listM = `${whereHead}${searchField('')}${grp('The Drowned Harbour and the Wrecks of the Outer Bar', 13, false, [], { arrive: true })}${grp('Fenwick Hole', 4, true, ['The Ford', '1. The Drowned Jetty', '2. The Reeve’s Post', '3. The Hole'])}${grp('The Shingle Beach', 999, false, [], { arrive: true })}`;
+
+// ---- 69-1: the Depart pop-up, in place ----
+const townBack = `${townBand}${waitNone}`;
+const f1 = `<div><p class="cap" style="width:1024px"><b>69-1. Tablet, landscape: “Depart” with an Area’s arrival place picked.</b> ${OPEN(1)} ${OPEN(2)} The pop-up is the built one (page 24, DP1, approved 2026-11-18; p2p-5): “Where?”, “Exploration method”, “Start”. <b>What is new is only how “Where?” gets its answer</b> (${FL(1)}): here the GM tapped <b>Arrive</b> on “The Sunken Mill” in the list (69-3 A), and the app put the party at the place the Area names in <code>arrivalId</code> (G-254), which the pack writes “0. Arrival” (fxl-4). The Area’s name stands under it, as built. The method is filled in from the place, as built: a Location gives Point to point, and the GM may change it (${FL(2)}: whether an Area’s <code>mode</code> changes that). “Start” is the pop-up’s accent; the page behind is dimmed. The three methods are stand-ins for the setting’s own words.</p>${overPop('gm', townBack, `<div class="popb w44" role="dialog" aria-label="Depart">${DEP_ARR}</div>`, 560)}</div>`;
+
+// ---- 69-2: the pop-up's states ----
+const f2 = cap69('69-2', `<b>69-2. Tablet: the Depart pop-up’s states.</b> ${OPEN(1)} ${OPEN(2)} <b>A.</b> ${ASB} Nothing picked: “Pick a Location”, the method unset, “Start” still a button. <b>B.</b> ${FL(1)} option B, not the lean: the pop-up <b>opens already filled</b> with the arrival place of the Area last played, so the same Area again is Depart, Start. It can be had with A or without it. <b>C.</b> ${FL(2)} option B, not the lean: an Area the pack marks <code>"mode": "dungeon"</code> fills in the setting’s dungeon way in place of Point to point. <b>D.</b> Messy: a long Area name wraps under “0. Arrival”. <b>E.</b> ${ASB} “Start” with nothing picked says why; unchanged.`,
+  `<div class="two67 bit"><div>${stt(`<b>A.</b> ${ASB} Nothing picked yet.`, `<div class="popb">${DEP_NONE}</div>`)}${stt(`<b>D.</b> Messy: a long Area name.`, `<div class="popb">${DEP_LONG}</div>`)}${stt(`<b>E.</b> ${ASB} “Start” with nothing picked.`, needPop)}</div><div>${stt(`<b>B.</b> ${FL(1)} B: opened already filled.`, `<div class="popb">${DEP_ARR}</div>`)}${stt(`<b>C.</b> ${FL(2)} B: a dungeon Area fills in the dungeon way.`, `<div class="popb">${DEP_DUN}</div>`)}</div></div>`);
+
+// ---- 69-3: the Where? list ----
+const f3 = cap69('69-3', `<b>69-3. Tablet: “Where?”, the list the pop-up opens.</b> ${OPEN(1)} The list is the built one (page 44, DP3, approved 2026-11-26): the search, “Recently visited”, each Area a group that folds, the Area last played open. An Area is still never a place the party stands at (p2p-2). <b>A, the lean:</b> an Area that names an arrival place carries one plain button, <b>Arrive</b>, on its heading, folded or open; a tap picks its “0. Arrival” and goes back to the pop-up (69-1). The fold mark keeps folding. An Area with no arrival place (Fenwick Hole) has no button. <b>B.</b> With A, a search for the Area’s own name finds it: one row, “Arrive at 0. Arrival”, where today an Area is never a row. <b>C, not the lean:</b> ${ASB} No button: the GM opens the Area and taps “0. Arrival”, which the number order already puts first. <b>D.</b> Messy: a long Area name beside the button; an Area of 999 places; an Area with no arrival place, open. <b>The same list</b> opens from “Somewhere else…” on Move on, so the button is there too.`,
+  `<div class="two67 bit"><div>${stt(`${LEAN} <b>A.</b> “Arrive” on an Area that names an arrival place.`, `<div class="popb">${listA}</div>`)}</div><div>${stt(`<b>B.</b> With A: a search for the Area’s name.`, `<div class="popb">${listS}</div>`)}${stt(`<b>C.</b> ${ASB} Not the lean: open the Area, tap “0. Arrival”.`, `<div class="popb">${listC}</div>`)}${stt('<b>D.</b> Messy.', `<div class="popb">${listM}</div>`)}</div></div>`);
+
+// ---- 69-4: Move on, the free trip back (ar-1, ar-1d to ar-1g; G-251) ----
+const MI69 = { Row: 'paddles', Swim: 'double-fish', Walk: 'leather-boot' };
+const moHead = (from) => `<div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">Move on</span><span class="sheet-title">From ${from}, where to?</span></span>${pX}</div>`;
+const W0 = [['Walk', 'No&nbsp;time']], R0 = [['Row', 'No&nbsp;time']], W1 = [['Walk', '1&nbsp;turn']], RS0 = [['Row', 'No&nbsp;time'], ['Swim', 'No&nbsp;time']];
+const elseRow = `<div style="margin-top:var(--space-3)">${b('Somewhere else…')}</div>`;
+const loftBuilt = `${moHead('4. The Grain Loft')}${dest('0. Arrival', '', W2)}${dest('2. The Wheel Pit', '', W1)}${dest('5. The Mill Race', notShown('5. Unexplored'), W2)}${elseRow}`;
+const loftAfter = `${moHead('4. The Grain Loft')}${dest('0. Arrival', '', W0)}${dest('2. The Wheel Pit', '', W1)}${dest('5. The Mill Race', notShown('5. Unexplored'), W2)}${elseRow}`;
+const gateAfter = `${moHead('10. The Sea Gate')}${areaHead('The Drowned Harbour')}${dest('0. Arrival', '', RS0)}${dest('9. The Chain Tower', '', R1)}${areaHead('The Shingle Beach')}${dest('0. Arrival', notShown('0. Unexplored'), R0)}${areaHead(AREA2)}${dest('0. Arrival', 'The sluice is shut: 1 turn to force it.', W1)}${elseRow}`;
+const backBtn = `<div class="pcard">${trail('4. The Grain Loft', AREA2)}${headOf('4. The Grain Loft', stk('Arrival', 'journey', { label: 'Back to 0. Arrival, no time' }) + b('Move on', { big: true, accent: true, icon: 'travel' }))}</div>`;
+const f4 = cap69('69-4', `<b>69-4. Tablet: “Move on”, the trip back to an arrival place is free</b> (G-251). <b>Ruled 2 Dec</b> (ar-1, ar-1d to ar-1g, <code>adventure-arrival-return-2026-12-02.md</code>): along a route that exists, the trip <b>to</b> an arrival place costs none of its own time, from its Area or another; an obstacle’s extra turns still count; the move’s checks still come up; leaving costs the way’s time. ar-1g named the row’s words, “No time”, or “1 turn” with an obstacle, and left its drawing to this loop. ${OPEN(3)} <b>A.</b> ${ASB} The way’s written time; the built app refuses a way of no time. <b>B, the lean:</b> the same row, its way reading <b>No time</b>; one tap moves, as any way. Nothing else on the sheet changes. <b>C.</b> From a place with ways into three Areas: an arrival place of this Area by two ways, both free; another Area’s arrival place, not yet shown to the players, free by the entrance (ar-1d); and one behind an obstacle, which reads the obstacle’s <b>1 turn</b> (ar-1e). <b>D, not the lean</b> (${FL(3)} B): a second button on the place’s card, beside Move on, where a route back exists. <b>Mine, to check:</b> the obstacle’s line under a place’s name is drawn from 06’s words, not from a picture of the build.`,
+  `<div class="two67 bit"><div>${stt(`<b>A.</b> ${ASB} The written time.`, `<div class="pcard">${loftBuilt}</div>`)}${stt(`${LEAN} <b>B.</b> “No time” on the way back.`, `<div class="pcard">${loftAfter}</div>`)}</div><div>${stt('<b>C.</b> Two ways, an entrance, an obstacle.', `<div class="pcard">${gateAfter}</div>`)}${stt(`<b>D.</b> ${FL(3)} B, not the lean: a button on the card.`, backBtn)}</div></div>`);
+
+// ---- 69-5: after the tap ----
+const arrCard = `<div class="pcard">${trail('0. Arrival', AREA2)}${headOf('0. Arrival', b('Move on', { big: true, icon: 'travel' }))}${pair}</div>`;
+const checkWait = `<div class="pcard">${waitHead}${swap(waitCard('encounter', 'Encounter check', 'On every move.', [b('Roll…', { accent: true }), b('Dismiss')]), 28)}</div>`;
+const f5 = shortPad('gm', `${gmBand('0. Arrival, turn&nbsp;9', { fold: false })}<div class="cols2"><div>${arrCard}</div><div class="stack">${checkWait}</div></div><div style="margin-top:var(--space-4)">${toast('Moved to 0. Arrival. No time passed.')}</div>`,
+  `<b>69-5. Tablet, landscape: after the free move.</b> ${OPEN(3)} The party left “4. The Grain Loft” at turn 9 and stands at “0. Arrival” at <b>turn 9</b>: the clock did not move, no light burned down, the rest count did not move, and no reminder came due (ar-1: “no time”). <b>The move’s own checks still come up</b> (ar-1f): here the Area’s encounter check, on every move, waits as it does after any move, and holds the page’s accent as the first thing waiting. The toast is the built one with three words more, “No time passed.”, and its Undo puts the party back (a reversing event; hard rule 4). <b>Mine, to check:</b> the toast’s added words; without them nothing on the page says the trip was free once the sheet has closed.`);
+
+// ---- 69-6: what the players read ----
+const plRows = (way) => `<div class="pcard"><h2 style="margin-top:0">Where to?</h2>${dest('0. Arrival', '', way)}${dest('2. The Wheel Pit', '', W1)}${dest('5. Unexplored', 'Walking.', W2)}</div>`;
+const f6 = cap69('69-6', `<b>69-6. Tablet: what the players read.</b> ${OPEN(4)} A player’s device already gets each way’s time (03, The ways on: “Rowing, 1 turn”). <b>A, the lean:</b> the players’ row reads “No time”, as the GM’s does. It tells them nothing the number 0 has not: the arrival place is “0. Arrival” on their devices too (fxl-4), and “0. Unexplored” before they have been there. <b>B, not the lean:</b> the players’ row keeps the way’s written time, and only the GM’s says “No time”; the two screens then disagree, and the clock does not move when the players expect it to. Drawn as the players’ “Where to?” rows of page 44 (WT1, approved 2026-11-26).`,
+  `<div class="two67 bit">${stt(`${LEAN} <b>A.</b> “No time”, as the GM reads it.`, plRows(W0))}${stt(`<b>B.</b> Not the lean: the written time.`, plRows(W2))}</div>`);
+
+// ---- 69-7: the distance's unit indoors (carried from the encounter loop, enc-15) ----
+const distRow = (n, unit, sw) => `<div class="popb"><div class="pu44" style="align-items:start"><span><span class="mseq" style="display:block">An encounter · 2 of 4</span><span class="sheet-title">Distance</span></span>${pX}</div><span class="flab" style="margin-top:0">How far apart?</span><div class="dist69"><span class="btn sq" role="button" aria-label="Less">−</span><span class="field" role="textbox" aria-label="Distance in ${unit}">${n}</span><span class="btn sq" role="button" aria-label="More">+</span><span class="u69">${unit}</span></div>${sw ? `<span class="flab">Measured in</span><span class="sw2" role="group" aria-label="Measured in">${['Feet', 'Yards'].map((m) => `<span${m.toLowerCase() === unit ? ' class="on"' : ''} role="button" aria-pressed="${m.toLowerCase() === unit}">${m}</span>`).join('')}</span>` : ''}<div class="mfoot">${stk('Next', 'check-mark', { accent: true })}</div></div>`;
+const f7 = cap69('69-7', `<b>69-7. Tablet: the unit of an encounter’s distance, indoors.</b> ${OPEN(5)} Carried here by the encounter loop (enc-15; its spec: “the unit for an indoor place in an outdoor mode, and the app’s point-to-point mode following its Area: loop B”). As ruled there, a mode carries its own unit and roll; the app’s own Point to point has neither and says “feet” everywhere, so a moor played point to point measures in feet. <b>A, the lean:</b> where the party is point to point, the unit and the roll follow the <b>Area’s <code>mode</code></b>: a <code>dungeon</code> Area measures as the setting’s turn-by-turn way does, any other as its longer way does. No new control: the sheet is page 65’s, with the right word after the number. <b>B:</b> a pack’s own mark on a place (“indoors”), covering the places inside it; the most exact, a new pack field, and pack work on every adventure. Nothing to draw: the same sheet as A. <b>C, not the lean:</b> a two-sided choice on the sheet; the GM flips it. <b>A sketch of page 65’s entry row only</b>, not the whole approved sheet; the pack’s words over it are left out.`,
+  `<div class="two67 bit">${stt(`${LEAN} <b>A</b> (and B): the unit follows the Area; a moor reads yards.`, distRow('120', 'yards', false))}${stt(`<b>C.</b> Not the lean: the GM picks the unit.`, distRow('40', 'feet', true))}</div>`);
+
+// ---- 69-8: the PC ----
+const f8 = `<div><p class="cap" style="width:1440px"><b>69-8. The PC window, where it differs: it does not.</b> “Depart”, “Where?” and “Move on” are centred pop-ups of a fixed width (440 px; the list a Wide pop-up), so on the PC they are the tablet’s, on a wider dimmed page. Drawn once, for Francis to see that nothing is rearranged: “Where?” over the town page, with ${FL(1)} A’s button.</p><div class="dev wide fixed" style="height:880px">${railOf('gm')}<div class="main">${topRow('gm')}<div class="page">${townBack}</div></div><div class="veil"></div><div class="pc44"><div class="popb w72" role="dialog" aria-label="Where?">${listA}</div></div></div></div>`;
+
+// ---- 69-9: the phone ----
+const phFull = (html) => `<div class="phone"><div class="inner">${html}</div></div>`;
+const phMove = phGm(`<div class="pcard" style="margin-top:0">${gateAfter}</div>`, `<div style="padding:0 var(--space-3) var(--space-2)">${toast('Moved to 0. Arrival. No time passed.')}</div>`);
+const f9 = frame('69-9', `<b>69-9. Phone, 375 px</b> (Claude’s to approve, from the audit under the page; Francis, 2026-12-03). <b>A.</b> “Depart” as a whole-screen sheet (page 24, DP1b), the arrival place picked, a long Area name wrapping. <b>B.</b> “Where?” with ${FL(1)} A’s button: the heading keeps the Area’s name, its count, “Arrive” and the fold mark on one row; a long name wraps beside them. <b>C.</b> A search for the Area’s name. <b>D.</b> “Move on” with the free ways (69-4 C) and the toast after a free move, drawn on one screen to save a frame: the toast shows once the sheet has closed.`,
+  `<div class="phs23">${stt('<b>A.</b> Depart.', phFull(DEP_LONG))}${stt('<b>B.</b> Where?', phFull(`${whereHead}${searchField('')}${grp('The Sunken Mill', 6, true, MILL, { arrive: true })}${grp('The Drowned Harbour and the Wrecks of the Outer Bar', 13, false, [], { arrive: true })}${grp('Fenwick Hole', 4, false)}${otherRow}`))}${stt('<b>C.</b> A search.', phFull(listS))}${stt('<b>D.</b> Move on; the toast.', phMove)}</div>`, 1660);
+
+mount(`
+  <h1>Page 69: encounter loop B, sitting A (arriving at an Area, and the free trip back)</h1>
+  <p class="note big"><b>For sitting A. Nothing here is ruled by this page, approved or built.</b> Drawn 2026-12-06 by the designer as a studio worker, from Francis’s words of 5 and 6 December (the intent: <code>docs/intents/encounter-loop-b-2026-12-06.md</code>) and the draft rulings (<code>docs/design/rulings/encounter-loop-b-a-2026-12-06.md</code>). <b>What is already ruled</b> and only drawn here: the arrival place and the Area’s <code>mode</code> as pack data (lb-19), “0. Arrival” written by the pack (fxl-4), and the free trip back with its words “No time” (ar-1, ar-1d to ar-1g). <b>What is open:</b> five questions, each a ${FL('n')} on its frame and in the table under the drawings, each with the designer’s lean marked. <b>How to read it:</b> “The lean” marks the option the designer would pick; “as built” marks today’s screen, kept as the “before”. The tablet’s landscape frames come first and are Francis’s to approve; then the PC, which does not differ; the phone frames are Claude’s. <b>Not on this page:</b> the gap list’s items 57 and 64, which the designer could not find written down (asked of the driver); light from a spell (G-113), which the magic loop took (SB-2, MG6); how a dungeon or a settlement is played, which have their own sittings. Light and dark are side by side; every name and number is invented.</p>
+  <h1>A. Depart: put at the arrival place</h1>
+  ${dframe('69-1', f1)}
+  ${f2}
+  ${f3}
+  <h1>B. The free trip back</h1>
+  ${f4}
+  ${dframe('69-5', f5)}
+  ${f6}
+  <h1>C. The distance’s unit indoors</h1>
+  ${f7}
+  <h1>D. The PC window</h1>
+  ${dframe('69-8', f8)}
+  <h1>E. The phone (375 px; Claude’s to approve)</h1>
+  ${f9}
+  <h1>The questions</h1>
+  <table class="sc">
+    <tr><th>⚑</th><th>Frames</th><th>Question</th><th>Options</th><th>The lean, and what it costs</th></tr>
+    <tr><td>1</td><td>69-1, 69-2 B, 69-3, 69-9</td><td>At Depart, how is the party put at an Area’s arrival place?</td><td>A: “Arrive” on the Area’s heading, and the Area found by search. B: the pop-up opens already filled with the last Area’s arrival place. C: as built, open the Area and tap “0. Arrival”.</td><td><b>A.</b> About a day: one button on a built list, one search row, and the same in “Somewhere else…”. B can be added to A for half a day more; it guesses wrong when the next trip is to another Area.</td></tr>
+    <tr><td>2</td><td>69-2 C</td><td>Does this loop play an Area’s <code>mode</code>?</td><td>A: no; every Location stays Point to point, and the dungeon and settlement sittings decide their modes. B: Depart fills in the setting’s dungeon way for a <code>dungeon</code> Area. C: B, and the app asks to change the method when the party crosses into an Area of another mode.</td><td><b>A.</b> No cost. B needs a rule for which of the setting’s ways is the dungeon one (a setting’s ways carry only their own names); C needs a change of method inside an expedition, which the app does not have.</td></tr>
+    <tr><td>3</td><td>69-4, 69-5</td><td>Where is the free trip tapped?</td><td>A: Move on’s row, its way reading “No time” (ar-1g’s words). B: A, and a button on the place’s card.</td><td><b>A.</b> A day or two, most of it under the screen: the database refuses a move of no time today. B adds a third control beside Move on at every place with a route back.</td></tr>
+    <tr><td>4</td><td>69-6</td><td>Do players read “No time” too?</td><td>A: yes, as the GM. B: no, the written time.</td><td><b>A.</b> No cost beyond the row. The number 0 already tells a player which place is the arrival place.</td></tr>
+    <tr><td>5</td><td>69-7</td><td>The unit of an encounter’s distance where the party is point to point.</td><td>A: the Area’s <code>mode</code> decides. B: a pack’s mark on a place, “indoors”. C: the GM picks on the sheet.</td><td><b>A.</b> Half a day, no pack work, and <code>mode</code> gets its first reader. A cottage on a moor still reads yards; the GM types the right number. B is exact and costs a new pack field and a pass over every adventure.</td></tr>
+  </table>
+  <h1>The words</h1>
+  <table class="sc">
+    <tr><th>Where</th><th>Words</th><th>Whose</th></tr>
+    <tr><td>An Area’s heading in “Where?” (69-3 A)</td><td>Arrive (spoken: “The Sunken Mill: arrive at 0. Arrival”)</td><td>The app’s, new (${FL(1)} A)</td></tr>
+    <tr><td>A search’s Area row (69-3 B)</td><td>The Area’s name · Arrive at 0. Arrival · Area</td><td>The Area’s name the pack’s; the rest the app’s, new</td></tr>
+    <tr><td>A free way (69-4)</td><td>No time</td><td>Ruled (ar-1g); the app already says “No time” of an activity that costs none</td></tr>
+    <tr><td>A free way behind an obstacle (69-4 C)</td><td>1 turn</td><td>Ruled (ar-1e, ar-1g)</td></tr>
+    <tr><td>The toast (69-5)</td><td>Moved to 0. Arrival. No time passed.</td><td>“Moved to …” as built; “No time passed.” the app’s, new</td></tr>
+    <tr><td>Depart, unchanged</td><td>Where? · Pick a Location · Exploration method · Start · An expedition starts at a Location.</td><td>As built (p2p-5)</td></tr>
+    <tr><td>The arrival place</td><td>0. Arrival</td><td>The pack’s (fxl-4); the app adds its full stop</td></tr>
+  </table>
+  <h1>States</h1>
+  <table class="sc">
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Empty</td><td>An Area that names no arrival place: no “Arrive”, no Area row in a search, the list as built (69-3 A and D, Fenwick Hole). A place with no route to an arrival place: no free row; nothing is added (ar-1d). No pack attached: the place picker as built.</td></tr>
+    <tr><td>Loading</td><td>The list’s two skeleton rows, as built (page 24, DP1). Not drawn.</td></tr>
+    <tr><td>Partial</td><td>An arrival place the pack has not yet renamed reads the pack’s own key and name; “Arrive” still picks it, and its spoken name says that name. Not drawn.</td></tr>
+    <tr><td>Overflow</td><td>A long Area name beside “Arrive” (69-3 D, 69-9 B) and under “0. Arrival” (69-2 D, 69-9 A); 999 places (69-3 D); two free ways to one place (69-4 C).</td></tr>
+    <tr><td>Error</td><td>An arrival place gone from the pack since the list was read: the built toast, “That place isn’t in an attached pack any more.” A free move while the party is split: refused as any move, with the built words. Not drawn.</td></tr>
+    <tr><td>Offline</td><td>As every command before the queue: the app’s Offline mark. Not drawn.</td></tr>
+    <tr><td>Hidden from players</td><td>Nothing new reaches a player: the arrival place’s number and name already do (fxl-4), and a way’s time already does (03, The ways on). An Area’s <code>mode</code> and <code>arrivalId</code> stay on the GM’s entry. A hidden route stays hidden, free or not.</td></tr>
+  </table>
+  <h1>Critique</h1>
+  <p class="note"><b>impeccable critique, followed by hand by the drawer:</b> the skill is not installed in this worktree, no detector or script ran, and the page’s author scored it, so it is not an independent read. Walked as: a GM starting the night’s expedition at a new adventure; the same GM pulling the party back to the way in when the session runs late; a player watching the clock on a phone. Francis picks findings by number.</p>
+  <table class="sc"><tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+    <tr><td>Visibility of system status</td><td>3</td><td>The turn in the band does not move and the toast says so; once the toast goes, nothing says the last move was free (finding 4).</td></tr>
+    <tr><td>Match to the user’s language</td><td>3</td><td>“0. Arrival” and “No time” are his and the app’s own. “Arrive” is new and stands beside “Depart” for one act (finding 2).</td></tr>
+    <tr><td>User control and freedom</td><td>4</td><td>The pick can be changed before Start; the free move has Undo; no confirm.</td></tr>
+    <tr><td>Consistency</td><td>2</td><td>A group heading gains a button on some Areas and not others (finding 1); two buttons that do the same thing on one row (finding 3).</td></tr>
+    <tr><td>Error prevention</td><td>3</td><td>“Arrive” sits 8 px from the fold mark: a slip folds the group, which costs nothing (finding 5).</td></tr>
+    <tr><td>Recognition over recall</td><td>4</td><td>The GM no longer has to know which place is the way in, or its number.</td></tr>
+    <tr><td>Flexibility and efficiency</td><td>4</td><td>Depart, Where?, Arrive, Start: four taps, one fewer than opening a folded Area and finding its first row; a search by the Area’s name now works.</td></tr>
+    <tr><td>Minimalist design</td><td>3</td><td>One more control on every Area heading (finding 1); the Move on sheet gains nothing but two words.</td></tr>
+    <tr><td>Error recovery</td><td>4</td><td>Undo on the move; the built refusals keep their reasons.</td></tr>
+    <tr><td>Help and documentation</td><td>2</td><td>Nothing says why a way is free, or that an obstacle is why another is not (finding 6).</td></tr>
+    <tr><th>Total</th><th>32 of 40</th><th></th></tr></table>
+  <ol class="crit">
+    <li><b>Medium. A heading that is also a row of controls</b> (69-3 A, 69-9 B). Each Area’s heading now holds a count, a button and a fold mark; with five Areas that is five “Arrive” buttons down the list, and Areas without an arrival place look as if something is missing. Fix offered: show the button only on a folded heading, since an open group already shows “0. Arrival” as its first row. Cost of the fix: the button comes and goes as a group folds.</li>
+    <li><b>Medium. “Arrive” inside “Depart”</b> (69-3 A). Two verbs that pull opposite ways for one act. Fix offered: “Start here”, or the arrival place’s own words on the button, “0. Arrival”. His to pick.</li>
+    <li><b>Medium. Two free ways are two buttons that do the same thing</b> (69-4 C, “Row” and “Swim”, both “No time”). The ways are the pack’s, and which one was taken can matter to the fiction and to a check. Fix offered: none; keep both. Other option: one button, “No time”, and the way not asked.</li>
+    <li><b>Low. A free move leaves no trace on the page</b> (69-5). After the toast, the band reads the same turn as before, which is right and easy to miss. The log line says it. Fix offered: the toast’s three words, as drawn; nothing lasting.</li>
+    <li><b>Low. “Arrive” beside the fold mark</b> (69-3 A, 69-9 B). 8 px apart and both 44 px; a slip either folds a group or picks a place the pop-up then shows, and both are undone in one tap. No fix offered.</li>
+    <li><b>Low. “No time” has no reason beside it</b> (69-4 B). A new GM may read it as a fault in the pack. Fix offered: none on the row; one line in the app’s help for Move on when help is written. A “why” line on each free row would be said at every arrival place for ever.</li>
+    <li><b>Low. The method’s three sides stand unset in 69-2 A and nothing says the place will fill them in.</b> As built and approved (DP1); not this loop’s to change. Listed so it is seen.</li>
+  </ol>
+  <h1>Self-review and the phone audit</h1>
+  <table class="sc">
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td>Nielsen’s 10</td><td>The critique’s table above.</td></tr>
+    <tr><td>Every state</td><td>The States table: drawn are before and after, an Area with no arrival place, long names, 999 places, two free ways, an entrance and an obstacle; described and not drawn are loading, error, offline and a pack not yet renamed.</td></tr>
+    <tr><td>Contrast</td><td>Measured on this page by script (light / dark). Words on a pop-up and a row 17.89 / 14.44 (a list row on the pop-up in dark 13.01); a way’s name and its time, “No time” too, 17.89 / 14.44; “Arrive” 17.89 / 14.44; quiet words (the labels, a count, the “Area” tag) 7.13 / 6.79; the line under a place’s name 7.13 / 7.54; the toast 17.11 / 15.87; the chosen method 14.78 / 11.45; “Start” on the accent 10.43 / 6.42. Nothing under 4.5 to 1.</td></tr>
+    <tr><td>44 px, 8 px between</td><td>By script, light and dark, on every element marked as a button, a switch or a field in the frames (202 a theme): none under 44 px either way. <b>Found and fixed:</b> “Arrive” stood 5 px over the first row of an open group; the heading now keeps 8 px under it. <b>Found and left:</b> the fold mark stands 4 px over the first row of an open group, as built and approved (page 44, DP3); not this loop’s to change, listed so it is seen. “Arrive” and the fold mark are 8 px apart. Two more pairs the script named are a pop-up over the dimmed page’s buttons, which cannot be tapped.</td></tr>
+    <tr><td>375 px</td><td>By script: the four phone frames are 375 px wide, nothing drawn past either edge, no words under 14 px. By eye: <b>found and fixed</b>, a 52-letter Area name wrapped to four lines beside its count, “Arrive” and the fold mark; on a phone the count now sits under the name, and the name takes two lines (69-9 B). The three methods fit one line; “Point to point” is the widest. The toast’s “Undo” drops to a second line under its longer words, as the built toast does.</td></tr>
+    <tr><td>Messy data</td><td>A 52-letter Area name (69-2 D, 69-3 D, 69-9 A and B); 999 places; an Area with no arrival place; three arrival places in one Move on list, told apart by the Area’s name over them (69-4 C). Not drawn: 0 places (an Area with none is not listed); an arrival place whose pack name is long (the pack writes “Arrival”).</td></tr>
+    <tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No button is greyed: “Start” with nothing picked stays a button and says why (69-2 E, as built). No confirm anywhere; the free move has Undo. One accent a screen: “Start” on the Depart pop-up while the page is dimmed; “Roll…” on the page after a move, as the first thing waiting (Move on is plain there, mc-27); “Next” on the Distance sketch. “Arrive” is plain.</td></tr>
+    <tr><td>Colour alone</td><td>Nothing on this page is told by colour alone: a free way is told by its words, an Area with an arrival place by its button. No grey strip is drawn.</td></tr>
+    <tr><td>Phone frames: impeccable audit, by hand; Hallmark’s rules read</td><td>No detector or linter ran: the skill is not installed here, so the audit’s heads were walked by hand on 69-9 A to D. <b>1. Accessibility:</b> targets and contrast as above; every new control has a spoken name that carries its Area (“The Sunken Mill: arrive at 0. Arrival”); a free way is words, not colour. <b>2. Responsive:</b> one fault, the long heading, fixed as above; the list scrolls inside the whole-screen sheet as built. <b>3. Theming:</b> tokens only, light and dark both drawn; no raw colour, size or space added by this page’s own rules. <b>4. Anti-patterns:</b> none added; no card in a card beyond the built Move on rows. <b>Hallmark:</b> its rules were read; nothing here is a new surface, so what applies is restraint: the built parts and the pack’s words, one new button, no new mark or ornament. <b>Not yet approved:</b> the phone frames wait for the driver’s look, and for ⚑ 1, since 69-9 B and C exist only if A is picked.</td></tr>
+    <tr><td>Rendered with</td><td>Google Chrome 158, driven by Playwright from another worktree, at 1x, light and dark; the page’s console was clean. Pictures were taken of every frame for the self-review and are not committed: nothing here is approved, and the frames change with the answers.</td></tr>
+    <tr><td>Not checked</td><td>A screen reader; Larger text; a tablet held upright; WebKit and Safari; these frames beside the built screens (drawn from the approved pages 24, 44 and 67, 06 and the code’s readers, not from pictures of the app, and not from Francis’s own screenshot of the Depart pop-up, which the designer was told of and did not see); the tablet at its real 1180 px (these pages draw a 1024 px one); how an obstacle’s line reads in the built Move on; page 65’s real Distance sheet (69-7 is a sketch of one row).</td></tr>
+  </table>
+
+`);
+
+for (const el of document.querySelectorAll('.phone')) el.classList.add('bit');
+for (const el of document.querySelectorAll('.dev h2, .phone h2, .bit h2, .two67 h2, .three67 h2')) el.classList.add('bsub');
+for (const el of document.querySelectorAll('.fact .k, .mseq, .flab, .tabbar span, .dcap')) el.dataset.sc = '';
+applyBook();
+}
+</script>
+</body>
+</html>
