@@ -1158,17 +1158,19 @@ export function saveGeneralRule(rulesSets: readonly Record<string, unknown>[]): 
 /**
  * How saves are rolled and what changes them, from the rules set (`saveRule`, `saveModifiers`), as plain lines.
  * `scoresApart`: leave out the save modifiers a score drives (a save's sheet shows them under "Modifiers", sv-2b).
+ * `modifiersApart`: leave out every save modifier, for a sheet whose working shows each as a row with its number
+ * (pp-30: a shared bonus is said once, under "Only at times", never again in the rule's lines).
  */
 export function saveRules(
   rulesSets: readonly Record<string, unknown>[],
-  { scoresApart = false, ruleApart = false }: { scoresApart?: boolean; ruleApart?: boolean } = {},
+  { scoresApart = false, ruleApart = false, modifiersApart = false }: { scoresApart?: boolean; ruleApart?: boolean; modifiersApart?: boolean } = {},
 ): string[] {
   const all = merged(rulesSets);
   const lines: string[] = [];
   // `ruleApart`: the general rule is said once, behind the Saves roll line's ⓘ (l5b-6), so a save's sheet leaves it out.
   const rule = saveGeneralRule(rulesSets);
   if (rule && !ruleApart) lines.push(rule);
-  const mods = Array.isArray(all.saveModifiers) ? all.saveModifiers.filter(isRecord).filter((m) => !(scoresApart && fromScore(m))) : [];
+  const mods = !modifiersApart && Array.isArray(all.saveModifiers) ? all.saveModifiers.filter(isRecord).filter((m) => !(scoresApart && fromScore(m))) : [];
   for (const m of mods) {
     const name = text(m.name) || text(m.tag) || text(m.against);
     const value = typeof m.value === 'number' ? signed(m.value) : typeof m.modifier === 'number' ? signed(m.modifier) : '';

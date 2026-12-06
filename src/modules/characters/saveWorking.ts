@@ -1,6 +1,6 @@
 // A save's working (plan dec-15-save-bonus, rows 1 and 2; ruled 2026-11-25, design/rulings/dec-save-bonus-in-number-
-// 2026-11-24.md; 05, "Save bonuses in the number"). The one place a save's number is worked out: the tile, the
-// heading's line and the save's sheet read this and do no sums of their own (from batch B on; nothing reads it yet).
+// 2026-11-24.md; 05, "Save bonuses in the number"). The one place a save's number is worked out: the tile and the
+// save's sheet read this and do no sums of their own (the tile, pp-24, #632; the sheet's rows, pp-30, #635).
 //
 //  - The class's number at this level is the save's filled figure (`saves.<key>`).
 //  - Always holds, counted into the figure (S1, S2): a `saveBonus` with no condition, the "otherwise" part of a list
@@ -28,7 +28,7 @@
 // Pure; every name and number comes from the pack, and it carries no words of the app's own: a source with no name
 // has `from: null`, and the screens word it.
 import { conSaveBonus, saveKeyOf } from '../library/fills.ts';
-import { rollInForce, type RollPass } from '../library/rolls.ts';
+import { rollInForce, type RollPass, type RollSides } from '../library/rolls.ts';
 import { isOtherwise, saveBonusesOn } from './bonuses.ts';
 import { saveModifierEntries, saveModifierName, saveModifierParts, type SaveModifierInput } from './play.ts';
 
@@ -81,7 +81,7 @@ export interface SharedRow {
 export interface SaveWorking {
   key: string;
   die: string;
-  sides: number;
+  sides: RollSides;
   pass: RollPass;
   /** The class's number at this level (the save's filled figure). */
   base: number;

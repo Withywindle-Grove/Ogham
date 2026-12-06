@@ -1854,6 +1854,12 @@ function SheetView({
             scoresApart: true,
             ruleApart: savesGeneral !== null,
           })}
+          // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
+          workedRules={saveRules(rulesSets, {
+            ruleApart: savesGeneral !== null,
+            modifiersApart: true,
+          })}
+          level={character.level}
           rulesSets={rulesSets}
           modifiers={(s) => saveModifierLines(s.key, saveInput)}
           // The counted figure and its at-times lines (pp-24): the one counting, read here and by no sum of the tile's own.

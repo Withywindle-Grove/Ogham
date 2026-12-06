@@ -184,6 +184,29 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           onClose={none}
         />
       </Specimen>
+      <Specimen name="The breakdown sheet's working rows (pp-30; 42-26): the class's number, a counted bonus with the number it gives, then &quot;Only at times&quot; over the rows each ending &quot;→ N&quot;; a row the stop held back says so quietly">
+        <BreakdownSheet
+          preview
+          title="Fever"
+          figure="2"
+          figureHead
+          lead="When struck by a bog lurker's spit or a cursed draught."
+          roll={{ die: 20, words: 'Roll d20: 2 or higher succeeds.' }}
+          moreRolls={[{ die: 20, words: 'Vs venom: 1 or higher succeeds.' }]}
+          working={{
+            counted: [
+              { words: 'Lantern Warden at level 12', number: 4 },
+              { words: '+2 from Bog folk', number: 2 },
+            ],
+            atTimes: [
+              { words: 'Vs venom: +2 from Bog folk, +1 from the Reed-sworn oath of the Drowned Cairn', number: 1, quiet: 'no lower than 1' },
+              { words: 'Vs magic: +1 from Lore', number: 1 },
+            ],
+          }}
+          source="Fen sample"
+          onClose={none}
+        />
+      </Specimen>
       <Specimen name="The breakdown sheet: a skill's one top line, what succeeds and what to roll (tfs-1: nothing on where the number comes from), then the setting's words and the source">
         <BreakdownSheet preview title="Slip through reeds" figure={<SkillRollLine roll={{ target: 5, sides: 6 }} />} lines={['Slip between the stems without a sound, where the water is no deeper than a knee.']} source="Fen sample" onClose={none} />
       </Specimen>

@@ -34,3 +34,37 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* The working rows variant (pp-30; frames 42-26 and 42-25 of december/42): the words at the left, the number it gives
+   at the right in bold, on one baseline; the quiet words under the words; the quiet small-caps label "Only at times"
+   over the rows that hold at times, 12 px above it and 4 px below. */
+.breakdown-sheet__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.breakdown-sheet__row-words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.breakdown-sheet__row-number {
+  flex: none;
+  white-space: nowrap;
+}
+
+.breakdown-sheet__quiet {
+  display: block;
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+.breakdown-sheet__label {
+  margin-block-start: var(--space-2);
+  font-size: var(--text-14);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--muted);
+}

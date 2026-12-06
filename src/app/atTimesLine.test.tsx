@@ -141,7 +141,8 @@ describe('a Save tile with its at-times line (pp-24, row 3)', () => {
     expect(lines(tile)).toEqual([`10${NBSP}vs rot`, `13${NBSP}vs venom`]);
     await userEvent.setup().click(tile);
     const sheet = screen.getByRole('dialog', { name: 'Fever' });
-    expect(within(sheet).getByText('Vs marsh-rot fever: +5 from Bog folk.')).toBeTruthy();
+    // The sheet's working row (pp-30, #635) names the condition whole.
+    expect(within(sheet).getByText('Vs marsh-rot fever: +5 from Bog folk')).toBeTruthy();
     expect(sheet.textContent).not.toContain('vs rot');
     expect(sheet.textContent).not.toMatch(/Vs rot\b/);
   });

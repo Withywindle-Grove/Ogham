@@ -5,6 +5,43 @@ import { Breakdown, SourceLine } from './parts.tsx';
 import './BreakdownSheet.css';
 
 /**
+ * One row of a figure's working (the "working rows" variant, pp-30; frames 42-26 and 42-25 of december/42): the words
+ * at the left ("+2 from Bog folk"), the number it gives at the right in bold, and quiet words under the words where a
+ * stop held the row back ("no lower than 1").
+ */
+export interface WorkingRow {
+  words: string;
+  number: number;
+  quiet?: string | null;
+}
+
+/** The working rows: those counted into the figure, then those that hold only at times (each "→ N", heard "gives N"). */
+export interface Working {
+  counted: readonly WorkingRow[];
+  atTimes: readonly WorkingRow[];
+}
+
+function WorkingRowLine({ row, atTimes }: { row: WorkingRow; atTimes: boolean }) {
+  return (
+    <p className={`breakdown-sheet__row breakdown-sheet__row--${atTimes ? 'at-times' : 'counted'}`}>
+      <span className="breakdown-sheet__row-words">
+        {row.words}
+        {row.quiet && <span className="breakdown-sheet__quiet">{row.quiet}</span>}
+      </span>
+      <b className="breakdown-sheet__row-number">
+        {atTimes && (
+          <>
+            <span aria-hidden="true">→ </span>
+            <span className="visually-hidden">gives </span>
+          </>
+        )}
+        {row.number}
+      </b>
+    </p>
+  );
+}
+
+/**
  * The breakdown sheet (plan m5b-players-screens-standard B; 06's Breakdown, as a Sheet variant): a tapped figure's
  * "where this number comes from" (M4b, sr-8, bq-2), the same piece for a score, a save, AC, attack and a skill. One
  * sheet, the rule shown at once (sv-2, sv-2a; plan dec-player-figure-sheet, mockup 14 frames P7 and P7b): a save's own
@@ -23,7 +60,9 @@ export function BreakdownSheet({
   figureHead = false,
   lead,
   roll,
+  moreRolls,
   modifiers,
+  working,
   rows,
   lines,
   toHit,
@@ -55,8 +94,15 @@ export function BreakdownSheet({
   lead?: string;
   /** The roll's one line (sv-1): its die's glyph and the words, built from the rules set's `rolls` (pf-20). None: no line. */
   roll?: { die: DieSize; words: string } | null;
+  /** Further roll lines under the first, one a condition ("Vs venom: 11 or higher succeeds.", pp-30). */
+  moreRolls?: readonly { die: DieSize; words: string }[];
   /** What changes the figure, one line each, under the heading "Modifiers" (sv-2a, sv-2b). None or empty: no heading. */
   modifiers?: readonly string[];
+  /**
+   * The working rows variant (pp-30; frames 42-26, 42-25): under "Modifiers", the counted rows, then the quiet label
+   * "Only at times" over the rows that hold at times. Given, it takes the place of `modifiers`; none at all: no heading.
+   */
+  working?: Working | null;
   rows?: { label: string; value: string }[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
@@ -82,15 +128,36 @@ export function BreakdownSheet({
           {lead && <p className="reading breakdown-sheet__lead">{lead}</p>}
           {!figureHead && figure !== undefined && figure !== null && figure !== '' && <p className="breakdown-sheet__figure">{figure}</p>}
           {roll && <RollRow die={roll.die}>{roll.words}</RollRow>}
-          {modifiers && modifiers.length > 0 && (
-            <section className="breakdown-sheet__modifiers" aria-label="Modifiers">
-              <h3 className="breakdown-sheet__heading">Modifiers</h3>
-              {modifiers.map((line, i) => (
-                <p key={`${i}:${line}`} className="reading">
-                  {line}
-                </p>
-              ))}
-            </section>
+          {moreRolls?.map((r) => (
+            <RollRow key={r.words} die={r.die}>
+              {r.words}
+            </RollRow>
+          ))}
+          {working ? (
+            (working.counted.length > 0 || working.atTimes.length > 0) && (
+              <section className="breakdown-sheet__modifiers" aria-label="Modifiers">
+                <h3 className="breakdown-sheet__heading">Modifiers</h3>
+                {working.counted.map((row, i) => (
+                  <WorkingRowLine key={`c${i}:${row.words}`} row={row} atTimes={false} />
+                ))}
+                {working.atTimes.length > 0 && <p className="breakdown-sheet__label">Only at times</p>}
+                {working.atTimes.map((row, i) => (
+                  <WorkingRowLine key={`a${i}:${row.words}`} row={row} atTimes />
+                ))}
+              </section>
+            )
+          ) : (
+            modifiers &&
+            modifiers.length > 0 && (
+              <section className="breakdown-sheet__modifiers" aria-label="Modifiers">
+                <h3 className="breakdown-sheet__heading">Modifiers</h3>
+                {modifiers.map((line, i) => (
+                  <p key={`${i}:${line}`} className="reading">
+                    {line}
+                  </p>
+                ))}
+              </section>
+            )
           )}
           {hasParts && <Breakdown {...(rows ? { rows } : {})} {...(lines ? { lines } : {})} {...(toHit !== undefined ? { toHit } : {})} {...(ending ? { ending } : {})} {...(empty ? { empty } : {})} />}
           {children}
