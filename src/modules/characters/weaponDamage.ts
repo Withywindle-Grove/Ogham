@@ -34,6 +34,14 @@ export function ruleWeaponDamage(rulesSets: readonly Record<string, unknown>[]):
   return null;
 }
 
+/**
+ * The every-weapon die as it applies to one weapon (pp-7): only a weapon whose own `weapon.damage` is words takes the
+ * rule's die; a net with none keeps none. Every reader of the die goes through this.
+ */
+export function ruleDieFor(weapon: unknown, rulesSets: readonly Record<string, unknown>[]): string | null {
+  return isRecord(weapon) && words(weapon.damage) ? ruleWeaponDamage(rulesSets) : null;
+}
+
 /** A `byOption` key's chosen parts in words: each choice's name ("All weapons d6"), else its option's name. */
 function choiceNames(key: string, entries: readonly EntryLike[], choices: Readonly<Record<string, string>>): string {
   const names = specParts(key)

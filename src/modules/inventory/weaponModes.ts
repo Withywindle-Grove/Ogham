@@ -316,15 +316,16 @@ export interface InflictedCondition {
 export function inflictedBy(
   item: Record<string, unknown>,
   stack: Pick<InventoryLine, 'details'> | null,
-  conditions: readonly { id: string; name: string; note: string | null }[],
+  conditions: readonly { id: string; name: string; note: string | null; off?: boolean }[],
 ): InflictedCondition[] {
   const ids = [item, stack?.details ?? {}].flatMap((d) => {
     const id = isRecord(d.applies) ? text(d.applies.conditionId) : null;
     return id ? [id] : [];
   });
-  return [...new Set(ids)].map((id) => {
+  // A condition its option switched off is left out (pp-4), as + Status leaves it out.
+  return [...new Set(ids)].flatMap((id) => {
     const known = conditions.find((c) => c.id === id);
-    return known ? { name: known.name, note: known.note } : { name: id, note: null };
+    return known?.off ? [] : [known ? { name: known.name, note: known.note } : { name: id, note: null }];
   });
 }
 
