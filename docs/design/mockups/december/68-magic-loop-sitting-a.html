@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 68, the magic loop, sitting A (cantrips after creation and at level-up; a trait's powers at the pick step; a cast that starts a light). Frames A to E drawn and approved 2026-12-05; frame F not approved: drawn 2026-12-05 for Francis</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-short:520px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --light-glow:#B97F1C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --light-glow:#E6BA66; --scrim:rgb(0 0 0 / 55%); }
+  :root { --device-pc-w:1440px; --device-phone-h:812px; }
+  .light, :root { --book-label:#b5482c; }
+  .dark { --book-label:#c9875a; }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device: a tablet held sideways (1180), a PC window (1440, drawn only where it differs), a phone (375) */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); padding-bottom:var(--foot-h); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:var(--device-phone-h); --foot-h:calc(var(--tap) * 2 + var(--space-2) * 3); }
+  /* the creation step shell (cr-1): the bar, then one centred column, as built at a tablet's width (creation/final 21-F7) */
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .col { max-width:var(--device-cut-w); margin:0 auto; padding:var(--space-4) var(--space-5); box-sizing:border-box; }
+  .ph .col { padding:var(--space-3) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .why { margin:0 0 var(--space-2); }
+  .h3 { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; margin:var(--space-4) 0 var(--space-2); display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-1) var(--space-2); }
+  .h3 .c { font-family:var(--font-body); font-size:var(--text-14); font-weight:normal; color:var(--muted); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* an Option row (cr-1, 2026-11-12): the ⓘ at its start, the name, the button; the short line under it at full width */
+  .card { border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:var(--space-1) var(--space-2) var(--space-2); margin-bottom:var(--space-2); }
+  .card.picked { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .prow { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:var(--tap); }
+  .prow .nm { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .under { padding-left:calc(var(--tap) + var(--space-2)); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .under + .under { margin-top:var(--space-1); }
+  .under.ink { color:var(--ink); }
+  .giv { font-size:var(--text-14); color:var(--muted); font-weight:var(--weight-bold); letter-spacing:.04em; padding-right:var(--space-2); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.quiet { border-color:transparent; background:transparent; text-decoration:underline; font-weight:normal; }
+  .help { margin:0 0 var(--space-3); }
+  .wait { border:var(--line-hair) dashed var(--rule); border-radius:var(--radius); padding:var(--space-3); color:var(--muted); font-size:var(--text-14); }
+  /* the foot (cr-1): Decide later, the state, Back, Next */
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:var(--space-2); box-sizing:border-box; min-height:var(--foot-h); padding:var(--space-2) var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .foot .say { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .ph .foot { flex-wrap:wrap; padding:var(--space-2) var(--space-4); }
+  .ph .foot .say { flex:1 0 100%; order:-1; }
+  .ph .foot .btn:not(.quiet) { flex:1; }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--foot-h) + var(--space-3)); width:min(calc(100% - var(--space-4) * 2), calc(var(--device-cut-w) - var(--space-5) * 2)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; z-index:6; }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  /* a labelled line, the book's (shared/book.css .bk .ln): the label in the label colour */
+  .ln { margin:0 0 var(--space-1); }
+  .lb { color:var(--book-label); margin-right:var(--space-1); }
+  /* the scores strip (cr-10, `ScoresStrip`): the six scores under the title, a change as "17 → 18 stone kin +2" */
+  .strip { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); margin:0 0 var(--space-3); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); list-style:none; padding-left:0; }
+  .strip li { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); }
+  .strip .why { font-size:var(--text-14); color:var(--muted); }
+  .strip.taps { row-gap:var(--space-2); } /* 8 px between wrapped lines when an entry is a tap (the phone audit's fix) */
+  .strip .capped { border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-2); background:var(--sheet); }
+  .strip .capped .hw { font-size:var(--text-14); font-weight:var(--weight-bold); }
+  /* the sheet and the pop-up (`Dialog`, `EntryPanel`) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .cappedline { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
+  .grey { filter:grayscale(1); }
+  /* Page 68's own parts, from the approved pages they come from; every value a token above. The Magic tab's rows and
+     Prepare's rows are page 46's (approved 2026-11-26; magic/04, magic/06, as built), the sheet's tab row is sr-4's
+     Button row, the level-up preview is the R1 board's (M7-2) in creation's shell, the entry is EntryPanel. */
+  .vbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .vbar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vbar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); padding:var(--space-4) var(--space-5); }
+  .one { padding:var(--space-3) var(--space-4); }
+  .sclab { font-size:var(--text-14); font-variant:small-caps; letter-spacing:.06em; color:var(--muted); margin:var(--space-4) 0 0; padding-bottom:var(--space-1); border-bottom:var(--line-selected) double var(--rule); }
+  .footrow { display:grid; grid-template-columns:minmax(0,1fr) var(--space-5); gap:var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); border-bottom:var(--line-hair) dotted var(--rule); }
+  .footrow b { font-size:var(--text-20); }
+  .footrow small, .irow small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .levl { font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 0; }
+  .irow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:calc(var(--tap) + var(--space-3)); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .irow > span:first-child { min-width:0; overflow-wrap:anywhere; }
+  .irow .dots { color:var(--ink); letter-spacing:.1em; margin-left:var(--space-1); font-weight:normal; }
+  .more { margin-top:var(--space-2); }
+  .shead { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); margin:0 0 var(--space-2); }
+  .perday { margin:0 0 var(--space-2); }
+  .tabs { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:0 0 var(--space-2); }
+  .tabs .btn.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .giv2 { font-size:var(--text-14); color:var(--muted); margin-left:var(--space-1); font-weight:normal; }
+  /* Prepare, as built: its bar, the first line, a level a section, a stepper a spell, the foot */
+  .pbar { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar b { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .prep { padding:var(--space-4) var(--space-5); max-width:var(--device-cut-w); box-sizing:border-box; }
+  .ph .prep { padding:var(--space-3) var(--space-4); }
+  .pfor, .pfoot { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-3); }
+  .pfoot { margin:var(--space-3) 0 0; }
+  .plev { font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 0; padding-bottom:var(--space-1); border-bottom:var(--line-hair) solid var(--rule); }
+  .row2 { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:center; min-height:calc(var(--space-8)); border-bottom:var(--line-hair) solid var(--rule); padding:var(--space-2) 0; box-sizing:border-box; }
+  .row2 .nm { font-size:var(--text-20); line-height:1.3; min-width:0; overflow-wrap:anywhere; }
+  .row2 .nm small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .stp { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .stp .n { min-width:var(--space-6); text-align:center; font-size:var(--text-20); font-weight:var(--weight-bold); }
+  /* the level-up preview (R1 board): What changes as labelled rows */
+  .chg { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); min-height:var(--tap); align-items:center; border-bottom:var(--line-hair) dotted var(--rule); }
+  .chg .v { font-weight:var(--weight-bold); }
+  .linkrow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:calc(var(--tap) + var(--space-3)); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); background:var(--sheet); margin:var(--space-2) 0; }
+  .lk { color:var(--info); text-decoration:underline; text-underline-offset:var(--space-1); }
+  .new { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  /* Cast as built (mg-14): the Magic tab's icon action (`ListRow actionIcon="magic-palm"`, ic-2), the shared stacked button,
+     the hand with a star (the icon set's `magic-palm`, Lorc, CC BY 3.0) above its word; parts.css .stacked-button */
+  .stk { flex-direction:column; gap:0; min-width:calc(var(--tap) * 2); padding:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  .stk svg { width:var(--space-5); height:var(--space-5); fill:currentColor; }
+  /* Frame F (SB-9): At hand's light block as built (LightInAtHand, .light-block--at-hand; page 35, lt-1 to lt-6, and 47-3),
+     copied from page 35 in this page's tokens: the ring (52 px), the ring as the tap (72 by 76, the verb under it), the still
+     ring, the acts' row. Nothing new: the three differences are words and a missing row (SB-9). */
+  .lblk { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-1) 0 var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); }
+  .lr { display:flex; align-items:center; gap:var(--space-2); min-height:calc(var(--space-8) - var(--space-2)); }
+  .lr .t { flex:1; min-width:0; }
+  .lr .t b { display:block; font-size:var(--text-20); line-height:1.2; overflow-wrap:anywhere; }
+  .lr .t small { display:block; font-size:var(--text-14); color:var(--muted); line-height:1.25; }
+  .rg { position:relative; display:inline-flex; width:calc(var(--tap) + var(--space-2)); height:calc(var(--tap) + var(--space-2)); align-items:center; justify-content:center; flex:none; }
+  .rg svg.arc { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); }
+  .rg .mid { position:relative; display:inline-flex; }
+  .rg .mid svg { width:calc(var(--space-5) + var(--space-1) / 2); height:calc(var(--space-5) + var(--space-1) / 2); }
+  .rt { display:inline-flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:calc(var(--space-1) / 2); width:calc(var(--space-8) + var(--space-2)); min-height:calc(var(--space-8) + var(--space-3)); flex:none; box-sizing:border-box; padding-top:calc(var(--space-1) / 2); }
+  .rt .vb { font-size:var(--text-14); font-weight:var(--weight-bold); line-height:1.2; color:var(--ink); white-space:nowrap; }
+  .rstill { display:inline-flex; justify-content:center; width:calc(var(--space-8) + var(--space-2)); flex:none; }
+  .kp { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); }
+  .kp .sp { flex:1 1 0; min-width:0; }
+  .cutnote { font-size:var(--text-14); color:var(--muted); font-style:italic; padding:var(--space-2); border:var(--line-hair) dashed var(--rule); border-radius:var(--radius); }
+  .toast .act { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; padding:0 var(--space-2); white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only. Wren is a Lantern Warden, a book caster at level 3 whose list calls its level 0
+// "Glimmer" / "Glimmers" (the list's own word, lv-1; never "cantrip" on screen). Spells and traits are made up.
+const LONG = 'The small green spark of the Lantern Wardens'; // 44 letters
+const LONGC = 'Mistress Hollowell Ashgrove-Fenwick of the Seven Lantern Warden Lodges';
+const X = '✕';
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn, l = 'Light', d = 'Dark') => `<div class="pair"><div><p>${l}</p>${fn('light')}</div><div><p>${d}</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const vbar = (title, back = false) => `<div class="vbar"><span class="ico" role="button" aria-label="${back ? 'Back' : 'Menu'}">${back ? '‹' : '☰'}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const toast = (w) => `<div class="toast" role="status"><span>${w}</span><span class="u" role="button">Undo</span></div>`;
+
+// ---- the Magic tab (page 46, as built), with the new group ----
+const prepareRow = (sub) => `<div class="footrow" role="button" aria-label="Prepare. ${sub}"><span><b>Prepare</b><small>${sub}</small></span><span aria-hidden="true">›</span></div>`;
+const PALM = 'M245.813 23.188c-1.228-.006-2.455.027-3.657.093-10.103.56-19.646 3.682-30.156 11.25l20.72 196.782c-8.394 2.127-16.676 4.47-24.814 7.094L137.72 57.812c-7.032-1.706-17.442-.3-27.126 4.626-10.248 5.213-19.034 13.84-22.813 22.937L155.03 261.5c-7.414 4.345-14.59 9.137-21.5 14.47l-74.343-94.25c-16.34.698-34.965 14.455-37.562 32.655C28.89 222.693 93.978 297.77 126 357.405c10.3 19.184 29.543 50.725 39.188 70.064 5.83 11.693 16.004 24.238 27.843 32.342 11.84 8.104 24.7 11.82 37.907 8.282l112.907-30.22c5.493-1.47 9.196-5.39 13.22-11.937 4.02-6.545 7.535-15.137 12.905-23 20.61-30.185 50.432-76.085 115.186-112.062-2.696-15.053-7.405-24.57-12.72-29.563-6.03-5.667-13.198-7.372-23.686-5.843-18.062 2.63-43.498 17.063-69.594 36.874-1.68 1.39-3.318 2.802-4.937 4.22l-7-61.252 42.5-155.718c-4.478-7.355-13.806-13.258-24.845-15.97-10.874-2.67-22.506-1.698-30.28 1.595l-38.75 149.874c-9.365 1.58-18.732 3.17-28.064 4.812L273.69 27.5c-10.057-2.52-19.284-4.272-27.875-4.313zM234.343 255l30.157 56.625 54.406-33.906-33.78 54.186L341.562 362l-64.157-2.188 2.188 64.032-30.03-56.344-54.283 33.813 33.97-54.438-56.53-30.125 63.78 2.156L234.344 255z';
+const cast = (name) => `<span class="btn stk" role="button" aria-label="Cast ${name}"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="${PALM}"/></svg><span>Cast</span></span>`;
+const spell = (name, line, o = {}) => `<div class="irow"><span role="button" aria-label="${name}, ${line}"><b>${o.cast ? `<s>${name}</s>` : name}</b>${o.dots ? `<span class="dots" aria-label="${o.dotsWords}">${o.dots}</span>` : ''}<small>${line}</small></span>${o.cast ? '' : cast(name)}</div>`;
+const lev = (w) => `<p class="levl">${w}</p>`;
+const SPARK = ['Spark of the Fen', 'Instant, touch. A small light'];
+const REED = ['Reed whistle', '1 turn, 30 paces'];
+const MOTE = ['Mote of moss', '1 hour, touch'];
+const LAMP = ['Mire lamp', '6 turns, 30 paces. A light'];
+const DART = ['Thorn dart', 'Instant, 60 paces'];
+const level1 = `${lev('Level 1, 2 a day')}${spell(...LAMP)}${spell(...DART)}`;
+const atWill = (rows) => `${lev('Glimmers, at will')}${rows}`;
+const tabAlways = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${atWill(spell(...SPARK) + spell(...REED) + spell(...MOTE))}${level1}`;
+const tabAlwaysUses = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${atWill(spell(...SPARK) + spell(REED[0], REED[1], { dots: '●●○', dotsWords: '2 of 3 left today' }) + spell(...MOTE))}${level1}`;
+const tabPrepared = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${lev('Glimmers, 3 a day')}${spell(SPARK[0], SPARK[1] + ' ×2')}${spell(MOTE[0], 'Cast', { cast: true })}${level1}`;
+
+// the full sheet's Magic section beside the play column (sr-4; besidePlayColumn: no Prepared tab), unchanged
+const sheetMagic = (tabsLine, rows) => `<p class="shead">Magic</p><p class="perday">Spells a day: Level 1 ●●</p><div class="tabs">${tabsLine}</div>${rows}`;
+const bookRow = (name, facts, given) => `<div class="irow"><span role="button"><b>${name}</b>${given ? '<span class="giv2">given</span>' : ''}<small>${facts}</small></span><span aria-hidden="true">›</span></div>`;
+const sheetBook = sheetMagic('<span class="btn on" role="button">Spell book: 2 spells, 3 glimmers</span>', `${bookRow('Spark of the Fen', 'Glimmer, instant, touch', true)}${bookRow('Reed whistle', 'Glimmer, 1 turn, 30 paces')}${bookRow('Mote of moss', 'Glimmer, 1 hour, touch')}${bookRow('Mire lamp', 'Level 1, 6 turns, 30 paces')}${bookRow('Thorn dart', 'Level 1, instant, 60 paces')}`);
+
+const tabletPlay = (left, right) => `${vbar('Wren')}<div class="two"><div>${left}</div><div>${right}</div></div>`;
+const phonePlay = (inner, title = 'Wren') => `${vbar(title)}<div class="one">${inner}</div>`;
+
+// ---- Prepare, as built, with the group first ----
+const stepper = (name, n) => `<span class="stp" role="group" aria-label="${name}"><span class="btn" role="button" aria-label="One fewer ${name}">−</span><span class="n">${n}</span><span class="btn" role="button" aria-label="One more ${name}">+</span></span>`;
+const prow = (name, line, n) => `<div class="row2"><span class="nm" role="button" aria-label="${name}, ${line}">${name}<small>${line}</small></span>${stepper(name, n)}</div>`;
+const pbar = `<div class="pbar"><b>Prepare</b><span class="i44" role="button" aria-label="Close">${X}</span></div>`;
+const prepBody = `<p class="pfor">For Wren’s next rest. Mire lamp, Thorn dart and Spark of the Fen ×2 are ready today.</p>
+  <div class="row2"><span class="nm">Same as yesterday<small>Spark of the Fen ×2, Mote of moss, Mire lamp, Thorn dart</small></span><span class="btn" role="button">Pick</span></div>
+  <p class="plev">Glimmers, 3 a day. 2 chosen</p>${prow('Spark of the Fen', 'Instant, touch', 2)}${prow('Reed whistle', '1 turn, 30 paces', 0)}${prow('Mote of moss', '1 hour, touch', 0)}
+  <p class="plev">Level 1, 2 a day. 2 chosen</p>${prow('Mire lamp', '6 turns, 30 paces', 1)}${prow('Thorn dart', 'Instant, 60 paces', 1)}
+  <p class="pfoot">Saved as you go. 1 slot still empty</p>`;
+const prepScreen = `${pbar}<div class="prep">${prepBody}</div>`;
+
+// ---- the level-up preview (R1 board, M7-2), with the new group under What changes ----
+const opt = (name, line, state = 'pick') => `<div class="card${state === 'picked' ? ' picked' : ''}"><div class="prow">${info(name)}<span class="nm">${name}</span><span class="btn" role="button">${state === 'picked' ? 'Picked ✓' : 'Pick'}</span></div><div class="under">${line}</div></div>`;
+const lvFoot = (say, ph) => `<div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Confirm level 4</span></div>`;
+const levelUp = (picked, longName = false) => `${vbar('Level up', true)}<div class="col">
+  <p class="counter">Downtime, level up</p><p class="h3" style="margin-top:var(--space-1)">Wren reaches level 4</p>
+  <p class="small" style="margin:0">Hit points 14 → 19, rolled 5</p>
+  <div class="h3">What changes</div>
+  <div class="chg"><span>Spells a day, level 2</span><span class="v">0 → 1</span></div>
+  <div class="chg"><span>Glimmers known</span><span class="v">3 → 4</span></div>
+  <div class="h3">Glimmers: pick 1 <span class="c">${picked ? '1 of 1 picked' : '0 of 1 picked'}</span></div>
+  ${opt('Hush of the heron', 'Glimmer, 1 turn, touch. Silence round one thing', picked ? 'picked' : 'pick')}
+  ${opt(longName ? LONG : 'Fen-fire wink', 'Glimmer, instant, 10 paces')}
+  ${opt('Knot of the net', 'Glimmer, 1 hour, touch')}
+  <div class="linkrow" role="button"><span><b>Learn a spell</b><br><span class="small">Level 2: pick 1</span></span><span>Choose ›</span></div>
+</div>${lvFoot(picked ? '1 spell to go' : '1 glimmer and 1 spell to go')}`;
+
+// ---- the trait pick step with the entry open (EntryPanel), the Powers line proposed ----
+const traitStep = (ph) => `${vbar('Bloodline', true)}<div class="col"><p class="counter">Step 6 of 11</p><p class="why">Your character’s blood, rolled or picked.</p>
+  ${opt('Frost-touched', 'Pale skin, cold breath.')}${opt('Heron-kin', 'Long legs, keen eyes.')}</div>
+  <div class="foot"><span class="say">Roll d10, then tap, or pick</span><span class="btn" role="button">Back</span><span class="btn" role="button">Next</span></div>
+  <div class="scrim"></div><div class="pop" role="dialog" aria-label="Frost-touched"><div class="hd"><b>Frost-touched</b><span class="i44" role="button" aria-label="Close">${X}</span></div>
+  <p class="ln"><span class="lb">Roll</span>7–8 on d10</p>
+  <p class="ln"><span class="lb">Rules</span>Your breath can freeze. Once a day you breathe a cone of frost; those in it save or are slowed. You also know one glimmer, cast once a day.</p>
+  <div class="new"><p class="ln"><span class="lb">Powers</span></p>
+  <p class="ln">Frost breath, once a day</p>
+  <p class="ln">Glimmer of ice, once a day. Casts <span class="lk" role="button">Spark of the Fen</span></p></div>
+  <p class="small" style="margin:var(--space-2) 0 0">Fen Rules, p. 14</p>
+  <div class="ef"><span class="btn pri" role="button">Pick</span></div></div>`;
+
+// ---- messy data ----
+const twelve = ['Spark of the Fen', 'Reed whistle', 'Mote of moss', 'Hush of the heron', 'Fen-fire wink', 'Knot of the net', 'Dew drop', LONG, 'Eel’s slip', 'Owl’s ear', 'Rush light', 'Mud mend'];
+const tabTwelve = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${atWill(twelve.slice(0, 8).map((n) => spell(n, 'Instant, touch')).join(''))}<div class="more"><span class="btn" role="button">4 more</span></div>${level1}`;
+const tabZero = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${level1}`;
+const prepZero = `${pbar}<div class="prep"><p class="pfor">For Wren’s next rest. Nothing is ready today.</p><p class="plev">Glimmers, 3 a day. None chosen</p><p class="pfor" style="margin:var(--space-1) 0 0">No glimmers to choose: none in your book.</p><p class="plev">Level 1, 2 a day. None chosen</p>${prow('Mire lamp', '6 turns, 30 paces', 0)}<p class="pfoot">Saved as you go. 2 slots still empty</p></div>`;
+
+// ---- frame F: a cast that starts a light (SB-8 "A", SB-9 "A"): At hand's light block as built (page 35, 47-3) ----
+// Spark of the Fen names the pack's light type "glimmer-light"; its own duration, "Instant", is words and cannot time a
+// light, so the light type's 6 turns time it (SB-8). The torch Wren had lit is put out with its 4 turns kept (SB-9).
+const FLAME_D = 'M12 3c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-1.5.5-2.5 1.2-3.3C9.5 9 10.5 10 11 10.5 11 8 11 5.5 12 3z';
+const flame = (out) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_D}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${out ? '<path d="M4 20L20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' : ''}</svg>`;
+const lightRing = (frac, lit) => { const r = 23.5, c = 2 * Math.PI * r; return `<span class="rg" aria-hidden="true"><svg class="arc" viewBox="0 0 52 52"><circle cx="26" cy="26" r="${r}" fill="none" stroke="var(--rule)" stroke-width="5"/>${lit ? `<circle cx="26" cy="26" r="${r}" fill="none" stroke="var(--light-glow)" stroke-width="5" stroke-dasharray="${(c * frac).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg><span class="mid" style="color:var(--${lit ? 'light-glow' : 'muted'})">${flame(!lit)}</span></span>`; };
+const spellLit = (name, line, frac = 1) => `<div class="lblk"><div class="lr"><span class="rt" role="button" aria-label="Put out ${name}">${lightRing(frac, true)}<span class="vb" aria-hidden="true">Put out</span></span><span class="t" role="button" aria-label="${name}: its entry"><b>${name}</b><small>${line}</small></span></div></div>`;
+const spellEnded = (name, another) => `<div class="lblk"><div class="lr"><span class="rstill" role="img" aria-label="${name}, ended">${lightRing(0, false)}</span><span class="t" role="button" aria-label="${name}: its entry"><b>${name}</b><small>${name} ended</small></span></div>${another ? `<div class="kp"><span class="sp"></span><span class="btn stk" role="button" aria-label="Light another">${flame(false)}<span>Light another</span></span></div>` : ''}</div>`;
+const staffRow = `<div class="irow"><span role="button"><b>Ash staff</b><small>In hand</small></span></div>`;
+const wandRow = `<div class="irow"><span role="button"><b>Glow wand</b><small>3 of 5 charges</small></span><span class="btn" role="button">Use</span></div>`;
+const atHandF = (light) => `<div class="sclab">At hand</div>${staffRow}${light}${wandRow}`;
+const playerTab = (light) => `${vbar('Wren')}<div class="two"><div><p class="cutnote">The head, hit points and the weapon: as built, not drawn.</p>${atHandF(light)}</div><div><p class="cutnote">Scores, saves, traits and skills: as built, not drawn.</p></div></div>`;
+const actToast = (w, act) => `<div class="toast" role="status"><span>${w}</span><span class="act" role="button">${act}</span></div>`;
+const fF1 = dev('tab', '68-F1-cast-light-tablet', playerTab(spellLit(SPARK[0], 'Lit, 6 turns left')));
+const fF2 = dev('tab', '68-F2-light-ended-tablet', playerTab(spellEnded(SPARK[0], true)) + actToast(`${SPARK[0]} ended`, 'Light another'));
+const phoneNote = '<p class="cutnote">The head and hit points: as built, not drawn.</p>';
+const fF3 = dev('ph', '68-F3-cast-light-375', phonePlay(`${phoneNote}${atHandF(spellLit(LONG, 'Lit, 6 turns left'))}`));
+const fF3b = dev('ph', '68-F3-light-ended-375', phonePlay(`${phoneNote}${atHandF(spellEnded(LONG, true))}`) + actToast(`${LONG} ended`, 'Light another'));
+
+const fA1 = dev('tab', '68-A1-always-ready-tablet', tabletPlay(tabAlways, sheetBook));
+const fA2 = dev('pc', '68-A2-always-ready-pc', tabletPlay(tabAlways, sheetBook));
+const fA3 = dev('ph', '68-A3-always-ready-375', phonePlay(tabAlways));
+const fA4 = dev('ph', '68-A4-cast-and-uses-375', phonePlay(tabAlwaysUses) + `<div style="position:absolute;left:0;right:0;bottom:0;height:var(--foot-h)"></div>${toast('Spark of the Fen cast')}`);
+const fB1 = dev('tab', '68-B1-prepared-tab-tablet', tabletPlay(tabPrepared, sheetBook));
+const fB2 = dev('tab', '68-B2-prepare-tablet', prepScreen);
+const fB3 = dev('ph', '68-B3-prepared-375', phonePlay(tabPrepared));
+const fB4 = dev('ph', '68-B4-prepare-375', prepScreen);
+const fC1 = dev('tab', '68-C1-level-up-tablet', levelUp(false));
+const fC2 = dev('tab', '68-C2-level-up-picked-tablet', levelUp(true));
+const fC3 = dev('ph', '68-C3-level-up-375', levelUp(false));
+const fD1 = dev('ph', '68-D1-twelve-375', phonePlay(tabTwelve, LONGC));
+const fD2 = dev('ph', '68-D2-none-375', phonePlay(tabZero));
+const fD3 = dev('ph', '68-D3-prepared-none-375', prepZero);
+const fD4 = dev('ph', '68-D4-long-name-level-up-375', levelUp(false, true));
+const fE1 = dev('tab', '68-E1-trait-power-tablet', traitStep(false));
+const fE2 = dev('ph', '68-E2-trait-power-375', traitStep(true));
+
+document.getElementById('out').innerHTML = `
+<h1>Page 68: the magic loop, sitting A</h1>
+<p class="note"><b>Frames A to E approved 2026-12-05 (frame F, at the end, is not approved: drawn 2026-12-05 for Francis): the tablet and PC frames by Francis (“Approve but cast needs an icon-button”), the phone frames by Claude.</b> Drawn 2026-12-05 for his sitting A and redrawn the same day to his answer: every Cast is now the Magic tab’s built Cast, the hand with a star above the word (mg-14), and the level-up’s hit-points line is a real line with a right sum (the driver’s fix). Ruling: <code>docs/design/rulings/magic-loop-a-2026-12-05.md</code> (mg-1 to mg-14; his answers to ${F} 1 to ${F} 7 are mg-7 to mg-13). His answers: cantrips in play, “C” (the pack says always ready or prepared); new ones at level-up, “A” (the level-up asks, as creation does), drawn now and built in the level-up loop (mg-11). Tablet landscape first, the PC where it differs, then the phone (Claude’s to approve). Light on the left, dark on the right. The list’s own word for level 0 is drawn as “Glimmer / Glimmers”; the app never writes “cantrip” (lv-1). Nothing here is a new component: the Magic tab and Prepare are page 46’s (as built), the sheet’s tab is sr-4’s, the level-up is the R1 board’s, the pop-up is the entry panel.</p>
+
+<h1>A. Cantrips always ready (the pack: <code>memorise: "all"</code>, mg-7; also when it says nothing, mg-8)</h1>
+${frame('68-A1', '<b>Tablet.</b> Left, the Magic tab: a group before Level 1, headed with the list’s word and “at will” (“Glimmers, at will”), one row a known glimmer, each with Cast (mg-10). Nothing about them in Prepare. Right, the full sheet’s Magic section beside the play column, <b>unchanged</b>: the Spell book already counts them apart (sp-1). No accent: nothing is asked.', pair(fA1))}
+${frame('68-A2', '<b>PC window (1440).</b> The same two columns with more room; nothing else differs. Drawn once.', pair(fA2))}
+${frame('68-A3, A4', '<b>Phone, 375.</b> The tab alone. A4: after a cast, the toast with Undo; the row is <b>not</b> crossed out (at will). Reed whistle shows a pack that sets <code>usesPerDay</code>: its dots, “2 of 3 left today” to a screen reader; the last use crosses the row out until the day returns (mg-10).', pair(fA3) + gap + pair(fA4))}
+
+<h1>B. Cantrips prepared each day, in their own group (the pack: <code>memorise: 3</code>, mg-7, mg-9)</h1>
+${frame('68-B1', '<b>Tablet, the Magic tab.</b> “Glimmers, 3 a day”, as a spell level is shown: what was chosen, “×2” for one chosen twice, a cast one crossed out and saying “Cast” (mm-1). The sheet’s Magic section is unchanged.', pair(fB1))}
+${frame('68-B2', '<b>Tablet, Prepare.</b> The glimmers’ group first, “Glimmers, 3 a day. 2 chosen”, a − N + stepper a glimmer in the book, then the levels as built. Same as yesterday carries the glimmers too. A full group answers + with its pop-up (“Glimmers are full”), as a level does. The foot counts every empty slot, glimmers included.', pair(fB2))}
+${frame('68-B3, B4', '<b>Phone, 375.</b> The same.', pair(fB3) + gap + pair(fB4))}
+
+<h1>C. New cantrips at level-up (mg-3; drawn now, built in the level-up loop, not this one: mg-11)</h1>
+${frame('68-C1', '<b>Tablet, the level-up preview</b> (the R1 board, M7-2, never built; drawn in creation’s shell). Under What changes, “Glimmers known 3 → 4”, then the pick, in creation’s words and rows: “Glimmers: pick 1”, the Option rows, only the glimmers not in the book. Learn a spell follows as 05 has it. The foot counts both down; Confirm stays tappable and says what is missing (never disabled). The accent is Confirm, the preview’s one act. The hit-points line stands for the level-up’s roll tiles (the R1 board), which are not drawn again here.', pair(fC1))}
+${frame('68-C2', '<b>Tablet, picked.</b> The picked row on the wash with “Picked ✓”; it can be changed until Confirm. The hit-points line stands for the roll tiles, not drawn again.', pair(fC2))}
+${frame('68-C3', '<b>Phone, 375.</b> One column; the foot’s state on its own line. The hit-points line stands for the roll tiles, not drawn again.', pair(fC3))}
+
+<h1>D. Messy data</h1>
+${frame('68-D1', '<b>12 glimmers, always ready, and a long character name.</b> The group folds after 8, “4 more”, as the sheet’s tabs fold (sr-4) (critique 3). The 44-letter glimmer wraps to two lines beside Cast; Cast keeps its size.', pair(fD1))}
+${frame('68-D2, D3', '<b>0.</b> D2: a class whose known count is 0 at this level shows no group at all, not an empty one. D3: a prepared group with slots but no glimmer in the book: its line, then one short line in place of rows, as Prepare does for an empty level (“No glimmers to choose: none in your book.”).', pair(fD2) + gap + pair(fD3))}
+${frame('68-D4', '<b>The 44-letter glimmer at level-up.</b> It wraps between the ⓘ and Pick. The hit-points line stands for the roll tiles, not drawn again.', pair(fD4))}
+
+<h1>E. A trait’s powers at the pick step (mg-4: missing today; mg-12)</h1>
+${frame('68-E1', '<b>Tablet.</b> The trait’s entry, opened from its row on the pick step: Roll and Rules as built, then <b>Powers</b> (mg-12), one line a power: its name, its uses in words, and “Casts” with the spell as a tap to its entry. Marked by an edge in the info colour here only to show what is new; the build has no edge. The pick row is unchanged.', pair(fE1))}
+${frame('68-E2', '<b>Phone, 375.</b> The entry as a sheet from the foot.', pair(fE2))}
+
+<h1>F. A cast that starts a light (SB-2 “B”, SB-8 “A”, SB-9 “A”). Not approved: drawn 2026-12-05 for Francis</h1>
+<p class="note"><b>Not approved: drawn 2026-12-05 for Francis</b> (the tablet frames F1 and F2 are his; the phone frames F3 are Claude’s, after his tablet answer). The rest of page 68 stays approved as it was. His words: SB-8 “A”, the spell’s existing <code>lightTypeId</code>, timed by the spell’s <code>duration</code> at the caster’s level, else the light type’s, else until put out, the reversed form lighting nothing; SB-9 “A”, At hand’s light block as built (page 35, 35A to 35F; 47-3), with three differences: the name opens the spell’s entry, no Keep lit row, “&lt;Spell&gt; ended” in place of “Burnt out”; the toast “&lt;Spell&gt; cast” with Undo stays (68-A4); a torch lit before is put out with its time kept, and Undo relights it. Drawn from built parts only: the light block, its ring as the tap, the still ring, the stacked button, the toast and its action variant. The flame and the Light another mark stand in for the app’s own symbols (the Status ring’s flame, ic-3’s torch). Spark of the Fen’s pack entry names the light type “glimmer-light”; its own duration, “Instant”, is words and cannot time a light, so the light type’s 6 turns time it.</p>
+${frame('68-F1', '<b>Tablet, the Player tab, after Wren casts Spark of the Fen</b> from the Magic tab (its toast, “Spark of the Fen cast” with Undo, as 68-A4 draws it). In At hand, the light block as built: the ring, full, in the light colour, with “Put out” under it (one target, read aloud “Put out Spark of the Fen”); the name, a tap to the <b>spell’s entry</b> (not an item sheet); “Lit, 6 turns left”. <b>No Keep lit row</b>: no item to light again. The torch Wren had lit is put out with its 4 turns kept; with it not in hand, it shows in the Pack, not here. Put out acts as on page 35: at once, “Put out Spark of the Fen” with Undo. Undo of the cast puts the spell’s light out and relights the torch with its 4 turns. The left column’s width here is this page’s tablet split (half), not the built 4 to 5 (page 35C).', pair(fF1))}
+${frame('68-F2', '<b>Tablet, the light ended</b> (the clock ran its 6 turns). The ring struck through and still, no verb (not a tap); the line <b>“Spark of the Fen ended”</b> in place of “Burnt out”; <b>Light another</b> under it, as a burnt-out light has it, because the pack holds a light (the torch, 4 turns kept). The ending’s toast is the burnout toast’s action variant with the same words: “Spark of the Fen ended · Light another”, no Undo (the clock caused it: undo the turn from the log). With nothing else to light, the line alone and no button (as “Burnt out” with none left).', pair(fF2))}
+${frame('68-F3', '<b>Phone, 375, with the 44-letter glimmer.</b> Left pair: lit, the long name wrapping beside the ring, which keeps its 72 px column. Right pair: ended, the long name twice (the name, then the line), Light another under it at the right, and the toast with its action.', pair(fF3) + gap + pair(fF3b))}
+
+<h1>Frame F: critique (impeccable critique, by hand by the drawer; not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Francis’s pick</th></tr>
+<tr><td>F-1</td><td>Score 32 of 40 (status 4, match 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a caster in a dark corridor casting a light glimmer instead of holding a torch; the same caster six turns later.</td><td>For reading.</td><td></td></tr>
+<tr><td>F-2</td><td><b>The name twice when it ends</b> (F2, F3): the bold name, then “Spark of the Fen ended” under it; with the 44-letter name it takes four lines on a phone.</td><td>A: as ruled and drawn. B: the line says “Ended” under the name (the toast keeps “Spark of the Fen ended”).</td><td></td></tr>
+<tr><td>F-3</td><td><b>Nothing says the light came from a spell</b> (F1) except the name; a player who forgot the cast may look for a torch.</td><td>Accept: the name opens the spell’s entry, which says it. Or add “From a spell” before the line’s words (a new word; not drawn).</td><td></td></tr>
+<tr><td>F-4</td><td><b>The torch put out is not on this screen</b> (F1): its 4 kept turns are only in the Pack.</td><td>Accept: At hand shows what is in hand; Light another (F2) brings it back. Or the cast’s toast names it (“Spark of the Fen cast. Torch put out”): new words, not drawn.</td><td></td></tr>
+<tr><td>F-5</td><td><b>Light another where the pack has a light</b> (F2) is the built block’s rule; for a caster with no light but the spell, nothing is offered to cast it again.</td><td>Accept: casting is on the Magic tab, one tab away; a Cast again here would be a new action.</td><td></td></tr>
+</table>
+
+<h1>Frame F: self-review, and the phone audit for F3 (impeccable audit by hand at 375 px; Hallmark read)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the arc, “Lit, 6 turns left”, “ended”. Match: the spell’s own name. Control: Put out and the cast’s Undo. Consistency: the light block as built, three differences only. Error prevention: the torch keeps its time. Recognition: the verb under the ring. Flexibility: none added. Minimalism: no Keep lit row. Recovery: Undo; Light another. Help: the name opens the spell’s entry.</td></tr>
+<tr><td>Every state</td><td>Drawn: lit (full), ended with a light to light, a 44-letter name lit and ended at 375. Said, not drawn: ended with nothing to light (the line alone), running low (the warning sign, as built), a spell light that never ends (the dashed ring, as built), put out (page 35B). Not drawn: loading and the error (“Couldn’t load the light”, as built, 37C); offline.</td></tr>
+<tr><td>Contrast</td><td>See the measured line under this table.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Measured below.</td></tr>
+<tr><td>375 px (F3, Claude’s)</td><td>Measured below.</td></tr>
+<tr><td>One accent; no disabled button; Undo over confirm</td><td>No accent (nothing asked). Ended with nothing to light shows no button rather than a greyed one. Put out and the cast act at once with Undo; no dialog.</td></tr>
+<tr><td>Colour alone</td><td>Lit and ended are told by the arc, the verb and the struck flame, as 35F showed in greyscale; no greyscale strip owed.</td></tr>
+<tr><td>Hallmark</td><td>Built parts and the pack’s words only; nothing a template would add.</td></tr>
+<tr><td>Not checked</td><td>A built screen (drawn from page 35 and 06, not pictures of the app); the built tablet split (4 to 5); a screen reader; Larger text; WebKit; the page’s fonts (system fallbacks); whether the toast stays across a tab change on the phone.</td></tr>
+</table>
+<p class="note" id="measured"><b>Measured in Chrome on this page, 2026-12-05.</b> Targets: the ring and its verb 72 by 76; Light another 109 by 55; the toast’s Light another 120 by 44; Use 56 by 44; Light another stands 8 px under the light’s row. At 375 px (F3, both): the page 375 wide, its scroll width 375, nothing past the right edge; the 44-letter name wraps to three lines lit (66 px tall) and four ended (83 px), beside the ring’s 72 px column. Contrast, light / dark: the light colour (the arc and the flame) on the page 3.28 / 10.47; the arc on its track 2.30 / 6.79 (light below 3:1, as built and approved on page 35: the arc’s length and the verb carry it, not its colour); muted lines on the page 6.82 / 8.28; ink on the page 17.11 / 15.87; the toast 17.11 / 15.87. <b>Phone frames F3: no fault found at 375 px; Claude approves them once Francis approves F1 and F2</b> (they follow the tablet).</p>
+
+<h1>Critique (impeccable critique, done by hand by the drawer: the skill is not installed in this worktree, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Francis’s pick, 2026-12-05</th></tr>
+<tr><td>1</td><td>Score 31 of 40 (status 3, match 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a player with an always-ready caster on a tablet in play; a player preparing the night before; a player levelling up who gains a glimmer.</td><td>For reading.</td><td>For reading.</td></tr>
+<tr><td>2</td><td><b>“at will” is new to the voice guide</b> (68-A1). A new player may not know it means “no limit”.</td><td>Keep “at will” (the table’s words), or “Glimmers, no limit”. Francis picks.</td><td>“A”: keep “at will”.</td></tr>
+<tr><td>3</td><td><b>Twelve rows push the spell levels below the fold</b> (68-D1) on a phone: the slotted spells, which run out, are what the player checks most.</td><td>Fold the at-will group after 8 (“4 more”, the sheet’s fold), as drawn; or put the at-will group after the levels.</td><td>“A”: fold after 8 (“4 more”), as drawn.</td></tr>
+<tr><td>4</td><td><b>Cast on an at-will row looks the same as Cast on a slotted one</b> (68-A1), though one spends nothing.</td><td>The group’s heading says it; the toast does not say anything is spent. No new mark. ${F} 4 decides whether Cast is there at all.</td><td>Settled by ${F} 4 “A” (mg-10): Cast stays, no new mark.</td></tr>
+<tr><td>5</td><td><b>The level-up’s two pick groups</b> (68-C1): the glimmer pick inline and Learn a spell as a link row read as two different patterns for one act.</td><td>Keep Learn a spell as 05 has it (its own picker, many levels); the glimmer pick is short, so inline. Or both inline. Francis picks.</td><td>“A”: as drawn.</td></tr>
+<tr><td>6</td><td><b>The Powers line repeats what Rules says</b> (68-E1).</td><td>Accept: the uses and the Casts tap are not in Rules, and a player scanning for “what can it do” finds it labelled. Or drop Powers and leave Rules alone (mg-4 stays a gap).</td><td>Settled by ${F} 6 “A” (mg-12): Powers stays.</td></tr>
+<tr><td>7</td><td><b>Prepare grows by a group at the top</b> (68-B2): a player who prepares only spells scrolls past it each time.</td><td>Accept: glimmers come first because level 0 comes first everywhere else (the book, the tab). The group is short.</td><td>Accepted as proposed.</td></tr>
+<tr><td>8</td><td><b>The full sheet is unchanged</b> (68-A1): a player reading the sheet cannot tell whether the glimmers are always ready or prepared.</td><td>Accept: the Magic tab says it, one column away. No change.</td><td>Accepted as proposed.</td></tr>
+</table>
+
+<h1>The questions these frames carried, and Francis’s answers (2026-12-05)</h1>
+<table class="sc">
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>The lean, drawn</th><th>Ruled</th></tr>
+<tr><td>1</td><td>A, B</td><td>Where the pack says it: the existing <code>known.memorise</code>, given a meaning</td><td><code>"all"</code> always ready; a number, prepared, that many a day</td><td>“A” (mg-7)</td></tr>
+<tr><td>2</td><td>A</td><td>The pack says nothing</td><td>Always ready; <code>pack:check</code> warns</td><td>“A” (mg-8)</td></tr>
+<tr><td>3</td><td>B</td><td>A prepared group growing with level</td><td><code>byLevel[].memorise</code> overrides; none at all, the known count</td><td>“A” (mg-9)</td></tr>
+<tr><td>4</td><td>A3, A4</td><td>Cast on an always-ready glimmer</td><td>Cast stays; logs, starts what it brings, never crossed out; dots with <code>usesPerDay</code></td><td>“A” (mg-10)</td></tr>
+<tr><td>5</td><td>C</td><td>Where the level-up step is built</td><td>In the level-up loop (cl-8), frames approved now</td><td>“A” (mg-11); replaces his scope answer Q3 “A” for this loop</td></tr>
+<tr><td>6</td><td>E</td><td>A trait’s powers at the pick step</td><td>A Powers line in the opened entry</td><td>“A” (mg-12)</td></tr>
+<tr><td>7</td><td>none</td><td>The old trait-entry <code>spells: { add, replace }</code></td><td>Retire it; the packs move to patrons</td><td>“B” (mg-13): retire it; the Pack Creator moves the packs first</td></tr>
+</table>
+
+<h1>Self-review and the phone audit (impeccable audit by hand; Hallmark read and applied where it fits)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the group’s heading says always ready or how many a day; Prepare’s line counts. Match: the list’s own word for its level. Control: Cast has Undo; a pick changes until Confirm. Consistency: the tab’s, Prepare’s and creation’s own rows only. Error prevention: Confirm is never disabled and says what is missing. Recognition: everything known is listed. Flexibility: none added. Minimalism: one group each place. Recovery: Undo. Help: the entry on a name’s tap.</td></tr>
+<tr><td>Every state</td><td>Drawn: always ready; with uses; prepared, partly cast; Prepare partly filled; level-up unpicked and picked; 0 known; 0 in the book with slots; 12; a 44-letter name; a long character name. Not drawn: loading, error, offline (as built for the tab and Prepare); two devices.</td></tr>
+<tr><td>Contrast (06’s tokens, light / dark)</td><td>Ink on the page 17.1 / 15.9; muted lines on the page 6.8 / 8.3; ink on the Selected wash 14.8 / 11.5; the label colour on the pop-up 5.35 / 5.26; the Casts link (info) on the pop-up 7.05 / 7.10; a control’s border on the sheet 3.75 / 3.30; the toast 17.1 / 15.9. Nothing rests on colour alone: a cast glimmer is crossed out and says “Cast”, a picked row says “Picked ✓”, the dots are counted in words for a screen reader. No greyscale strip is owed.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Every Cast (the stacked button: the icon above its word, 88 px wide, at least 44 high), stepper −/+, Pick, ⓘ, fold button, Undo and bar icon is at least 44 by 44; Cast buttons one above the other stand at least 8 px apart (each row 56 px or more); the stepper’s − and + 8 px either side of the number.</td></tr>
+<tr><td>375 px</td><td>Every phone frame 375 wide; the long names wrap; nothing past the edge; the long character name is cut with dots in the bar, as built.</td></tr>
+<tr><td>One accent; no disabled button; Undo over confirm</td><td>No accent on the Magic tab or Prepare (nothing asked); Confirm on the level-up; Pick in the trait’s entry (the step’s Next is plain while the entry is open). Nothing greyed; no confirm dialog.</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand as above, at 375 px; no fault found. Hallmark: built parts and the pack’s words, nothing a template would add. <b>Approved by Claude, 2026-12-05</b>, with the driver’s fix: frames C1, C2, C3 and D4 showed a drawing note as the app’s words and a wrong sum on the hit-points line (“max 14 → 20” with 5 rolled); the line is now “Hit points 14 → 19, rolled 5” and the note is in each frame’s caption. Re-checked at 375 px after the icon Cast: see the next row.</td></tr>
+<tr><td>The redraw (mg-14)</td><td>Measured in Chrome on this page: every Cast in A1 to A4, B1, B3, D1 and D2 is 88 by 55 px, one size; Casts one above the other stand 10 px apart; a row with Cast is 65 px (78 with the 44-letter name, D1); nothing passes a frame’s right edge at 375 px. Read aloud “Cast &lt;spell&gt;”; the icon is hidden from a screen reader. The icon is the one 06 already names for Cast (<code>magic-palm</code>, ic-2), so no new icon. Redrawn and shot again: A1 to A4, B1, B3, C1 to C3, D1, D2, D4; B2, B4, D3, E1 and E2 did not change.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; WebKit (Chrome only); the page’s fonts (system fallbacks); a second, independent critique; these frames beside pictures of the built tab at 1180 px (drawn from page 46 and the code). The level-up preview has no built screen to compare with.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
