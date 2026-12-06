@@ -178,6 +178,10 @@ export type Database = {
         Row: {
           approval: string
           backstory: string
+          bonus_hp: number | null
+          bonus_hp_ends_at: number | null
+          bonus_hp_source: Json | null
+          bonus_hp_until_rest: boolean
           campaign_id: string
           carrying_treasure: boolean | null
           classes: Json
@@ -209,6 +213,10 @@ export type Database = {
         Insert: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id: string
           carrying_treasure?: boolean | null
           classes?: Json
@@ -240,6 +248,10 @@ export type Database = {
         Update: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id?: string
           carrying_treasure?: boolean | null
           classes?: Json
@@ -1179,13 +1191,16 @@ export type Database = {
         Row: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -1205,13 +1220,16 @@ export type Database = {
         Insert: {
           actor_id: string
           campaign_id: string
+          caster_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
           ended_at?: number | null
+          ended_for?: string | null
           ends_at?: number | null
           icon?: string | null
           id?: string
+          length_figures?: Json | null
           level?: number | null
           levels?: Json | null
           name: string
@@ -1231,13 +1249,16 @@ export type Database = {
         Update: {
           actor_id?: string
           campaign_id?: string
+          caster_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
           ended_at?: number | null
+          ended_for?: string | null
           ends_at?: number | null
           icon?: string | null
           id?: string
+          length_figures?: Json | null
           level?: number | null
           levels?: Json | null
           name?: string
@@ -1267,6 +1288,70 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      check_dismissals: {
+        Row: {
+          campaign_id: string
+          check_key: string
+          clock_seconds: number
+          created_at: string
+          created_by: string | null
+          expedition_id: string | null
+          id: string
+          name: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          check_key: string
+          clock_seconds?: number
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          name: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          check_key?: string
+          clock_seconds?: number
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          name?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_dismissals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_dismissals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_dismissals_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
             referencedColumns: ["id"]
           },
         ]
@@ -1519,6 +1604,82 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      encounter_answers: {
+        Row: {
+          answer: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          distance: number | null
+          encounter_id: string
+          group_number: number | null
+          id: string
+          kind: string
+          other_name: string
+          run: number
+          undone: boolean
+          unit: string | null
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          answer?: string | null
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          distance?: number | null
+          encounter_id: string
+          group_number?: number | null
+          id?: string
+          kind: string
+          other_name: string
+          run: number
+          undone?: boolean
+          unit?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          answer?: string | null
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          distance?: number | null
+          encounter_id?: string
+          group_number?: number | null
+          id?: string
+          kind?: string
+          other_name?: string
+          run?: number
+          undone?: boolean
+          unit?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encounter_answers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "encounter_answers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "encounter_answers_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "waiting_encounters"
             referencedColumns: ["id"]
           },
         ]
@@ -2222,6 +2383,7 @@ export type Database = {
           id: string
           last_roll: string | null
           spent: boolean
+          value: Json | null
         }
         Insert: {
           campaign_id: string
@@ -2229,6 +2391,7 @@ export type Database = {
           id: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Update: {
           campaign_id?: string
@@ -2236,6 +2399,7 @@ export type Database = {
           id?: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Relationships: [
           {
@@ -4239,6 +4403,7 @@ export type Database = {
           created_at: string
           ends_at: number
           id: string
+          length_figures: Json | null
           total_seconds: number
           unit: string | null
           updated_at: string
@@ -4249,6 +4414,7 @@ export type Database = {
           created_at?: string
           ends_at: number
           id: string
+          length_figures?: Json | null
           total_seconds: number
           unit?: string | null
           updated_at?: string
@@ -4259,6 +4425,7 @@ export type Database = {
           created_at?: string
           ends_at?: number
           id?: string
+          length_figures?: Json | null
           total_seconds?: number
           unit?: string | null
           updated_at?: string
@@ -4701,12 +4868,15 @@ export type Database = {
       waiting_encounters: {
         Row: {
           campaign_id: string
-          check_result_id: string
+          check_result_id: string | null
           created_at: string
           created_by: string | null
           dismissed_at: string | null
           expedition_id: string | null
+          group_number: number | null
           id: string
+          pieces: Json | null
+          place_id: string | null
           started_at: string | null
           state: string
           undone: boolean
@@ -4716,12 +4886,15 @@ export type Database = {
         }
         Insert: {
           campaign_id: string
-          check_result_id: string
+          check_result_id?: string | null
           created_at?: string
           created_by?: string | null
           dismissed_at?: string | null
           expedition_id?: string | null
+          group_number?: number | null
           id?: string
+          pieces?: Json | null
+          place_id?: string | null
           started_at?: string | null
           state?: string
           undone?: boolean
@@ -4731,12 +4904,15 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
-          check_result_id?: string
+          check_result_id?: string | null
           created_at?: string
           created_by?: string | null
           dismissed_at?: string | null
           expedition_id?: string | null
+          group_number?: number | null
           id?: string
+          pieces?: Json | null
+          place_id?: string | null
           started_at?: string | null
           state?: string
           undone?: boolean
@@ -4771,6 +4947,13 @@ export type Database = {
             columns: ["expedition_id"]
             isOneToOne: false
             referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiting_encounters_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
             referencedColumns: ["id"]
           },
         ]
@@ -4974,8 +5157,11 @@ export type Database = {
         Args: {
           actors: string[]
           campaign: string
+          caster?: string
           condition_id?: string
+          end_status?: string
           icon?: string
+          length_figures?: Json
           levels?: Json
           note?: string
           secret?: boolean
@@ -4989,13 +5175,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -5038,6 +5227,40 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "campaign_clocks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      answer_encounter: {
+        Args: {
+          answer: string
+          distance?: number
+          encounter: string
+          kind: string
+          other_name: string
+          run: number
+          unit?: string
+        }
+        Returns: {
+          answer: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          distance: number | null
+          encounter_id: string
+          group_number: number | null
+          id: string
+          kind: string
+          other_name: string
+          run: number
+          undone: boolean
+          unit: string | null
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "encounter_answers"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -5664,16 +5887,41 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      dismiss_check: {
+        Args: { campaign: string; check_key: string; name: string }
+        Returns: {
+          campaign_id: string
+          check_key: string
+          clock_seconds: number
+          created_at: string
+          created_by: string | null
+          expedition_id: string | null
+          id: string
+          name: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "check_dismissals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       dismiss_encounter: {
         Args: { encounter: string; seen_version?: number }
         Returns: {
           campaign_id: string
-          check_result_id: string
+          check_result_id: string | null
           created_at: string
           created_by: string | null
           dismissed_at: string | null
           expedition_id: string | null
+          group_number: number | null
           id: string
+          pieces: Json | null
+          place_id: string | null
           started_at: string | null
           state: string
           undone: boolean
@@ -5692,6 +5940,7 @@ export type Database = {
         Args: { actor: string; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -5705,6 +5954,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6148,6 +6398,7 @@ export type Database = {
         Args: { actor: string; keep: boolean; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6161,6 +6412,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6258,6 +6510,7 @@ export type Database = {
         }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6271,6 +6524,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6354,6 +6608,33 @@ export type Database = {
       }
       mark_call_seen: { Args: { send: string }; Returns: string }
       mark_finds_seen: { Args: { character: string }; Returns: string }
+      meet_encounter: {
+        Args: { party_group?: number; pieces: Json; place: string }
+        Returns: {
+          campaign_id: string
+          check_result_id: string | null
+          created_at: string
+          created_by: string | null
+          dismissed_at: string | null
+          expedition_id: string | null
+          group_number: number | null
+          id: string
+          pieces: Json | null
+          place_id: string | null
+          started_at: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+          watch: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "waiting_encounters"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       move_between_places: {
         Args: {
           by_seconds: number
@@ -6546,12 +6827,15 @@ export type Database = {
         Args: { result: string }
         Returns: {
           campaign_id: string
-          check_result_id: string
+          check_result_id: string | null
           created_at: string
           created_by: string | null
           dismissed_at: string | null
           expedition_id: string | null
+          group_number: number | null
           id: string
+          pieces: Json | null
+          place_id: string | null
           started_at: string | null
           state: string
           undone: boolean
@@ -6650,6 +6934,7 @@ export type Database = {
         }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6663,6 +6948,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6679,6 +6965,7 @@ export type Database = {
         Args: { actor: string; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6692,6 +6979,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6736,13 +7024,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -7281,12 +7572,15 @@ export type Database = {
         Args: { encounter: string; seen_version?: number; watch: string }
         Returns: {
           campaign_id: string
-          check_result_id: string
+          check_result_id: string | null
           created_at: string
           created_by: string | null
           dismissed_at: string | null
           expedition_id: string | null
+          group_number: number | null
           id: string
+          pieces: Json | null
+          place_id: string | null
           started_at: string | null
           state: string
           undone: boolean
@@ -7529,13 +7823,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -7726,12 +8023,15 @@ export type Database = {
         Args: { encounter: string; seen_version?: number }
         Returns: {
           campaign_id: string
-          check_result_id: string
+          check_result_id: string | null
           created_at: string
           created_by: string | null
           dismissed_at: string | null
           expedition_id: string | null
+          group_number: number | null
           id: string
+          pieces: Json | null
+          place_id: string | null
           started_at: string | null
           state: string
           undone: boolean
@@ -7865,13 +8165,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
