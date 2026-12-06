@@ -36,7 +36,7 @@ import {
 import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
-import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, pickedBonuses, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
@@ -586,8 +586,9 @@ function CreateCharacterSteps({
   // The expertise points picked so far (G-208): the class skills' figures follow them.
   const settingFilled = chosen && setting ? settingFills(setting, { level, scores: chosen.scores, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null, ...(stepPicks.expertise ? { expertise: stepPicks.expertise } : {}) }, fieldDefs) : null;
   const baseFills = settingFilled?.filled ?? {};
-  // The kindred's and class's AC bonuses (cs-7): those that count unarmoured join creation's AC and its parts.
-  const acBonuses = chosen && setting ? characterAcBonuses(setting, { level, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }) : [];
+  // The kindred's, class's and picked traits' AC bonuses (cs-7, pp-14): those that count unarmoured join creation's AC
+  // and its parts, the traits picked so far included, so a new character's AC matches the sheet's (review of #651, #626).
+  const acBonuses = chosen && setting ? characterAcBonuses(setting, { level, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }, pickedBonuses(setting, { fields: fieldInputs, raceRef: chosen.race?.packEntryId ?? null }, fieldDefs)) : [];
   // The class's armour class by level (pp-8): creation's base with nothing worn, as the sheet's.
   const classAc = chosen && setting ? characterClassAc(setting, { level, classRef: chosen.klass.packEntryId }) : null;
   const guidedFills = chosen && setting ? withCreationAc(setting, baseFills, fieldDefs, acBonuses, classAc) : {};

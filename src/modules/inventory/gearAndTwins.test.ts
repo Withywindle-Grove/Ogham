@@ -34,10 +34,12 @@ describe('gear is not a weapon (pp-5)', () => {
     expect(allowedByRule({ class: warden }, torch, [{ category: 'Melee', classCategories: ['martial'] }])).toBeNull();
   });
 
-  // Purpose (as built, ⚑ 1 of #621): the class's verdict the Attack sheet reads for its "Not your class's weapon" row is
-  // left as it was: a torch the class's list lacks is still outside the class there, so the attack line is unchanged.
-  it("leaves the Attack sheet's class verdict on gear as it was", () => {
-    expect(classAllowsWeapon({ class: warden }, torch)).toBe(false);
+  // Purpose (#621 ⚑1, ruled "Drop it"): gear such as a torch never carries the Attack sheet's "Not your class's
+  // weapon" row: the class's verdict allows it, as the equip check does; a weapon the list lacks is still refused.
+  it("gear never carries the Attack sheet's \"Not your class's weapon\" row", () => {
+    expect(classAllowsWeapon({ class: warden }, torch)).toBe(true);
+    expect(classAllowsWeapon({ class: warden }, oil)).toBe(true);
+    expect(classAllowsWeapon({ class: warden }, { ...greatPike, category: 'weapons' })).toBe(false);
   });
 
   // Purpose: an item in a weapon category is checked against the list as before; weapon tags alone, with no weapon

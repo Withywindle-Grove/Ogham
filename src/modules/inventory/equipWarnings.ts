@@ -330,11 +330,12 @@ function classWeaponCheck(cls: Value, rule: Value, item: Value, weaponRules: Val
  * Whether the character's class may use a weapon, as the equip check decides it (equipBlocks' class side): the list of
  * the class's current form (eq-8), its optional ids, and the rules sets' weapon rules (eq-7, mb-4), a rule's bar on the
  * class or its category included (pp-11). The kindred's limit isn't the class's, so it isn't read, nor a bar naming the
- * kindred. A character without a class: true. For the Attack sheet's "Not your class’s
+ * kindred. A character without a class: true. Gear (no weapon category, pp-5) is never refused by the list, so it is
+ * always allowed here and never carries the row (#621 ⚑1, ruled "Drop it"). For the Attack sheet's "Not your class’s
  * weapon" (as-4), so the penalty and the equip block never disagree.
  */
 export function classAllowsWeapon(character: Value, item: Value, weaponRules: Value = null): boolean {
-  if (!isRecord(character) || !isRecord(character.class) || !isRecord(item)) return true;
+  if (!isRecord(character) || !isRecord(character.class) || !isRecord(item) || !isListedWeapon(item)) return true;
   return classWeaponCheck(character.class, limitsInPlay(character.class, character.formId ?? null).weaponsAllowed, item, weaponRules).classOk;
 }
 

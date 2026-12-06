@@ -23,7 +23,10 @@ import { cleanup, render, renderHook, screen, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { toCharacterRef } from '../modules/characters/commands.ts';
+import { setHp } from '../modules/characters/hp.ts';
+import { registry } from './services.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { traitsOf } from '../modules/characters/bonuses.ts';
@@ -274,6 +277,49 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     await openPlayer();
     await vi.waitFor(() => expect(document.querySelector('.hp-band')).toBeNull());
     expect(figure('9 of 9')).toBeTruthy();
+  });
+
+  // Purpose 8, when the clock can't be read (review of #651, finding 1): bonus hit points with an end on the clock are
+  // drawn but take nothing, since they may have ended; a − tap takes from hit points and the bonus stays as stored.
+  it('with the clock unread, draws a clock-ended bonus but takes nothing from it', async () => {
+    const { reed } = fenWorld({ held: { ...HELD_4, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 } });
+    const from = world.db.from.bind(world.db);
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    // `from` is typed by the database's table names; this stand-in fails the clock's reads and passes every other one on.
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
+    const user = await openPlayer();
+    expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
+    await damage(user);
+    expect(figure('8 of 9, and 4 bonus')).toBeTruthy();
+    expect(screen.queryByText(/from bonus HP/)).toBeNull();
+    await vi.waitFor(() => expect(actor(reed).hp_current).toBe(8), { timeout: 4000 });
+    expect(actor(reed).bonus_hp).toBe(4);
+  });
+
+  // Finding 4 of #651's review: a burst's Undo puts back this character's change, even when the same person changed
+  // another character's hit points after it (Sam plays two). The box keeps its write's event when the look-up after the
+  // write works; here that look-up fails, so the Undo looks the change up again, after the other change.
+  it('Undo of a burst that took bonus hit points undoes this character’s change, not a later one to another', async () => {
+    const { campaign, reed } = fenWorld({ held: HELD_4 });
+    const sam = actor(reed).owner_user_id as string;
+    const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
+    Object.assign(actor(moth), { hp_current: 6, hp_max: 6 });
+    const from = world.db.from.bind(world.db);
+    let logFails = false;
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    // `from` is typed by the database's table names; this stand-in fails the log's reads while asked to.
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'events' && logFails ? failing : from(table as never))) as typeof world.db.from);
+    const user = await openPlayer();
+    logFails = true;
+    await damage(user);
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3), { timeout: 4000 });
+    await new Promise((done) => setTimeout(done, 50));
+    logFails = false;
+    const me: CurrentUser = { id: sam, roles: { [campaign]: 'player' } };
+    expect(await runCommand(registry, world.db, me, setHp, { character: toCharacterRef(actor(moth) as Parameters<typeof toCharacterRef>[0]), hpCurrent: 2 })).toMatchObject({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
+    expect(actor(moth).hp_current).toBe(2);
   });
 });
 

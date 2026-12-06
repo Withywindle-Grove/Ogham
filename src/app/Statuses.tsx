@@ -108,7 +108,7 @@ async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEnt
   return {
     casters: party.flatMap((c) => {
       const caps = capsOfClass(entryByRef(all, 'class', c.classRef)?.data ?? null, c.level);
-      return caps.length > 0 ? [{ id: c.ref.id, name: c.name, caps }] : [];
+      return caps.length > 0 ? [{ id: c.ref.id, name: c.name, caps, level: c.level }] : [];
     }),
     names: new Map([...party.map((c) => [c.ref.id, c.name] as const), ...(actors ?? [])]),
   };
@@ -783,13 +783,15 @@ const LEVEL_MAX = 99;
 /**
  * + Status's ask for a condition's length (pp-16; frame 64-C4, approved 2026-12-05): "<Condition> on <who>", how the
  * length is worked out, a figure stepper for each figure its formula uses ("Caster's level", "Spell's level"),
- * filled from the last answer for that condition (else 1), then, while the length still has dice, a stepper for the
+ * filled from the last answer for that condition (else 1; the caster's level from the caster picked in "Whose?",
+ * #631 ⚑2 ruled A), then, while the length still has dice, a stepper for the
  * roll ("Roll 1d6"; no frame, approved from a picture at sitting C, pp-27); the length it gives, with "Last time";
  * Back, and Add <condition> (the one accent).
  */
 function LengthAsk({
   condition,
   last,
+  casterLevel,
   units,
   who,
   busy,
@@ -798,6 +800,8 @@ function LengthAsk({
 }: {
   condition: Condition;
   last: LengthFigures | null;
+  /** The level of the caster picked in "Whose?": "Caster's level" starts there, not at the last answer. */
+  casterLevel?: number | undefined;
   units: TimeUnits;
   who: string;
   busy: boolean;
@@ -806,7 +810,9 @@ function LengthAsk({
 }) {
   const needs = lengthPlan(condition, units);
   const figureNames = needs.kind === 'ask' ? needs.figures : [];
-  const [answers, setAnswers] = useState<LengthFigures>(() => Object.fromEntries(figureNames.map((f) => [f, last?.[f] ?? 1])));
+  const [answers, setAnswers] = useState<LengthFigures>(() =>
+    Object.fromEntries(figureNames.map((f) => [f, f === 'level' && casterLevel !== undefined ? Math.min(LEVEL_MAX, Math.max(1, casterLevel)) : (last?.[f] ?? 1)])),
+  );
   const [roll, setRoll] = useState(1);
   const [limit, setLimit] = useState<string | null>(null);
   const before = askedLength(condition, units, answers);
@@ -908,7 +914,7 @@ function AddStatus({
     | { kind: 'family'; name: string }
     | { kind: 'custom' }
     | { kind: 'whose'; condition: Condition; casters: Caster[]; from: 'list' | string }
-    | { kind: 'ask'; condition: Condition; last: LengthFigures | null; caster: string | null }
+    | { kind: 'ask'; condition: Condition; last: LengthFigures | null; caster: string | null; casterLevel?: number | undefined }
   >({ kind: 'list' });
   const [typed, setTyped] = useState('');
   const [duration, setDuration] = useState<DurationChoice>('removed');
@@ -969,7 +975,8 @@ function AddStatus({
     // pp-16: the condition's own length first (outside a fight); a formula with a level, or a roll, is asked.
     const plan = lengthPlan(condition, book.units);
     if (plan.kind === 'ask') {
-      void once(async () => setView({ kind: 'ask', condition, last: await loadLast(condition.id), caster: by }));
+      const casterLevel = by ? casters?.find((c) => c.id === by)?.level : undefined;
+      void once(async () => setView({ kind: 'ask', condition, last: await loadLast(condition.id), caster: by, casterLevel }));
       return;
     }
     const time = plan.kind === 'set' ? plan : chosenTime(condition);
@@ -1085,6 +1092,7 @@ function AddStatus({
         <LengthAsk
           condition={asked}
           last={view.last}
+          casterLevel={view.casterLevel}
           units={book.units}
           who={who}
           busy={busy}
@@ -1134,6 +1142,12 @@ function AddStatus({
                 </li>
               );
             })}
+            {/* #631 ⚑1, ruled A: a capped condition from a scroll or a potion goes on with no caster, counted by no one. */}
+            <li>
+              <button type="button" className="button-secondary cap-ask__row" aria-label="No one's (not counted)" onClick={() => add(asked, null)}>
+                <span className="cap-ask__name">No one's (not counted)</span>
+              </button>
+            </li>
           </ul>
           {errorLine}
           {close}

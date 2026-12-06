@@ -104,7 +104,12 @@ export function raceEntry(ctx: EntryContext, raceId: string | null): ValueEntry 
   const race = findEntry(ctx, 'race', raceId);
   if (!race) return null;
   const classNameOf = (id: string) => findEntry(ctx, 'class', id)?.name;
-  return { key: `race:${race.packEntryId}`, name: race.name, meta: sourceOf(ctx, race), lead: blurbOf(race.data), description: descriptionOf(race.data), headings: raceHeadings(race, ctx.scores, ctx.label, classNameOf, undefined, ctx.rulesSets) };
+  // The kindred's own bonuses (on the kindred, not on any of its traits) get their Counts line here, on the kindred's
+  // own entry opened from Kindred in Details (#627 ⚑2, ruled A). Only for a character (with its level).
+  const { acBonus, saveBonus, xpBonus, retainerLoyaltyBonus } = race.data;
+  const counts = ctx.level !== undefined ? countsHeading({ acBonus, saveBonus, xpBonus, retainerLoyaltyBonus }, countsContext(ctx.rulesSets, ctx.level)) : [];
+  const headings = withCounts(raceHeadings(race, ctx.scores, ctx.label, classNameOf, undefined, ctx.rulesSets), counts);
+  return { key: `race:${race.packEntryId}`, name: race.name, meta: sourceOf(ctx, race), lead: blurbOf(race.data), description: descriptionOf(race.data), headings };
 }
 
 /** A class's entry (the class step's headings), or null when the setting doesn't have it. */

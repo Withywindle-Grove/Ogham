@@ -115,12 +115,50 @@ describe('the cap that asks first (pp-17)', () => {
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     expect(await within(add).findByRole('heading', { name: 'Whose?' })).toBeTruthy();
     const rows = within(within(add).getByRole('list', { name: 'Whose it is' })).getAllByRole('button');
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running']);
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running', "No one's (not counted)"]);
     await user.click(rows[0]!);
     expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', t.ada]]);
     expect(on(t.bram)).toHaveLength(1);
+  });
+
+  // Purpose (#631 ⚑1, ruled A): a capped condition from a scroll or a potion goes on from "Whose?" with no caster, its
+  // last row "No one's (not counted)", and counts toward no one's cap (nothing asked even with Ada at hers).
+  it('"Whose?" ends with "No one\'s (not counted)": the status goes on with no caster, counted by no one', async () => {
+    const t = table();
+    ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
+    ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
+    marching(t);
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ada Fenwright');
+    await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
+    await user.click(await within(add).findByRole('button', { name: "No one's (not counted)" }));
+    expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
+    expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', null]]);
+    expect(on(t.bram)).toHaveLength(1);
+    expect(on(t.cole)).toHaveLength(1);
+  });
+
+  // Purpose (#631 ⚑2, ruled A): once "Whose?" is answered, the length's ask starts "Caster's level" at that caster's
+  // level, not at the last answer given for the condition.
+  it("the length's ask starts at the picked caster's level", async () => {
+    const t = table();
+    Object.assign(world.tables.actors.find((a) => a.id === t.ada)!, { level: 3 });
+    const mist = world.tables.library_entries.find((e) => e.id === 'entry-mist-ward')!;
+    mist.data = { ...(mist.data as Record<string, unknown>), duration: { formula: 'level', unit: 'turn' } };
+    // A last answer of 7 for the condition, on a ward since ended: the ask is not to start there.
+    ward(t, 'ward-old', t.bram, 'mist-ward', 2, '2026-12-05T09:00:00Z');
+    Object.assign(world.tables.character_statuses.find((s) => s.id === 'ward-old')!, { length_figures: { level: 7 }, ended_at: '2026-12-05T10:00:00Z', end_reason: 'removed' });
+    marching(t);
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Bram Underhollow');
+    await user.click(within(add).getByRole('button', { name: 'Add Mist ward' }));
+    await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
+    const stepper = await within(add).findByRole('group', { name: "Caster's level" });
+    expect(within(stepper).getByText('3')).toBeTruthy();
+    expect(within(add).getByText('3 turns. Last time: 7.')).toBeTruthy();
   });
 
   it('a condition no ability caps asks nothing and keeps no caster', async () => {

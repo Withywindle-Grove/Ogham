@@ -75,6 +75,9 @@ export function HpInPlace({
   // The bonus hit points held now (none past an end on the clock), and the figure the band shows as taps move it.
   const held = useBonusHpHeld(db, character.campaignId, character.bonusHp, clockNow);
   const heldAmount = held?.amount ?? 0;
+  // An end on the clock not read yet (or a read that failed): the band is drawn, but a − tap takes nothing from it, so
+  // an ended bonus never soaks up damage (review of #651, finding 1).
+  const unread = held?.unread === true;
   const [bonus, setBonusShown] = useState(heldAmount);
   const bonusRef = useRef(heldAmount);
 
@@ -104,7 +107,8 @@ export function HpInPlace({
   const shownRef = useRef(hp);
   // A burst: where it started (hit points and bonus), what its − taps took from each (the split, pp-33), its timer, and
   // once sent with the bonus, its write and that write's event (its Undo is the log's).
-  type Burst = { start: number; startBonus: number; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; eventId?: string | null };
+  // A burst begun while the bonus's end was unread leaves the band alone throughout (`unread`).
+  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; eventId?: string | null };
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
@@ -117,6 +121,10 @@ export function HpInPlace({
   const showBonus = (next: number) => {
     bonusRef.current = next;
     setBonusShown(next);
+  };
+  /** Puts the band back where a burst found it; a burst that took nothing from it (its end unread) leaves it be. */
+  const restoreBonus = (burst: Pick<Burst, 'startBonus' | 'unread'>) => {
+    if (!burst.unread) showBonus(burst.startBonus);
   };
 
   /**
@@ -133,7 +141,7 @@ export function HpInPlace({
     }
     // The write's own event, kept for its Undo (as the caller's toast in MarchingOrder keeps its own).
     if (tookBonus) {
-      const found = await findLatestChange(db, character.campaignId, setHp.name, user.id);
+      const found = await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id });
       burst.eventId = found.kind === 'found' ? found.eventId : null;
     }
     onSaved?.();
@@ -151,7 +159,7 @@ export function HpInPlace({
       if (!sent) {
         shownRef.current = pending.start;
         setHpShown(pending.start);
-        showBonus(pending.startBonus);
+        restoreBonus(pending);
       }
       return sent;
     });
@@ -161,9 +169,10 @@ export function HpInPlace({
     if (!mayChange) return blocked.explain(by < 0 ? 'Take damage' : 'Heal', whoMayChange(user, character, `${possessive(character.name)} hit points`));
     const current = shownRef.current;
     if (current === null) return;
-    const currentBonus = bonusRef.current;
-    const next = stepWithBonus({ hp: current, bonus: currentBonus }, max, by);
     const pending = burstRef.current;
+    const untaken = pending?.unread ?? unread;
+    const currentBonus = untaken ? 0 : bonusRef.current;
+    const next = stepWithBonus({ hp: current, bonus: currentBonus }, max, by);
     const start = pending?.start ?? current;
     const startBonus = pending?.startBonus ?? currentBonus;
     const fromBonus = (pending?.fromBonus ?? 0) + next.fromBonus;
@@ -174,8 +183,8 @@ export function HpInPlace({
     if (pending) clearTimeout(pending.timer);
     shownRef.current = next.hp;
     setHpShown(next.hp);
-    showBonus(next.bonus);
-    const mine: Burst = { start, startBonus, fromBonus, fromHp, timer: setTimeout(() => void flush(), HP_BURST_MS) };
+    if (!untaken) showBonus(next.bonus);
+    const mine: Burst = { start, startBonus, unread: untaken, fromBonus, fromHp, timer: setTimeout(() => void flush(), HP_BURST_MS) };
     burstRef.current = mine;
     // Undo: still waiting, the burst is dropped and nothing is sent; once sent, the figure goes back in one change. A
     // burst that took bonus hit points is undone as the log undoes it (its event reversed), so the bonus comes back with
@@ -186,12 +195,12 @@ export function HpInPlace({
         burstRef.current = null;
         shownRef.current = start;
         setHpShown(start);
-        showBonus(startBonus);
+        restoreBonus(mine);
         return;
       }
       shownRef.current = start;
       setHpShown(start);
-      showBonus(startBonus);
+      restoreBonus(mine);
       if (mine.fromBonus === 0) {
         void sending(runCommand(registry, db, user, setHp, { character, hpCurrent: start })).then((result) => (result.ok ? onSaved?.() : toast({ text: result.message, error: true })));
         return;
@@ -199,7 +208,7 @@ export function HpInPlace({
       void sending(
         (async () => {
           await mine.sent;
-          const eventId = mine.eventId ?? (await findLatestChange(db, character.campaignId, setHp.name, user.id).then((f) => (f.kind === 'found' ? f.eventId : null)));
+          const eventId = mine.eventId ?? (await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id }).then((f) => (f.kind === 'found' ? f.eventId : null)));
           if (!eventId) return { ok: false as const, message: "Couldn't undo that. Check your connection and try again." };
           return runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id });
         })(),

@@ -9,13 +9,17 @@ import { bonusHpNow, type BonusHp, type BonusHpEnd } from '../modules/characters
 import { toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 
+/** Bonus hit points held, marked `unread` while they have an end on the clock and the clock is not known. */
+export type HeldBonusHp = BonusHp & { unread?: true };
+
 /**
  * The bonus hit points a character holds now, or null with none. `clockNow`, when the screen already keeps the clock
  * (the Player screen's status book, read again as the clock moves), is used as it changes. Without it the clock is read
  * here, only when they have an end on it (most end at a rest, which the database applies), and again each time the
- * character is read again; until it is read they show as kept.
+ * character is read again. Until it is read (or when the read fails) they show as kept but marked `unread`: the HP box
+ * draws them and takes nothing from them, since they may have ended (review of #651, finding 1).
  */
-export function useBonusHpHeld(db: Db, campaignId: string, kept: KeptBonusHp | undefined, clockNow?: number | null): BonusHp | null {
+export function useBonusHpHeld(db: Db, campaignId: string, kept: KeptBonusHp | undefined, clockNow?: number | null): HeldBonusHp | null {
   const endsAt = kept?.bonus_hp_ends_at ?? null;
   const given = clockNow !== undefined;
   const [clock, setClock] = useState<{ endsAt: number; now: number } | null>(null);
@@ -28,8 +32,13 @@ export function useBonusHpHeld(db: Db, campaignId: string, kept: KeptBonusHp | u
     };
   }, [db, campaignId, endsAt, given, kept]);
   if (!kept) return null;
-  if (given) return bonusHpNow(kept, clockNow);
-  return bonusHpNow(kept, endsAt !== null && clock?.endsAt === endsAt ? clock.now : null);
+  return heldAt(kept, given ? clockNow : endsAt !== null && clock?.endsAt === endsAt ? clock.now : null);
+}
+
+/** The bonus held at a clock reading (null: not known), marked `unread` when it has an end on the clock not read. */
+export function heldAt(kept: KeptBonusHp, now: number | null): HeldBonusHp | null {
+  const held = bonusHpNow(kept, now);
+  return held && held.endsAt !== null && now === null ? { ...held, unread: true } : held;
 }
 
 /**

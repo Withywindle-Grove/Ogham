@@ -1,11 +1,11 @@
 // A status as its Status ring reads it (plan m5b-creation-retest-3 F). Invented statuses. Purposes:
 //   A status with 4 of 6 turns left draws a two-thirds arc, "4 turns left" under it (64-C1), and "4 of 6 turns left"
 //   in its sheet.
-//   A status lasting until a rest (pp-16) has an end: a full ring and "until you rest"; the rest condition pushed on
-//   stays the dashed "until rest".
+//   A status lasting until a rest (pp-16) has an end: a full ring and "until you rest"; so does the rest condition
+//   pushed on (#629 ⚑1, ruled "a").
 //   Its symbol and tone come from its condition (07 `icon`, `tone`); the stored icon stands in when the setting no
 //   longer has the condition, and a status from no condition has no tone (ink).
-//   No end: the dashed track and no arc, "until removed" (or "until rest", "until stepped down").
+//   No end: the dashed track and no arc, "until removed" (or "until stepped down").
 //   0 left: an empty ring, "ran out"; 999 left: its words.
 //   A secret timer: a player gets the track with no arc and "time hidden"; the GM gets the time, marked hidden.
 //   ⚑ 1 (proposed answer): a timer in a unit the ring can't read is dashed, with the words the app has.
@@ -77,7 +77,6 @@ describe('a status with no end', () => {
   it('is the dashed track with no arc, and says how it ends', () => {
     const none = { endsAt: null, totalSeconds: null, unit: null };
     expect(ringView(status(none), book(0), 'player')).toMatchObject({ fraction: null, endless: true, words: 'until removed', count: null });
-    expect(ringView(status({ ...none, source: 'rest' }), book(0), 'player')).toMatchObject({ endless: true, words: 'until rest' });
     expect(ringView(status({ ...none, levels: [{ id: 'a', name: 'Dazed' }], level: 0 }), book(0), 'player').words).toBe('until stepped down');
   });
 });
@@ -87,6 +86,12 @@ describe('a status lasting until a rest (pp-16, 64-C1)', () => {
     const until = status({ endsAt: null, totalSeconds: null, unit: null, untilRest: true });
     expect(ringView(until, book(0), 'player')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest', count: null });
     expect(ringView(until, book(0), 'gm')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest' });
+  });
+
+  // #629 ⚑1, ruled "a": the rest condition pushed on (Push on's "Weary") ends at the next rest too, and reads the same.
+  it('the rest condition pushed on draws the same full ring, "until you rest"', () => {
+    const weary = status({ endsAt: null, totalSeconds: null, unit: null, source: 'rest' });
+    expect(ringView(weary, book(0), 'player')).toMatchObject({ fraction: 1, endless: false, words: 'until you rest', count: null });
   });
 });
 

@@ -40,9 +40,10 @@ export function ringView(
   };
   const timer = timerOf(status, book.secrets, book.now);
   // pp-16 (64-C1; critique finding 6): a status lasting until a rest has an end: a full ring, "until you rest".
-  if (!timer && status.untilRest) return { ...base, fraction: 1, endless: false, words: 'until you rest', count: null };
+  // #629 ⚑1, ruled "a": the rest condition pushed on (Push on's "Weary") ends at the next rest too, so it reads the same.
+  if (!timer && (status.untilRest || status.source === 'rest')) return { ...base, fraction: 1, endless: false, words: 'until you rest', count: null };
   if (!timer) {
-    const words = status.source === 'rest' ? 'until rest' : status.levels ? 'until stepped down' : 'until removed';
+    const words = status.levels ? 'until stepped down' : 'until removed';
     return { ...base, fraction: null, endless: true, words, count: null };
   }
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.

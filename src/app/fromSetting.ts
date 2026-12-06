@@ -69,7 +69,7 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
 
 /**
  * The kindred's, class's and picked traits' AC bonuses for a character (cs-7, pp-14), the race as the class plays it.
- * `picked`: the trait-list entries picked (pickedBonuses); creation passes none.
+ * `picked`: the trait-list entries picked (pickedBonuses), at creation those picked so far.
  */
 export function characterAcBonuses(setting: CampaignSetting, character: Pick<FillFor, 'level' | 'classRef' | 'raceRef'>, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting.all, kind, id)?.data ?? null) : null);

@@ -23,6 +23,8 @@ export interface Caster {
   id: string;
   name: string;
   caps: StatusCap[];
+  /** Their level, where read: the length's ask starts its "Caster's level" there once they are picked (#631 ⚑2, ruled A). */
+  level?: number;
 }
 
 /** The conditions a `cap` names (ids, each once); empty when it names none it can read. */
