@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 68, the magic loop, sitting A (cantrips after creation and at level-up; a trait's powers at the pick step). Drawn and approved 2026-12-05</title>
+<title>December: page 68, the magic loop, sitting A (cantrips after creation and at level-up; a trait's powers at the pick step; a cast that starts a light). Frames A to E drawn and approved 2026-12-05; frame F not approved: drawn 2026-12-05 for Francis</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
      around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
@@ -137,6 +137,25 @@
      the hand with a star (the icon set's `magic-palm`, Lorc, CC BY 3.0) above its word; parts.css .stacked-button */
   .stk { flex-direction:column; gap:0; min-width:calc(var(--tap) * 2); padding:var(--space-1) var(--space-2); font-size:var(--text-14); }
   .stk svg { width:var(--space-5); height:var(--space-5); fill:currentColor; }
+  /* Frame F (SB-9): At hand's light block as built (LightInAtHand, .light-block--at-hand; page 35, lt-1 to lt-6, and 47-3),
+     copied from page 35 in this page's tokens: the ring (52 px), the ring as the tap (72 by 76, the verb under it), the still
+     ring, the acts' row. Nothing new: the three differences are words and a missing row (SB-9). */
+  .lblk { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-1) 0 var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); }
+  .lr { display:flex; align-items:center; gap:var(--space-2); min-height:calc(var(--space-8) - var(--space-2)); }
+  .lr .t { flex:1; min-width:0; }
+  .lr .t b { display:block; font-size:var(--text-20); line-height:1.2; overflow-wrap:anywhere; }
+  .lr .t small { display:block; font-size:var(--text-14); color:var(--muted); line-height:1.25; }
+  .rg { position:relative; display:inline-flex; width:calc(var(--tap) + var(--space-2)); height:calc(var(--tap) + var(--space-2)); align-items:center; justify-content:center; flex:none; }
+  .rg svg.arc { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); }
+  .rg .mid { position:relative; display:inline-flex; }
+  .rg .mid svg { width:calc(var(--space-5) + var(--space-1) / 2); height:calc(var(--space-5) + var(--space-1) / 2); }
+  .rt { display:inline-flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:calc(var(--space-1) / 2); width:calc(var(--space-8) + var(--space-2)); min-height:calc(var(--space-8) + var(--space-3)); flex:none; box-sizing:border-box; padding-top:calc(var(--space-1) / 2); }
+  .rt .vb { font-size:var(--text-14); font-weight:var(--weight-bold); line-height:1.2; color:var(--ink); white-space:nowrap; }
+  .rstill { display:inline-flex; justify-content:center; width:calc(var(--space-8) + var(--space-2)); flex:none; }
+  .kp { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); }
+  .kp .sp { flex:1 1 0; min-width:0; }
+  .cutnote { font-size:var(--text-14); color:var(--muted); font-style:italic; padding:var(--space-2); border:var(--line-hair) dashed var(--rule); border-radius:var(--radius); }
+  .toast .act { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; padding:0 var(--space-2); white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -227,6 +246,25 @@ const tabTwelve = `${prepareRow('For your next rest')}<div class="sclab">Spells<
 const tabZero = `${prepareRow('For your next rest')}<div class="sclab">Spells</div>${level1}`;
 const prepZero = `${pbar}<div class="prep"><p class="pfor">For Wren’s next rest. Nothing is ready today.</p><p class="plev">Glimmers, 3 a day. None chosen</p><p class="pfor" style="margin:var(--space-1) 0 0">No glimmers to choose: none in your book.</p><p class="plev">Level 1, 2 a day. None chosen</p>${prow('Mire lamp', '6 turns, 30 paces', 0)}<p class="pfoot">Saved as you go. 2 slots still empty</p></div>`;
 
+// ---- frame F: a cast that starts a light (SB-8 "A", SB-9 "A"): At hand's light block as built (page 35, 47-3) ----
+// Spark of the Fen names the pack's light type "glimmer-light"; its own duration, "Instant", is words and cannot time a
+// light, so the light type's 6 turns time it (SB-8). The torch Wren had lit is put out with its 4 turns kept (SB-9).
+const FLAME_D = 'M12 3c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-1.5.5-2.5 1.2-3.3C9.5 9 10.5 10 11 10.5 11 8 11 5.5 12 3z';
+const flame = (out) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_D}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${out ? '<path d="M4 20L20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' : ''}</svg>`;
+const lightRing = (frac, lit) => { const r = 23.5, c = 2 * Math.PI * r; return `<span class="rg" aria-hidden="true"><svg class="arc" viewBox="0 0 52 52"><circle cx="26" cy="26" r="${r}" fill="none" stroke="var(--rule)" stroke-width="5"/>${lit ? `<circle cx="26" cy="26" r="${r}" fill="none" stroke="var(--light-glow)" stroke-width="5" stroke-dasharray="${(c * frac).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg><span class="mid" style="color:var(--${lit ? 'light-glow' : 'muted'})">${flame(!lit)}</span></span>`; };
+const spellLit = (name, line, frac = 1) => `<div class="lblk"><div class="lr"><span class="rt" role="button" aria-label="Put out ${name}">${lightRing(frac, true)}<span class="vb" aria-hidden="true">Put out</span></span><span class="t" role="button" aria-label="${name}: its entry"><b>${name}</b><small>${line}</small></span></div></div>`;
+const spellEnded = (name, another) => `<div class="lblk"><div class="lr"><span class="rstill" role="img" aria-label="${name}, ended">${lightRing(0, false)}</span><span class="t" role="button" aria-label="${name}: its entry"><b>${name}</b><small>${name} ended</small></span></div>${another ? `<div class="kp"><span class="sp"></span><span class="btn stk" role="button" aria-label="Light another">${flame(false)}<span>Light another</span></span></div>` : ''}</div>`;
+const staffRow = `<div class="irow"><span role="button"><b>Ash staff</b><small>In hand</small></span></div>`;
+const wandRow = `<div class="irow"><span role="button"><b>Glow wand</b><small>3 of 5 charges</small></span><span class="btn" role="button">Use</span></div>`;
+const atHandF = (light) => `<div class="sclab">At hand</div>${staffRow}${light}${wandRow}`;
+const playerTab = (light) => `${vbar('Wren')}<div class="two"><div><p class="cutnote">The head, hit points and the weapon: as built, not drawn.</p>${atHandF(light)}</div><div><p class="cutnote">Scores, saves, traits and skills: as built, not drawn.</p></div></div>`;
+const actToast = (w, act) => `<div class="toast" role="status"><span>${w}</span><span class="act" role="button">${act}</span></div>`;
+const fF1 = dev('tab', '68-F1-cast-light-tablet', playerTab(spellLit(SPARK[0], 'Lit, 6 turns left')));
+const fF2 = dev('tab', '68-F2-light-ended-tablet', playerTab(spellEnded(SPARK[0], true)) + actToast(`${SPARK[0]} ended`, 'Light another'));
+const phoneNote = '<p class="cutnote">The head and hit points: as built, not drawn.</p>';
+const fF3 = dev('ph', '68-F3-cast-light-375', phonePlay(`${phoneNote}${atHandF(spellLit(LONG, 'Lit, 6 turns left'))}`));
+const fF3b = dev('ph', '68-F3-light-ended-375', phonePlay(`${phoneNote}${atHandF(spellEnded(LONG, true))}`) + actToast(`${LONG} ended`, 'Light another'));
+
 const fA1 = dev('tab', '68-A1-always-ready-tablet', tabletPlay(tabAlways, sheetBook));
 const fA2 = dev('pc', '68-A2-always-ready-pc', tabletPlay(tabAlways, sheetBook));
 const fA3 = dev('ph', '68-A3-always-ready-375', phonePlay(tabAlways));
@@ -247,7 +285,7 @@ const fE2 = dev('ph', '68-E2-trait-power-375', traitStep(true));
 
 document.getElementById('out').innerHTML = `
 <h1>Page 68: the magic loop, sitting A</h1>
-<p class="note"><b>Approved 2026-12-05: the tablet and PC frames by Francis (“Approve but cast needs an icon-button”), the phone frames by Claude.</b> Drawn 2026-12-05 for his sitting A and redrawn the same day to his answer: every Cast is now the Magic tab’s built Cast, the hand with a star above the word (mg-14), and the level-up’s hit-points line is a real line with a right sum (the driver’s fix). Ruling: <code>docs/design/rulings/magic-loop-a-2026-12-05.md</code> (mg-1 to mg-14; his answers to ${F} 1 to ${F} 7 are mg-7 to mg-13). His answers: cantrips in play, “C” (the pack says always ready or prepared); new ones at level-up, “A” (the level-up asks, as creation does), drawn now and built in the level-up loop (mg-11). Tablet landscape first, the PC where it differs, then the phone (Claude’s to approve). Light on the left, dark on the right. The list’s own word for level 0 is drawn as “Glimmer / Glimmers”; the app never writes “cantrip” (lv-1). Nothing here is a new component: the Magic tab and Prepare are page 46’s (as built), the sheet’s tab is sr-4’s, the level-up is the R1 board’s, the pop-up is the entry panel.</p>
+<p class="note"><b>Frames A to E approved 2026-12-05 (frame F, at the end, is not approved: drawn 2026-12-05 for Francis): the tablet and PC frames by Francis (“Approve but cast needs an icon-button”), the phone frames by Claude.</b> Drawn 2026-12-05 for his sitting A and redrawn the same day to his answer: every Cast is now the Magic tab’s built Cast, the hand with a star above the word (mg-14), and the level-up’s hit-points line is a real line with a right sum (the driver’s fix). Ruling: <code>docs/design/rulings/magic-loop-a-2026-12-05.md</code> (mg-1 to mg-14; his answers to ${F} 1 to ${F} 7 are mg-7 to mg-13). His answers: cantrips in play, “C” (the pack says always ready or prepared); new ones at level-up, “A” (the level-up asks, as creation does), drawn now and built in the level-up loop (mg-11). Tablet landscape first, the PC where it differs, then the phone (Claude’s to approve). Light on the left, dark on the right. The list’s own word for level 0 is drawn as “Glimmer / Glimmers”; the app never writes “cantrip” (lv-1). Nothing here is a new component: the Magic tab and Prepare are page 46’s (as built), the sheet’s tab is sr-4’s, the level-up is the R1 board’s, the pop-up is the entry panel.</p>
 
 <h1>A. Cantrips always ready (the pack: <code>memorise: "all"</code>, mg-7; also when it says nothing, mg-8)</h1>
 ${frame('68-A1', '<b>Tablet.</b> Left, the Magic tab: a group before Level 1, headed with the list’s word and “at will” (“Glimmers, at will”), one row a known glimmer, each with Cast (mg-10). Nothing about them in Prepare. Right, the full sheet’s Magic section beside the play column, <b>unchanged</b>: the Spell book already counts them apart (sp-1). No accent: nothing is asked.', pair(fA1))}
@@ -272,6 +310,37 @@ ${frame('68-D4', '<b>The 44-letter glimmer at level-up.</b> It wraps between the
 <h1>E. A trait’s powers at the pick step (mg-4: missing today; mg-12)</h1>
 ${frame('68-E1', '<b>Tablet.</b> The trait’s entry, opened from its row on the pick step: Roll and Rules as built, then <b>Powers</b> (mg-12), one line a power: its name, its uses in words, and “Casts” with the spell as a tap to its entry. Marked by an edge in the info colour here only to show what is new; the build has no edge. The pick row is unchanged.', pair(fE1))}
 ${frame('68-E2', '<b>Phone, 375.</b> The entry as a sheet from the foot.', pair(fE2))}
+
+<h1>F. A cast that starts a light (SB-2 “B”, SB-8 “A”, SB-9 “A”). Not approved: drawn 2026-12-05 for Francis</h1>
+<p class="note"><b>Not approved: drawn 2026-12-05 for Francis</b> (the tablet frames F1 and F2 are his; the phone frames F3 are Claude’s, after his tablet answer). The rest of page 68 stays approved as it was. His words: SB-8 “A”, the spell’s existing <code>lightTypeId</code>, timed by the spell’s <code>duration</code> at the caster’s level, else the light type’s, else until put out, the reversed form lighting nothing; SB-9 “A”, At hand’s light block as built (page 35, 35A to 35F; 47-3), with three differences: the name opens the spell’s entry, no Keep lit row, “&lt;Spell&gt; ended” in place of “Burnt out”; the toast “&lt;Spell&gt; cast” with Undo stays (68-A4); a torch lit before is put out with its time kept, and Undo relights it. Drawn from built parts only: the light block, its ring as the tap, the still ring, the stacked button, the toast and its action variant. The flame and the Light another mark stand in for the app’s own symbols (the Status ring’s flame, ic-3’s torch). Spark of the Fen’s pack entry names the light type “glimmer-light”; its own duration, “Instant”, is words and cannot time a light, so the light type’s 6 turns time it.</p>
+${frame('68-F1', '<b>Tablet, the Player tab, after Wren casts Spark of the Fen</b> from the Magic tab (its toast, “Spark of the Fen cast” with Undo, as 68-A4 draws it). In At hand, the light block as built: the ring, full, in the light colour, with “Put out” under it (one target, read aloud “Put out Spark of the Fen”); the name, a tap to the <b>spell’s entry</b> (not an item sheet); “Lit, 6 turns left”. <b>No Keep lit row</b>: no item to light again. The torch Wren had lit is put out with its 4 turns kept; with it not in hand, it shows in the Pack, not here. Put out acts as on page 35: at once, “Put out Spark of the Fen” with Undo. Undo of the cast puts the spell’s light out and relights the torch with its 4 turns. The left column’s width here is this page’s tablet split (half), not the built 4 to 5 (page 35C).', pair(fF1))}
+${frame('68-F2', '<b>Tablet, the light ended</b> (the clock ran its 6 turns). The ring struck through and still, no verb (not a tap); the line <b>“Spark of the Fen ended”</b> in place of “Burnt out”; <b>Light another</b> under it, as a burnt-out light has it, because the pack holds a light (the torch, 4 turns kept). The ending’s toast is the burnout toast’s action variant with the same words: “Spark of the Fen ended · Light another”, no Undo (the clock caused it: undo the turn from the log). With nothing else to light, the line alone and no button (as “Burnt out” with none left).', pair(fF2))}
+${frame('68-F3', '<b>Phone, 375, with the 44-letter glimmer.</b> Left pair: lit, the long name wrapping beside the ring, which keeps its 72 px column. Right pair: ended, the long name twice (the name, then the line), Light another under it at the right, and the toast with its action.', pair(fF3) + gap + pair(fF3b))}
+
+<h1>Frame F: critique (impeccable critique, by hand by the drawer; not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Francis’s pick</th></tr>
+<tr><td>F-1</td><td>Score 32 of 40 (status 4, match 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 4, help 2). Walked as: a caster in a dark corridor casting a light glimmer instead of holding a torch; the same caster six turns later.</td><td>For reading.</td><td></td></tr>
+<tr><td>F-2</td><td><b>The name twice when it ends</b> (F2, F3): the bold name, then “Spark of the Fen ended” under it; with the 44-letter name it takes four lines on a phone.</td><td>A: as ruled and drawn. B: the line says “Ended” under the name (the toast keeps “Spark of the Fen ended”).</td><td></td></tr>
+<tr><td>F-3</td><td><b>Nothing says the light came from a spell</b> (F1) except the name; a player who forgot the cast may look for a torch.</td><td>Accept: the name opens the spell’s entry, which says it. Or add “From a spell” before the line’s words (a new word; not drawn).</td><td></td></tr>
+<tr><td>F-4</td><td><b>The torch put out is not on this screen</b> (F1): its 4 kept turns are only in the Pack.</td><td>Accept: At hand shows what is in hand; Light another (F2) brings it back. Or the cast’s toast names it (“Spark of the Fen cast. Torch put out”): new words, not drawn.</td><td></td></tr>
+<tr><td>F-5</td><td><b>Light another where the pack has a light</b> (F2) is the built block’s rule; for a caster with no light but the spell, nothing is offered to cast it again.</td><td>Accept: casting is on the Magic tab, one tab away; a Cast again here would be a new action.</td><td></td></tr>
+</table>
+
+<h1>Frame F: self-review, and the phone audit for F3 (impeccable audit by hand at 375 px; Hallmark read)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the arc, “Lit, 6 turns left”, “ended”. Match: the spell’s own name. Control: Put out and the cast’s Undo. Consistency: the light block as built, three differences only. Error prevention: the torch keeps its time. Recognition: the verb under the ring. Flexibility: none added. Minimalism: no Keep lit row. Recovery: Undo; Light another. Help: the name opens the spell’s entry.</td></tr>
+<tr><td>Every state</td><td>Drawn: lit (full), ended with a light to light, a 44-letter name lit and ended at 375. Said, not drawn: ended with nothing to light (the line alone), running low (the warning sign, as built), a spell light that never ends (the dashed ring, as built), put out (page 35B). Not drawn: loading and the error (“Couldn’t load the light”, as built, 37C); offline.</td></tr>
+<tr><td>Contrast</td><td>See the measured line under this table.</td></tr>
+<tr><td>44 px, 8 px between</td><td>Measured below.</td></tr>
+<tr><td>375 px (F3, Claude’s)</td><td>Measured below.</td></tr>
+<tr><td>One accent; no disabled button; Undo over confirm</td><td>No accent (nothing asked). Ended with nothing to light shows no button rather than a greyed one. Put out and the cast act at once with Undo; no dialog.</td></tr>
+<tr><td>Colour alone</td><td>Lit and ended are told by the arc, the verb and the struck flame, as 35F showed in greyscale; no greyscale strip owed.</td></tr>
+<tr><td>Hallmark</td><td>Built parts and the pack’s words only; nothing a template would add.</td></tr>
+<tr><td>Not checked</td><td>A built screen (drawn from page 35 and 06, not pictures of the app); the built tablet split (4 to 5); a screen reader; Larger text; WebKit; the page’s fonts (system fallbacks); whether the toast stays across a tab change on the phone.</td></tr>
+</table>
+<p class="note" id="measured"><b>Measured in Chrome on this page, 2026-12-05.</b> Targets: the ring and its verb 72 by 76; Light another 109 by 55; the toast’s Light another 120 by 44; Use 56 by 44; Light another stands 8 px under the light’s row. At 375 px (F3, both): the page 375 wide, its scroll width 375, nothing past the right edge; the 44-letter name wraps to three lines lit (66 px tall) and four ended (83 px), beside the ring’s 72 px column. Contrast, light / dark: the light colour (the arc and the flame) on the page 3.28 / 10.47; the arc on its track 2.30 / 6.79 (light below 3:1, as built and approved on page 35: the arc’s length and the verb carry it, not its colour); muted lines on the page 6.82 / 8.28; ink on the page 17.11 / 15.87; the toast 17.11 / 15.87. <b>Phone frames F3: no fault found at 375 px; Claude approves them once Francis approves F1 and F2</b> (they follow the tablet).</p>
 
 <h1>Critique (impeccable critique, done by hand by the drawer: the skill is not installed in this worktree, no detector ran, and it is not an independent read)</h1>
 <table class="sc">
