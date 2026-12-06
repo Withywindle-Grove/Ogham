@@ -2930,8 +2930,9 @@ export function SceneTime({
               setting={setting}
               mode={mode}
               settings={settings}
-              // The encounter's group's characters (a split party), else the whole party's (SB-6).
-              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null)))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              // The encounter's group's characters (a split party), else the whole party's (SB-6). A card that names no
+              // group (made before a split, or the party's own check) is group 1's, as the database sends its lines.
+              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null) ?? 1))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
               metPieces={(card) => metPartsOf(card).others}
               refresh={`${logVersion}:${version}`}
             >

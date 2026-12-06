@@ -16,7 +16,7 @@ import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHan
 
 /** One the party can meet at a place: its row in "Who do they meet?", what `encounter.meet` is given, and its name for the other side. */
 export interface Meetable {
-  /** Unique at the place: the piece's id, else the entry's `<kind>/<id>`. */
+  /** Unique at the place: `<piece id>:<kind>/<id>` for a piece's, else the entry's `<kind>/<id>`. */
   key: string;
   name: string;
   /** How many, as the pack or the piece writes it ("3", "1d4"); null with none. */
@@ -62,7 +62,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     seen.add(ref);
     const whole = wholeCount(count);
     const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: id } : { npcId: id }), ...(whole !== undefined ? { count: whole } : {}) };
-    found.push({ key: piece ?? ref, name, count, meet, other: { kind, id, name, data: entry.data } });
+    found.push({ key: piece ? `${piece}:${ref}` : ref, name, count, meet, other: { kind, id, name, data: entry.data } });
   };
   for (const p of pieces) {
     if (NEVER_MET.has(p.kind)) continue;

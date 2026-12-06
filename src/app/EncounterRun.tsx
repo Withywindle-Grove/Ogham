@@ -5,7 +5,7 @@
 // foot on a phone), and calls the step commands. It keeps where it is; nothing about the run is stored but the answers.
 //   * The head: the counter over the pack's heading; the ✕ skips the step (nothing logged, the
 //     next sheet; on the last, the run ends); from the second sheet, Close's step back variant "‹ Back". The counter
-//     reads "An encounter, 1 of 4": words rule 11 keeps out the frame's middle dot (a ⚑).
+//     reads "An encounter, 1 of 4": words rule 11 keeps out the frame's middle dot (Francis's "A", 2026-12-05).
 //   * The pack's words in the book's layout, with their source line; then the app's question and the answers, a Button
 //     row of answers (the vertical list where a name doesn't fit). No answer has the accent.
 //   * Surprise ("Who is surprised?" Party · <name> · Both · Neither) and Initiative ("Who won?" Party · <name> · Tie):
@@ -21,13 +21,13 @@
 //     reaction rows are pinned, more scroll with the words; on a phone too short for Actions the Modifier lines scroll.
 //   * The end of a run: one toast for the last answer logged, in its line's words less the brackets, with Undo; none when
 //     nothing was logged (SB-3).
-//   * Back undoes the line of the step it returns to with the built Undo (no new command); to a skipped step it undoes
-//     nothing. Escape, a swipe down or a tap outside end the run, the answers so far kept.
+//   * Back undoes the line of the step it returns to with the built Undo (no new command), that answer's own event; to a
+//     skipped step it undoes nothing. Escape, a swipe down or a tap outside end the run, the answers so far kept.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import { encounterAnswerLine } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoChangeOn } from '../core/undo.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, type EncounterAnswer, type InitiativeAnswer, type SurpriseAnswer } from '../modules/expedition/encounterSteps.ts';
 import type { DistanceNumbers, EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
 import { reactionModifierLines, type ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
@@ -83,15 +83,19 @@ export const sourceWords = (source: string): string => `From your setting: ${sou
 
 /**
  * The counter over the heading: "An encounter, 1 of 4". Page 65 draws "An encounter · 1 of 4"; words rule 11 (no middle
- * dot, 06) keeps the dot out, so a comma stands in its place until Francis rules (⚑ in EN3a's pr-text).
+ * dot, 06) keeps the dot out, and a comma stands in its place (Francis's "A" at EN3a's ⚑ 1, 2026-12-05).
  */
 export const counterWords = (n: number, of: number): string => `An encounter, ${n} of ${of}`;
 
-/** One answer logged in this run: the command that logged it (for Back and the toast's Undo) and its line's words. */
+/** One answer logged in this run: the command that logged it and its record's id (what Back and the toast's Undo undo), and its line's words. */
 interface Logged {
   command: string;
+  id: string;
   line: string;
 }
+
+/** Undoes one answer's own line (not the GM's newest of its kind, which may be another card's: review of #647, F4). */
+const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoChangeOn(registry, db, user, campaignId, answer.command, 'encounter_answers', answer.id);
 
 export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null }: EncounterRunProps) {
   const show = useToast();
@@ -114,7 +118,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
       show({
         text: closingWords(kept.line),
         onUndo: () =>
-          void undoLatest(registry, db, user, campaignId, kept.command).then((result) => {
+          void undoAnswer(db, user, campaignId, kept).then((result) => {
             const notUndone = whyNotUndone(result);
             onChanged?.();
             if (notUndone) show({ text: notUndone, error: true });
@@ -138,7 +142,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
     }
     const a = result.value;
     const line = encounterAnswerLine(command, { answer: a.answer, other_name: a.otherName, distance: a.distance, unit: a.unit }) ?? '';
-    const now = new Map(logged).set(at, { command, line });
+    const now = new Map(logged).set(at, { command, id: a.id, line });
     setLogged(now);
     onChanged?.();
     next(now);
@@ -153,10 +157,10 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   async function back() {
     if (busy.current || at === 0) return;
     const to = at - 1;
-    const command = logged.get(to)?.command;
-    if (!command) return setAt(to);
+    const answered = logged.get(to);
+    if (!answered) return setAt(to);
     busy.current = true;
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, command));
+    const notUndone = whyNotUndone(await undoAnswer(db, user, campaignId, answered));
     busy.current = false;
     if (notUndone) {
       show({ text: notUndone, error: true });

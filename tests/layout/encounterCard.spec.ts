@@ -3,7 +3,7 @@
 // What it checks, in plain words:
 //   * before a run (65-1, 65-11 A): Start encounter, the horn over its word, takes the card's width on a row of its own
 //     between the picked line and the three buttons, with the accent; Done is plain; a tap opens the first sheet;
-//   * after a run (65-7 A, 65-11 B): the results line in ink, "Lurkers surprised, 40 ft, Party first, Neutral", wrapping
+//   * after a run (65-7 A, 65-11 B): the results line in bold ink, "Lurkers surprised, 40 ft, Party first, Neutral", wrapping
 //     inside the card, Again at its end, 44 px, and Done with the accent; with steps skipped (65-7 B), "Both surprised,
 //     Tie";
 //   * the GM's log (65-8 A, 65-14): the four lines, the reaction's alone with the "Only you" mark, the closed eye and its
@@ -68,7 +68,7 @@ for (const size of [
         await expect(page.getByRole('dialog', { name: /An encounter, 1 of 4/ })).toBeVisible();
       });
 
-      // Purpose (65-7 A, 65-11 B): after a run the results line stands where Start encounter stood, in ink, inside the
+      // Purpose (65-7 A, 65-11 B): after a run the results line stands where Start encounter stood, in bold ink, inside the
       // card; Again sits at its end, 44 px and 8 px from the words; Done has the accent.
       test('after: the results line, Again, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
@@ -84,6 +84,8 @@ for (const size of [
         expect(again.right).toBeLessThanOrEqual(whole.right + 0.5);
         const ink = await line.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
         expect(ink[0]).toBe(ink[1]);
+        // Bold, as every frame draws it (65-7 A to C, 65-11 B; review of #647, finding 1): the weight token's 700.
+        expect(await line.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('700');
         await card(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-after-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

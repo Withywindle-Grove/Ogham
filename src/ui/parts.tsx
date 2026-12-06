@@ -114,6 +114,8 @@ function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | 
   const [listFor, setListFor] = useState<string | null>(null);
   const list = listFor === names;
   const gaveUpAt = useRef<number | null>(null);
+  // Whether the row gave up while the webfonts were still loading: a fallback font's wider names are not the row's.
+  const gaveUpLoading = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!on || !el) return;
@@ -125,15 +127,28 @@ function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | 
         if (gaveUpAt.current !== null && width > gaveUpAt.current + 0.5) setListFor(null);
         return;
       }
-      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 0.5)) {
+      // A name overflows by a whole pixel or more: WebKit rounds the two widths apart by one where a name fits.
+      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 1)) {
         gaveUpAt.current = width;
+        gaveUpLoading.current = typeof document !== 'undefined' && document.fonts?.status === 'loading';
         setListFor(names);
       }
+    };
+    // Once the webfonts are in: a list chosen while they loaded tries the row again; else measure as on a resize.
+    const fontsIn = () => {
+      if (!open) return;
+      if (list && gaveUpLoading.current) {
+        gaveUpLoading.current = false;
+        gaveUpAt.current = null;
+        setListFor(null);
+        return;
+      }
+      measure();
     };
     measure();
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     size?.observe(el);
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(measure) : undefined);
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(fontsIn) : undefined);
     return () => {
       open = false;
       size?.disconnect();
@@ -197,7 +212,7 @@ export function ButtonRow<T extends string>({
   }
   if (answers) {
     return (
-      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label} style={{ '--answers': options.length } as CSSProperties}>
+      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
             {o.label}

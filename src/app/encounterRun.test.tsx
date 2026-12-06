@@ -4,10 +4,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { answerSurprise } from '../modules/expedition/encounterSteps.ts';
 import type { EncounterStep } from '../modules/expedition/encounterSequence.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { registry } from './services.ts';
 import { DISTANCE_AT_ZERO, DISTANCE_AVERAGE_LINE, EncounterRun, type EncounterRunProps } from './EncounterRun.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -406,3 +408,36 @@ describe('The end of a run (EN3b)', () => {
   });
 });
 
+describe('Undo in a run names its own answer (review of #647, F4)', () => {
+  /** A second card waiting, whose run's Surprise the GM answers after this run's: the newest Surprise line is its. */
+  async function otherCardAnswered() {
+    world.tables.waiting_encounters.push({ ...world.tables.waiting_encounters[0]!, id: 'waiting-2', created_at: '2026-12-05T10:05:00Z' });
+    const other = await runCommand(registry, world.db, user, answerSurprise, { campaignId: campaign, encounterId: 'waiting-2', run: 1, otherName: 'Crabs', answer: 'party' });
+    if (!other.ok) throw new Error(other.message);
+  }
+  const undoneOf = (card: string) => answers().filter((a) => a.encounter_id === card).map((a) => a.undone);
+
+  // Purpose: with another card's Surprise logged after this run's, Back undoes this run's own Surprise, not the GM's
+  // newest Surprise line.
+  it('Back undoes its own answer, not another card’s newer one', async () => {
+    const { user: tap } = run([SURPRISE, INITIATIVE]);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    await otherCardAnswered();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 1 of 2: Caught unawares' });
+    expect(undoneOf('waiting-1')).toEqual([true]);
+    expect(undoneOf('waiting-2')).toEqual([false]);
+  });
+
+  // Purpose: the closing toast's Undo, tapped after another card's Surprise was logged, undoes this run's last answer.
+  it('the closing toast undoes its own answer, not another card’s newer one', async () => {
+    const { onEnd, user: tap } = run([SURPRISE]);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    await otherCardAnswered();
+    await tap.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(undoneOf('waiting-1')).toEqual([true]));
+    expect(undoneOf('waiting-2')).toEqual([false]);
+  });
+});

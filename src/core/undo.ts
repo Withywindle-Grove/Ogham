@@ -181,6 +181,29 @@ export async function undoLatest(registry: CommandRegistry, db: Db, user: Curren
   return { kind: 'undone', result };
 }
 
+/**
+ * Undo one row's own change (the encounter run's Back and its closing toast, review of #647 F4): the event of kind
+ * `type` this person made on that row, undone as the log's Undo does. Not "the newest of that kind", which may be
+ * another row's.
+ */
+export async function undoChangeOn(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, targetTable: string, targetId: string): Promise<UndoLatest> {
+  const { data, error } = await db
+    .from('events')
+    .select('id')
+    .eq('campaign_id', campaignId)
+    .eq('type', type)
+    .eq('actor_user_id', user.id)
+    .eq('target_table', targetTable)
+    .eq('target_id', targetId)
+    .order('seq', { ascending: false })
+    .limit(1);
+  if (error) return { kind: 'couldNotCheck', message: error.message };
+  const found = data?.[0];
+  if (!found) return { kind: 'nothing' };
+  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.id, authorUserId: user.id });
+  return { kind: 'undone', result };
+}
+
 /** What came back when a give was undone after some of it was used (5b): `left` of `of`, held by `by`. */
 export interface CameBack {
   left: number;
