@@ -10,6 +10,7 @@ import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
+import { categoryWord } from '../modules/library/categoryWord.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf, type CampaignSetting } from './campaignSetting.ts';
@@ -316,17 +317,8 @@ export function CarrierItems({
     const option = light.options.find((o) => o.line.id === l.id);
     return option ? { label: 'Light' as const, run: () => void light.lightIt(option) } : null;
   };
-  /** A category's singular name (⚑ 4; as the database's private.category_singular): the highest rules set's `singular`, else its name, else the id tidied. */
-  const singularOf = (category: string) => {
-    for (const rules of [...(setting?.rulesSets ?? [])].reverse()) {
-      const cats: unknown[] = Array.isArray(rules.itemCategories) ? rules.itemCategories : [];
-      const cat = cats.find((c): c is Record<string, unknown> => !!c && typeof c === 'object' && (c as Record<string, unknown>).id === category);
-      const said = [cat?.singular, cat?.name].find((w): w is string => typeof w === 'string' && w.trim() !== '');
-      if (said) return said.trim();
-    }
-    const tidy = category.replace(/[-_]+/g, ' ').trim();
-    return tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item';
-  };
+  /** A category's singular name (⚑ 4; fxl-5): the one shared rule, `categoryWord`, over the campaign's rules sets. */
+  const singularOf = (category: string) => categoryWord(category, setting?.rulesSets ?? []);
   const firstOther = groups.findIndex((g) => 'other' in g && g.other);
   // Empty (words batch 1, ruled 2026-10-26): the pack invites the first item (Add item sits above); the stash says what it's for.
   if (groups.length === 0)

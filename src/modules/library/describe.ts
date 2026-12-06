@@ -2,6 +2,7 @@
 // Packs vary a lot between systems, so this reads whatever an entry holds: known keys get plain labels, ids
 // become the names of the entries they point to, and anything else shows as "Label: value". Formulas stay as
 // text; working them out is the formula evaluator's job.
+import { tidiedCategory } from './categoryWord.ts';
 import { percent } from './percent.ts';
 import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
 import { workOut } from './formula.ts';
@@ -60,9 +61,14 @@ const LABELS: Record<string, string> = {
  * how a block is turned; an entry's `tags` and a variant's `baseId`, of-7): read by code, never a row a reader sees
  * (test feedback 2026-11-19, A4; ruled 2026-11-20, of-7). One list, shared with the stat block (statBlockLayout.ts),
  * which hides these and the block-only keys it draws elsewhere. `truthPiece` is an item line's pointer to the piece
- * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer.
+ * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
+ * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'turnAs', 'tags', 'baseId', 'truthPiece'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
+
+/** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
+const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };
+const slotWord = (slot: string) => SLOT_WORDS[slot] ?? `${slot.charAt(0).toUpperCase()}${slot.slice(1)}`;
 
 /**
  * A stat block's behaviour fields (07, Encounters and fights): read by the fight's foe card, never a row of the block's
@@ -100,6 +106,8 @@ const plural = (unit: string, amount: unknown) => (amount === 1 ? unit : unit.en
 interface Ctx {
   nameOf: (id: string) => string | undefined;
   level?: number;
+  /** An item's own Slot and Category words (fxl-5); null on any other kind of entry, whose words stay as stored. */
+  item: { categoryWord: (category: string) => string } | null;
 }
 
 /** One value as a short piece of text, or null when it needs lines of its own. */
@@ -143,6 +151,12 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
   for (const [key, value] of Object.entries(record)) {
     if (isEmpty(value) || hidden.has(key)) continue;
     if (depth === 0 && SKIP.has(key)) continue;
+    // An item's slot and category in words (fxl-5; page 67, frames 67-7 B and C): the app's slot word, the setting's
+    // word for the category. Read before any id is looked up, so a stored "weapon" never reads as an entry's name.
+    if (depth === 0 && ctx.item && typeof value === 'string' && (key === 'slot' || key === 'category')) {
+      lines.push({ label: labelOf(key), value: key === 'slot' ? slotWord(value) : ctx.item.categoryWord(value) });
+      continue;
+    }
     if (key === 'gmOnly') {
       if (gm && Array.isArray(value)) lines.push({ label: labelOf(key), value: value.map((k) => labelOf(String(k))).join(', ') });
       continue;
@@ -216,14 +230,17 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
 /**
  * What an entry holds, in plain words. `nameOf` turns another entry's id into its name. Fields the pack marks
  * `gmOnly` are left out unless `gm` (the database sends the whole entry, so this is about not showing them).
- * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns").
+ * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns"). An item's "Category" reads
+ * `categoryWord`'s word for it (the caller's, from the setting's rules sets: `categoryWord.ts`); without one, or where it
+ * has none, the stored word tidied ("Magic misc").
  */
 export function describeEntry(
   entry: PackEntry,
   nameOf: (id: string) => string | undefined,
-  { gm = false, level }: { gm?: boolean; level?: number } = {},
+  { gm = false, level, categoryWord }: { gm?: boolean; level?: number; categoryWord?: (category: string) => string | undefined } = {},
 ): Described {
-  const ctx: Ctx = { nameOf, level };
+  const item = entry.kind === 'item' ? { categoryWord: (category: string) => categoryWord?.(category)?.trim() || tidiedCategory(category) || category } : null;
+  const ctx: Ctx = { nameOf, level, item };
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');

@@ -54,7 +54,10 @@ export interface HeldSend {
 
 export type HeldState = HeldThing & { sent: HeldSend | null };
 
-/** The label over a piece's GM-only lines on the place page, as page 50 draws it: one string, said in one place. */
+/**
+ * The crossed eye's spoken name where it marks GM-only words (a town place's GM line, tri-3). No visible text reads it
+ * since fxl-2 (page 67, 67-4): the place page's pieces carry no label.
+ */
 export const GM_ONLY_LABEL = 'Only you see this.';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

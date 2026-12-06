@@ -60,12 +60,12 @@ describe('the gallery’s Pack on the standard', () => {
   });
 
   // Purpose: the item's sheet shows its details as kv rows, the label at the left and the value at the right edge, as
-  // Weight and How many do: the Lantern's "Slot" and "hand" (Design on #552).
+  // Weight and How many do: the Lantern's "Slot" and "Hand" (Design on #552; the app's word with a capital, fxl-5).
   it('shows the Lantern’s Slot as a kv row', () => {
     render(<PackStandardSpecimens Specimen={Specimen} />);
     const slot = screen.getAllByText('Slot', { selector: 'dt' })[0]!;
     expect(slot.closest('dl')!.classList.contains('rules-browser__lines--kv')).toBe(true);
     expect(slot.nextElementSibling!.tagName).toBe('DD');
-    expect(slot.nextElementSibling!.textContent).toBe('hand');
+    expect(slot.nextElementSibling!.textContent).toBe('Hand');
   });
 });

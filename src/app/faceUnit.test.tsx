@@ -165,7 +165,7 @@ describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s revi
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
     const user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    expect(await screen.findByText('Only you see this: Draught of Salt Sleep, 2 doses left.')).toBeTruthy();
+    expect(await screen.findByText('Draught of Salt Sleep, 2 doses left.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Doses' })).toBeNull();
   });
 

@@ -5,7 +5,7 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { KnowledgeSheet, type KnowledgeFrom, type KnowledgeSharing } from '../app/KnowledgeSheet.tsx';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
-import { notSharedLine, sharedWithLine, type KnowledgePart, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { knowledgeParts, notSharedLine, sharedWithLine, type KnowledgePart, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -86,13 +86,18 @@ const ADVENTURE = knowledgeSourceLine('adventure', 'Saltwick Island', 'p. 10'); 
 const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units: { turn: 600, hour: 3600, day: 86400 } };
 const TURN_9 = 600 * 8;
 
-/** The eyes as the place page gives them, the shares kept here: the Area's first section shared at turn 9. */
-function useSharing(reach: string, first: [KnowledgeFrom, number][] = [['area', 0]]): KnowledgeSharing {
+/**
+ * The eyes as the place page gives them, the shares kept here: the Area's first section shared at turn 9. An Area's
+ * sections name `areaReach` where given (fxl-3: a room on a floor names the floor for its own, the Area for the Area's).
+ */
+function useSharing(reach: string, first: [KnowledgeFrom, number][] = [['area', 0]], areaReach?: string): KnowledgeSharing {
   const [shared, setShared] = useState(first);
   const has = (from: KnowledgeFrom, at: number | undefined) => shared.some(([f, a]) => f === from && a === at);
+  const reachOf = (from: KnowledgeFrom) => (from === 'area' && areaReach ? areaReach : reach);
   return {
-    sharedLine: (s, from) => (has(from, s.at) ? sharedWithLine(TURN_9, TURNS, null, reach) : null),
+    sharedLine: (s, from) => (has(from, s.at) ? sharedWithLine(TURN_9, TURNS, null, reachOf(from)) : null),
     notShared: notSharedLine(reach),
+    ...(areaReach ? { notSharedArea: notSharedLine(areaReach) } : {}),
     onEye: (s, on, from) => setShared((was) => (on ? [...was, [from, s.at ?? -1]] : was.filter(([f, a]) => !(f === from && a === s.at)))),
   };
 }
@@ -135,6 +140,13 @@ export function KnowledgeSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
  */
 export function KnowledgeLayoutPage({ state }: { state: string }) {
   const [open, setOpen] = useState(true);
+  // fxl-3 (FX4; frames 67-5 A, 67-12 A): `room` a room on a floor of an Area, its part found by the app's own rule.
+  if (state === 'room')
+    return (
+      <main className="gallery__map-page">
+        <RoomPage open={open} onOpen={setOpen} />
+      </main>
+    );
   // sf-13 (KN1): `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names.
   if (state === 'area' || state === 'alone' || state === 'neither' || state === 'long')
     return (
@@ -154,6 +166,47 @@ export function KnowledgeLayoutPage({ state }: { state: string }) {
       </div>
       {open && <KnowledgeSheet placeName={PLACE} facts={facts} source={state === 'empty' ? null : SOURCE} onClose={() => setOpen(false)} />}
     </main>
+  );
+}
+
+// fxl-3 (spec fixes-loop, FX4; page 67, frames 67-5 A and 67-12 A, approved 2026-12-05): a room on a floor of an Area,
+// with nothing of its own; the Area's part is found by `knowledgeParts`, two levels up.
+const MILL = 'The Sunken Mill'; // words: names
+const LOFT = { entryId: 'grain-loft', name: '7. The Grain Loft', data: { type: 'room', parentId: 'lower-floor' } }; // words: names
+const LOWER_FLOOR = { entryId: 'lower-floor', name: 'The Lower Floor', data: { type: 'floor', parentId: 'sunken-mill' } }; // words: names
+const SUNKEN_MILL = {
+  entryId: 'sunken-mill',
+  name: MILL,
+  data: {
+    type: 'area',
+    facts: [
+      { lead: 'Water', text: 'Knee-deep on the lower floor; it rises a hand a day.' },
+      { lead: 'Sound', text: 'The wheel still turns. Nothing is heard over it.' },
+    ],
+    gm: {
+      sections: [
+        { heading: 'Who drowned the mill', text: 'The miller’s debt was called in at midwinter. The sluice was opened that night, and the lower floor has been under water since.' },
+        { heading: 'What walks the wheel room', text: 'It keeps to the wheel room while the wheel turns, and only then. Stop the wheel and it comes looking for whoever stopped it.' },
+      ],
+    },
+  },
+};
+const MILL_SOURCE = knowledgeSourceLine('adventure', MILL, 'p. 4');
+
+/** The layout page's sheet at a room (67-5 A): the Area's first section shared at turn 9, each part's line its own reach. */
+function RoomPage({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
+  const parts = knowledgeParts(NOTHING, [LOFT, LOWER_FLOOR, SUNKEN_MILL]);
+  const sharing = useSharing(parts.reach ?? '', [['area', 0]], parts.area?.name);
+  return (
+    <>
+      <h1>{LOFT.name}</h1>
+      <div>
+        <button type="button" className="button-secondary" onClick={() => onOpen(true)}>
+          Knowledge
+        </button>
+      </div>
+      {open && <KnowledgeSheet placeName={LOFT.name} facts={NOTHING} area={parts.area} source={MILL_SOURCE} sharing={sharing} onClose={() => onOpen(false)} />}
+    </>
   );
 }
 

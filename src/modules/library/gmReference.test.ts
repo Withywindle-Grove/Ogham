@@ -79,6 +79,25 @@ describe('buildReference: the standard panels', () => {
     expect(panels.find((p) => p.id === 'tables')!.entries[0]).toMatchObject({ heading: 'Bog wanderers', tableId: 'bog-wanderers', paragraphs: ['Who walks the causeway.'] });
   });
 
+  // Purpose: an item's details in Equipment read as the rules browser's (fxl-5; fixes loop FX3, #657): no Part and no
+  // Replaces row, "Slot" in the app's word, "Category" in the setting's word, the highest rules set's in the stack.
+  it("an item's details in Equipment: no ids, Slot and Category in words, the highest pack's word", () => {
+    const hook = entry('fen', 'item', 'reed-hook', 'Reed hook', { category: 'gear', slot: 'hand', part: 'fen-arms', replaces: ['old-reed-hook'] });
+    const zineRules = entry('zine', 'rulesSet', 'zine-rules', 'Zine rules', { itemCategories: [{ id: 'gear', name: 'Kit', singular: 'Piece of kit' }] });
+    const lines = (packs: ReferencePackInput[], entries: Entry[]) =>
+      buildReference(packs, entries).flatMap((p) => p.panels).find((p) => p.id === 'equipment')!.entries.find((e) => e.heading === 'Reed hook')!.lines;
+    // Fen alone: its own name for the category ("Adventuring gear"; it gives no singular).
+    expect(lines([pack('fen', 'Fen rules')], [...fenEntries, hook])).toEqual([
+      { label: 'Category', value: 'Adventuring gear' },
+      { label: 'Slot', value: 'Hand' },
+    ]);
+    // Under the zine (top first): the zine's singular wins.
+    expect(lines([pack('zine', 'Zine rules', 'homebrew'), pack('fen', 'Fen rules')], [...fenEntries, hook, zineRules])).toEqual([
+      { label: 'Category', value: 'Piece of kit' },
+      { label: 'Slot', value: 'Hand' },
+    ]);
+  });
+
   it('a setting with nothing to show gives no packs at all ("No reference in this setting")', () => {
     expect(buildReference([pack('bare', 'Bare rules')], [entry('bare', 'rulesSet', 'bare-rules', 'Bare rules', { time: { turnMinutes: 10 } })])).toEqual([]);
     expect(buildReference([], [])).toEqual([]);

@@ -1970,6 +1970,8 @@ if (p1Page && p1Head) {
 //                ?as=player, HM4: Wren's Pack and the item's sheet read "Lantern of the Drowned").
 //   &sf8=1|sent  with wreck (sf-8, page 44, TR1 and TR2): also a Bronze ring, one thing with its own words, and a
 //                Crate of lamp oil ×8, a count; `sent`: the ring sent to Wren (TR1's sent piece).
+//   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
+//                iron nails ×999.
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
@@ -1979,8 +1981,12 @@ if (p1Page && p1Head) {
 //   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
 //                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
 //                Ferryman's block (the fold's short row); `own`: Old Harl with a block of his own; `messy`: a long name,
-//                ×999 and a creature no attached pack has. The crate is shown (its label "Only you see these details.").
+//                ×999 and a creature no attached pack has. The crate is shown (no label over its row since fxl-2).
 //                With &sf8 too, the Crate's lamp oil ×8 and the Bronze ring are the pack's items, on their hoards' pieces.
+//   &fx1=1       with details=1 (fixes loop FX1, #655; page 67, 67-3, 67-4, 67-10, 67-11 B): in the crate's place a
+//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
+//                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
+//                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -2173,12 +2179,23 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       wreckData.hoards.push({ name: 'Bronze ring', text: 'A plain band of old bronze, on a hook by the cabin door.' }, { name: 'Crate', text: 'Eight flasks of lamp oil, dry.' });
       wreckData.treasure.push({ text: 'Bronze ring', hoard: 'Bronze ring' }, { text: 'Lamp oil', qty: 8, hoard: 'Crate' });
     }
+    // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
+    // Give…, of iron nails ×999. Invented.
+    if (new URLSearchParams(window.location.search).get('fx2') === 'messy') {
+      const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
+      const name = 'Strongbox of the Drowned Wardens of Saltwick';
+      wreckData.hoards.push({ name, text: 'A keg of iron nails, rusted to one lump, and a ledger nobody can read.' });
+      wreckData.treasure.push({ text: 'Iron nail', qty: 999, hoard: name });
+    }
     // &details (spec scene-pack, piece B, #205; page 44, DT1, DT2): pieces that name creatures and a thing, a creature
     // no piece shows, Old Harl who lives here on the Ferryman's block (`own`: a block of his own), the book's text.
     // `messy`: long names, ×999 and a creature no attached pack has. Invented.
     const details = new URLSearchParams(window.location.search).get('details');
     if (details) {
       const messy = details === 'messy';
+      const fx1Flag = new URLSearchParams(window.location.search).get('fx1');
+      const fx1 = fx1Flag === '1' || fx1Flag === 'messy';
+      const fx1Messy = fx1Flag === 'messy';
       const longFerry = 'Ferryman of the Nine Drowned Tides and the Long Sedge Causeway';
       Object.assign(spots[1]!, {
         contents: [
@@ -2196,6 +2213,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (sf8Oil) {
         sf8Oil.itemId = 'reed-lamp-oil';
         treasure.find((t) => t.hoard === 'Bronze ring')!.itemId = 'reed-bronze-ring';
+      } else if (fx1) {
+        (spots[1] as unknown as { hoards: unknown[] }).hoards.push({ name: 'Crate', text: 'Six flasks of marsh-fire, stoppered with wax.' });
+        treasure.push({ text: 'Lamp oil.', qty: fx1Messy ? 999 : 12, itemId: 'reed-lamp-oil' }, { text: 'Flask of marsh-fire', qty: 6, hoard: 'Crate', itemId: 'reed-marsh-fire' });
       } else treasure.push({ text: 'Eight flasks of lamp oil, dry, in a crate.', itemId: 'reed-lamp-oil' });
       const level = (l: string, a: string, hp: string, attacks: string, speed: string, morale: string) => ({ fields: { Level: l, Armour: a, Attacks: attacks, Speed: speed, Morale: morale }, hp, hpAverage: 3 });
       for (const [kind, id, name, data] of [
@@ -2205,6 +2225,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['statBlock', 'reed-old-harl-stats', 'Old Harl', level('2', '8', '2d6', 'Boat hook (+1, 1d6)', '40', '9')],
         ['item', 'reed-lamp-oil', 'Lamp oil', { description: 'One flask fills a lantern once. Thrown and lit, it burns where it lands.' }],
         ['item', 'reed-bronze-ring', 'Bronze ring', { description: 'A plain band of old bronze.' }],
+        [
+          'item',
+          'reed-marsh-fire',
+          fx1Messy ? 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' : 'Flask of marsh-fire',
+          {
+            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] },
+            notes: fx1Messy
+              ? 'Thrown and lit, it bursts where it lands and burns for two rounds; water does not put it out, and anyone standing in the burning ground at the start of their turn takes the damage again until they leave it or the fire dies.'
+              : 'Thrown and lit, it bursts where it lands and burns for two rounds.',
+          },
+        ],
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
@@ -2365,10 +2396,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // HM1: the description shown, every other piece hidden.
     const description = row?.pieces.find((p) => p.kind === 'description');
     if (row && description) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: description });
-    // &details (#205): the crate shown too, so its label reads "Only you see these details." (l4-2).
-    const crate = new URLSearchParams(window.location.search).get('details') ? row?.pieces.find((p) => p.text.startsWith('Eight flasks')) : null;
-    const shownRow = crate ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : null;
-    if (shownRow && crate) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row: shownRow, piece: crate });
+    // &details (#205): the crate shown too, a shown piece whose row stands under no label (fxl-2); with &fx1, the
+    // lamp oil and the marsh-fire's Crate (page 67, 67-4).
+    const shownPieces = new URLSearchParams(window.location.search).get('details') ? (row?.pieces ?? []).filter((p) => p.text.startsWith('Eight flasks') || p.text === 'Lamp oil.' || p.lead === 'Crate') : [];
+    for (const crate of shownPieces) {
+      const shownRow = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);
+      if (shownRow) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row: shownRow, piece: crate });
+    }
     if ((b15 === 'sent' || b15 === 'shown') && row?.place) {
       const { hoardRows } = await import('../modules/expedition/hoard.ts');
       const { giveFind, sendOf } = await import('../modules/expedition/findSend.ts');
@@ -2715,6 +2749,28 @@ if (new URLSearchParams(window.location.search).get('k22') === '1') {
   // With &k22charges=unset its hidden count was never rolled (Home Two's audit of #50, findings 4 and 5).
   const unset = new URLSearchParams(window.location.search).get('k22charges') === 'unset';
   world.tables.inventory_line_secrets.push({ id: 'line-hooded-lantern', campaign_id: campaign, charges_total: unset ? null : 999, spent: false });
+}
+// An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
+// Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";
+// and a bell with a long name whose two-word category ("magic-misc") the setting calls "Wondrous item", worn, of no weight.
+if (new URLSearchParams(window.location.search).get('fx3') === '1') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  rules.itemCategories = [
+    { id: 'weapon', name: 'Weapons', singular: 'Weapon' },
+    { id: 'magic-misc', name: 'Wondrous items', singular: 'Wondrous item' },
+  ];
+  line('line-reed-cutter', wren, 'Reed cutter', {
+    category: 'weapon',
+    weight_coin: 30,
+    // In 67-7 B's order: Slot, Hands, Category, Weight, then the two ids.
+    item_data: { id: 'reed-cutter', name: 'Reed cutter', description: 'A hooked blade on a short haft.', slot: 'hand', hands: 1, category: 'weapon', weightCoin: 30, part: 'rz-arms-and-armour', replaces: ['rz-reed-hook', 'reed-hook-2'] },
+  });
+  const bell = 'The Bell of the Nine Drowned Lock-keepers of the Lower Sluice';
+  line('line-drowned-bell', wren, bell, {
+    category: 'magic-misc',
+    weight_coin: 0,
+    item_data: { id: 'drowned-bell', name: bell, description: 'A green bronze bell no bigger than a thumb, worn on a cord.', slot: 'worn', category: 'magic-misc', weightCoin: 0 },
+  });
 }
 
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the

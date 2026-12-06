@@ -5,6 +5,16 @@
 // place as the campaign's own GM-only copy (place.addMap), so it stays the GM's until its eye.
 import { defineCommand, failed, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import { PACK_FILES_BUCKET, packPicturePath, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
+import type { Db } from '../../core/supabase.ts';
+
+/**
+ * The maps of a pack in the library whose picture is kept with it (fxl-9: an Update from a .pack.json counts only the
+ * others, SB-2): the owner's own read of their pack's pictures, in one list. Null when it can't be read.
+ */
+export async function loadKeptPictures(db: Db, packId: string): Promise<Set<string> | null> {
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(packId, { limit: 1000 });
+  return listed.error || !listed.data ? null : new Set(listed.data.map((file) => file.name));
+}
 
 /** Stores (or replaces) the picture of one of your own pack's maps. Not logged, as the import itself isn't. */
 export const addPackPicture = defineCommand({

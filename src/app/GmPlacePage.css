@@ -593,6 +593,12 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   background: var(--tint);
 }
 
+/* fxl-1 (page 67, 67-2 A, 67-11 B): a Treasure piece's Give…, the Stacked button where its arrow stood, the piece's gap
+   (8 px) from the eye and level with it however far its words wrap (a secondary button sits at the row's top). */
+.place-page__piece > .place-page__give {
+  align-self: center;
+}
+
 /* Spec scene-pack, piece B (#205; sf-6b; page 44, DT1, DT2; page 50): a piece's detail rows, each a line of the list
    under its piece at the card's whole width; the list's own dotted rule between them, so the row draws none. Her
    Carries line on a tablet is a quiet line of its own after her row. */

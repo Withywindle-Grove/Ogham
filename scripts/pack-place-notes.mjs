@@ -1,0 +1,97 @@
+// Two notes on a pack's places in the pack checker (spec fixes-loop, FX6, ticket #660; rulings fxl-4 and fxl-8 of
+// docs/design/rulings/fixes-loop-a-2026-12-05.md; SB-9 for the two readings the rulings left open):
+//  - an Area's arrival place not written "0. Arrival" (07, An Area): its `key` is not 0, its `name` is not "Arrival", or
+//    it writes a `playerView.name` that is not "Arrival";
+//  - one being written twice (07, a place's `contents`): a person a place's `playerView.people` names and one of its
+//    `contents` entries, both using one stat block and carrying the same words.
+// Notes only: nothing blocks an import, and the exit code stays.
+// Areas are read through the app's one reading (src/modules/expedition/areas.ts), as scripts/pack-areas.mjs does.
+//
+// Used by scripts/check-pack.mjs; tested in scripts/pack-place-notes.test.mjs with invented packs.
+
+import { areaOf, areaPlacesOf, readArea } from '../src/modules/expedition/areas.ts';
+import { isLocation } from '../src/modules/expedition/placeTree.ts';
+import { areaNotes } from './pack-areas.mjs';
+
+const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const words = (value) => (typeof value === 'string' ? value.trim() : '');
+const list = (value) => (Array.isArray(value) ? value : []);
+const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
+/** The format version a file's place words are read by: as pack-areas.mjs reads it, 1 when none or unknown. */
+const placeVersion = (file) => ([1, 2, 3, 4].includes(file.formatVersion) ? file.formatVersion : 1);
+
+/** A written value as a short quoted phrase for a note ("3", "The Gate"), or "nothing" when it is not there. */
+const written = (value) => (value === undefined || value === null || value === '' ? 'nothing' : JSON.stringify(value));
+
+/**
+ * The notes on arrival places (fxl-4): one per Area whose `arrivalId` names a Location inside it that is not written
+ * "0. Arrival", naming the Area, the place and what to write. An Area with no `arrivalId`, one the built Area notes
+ * already fault (those notes start `locations: "<id>":`), and one whose `arrivalId` is no place of the pack earn none.
+ * Never throws.
+ */
+export function arrivalPlaceNotes(file) {
+  if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  const version = placeVersion(file);
+  const raw = file.locations.filter((l) => isObject(l) && isText(l.id));
+  const read = areaPlacesOf(raw, version);
+  const byId = new Map(read.map((p) => [p.entryId, p]));
+  const rawById = new Map(raw.map((l) => [l.id.trim(), l]));
+  const faulted = areaNotes(file);
+  const notes = [];
+  for (const loc of raw) {
+    const area = readArea(loc, version);
+    if (!area?.arrivalId) continue;
+    if (faulted.some((note) => note.startsWith(`locations: "${label(loc)}":`))) continue;
+    const place = byId.get(area.arrivalId);
+    if (!place || !isLocation(place) || areaOf(place, read) !== byId.get(loc.id.trim())) continue;
+    const arrival = rawById.get(place.entryId);
+    const fixes = [];
+    if (!(arrival.key === 0 || words(arrival.key) === '0')) fixes.push(`its key is ${written(arrival.key)}; write "key": "0"`);
+    if (words(arrival.name) !== 'Arrival') fixes.push(`its name is ${written(arrival.name)}; write "name": "Arrival"`);
+    // A playerView.name of nothing but spaces counts as not written, as null does: the place's own name stands.
+    const shown = isObject(arrival.playerView) ? arrival.playerView.name : undefined;
+    if (shown !== undefined && shown !== null && !(typeof shown === 'string' && shown.trim() === '') && words(shown) !== 'Arrival') fixes.push(`its playerView.name is ${written(shown)}; write "Arrival" there too, or leave it out`);
+    if (fixes.length > 0) notes.push(`locations: "${label(loc)}" (${words(loc.name) || 'no name'}): the arrival place "${place.entryId}" isn't written "0. Arrival": ${fixes.join('; ')} (07, An Area).`);
+  }
+  return notes;
+}
+
+/** The look a person or a contents entry writes, as it is compared: trimmed, no capitals, no closing full stop. */
+const lookOf = (value) => words(value).replace(/\.$/, '').trim().toLowerCase();
+
+/** Whether a contents entry is one being: a `count` of 1 (a number or text) or none. */
+const isOneBeing = (count) => count === undefined || count === null || words(String(count)) === '' || words(String(count)) === '1';
+
+/**
+ * The notes on one being written twice (fxl-8): for each place, one per pair of a person its `playerView.people` names
+ * and one of its `contents` entries that use one stat block and carry the same words. The person's stat block is the
+ * one on their entry in `npcs` (07 §5); their look is the place's `description` of them, else their own. A contents
+ * entry of one being with no `appearance` counts as the same words (SB-9); one of several with no look earns none, nor
+ * does a person with no look at all (the app makes no piece of them, so nothing is listed twice). Never throws.
+ */
+export function beingTwiceNotes(file) {
+  if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  const npcs = new Map(list(file.npcs).filter((n) => isObject(n) && isText(n.id)).map((n) => [n.id.trim(), n]));
+  const notes = [];
+  for (const place of file.locations.filter(isObject)) {
+    const contents = list(place.contents);
+    for (const person of list(isObject(place.playerView) ? place.playerView.people : []).filter(isObject)) {
+      const npc = npcs.get(words(person.npcId));
+      const statBlockId = words(npc?.statBlockId);
+      if (!npc || !statBlockId) continue;
+      const look = lookOf(isText(person.description) ? person.description : isObject(npc.playerView) ? npc.playerView.description : '');
+      if (!look) continue;
+      contents.forEach((entry, at) => {
+        if (!isObject(entry) || words(entry.statBlockId) !== statBlockId) return;
+        const same = isText(entry.appearance) ? lookOf(entry.appearance) === look : isOneBeing(entry.count);
+        if (same) {
+          notes.push(
+            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlockId}"): one stat block, the same words; write the being once and keep one (07, contents).`,
+          );
+        }
+      });
+    }
+  }
+  return notes;
+}

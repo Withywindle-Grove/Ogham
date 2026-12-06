@@ -1,7 +1,7 @@
 /* dec5-gaps F (#192; page 50): what a person carries. Her Carries line on the piece, and her sheet, the find sheet in the
    person's dress (`.hoard-sheet`, HoardSheet.css). Tokens only (hard rule 7). */
 
-/* The Carries line under "Only you see this.": quiet 14, "Carries:" in the ink and bold; it wraps under the row. */
+/* The Carries line, under no label (fxl-2): quiet 14, "Carries:" in the ink and bold; it wraps under the row. */
 .person-carries {
   display: block;
   color: var(--muted);

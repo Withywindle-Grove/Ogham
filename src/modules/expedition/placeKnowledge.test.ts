@@ -106,6 +106,62 @@ describe("a Location's Knowledge with its Area's (sf-13, sf-21; KN1)", () => {
   });
 });
 
+describe("every place inside an Area has the Area's Knowledge (fxl-3; FX4)", () => {
+  const MILL = { entryId: 'sunken-mill', name: 'The Sunken Mill', data: { type: 'area', parentId: 'fenland', gm: { sections: [{ heading: 'Who drowned the mill', text: 'The miller’s debt.' }] } } };
+  const FENLAND = { entryId: 'fenland', name: 'The Fenland', data: { type: 'region', gm: { sections: [{ heading: 'The fen', text: 'Not here.' }] } } };
+  const place = (entryId: string, name: string, type: string, parentId: string) => ({ entryId, name, data: { type, parentId, gm: { sections: [{ heading: `About ${name}`, text: 'Dust.' }] } } });
+  const LOWER = place('lower-floor', 'The Lower Floor', 'floor', 'sunken-mill');
+  const LOFT = place('grain-loft', '7. The Grain Loft', 'room', 'lower-floor');
+  const partsOf = (chain: { entryId: string; name: string; data: Record<string, unknown> }[]) => knowledgeParts(readPlaceFacts(chain[0]!.data), chain);
+
+  // Purpose: a room standing directly in its Area gets the Area's part under its own, as a Location does.
+  it('gives a room directly in an Area its Area', () => {
+    const room = partsOf([place('sluice', '1. The Sluice', 'room', 'sunken-mill'), MILL, FENLAND]);
+    expect(room.area?.name).toBe('The Sunken Mill');
+    expect(knowledgeSections(room).map((s) => [s.from, s.section.heading])).toEqual([
+      ['own', 'About 1. The Sluice'],
+      ['area', 'Who drowned the mill'],
+    ]);
+  });
+
+  // Purpose: a room on a floor in an Area gets the Area's part two levels down, and the reach its own section names
+  // stays as built: its parent, the floor (SB-8, ruled A; G-294).
+  it('gives a room on a floor its Area two levels down, its own reach staying the floor', () => {
+    const loft = partsOf([LOFT, LOWER, MILL, FENLAND]);
+    expect(loft.area?.entryId).toBe('sunken-mill');
+    expect(loft.area?.name).toBe('The Sunken Mill');
+    expect(loft.reach).toBe('The Lower Floor');
+    expect(knowledgeSections(loft).map((s) => s.from)).toEqual(['own', 'area']);
+  });
+
+  // Purpose: the type does not matter: a floor, a building and a Location get the Area's part, and so does a place
+  // with a type the app does not know, three levels down.
+  it('gives a floor, a building, a Location and a place of any type their Area', () => {
+    expect(partsOf([LOWER, MILL, FENLAND]).area?.name).toBe('The Sunken Mill');
+    expect(partsOf([place('mill-house', 'The Mill House', 'building', 'sunken-mill'), MILL]).area?.name).toBe('The Sunken Mill');
+    expect(partsOf([place('wheel', '2. The Wheel', 'location', 'sunken-mill'), MILL]).area?.name).toBe('The Sunken Mill');
+    const cupboard = place('cupboard', 'A Cupboard', 'nook', 'grain-loft');
+    expect(partsOf([cupboard, LOFT, LOWER, MILL, FENLAND]).area?.name).toBe('The Sunken Mill');
+  });
+
+  // Purpose: an Area's own sheet and a Region's have no second part, even with an Area above them; a place with no
+  // Area above it has none, and a Region is never the part added.
+  it("adds no part to an Area, to a Region, or to a place with no Area above it", () => {
+    expect(partsOf([MILL, FENLAND]).area).toBeNull();
+    expect(partsOf([{ ...MILL, entryId: 'inner-yard', name: 'The Inner Yard', data: { ...MILL.data, parentId: 'sunken-mill' } }, MILL]).area).toBeNull();
+    expect(partsOf([FENLAND]).area).toBeNull();
+    expect(partsOf([{ ...FENLAND, entryId: 'reed-isle', data: { ...FENLAND.data, parentId: 'sunken-mill' } }, MILL]).area).toBeNull();
+    const hut = place('hut', 'The Hut', 'room', 'reed-floor');
+    expect(partsOf([hut, place('reed-floor', 'The Reed Floor', 'floor', 'fenland'), FENLAND]).area).toBeNull();
+  });
+
+  // Purpose: with two Areas above, the nearest is the one used.
+  it('uses the nearest of two Areas', () => {
+    const inner = { ...MILL, entryId: 'wheel-yard', name: 'The Wheel Yard', data: { ...MILL.data, parentId: 'sunken-mill' } };
+    expect(partsOf([place('race', '3. The Race', 'room', 'wheel-yard'), inner, MILL, FENLAND]).area?.name).toBe('The Wheel Yard');
+  });
+});
+
 describe("a player's card, read", () => {
   // Purpose: the read's rows become one card a group: the place's number and name, the trail top first, the Area's
   // heading only where the read sends it, the other known places in the read's order; a group with no 'here' row has
