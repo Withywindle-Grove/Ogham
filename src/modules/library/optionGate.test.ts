@@ -1,7 +1,7 @@
 // The one option reader (of-3, of-9, of-10), on invented entries: always runs (the real packs are checked in
 // optionsAudit.realPacks.test.ts, locally).
 import { describe, expect, it } from 'vitest';
-import { applyByOption, entriesInPlay, fieldForCharacter, fieldsAddedBy, fieldsFor, fieldsInPlay, fieldsOff, fieldsOffFor, mergeOver, optionGate, optionSpecOn, specOptions } from './optionGate.ts';
+import { applyByOption, byOptionKeyOn, entriesInPlay, fieldForCharacter, fieldsAddedBy, fieldsFor, fieldsInPlay, fieldsOff, fieldsOffFor, mergeOver, optionGate, optionSpecOn, packChoiceKey, specOptions, specParts } from './optionGate.ts';
 import { entryOptionOn, resolveRules } from './options.ts';
 
 describe('optionSpecOn: one way to read an option spec', () => {
@@ -177,6 +177,15 @@ describe('fields for some classes or kindreds (cs-3, forClasses, forRaces)', () 
     expect(fieldForCharacter({ classes: [], races: ['stone-kin'] }, { classRef: 'reed-witch', raceRef: 'bog-folk' })).toBe(false);
   });
 
+  // Purpose (cl-6): a character with a class and no kindred (a plain class where the class is the race) matches no
+  // `forRaces`; with neither picked yet, a kindred field still shows.
+  it('a class with no kindred matches no kindred field', () => {
+    const gate = { classes: [], races: ['stone-kin'] };
+    expect(fieldForCharacter(gate, { classRef: 'lantern-warden', raceRef: null })).toBe(false);
+    expect(fieldForCharacter(gate, { classRef: null, raceRef: null })).toBe(true);
+    expect(fieldForCharacter({ classes: ['lantern-warden'], races: [] }, { classRef: 'lantern-warden', raceRef: null })).toBe(true);
+  });
+
   // Purpose: the fields hidden for a character are those whose option is off and those not for them, read by fieldsInPlay.
   it('hides option-off fields and fields not for the character in one set', () => {
     const setting = { fieldsOff: fieldsOff([layout], {}), fieldsFor: fieldsFor([layout]) };
@@ -186,5 +195,30 @@ describe('fields for some classes or kindreds (cs-3, forClasses, forRaces)', () 
     expect(fieldsInPlay(defs, fieldsOffFor(setting, { classRef: 'lantern-warden', raceRef: 'stone-kin' })).map((f) => f.key)).toEqual(['oath', 'reedMark', 'motto']);
     // No character yet: only the option's.
     expect(fieldsOffFor(setting, null)).toBe(setting.fieldsOff);
+  });
+});
+
+describe('the cross-pack key (cl-1, ZS-T3): "<pack id>:<option id>=<choice>"', () => {
+  // Purpose: a part with "=" whose text before it holds ":" reads as pack, option and choice; a part with no "=" keeps
+  // today's "<option>:<choice>" reading, with no pack.
+  it('reads pack, option and choice, and the older ":" spelling as today', () => {
+    expect(specParts('fen-rules:lift-kindred-limits=on')).toEqual([{ pack: 'fen-rules', option: 'lift-kindred-limits', choice: 'on' }]);
+    expect(specParts(' fen-rules : lift-kindred-limits = on ')).toEqual([{ pack: 'fen-rules', option: 'lift-kindred-limits', choice: 'on' }]);
+    expect(specParts('lantern-oil:on')).toEqual([{ option: 'lantern-oil', choice: 'on' }]);
+    expect(specParts('lantern-oil=on')).toEqual([{ option: 'lantern-oil', choice: 'on' }]);
+    expect(specParts('lantern-oil')).toEqual([{ option: 'lantern-oil', choice: '' }]);
+  });
+
+  // Purpose: a cross-pack key reads that pack's option's choice, never a bare option of the same id; a pack the campaign
+  // hasn't attached, or an option that pack lacks, has no choice, so the key is off and nothing changes.
+  it('reads the named pack’s choice; an unattached pack or a missing option is off', () => {
+    const lifted = { 'lift-kindred-limits': 'on', [packChoiceKey('fen-rules', 'lift-kindred-limits')]: 'on' };
+    expect(byOptionKeyOn('fen-rules:lift-kindred-limits=on', lifted)).toBe(true);
+    expect(optionSpecOn('fen-rules:lift-kindred-limits=on', lifted)).toBe(true);
+    expect(byOptionKeyOn('moss-rules:lift-kindred-limits=on', lifted)).toBe(false);
+    expect(byOptionKeyOn('fen-rules:no-such-rule=on', lifted)).toBe(false);
+    expect(byOptionKeyOn('fen-rules:lift-kindred-limits=on', { 'lift-kindred-limits': 'on' })).toBe(false);
+    expect(byOptionKeyOn('fen-rules:lift-kindred-limits=on', { 'lift-kindred-limits': 'off', [packChoiceKey('fen-rules', 'lift-kindred-limits')]: 'off' })).toBe(false);
+    expect(specOptions('fen-rules:lift-kindred-limits=on')).toEqual(['lift-kindred-limits']);
   });
 });

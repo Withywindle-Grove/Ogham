@@ -13,6 +13,7 @@ import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
+import { listChoicesOf } from './spellListPick.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -66,8 +67,22 @@ export type RollGroup = ({ tableId: string; die: string; name: string; rows: Rol
 /** Where a first spell comes from (cs-2): the class, or the kindred (a race's `firstSpells`, added to the class's). */
 export type GrantSource = 'class' | 'kindred';
 
+/** A spell list the class offers to pick (cl-4; frame 63-A1): its entry, its blurb, and how many spells it has where first spells come from. */
+export interface SpellListChoice {
+  id: string;
+  name: string;
+  blurb: string;
+  /** "14 spells at level 1". */
+  countWords: string;
+  entry: SpellEntry;
+}
+
 export interface FirstSpellsPlan {
   classId: string;
+  /** The lists to pick from when the class offers a choice (cl-4), in the pack's order; empty otherwise. */
+  lists: SpellListChoice[];
+  /** The list picked, one of `lists`; null until one is (then the plan gives no spells), and without a choice. */
+  listPicked: string | null;
   /** The pack's note on the class's first spells, when it has one. */
   note: string;
   /** The kindred's note on its first spells (cs-2), when it grants any and says something. */
@@ -139,6 +154,8 @@ export interface FirstSpellsPicks {
   cantrips: string[];
   /** The spells picked in each Learned at level N group (dec-1b), by level; absent without such groups. */
   learned?: Record<number, string[]>;
+  /** The spell list picked (cl-4), when the class offers a choice. */
+  list?: string;
 }
 
 export const NO_PICKS: FirstSpellsPicks = { chosen: [], rolled: {}, cantrips: [] };
@@ -436,18 +453,27 @@ export function firstSpellsPlan(
   patron: Patron | null = null,
   /** The list each class casts from: the swaps reach the classes on the list their `extends` names (the lead's ruling B). */
   classListOf: ClassListOf = () => undefined,
+  /** The spell list picked at creation (cl-4: the step's pick, else the creation record's `spellList`); read only when the class offers a choice. */
+  listPick: string | null = null,
 ): FirstSpellsPlan | null {
   if (!klass) return null;
   const casting = isRecord(klass.data.spellcasting) ? klass.data.spellcasting : null;
+  // A choice of lists (cl-4): the lists any attached pack has, the pick one of them; until it is, no spells (63-A1).
+  // Each list's count is over the spell levels the step offers at this level (castableLevels), else its first level.
+  const offeredLevels = casting ? castableLevels(klass.data, casting, level) : null;
+  const lists = listChoicesOf(klass.data).flatMap((id) => setting.lists.filter((l) => l.packEntryId === id).slice(0, 1).map((l) => listChoice(l, setting.spells, offeredLevels)));
+  const listPicked = lists.some((l) => l.id === listPick) ? listPick : null;
+  const waiting = lists.length > 0 && !listPicked;
   // A class with powers known by level and no first spells (F45, Francis's option B, 2026-11-10: the zine's
   // mental-powers and rune classes) still has its part: `known` is read standing alone, as if `firstSpells` were empty.
   const first = casting && isRecord(casting.firstSpells) ? casting.firstSpells : casting && isRecord(casting.known) ? {} : null;
   const fromLevel = casting && typeof casting.fromLevel === 'number' ? casting.fromLevel : 1;
   // The class's part: only for a caster with first spells or known powers from this level.
-  const classPart = casting && first && fromLevel <= level ? { casting, first } : null;
-  const kindredFirst = race && isRecord(race.data.firstSpells) ? race.data.firstSpells : null;
+  const classPart = casting && first && fromLevel <= level && !waiting ? { casting, first } : null;
+  // The step holds the pick alone until a list is picked (cl-4), a kindred's grant too.
+  const kindredFirst = race && isRecord(race.data.firstSpells) && !waiting ? race.data.firstSpells : null;
   const classId = klass.packEntryId;
-  const listId = classPart ? text(classPart.casting.listId) : '';
+  const listId = classPart ? (lists.length > 0 ? (listPicked ?? '') : text(classPart.casting.listId)) : '';
   const keys = [classId, listId].filter(Boolean);
   // The levels hold only spells in play (the shared reader): one an option switches off is on no level, so a level
   // may be empty, and the step never asks for picks from it (of-2's safety net, below).
@@ -494,7 +520,8 @@ export function firstSpellsPlan(
 
   const kindredRolls = rolls.filter((g) => g.from === 'kindred');
   const fromKindred = kindredGiven.length > 0 || kindredRolls.length > 0;
-  if (given.length === 0 && !choose && rolls.length === 0 && !cantrips && kindredGiven.length === 0 && learned.length === 0) return null;
+  // A choice of lists keeps the step, with the pick alone, where it would be skipped (cl-13).
+  if (given.length === 0 && !choose && rolls.length === 0 && !cantrips && kindredGiven.length === 0 && learned.length === 0 && lists.length === 0) return null;
   // Glamours, runes and knacks (cs-2): a kindred's grant, or a class part that is neither a spell book nor prayers.
   const type = classPart ? text(classPart.casting.type) : '';
   const classShows = given.length > 0 || !!choose || rolls.some((g) => g.from === 'class') || !!cantrips || learned.length > 0;
@@ -509,6 +536,8 @@ export function firstSpellsPlan(
   const knownTitle = knownByList ? listName : levelWord(knownName, knownLevel, 'title');
   return {
     classId,
+    lists,
+    listPicked,
     note: classPart ? text(classPart.first.note) : '',
     kindredNote: fromKindred && kindredFirst ? text(kindredFirst.note) : '',
     fromKindred,
@@ -536,8 +565,32 @@ export function cleanPicks(plan: FirstSpellsPlan, picks: FirstSpellsPicks): Firs
     cantrips: offered(plan.cantrips?.options, picks.cantrips, plan.cantrips?.count ?? 0),
     // Only with Learned at level N groups (dec-1b): a level-1 character's picks are as they were.
     ...(plan.learned.length > 0 ? { learned: Object.fromEntries(plan.learned.map((g) => [g.level, offered(g.options, picks.learned?.[g.level] ?? [], g.count)])) } : {}),
+    // The list the plan was made for (cl-4).
+    ...(plan.listPicked ? { list: plan.listPicked } : {}),
   };
 }
+
+/**
+ * A list to pick (cl-4): its blurb and how many spells it has at the spell levels the step offers at the character's
+ * level (`levels`, from castableLevels), so the number matches the step; without them, at its first level above the
+ * cantrips (1 when it has none), as for a level-1 character.
+ */
+function listChoice(list: SpellEntry, spells: readonly SpellEntry[], levels: readonly number[] | null): SpellListChoice {
+  const byLevel = classSpellList('', list.packEntryId, [list], entriesInPlay(spells));
+  const at = Math.min(...[...byLevel.keys()].filter((l) => l >= 1), Infinity);
+  const counted = levels && levels.length > 0 ? levels : [Number.isFinite(at) ? at : 1];
+  const n = new Set(counted.flatMap((l) => byLevel.get(l) ?? [])).size;
+  return { id: list.packEntryId, name: list.name, blurb: text(list.data.blurb), countWords: `${n} ${n === 1 ? 'spell' : 'spells'} at ${levelsWords(counted)}`, entry: list };
+}
+
+/** "level 1"; "levels 1 and 2"; "levels 1, 2 and 3". */
+function levelsWords(levels: readonly number[]): string {
+  if (levels.length === 1) return `level ${levels[0]}`;
+  return `levels ${levels.slice(0, -1).join(', ')} and ${levels[levels.length - 1]}`;
+}
+
+/** What Next and the foot say while the class's list isn't picked (cl-4). */
+export const PICK_LIST_FIRST = 'Pick a spell list first';
 
 /**
  * The picks read back from a saved book (the creation review, m5b-0c slice 7: a draft reopened, or a step changed
@@ -680,6 +733,7 @@ export function knownGroupTitle(plan: FirstSpellsPlan, stepTitle = ''): string {
  * own line. Null when every count is met (cr-2).
  */
 export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string | null {
+  if (plan.lists.length > 0 && !plan.listPicked) return PICK_LIST_FIRST;
   const left = rollsLeft(plan, picks);
   // A group with nothing to pick from (an empty list level) asks for nothing (of-2): it never blocks Next.
   // Learned at level N (dec-1b) counts as spells, like Pick N.

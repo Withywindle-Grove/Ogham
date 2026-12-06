@@ -6,7 +6,8 @@
 // digits and dashes (entryId.ts ID), so a reserved key never meets one. "off" is written when the GM switches a piece
 // off, so a reader can tell "switched off" from "never stored" (a setting's `startsOn` part, docs/specs/setting-switches.md).
 // Attaching a pack stores none of them: every part and every member is off (sp-3), but for a setting's toolkit parts
-// marked `startsOn` and a setting's own pick-many members, which are allowed until "off" is stored (lb-3, lb-12; 62-3). Allowing an adventure turns its
+// marked `startsOn`, a setting's own pick-many members and an adventure pack's, which are allowed until "off" is stored
+// (lb-3, lb-12; 62-3; CL-1 B, cl-17). A supplement's member in a required pack's group (cl-2) reads its own pack's rule. Allowing an adventure turns its
 // own rules on in the same change (sp-4); switching it off leaves their choices stored, and the campaign reads them at
 // their defaults while it is off (campaignSetting.ts choicesInPlay). Pure.
 
@@ -61,13 +62,28 @@ const idsUnder = (choices: Choices, prefix: string) =>
 export const allowedPicks = (choices: Choices): string[] => idsUnder(choices, PICK_KEY);
 
 /**
- * Whether a pack link's pick lists start allowed: only the setting itself (kind `setting`, written for no other pack,
- * by `prefers` or `requires`; `writtenForNone`, supplementParts.ts). A supplement's, an add-on's, and a `prefers`-only
+ * Whether a pack link's pick lists start allowed: the setting itself (kind `setting`, written for no other pack,
+ * by `prefers` or `requires`; `writtenForNone`, supplementParts.ts) and a pack of kind `adventure`, whether or not it
+ * names a setting (CL-1 B, cl-17, sitting B of 5 December). A supplement's, an add-on's, and a `prefers`-only setting
  * pack's start off (sp-3; ruled "Keep as add-on", 4 December). The one rule the gate and a switch-off's date
  * (`switchedOffAt`) read.
  */
 export const picksStartAllowed = (pack: Partial<Pick<AllowedSource, 'kind' | 'prefers' | 'requires'>>): boolean =>
-  pack.kind === 'setting' && !pack.prefers && (pack.requires?.length ?? 0) === 0;
+  pack.kind === 'adventure' || (pack.kind === 'setting' && !pack.prefers && (pack.requires?.length ?? 0) === 0);
+
+/**
+ * A pack's groups as its gate reads them (cl-2, ZS-S4): its own first, then the groups of each attached pack its
+ * `meta.requires` names (by that pack's `meta.id`, else its link id), so a supplement's class or kindred naming the
+ * setting's pick-many group joins it. The member still reads its own pack's rule and its own link's stored picks
+ * (CL-1 B, cl-17). Undefined when there are none, so a pack with neither reads as before.
+ */
+export function groupsWithRequired(
+  pack: Pick<AllowedSource, 'groups' | 'requires'>,
+  packs: readonly { metaId?: string; refId?: string | null; groups?: readonly SupplementGroup[] }[],
+): readonly SupplementGroup[] | undefined {
+  const required = (pack.requires ?? []).flatMap((id) => packs.find((p) => p.metaId === id || p.refId === id)?.groups ?? []);
+  return required.length === 0 ? pack.groups : [...(pack.groups ?? []), ...required];
+}
 
 /**
  * A pack link's pick-many gate: a supplement's or an add-on's members are off until stored "on" (sp-3); the setting
@@ -79,6 +95,13 @@ function pickGateOf(pack: Pick<AllowedSource, 'kind' | 'optionChoices' | 'groups
   if (!picksStartAllowed(pack)) return { ...groups, picked: allowedPicks(pack.optionChoices) };
   return { ...groups, off: Object.entries(pack.optionChoices).flatMap(([key, value]) => (key.startsWith(PICK_KEY) && value === 'off' ? [key.slice(PICK_KEY.length)] : [])) };
 }
+
+/** Each pack with its groups as its gate reads them (`groupsWithRequired`): for readers handed the packs alone. */
+export const withRequiredGroups = <T extends Pick<AllowedSource, 'groups' | 'requires'> & { metaId?: string; refId?: string | null }>(packs: readonly T[]): T[] =>
+  packs.map((p) => {
+    const groups = groupsWithRequired(p, packs);
+    return groups === p.groups ? p : { ...p, groups };
+  });
 
 /** Whether a pack link allows a pick-many member, by id: the gate's own reading, for a list's row and its pop-up. */
 export const pickAllowed = (pack: Pick<AllowedSource, 'kind' | 'optionChoices' | 'prefers' | 'requires'>) => {

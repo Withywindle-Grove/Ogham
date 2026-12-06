@@ -38,6 +38,16 @@ describe('review sections', () => {
     expect(who.some((l) => (l.why ?? '').includes('toad'))).toBe(false);
   });
 
+  // Purpose (cl-18, a5-6): the GM's card names the spell list picked from the class's choice in its first section, as
+  // a line with no control of its own, after the patron; with no list given (a class with one list) there is no line.
+  it('names the picked spell list in Who they are when given, and nothing when not (cl-18)', () => {
+    const who = (spellList?: string | null) => reviewSections({ ...base, creation: { patron: { name: 'The Sunken Bell' } }, ...(spellList !== undefined ? { spellList } : {}) }).find((s) => s.id === 'who')!.lines;
+    expect(who('Marsh rites')).toContainEqual({ text: 'Spell list: Marsh rites' });
+    expect(who('Marsh rites').at(-1)).toEqual({ text: 'Spell list: Marsh rites' });
+    expect(who(null).some((l) => l.text.startsWith('Spell list'))).toBe(false);
+    expect(who().some((l) => l.text.startsWith('Spell list'))).toBe(false);
+  });
+
   it('lists the sections in reading order, marks what was changed and what breaks a rule, and flags only the ticked ones', () => {
     const sections = reviewSections(base);
     expect(sections.map((s) => s.id)).toEqual(['who', 'scores', 'hp', 'details', 'gear', 'money', 'story']);
