@@ -153,6 +153,8 @@ export function spellListOf(
 export interface GroupRoom {
   level: number;
   size: number;
+  /** The list's word for the group, as the screens head it ("Glimmers"; lv-1); "Level 0" without one. */
+  title?: string;
 }
 
 /**
@@ -163,7 +165,8 @@ export function preparedProblem(prepared: PreparedSpell[], slots: number[], grou
   const off = (n: number) => (n === 1 ? 'one' : n);
   if (group) {
     const used = prepared.filter((p) => p.level === group.level).length;
-    if (used > group.size) return `Level ${group.level} takes ${group.size} a day; take ${off(used - group.size)} off first.`;
+    const title = group.title ?? `Level ${group.level}`;
+    if (used > group.size) return `${title} ${title === `Level ${group.level}` ? 'takes' : 'take'} ${group.size} a day; take ${off(used - group.size)} off first.`;
   }
   for (const [i, room] of slots.entries()) {
     if (group && group.level === i + 1) continue;

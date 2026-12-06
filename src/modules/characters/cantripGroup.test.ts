@@ -121,6 +121,8 @@ describe('4. saving a level-0 choice (SB-3)', () => {
   it('the check takes level 0 up to the size; one over is refused with a reason', () => {
     expect(preparedProblem(at0('reed-hum', 'mud-wink'), [1], { level: 0, size: 2 })).toBeNull();
     expect(preparedProblem(at0('reed-hum', 'mud-wink', 'spark-of-the-fen'), [1], { level: 0, size: 2 })).toBe('Level 0 takes 2 a day; take one off first.');
+    // The list's own word for the group when it has one, as the screens head it (review finding 6; lv-1).
+    expect(preparedProblem(at0('reed-hum', 'mud-wink', 'spark-of-the-fen'), [1], { level: 0, size: 2, title: 'Glimmers' })).toBe('Glimmers take 2 a day; take one off first.');
     expect(preparedProblem(at0('reed-hum'), [1])).toBe('There are no level 0 slots yet.');
   });
 

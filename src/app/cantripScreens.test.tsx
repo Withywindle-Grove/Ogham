@@ -62,6 +62,7 @@ async function wrenOnTheMagicTab({
   prepared = [],
   cast = {},
   usesPerDay,
+  pins = [],
 }: {
   memorise: unknown;
   book: readonly string[];
@@ -69,6 +70,8 @@ async function wrenOnTheMagicTab({
   cast?: Record<string, number>;
   /** The class's `known.usesPerDay` (MG3, 68-A4); none by default. */
   usesPerDay?: number;
+  /** Wren's pins At hand; none by default. */
+  pins?: { kind: 'spell'; key: string }[];
 }) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
@@ -101,7 +104,7 @@ async function wrenOnTheMagicTab({
     classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }],
     spell_book: [...book.map(idOf), 'mire-lamp'],
   });
-  world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared, chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: true });
+  world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared, chosen: null, spells_cast: cast, uses_spent: {}, pins, ac_override: null, form_id: null, version: 1, rested_once: true });
   world.addMember(campaign, me, 'player', wren);
   const user = await toTheMagicTab(me);
   return { user, gm, me, campaign, wren };
@@ -254,6 +257,24 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
     expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
+  });
+
+  // Purpose (magic loop review, finding 2): a glimmer pinned At hand reads as the Magic tab reads it: ready, its uses a
+  // day counted ("Ready, 2 of 2 left", never "Not ready today"); its Cast spends one, and with none left says why.
+  it('a pinned glimmer At hand: ready with its uses a day; Cast spends one', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2, pins: [{ kind: 'spell', key: 'reed-whistle' }] });
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    const atHand = await screen.findByRole('region', { name: 'At hand' });
+    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    await waitFor(() => expect(block().textContent).toContain('Ready, 2 of 2 left'));
+    await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
+    await waitFor(() => expect(block().textContent).toContain('Ready, 1 of 2 left'));
+    await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
+    await waitFor(() => expect(block().textContent).toContain('Ready, 0 of 2 left'));
+    expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
+    await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await screen.findByRole('dialog', { name: "Can't cast Reed whistle" })).toBeTruthy();
+    expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
   });
 
   it("the caster's rest fills the dots again (SB-4)", async () => {

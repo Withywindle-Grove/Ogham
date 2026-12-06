@@ -151,14 +151,15 @@ export function TraitListStep({
         name={openCast.name}
         meta={openCast.line}
         headings={castSpell!.headings}
-        description={castSpell!.description}
+        lead={castSpell!.rules ?? undefined}
         source={castSpell!.source}
         backTo={castFrom.name}
         onClose={() => setOpened(castFrom.id)}
         asSheet
       />
     ) : null;
-  // The Powers heading's lines (mg-12): a power's spell is a link to its entry; one the setting lacks is plain words.
+  // The Powers heading's lines (mg-12; 68-E1): a power's spell is a link to its entry; one the setting lacks is left
+  // out, the power's own words alone (review finding 9: 68-E1 draws no words for it).
   const withPowers = (entry: TraitEntry, h: TraitHeading): EntrySection =>
     h.powers
       ? {
@@ -170,22 +171,19 @@ export function TraitListStep({
                 return (
                   <span key={n} className="trait-powers__line">
                     {p.words}
-                    {p.spellId &&
-                      (spell ? (
-                        <>
-                          {'. Casts '}
-                          <LinkInText
-                            text={`[[spell:x|${spell.name.replace(/\]/g, '')}]]`}
-                            canOpen={() => true}
-                            onOpen={() => {
-                              setCastFrom(entry);
-                              setOpened(`cast:${p.spellId}`);
-                            }}
-                          />
-                        </>
-                      ) : (
-                        '. Casts a spell not in these setting rules'
-                      ))}
+                    {spell && (
+                      <>
+                        {'. Casts '}
+                        <LinkInText
+                          text={`[[spell:x|${spell.name.replace(/\]/g, '')}]]`}
+                          canOpen={() => true}
+                          onOpen={() => {
+                            setCastFrom(entry);
+                            setOpened(`cast:${p.spellId}`);
+                          }}
+                        />
+                      </>
+                    )}
                   </span>
                 );
               })}
@@ -200,7 +198,7 @@ export function TraitListStep({
       meta={openRollRow.spell.line}
       // The book format (dec-10 S3, E2), as on the First spells step.
       headings={rollSpell!.headings}
-      description={rollSpell!.description}
+      lead={rollSpell!.rules ?? undefined}
       source={rollSpell!.source}
       picked={rolled?.roll === openRollRow.n}
       onPick={() => {

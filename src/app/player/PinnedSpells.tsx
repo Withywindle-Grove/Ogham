@@ -47,7 +47,8 @@ export function pinnedSpellsOf({ setting, figures, character, play }: Omit<Pinne
   if (!play.pins.some((p) => p.kind === 'spell')) return [];
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 /**
@@ -81,7 +82,8 @@ export function PinnedSpells({
     const level = b.ready ? b.castLevel : null;
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play)));
     setOpen(null);
-    void castNow(b.spell, level, name);
+    // A glimmer's uses a day go with the cast, as the Magic tab sends them (MG3, SB-5).
+    void castNow(b.spell, level, name, b.ready ? (b.usesPerDay ?? null) : null);
   }
 
   return (

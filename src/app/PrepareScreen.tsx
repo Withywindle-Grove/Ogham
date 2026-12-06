@@ -160,7 +160,7 @@ export function PrepareScreen({
   const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
   const group = cantrips?.group.ready === 'prepared' ? cantrips.group : null;
-  const glimmers = group ? { level: group.level, size: group.size } : null;
+  const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
   // The first spells open (fsr-1): a choice is ready at once, and the words say so.
   const atOnce = firstSpellsOpen(play);
   const state = { prepared: play.prepared, chosen };

@@ -122,6 +122,40 @@ describe("a trait's powers at the pick step (mg-12)", () => {
     expect(within(back).getByRole('button', { name: 'Pick Frost-touched' })).toBeTruthy();
   });
 
+  // #675 (magic loop review, finding 4): the spell entry opened from Powers reads the spell's text as the Magic tab
+  // does, so notes written in blocks show with their lead-in, and the full rules show, not the one-line blurb.
+  it("the spell's entry shows notes written in blocks, not just its blurb", async () => {
+    powersWorld();
+    const spark = world.tables.library_entries.find((e) => e.pack_entry_id === 'spark-of-the-fen')!;
+    spark.data = { ...(spark.data as Record<string, unknown>), blurb: 'A blue spark.', notes: { blocks: [{ p: 'A cold blue spark leaps from the fingertip.' }, { lead: 'Wet', text: 'It fizzles in rain.' }] } };
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toBloodline(user);
+    await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Frost-touched' })).getByRole('link', { name: 'Spark of the Fen' }));
+    const spell = await screen.findByRole('dialog', { name: 'Spark of the Fen' });
+    expect(within(spell).getByText('A cold blue spark leaps from the fingertip.')).toBeTruthy();
+    expect(within(spell).getByText(/It fizzles in rain\./)).toBeTruthy();
+    expect(within(spell).queryByText('A blue spark.')).toBeNull();
+  });
+
+  // Review finding 9 (68-E1): a power whose spell the setting lacks keeps its own words, with no link and no words of
+  // the build's own after them.
+  it('a power whose spell the setting lacks shows its words alone', async () => {
+    powersWorld();
+    const list = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-bloodlines')!;
+    const data = list.data as Record<string, unknown>;
+    const entries = (data.entries as Record<string, unknown>[]).map((e) => (e.id === 'frost-touched' ? { ...e, abilities: [{ name: 'Glimmer of ice', uses: { count: 1, per: 'day' }, spellId: 'gone-spell' }] } : e));
+    list.data = { ...data, entries };
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toBloodline(user);
+    await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Frost-touched' });
+    expect([...dialog.querySelectorAll('.trait-powers__line')].map((l) => l.textContent)).toEqual(['Glimmer of ice, 1 use a day']);
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+
   // An entry that grants no power shows no Powers heading.
   it('an entry with no powers has no Powers heading', async () => {
     powersWorld();

@@ -128,23 +128,24 @@ export type PinnedSpellBlock =
       level: number;
       /** The level Cast spends: the lowest with a casting left, as the Magic tab's first row for it; null with none. */
       castLevel: number | null;
+      usesPerDay?: number; // an always-ready glimmer's, passed on with its cast as on the Magic tab (MG3, SB-5)
     };
 
 /**
  * The pinned spells At hand, in the pins' order (pss-5, psb-5, psb-6). Pins are read through `livePins`: a spell pin is
  * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
- * ignored, and stays stored. A spell ready at two levels is one block counting both.
+ * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
  */
-export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean): PinnedSpellBlock[] {
-  const ready = readySpells(play);
+export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null): PinnedSpellBlock[] {
+  const ready = magicTabLevels(play, [], undefined, cantrips).flatMap((l) => l.rows);
   const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
   return live.map(({ key }): PinnedSpellBlock => {
     const rows = ready.filter((r) => r.spell === key);
     const first = rows[0];
     if (!first) return { spell: key, ready: false };
     const times = rows.reduce((n, r) => n + r.times, 0);
-    const left = rows.reduce((n, r) => n + r.times - r.cast, 0);
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: rows.find((r) => r.times > r.cast)?.level ?? null };
+    const left = rows.reduce((n, r) => n + r.left, 0);
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: rows.find((r) => r.offersCast)?.level ?? null, ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}) };
   });
 }
 
@@ -376,13 +377,13 @@ export interface RestCharacter {
 }
 
 /**
- * The GM's rest prompt's rows (mp-5): each caster (any spell slots, or anything ready or chosen) and each character with
- * a power whose uses return at a rest, in the order given; a character with neither isn't listed. Per-day uses are not
- * a row's: they return to everyone at the new day (refillUses with `newDay`).
+ * The GM's rest prompt's rows (mp-5): each caster (slots, anything ready or chosen, or a glimmer cast today, a "0:" key,
+ * whose uses a day return as the rest clears the casts, SB-4) and each character with a power whose uses return at a
+ * rest, in the order given; one with neither isn't listed. Per-day uses return to all at the new day (refillUses).
  */
 export function restRows(characters: readonly RestCharacter[]): RestRow[] {
   return characters.flatMap((c) => {
-    const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0;
+    const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0 || Object.keys(c.play.spellsCast).some((k) => k.startsWith('0:'));
     const restPowers = c.powers.filter((p) => perOf(p.refill) === 'rest' && p.uses > 0);
     if (!caster && restPowers.length === 0) return [];
     const after = afterRest(c.play);

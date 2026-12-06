@@ -331,12 +331,13 @@ export function spellDescription(choice: SpellChoice, keys: readonly string[]): 
 
 /**
  * A spell's entry in the book format (dec-10 S3, picture creation/final 20-E2): its facts as labelled lines, the spell's
- * text as the paragraph (the "Rules" heading's words, without the label), and its source for the last line.
+ * text as the paragraph (without a "Rules" label), and its source for the last line. The text is the Magic tab's
+ * (`spellDescription`, #675): notes, else blurb, read by the shared rule-text reader, so notes in blocks show; null
+ * with neither.
  */
-export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; description: string[]; source: string } {
-  const all = spellHeadings(choice, keys, atLevel);
-  const rules = all.find((h) => h.label === 'Rules')?.text;
-  return { headings: all.filter((h) => h.label !== 'Rules'), description: rules ? [rules] : [], source: pageOf(choice.entry?.data ?? {}, keys) };
+export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; rules: RuleText | null; source: string } {
+  const { text: rules, source } = spellDescription(choice, keys);
+  return { headings: spellHeadings(choice, keys, atLevel).filter((h) => h.label !== 'Rules'), rules, source };
 }
 
 /** The count at this level from `known.byLevel` (the highest row at or under the level); 0 without one. */
