@@ -157,33 +157,34 @@ Every entry from the book reads one way, on every screen: the name in the book's
 
 For sitting B's scout: each one line, by name.
 
-- `EntryPanel` and `BookBody`, the book-format entry (`creation.tsx`).
-- `PickRow`, `PickButton`, `PickGroup` and their `onOpen`, the Option row.
-- `Icon name="info"`, the row's ⓘ.
-- `Dialog`, its `bookHeading`, `reading` variant, `GotItFoot`, `.dialog--book`, `.dialog--centred`, `.dialog__head`.
-- `BookPopUpScope`, `BookTypeScope`, `BookType` and its `popUps`.
-- `EntrySection` and its `lines`; `EntryLead`.
-- `BookTable`, its title bar, `titleStart`, `stack`.
-- `LinkInText` (pw-5).
-- `traitHeadings`, `TraitHeading`, its `powers` (`traitLists.ts`).
-- `withPowers` (`TraitListStep.tsx`).
-- `fieldEntries`, `traitEntry` (`listEntries.ts`).
-- `classEntry`, `raceEntry`, `patronEntry`, `spellBookEntry`, `classLevelTable`.
-- `methodHides`, `methodLeavesOut`, `pickMethod` (FX7).
-- `creationMethodsOnly`, `creationMethods` (07, classes).
-- `.book-heading`, `.book-subhead`, `.book-line`, `.book-line--sub`, `.book-line--part`, `.book-label`, `.book-tagline`, `.book-paragraph`.
-- `.entry-panel__foot`, `.entry-panel__empty`, `.dialog__got-it`.
-- `.pick-row`, `.pick-row--lines`, `.pick-row__top`, `.pick-row__lines`.
-- `--book-label`, `--book-subhead`, `--ink`, `--muted`, `--accent`, `--rule`.
-- `--weight-book-name`, `--weight-book-heading`, `--weight-book-subhead`.
-- `--tracking-label`, `--space-2`, `--space-3`, `--text-24`, `--line-hair`.
-- `--popup-width-max`, `--popup-width-min`.
-- `--font-book-text`, `--font-book-descriptor`.
-- The words "In short", "Powers", "From your setting's rules: <book>, p. N.", "Your setting says nothing more about …", "Pick", "Picked ✓", "Got it", "Back to <entry>".
-- FX7's toast "<Class> isn't offered with <method>. Your class was cleared." with Undo.
-- The layout harness (`layout.html`, its switches) and `guidedToClass` (`tests/layout/layout.spec.ts`).
-- The shared creation fixture (`scripts/fixtures/m5b-creation.fixture.json`).
-- `designSystem.test.ts` (the tokens' guard).
+- `EntryPanel` and `BookBody`, the book-format entry (`creation.tsx`). `src/ui/creation.tsx:959` (empty case :1100, :1135); `BookBody` :777.
+- `PickRow`, `PickButton`, `PickGroup` and their `onOpen`, the Option row. `src/ui/creation.tsx:595` (`onOpen` :605, :646); `PickButton` :566; `PickGroup` :1574.
+- `Icon name="info"`, the row's ⓘ. `src/ui/creation.tsx:704` (only when `onOpen` is passed).
+- `Dialog`, its `bookHeading`, `reading` variant, `GotItFoot`, `.dialog--book`, `.dialog--centred`, `.dialog__head`. `src/ui/Dialog.tsx:209`; `bookHeading` :548; `reading` :228, :298; `GotItFoot` :535; `.dialog--book` :339; `.dialog--centred` :468 and `src/ui/Dialog.css:153`; `.dialog__head` `Dialog.css:29`.
+- `BookPopUpScope`, `BookTypeScope`, `BookType` and its `popUps`. `src/ui/Dialog.tsx:59`, `:43`; `BookType` `src/ui/creation.tsx:74`.
+- `EntrySection` and its `lines`; `EntryLead`. `src/ui/creation.tsx:746` (`lines` :756); `EntryLead` :765.
+- `BookTable`, its title bar, `titleStart`, `stack`. `src/ui/creation.tsx:849` (`titleStart` :856, :869; `stack` :886–890); title bar's letter-spacing `src/ui/creation.css:2061`.
+- `LinkInText` (pw-5). `src/ui/LinkInText.tsx:13`; `src/ui/LinkInText.css:7` (no nowrap today).
+- `traitHeadings`, `TraitHeading`, its `powers` (`traitLists.ts`). `src/modules/characters/traitLists.ts:397`; `TraitHeading` :379; `powers` :382.
+- `withPowers` (`TraitListStep.tsx`). `src/app/TraitListStep.tsx:163`.
+- `fieldEntries`, `traitEntry` (`listEntries.ts`). `src/modules/characters/listEntries.ts:119`; `traitEntry` :170.
+- `classEntry`, `raceEntry`, `patronEntry`, `spellBookEntry`, `classLevelTable`. `src/modules/characters/listEntries.ts:86`, `:78`; `src/modules/characters/patrons.ts:469`; `src/modules/characters/firstSpells.ts:338`; `src/modules/characters/startingXp.ts:65`.
+- `methodHides`, `methodLeavesOut`, `pickMethod` (FX7). `src/modules/characters/creation.ts:236`; `src/modules/characters/creationSteps.ts:224`; `src/app/GuidedCreation.tsx:469`.
+- `creationMethodsOnly`, `creationMethods` (07, classes). `src/modules/characters/creation.ts:237`; `src/app/GuidedCreation.tsx:106`.
+- `.book-heading`, `.book-subhead`, `.book-line`, `.book-line--sub`, `.book-line--part`, `.book-label`, `.book-tagline`, `.book-paragraph`. `src/ui/creation.css:1979`; `src/ui/bookFaces.css:53`, `:35`, `:39`, `:45`, `:27`; `src/ui/creation.css:1989`, `:1998`.
+- `.entry-panel__foot`, `.entry-panel__empty`, `.dialog__got-it`. `src/ui/creation.css:678`, `:673`; `src/ui/Dialog.css:131`.
+- `.pick-row`, `.pick-row--lines`, `.pick-row__top`, `.pick-row__lines`. `src/ui/creation.css:275`, `:328`, `:335`, `:351`.
+- `--book-label`, `--book-subhead`, `--ink`, `--muted`, `--accent`, `--rule`. `src/ui/tokens.css:32` (dark :206, :269), `:33` (dark :207, :270), `:14`, `:15`, `:19`, `:16`.
+- `--weight-book-name`, `--weight-book-heading`, `--weight-book-subhead`. `src/ui/tokens.css:103`, `:106`, `:107`.
+- `--tracking-label`, `--space-2`, `--space-3`, `--text-24`, `--line-hair`. `src/ui/tokens.css:119`, `:71`, `:72`, `:113`, `:80`.
+- `--popup-width-max`, `--popup-width-min`. `src/ui/tokens.css:140`, `:139`.
+- `--font-book-text`, `--font-book-descriptor`. `src/ui/tokens.css:99`, `:101`.
+- `--weight-book-subhead` and `--book-subhead`: read today by 12 CSS files (CEF1 lists them); cef-10 moves each to the new look, so none reads them after CEF1.
+- The words "In short", "Powers", "From your setting's rules: <book>, p. N.", "Your setting says nothing more about …", "Pick", "Picked ✓", "Got it", "Back to <entry>". "In short", "Powers" `src/modules/characters/traitLists.ts:403`, `:405`; source line `src/ui/creation.tsx:1103` (curly apostrophe); "Your setting says nothing more about …" `src/ui/creation.tsx:1100`, `:1135`; "Pick", "Picked ✓" `src/ui/creation.tsx:586`; "Got it" `GotItFoot`, `src/ui/Dialog.tsx:535`; "Back to <…>" `src/app/GuidedCreation.tsx:1296`.
+- FX7's toast "<Class> isn't offered with <method>. Your class was cleared." with Undo. `src/app/GuidedCreation.tsx:476`.
+- The layout harness (`layout.html`, its switches) and `guidedToClass` (`tests/layout/layout.spec.ts`). `src/testing/layoutHarness.tsx` (`&alignments=1` at :629); `tests/layout/layout.spec.ts:88`.
+- The shared creation fixture (`scripts/fixtures/m5b-creation.fixture.json`). Found there.
+- `designSystem.test.ts` (the tokens' guard). `src/ui/designSystem.test.ts`.
 
 ## Further Notes
 
