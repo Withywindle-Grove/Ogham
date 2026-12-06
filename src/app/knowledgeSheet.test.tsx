@@ -269,9 +269,9 @@ describe('the Knowledge sheet at a room on a floor in an Area (fxl-3; FX4; frame
   const LOWER = { entryId: 'lower-floor', name: 'The Lower Floor', data: { type: 'floor', parentId: 'sunken-mill' } };
   const LOFT = { entryId: 'grain-loft', name: '7. The Grain Loft', data: { type: 'room', parentId: 'lower-floor', gm: { sections: [{ heading: 'Under the sacks', text: 'A trap to the wheel room.' }] } } };
 
-  function Loft({ world, gmId, campaign }: { world: FakeWorld; gmId: string; campaign: string }) {
+  function Loft({ world, gmId, campaign, areaName = MILL.name }: { world: FakeWorld; gmId: string; campaign: string; areaName?: string }) {
     const own = readPlaceFacts(LOFT.data);
-    const parts = knowledgeParts(own, [LOFT, LOWER, MILL]);
+    const parts = knowledgeParts(own, [LOFT, LOWER, { ...MILL, name: areaName }]);
     const sharing = useKnowledgeSharing({
       db: world.db,
       user: { id: gmId, roles: { [campaign]: 'gm' } } as unknown as CurrentUser,
@@ -307,5 +307,23 @@ describe('the Knowledge sheet at a room on a floor in an Area (fxl-3; FX4; frame
     expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Sunken Mill.')).toBeTruthy();
     expect(within(sheet).getAllByRole('switch').map((e) => e.getAttribute('aria-label'))).toEqual(['Share with the party: Under the sacks', 'Share with the party: What walks the wheel room']);
     expect(sheet.textContent).toContain('1 of 3 sections shared.');
+  });
+
+  // Purpose (messy data): with a long Area name, the Area's heading and both of its lines carry the name whole.
+  it("keeps a long Area name whole in the Area's lines", async () => {
+    const user = userEvent.setup();
+    const world = createFakeDb();
+    const gmId = world.addPerson('wren@mill.example', 'Wren');
+    const campaign = world.addCampaign('The Wet Year', gmId);
+    world.signInAs(gmId);
+    world.tables.knowledge_shares.push({ id: 'share-1', campaign_id: campaign, group_number: 1, pack_id: 'pack-mill', entry_id: 'sunken-mill', section_at: 0, heading: 'Who drowned the mill', body: '', shared: true, shared_clock: 0, place_name: 'The Sunken Mill', undone: false, updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T10:00:00Z' } as never);
+    const long = 'The Sunken Mill of the Lower Fen, below the Old Sluice Gate and the Miller’s Bridge';
+    render(<Loft world={world} gmId={gmId} campaign={campaign} areaName={long} />);
+    const sheet = screen.getByRole('dialog', { name: '7. The Grain Loft: Knowledge' });
+    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['7. The Grain Loft', long]);
+    expect(await within(sheet).findByText(`Shared with the party: all of ${long}.`)).toBeTruthy();
+    await user.click(within(sheet).getByText('What walks the wheel room'));
+    expect(within(sheet).getByText(`Not shared. A share reaches the party at every place in ${long}.`)).toBeTruthy();
+    expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Lower Floor.')).toBeTruthy();
   });
 });

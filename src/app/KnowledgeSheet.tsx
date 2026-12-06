@@ -172,8 +172,8 @@ export function useKnowledgeSharing({
   /** The pack's location the sheet reads, with the ids it had before an Update renamed it (#465). */
   place: { packId: string; entryId: string; oldIds?: readonly string[] } | null;
   /** The place's nearest Area (sf-13, fxl-3), whose sections the sheet shows under the place's own; null for none. Its
-   * name is the reach its sections' lines say; without one they say `reach`. */
-  area?: { entryId: string; name?: string; oldIds?: readonly string[] } | null;
+   * name is the reach its sections' lines say (required, so a caller can't leave the Area's lines naming `reach`). */
+  area?: { entryId: string; name: string; oldIds?: readonly string[] } | null;
   /** The name of the place whose every place a share of the place's own reaches (`knowledgeParts`' reach); null while unread. */
   reach?: string | null;
   turns: TurnClock | null;
@@ -199,7 +199,7 @@ export function useKnowledgeSharing({
   if (!place) return null;
   const holderOf = (from: KnowledgeFrom) => (from === 'area' && area ? area : place);
   // An Area's section names the Area as its reach (sf-21), however deep the place sits in it (fxl-3).
-  const reachOf = (from: KnowledgeFrom) => (from === 'area' && area?.name ? area.name : reach);
+  const reachOf = (from: KnowledgeFrom) => (from === 'area' && area ? area.name : reach);
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
   const undoNewest = async () => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name));
