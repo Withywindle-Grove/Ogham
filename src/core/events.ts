@@ -342,13 +342,17 @@ function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown 
  * Calls `onNew` whenever an event this person may see is written in the campaign (Supabase Realtime, which
  * applies the same rules as reading); `onReady` once listening has started. Returns a function that stops listening.
  */
-export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string }) => void, onReady?: () => void): () => void {
+export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string; requestId?: string }) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
-      onNew({ targetTable: typeof payload?.new?.target_table === 'string' ? payload.new.target_table : undefined });
+      const row = payload?.new;
+      onNew({
+        targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
+        requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
+      });
     })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') onReady?.();
