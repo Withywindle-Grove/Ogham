@@ -1,9 +1,16 @@
 // Tests for the pack checker's checks of the fields ruled 2026-11-01 from the zine-compendium survey
 // (scripts/pack-additions.mjs; docs/07, "Format additions from the zine-compendium survey"). Invented packs only.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { additionCounts, additionNotes, kitDiceFinding } from './pack-additions.mjs';
 import { formatNotes } from './pack-format.mjs';
 import { ruledFieldFindings } from './pack-ruled-fields.mjs';
+
+const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** An invented overlay that writes every addition the way 07 says. */
 const good = () => ({
@@ -17,7 +24,7 @@ const good = () => ({
   ],
   traitLists: [{ id: 'trades', name: 'Trades', die: 'd4', entries: [
     { id: 'eel-catcher', name: 'Eel catcher', min: 1, max: 4, items: [{ itemId: 'eel-net' }, { itemId: 'torch', qty: '1d6' }, { name: 'A jar of eels', qty: 2 }],
-      spells: { add: ['eel-call'], replace: [{ spellId: 'marsh-light', with: 'eel-call' }] } },
+      spells: { roll: { listId: 'reed-songs', level: 0 } } },
   ] }],
   startingKits: [{ id: 'basic', name: 'Basic kit', items: [{ itemId: 'eel-net', qty: 1 }, { itemId: 'torch', qty: '1d6' }] }],
   classes: [{ id: 'reed-singer', name: 'Reed singer', skills: { mode: 'points', pool: [{ level: 1, points: 4 }], cap: 5 },
@@ -179,6 +186,74 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       expect.stringMatching(/known.usesPerDay should be a whole number of 1 or more/),
       expect.stringMatching(/known.memorise should be "all" or a whole number/),
     ]));
+  });
+
+  // Purpose: a known block that never says how its cantrips are ready is read as always ready (mg-8), so the checker
+  // asks the author to say it once; a memorise on the block or on a byLevel row says it, and the note goes.
+  it('notes a known block without memorise, and not one that has it', () => {
+    const ready = (known) => {
+      const pack = good();
+      pack.classes[0].spellcasting.known = known;
+      return additionNotes(pack).filter((n) => /always ready or prepared/.test(n));
+    };
+    expect(ready({ byLevel: [{ level: 1, count: 2 }] })).toEqual([
+      'classes: "reed-singer": spellcasting.known has no memorise: say whether these are always ready or prepared ("all", or a number a day); without it they are always ready.',
+    ]);
+    expect(ready({ byLevel: [{ level: 1, count: 2 }], listLevel: 1 })).toHaveLength(1);
+    expect(ready({ byLevel: [{ level: 1, count: 2 }], memorise: 'all' })).toEqual([]);
+    expect(ready({ byLevel: [{ level: 1, count: 2 }], memorise: 2 })).toEqual([]);
+    expect(ready({ byLevel: [{ level: 1, count: 2, memorise: 1 }] })).toEqual([]);
+  });
+
+  // Purpose: a byLevel row's own memorise is read like the block's (SB-7), so a row's 0 or "some" is noted and a row's
+  // "all" or 2 is not; the block's 0 is noted too, as the reader takes neither.
+  it("checks a byLevel row's memorise as the block's", () => {
+    const rowNotes = (memorise) => {
+      const pack = good();
+      pack.classes[0].spellcasting.known = { byLevel: [{ level: 1, count: 2 }, { level: 3, count: 3, memorise }], memorise: 'all' };
+      return additionNotes(pack).filter((n) => /memorise should be/.test(n));
+    };
+    expect(rowNotes(0)).toEqual(['classes: "reed-singer": spellcasting.known.byLevel, row 2 (level 3): memorise should be "all" or a whole number of 1 or more.']);
+    expect(rowNotes('some')).toHaveLength(1);
+    expect(rowNotes('all')).toEqual([]);
+    expect(rowNotes(2)).toEqual([]);
+    const pack = good();
+    pack.classes[0].spellcasting.known.memorise = 0;
+    expect(additionNotes(pack)).toEqual(expect.arrayContaining(['classes: "reed-singer": spellcasting.known.memorise should be "all" or a whole number of 1 or more.']));
+  });
+
+  // Purpose: the app reads nothing in a trait entry's spells.add or spells.replace (patrons replaced it, mg-13), so the
+  // checker says so; spells.roll alone, which the app reads, raises no such note.
+  it("notes a trait entry's spells.add and spells.replace, and not spells.roll", () => {
+    const oldForm = (spells) => {
+      const pack = good();
+      pack.traitLists[0].entries[0].spells = spells;
+      return additionNotes(pack).filter((n) => /write a patron/.test(n));
+    };
+    expect(oldForm({ add: ['eel-call'], replace: [{ spellId: 'marsh-light', with: 'eel-call' }] })).toEqual([
+      'traitLists: "trades", "eel-catcher": spells.add is not read: write a patron.',
+      'traitLists: "trades", "eel-catcher": spells.replace is not read: write a patron.',
+    ]);
+    expect(oldForm({ add: ['eel-call'] })).toHaveLength(1);
+    expect(oldForm({ roll: { listId: 'reed-songs', level: 0 } })).toEqual([]);
+  });
+
+  // Purpose: both warnings are notes, never errors, so pack:check still ends with exit code 0 when a pack has them.
+  it('keeps the exit code at 0 with both warnings', () => {
+    const pack = good();
+    delete pack.classes[0].spellcasting.known.memorise;
+    pack.traitLists[0].entries[0].spells = { add: ['eel-call'] };
+    const dir = mkdtempSync(join(tmpdir(), 'pack-magic-notes-'));
+    try {
+      const path = join(dir, 'fen-notes.pack.json');
+      writeFileSync(path, JSON.stringify(pack));
+      const result = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), path], { cwd: CHECKOUT, encoding: 'utf8' });
+      expect(result.stdout).toContain('say whether these are always ready or prepared');
+      expect(result.stdout).toContain('spells.add is not read: write a patron.');
+      expect(result.status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // of-6 (G-119): any list level is fine; the checker speaks only when the class's list has no spells there.

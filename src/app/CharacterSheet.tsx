@@ -1,3 +1,4 @@
+import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   loadCharacterSheet,
@@ -1214,7 +1215,8 @@ function SheetView({
     entryByRef(setting?.all, "race", character.raceRef) ?? null;
   const magicAll = setting
     ? magicOf({
-        klass: classEntryFound,
+        // The class as the character casts from it (cl-4): its picked spell list.
+        klass: classAsCast(classEntryFound, character.creation),
         race: raceAsPlayed(raceEntryFound, classEntryFound),
         level: character.level,
         book: spellBookOf(character.spellBook),

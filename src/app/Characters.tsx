@@ -48,6 +48,7 @@ import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
+import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, ownedByTraitList, traitListsOf, pickedGearEntry, traitLookup, traitPickName, traitPicksOf, traitRequired, traitSteps, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -516,7 +517,7 @@ function CreateCharacterSteps({
     setFieldInputs(fieldInputsFrom(fieldDefs, found.fields));
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
-    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting));
+    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting), pickedListOf(found.creation));
     if (plan) setSpellPicks(picksFromBook(plan, spellBookOf(found.spellBook)));
     setPath('form');
   }
@@ -724,7 +725,8 @@ function CreateCharacterSteps({
    * has kits for the class. First spells (cr-13): only for a class whose firstSpells or known gives something at this level.
    * Weapon skills (M5b-0b): only while the setting's weapon proficiency is on for the class.
    */
-  const plannedFor = (choice: GuidedChoice | null, atLevel: number) => {
+  // `list`: the spell list picked (cl-4), the step's pick unless a saved one is asked for.
+  const plannedFor = (choice: GuidedChoice | null, atLevel: number, list: string | null = spellPicks.list ?? null) => {
     const rs = setting?.rulesSets ?? [];
     // The fields for THIS choice's class and kindred (after-test A3): a class changed from the review is planned with
     // the new class's fields (its combat talents), not those of the class picked before.
@@ -762,7 +764,7 @@ function CreateCharacterSteps({
             lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'),
             tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'),
             choices: campaignChoices(setting),
-          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting))
+          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting), list)
         : null;
     const expand = (steps: readonly GuideStep[]): string[] => steps.flatMap((s) => (s === 'traits' ? traits.map((t) => `trait:${t.id}`) : [s]));
     // Details (cs-1): optional, always last before the review, when the kindred (as played) has tables or dice for it.
@@ -938,7 +940,9 @@ function CreateCharacterSteps({
     // fields' values too, so they're kept (cs-3).
     setFieldInputs(fieldInputsFrom(campaignFields, c.fields));
     setStepPicks({ weaponSkills: weaponSkillsOf(c.weaponSkills), expertise: readExpertise(c.expertise), details: detailsOf(c.fields) });
-    if (spellPlan) setSpellPicks(picksFromBook(spellPlan, spellBookOf(c.spellBook)));
+    // The list as saved (cl-4): the review's Change reopens the step with it.
+    const savedPlan = plannedFor(chosen, level, pickedListOf(c.creation)).spellPlan;
+    if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellBookOf(c.spellBook)));
     const saved = asRecord(c.creation);
     // The patron as saved (another device may have changed it): the Patron step and Who they are read it from the choice.
     setChosen((was) => (was ? { ...was, ...patronChoiceOf(saved) } : was));
@@ -1353,6 +1357,7 @@ function CreateCharacterSteps({
     if (step === 'spells' && spellPlan) {
       const guide = stepGuide(setting.rulesSets, 'spells');
       const character = { ...later.character, toFinish: toFinishOf(later.creation) };
+      const keepList = spellPlan.lists.length > 0 ? (record: Record<string, unknown>) => withSpellList(record, spellPlan.listPicked) : undefined;
       return (
         <FirstSpellsStep
           key="spells"
@@ -1373,7 +1378,8 @@ function CreateCharacterSteps({
               toast({ text: saved.message });
               return false;
             }
-            const done = await saveToFinish(db, user, later.character, 'spells', false);
+            // The picked list goes with the step's picks (cl-4), through the creation command; fixed once approved (saveToFinish).
+            const done = await saveToFinish(db, user, later.character, 'spells', false, keepList);
             advance(done.ok ? done.creation : later.creation);
             return true;
           }}
@@ -1384,7 +1390,7 @@ function CreateCharacterSteps({
                   // What's picked so far goes in the book; First spells goes on the To finish card.
                   const saved = await runCommand(registry, db, user, setSpellBook, { character, spellIds: book });
                   if (!saved.ok) return toast({ text: saved.message });
-                  const listed = await saveToFinish(db, user, later.character, 'spells', true);
+                  const listed = await saveToFinish(db, user, later.character, 'spells', true, keepList);
                   if (!listed.ok) return toast({ text: listed.message });
                   advance(listed.creation);
                 }
