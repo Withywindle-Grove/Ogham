@@ -9,6 +9,7 @@ import { weaponLine } from '../modules/characters/weaponSkills.ts';
 import { EntryPanel } from '../ui/creation.tsx';
 import { priceText } from '../modules/inventory/coinWords.ts';
 import { Lines } from './RulesBrowser.tsx';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -18,6 +19,8 @@ interface ItemLike {
   packEntryId: string;
   name: string;
   data: Record<string, unknown>;
+  /** The pack it is from: a link in its notes naming no pack is looked for there first (pp-10). */
+  packId?: string;
 }
 
 /**
@@ -55,6 +58,7 @@ export function ItemEntry({
   onClose,
   asSheet = true,
   extra,
+  links,
 }: {
   item: ItemLike;
   damageRule?: DamageRule | null;
@@ -66,12 +70,19 @@ export function ItemEntry({
   onClose: () => void;
   asSheet?: boolean;
   extra?: ReactNode;
+  /**
+   * The reader of a link's book entry over this person's setting (useLinkDetails): the notes' link marks open their
+   * entries (pp-10). Without it every link is its label.
+   */
+  links?: LinkDetails | null;
 }) {
   const parts = itemEntryParts(item, { damageRule, cost });
   return (
     <EntryPanel
       name={item.name}
-      description={parts.paragraphs}
+      description={parts.paragraphs.map((paragraph, n) => (
+        <LinkedNote key={n} text={paragraph} home={item.packId ?? null} links={links} />
+      ))}
       headings={[]}
       extra={
         <>
