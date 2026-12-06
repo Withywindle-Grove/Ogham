@@ -1,0 +1,66 @@
+// Who the party can meet at a place (EN5: docs/specs/encounter-loop.md, "EN5. The place", the piece-kind rule; page 65,
+// 65-2). An invented pack: a ferryman (a creature), Old Harl (a person whose place it is) and a mud crab. In plain words:
+//   * a person or a creature piece counts, with its count; a treasure, a hazard, a description, a picture and a piece
+//     typed with no stat block don't;
+//   * the pack's creatures and people at the place count once, even when a piece names them too;
+//   * a name no attached pack has counts for nothing;
+//   * the card made from the picked pieces has each one's Detail row with its count, and the other side's names.
+import { describe, expect, it } from 'vitest';
+import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
+import { meetablesAt, metCardParts } from './placeMeet.ts';
+import type { AtHandPlace, AtHandRead } from './placeLinesAtHand.ts';
+
+const read: AtHandRead = {
+  packs: [{ packId: 'pack-reed' }],
+  entries: [
+    { packId: 'pack-reed', kind: 'statBlock', packEntryId: 'reed-ferryman', name: 'Ferryman', data: { name: 'Ferryman', shortName: 'Ferrymen' } },
+    { packId: 'pack-reed', kind: 'statBlock', packEntryId: 'mud-crab', name: 'Mud crab', data: { name: 'Mud crab' } },
+    { packId: 'pack-reed', kind: 'npc', packEntryId: 'old-harl', name: 'Old Harl', data: { name: 'Old Harl', role: 'the toll keeper', locationId: 'the-wreck' } },
+  ],
+};
+const place: AtHandPlace = { packId: 'pack-reed', entryId: 'the-wreck', data: {} };
+
+let n = 0;
+const piece = (kind: PieceKind, statLine = ''): Piece => ({ id: `piece-${++n}`, kind, text: 'Words', shown: false, shownAt: null, gm: { value: '', trigger: '', statLine }, version: 1 });
+
+describe('the piece-kind rule', () => {
+  it('counts a person and a creature piece, with its count, and nothing else', () => {
+    const ferry = piece('person', 'reed-ferryman ×3 (asleep)');
+    const harl = piece('person', 'NPC: old-harl');
+    const found = meetablesAt([piece('description'), piece('treasure', 'mud-crab ×2'), piece('hazard', 'mud-crab'), piece('other', 'wolves ×3'), ferry, harl], null, read);
+    expect(found.map((m) => [m.name, m.count])).toEqual([
+      ['Ferryman', '3'],
+      ['Old Harl', null],
+    ]);
+    expect(found[0]!.meet).toEqual({ piece: ferry.id, statBlockId: 'reed-ferryman', count: 3 });
+    expect(found[1]!.meet).toEqual({ piece: harl.id, npcId: 'old-harl' });
+  });
+
+  it('gives nothing to a place with only a treasure, a hazard or a description', () => {
+    expect(meetablesAt([piece('description'), piece('treasure'), piece('hazard')], { ...place, entryId: 'the-jetty' }, read)).toEqual([]);
+  });
+
+  it('adds the pack’s creatures and the people whose place it is, once each', () => {
+    const data = { contents: [{ statBlockId: 'mud-crab', count: 4 }, { statBlockId: 'reed-ferryman', count: '1d4' }, { statBlockId: 'not-in-any-pack' }] };
+    const found = meetablesAt([piece('person', 'NPC: old-harl')], { ...place, data }, read);
+    expect(found.map((m) => [m.name, m.count])).toEqual([
+      ['Old Harl', null],
+      ['Mud crab', '4'],
+      ['Ferryman', '1d4'],
+    ]);
+    // A dice count isn't kept by encounter.meet: the card shows the creature without it.
+    expect(found[2]!.meet).toEqual({ statBlockId: 'reed-ferryman' });
+  });
+});
+
+describe('the card made at a place', () => {
+  it('has each picked piece’s Detail row with its count, and its names for the other side', () => {
+    const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 4 }, { npcId: 'old-harl', piece: 'piece-x' }, { statBlockId: 'gone' }], read);
+    expect(details.map((d) => [d.name, d.count])).toEqual([
+      ['Mud crab', '4'],
+      ['Old Harl', null],
+    ]);
+    expect(details[1]!.kind).toBe('the toll keeper');
+    expect(others.map((o) => `${o.kind}:${o.id}`)).toEqual(['statBlock:mud-crab', 'npc:old-harl']);
+  });
+});

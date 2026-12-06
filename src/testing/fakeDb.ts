@@ -3739,6 +3739,42 @@ export function createFakeDb(): FakeWorld {
       log('waiting_encounters', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like public.meet_encounter (EN2): a waiting card made at a place, for the pieces the GM picked there, with no hit;
+    // in a split party `party_group` names the group that meets them. Its line is the GM's, Verbose.
+    meet_encounter: ({ place, pieces, party_group }, tag) => {
+      const made = madeBy('waiting_encounters', tag);
+      if (made) return copy(tables.waiting_encounters.find((w) => w.id === made.target_id));
+      const met = tables.places.find((p) => p.id === place);
+      if (!met || !isGmOf(met.campaign_id)) return refused("You don't have permission to do that.");
+      if (met.undone) return raised('That place was undone.');
+      if (!Array.isArray(pieces) || pieces.length === 0) return raised('Pick who they meet first.');
+      for (const picked of pieces as unknown[]) {
+        const p = (picked && typeof picked === 'object' ? picked : {}) as Record<string, unknown>;
+        if (!p.piece && !trimmed(p.statBlockId) && !trimmed(p.npcId)) return raised("That isn't someone at this place.");
+        if (p.count !== undefined && (!Number.isInteger(p.count) || Number(p.count) < 1 || Number(p.count) > 999)) return raised("That isn't someone at this place.");
+        if (p.piece && !tables.place_pieces.some((pp) => pp.id === p.piece && pp.place_id === met.id && !pp.undone)) return raised("That isn't someone at this place.");
+      }
+      const row: Row = {
+        id: newId('waiting'),
+        campaign_id: met.campaign_id,
+        expedition_id: tables.expeditions.find((x) => x.campaign_id === met.campaign_id && x.ended_at === null && !x.undone)?.id ?? null,
+        check_result_id: null,
+        place_id: met.id,
+        pieces: structuredClone(pieces),
+        group_number: typeof party_group === 'number' ? party_group : null,
+        watch: null,
+        state: 'waiting',
+        started_at: null,
+        dismissed_at: null,
+        created_by: me(),
+        undone: false,
+        version: 1,
+        created_at: new Date().toISOString(),
+      };
+      tables.waiting_encounters.push(row);
+      log('waiting_encounters', null, structuredClone(row), tag);
+      return copy(row);
+    },
     // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
     dismiss_check: ({ campaign, check_key, name }, tag) => {
       const made = madeBy('check_dismissals', tag);

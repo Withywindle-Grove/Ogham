@@ -12,6 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
+import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 
 /**
@@ -48,6 +49,17 @@ export interface EncounterCard {
   encounter: WaitingEncounter;
   hit: CheckResult;
 }
+
+/** A waiting card made at a place (EN5, `encounter.meet`): no hit behind it; the place's name as the GM's card reads it. */
+export interface MetCard {
+  encounter: WaitingEncounter;
+  hit: null;
+  /** "4. The Customs Shed" (the place's key and name); null when the place can't be read. */
+  placeName: string | null;
+}
+
+/** Either card in "Waiting for you": a hit's, or one made at a place. */
+export type WaitingCard = EncounterCard | MetCard;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -98,6 +110,27 @@ export async function loadWaitingEncounters(db: Db, campaignId: string, expediti
     const hit = byId.get(encounter.checkResultId);
     return hit ? [{ encounter, hit }] : [];
   });
+}
+
+/**
+ * The cards made at a place (EN5) waiting on this expedition, newest first, with each place's name (its key in front,
+ * "4. The Customs Shed"). Null if unreadable; a player reads none (row-level security).
+ */
+export async function loadMetEncounters(db: Db, campaignId: string, expeditionId: string): Promise<MetCard[] | null> {
+  const { data, error } = await db
+    .from('waiting_encounters')
+    .select('*')
+    .eq('campaign_id', campaignId)
+    .eq('expedition_id', expeditionId)
+    .eq('state', 'waiting')
+    .eq('undone', false)
+    .order('created_at', { ascending: false });
+  if (error) return null;
+  const met = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter).filter((w): w is WaitingEncounter & { placeId: string } => w.checkResultId === null && typeof w.placeId === 'string');
+  if (met.length === 0) return [];
+  const places = await db.from('places').select('id, name, pack_key').in('id', [...new Set(met.map((w) => w.placeId))]);
+  const names = new Map(((places.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), keyedName(typeof r.pack_key === 'string' ? r.pack_key : null, String(r.name ?? ''))]));
+  return met.map((encounter) => ({ encounter, hit: null, placeName: names.get(encounter.placeId) || null }));
 }
 
 /** "Encounter waiting · Wandering check · Abbey › Mortal: Pilgrims · 1d6", or "· no row yet" before the table pick. */

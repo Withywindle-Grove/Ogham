@@ -68,7 +68,7 @@ import {
 import { dueOnJump } from '../modules/expedition/schedule.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { hitQueuesEncounter, setEncounterWatch, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { hitQueuesEncounter, setEncounterWatch, loadMetEncounters, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
@@ -177,6 +177,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterLoop } from './EncounterCardRun.tsx';
+import { metCardParts } from './placeMeet.ts';
 import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
@@ -637,12 +638,15 @@ export function SceneTime({
   }, [db, gm, compact, campaign.id, logVersion, version]);
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
   const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
+  // The cards made at a place (EN5, encounter.meet), drawn after the hits' cards.
+  const [metCards, setMetCards] = useState<MetCard[] | null>([]);
   useEffect(() => {
     if (!gm || compact || !expeditionId) return;
     let current = true;
-    void loadWaitingEncounters(db, campaign.id, expeditionId).then((found) => {
+    void Promise.all([loadWaitingEncounters(db, campaign.id, expeditionId), loadMetEncounters(db, campaign.id, expeditionId)]).then(([found, atPlaces]) => {
       if (!current) return;
       setWaiting(found);
+      setMetCards(atPlaces);
       setWaitingRead({ expedition: expeditionId, ok: found !== null });
     });
     return () => {
@@ -704,6 +708,9 @@ export function SceneTime({
       full: { shown: layOutStatBlock(entry.data, pack?.statBlockLayout ?? null, entryName), source: sourceLine(entry.data.source, pack?.shortName ?? '', entryName, undefined, pack?.sourceTitles ?? {}) },
     };
   };
+  // A card made at a place (EN5): each piece met as its Detail row, and as the other side's name reads it.
+  const atHandRead = useMemo(() => (setting ? { packs: setting.packs, entries: setting.all } : null), [setting]);
+  const metPartsOf = (card: MetCard) => (atHandRead ? metCardParts(card.encounter.pieces ?? [], atHandRead) : { details: [], others: [] });
   const tables = useMemo(() => {
     const map = new Map<string, ReadTable>();
     // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
@@ -1315,11 +1322,12 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: EncounterCard) {
-    const shown = revealOf(card);
+  async function doneWaiting(card: WaitingCard) {
+    // A card made at a place (EN5) has no hit, and so no reveal.
+    const shown = card.hit ? revealOf(card) : null;
     const done = await act(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
-    if (hit?.result.id === card.hit.id) setHit(null);
+    if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
@@ -2916,20 +2924,23 @@ export function SceneTime({
               db={db}
               user={user}
               campaignId={campaign.id}
-              cards={waiting}
+              cards={[...(waiting ?? []), ...(metCards ?? [])]}
               tables={tables}
               statBlock={statBlockRef}
               setting={setting}
               mode={mode}
               settings={settings}
               // The encounter's group's characters (a split party), else the whole party's (SB-6).
-              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? groupOfCheckName(card.hit.name)))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null)))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              metPieces={(card) => metPartsOf(card).others}
               refresh={`${logVersion}:${version}`}
             >
               {(loopFor) => (
               <EncounterWaitingSource
                 loopFor={loopFor}
                 cards={waiting}
+                met={metCards}
+                metDetails={(card) => metPartsOf(card).details}
                 tables={tables}
                 statBlock={statBlockRef}
                 describe={describeRow}

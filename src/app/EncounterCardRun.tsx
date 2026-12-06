@@ -11,10 +11,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadRestActors } from '../modules/characters/restLoad.ts';
-import type { EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
 import { loadEncounterAnswers, nextRun, resultsLine } from '../modules/expedition/encounterResults.ts';
-import { encounterSequence, otherSideName, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
+import { encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
 import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/encounterSteps.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
@@ -25,6 +25,8 @@ import { EncounterRun } from './EncounterRun.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
 import { characterFigures } from './fromSetting.ts';
 import { callerOf } from './partyCircles.ts';
+import { useAskedRun, useAskRun } from './runAsk.tsx';
+import { useWaitingState } from './sceneWaiting.tsx';
 
 /** The campaign's tables as the sequence reader takes them: in play, top pack first. */
 export function encounterTablesOf(setting: CampaignSetting | null): EncounterTable[] {
@@ -53,7 +55,7 @@ async function loadReactionParty(db: Db, setting: CampaignSetting | null, ids: r
 }
 
 interface Open {
-  card: EncounterCard;
+  card: WaitingCard;
   run: number;
   otherName: string;
   steps: EncounterStep[];
@@ -74,6 +76,7 @@ export function EncounterLoop({
   mode,
   settings,
   partyOf,
+  metPieces,
   refresh,
   children,
 }: {
@@ -81,7 +84,7 @@ export function EncounterLoop({
   user: CurrentUser;
   campaignId: string;
   /** The cards waiting (null: unread). */
-  cards: readonly EncounterCard[] | null;
+  cards: readonly WaitingCard[] | null;
   tables: ReadonlyMap<string, ReadTable>;
   statBlock: (id: string) => StatBlockRef | null;
   setting: CampaignSetting | null;
@@ -90,10 +93,12 @@ export function EncounterLoop({
   /** The campaign's settings (the caller). */
   settings: unknown;
   /** The characters' ids of the card's encounter's group (the whole party while it is one group). */
-  partyOf: (card: EncounterCard) => readonly string[];
+  partyOf: (card: WaitingCard) => readonly string[];
+  /** Who the party meets on a card made at a place (EN5): its pieces as the other side's name reads them. */
+  metPieces?: (card: MetCard) => EncounterPiece[];
   /** Changes when the log changes, so the answers are read again (an Undo from the log or a toast). */
   refresh: unknown;
-  children: (loopFor: (card: EncounterCard) => EncounterCardLoop | null) => ReactNode;
+  children: (loopFor: (card: WaitingCard) => EncounterCardLoop | null) => ReactNode;
 }) {
   const [answers, setAnswers] = useState<EncounterAnswer[]>([]);
   const [read, setRead] = useState(0);
@@ -113,20 +118,37 @@ export function EncounterLoop({
   const steps = useMemo(() => (mode ? encounterSequence({ rulesSets: setting?.rulesSets ?? [], mode, tables: encounterTablesOf(setting) }) : []), [setting, mode]);
   const order = useMemo(() => answerOrder(steps), [steps]);
 
-  const openRun = (card: EncounterCard, otherName: string) => {
+  const openRun = (card: WaitingCard, otherName: string) => {
     const mine = answers.filter((a) => a.encounterId === card.encounter.id);
     setParty(null);
     setOpen({ card, run: nextRun(mine), otherName, steps });
     void loadReactionParty(db, setting, partyOf(card), settings).then((found) => setParty(found));
   };
 
-  const loopFor = (card: EncounterCard): EncounterCardLoop | null => {
-    const pieces = encounterPiecesOf(card, tables, statBlock);
+  const piecesOf = (card: WaitingCard): EncounterPiece[] => (card.hit === null ? (metPieces?.(card) ?? []) : encounterPiecesOf(card, tables, statBlock));
+  const loopFor = (card: WaitingCard): EncounterCardLoop | null => {
+    const pieces = piecesOf(card);
     if (pieces.length === 0 || !mode) return null;
     const otherName = otherSideName(pieces);
     const start = () => openRun(card, otherName);
     return { results: resultsLine(answers.filter((a) => a.encounterId === card.encounter.id), order), onStart: start, onAgain: start };
   };
+
+  // Start encounter on a place's card (EN5): once the card made is drawn here, its item opens in "Waiting for you" and
+  // the run opens over it, from its first sheet.
+  const asked = useAskedRun();
+  const ask = useAskRun();
+  const panel = useWaitingState();
+  const askedCard = asked ? (cards ?? []).find((c) => c.encounter.id === asked) : undefined;
+  const askedLoop = askedCard ? loopFor(askedCard) : null;
+  useEffect(() => {
+    if (!askedCard) return;
+    ask(null);
+    panel?.open(`encounter:${askedCard.encounter.id}`);
+    askedLoop?.onStart();
+    // Runs once per card asked for: `ask(null)` clears it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedCard]);
 
   const ended = useCallback(() => setOpen(null), []);
   const changed = useCallback(() => setRead((n) => n + 1), []);

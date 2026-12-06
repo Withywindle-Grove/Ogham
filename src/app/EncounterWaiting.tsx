@@ -11,11 +11,13 @@
 // The encounter loop (EN4; page 65, 65-1, 65-7, 65-11 A and B, approved 2026-12-05): where a Detail row names a
 // creature, "Start encounter" (the Stacked button's wide variant, the hunting horn) on a row of its own between the
 // picked line and the three buttons opens the run of sheets; once an answer stands, the results line in its place with
-// "Again" at its end (the small secondary). One rule for the accent: no answer standing, Start encounter has it and
-// Done is plain; an answer standing, Done has it.
+// "Again" at its end (the small secondary). One accent: Start encounter while no answer stands, then Done. EN5's cards
+// made at a place (EncounterMetCard.tsx) follow the hits' cards.
 import { useState } from 'react';
 import { shownWords } from '../core/storedWords.ts';
-import { cardWords, rowOfHit, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { cardWords, rowOfHit, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import type { BookDetail } from './BookDetail.tsx';
+import { CardLoop, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -27,6 +29,7 @@ import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
 import { useWaitingAccentItem, useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
+export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
 export interface StatBlockRef {
   name: string;
@@ -56,8 +59,12 @@ export interface EncounterWaitingProps {
   statBlock: (id: string) => StatBlockRef | null;
   /** A row's one-line description in the roll's pop-up (its note, or its stat block's). */
   describe?: (row: TableRow) => string | null;
+  /** The cards made at a place (EN5), newest first, drawn after the hits' cards; null when they couldn't be read. */
+  met?: readonly MetCard[] | null;
+  /** A place's card's Detail rows: each piece met (EN5; `metCardParts`). */
+  metDetails?: (card: MetCard) => BookDetail[];
   /** Done (⚑ 2): the card closes. */
-  onDone: (card: EncounterCard) => void;
+  onDone: (card: WaitingCard) => void;
   /** "Change…" (sf-4, sf-5): another row tapped in the table's pop-up; the caller records it (check.setRoll). */
   onChange?: (card: EncounterCard, tap: TableTap) => void;
   /**
@@ -71,7 +78,7 @@ export interface EncounterWaitingProps {
   /** A tap on the pressed "Revealed" (EN1 C): the reveal is taken back (A1's check.takeBackWords). */
   onTakeBack?: (card: EncounterCard) => void;
   /** "Message…": the row's words into a new message (absent where messages can't be sent). */
-  onMessage?: (card: EncounterCard, words: string) => void;
+  onMessage?: (card: WaitingCard, words: string) => void;
   /** A card with no row picked yet: the way to its tables, where the caller has one for this hit. */
   rollFor?: (card: EncounterCard) => (() => void) | null;
   /** The check's own words for a hit (its `onHit.note`), where the caller knows them: the body of a card with no row. */
@@ -87,7 +94,7 @@ export interface EncounterWaitingProps {
   /** Items that stand before the cards, in the same source (the hit just rolled, S8b): their order kept. */
   lead?: readonly WaitingSourceItem[];
   /** The encounter loop for a card (EN4): Start encounter, the results line and Again; null or absent where it has none. */
-  loopFor?: (card: EncounterCard) => EncounterCardLoop | null;
+  loopFor?: (card: WaitingCard) => EncounterCardLoop | null;
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
@@ -190,17 +197,7 @@ function EncounterOneCard({
           </div>
         )
       )}
-      {loop &&
-        (loop.results === null ? (
-          <StackedButton icon="hunting-horn" label="Start encounter" wide variant={accent ? 'primary' : 'secondary'} aria-haspopup="dialog" onClick={loop.onStart} />
-        ) : (
-          <div className="waiting-encounter__picked">
-            <p className="waiting-encounter__results">{loop.results}</p>
-            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Again: ${loop.results}`} onClick={loop.onAgain}>
-              Again
-            </button>
-          </div>
-        ))}
+      {loop && <CardLoop loop={loop} accent={accent} />}
       {watches.length > 0 && (
         <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
           Who is awake…
@@ -275,6 +272,8 @@ export function EncounterWaitingSource({
   accent = false,
   lead = [],
   loopFor,
+  met = [],
+  metDetails = () => [],
 }: EncounterWaitingProps) {
   const [changing, setChanging] = useState<EncounterCard | null>(null);
   // "Reveal to players" open for a card, with the words its box starts from; a send that failed keeps the GM's words
@@ -312,6 +311,26 @@ export function EncounterWaitingSource({
           onDone={() => onDone(card)}
           note={noteFor?.(card) ?? null}
           loop={loopFor?.(card) ?? null}
+        />
+      ),
+    };
+  }), ...(met ?? []).map((card, n): WaitingSourceItem => {
+    const id = `encounter:${card.encounter.id}`;
+    const details = metDetails(card);
+    return {
+      id,
+      kind: 'encounter',
+      title: `An encounter: ${metWords(details) || card.placeName || 'at a place'}`,
+      actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
+      onAction: (action) => (action === 'done' ? onDone(card) : undefined),
+      card: (
+        <MetEncounterCard
+          card={card}
+          details={details}
+          accent={accent && revealing === null && (accentItem === undefined ? n + (cards ?? []).length === 0 : accentItem === id)}
+          loop={loopFor?.(card) ?? null}
+          onMessage={onMessage ? (words) => onMessage(card, words) : undefined}
+          onDone={() => onDone(card)}
         />
       ),
     };
@@ -379,5 +398,3 @@ export const watchChipWords = (watch: string): string => {
   const parts = /^(\S+) watch(?:(?::| ·)( .*))?$/.exec(watch);
   return parts ? `${parts[1]!}${parts[2] ? `:${parts[2]}` : ''}` : watch;
 };
-
-export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
