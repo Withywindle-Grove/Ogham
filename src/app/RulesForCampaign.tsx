@@ -41,7 +41,8 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { pickMembers, supplementLayout, supplementRow, writtenForWords } from '../modules/library/supplementList.ts';
+import { joinedEntries, picksBackByPack, picksByPack, type JoiningPack } from '../modules/library/joinedPicks.ts';
+import { pickMembers, supplementLayout, supplementRow, writtenForWords, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
@@ -304,13 +305,22 @@ export function RulesForCampaign({
   // The campaign's allowed state changed (C3, C05): saved at once, one rules.setOptions each, in the order tapped.
   const allowWith = (linkId: string, update: ChoicesUpdate): Promise<LinkSaved | null> => setOptions([{ linkId, update }], undefined).then((saved) => saved?.[0] ?? null);
 
-  // A pick list's members allowed or not (C3, sp-11). No toast here: closing the pop-up shows one for the visit.
-  const allow = (linkId: string, memberIds: readonly string[], allowed: boolean): Promise<boolean> =>
-    allowWith(linkId, (choices) => withPicks(choices, memberIds, allowed)).then((saved) => saved !== null);
+  // A pick list's members allowed or not (C3, sp-11), each on its own pack's link: a member joining from another pack
+  // (cl-2) is stored on its own (CL-1 B), all in one change. No toast here: closing the pop-up shows one for the visit.
+  const linkOf = (packId: string) => setting?.packs.find((p) => p.packId === packId)?.id ?? '';
+  const picksOn = (members: readonly PickMember[], ids: readonly string[], link: CampaignPack, update: (choices: Choices, memberIds: string[]) => Choices): LinkUpdate[] =>
+    picksByPack(members, ids, link.packId).map(({ packId, memberIds }) => ({ linkId: packId === link.packId ? link.id : linkOf(packId), update: (choices: Choices) => update(choices, memberIds) }));
+  const allow = (link: CampaignPack, members: readonly PickMember[], ids: readonly string[], allowed: boolean): Promise<boolean> =>
+    setOptions(picksOn(members, ids, link, (choices, memberIds) => withPicks(choices, memberIds, allowed)), undefined).then((saved) => saved !== null);
 
   // A visit's Undo (56-2): each member back as it was when the pop-up opened, in one change.
-  function allowBack(linkId: string, visit: { added: string[]; removed: string[] }) {
-    void allowWith(linkId, (choices) => withPicks(withPicks(choices, visit.added, false), visit.removed, true));
+  function allowBack(link: CampaignPack, members: readonly PickMember[], visit: { added: string[]; removed: string[] }) {
+    // Matched by pack and member (picksBackByPack), so two packs' members with one id each get their own state back.
+    const updates: LinkUpdate[] = picksBackByPack(members, visit, link.packId).map(({ packId, on, off }) => ({
+      linkId: packId === link.packId ? link.id : linkOf(packId),
+      update: (choices: Choices) => withPicks(withPicks(choices, off, false), on, true),
+    }));
+    void setOptions(updates, undefined);
   }
 
   // A GM toolkit or adventure article allowed or not (C05, sp-12; 56-3), an adventure's own rules on with it (sp-4): one
@@ -391,6 +401,19 @@ export function RulesForCampaign({
   // The attached packs' optional rules, one folded group per source after the topic groups (lr-7), top of the stack
   // first; the rows are set-up step 3's. A pack without optional rules says "none" and opens nothing.
   const links: CampaignPack[] = setting ? stackOrder(setting.packs) : [];
+  // Each link as a pack whose members may join another's pick list (cl-2).
+  const joiningOf = (link: CampaignPack): JoiningPack => ({
+    packId: link.packId,
+    refIds: [link.metaId, link.refId].filter((id): id is string => !!id),
+    shortName: link.shortName,
+    ...(link.sourceTitles ? { sourceTitles: link.sourceTitles } : {}),
+    kind: link.kind,
+    choices: link.optionChoices,
+    ...(link.groups ? { groups: link.groups } : {}),
+    ...(link.prefers ? { prefers: link.prefers } : {}),
+    ...(link.requires ? { requires: link.requires } : {}),
+    entries: setting!.all.filter((e) => e.packId === link.packId),
+  });
   // An option extending another pack's (of-1) shows on its base's row, its choices labelled by pack.
   const sources: (RuleSource & { link: CampaignPack })[] = withExtends(links.map((link) => ({
     link,
@@ -411,6 +434,8 @@ export function RulesForCampaign({
             writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
             ...(link.requires ? { requires: link.requires } : {}),
             ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
+            // Another pack's classes and kindreds joining its pick lists (cl-2).
+            joined: joinedEntries(joiningOf(link), links.map(joiningOf)),
           },
         }
       : {}),
@@ -532,17 +557,17 @@ export function RulesForCampaign({
             top={presets}
             phone={single}
             ruleRow={(row) => rowOf(source, row.rule, { source: row.line, chapter: single ? 'phone' : 'tablet' })}
-            pickList={(row) =>
-              source.supplement
-                ? {
-                    members: pickMembers(row.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)),
-                    blocked: retired ? RETIRED_WORDS : undefined,
-                    onBlocked: (why) => toast({ text: why }),
-                    onChange: (ids, allowed) => allow(source.link.id, ids, allowed),
-                    onUndo: (visit) => allowBack(source.link.id, visit),
-                  }
-                : null
-            }
+            pickList={(row) => {
+              if (!source.supplement) return null;
+              const members = pickMembers(row.group, { ...source, supplement: source.supplement }, (key, packId) => usersOf([key], packId ?? source.packId));
+              return {
+                members,
+                blocked: retired ? RETIRED_WORDS : undefined,
+                onBlocked: (why) => toast({ text: why }),
+                onChange: (ids, allowed) => allow(source.link, members, ids, allowed),
+                onUndo: (visit) => allowBack(source.link, members, visit),
+              };
+            }}
             adventureRule={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
             onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
             partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
@@ -567,16 +592,19 @@ export function RulesForCampaign({
             ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
             onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
             partUsers={(part) => usersOf(partKeys(source.supplement?.entries ?? [], part.id), source.packId)}
-            pickRow={(item) => (
-              <PickListRow
-                name={item.group.name}
-                members={source.supplement ? pickMembers(item.group, { ...source, supplement: source.supplement }, (key) => usersOf([key], source.packId)) : []}
-                blocked={retired ? RETIRED_WORDS : undefined}
-                onBlocked={(why) => toast({ text: why })}
-                onChange={(ids, allowed) => allow(source.link.id, ids, allowed)}
-                onUndo={(visit) => allowBack(source.link.id, visit)}
-              />
-            )}
+            pickRow={(item) => {
+              const members = source.supplement ? pickMembers(item.group, { ...source, supplement: source.supplement }, (key, packId) => usersOf([key], packId ?? source.packId)) : [];
+              return (
+                <PickListRow
+                  name={item.group.name}
+                  members={members}
+                  blocked={retired ? RETIRED_WORDS : undefined}
+                  onBlocked={(why) => toast({ text: why })}
+                  onChange={(ids, allowed) => allow(source.link, members, ids, allowed)}
+                  onUndo={(visit) => allowBack(source.link, members, visit)}
+                />
+              );
+            }}
           />
         ),
       });

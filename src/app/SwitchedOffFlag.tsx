@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { withMoved, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { withMoved, withPartAllowed, withPicks, withRequiredGroups } from '../modules/library/campaignAllowed.ts';
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import type { Choices } from '../modules/library/optionGate.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
@@ -50,7 +50,8 @@ export function useSwitchedOffFlags(db: Db, campaignId: string, setting: Campaig
     let current = true;
     void Promise.all([loadUsesWorld(db, campaignId), loadCommandLog(db, campaignId, 'rules.setOptions')]).then(([world, events]) => {
       if (!current) return;
-      const shown = setting.packs.filter((p) => p.parts || p.groups);
+      // A member in a required pack's group (cl-2) is flagged, and named in that list, as the setting's own are.
+      const shown = withRequiredGroups(setting.packs).filter((p) => p.parts || p.groups);
       setFlags(world ? { pieces: offPiecesInUse(shown, setting.all, world), links: shown, entries: setting.all, events } : null);
     });
     return () => {

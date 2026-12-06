@@ -12,7 +12,7 @@
 // the last chapter, exactly as a supplement's (`partKinds`). An add-on is headed "Written for <setting>." where the
 // setting itself is "The setting." (page 62, frames 62-1 and 62-3, approved 2026-12-04; Q1 to Q3 of that sitting).
 
-import { allowedParts, gateOf, pickAllowed, type AllowedSource } from './campaignAllowed.ts';
+import { allowedParts, gateOf, pickAllowed, withRequiredGroups, type AllowedSource } from './campaignAllowed.ts';
 import { optionGate } from './optionGate.ts';
 import type { OptionalRule } from './options.ts';
 import type { EntryKind } from './packFile.ts';
@@ -178,7 +178,7 @@ function noChoicesWords(coreRules: number, toolkits: readonly ToolkitRow[]): str
 export const nobodyWords = (of: PickOf) => `No ${MEMBER_WORDS[of][0]} is allowed: nobody can make a character.`;
 
 /** One attached pack as `kindsAllowed` reads it: what its gate reads (`AllowedSource`) and its own entries. */
-export type PackAllowing = AllowedSource & { entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[] };
+export type PackAllowing = AllowedSource & { entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]; metaId?: string; refId?: string | null };
 
 /**
  * The kinds of pick-list member (classes, kindreds) some attached pack allows one of, through the one gate creation
@@ -187,7 +187,8 @@ export type PackAllowing = AllowedSource & { entries: readonly { kind: string; p
  * every pack", ruled 4 December). The screens pass it for every attached pack, those without parts among them.
  */
 export function kindsAllowed(packs: readonly PackAllowing[]): Set<PickOf> {
-  return kindsIn(packs.flatMap((pack) => {
+  // A member joining a required pack's list (cl-2) is gated by that list, as creation reads it.
+  return kindsIn(withRequiredGroups(packs).flatMap((pack) => {
     const gate = gateOf(pack);
     return pack.entries.filter((entry) => (entry.kind === 'class' || entry.kind === 'race') && optionGate(entry, pack.optionChoices, gate).inPlay);
   }));
@@ -221,9 +222,12 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     if (group.mode !== 'pickMany' || !group.of) return [];
     const members = groupMembers(group.id, entries, groups);
     const core = parts.find((p) => p.kind === 'rules' && members.some((m) => partOf(m.data) === p.id));
-    const inList = members.filter((m) => allows(m.packEntryId)).length;
-    const nobody = inList === 0 && members.length > 0 && !anyAllowed.has(group.of) ? nobodyWords(group.of) : '';
-    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: members.length, allowed: inList, nobody };
+    // Another pack's members that join the list (cl-2) count with its own, each as its own pack allows it (CL-1 B).
+    const joined = (source.supplement.joined ?? []).filter((e) => groupOf(e.data) === group.id);
+    const inList = members.filter((m) => allows(m.packEntryId)).length + joined.filter((e) => e.allowed).length;
+    const all = members.length + joined.length;
+    const nobody = inList === 0 && all > 0 && !anyAllowed.has(group.of) ? nobodyWords(group.of) : '';
+    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: all, allowed: inList, nobody };
     return [{ row, core }];
   });
   const starting = startingParts(parts, source.kind);
