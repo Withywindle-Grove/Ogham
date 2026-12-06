@@ -5,12 +5,13 @@
 //                        pack doesn't have, or a choice that option doesn't have.
 //   choiceRequiresNotes  (ZS-T4) a choice's `requires` ({ option: choice } or { option: [choices] }) that isn't that
 //                        shape, names an option no pack of the stack has, or a choice that option doesn't have.
-//   listMemberNotes      (ZS-T1) a patch path's `<list>[id=…]` or `<list>[name=…]` step that finds no member in any
-//                        copy of an entry the patch matches in the stack (the one-file shape is pack-patch-lists.mjs').
+//   listMemberNotes      (ZS-T1) a patch path's `<list>[id=…]` or `<list>[name=…]` step, or a remove's member (by id,
+//                        name or value), that finds no member in any copy of an entry the patch matches in the stack
+//                        (the one-file shape is pack-patch-lists.mjs'). The app doesn't make that change (cl-3, #607).
 // A class's or kindred's group named through `requires` (ZS-S4) is stackReferences' (pack-stack.mjs). Notes only.
 // Used by scripts/pack-stack-report.mjs; tested in scripts/pack-stack-names.test.mjs (invented packs).
 import { PACK_PARTS } from '../src/modules/library/packFile.ts';
-import { memberStep, pathSteps } from './pack-patch-lists.mjs';
+import { memberStep, pathSteps, removedNames } from './pack-patch-lists.mjs';
 import { packIdOf, requiresOf } from './pack-stack.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -128,7 +129,20 @@ function memberMiss(data, steps) {
   return null;
 }
 
-/** ZS-T1: each patch path naming a list member that no copy of a matched entry in the stack has. */
+/** Why a remove finds nothing in one entry's data: the list missing, or each name no member has by id, name or value; null when all are there. */
+function removeMiss(data, steps, names) {
+  let at = data;
+  for (const step of steps) {
+    const member = memberStep(step);
+    at = member ? (isObject(at) && Array.isArray(at[member.list]) ? at[member.list].find((m) => isObject(m) && isText(m[member.key]) && m[member.key].trim() === member.value) : undefined) : isObject(at) ? at[step.trim()] : undefined;
+  }
+  if (!Array.isArray(at)) return `no list "${steps.at(-1)}"`;
+  const named = (name) => at.some((m) => (isObject(m) ? [m.id, m.name].some((v) => isText(v) && v.trim() === String(name).trim()) : m === name));
+  const lacking = names.filter((n) => !named(n));
+  return lacking.length > 0 ? `"${steps.at(-1)}" has no member ${lacking.map((n) => `"${n}"`).join(', ')}` : null;
+}
+
+/** ZS-T1: each patch path naming a list member, or a remove naming one, that no copy of a matched entry in the stack has. */
 export function listMemberNotes(packs) {
   const all = packs.flatMap((p) => (p.entries ?? []).map((e) => ({ entry: e, pack: p })));
   const notes = [];
@@ -138,12 +152,13 @@ export function listMemberNotes(packs) {
       const { kind, category } = patch.match;
       const ids = Array.isArray(patch.match.ids) ? patch.match.ids.filter(isText).map((id) => id.trim()) : null;
       const found = all.filter(({ entry }) => entry.kind === kind.trim() && (!isText(category) || entry.data?.category === category) && (!ids || ids.includes(entry.packEntryId)));
-      for (const path of Object.keys(patch.change)) {
+      for (const [path, value] of Object.entries(patch.change)) {
         const steps = pathSteps(path.trim());
+        const names = removedNames(value);
         // A malformed bracket is the one file's note (listFormNotes); only well-formed member steps are followed here.
-        if (!steps.some((s) => memberStep(s)) || steps.some((s) => (s.includes('[') || s.includes(']')) && !memberStep(s))) continue;
+        if ((!steps.some((s) => memberStep(s)) && !names) || steps.some((s) => (s.includes('[') || s.includes(']')) && !memberStep(s))) continue;
         const byId = new Map();
-        for (const { entry, pack: holder } of found) byId.set(entry.packEntryId, [...(byId.get(entry.packEntryId) ?? []), { miss: memberMiss(entry.data, steps), holder }]);
+        for (const { entry, pack: holder } of found) byId.set(entry.packEntryId, [...(byId.get(entry.packEntryId) ?? []), { miss: memberMiss(entry.data, steps) ?? (names ? removeMiss(entry.data, steps, names) : null), holder }]);
         for (const [id, copies] of byId) {
           if (copies.some((c) => c.miss === null)) continue;
           notes.push(`${pack.name}: patches #${i + 1}: change "${path}": ${kind.trim()} "${id}" in ${copies.map((c) => c.holder.name).join(' and ')}: ${copies[0].miss}, so the patch changes nothing there (ZS-T1).`);

@@ -150,14 +150,58 @@ export function unmet(requirements: unknown, scores: Record<string, number>): st
 
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
-/** A race's fixed changes to the scores ({ "DEX": 1, "CON": -1 }), applied after it's picked. */
-export function withRace(scores: Record<string, number>, race: CreationEntry | null): Record<string, number> {
+/** Each score's lowest and highest in the setting (creationRules.ts scoreLimitsOf); null when it gives none. */
+export type ScoreLimits = (key: string) => { min: number; max: number | null } | null;
+
+/** A score the kindred's change took past the setting's range (cl-7): what was rolled, the change, the limit it stopped at. */
+export interface CappedScore {
+  rolled: number;
+  change: number;
+  limit: number;
+  side: 'high' | 'low';
+}
+
+/**
+ * A race's fixed changes to the scores ({ "DEX": 1, "CON": -1 }, its `byOption` and optional abilities already merged
+ * in: raceOptions.ts), applied after it's picked, each held to the setting's own lowest and highest (cl-7; none with no
+ * range). The one reading of the scores after the kindred: the strip, the Adjust tiles, the review and the stored
+ * character all take it. Each capped score keeps its roll, the change and the limit, for the pop-up's line.
+ */
+export function raceScores(scores: Record<string, number>, race: CreationEntry | null, limits: ScoreLimits = () => null): { scores: Record<string, number>; capped: Record<string, CappedScore> } {
   const changes = race && isRecord(race.data.abilityModifiers) ? race.data.abilityModifiers : {};
   const next = { ...scores };
+  const capped: Record<string, CappedScore> = {};
   for (const [ability, change] of Object.entries(changes)) {
-    if (typeof change === 'number' && Number.isInteger(change) && ability in next) next[ability] = next[ability]! + change;
+    if (typeof change !== 'number' || !Number.isInteger(change) || !(ability in next)) continue;
+    const rolled = next[ability]!;
+    const after = rolled + change;
+    const range = limits(ability);
+    // Only a change that crosses the limit stops there; a roll already outside it is not moved by the cap.
+    if (range && range.max !== null && change > 0 && after > range.max && rolled <= range.max) {
+      next[ability] = range.max;
+      capped[ability] = { rolled, change, limit: range.max, side: 'high' };
+    } else if (range && change < 0 && after < range.min && rolled >= range.min) {
+      next[ability] = range.min;
+      capped[ability] = { rolled, change, limit: range.min, side: 'low' };
+    } else next[ability] = after;
   }
-  return next;
+  return { scores: next, capped };
+}
+
+/** The scores after the race's changes, capped at the setting's range (raceScores). */
+export function withRace(scores: Record<string, number>, race: CreationEntry | null, limits?: ScoreLimits): Record<string, number> {
+  return raceScores(scores, race, limits).scores;
+}
+
+/**
+ * The score pop-up's line after "Capped at 18." (cl-7, cl-15; the rest of the words the voice guide's, ◈): "Your
+ * kindred’s +2 would take your 17 past 18, your setting’s highest score."
+ */
+export function cappedLine(capped: CappedScore): string {
+  const change = `${capped.change > 0 ? '+' : '−'}${Math.abs(capped.change)}`;
+  return capped.side === 'high'
+    ? `Your kindred’s ${change} would take your ${capped.rolled} past ${capped.limit}, your setting’s highest score.`
+    : `Your kindred’s ${change} would take your ${capped.rolled} below ${capped.limit}, your setting’s lowest score.`;
 }
 
 /**

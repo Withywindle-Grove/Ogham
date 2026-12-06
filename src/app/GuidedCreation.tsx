@@ -9,8 +9,8 @@ import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
 import { useEffect, useId, useRef, useState } from 'react';
-import { abilityDescription, abilityKeys, abilityNote, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodsToPick, offeredToKindred, raceAsPlayed, raceStep, readScore, withRace, type CreationMethod } from '../modules/characters/creation.ts';
-import { adjustmentRule, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
+import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits } from '../modules/characters/creation.ts';
+import { adjustmentRule, scoreLimitsOf, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
 import {
   adjustLead,
   adjustProblem,
@@ -154,7 +154,7 @@ export function adjustShown(setting: CampaignSetting, choice: GuidedChoice | nul
   const rule = adjustmentRule(setting.rulesSets);
   if (!rule) return false;
   if (!choice) return true;
-  return adjustStepExists(rule, choice.klass, abilityKeys(setting.rulesSets), withRace(choice.rolled, raceAsPlayed(choice.race, choice.klass)), (key) => key);
+  return adjustStepExists(rule, choice.klass, abilityKeys(setting.rulesSets), withRace(choice.rolled, raceAsPlayed(choice.race, choice.klass), scoreLimitsOf(setting.rulesSets)), (key) => key);
 }
 
 /** The chosen choice of an option, as the campaign set it (else the option's default). */
@@ -239,6 +239,8 @@ export function GuidedCreation({
   const classes = entriesInPlay(everyClass);
   const keys = abilityKeys(setting.rulesSets);
   const rule = scoresRule(setting.rulesSets);
+  // Each score's lowest and highest: the kindred's changes stop there (cl-7).
+  const limits = scoreLimitsOf(setting.rulesSets);
   const adjust = adjustmentRule(setting.rulesSets);
   const label = (key: string) => labels(key) ?? key;
   const fullName = (key: string) => names?.(key) ?? label(key);
@@ -279,7 +281,7 @@ export function GuidedCreation({
   const [klass, setKlass] = useState<ResolvedEntry | null>(restored ? restored.klass : resume && !resume.unpick ? resume.choice.klass : null);
   // A class opened from a race's Open classes chip (ct-2): its entry, to read only.
   const [chipClass, setChipClass] = useState<string | null>(null);
-  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null) : []));
+  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null, limits) : []));
   // The patron (pt-10): picked on its own step after Class, by id; put off with Decide later; the class it was picked
   // under (a change of class clears it, mockup 14-07); the one whose entry is open; the pop-up of Next with none (14-05).
   const [patronId, setPatronId] = useState<string | null>(restored ? (restored.patron?.id ?? null) : (resume?.choice.patron?.id ?? null));
@@ -391,8 +393,8 @@ export function GuidedCreation({
   const classNameOf = (packEntryId: string) => everyClass.find((c) => c.packEntryId === packEntryId)?.name;
   const classOffered = (packEntryId: string) => !everyClass.some((c) => c.packEntryId === packEntryId) || classes.some((c) => c.packEntryId === packEntryId);
   // The scores after the kindred's changes, as the class plays the kindred (a kindred-class replaces them, cs-4).
-  const afterRace = withRace(rolled, raceAsPlayed(race, klass));
-  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(race, c));
+  const afterRace = withRace(rolled, raceAsPlayed(race, klass), limits);
+  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(race, c), limits);
   // The kindred the character has (cs-4): a kindred-class sets its own.
   const kindredWith = (c: ResolvedEntry) => kindredOf(c.data, race, races);
   const scores = adjust ? tradedScores(afterRace, trades, adjust) : afterRace;
@@ -600,18 +602,37 @@ export function GuidedCreation({
     );
   }
 
-  const stripScores = (changes: ResolvedEntry | null) =>
-    keys.map((k) => {
+  // The strip on Kindred and Class (cr-10): a capped score's entry is the tap to its pop-up (cl-11).
+  const stripScores = (changes: ResolvedEntry | null) => {
+    const { scores: after, capped } = raceScores(rolled, changes, limits);
+    return keys.map((k) => {
       const base = rolled[k];
-      const after = withRace(rolled, changes)[k];
       const delta = changes && isRecord(changes.data.abilityModifiers) ? changes.data.abilityModifiers[k] : undefined;
       return {
         label: label(k),
-        value: after === undefined ? '—' : String(after),
+        value: after[k] === undefined ? '—' : String(after[k]),
         was: base === undefined ? undefined : String(base),
         why: typeof delta === 'number' && delta !== 0 && changes ? `${changes.name.toLowerCase()} ${delta > 0 ? '+' : '−'}${Math.abs(delta)}` : undefined,
+        ...(capped[k] ? { capped: { name: fullName(k), onTap: () => setExplained(k) } } : {}),
       };
     });
+  };
+  // The score's pop-up opened from a capped strip entry (cl-11), with the line that says why (cl-7).
+  const stripExplained = (changes: ResolvedEntry | null) => {
+    const capped = explained && keys.includes(explained) ? raceScores(rolled, changes, limits).capped[explained] : undefined;
+    if (!explained || !capped) return null;
+    return (
+      <AbilityExplained
+        name={fullName(explained)}
+        description={abilityDescription(setting.rulesSets, explained)}
+        note={abilityNote(setting.rulesSets, explained)}
+        value={capped.limit}
+        words={modifierWords(setting.rulesSets, explained, capped.limit)}
+        capped={capped}
+        onClose={() => setExplained(null)}
+      />
+    );
+  };
 
   // Race (cr-10): the strip with racial changes live, fit lines, the entry's six headings, Ask the GM on an unmet pick.
   if (step === 'race') {
@@ -644,7 +665,7 @@ export function GuidedCreation({
         meta={sourceOf(chipEntry)}
         lead={blurbOf(chipEntry.data)}
         description={descriptionOf(chipEntry.data)}
-        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race))}
+        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race))}
         extra={levelTableOf(chipEntry)}
         onClose={() => setChipClass(null)}
         backTo={openEntry ? openEntry.name : undefined}
@@ -713,6 +734,7 @@ export function GuidedCreation({
           </ApprovalFold>
         </div>
         {!wide && panel}
+        {stripExplained(race)}
       </CreationStep>
     );
   }
@@ -860,6 +882,7 @@ export function GuidedCreation({
           </ApprovalFold>
         </div>
         {!wide && panel}
+        {stripExplained(raceAsPlayed(race, klass))}
       </CreationStep>
     );
   }
@@ -1126,6 +1149,7 @@ export function GuidedCreation({
           note={abilityNote(setting.rulesSets, explained)}
           value={scores[explained] ?? null}
           words={modifierWords(setting.rulesSets, explained, scores[explained] ?? null)}
+          capped={raceScores(rolled, raceAsPlayed(race, klass), limits).capped[explained]}
           onClose={() => setExplained(null)}
         />
       )}
@@ -1187,16 +1211,16 @@ function resumedStep(resume: { choice: GuidedChoice; step: GuidedStep }, setting
   if (resume.step === 'patron') return patronHere || keptHere ? 'patron' : 'class';
   if (resume.step !== 'adjust') return resume.step;
   const rule = adjustmentRule(setting.rulesSets);
-  const trade = hasAdjust && adjustStepExists(rule, resume.choice.klass, abilityKeys(setting.rulesSets), withRace(resume.choice.rolled, raceAsPlayed(resume.choice.race, resume.choice.klass)), (key) => key);
+  const trade = hasAdjust && adjustStepExists(rule, resume.choice.klass, abilityKeys(setting.rulesSets), withRace(resume.choice.rolled, raceAsPlayed(resume.choice.race, resume.choice.klass), scoreLimitsOf(setting.rulesSets)), (key) => key);
   if (trade) return 'adjust';
   // No trade to make: Next went past Adjust scores (cr-3), so Back does too (fix-adjust-scores-skipped, 2026-11-13).
   return patronHere ? 'patron' : 'class';
 }
 
 /** The trades a resumed character's scores imply, so Back to the adjustments shows them (lowerings first, then raises). */
-function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredPicked: boolean): Trade[] {
+function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredPicked: boolean, limits: ScoreLimits): Trade[] {
   // The race's changes only when it was picked on the Kindred step (the kindred-as-class path sets it from the class).
-  const base = withRace(choice.rolled, kindredPicked ? raceAsPlayed(choice.race, choice.klass) : null);
+  const base = withRace(choice.rolled, kindredPicked ? raceAsPlayed(choice.race, choice.klass) : null, limits);
   const trades: Trade[] = [];
   for (const [key, after] of Object.entries(choice.scores)) {
     const before = base[key];
@@ -1216,13 +1240,19 @@ function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: numb
  * is in plain words (the pack's `description`, else its `blurb`), what this number does ("At 13: +1 melee, open
  * doors."), then the setting's rules note on it. Read only; ✕ closes.
  */
-function AbilityExplained({ name, description, note, value, words, onClose }: { name: string; description: string; note: string; value: number | null; words: string; onClose: () => void }) {
+function AbilityExplained({ name, description, note, value, words, capped, onClose }: { name: string; description: string; note: string; value: number | null; words: string; capped?: CappedScore; onClose: () => void }) {
   return (
     <Dialog label={name} onClose={onClose}>
       {description && <p className="reading">{description}</p>}
       {value !== null && <p className="reading">{words ? `At ${value}: ${words}.` : `At ${value}, nothing changes in play.`}</p>}
       {note && <p className="reading ability-explained__note">{note}</p>}
       {!description && !note && <p className="reading">Your setting says nothing more about {name}.</p>}
+      {/* A score the kindred's change took past the setting's range (cl-7; 63-C2): the one line, on the info edge. */}
+      {capped && (
+        <p className="reading ability-explained__capped">
+          <b>{`Capped at ${capped.limit}.`}</b> {cappedLine(capped)}
+        </p>
+      )}
     </Dialog>
   );
 }

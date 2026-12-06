@@ -244,7 +244,7 @@ function planPatchSets(patch, found) {
 
 /**
  * Sets that a matched entry refuses (pf-19, pf-19a, F3), against every pack being checked: a set that would make a
- * list (as its value, or inside a section it adds); a missing step whose next step is a list index; a step that is there and isn't a group of fields; a field the kind hides from players by name; a
+ * list (as its value; a section it adds may hold lists, ZS-T1); a missing step whose next step is a list index; a step that is there and isn't a group of fields; a field the kind hides from players by name; a
  * section a rules set doesn't have. Errors: the app changes nothing there. (A forbidden or empty step is
  * patchPathErrors', one file alone.)
  */
@@ -262,8 +262,6 @@ export function patchLibraryErrors(packs) {
           const plan = plans[0];
           // Said by patchPathErrors, from the one file: a forbidden or empty step, a field the kind hides by name.
           if (plan.reason === 'forbidden' || plan.reason === 'empty' || plan.reason === 'hidden') continue;
-          // A section that holds a list, set whole where the entry lacks it, is ZS-T1's (a note, patchLibraryNotes).
-          if (plan.reason === 'list' && sectionHoldingList(patch, path)) continue;
           errors.push(`${pack.name}: ${patchLabel(i)}: change "${path}" is refused on ${id}: ${plan.text}.`);
         }
       }
@@ -271,9 +269,6 @@ export function patchLibraryErrors(packs) {
   }
   return errors;
 }
-
-/** Whether a patch's set at `path` is a group of fields (a section), not a list itself (ZS-T1: it may hold lists). */
-const sectionHoldingList = (patch, path) => isObject(Object.entries(patch.change).find(([raw]) => raw.trim() === path)?.[1]);
 
 /** A rules set's sections players never read (07; G-45): a patch changing one reaches only the GM. */
 const RULES_SET_GM_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
@@ -327,12 +322,9 @@ export function patchLibraryNotes(packs) {
             // A patch into a list (ZS-T1): listed from the file alone (pack-patch-lists.mjs); its member is the stack's (#587).
           } else if (isSet(value)) {
             const making = [...(planned.get(path.trim()) ?? new Map())].filter(([, plans]) => plans.some((p) => p.kind === 'create')).map(([id]) => id);
-            // A group of fields is a section added (F3, ticket #305): named as such, a note, never a refusal.
+            // A group of fields is a section added (F3, ticket #305; it may hold lists, ZS-T1): named as such, a note, never a refusal.
             const section = isObject(value) ? 'adds a section' : 'sets a path';
             if (making.length > 0) notes.push(`${where}: change "${path}": ${making.join(', ')}: ${section} the entry doesn't have: ${path.trim()}.`);
-            // A section holding a list (ZS-T1): no error, but the app doesn't make it yet, so it is words meanwhile.
-            const listed = isObject(value) ? [...(planned.get(path.trim()) ?? new Map())].filter(([, plans]) => plans.every((p) => p.reason === 'list')).map(([id]) => id) : [];
-            if (listed.length > 0) notes.push(`${where}: change "${path}": ${listed.join(', ')}: adds a section holding a list the entry doesn't have: ${path.trim()}; the app doesn't apply it yet, so keep it as words too (ZS-T1).`);
           } else if (lacking.length === new Set(found.map((e) => e.packEntryId)).size) notes.push(`${where}: change "${path}": none of the ${found.length === 1 ? 'entry' : `${found.length} entries`} it matches has that field, so it changes nothing.`);
           else if (lacking.length > 0) notes.push(`${where}: change "${path}": ${lacking.join(', ')} ${lacking.length === 1 ? 'has' : 'have'} no such field, so nothing changes there.`);
           const isDelta = isObject(value) && ('delta' in value || 'times' in value);

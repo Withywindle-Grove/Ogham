@@ -12,7 +12,8 @@
 //     each (ct-7), with Pick <name> / Picked ✓ at its foot; a sheet on a phone, a panel beside the list on a wide
 //     screen (the step lays it out).
 //   ScoreTile / AdjustTile: an ability's tile (Adjust: only the rule's button, ct-3); TradeChips: the trades, each ✕
-//     undoing that one; ScoresStrip: the scores under the title from the race step on.
+//     undoing that one; ScoresStrip: the scores under the title from the race step on, a capped score's entry the tap
+//     to its pop-up (cl-11).
 //   StartOverCallout: the setting's start-over rule, offered, never forced. FoldedGroup: "Not open to … · N" with a
 //     plus or minus square at its end (cw-11). CreationLeave: the Leave a creation host hands its steps.
 //   DerivedFields: the layout's `fill` fields, read-only, in a FoldedGroup (cr-12). StepField: a labelled input.
@@ -607,10 +608,16 @@ export function PickRow({
   times = 0,
   onPutBack,
   price,
+  note,
   plain = false,
 }: {
   name: string;
   blurb?: string;
+  /**
+   * The **note** line (cl-5, cl-14; frame 63-B1): a taken kit's notes under its lines, "Note: <notes>" with "Note:" in
+   * bold, in ink, not muted (something to act on). Left out: no line.
+   */
+  note?: string;
   /** A kit's price, at the right of the blurb's first line (cs-22, picture creation/final 21-F1): "20 silver", "Free". */
   price?: string;
   /**
@@ -667,12 +674,17 @@ export function PickRow({
         </span>
       )}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
+      {note && (
+        <span className="pick-row__note">
+          <strong>Note:</strong> {note}
+        </span>
+      )}
       {source && <span className="pick-row__source">{source}</span>}
       {/* The row's last line, in the smallest size (Francis, from the picture, 2026-11-12). */}
       {from && <span className="pick-row__from">From {from}</span>}
     </>
   );
-  const hasLines = !!(blurb || price || (fit && fit.length > 0) || source || from);
+  const hasLines = !!(blurb || price || (fit && fit.length > 0) || note || source || from);
   const open = onOpen ?? onPick;
   // The name's button and the Pick: Pick sits beside the name (after-test A6); a row with the takes mark (`pickedSpoken`,
   // ✓✓✓…) lets it drop under the name, at the right, only once its ticks no longer leave the name room (pick-row--takes;
@@ -1382,17 +1394,30 @@ export function ScoreTiles({ children, adjust }: { children: ReactNode; adjust?:
 }
 
 /** The scores strip under the title (cr-10): the race's name first, then each score, with a racial change live. */
-export function ScoresStrip({ lead, scores }: { lead?: string; scores: { label: string; value: string; was?: string; why?: string }[] }) {
+export function ScoresStrip({ lead, scores }: { lead?: string; scores: { label: string; value: string; was?: string; why?: string; capped?: { name: string; onTap: () => void } }[] }) {
+  const words = (s: (typeof scores)[number]) => (
+    <>
+      {s.label}{' '}
+      <b>{s.was !== undefined && s.was !== s.value ? `${s.was} → ${s.value}` : s.value}</b>
+      {s.why && <span className="scores-strip__why"> {s.capped ? `${s.why},` : s.why}</span>}
+    </>
+  );
+  // A capped score's entry is the tap to its pop-up (cl-11), bordered as a control and saying "capped" in words (cl-15);
+  // with one, the wrapped lines stand 8 px apart (cl-16).
+  const taps = scores.some((s) => s.capped);
   return (
-    <ul className="scores-strip" aria-label="Your scores">
+    <ul className={taps ? 'scores-strip scores-strip--taps' : 'scores-strip'} aria-label="Your scores">
       {lead && <li className="scores-strip__lead">{lead}</li>}
       {scores.map((s) => (
         <li key={s.label}>
-          {s.label}{' '}
-          <b>
-            {s.was !== undefined && s.was !== s.value ? `${s.was} → ${s.value}` : s.value}
-          </b>
-          {s.why && <span className="scores-strip__why"> {s.why}</span>}
+          {s.capped ? (
+            <button type="button" className="scores-strip__capped" aria-label={`${s.capped.name} ${s.value}, capped: read why`} onClick={s.capped.onTap}>
+              {words(s)} <b className="scores-strip__capped-word">capped</b>
+            </button>
+          ) : (
+            // One span, so the words keep their spaces when the line is a flex row (scores-strip--taps).
+            <span>{words(s)}</span>
+          )}
         </li>
       ))}
     </ul>

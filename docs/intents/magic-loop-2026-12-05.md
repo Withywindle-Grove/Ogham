@@ -39,4 +39,4 @@ Patron spell swaps (built, G-204). Runes and other learned powers beyond what `k
 See the ruling file's ⚑ 1 to ⚑ 7.
 
 ## Links (filled in later)
-Ruling: `docs/design/rulings/magic-loop-a-2026-12-05.md` · Mockup: `docs/design/mockups/december/68-magic-loop-sitting-a.html` · Spec: — · Pull request: —
+Ruling: `docs/design/rulings/magic-loop-a-2026-12-05.md` · Mockup: `docs/design/mockups/december/68-magic-loop-sitting-a.html` · Spec: `docs/specs/magic-loop.md` · Pull request: —
