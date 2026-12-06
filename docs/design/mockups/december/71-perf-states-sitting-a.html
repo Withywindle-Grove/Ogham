@@ -257,7 +257,41 @@ ${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting 
 </table>
 
 <h1>Findings (impeccable critique)</h1>
-<p class="note"><b>Pending: Home Two.</b> Francis’s standing rule: every new mockup page gets the real <code>impeccable critique</code> from Home Two, never a hand critique. The phone’s <code>impeccable audit</code> is pending too; the phone is not approved until it has run.</p>
+<div class="note">
+<p><b>Run by Home Two, 2026-12-06, on c129c253.</b> <code>impeccable critique</code> on the tablet frames (A1 to E2) and <code>impeccable audit</code> on the phone frames (P1 to P6), against the 375 px rules. Looked at in the browser and in the page’s own pictures, light and dark. Mode: Operate (a calm screen at the table). Personas: a player mid-fight watching their hit points; a player on a phone between turns, thumb over a row; a screen-reader user.</p>
+<table class="sc">
+<tr><th>Heuristic</th><th>Score</th><th>Why</th></tr>
+<tr><td>Visibility of system status</td><td>3</td><td>The waiting tag, the pill and the Error line each say what is happening, and nothing shows for the first second. Lost point: a refused value goes back far from where the toast is (finding 1).</td></tr>
+<tr><td>Match with the players’ words</td><td>4</td><td>Plain words that say what happened and where things are now (“It is in Tam’s pack”).</td></tr>
+<tr><td>User control and freedom</td><td>3</td><td>Undo kept; the control is the retry; E always gives a way out. The phone’s pill sentence covers the row the player came to see (finding 3).</td></tr>
+<tr><td>Consistency</td><td>3</td><td>Re-uses the waiting tag, the info pill, the toast and the Error line. Lost point: the toast for no answer does not open the way the refused toasts do (finding 2).</td></tr>
+<tr><td>Error prevention</td><td>3</td><td>The value changes at once, so there is no double tap. On the phone, though, the list moves when the pill comes and goes, so a tap can land on the wrong row (finding 4).</td></tr>
+<tr><td>Recognition over recall</td><td>4</td><td>Every state is in view where it happens; nothing to remember.</td></tr>
+<tr><td>Flexibility and efficiency</td><td>3</td><td>Tapping is the retry, with no extra button. Nothing here for a quicker path, and none is needed.</td></tr>
+<tr><td>Minimal design</td><td>4</td><td>One line, one tag or one pill per state; the 1 s wait keeps quick saves silent.</td></tr>
+<tr><td>Error recovery</td><td>3</td><td>The refused toasts name the problem and how things stand. The no-answer toast does not say the change was not kept (finding 2).</td></tr>
+<tr><td>Help</td><td>4</td><td>The pill’s one sentence (C2); E names where to go.</td></tr>
+<tr><td><b>Total</b></td><td><b>34 of 40</b></td><td></td></tr>
+</table>
+<p><b>What works.</b> The states are calm: nothing appears under a second, and no state blocks the table. The refused toasts follow one pattern (“Not saved / Not taken / Not spent: …”) and say where things stand. Contrast measures 5.65:1 or better everywhere it was measured, in both modes. The greyscale strip (G1) holds: no state relies on colour alone.</p>
+<p><b>Findings, by priority.</b> Pick by number.</p>
+<table class="sc">
+<tr><th>#</th><th>Frames</th><th>What</th><th>Fix proposed</th><th>Whose</th></tr>
+<tr><td>1</td><td>A2, D4 (P1)</td><td>The value goes back with no cue on the value itself. On the tablet the toast sits about 550 px below the hit points, so a player watching the number sees 19 turn to 20 and may miss why.</td><td>A short mark on the value that went back (in place, no motion beyond a fade, reduced-motion safe), or accept the toast alone. New behaviour, so it needs a scope check. Command: <code>animate</code>.</td><td>Francis (question)</td></tr>
+<tr><td>2</td><td>D4</td><td>The no-answer toast “The server didn’t answer.” is the one toast that does not open with what happened to the tap (A2 “Not saved:”, A3 “Not taken:”, A4 “Not spent:”). It reads like news, not like “your tap did not count”.</td><td>“Not saved: the server didn’t answer.” (6 words, the same pattern). This changes pst-4’s words. Command: <code>clarify</code>.</td><td>Francis (question)</td></tr>
+<tr><td>3</td><td>P3</td><td>On the phone the pill’s sentence covers the Coin row entirely (from 120 to 192 px), which is the value the player most likely came to check. The tablet’s pop-up (C2) sits in empty space and is fine.</td><td>On the phone, open the sentence in the page’s flow under the pill, so it pushes the list down while it is open instead of covering a row. Command: <code>adapt</code>.</td><td>Claude (phone)</td></tr>
+<tr><td>4</td><td>P3</td><td>On the phone the pill gets its own row. It appears after 1 s and goes when the data is in, and each time the whole list jumps 56 px. A thumb already on its way to a row lands on the row above or below.</td><td>Keep the list still: put the pill in the top bar in place of the title while catching up (the tab bar already marks Pack), or float it over the top right corner of the page without moving anything. Command: <code>adapt</code>.</td><td>Claude (phone)</td></tr>
+<tr><td>5</td><td>D1, P4</td><td>The Error line arriving above content moves the content down (about 60 px on the tablet, 110 px on the phone, where Try again sits under the line). The same mis-tap risk as 4, but rarer, and this is the built line.</td><td>Keep as built. If 4 is fixed by floating, look at the same idea for the line in the build. Command: <code>harden</code>.</td><td>For the spec, note only</td></tr>
+<tr><td>6</td><td>E1, E2, P5, P6</td><td>When the screen empties, a screen-reader user hears nothing unless focus moves.</td><td>For the build: move focus to “You can no longer see this.” and announce it once. No change to the drawing. Command: <code>harden</code>.</td><td>For the spec</td></tr>
+<tr><td>7</td><td>C2 dark</td><td>In dark mode the pop-up (#28231D) is barely lighter than the page (#12100D), and its shadow disappears, so the sentence floats with no edge. Built pop-ups (Dialog.css) have no edge either.</td><td>Leave as built here. If it is wanted, a hairline <code>--rule</code> edge on pop-ups in dark mode is a system change, for its own sitting. Command: <code>colorize</code>.</td><td>Note only</td></tr>
+<tr><td>8</td><td>P1</td><td>The error toast’s third line holds a single word, “20.”, which is the value that matters.</td><td>Balance the wrap (text-wrap: pretty) so the value is not left alone on the last line. Command: <code>typeset</code>.</td><td>Claude (phone)</td></tr>
+<tr><td>9</td><td>P2, P3</td><td>The phone’s Pack shows no Add item (the drawing hides the footer on the phone).</td><td>Draw Add item where the built phone Pack places it, so the frame is true to the built screen. Drawing only.</td><td>Claude (phone)</td></tr>
+<tr><td>10</td><td>A1 to E1</td><td>The back link “‹ The Reed Marches” is drawn 20 px tall.</td><td>Check that the built header gives it a 44 px tap area. Drawing only.</td><td>Note only</td></tr>
+</table>
+<p><b>Phone audit (P1 to P6, 375 by 812).</b> Measured in the browser: no frame overflows sideways; every button and row is 44 px or more (the − and + are 56 px); the 46-letter name and 999 and 0 herons wrap and fit; contrast in both modes is as in the self-review. Issues: 3, 4, 8 and 9 (phone, Claude’s), 5 and 6 (for the spec). <b>The phone is not approved until 3, 4, 8 and 9 are redrawn.</b></p>
+<p><b>Questions for Francis.</b> Finding 1: a mark on the value that went back, or the toast alone? Finding 2: “Not saved: the server didn’t answer.”, or keep pst-4’s words?</p>
+<p>Not checked here: motion and reduced motion (not drawn), and a real screen reader (labels and roles were read from the drawing only).</p>
+</div>
 
 <h1>Left open</h1>
 <p class="note">Nothing. The two ⚑ of the first drawing were ruled by the Fable advisor, for Francis, 6 Dec: the pill’s sentence (pst-6, frames C2 and P3) and no sign on the Error line (pst-7, D1 to D3, P4).</p>
