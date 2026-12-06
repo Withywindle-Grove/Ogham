@@ -6,7 +6,7 @@
 // way's map number and "Elsewhere" (sf-9, sf-19; supabase/migrations/20261126230000_sf_9_ways_on_number_elsewhere.sql).
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
-import { LIBRARY_PAGE, loadCampaignEntries } from '../modules/library/campaignPacks.ts';
+import { LIBRARY_PAGE, loadCampaignEntries, worthAnotherTry } from '../modules/library/campaignPacks.ts';
 import { loadWaysOn } from '../modules/library/waysOn.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { PLACE_TYPE_CASES } from './placeTypeCases.ts';
@@ -818,5 +818,73 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
     expect(await list()).toEqual(before);
     town.town = { 'place:gh-cellar': entry(), 'place:gh-cellar-now': entry(false) };
     expect(await list()).toEqual([['As listed', null]]);
+  });
+});
+
+describe('a page of the library that fails is asked for again', () => {
+  const noWait = async () => undefined;
+  const failing = (world: World, errors: ({ code?: string; message: string } | null)[]) => {
+    const loose = world.db as unknown as { rpc: (name: string, args: Record<string, unknown>) => unknown };
+    const real = loose.rpc.bind(loose);
+    let at = 0;
+    const asked = vi.spyOn(loose, 'rpc').mockImplementation((name, args) => {
+      if (name !== 'campaign_library') return real(name, args);
+      const error = errors[at] ?? null;
+      at += 1;
+      return error ? Promise.resolve({ data: null, error }) : real(name, args);
+    });
+    return { asked, pages: () => asked.mock.calls.filter(([name]) => name === 'campaign_library').length };
+  };
+
+  // On 5 December the database stopped one page at its time limit and the character screen failed to open. The page
+  // only reads, so it is asked for again, and the screen opens when the second or third try is answered.
+  it('a page the database stopped at its time limit is asked for again, and the entries arrive', async () => {
+    const { world, gm, a } = twoCampaigns();
+    world.signInAs(gm);
+    const whole = (await loadCampaignEntries(asDb(world), a))?.length;
+    const { asked, pages } = failing(world, [{ code: '57014', message: 'canceling statement due to statement timeout' }, { message: 'TypeError: Failed to fetch' }]);
+    const waits: number[] = [];
+    const loaded = await loadCampaignEntries(asDb(world), a, undefined, async (ms) => void waits.push(ms));
+    expect(loaded?.length).toBe(whole);
+    expect(pages()).toBe(3);
+    expect(waits).toEqual([500, 1500]);
+    asked.mockRestore();
+  });
+
+  // Three tries in all: a database that stays down still ends in the screen's failure message, not an endless wait.
+  it('gives up after three tries of the same page', async () => {
+    const { world, gm, a } = twoCampaigns();
+    world.signInAs(gm);
+    const timeout = { code: '57014', message: 'canceling statement due to statement timeout' };
+    const { asked, pages } = failing(world, [timeout, timeout, timeout, timeout]);
+    expect(await loadCampaignEntries(asDb(world), a, undefined, noWait)).toBeNull();
+    expect(pages()).toBe(3);
+    asked.mockRestore();
+  });
+
+  // A refusal (not a member, a wrong request) gives the same answer again: it is final at once.
+  it('does not ask again after a refusal', async () => {
+    const { world, gm, a } = twoCampaigns();
+    world.signInAs(gm);
+    const { asked, pages } = failing(world, [{ code: '42501', message: 'permission denied' }]);
+    expect(await loadCampaignEntries(asDb(world), a, undefined, noWait)).toBeNull();
+    expect(pages()).toBe(1);
+    asked.mockRestore();
+  });
+
+  // Which failures are worth another try: the time limit, no room or no connection, no answer at all; nothing else.
+  it.each([
+    [{ code: '57014', message: '' }, true],
+    [{ code: '53300', message: '' }, true],
+    [{ code: '08006', message: '' }, true],
+    [{ code: 'PGRST002', message: '' }, true],
+    [{ code: '', message: 'TypeError: Failed to fetch' }, true],
+    [{ message: 'no code' }, true],
+    [{ code: '42501', message: '' }, false],
+    [{ code: 'PGRST116', message: '' }, false],
+    [{ code: 'PGRST202', message: '' }, false],
+    [{ code: '22P02', message: '' }, false],
+  ])('worthAnotherTry(%o) is %s', (error, expected) => {
+    expect(worthAnotherTry(error)).toBe(expected);
   });
 });
