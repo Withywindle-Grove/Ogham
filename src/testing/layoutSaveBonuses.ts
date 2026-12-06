@@ -1,0 +1,64 @@
+// The at-times lines' test characters for the layout page (pp-24; plan dec-15-save-bonus "Test characters"; frames
+// 42-29, 42-25 and 64-A1 to A4): Brannoch's kindred and class given save and armour class bonuses, by `?p1=`. At
+// level 3 his saves are Mire 11, Drowning 12, Fever 13, Wisps 14 and Barrow 15 before any bonus. Every name, word and
+// number is invented (hard rule 2).
+//   `saves`: page 42's usual case and 64-A1's tile: Fever 13 with "11 vs venom", Wisps 12 counted (+2 always), and the
+//     Armour class tile's "in the dark" line (+1 from the class).
+//   `savesmessy`: two conditions on Mire; one condition from two sources on Fever (ruling 6: one line, both counted);
+//     a long condition that wraps on Wisps; a word too wide for the tile on Barrow (ruling 7: it breaks inside itself
+//     and the row stays five across); Drowning 10 counted; two armour class lines, one long.
+//   `saves20`: the widest figures (42-29's "the widest figures"): "20 vs venom" on Barrow, "1 vs venom" on Mire.
+//   With `savesmessy` and `saves20` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts), so
+//   all five labels fit five across a phone and the at-times lines are seen not to drop the row (ruling 7).
+
+/** The long condition (`savesmessy`, Wisps). */
+export const P1_LONG_CONDITION = 'barrow-lights and will-o’-the-wisps';
+/** The word too wide for any tile (`savesmessy`, Barrow; ruling 7). */
+export const P1_UNBREAKABLE_CONDITION = 'Fenfirelanternwardensbane';
+/** The long armour class `when` (`savesmessy`). */
+export const P1_LONG_AC_WHEN = 'when wading against bog lurkers in deep water';
+
+export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20'] as const;
+type SaveBonusHead = (typeof SAVE_BONUS_HEADS)[number];
+
+const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
+  saves: {
+    saveBonus: [
+      { bonus: 2, vs: 'venom', saves: ['fever'] },
+      { bonus: 2, saves: ['wisp'] },
+    ],
+  },
+  savesmessy: {
+    saveBonus: [
+      { bonus: 2, vs: 'venom', saves: ['mire'] },
+      { bonus: 4, vs: 'marsh-rot', saves: ['mire'] },
+      { bonus: 2, saves: ['drown'] },
+      { bonus: 2, vs: 'venom', saves: ['fever'] },
+      { bonus: 2, vs: P1_LONG_CONDITION, saves: ['wisp'] },
+      { bonus: 3, vs: P1_UNBREAKABLE_CONDITION, saves: ['barrow'] },
+    ],
+    acBonus: { value: 1, when: 'in the dark' },
+  },
+  saves20: {
+    saveBonus: [
+      { bonus: 10, vs: 'venom', saves: ['mire'] },
+      { bonus: -5, vs: 'venom', saves: ['barrow'] },
+    ],
+  },
+};
+
+const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
+  saves: { acBonus: { value: 1, when: 'in the dark' } },
+  savesmessy: { saveBonus: { bonus: 1, vs: 'venom', saves: ['fever'] }, acBonus: { value: 2, when: P1_LONG_AC_WHEN } },
+  saves20: {},
+};
+
+const isHead = (head: string): head is SaveBonusHead => (SAVE_BONUS_HEADS as readonly string[]).includes(head);
+
+/** The kindred (`bog-folk`) or class (`lantern-warden`) entry with the head's bonuses; any other entry as it is. */
+export function withSaveBonuses(head: string, kind: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (!isHead(head)) return data;
+  if (kind === 'race' && data.id === 'bog-folk') return { ...data, ...RACE[head] };
+  if (kind === 'class' && data.id === 'lantern-warden') return { ...data, ...CLASS[head] };
+  return data;
+}

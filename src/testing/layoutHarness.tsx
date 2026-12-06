@@ -1866,6 +1866,7 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
 // ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
 // ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
+// ?p1=saves|savesmessy|saves20: save and armour class bonuses, the tiles' at-times lines (pp-24; layoutSaveBonuses.ts).
 // ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;

@@ -123,6 +123,7 @@ import {
   type Skill,
   type WornGear,
 } from "../modules/characters/play.ts";
+import { saveWorking } from "../modules/characters/saveWorking.ts";
 import {
   acTileCaption,
   attackFigures,
@@ -1807,6 +1808,17 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
+  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
+  const saveInput = {
+    filled: figures.filled,
+    rulesSets,
+    race: figures.race,
+    raceName,
+    klass: figures.klass,
+    className,
+    scores,
+    label: (k: string) => abilityName(k).long,
+  };
   const savesBlock =
     saves.length > 0 ? (
       <SheetSection
@@ -1833,18 +1845,9 @@ function SheetView({
             ruleApart: savesGeneral !== null,
           })}
           rulesSets={rulesSets}
-          modifiers={(s) =>
-            saveModifierLines(s.key, {
-              filled: figures.filled,
-              rulesSets,
-              race: figures.race,
-              raceName,
-              klass: figures.klass,
-              className,
-              scores,
-              label: (k) => abilityName(k).long,
-            })
-          }
+          modifiers={(s) => saveModifierLines(s.key, saveInput)}
+          // The counted figure and its at-times lines (pp-24): the one counting, read here and by no sum of the tile's own.
+          working={(s) => saveWorking(s.key, saveInput)}
           source={classSource}
           lineInHeading
         />

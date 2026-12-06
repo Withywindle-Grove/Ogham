@@ -710,11 +710,26 @@ export function RowList({ label, dotted = false, children }: { label?: string; d
   );
 }
 
+/**
+ * One at-times line under a tile's figure (pp-24; frames 42-29 and 64-A1): the number to use when the bonus holds, then
+ * its words ("11", "vs venom"; "16", "in the dark"). `heard` is what a screen reader hears in the tile's label in place
+ * of the words ("against venom"), so a short word on screen is heard whole (pp-15).
+ */
+export interface AtTimesLine {
+  number: string;
+  words: string;
+  heard?: string;
+}
+
+/** The at-times lines as a tile's label says them: ", 11 against venom, 9 against marsh-rot" (empty for none). */
+export const atTimesHeard = (lines: readonly AtTimesLine[] = []): string => lines.map((l) => `, ${l.number} ${l.heard ?? l.words}`).join('');
+
 /** A static value tile (stats, saves): tinted, no border, because it isn't tappable. */
 export function StatTile({
   label,
   value,
   caption,
+  atTimes = [],
   onTap,
   tapLabel,
   small = false,
@@ -722,6 +737,12 @@ export function StatTile({
   label: string;
   value: ReactNode;
   caption?: string;
+  /**
+   * The **at-times line** variant of the caption (pp-24; 06, Type's one exception under 14 px): under the figure and
+   * any caption, last, a line a bonus that holds only at times, the number in ink and a no-break space before its
+   * muted words ("11 vs venom"); a Save tile's and the Armour class tile's alike, one rule (`.stat-tile__at-times`).
+   */
+  atTimes?: readonly AtTimesLine[];
   /**
    * The **Save tile** and **Score tile** variants (plan m5b-players-screens-standard B, D): a narrow tile, five or six
    * to a row, the label wrapping between words onto as many lines as it needs (never "…", never inside a word), the
@@ -739,6 +760,17 @@ export function StatTile({
       {/* A word figure ("Medium", "Literate") in a Score tile draws at 16 px (R3-6, mockup creation/final/12). */}
       <span className={small && isWordFigure(value) ? 'stat-tile__value stat-tile__value--word' : 'stat-tile__value'}>{value}</span>
       {caption && (caption.includes(SEPARATOR) ? <TileCaption text={caption} /> : <span className="stat-tile__caption">{caption}</span>)}
+      {atTimes.length > 0 && (
+        <span className="stat-tile__at-times">
+          {atTimes.map((line, n) => (
+            <span key={n} className="stat-tile__at-line">
+              <span className="stat-tile__at-number">{line.number}</span>
+              {'\u00a0'}
+              {line.words}
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
   if (onTap)
@@ -1452,9 +1484,11 @@ export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: stri
  * tile** variant of the vitals tile, one per save in the pack's order, the pack's short name over the number (the
  * 2026-11-09 ruling, gate finding F8: `short`, else the name's first word, never the key; `savesOf`); five sit across a
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
- * breakdown sheet.
+ * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
+ * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
+ * five across (ruling 7: it breaks inside a word instead).
  */
-export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
     5,
@@ -1462,7 +1496,15 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
   return (
     <div ref={ref} className="save-tiles" style={style}>
       {saves.map((save) => (
-        <StatTile key={save.key} small label={save.short} value={save.value} onTap={() => onOpen(save.key)} tapLabel={`${save.name} ${save.value}: where it comes from`} />
+        <StatTile
+          key={save.key}
+          small
+          label={save.short}
+          value={save.value}
+          atTimes={save.atTimes}
+          onTap={() => onOpen(save.key)}
+          tapLabel={`${save.name} ${save.value}${atTimesHeard(save.atTimes)}: where it comes from`}
+        />
       ))}
     </div>
   );

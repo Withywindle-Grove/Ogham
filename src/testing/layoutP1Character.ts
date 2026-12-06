@@ -10,12 +10,13 @@
 //   shows); four statuses, the first with no end (dashed).
 //   A small rules set above the fixture's carries `rolls` (pf-20): saves at or over, a check against a score at or under,
 //   so the Saves and Scores headings carry their lines (sv-3).
-// `timed`: three statuses with a length of their own (pp-16; layoutTimedStatuses.ts).
+// `timed`: three statuses with a length (pp-16; layoutTimedStatuses.ts); `saves*`: bonuses (pp-24; layoutSaveBonuses.ts).
 // Every name and number is invented (hard rule 2). Made before the screens start; the lantern is lit through the
 // stand-in database's own light_light, as the app lights one.
 import type { FakeWorld } from './fakeDb.ts';
 import { addTimedStatuses, TIMED_CONDITIONS } from './layoutTimedStatuses.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
+import { withSaveBonuses } from './layoutSaveBonuses.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -85,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed',
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20',
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -184,13 +185,13 @@ export async function addP1Character(
   // `rolls`: the kindred's abilities with a roll (frame 53-1; layoutP1Rolls.ts).
   const withLongKindred = (data: Record<string, unknown>) =>
     head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data);
+  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data));
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
   // Above it, the lantern, its oil, the statuses and the rolls (invented).
   world.tables.packs.push({ id: 'pack-p1-lantern', owner_user_id: gm, campaign_id: null, name: 'Lantern road extras', version: '0.1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-15T12:00:00Z' });
-  entry('pack-p1-lantern', 'rulesSet', { id: 'lantern-road-rules', name: 'Lantern road rules', rolls: head === 'noline' ? { save: { die: 'd20', pass: 'atOrOver' } } : { save: { die: 'd20', pass: 'atOrOver' }, abilityCheck: { die: 'd20', pass: 'atOrUnder' }, ...(head === 'skills' ? { skill: { die: 'd6', pass: 'atOrOver' } } : {}) }, saveCategories: [{ key: 'mire', name: 'Mire' }, { key: 'drown', name: 'Drowning' }, { key: 'fever', name: 'Fever', ...(head === 'savenotes' ? { notes: P1_FEVER_NOTE } : {}) }, { key: 'wisp', name: 'Wisps' }, { key: 'barrow', name: 'Barrow' }], ...(head === 'savenotes' ? { saveRule: P1_SAVE_RULE } : {}) });
+  entry('pack-p1-lantern', 'rulesSet', { id: 'lantern-road-rules', name: 'Lantern road rules', rolls: head === 'noline' ? { save: { die: 'd20', pass: 'atOrOver' } } : { save: { die: 'd20', pass: 'atOrOver' }, abilityCheck: { die: 'd20', pass: 'atOrUnder' }, ...(head === 'skills' ? { skill: { die: 'd6', pass: 'atOrOver' } } : {}) }, saveCategories: [{ key: 'mire', name: 'Mire' }, { key: 'drown', name: 'Drowning', ...(head === 'savesmessy' || head === 'saves20' ? { short: 'Drown' } : {}) }, { key: 'fever', name: 'Fever', ...(head === 'savenotes' ? { notes: P1_FEVER_NOTE } : {}) }, { key: 'wisp', name: 'Wisps' }, { key: 'barrow', name: 'Barrow' }], ...(head === 'savenotes' ? { saveRule: P1_SAVE_RULE } : {}) });
   entry('pack-p1-lantern', 'lightType', { id: 'storm-lantern', name: 'Storm lantern', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, fuel: 'lamp-oil' });
   entry('pack-p1-lantern', 'item', { id: 'lamp-oil', name: 'Lamp oil', category: 'gear', weightCoin: 10 });
   // A second kind of light for the light's heads (page 35): reed torches, used up, 6 turns each.

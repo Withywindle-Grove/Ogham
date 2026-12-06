@@ -8,10 +8,19 @@ import { saveGeneralRule, type Save, type Skill } from '../modules/characters/pl
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
-import { SaveRow } from '../ui/parts.tsx';
+import { SaveRow, type AtTimesLine } from '../ui/parts.tsx';
+import type { SaveWorking } from '../modules/characters/saveWorking.ts';
 
 /** A roll line's parts as the Roll row and the sheet draw them: the glyph's die, the words. */
 const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.words } : null);
+
+/**
+ * A Save tile's at-times lines from its working (pp-24, row 3 of plans/dec-15-save-bonus.md): a line a condition, the
+ * number to roll then and "vs" and the condition's words, heard "against" (two sources on one condition are already one
+ * row, ruling 6). A bonus every save shares (`shared`) is on no tile (pp-30's note 2).
+ */
+export const saveAtTimesLines = (working: SaveWorking): AtTimesLine[] =>
+  working.atTimes.map((row) => ({ number: String(row.number), words: `vs ${row.condition}`, heard: `against ${row.condition}` }));
 
 /**
  * Five named tiles (the Save tile), the pack's short names, and under them the Saves line (sv-1, plan
@@ -24,6 +33,9 @@ const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.
  * play.ts saveModifierLines), none when nothing does; the rule's lines (`rules`: the host leaves the general rule out
  * while the Saves line's ⓘ says it, `savesGeneralRule`); the source. No class-and-level line
  * and no section about the character (sv-2a; the lead's ruling on ⚑ 1).
+ * With a save's working (`working`, saveWorking.ts; pp-24): the tile's figure is the counted number, with its at-times
+ * lines under it, and the sheet's head and its roll line take the same number, so tile and sheet never disagree. With
+ * no working (no `rolls.save`, a save of "—") the tile and sheet are as before.
  */
 export function SaveTiles({
   saves,
@@ -31,6 +43,7 @@ export function SaveTiles({
   rulesSets,
   source,
   modifiers = () => [],
+  working = () => null,
   lineInHeading = false,
 }: {
   saves: Save[];
@@ -40,15 +53,23 @@ export function SaveTiles({
   source: string | null;
   /** What changes a save, one line each ("Spell ward: +1 from Lore."). */
   modifiers?: (save: Save) => readonly string[];
+  /** A save's working (saveWorking.ts), the one counting; null where nothing can be counted. */
+  working?: (save: Save) => SaveWorking | null;
   /** The Saves heading's row carries the line (sv-3, `RuleHeading`), so it isn't drawn again under the tiles. */
   lineInHeading?: boolean;
 }) {
-  const [open, setOpen] = useState<Save | null>(null);
+  const [openKey, setOpen] = useState<string | null>(null);
+  // The counted figure and its at-times lines, read from the working; the save as before where there is none.
+  const shown = saves.map((save) => {
+    const worked = working(save);
+    return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked) } : save;
+  });
+  const open = shown.find((s) => s.key === openKey) ?? null;
   const line = drawn(savesLine(rulesSets));
   const rolled = open ? drawn(saveOwnLine(rulesSets, open.value)) : null;
   return (
     <>
-      <SaveRow saves={saves} onOpen={(key) => setOpen(saves.find((s) => s.key === key) ?? null)} />
+      <SaveRow saves={shown} onOpen={setOpen} />
       {line && !lineInHeading && <RollRow die={line.die}>{line.words}</RollRow>}
       {open && (
         <BreakdownSheet

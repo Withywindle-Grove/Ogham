@@ -206,6 +206,49 @@ describe('one Close (tf-8)', () => {
   });
 });
 
+/**
+ * Where stylesheets define and use a custom property: each rule that does, by file and selector. Comments are dropped
+ * first, so a comment naming the token is neither.
+ */
+function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): { defines: string[]; uses: string[] } {
+  const defines: string[] = [];
+  const uses: string[] = [];
+  const name = token.replace(/[-]/g, '\\-');
+  for (const [path, css] of Object.entries(sheets)) {
+    for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const at = `${path} ${rule[1]!.trim()}`;
+      if (new RegExp(`(^|[;\\s])${name}\\s*:`).test(rule[2]!)) defines.push(at);
+      if (new RegExp(`var\\(\\s*${name}\\b`).test(rule[2]!)) uses.push(at);
+    }
+  }
+  return { defines, uses };
+}
+
+// The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
+// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, which a Save tile and the
+// Armour class tile share; no component sets it inline.
+describe('the at-times line, the one exception under 14 px', () => {
+  it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
+    const { defines, uses } = tokenPlaces(styles, '--text-save-line');
+    expect(defines).toEqual(['/src/ui/tokens.css :root']);
+    expect(uses).toEqual(['/src/ui/parts.css .stat-tile__at-times']);
+    const inline = Object.entries(screens).flatMap(([path, source]) => (source.includes('--text-save-line') ? [path] : []));
+    expect(inline).toEqual([]);
+  });
+
+  it('the check finds a second use, a second definition, and leaves a comment alone', () => {
+    const planted = {
+      '/a.css': ':root {\n  --text-save-line: calc(12px * var(--text-scale, 1));\n}',
+      '/b.css': '/* --text-save-line is the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
+      '/c.css': '.marsh { --text-save-line: 13px; }',
+    };
+    expect(tokenPlaces(planted, '--text-save-line')).toEqual({
+      defines: ['/a.css :root', '/c.css .marsh'],
+      uses: ['/b.css .stat-tile__at-times', '/b.css .bog-lurker__note'],
+    });
+  });
+});
+
 describe('words guide', () => {
   it("the app's own text has no exclamation marks, Title Case labels or listed phrases", () => {
     const found = Object.entries(screens).flatMap(([path, source]) => wordProblems(source).map((p) => `${path}:${p.line} ${p.why}: ${p.text}`));

@@ -6,13 +6,13 @@ import { undoLatest } from '../../core/undo.ts';
 import { acCaption, explainAttack } from '../../modules/characters/explain.ts';
 import type { FieldDefinition } from '../../modules/characters/fields.ts';
 import { readHpInput } from '../../modules/characters/hp.ts';
-import { acEmpty, acLines as acLinesOf, acNumber, acShown, attackIsBonus, combatFields, type WornGear } from '../../modules/characters/play.ts';
+import { acAtTimesLines, acEmpty, acLines as acLinesOf, acNumber, acShown, attackIsBonus, combatFields, type WornGear } from '../../modules/characters/play.ts';
 import { signedNumber } from '../../modules/characters/modifierColumns.ts';
 import { AC_LIMIT, setAc } from '../../modules/characters/playState.ts';
 import type { AttackFigures } from '../../modules/characters/sheetCombat.ts';
 import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
-import { ListRow, RowList, StatRow, StatTile } from '../../ui/parts.tsx';
+import { atTimesHeard, ListRow, RowList, StatRow, StatTile } from '../../ui/parts.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
 import { loadCampaignSetting, type CampaignSetting } from '../campaignSetting.ts';
@@ -115,6 +115,9 @@ export function PlayerVitals({
   const acLines = acLinesOf(value(ac), acWorked, acOverride);
   const acLine = acOverride !== null ? 'set by hand' : acCaption(figures.filled, (k) => figures.abilityName(k).long, figures.acDirection);
   const canSetAc = showAc && acValue === null && acWorked.known && chooseBase === null;
+  // Under the caption, last, a line a bonus that holds only at times, the AC then ("16 in the dark"; pp-24, pp-31,
+  // frames 64-A1 to A4); none while the AC is set by hand. Heard in the tile's label: "Armour class 15, 16 in the dark".
+  const acAtTimes = acAtTimesLines(value(ac), acWorked, acOverride);
 
   /** Chooses the worn magic armour's base (logged; Undo puts it back to unchosen). */
   async function chooseBaseArmour(id: string) {
@@ -195,7 +198,14 @@ export function PlayerVitals({
                 tapLabel={`Armour class: choose the base armour for ${chooseBase.item}`}
               />
             ) : (
-              <StatTile label="Armour class" value={acValue ?? '—'} caption={commas(acLine) || undefined} onTap={() => setOpen('ac')} tapLabel={`Armour class ${acValue ?? 'not known'}: how it's worked out`} />
+              <StatTile
+                label="Armour class"
+                value={acValue ?? '—'}
+                caption={commas(acLine) || undefined}
+                atTimes={acAtTimes}
+                onTap={() => setOpen('ac')}
+                tapLabel={`Armour class ${acValue ?? 'not known'}${atTimesHeard(acAtTimes)}: how it's worked out`}
+              />
             ))}
           {attackShown !== null && (
             <StatTile

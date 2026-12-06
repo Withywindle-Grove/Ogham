@@ -106,7 +106,7 @@
   --weight-book-heading: 900; /* an entry's name in the book format (dec-10 S3) */
   --weight-book-subhead: 800; /* its sub-headings */
 
-  /* Type scale (text-14…text-48), scaled by the device's text size. Nothing below 14. */
+  /* Type scale (text-14…text-48), scaled by the device's text size. Nothing below 14, but the one exception below. */
   --text-14: calc(14px * var(--text-scale, 1));
   --text-16: calc(16px * var(--text-scale, 1));
   --text-20: calc(20px * var(--text-scale, 1));
@@ -114,6 +114,10 @@
   --text-30: calc(30px * var(--text-scale, 1));
   --text-36: calc(36px * var(--text-scale, 1));
   --text-48: calc(48px * var(--text-scale, 1));
+  /* The one named exception under 14 (Francis, 2026-11-25; pp-24): the at-times line of a Save tile and of the Armour
+     class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
+     test holds it there). A role token, not a step of the scale: there is no --text-12. */
+  --text-save-line: calc(12px * var(--text-scale, 1));
   --line-body: 1.5;
   --line-heading: 1.2;
   --tracking-label: 0.04em; /* a small-capitals label's letter spacing: the Pack's group heads (PK1, ⚑ 20) */

@@ -879,6 +879,18 @@ export interface AcWorkedOut {
    * the value is null and AC shows "Choose base armour", not "—" (acEmpty).
    */
   chooseBase?: { item: string; choices: string[] };
+  /**
+   * The bonuses that hold only at times (a `when` the app can't read as armour, `acBonusCounts` 'at-the-table'; pp-24):
+   * one a `when`, its sources summed (as a save's, ruling 6 of plans/dec-15-save-bonus.md), with the AC then, in the
+   * campaign's direction ("16", "in the dark"). Absent when there are none or the AC has no number.
+   */
+  atTimes?: AcAtTimes[];
+}
+
+/** An at-times AC: the armour class with the bonus counted in, and the pack's `when` words ("in the dark"). */
+export interface AcAtTimes {
+  value: number;
+  when: string;
 }
 
 const asNumber = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -1020,6 +1032,7 @@ export function workOutAc(input: {
   }
   // The kindred's and class's own bonuses (cs-7): counted when the condition holds; the others named, not counted.
   const state = armourStateOf(armour);
+  const atTimes: { when: string; bonus: number }[] = [];
   for (const bonus of input.bonuses ?? []) {
     const counts = acBonusCounts(bonus, state);
     const amount = signed(better(bonus.value));
@@ -1028,10 +1041,19 @@ export function workOutAc(input: {
       if (total !== null) total += better(bonus.value);
     } else if (counts === 'not-now') lines.push(`${bonus.source}: ${amount} only when ${bonus.when}, not now`);
     else if (counts === 'unknown') lines.push(`${bonus.source}: ${amount} only when ${bonus.when}; the setting doesn't say how heavy ${armour?.name ?? 'the armour'} is, so it isn't counted`);
-    else lines.push(`${bonus.source}: ${amount} ${bonus.when}, counted at the table`);
+    else {
+      lines.push(`${bonus.source}: ${amount} ${bonus.when}, counted at the table`);
+      const when = bonus.when ?? '';
+      const found = atTimes.find((a) => a.when.toLowerCase() === when.toLowerCase());
+      if (found) found.bonus += bonus.value;
+      else atTimes.push({ when, bonus: bonus.value });
+    }
   }
   if (direction === 'descending') lines.push('Lower is better.');
-  return chooseBase ? { value: null, lines, known: true, chooseBase } : { value: total, lines, known: true };
+  if (chooseBase) return { value: null, lines, known: true, chooseBase };
+  // The AC with each at-times bonus counted in (pp-24): none without a number, and none for a bonus that gives nothing.
+  const shownAtTimes = total === null ? [] : atTimes.filter((a) => a.bonus !== 0).map((a) => ({ value: total + better(a.bonus), when: a.when }));
+  return shownAtTimes.length > 0 ? { value: total, lines, known: true, atTimes: shownAtTimes } : { value: total, lines, known: true };
 }
 
 /** What AC shows with no number: "Choose base armour" while worn magic armour waits for its base, else "—". */
@@ -1048,6 +1070,16 @@ export function acShown(fieldValue: string | null, worked: AcWorkedOut, setByHan
   if (setByHand !== null) return acNumber(setByHand);
   if (fieldValue !== null) return fieldValue;
   return worked.value === null ? null : acNumber(worked.value);
+}
+
+/**
+ * The Armour class tile's at-times lines (pp-24, pp-31; frames 64-A1 to A4): the number, then the pack's `when` words
+ * ("16", "in the dark"). None while the AC is set by hand or typed in the sheet's AC field (its pop-up says "Set by
+ * hand" for both), since nothing is counted then; none while the worked AC has no number.
+ */
+export function acAtTimesLines(fieldValue: string | null, worked: AcWorkedOut, setByHand: number | null = null): { number: string; words: string }[] {
+  if (setByHand !== null || fieldValue !== null || worked.value === null) return [];
+  return (worked.atTimes ?? []).map((a) => ({ number: acNumber(a.value), words: a.when }));
 }
 
 /**
