@@ -150,6 +150,13 @@ describe('log lines in plain words', () => {
     expect(say(event('event.undo', { before: { approval: 'approved' }, after: { approval: 'pending' }, revertsEventId: 'event-y' }))).toBe(
       "Priya undid a change to Wren’s approval.",
     );
+    // pp-32: undoing a grant names the bonus HP, and undoing a blow it took names both figures.
+    expect(say(event('event.undo', { before: { bonus_hp: 5, bonus_hp_source: { name: 'Lantern blessing' } }, after: { bonus_hp: 3, bonus_hp_source: { name: 'Reed luck' } }, revertsEventId: 'event-z' }))).toBe(
+      "Priya undid a change to Wren’s bonus HP.",
+    );
+    expect(say(event('event.undo', { before: { hp_current: 7, bonus_hp: 1 }, after: { hp_current: 8, bonus_hp: 4 }, revertsEventId: 'event-w' }))).toBe(
+      "Priya undid a change to Wren’s HP and bonus HP (back to 8).",
+    );
     expect(say(event('event.undo', { targetTable: 'campaigns', before: { name: 'B' }, after: { name: 'A' }, revertsEventId: 'event-z' }))).toBe(
       'Priya undid a change to the campaign.',
     );

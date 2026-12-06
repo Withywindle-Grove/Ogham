@@ -454,6 +454,8 @@ const COLUMN_WORDS: Record<string, string> = {
   name: 'name',
   level: 'level',
   hp_current: 'HP',
+  // pp-32: undoing a grant, or a blow the bonus took ("undid a change to Wren's HP and bonus HP").
+  bonus_hp: 'bonus HP',
   hp_max: 'HP max',
   backstory: 'backstory',
   notes: 'notes',
