@@ -98,7 +98,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
   const meals = mealsOf(entries);
   const talk = talkOf(entries);
   const cooking = info.camp.cooking ?? null;
-  // Who casts (D18's warning): their class in the setting has spellcasting.
+  // Who casts (D18's warning): their class in the setting has spellcasting, minor spells only aside (#717).
   const [casters, setCasters] = useState<Set<string>>(new Set());
   const memberKey = members.map((m) => m.id).join(',');
   useEffect(() => {

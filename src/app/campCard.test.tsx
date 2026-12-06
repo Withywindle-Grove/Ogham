@@ -297,7 +297,7 @@ describe('the Watches step and a class with minor spells only (#717)', () => {
 
   // Purpose: a minor-only caster alone on watch makes no "Casters on watch" line, and Split evenly leaves them on the
   // last watch when the marching order puts them there.
-  it.fails('a minor-only caster alone: no casters line, and Split evenly may put them on the last watch', async () => {
+  it('a minor-only caster alone: no casters line, and Split evenly may put them on the last watch', async () => {
     const onSet = vi.fn();
     await step({ fern: 'reed-whisperer' }, [['ash'], ['fern']], ['reed', 'ash', 'moss', 'bram', 'fern'], onSet);
     expect(screen.queryByText(/^Casters on watch/)).toBeNull();
@@ -307,7 +307,7 @@ describe('the Watches step and a class with minor spells only (#717)', () => {
 
   // Purpose: with a full caster on watch too, the line names only the full caster, and Split evenly keeps the full
   // caster off the last watch while the minor-only caster may take it.
-  it.fails('a minor-only caster with a full caster: the line names the full caster only, who alone is kept off the last watch', async () => {
+  it('a minor-only caster with a full caster: the line names the full caster only, who alone is kept off the last watch', async () => {
     const onSet = vi.fn();
     await step({ fern: 'reed-whisperer', bram: 'lantern-warden' }, [['bram'], ['fern']], ['reed', 'ash', 'moss', 'fern', 'bram'], onSet);
     expect(screen.getByText('Casters on watch: Bram')).toBeTruthy();
@@ -317,7 +317,7 @@ describe('the Watches step and a class with minor spells only (#717)', () => {
 
   // Purpose: with no full caster on watch (the party's full caster is off watch), a minor-only caster on watch makes
   // no "Casters on watch" line.
-  it.fails('no full caster on watch: a minor-only caster on watch makes no casters line', async () => {
+  it('no full caster on watch: a minor-only caster on watch makes no casters line', async () => {
     await step({ fern: 'reed-whisperer', bram: 'lantern-warden' }, [['ash'], ['fern']], ['reed', 'ash', 'moss', 'bram', 'fern']);
     expect(screen.getByText('Not on watch: Bram, Moss, Reed')).toBeTruthy();
     expect(screen.queryByText(/^Casters on watch/)).toBeNull();
