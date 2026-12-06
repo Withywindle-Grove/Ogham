@@ -16,7 +16,8 @@
 //   7. From the pack's own entry (the card's reader, then the row, then its pop-up): the item's pop-up reads "Slot Hand"
 //      and "Category Weapon", by the campaign's word, with no Part or Replaces row, and a category id never reads as
 //      another entry's name (fxl-5); a weapon whose range is set out in bands shows it on its row as one figure (FX1
-//      ⚑ 1, ruled 2026-12-06, "Bands as one figure").
+//      ⚑ 1, ruled 2026-12-06, "Bands as one figure"); a long note is cut to two lines on the row by its style, its
+//      words whole in the page and in the pop-up (fxl-10).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -314,5 +315,31 @@ describe("7. an item's row and pop-up, from the pack's entry (fxl-5; FX1 ⚑ 1)"
   it('shows a range set out in bands on the row as one figure', () => {
     draw(rushes, rows());
     expect(screen.getByRole('button', { name: 'Reed cutter: read it' }).textContent).toBe('Reed cutterDamage 1d6 Range 10 / 30 / 50 feetA hooked blade on a long pole.');
+  });
+
+  // Purpose (fxl-10; page 67, 67-14 to 67-16): a long note on an item's row is cut to two lines ending "…" by the row's
+  // own style, and only visually: the row keeps the words whole (a screen reader hears them all), the figures stand
+  // apart from the cut, and the pop-up the row opens reads the words whole.
+  it('cuts a long note to two lines on the row, and keeps it whole in the pop-up', async () => {
+    const long =
+      'Read for a turn before a crossing, it tells when the bar is safe to row over and when the ebb will strand a boat on the mud. Its last pages are a smuggler’s notes in a cramped hand.';
+    const almanac = entry('item', 'tide-almanac', 'Tide almanac', { category: 'weapon', weapon: { damage: '1d6' }, notes: long });
+    const reeds = piece('treasure', 'A tide almanac lies in the reeds.', { value: 'Item: tide-almanac' }, false);
+    const user = userEvent.setup();
+    draw(reeds, cardLinesAtHand([reeds], null, { ...read, entries: [rules, almanac] }).pieces[0]!);
+    const row = screen.getByRole('button', { name: 'Tide almanac: read it' });
+    const words = row.querySelector('.book-detail__rule')!;
+    expect(words.textContent).toBe(long);
+    expect(row.querySelector('.stat-line')!.contains(words)).toBe(false);
+    // The cut is the row's: two lines, ending "…" (the browser draws the "…"; the layout check measures the lines).
+    const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
+    const rule = /\.book-detail__rule\s*\{([^}]*)\}/.exec(fs.readFileSync('./src/app/BookDetail.css', 'utf8'))![1]!;
+    expect(rule).toMatch(/-webkit-line-clamp:\s*2;/);
+    expect(rule).toMatch(/\bline-clamp:\s*2;/);
+    expect(rule).toMatch(/overflow:\s*hidden;/);
+    await user.click(row);
+    const dialog = screen.getByRole('dialog', { name: 'Tide almanac' });
+    expect(dialog.textContent).toContain(long);
+    expect(dialog.querySelector('.book-detail__rule')).toBeNull();
   });
 });

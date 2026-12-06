@@ -10,7 +10,9 @@
 //   67-3 A. The marsh-fire's row reads its name and count, then "Damage 1d8" and "Range 10 / 30 / 50 ft", then the
 //        first words of its notes, each line under the last.
 //   67-13. In grey, a hidden piece is still told from a shown one by its eye: each eye says which it is.
-//   Messy (`fx1=messy`): ×999 alone on its row, a long weapon name and long notes, at 375 px with Larger text too.
+//   Messy (`fx1=messy`): ×999 alone on its row, a long weapon name and long notes, at 375 px with Larger text too, and
+//        on the tablet: the long notes stop at the end of their second line, and the pop-up reads them whole (fxl-10;
+//        67-14, 67-16 B and C).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -105,22 +107,43 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// Purpose: messy data at 375 px, with Larger text too: "×999" alone on its row and a long weapon name with long notes
-// wrap inside the card, whole, with nothing cut or scrolling sideways.
-for (const scheme of ['light', 'dark'] as const) {
-  for (const larger of [false, true]) {
-    test(`messy rows stay whole (375 px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await open(page, scheme, 'messy', larger);
-      const oil = page.getByRole('button', { name: 'Lamp oil, 999: read it' });
-      await expect(oil).toContainText('×999');
-      const fire = page.getByRole('button', { name: 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick: read it' });
-      await expect(fire).toContainText('Range 10 / 30 / 50 ft');
-      await expect(fire.locator('.book-detail__rule')).toContainText('until they leave it or the fire dies.');
-      await fire.scrollIntoViewIfNeeded();
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-      await shot(page, `messy${larger ? '-larger' : ''}`, 375, scheme);
-    });
+// Purpose: messy data at 375 px, with Larger text too, and on the tablet held sideways: "×999" alone on its row and a
+// long weapon name wrap inside the card, whole, with nothing scrolling sideways; the long notes stop at the end of their
+// second line, the figures whole above them (fxl-10; 67-14, 67-16 B), and the pop-up the row opens reads them whole
+// (67-14 right, 67-16 C).
+for (const [width, height, textSizes] of [
+  [375, 812, [false, true]],
+  [1180, 820, [false]],
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const larger of textSizes) {
+      test(`messy rows stay whole, long notes cut to two lines (${width} px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page, scheme, 'messy', larger);
+        const oil = page.getByRole('button', { name: 'Lamp oil, 999: read it' });
+        await expect(oil).toContainText('×999');
+        const fire = page.getByRole('button', { name: 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick: read it' });
+        await expect(fire).toContainText('Range 10 / 30 / 50 ft');
+        const words = fire.locator('.book-detail__rule');
+        // The words stay whole in the page (a screen reader hears them all); the row draws two lines of them.
+        await expect(words).toContainText('until they leave it or the fire dies.');
+        const drawn = await words.evaluate((el) => ({ lines: el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight), cut: el.scrollHeight > el.clientHeight + 1 }));
+        expect(Math.round(drawn.lines)).toBe(2);
+        expect(drawn.cut).toBe(true);
+        // The figures are never cut: they stand whole above the words.
+        const figures = fire.locator('.stat-line');
+        await expect(figures).toBeVisible();
+        expect((await figures.boundingBox())!.y).toBeLessThan((await words.boundingBox())!.y);
+        await fire.scrollIntoViewIfNeeded();
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await shot(page, `messy${larger ? '-larger' : ''}`, width, scheme);
+        await fire.click();
+        const popUp = page.getByRole('dialog', { name: 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' });
+        await expect(popUp.getByText(/until they leave it or the fire dies\./)).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        await shot(page, `messy-popup${larger ? '-larger' : ''}`, width, scheme);
+      });
+    }
   }
 }

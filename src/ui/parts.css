@@ -1498,6 +1498,18 @@ details[open] > summary > .disclosure::before {
   padding-inline-end: var(--space-2);
 }
 
+/* Variant split (fxl-12; page 67, 67-18 B, 67-19 B): a plain Undo at the foot's start, the accent at its end, their
+   middles level and 8 px apart at least. */
+.sheet-foot--split {
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheet-foot--split > .button-secondary {
+  align-self: center;
+}
+
 /* A plain accent in a sheet's foot keeps its own width on a phone too, as a dialog's accent does (Dialog.css): the
    phone's full-width primary (App.css) would stretch it across the sheet ("Import the .zip…", page 67, 67-12 E). */
 .sheet-foot > .button-primary {
@@ -1552,6 +1564,14 @@ details[open] > summary > .disclosure::before {
 @media (max-width: 699px) {
   .dialog.dialog--sheet:has([data-toast-above]) {
     max-height: min(90dvh, calc(100dvh - var(--toast-above-height, 0px) - var(--gutter) - var(--space-2)));
+  }
+
+  /* A Side sheet is the whole screen on a phone; one that asks for it by name (the Imported panel, fxl-11 and fxl-12;
+     67-19 A): with a toast over it, it stands at the foot and gives up the toast's height and its air at its top; with
+     none yet, the whole screen, as built. */
+  .dialog.dialog--side:not(.dialog--preview):has([data-toast-above='side']) {
+    align-self: flex-end;
+    height: calc(100dvh - var(--toast-above-height, 0px) - min(var(--toast-above-height, 0px), var(--gutter) + var(--space-2)));
   }
 }
 

@@ -66,7 +66,15 @@
   font-size: var(--text-14);
 }
 
+/* An item's words on its row stop at the end of their second line, ending "…" (fxl-10; page 67, 67-14 to 67-16): only
+   the place card draws an item's row, and its pop-up keeps the words whole. The cut is by the row's width, and visual
+   only: the words stay whole in the page, so a screen reader hears them all. */
 .book-detail__rule {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: var(--text-14);
 }
 
