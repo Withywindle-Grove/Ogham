@@ -4,7 +4,7 @@
 -- devices reloaded (a player; 2,615 pack entries, 651 items, 30 patches), and the character screen did not open. At that
 -- size on a local database a player's call took over a second and the GM's 7 ms: the time went to work repeated per row.
 --
--- What it changes, plainly. Three functions are made again; what each returns is unchanged, row for row.
+-- What it changes, plainly. Two functions are made again; what each returns is unchanged, row for row.
 --   private.patch_hides_target_field  replaces the newest (20261203160000_cursed_hidden_453.sql). Its `target` (the
 --                               patch's kind, heads, paths, ids and category) is worked out once per call
 --                               (`materialized`), not again for every entry the patch is held against. And an entry's
@@ -16,9 +16,9 @@
 --                               item's face falls back on (its category's word, private.category_singular) is read once
 --                               per category of the page, not once per item; private.face_name is written out in place
 --                               with the same expression. Which rows are sent, and every name and field, are unchanged.
---   private.item_face_data      replaces the newest (20261202130000_sf_409_replaces_off_face.sql). The visible part of
---                               the item is worked out once per call (`materialized`), not once for each of the six
---                               places that read it. The value is the same.
+-- private.item_face_data is deliberately not touched here: the player-pack loop redefines it
+-- (20261205210000_pp1_value_off_face.sql, not on main when this was written), and a copy of the older definition here
+-- would undo that change. Its speed-up follows on top of that definition.
 -- No table, column, grant, read rule or stored row changes. Drops, renames or deletes no data. Adds no function.
 
 -- builds on: private.patch_hides_target_field from 20261203160000_cursed_hidden_453.sql
@@ -153,27 +153,4 @@ language sql stable security definer set search_path = '' as $$
     where r.kind = 'item'
   ) f on true
   order by r.id;
-$$;
-
--- builds on: private.item_face_data from 20261202130000_sf_409_replaces_off_face.sql
-create or replace function private.item_face_data(whole jsonb) returns jsonb
-language sql immutable set search_path = '' as $$
-  -- Worked out once (`materialized`): written as a plain sub-select, the visible part was computed again for each
-  -- of the places below that read it.
-  with f as materialized (
-    select private.visible_part(coalesce(whole, '{}'::jsonb))
-      - array['name', 'bonus', 'cursed', 'properties', 'description', 'source', 'notes', 'appearsAs', 'noticed',
-              'unitName', 'pluralName', 'replaces'] as d
-  )
-  select f.d
-    || case when jsonb_typeof(f.d -> 'weapon') = 'object'
-         then jsonb_build_object('weapon', (f.d -> 'weapon') - 'magicBonus' - 'bonusVs') else '{}'::jsonb end
-    || case when jsonb_typeof(f.d -> 'armour') = 'object'
-         then jsonb_build_object('armour', (f.d -> 'armour') - 'magicBonus' - 'bonusVs') else '{}'::jsonb end
-    || case when jsonb_typeof(f.d -> 'fields') = 'object'
-         then jsonb_build_object('fields', (f.d -> 'fields') - private.hidden_labels(whole)
-           - array(select ff.label from private.fact_fields(whole) ff)) else '{}'::jsonb end
-    || case when jsonb_typeof(f.d -> 'charges') = 'object'
-         then jsonb_build_object('charges', (f.d -> 'charges') - 'unit' - 'units') else '{}'::jsonb end
-  from f;
 $$;
