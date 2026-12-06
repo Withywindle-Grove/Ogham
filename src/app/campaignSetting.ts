@@ -399,7 +399,16 @@ export interface PacksAndEntries {
   asOf?: string;
 }
 
-const keptRows = new Map<string, Promise<PacksAndEntries | null>>();
+/** A read of the rows: `started` turns true when it begins to ask the database (a read waits its turn; see below). */
+type RowsRead = { promise: Promise<PacksAndEntries | null>; started: boolean };
+const keptRows = new Map<string, RowsRead>();
+// One read of a campaign's rows at a time per person and campaign (performance review 2026-12-06). The read still in
+// flight, kept here through a forget: the next read starts when it has ended. Before, every forget while a read ran
+// let the next screen start another whole download beside it, and a change of the rules brings a forget per log
+// line: the live project's log showed 15 downloads of the library in 28 seconds from one device, 8 of them at once.
+const runningRows = new Map<string, Promise<void>>();
+// The device store's writes of the last read, so the next read's stamp check finds what was just downloaded.
+const storing = new Map<string, Promise<unknown>>();
 
 /** Entries in the order one read of them all would give (by row id), whichever copies they came from. */
 const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (b.entryId ?? '') ? -1 : (a.entryId ?? '') > (b.entryId ?? '') ? 1 : 0);
@@ -415,6 +424,7 @@ const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (
  */
 async function readThroughStore(db: Db, userId: string, campaignId: string): Promise<PacksAndEntries | null> {
   await claimDevice(userId);
+  await storing.get(`${userId}:${campaignId}`);
   // The database library answers a failed request with an error, not a throw; a throw (a stand-in, a bug) counts the same.
   const [packs, seenRev] = await Promise.all([loadCampaignPacks(db, campaignId), loadSeenRev(db, campaignId)]).catch(() => [null, null] as const);
   if (!packs || seenRev === null) {
@@ -432,11 +442,17 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
   const savedAt = new Date().toISOString();
   // Stored as received, by pack, under the stamps read before the download (a change in between moves a stamp, so
   // the copy is downloaded again next time: never kept wrongly).
+  const writes: Promise<unknown>[] = [];
   for (const packId of stale) {
     const pack = packs.find((p) => p.packId === packId)!;
-    void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
+    writes.push(Promise.resolve(storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) })));
   }
-  void storeCampaign({ userId, campaignId, packs, seenRev, savedAt });
+  writes.push(Promise.resolve(storeCampaign({ userId, campaignId, packs, seenRev, savedAt })));
+  // Not waited for here (the screen gets its rows at once); the next read of this campaign waits for them.
+  const key = `${userId}:${campaignId}`;
+  const written = Promise.allSettled(writes);
+  storing.set(key, written);
+  void written.then(() => storing.get(key) === written && storing.delete(key));
   const entries = [...packs.flatMap((pack) => current(pack)?.entries ?? []), ...downloaded].sort(byEntryId);
   return { packs, entries };
 }
@@ -455,18 +471,31 @@ export async function loadCampaignPacksAndEntries(db: Db, userId: string | null,
     return Promise.all([loadCampaignPacks(db, campaignId), loadCampaignEntries(db, campaignId)]).then(([packs, entries]) => (packs && entries ? { packs, entries } : null));
   }
   const key = `${userId}:${campaignId}`;
-  let loading = keptRows.get(key);
-  if (!loading) {
-    loading = readThroughStore(db, userId, campaignId);
+  let read = keptRows.get(key);
+  if (!read) {
+    // After the rules were forgotten while a read was still running: this read waits for that one to end, then asks.
+    const before = runningRows.get(key);
+    const mine: RowsRead = { started: !before, promise: Promise.resolve(null) };
+    const start = () => {
+      mine.started = true;
+      return readThroughStore(db, userId, campaignId);
+    };
+    mine.promise = before ? before.then(start) : start();
+    keptRows.set(key, mine);
+    const ended = mine.promise.then(
+      () => undefined,
+      () => undefined,
+    );
+    runningRows.set(key, ended);
+    void ended.then(() => runningRows.get(key) === ended && runningRows.delete(key));
     // A failed load isn't kept, so the next visit tries again.
-    keptRows.set(key, loading);
-    const mine = loading;
-    loading.then(
+    mine.promise.then(
       (value) => value === null && keptRows.get(key) === mine && keptRows.delete(key),
       () => keptRows.get(key) === mine && keptRows.delete(key),
     );
+    read = mine;
   }
-  const rows = await loading;
+  const rows = await read.promise;
   return rows && { packs: [...rows.packs], entries: [...rows.entries], ...(rows.asOf ? { asOf: rows.asOf } : {}) };
 }
 
@@ -502,7 +531,14 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
 
 /** Forget a campaign's setting rules (after the GM changes them), for everyone signed in on this device; all of them without one. */
 export function forgetCampaignSetting(campaignId?: string): void {
-  for (const map of [kept, keptRows]) {
-    for (const key of [...map.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) map.delete(key);
+  const named = (key: string) => campaignId === undefined || key.endsWith(`:${campaignId}`);
+  for (const key of [...kept.keys()]) if (named(key)) kept.delete(key);
+  // A read of the rows that is still waiting its turn will ask the database after this moment, so it is as fresh as
+  // a new one: it stays, and the screens that come now share it. With no campaign named (sign-out, a test's start)
+  // everything goes.
+  for (const [key, read] of [...keptRows]) if (named(key) && (read.started || campaignId === undefined)) keptRows.delete(key);
+  if (campaignId === undefined) {
+    runningRows.clear();
+    storing.clear();
   }
 }

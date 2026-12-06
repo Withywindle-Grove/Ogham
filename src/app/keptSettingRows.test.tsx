@@ -27,6 +27,10 @@ let campaignId: string;
 let entryReads: number;
 /** Set to make the campaign's entry read fail. */
 let entriesBroken: boolean;
+/** Set to make each entry read take a moment, so reads can overlap. */
+let entriesSlow: boolean;
+/** The most entry reads that ran at the same time. */
+let mostAtOnce: number;
 
 beforeEach(() => {
   forgetCampaignSetting();
@@ -52,6 +56,9 @@ beforeEach(() => {
   world.tables.library_entries.push({ id: 'e-lantern', pack_id: 'pack-mire', kind: 'item', pack_entry_id: 'reed-lantern', name: 'Reed lantern', data: { id: 'reed-lantern', category: 'gear' } });
   entryReads = 0;
   entriesBroken = false;
+  entriesSlow = false;
+  mostAtOnce = 0;
+  let running = 0;
   // The campaign's entries are asked for by campaign (`campaign_library`, hd-2): each ask is one read.
   const counted = world.db as unknown as { rpc: (name: string, args: Record<string, unknown>) => unknown };
   const rpc = counted.rpc.bind(counted);
@@ -59,6 +66,14 @@ beforeEach(() => {
     if (name === 'campaign_library') {
       entryReads += 1;
       if (entriesBroken) throw new Error('offline');
+      if (entriesSlow) {
+        running += 1;
+        mostAtOnce = Math.max(mostAtOnce, running);
+        return new Promise((done) => setTimeout(done, 5)).then(() => {
+          running -= 1;
+          return rpc(name, args);
+        });
+      }
     }
     return rpc(name, args);
   });
@@ -162,6 +177,51 @@ describe('the kept setting rules', () => {
     const second = await loadCampaignPacksAndEntries(world.db, user.id, campaignId);
     expect(second?.entries.map((e) => e.name)).toEqual(names);
     expect(names).toHaveLength(2);
+  });
+
+  // Purpose: while a download of the rules runs, forgetting them (a change of the rules brings one forget per log
+  // line) starts no second download beside it; the screens that come meanwhile share one read that follows it.
+  it('forgets while a download runs start no download beside it, and one read follows', async () => {
+    const user = await signedIn();
+    entriesSlow = true;
+    // A reader with nothing stored on the device yet, so the first read downloads.
+    const reader = `${user.id}-fresh`;
+    const first = loadCampaignPacksAndEntries(world.db, reader, campaignId);
+    const later: Promise<unknown>[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      forgetCampaignSetting(campaignId);
+      later.push(loadCampaignPacksAndEntries(world.db, reader, campaignId));
+    }
+    await Promise.all([first, ...later]);
+    expect(mostAtOnce).toBe(1);
+  });
+
+  // Purpose: the read that follows a forget asks the database after the forget, so it holds the change that caused it.
+  it('the read that follows a forget made during a download sees the change', async () => {
+    const user = await signedIn();
+    const first = loadCampaignPacksAndEntries(world.db, user.id, campaignId);
+    world.tables.library_entries.push({ id: 'e-witch', pack_id: 'pack-mire', kind: 'monster', pack_entry_id: 'reed-witch', name: 'Reed Witch', data: { id: 'reed-witch' } });
+    world.tables.packs[0]!.updated_at = '2026-11-02T12:00:00Z';
+    forgetCampaignSetting(campaignId);
+    const second = loadCampaignPacksAndEntries(world.db, user.id, campaignId);
+    await first;
+    expect((await second)?.entries.map((e) => e.name)).toContain('Reed Witch');
+    // A second change, forgotten while the follow-up read is already asking: a third read is made for it.
+    world.tables.library_entries.push({ id: 'e-eel', pack_id: 'pack-mire', kind: 'monster', pack_entry_id: 'mud-eel', name: 'Mud eel', data: { id: 'mud-eel' } });
+    forgetCampaignSetting(campaignId);
+    expect((await loadCampaignPacksAndEntries(world.db, user.id, campaignId))?.entries.map((e) => e.name)).toContain('Mud eel');
+  });
+
+  // Purpose: a download that fails does not block the read waiting behind it.
+  it('a read waiting behind a failed download still runs', async () => {
+    const user = await signedIn();
+    entriesBroken = true;
+    const first = loadCampaignPacksAndEntries(world.db, user.id, campaignId);
+    forgetCampaignSetting(campaignId);
+    const second = loadCampaignPacksAndEntries(world.db, user.id, campaignId);
+    await expect(first).rejects.toThrow('offline');
+    entriesBroken = false;
+    expect((await second)?.entries).toHaveLength(2);
   });
 
   it('a failed read is not kept: the next screen tries again', async () => {
