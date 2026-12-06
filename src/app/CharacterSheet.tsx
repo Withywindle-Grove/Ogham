@@ -1436,16 +1436,24 @@ function SheetView({
     scores,
     shortName: short,
     title: figures.filled.title,
+    // The kindred's and picked traits' xpBonus (pp-23, ⚑ B-3 ruled A): added in, a row each.
+    xpBonuses: figures.xpBonuses,
   });
   const titleField = fieldDefs.find(
     (f) => !f.hidden && f.fill?.trim() === "title",
   );
   const titleKey = titleField ? `figure:${titleField.key}` : "figure:title";
-  if (advancement.bonus)
+  if (advancement.experience)
     explained["explain:xpBonus"] = {
       title: "Experience bonus",
       lines: [
-        `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+        ...(advancement.bonus
+          ? [
+              `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+            ]
+          : []),
+        // A row each for the kindred's and picked traits' bonus, named by its source (pp-23): "Stone kin: +10%".
+        ...advancement.experience.parts.map((p) => `${p.source}: ${p.value}`),
       ],
     };
   // A spell's entry (its rules), as creation's First spells opens it.
@@ -1818,6 +1826,8 @@ function SheetView({
     className,
     scores,
     label: (k: string) => abilityName(k).long,
+    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
+    traits: figures.pickedTraits,
   };
   const savesBlock =
     saves.length > 0 ? (
@@ -2110,14 +2120,15 @@ function SheetView({
     ...traitRows(["class", "options"]),
     ...traitPowerRows,
     ...figureRows,
-    ...(advancement.bonus
+    ...(advancement.experience
       ? [
           {
             key: "xp-bonus",
             name: "Experience bonus",
-            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads.
-            figure: advancement.bonus.value,
-            said: `Experience bonus ${advancement.bonus.value}: how it's worked out`,
+            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads. The whole bonus: the
+            // prime requisite's and the kindred's and picked traits' added in (pp-23).
+            figure: advancement.experience.value,
+            said: `Experience bonus ${advancement.experience.value}: how it's worked out`,
             onOpen: () => setOpen("explain:xpBonus"),
           },
         ]

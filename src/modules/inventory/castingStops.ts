@@ -1,6 +1,7 @@
 // Gear that stops a class casting (docs/07 spellcasting.blockedBy; ruled 2026-10-25, B25): it can still be worn, and
 // the character gets the derived status. Moved out of equipWarnings.ts (cs-10), which re-exports it. Pure.
 import type { Value } from '../library/expression.ts';
+import { isMinorCaster } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
@@ -24,7 +25,8 @@ export interface CastingStop {
 export function castingStoppedBy(character: Value, item: Value): CastingStop | null {
   if (!isRecord(character) || !isRecord(character.class) || !isRecord(item)) return null;
   const casting = character.class.spellcasting;
-  if (!isRecord(casting) || !isRecord(casting.blockedBy)) return null;
+  // A caster of minor spells only (pp-13) has no casting to stop: no casting status, whatever the pack writes.
+  if (!isRecord(casting) || !isRecord(casting.blockedBy) || isMinorCaster(character.class)) return null;
   const rule = casting.blockedBy;
   const castingType = typeof casting.castingType === 'string' ? casting.castingType : '';
   const types = strings(rule.castingTypes);

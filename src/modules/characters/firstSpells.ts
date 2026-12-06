@@ -14,6 +14,7 @@ import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
 import { listChoicesOf } from './spellListPick.ts';
+import { knownListId } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -473,7 +474,8 @@ export function firstSpellsPlan(
   // The step holds the pick alone until a list is picked (cl-4), a kindred's grant too.
   const kindredFirst = race && isRecord(race.data.firstSpells) && !waiting ? race.data.firstSpells : null;
   const classId = klass.packEntryId;
-  const listId = classPart ? (lists.length > 0 ? (listPicked ?? '') : text(classPart.casting.listId)) : '';
+  // A minor-only caster (pp-13) has no list of its own: its `known.listId` is the list it casts from.
+  const listId = classPart ? (lists.length > 0 ? (listPicked ?? '') : text(classPart.casting.listId) || knownListId(classPart.casting)) : '';
   const keys = [classId, listId].filter(Boolean);
   // The levels hold only spells in play (the shared reader): one an option switches off is on no level, so a level
   // may be empty, and the step never asks for picks from it (of-2's safety net, below).
@@ -484,6 +486,13 @@ export function firstSpellsPlan(
   const byLevel = classPart ? withSwaps(classList, patron, classId, (id) => inPlay.has(id), classListOf).list : classList;
   const levelOf = (id: string) => [...byLevel.entries()].find(([, ids]) => ids.includes(id))?.[0] ?? anyListLevel(id, setting.lists, setting.spells);
   const classListEntry = setting.lists.find((l) => l.packEntryId === listId) ?? null;
+  // The list the `known` picks come from (pp-13): `known.listId`, else the class's own (the one picked, cl-4).
+  const knownFrom = (classPart && isRecord(classPart.casting.known) ? text(classPart.casting.known.listId) : '') || listId;
+  const knownListEntry = knownFrom === listId ? classListEntry : (setting.lists.find((l) => l.packEntryId === knownFrom) ?? null);
+  const knownByLevel =
+    knownFrom === listId
+      ? byLevel
+      : new Map([...classSpellList('', knownFrom, setting.lists, entriesInPlay(setting.spells))].map(([at, ids]) => [at, ids.filter((id) => !off.has(id))] as const));
   const choice = (id: string, at = levelOf(id)) => spellChoice(id, at, setting.spells, keys, level, classListEntry);
 
   const given = classPart ? givenIds(classPart.first).map((id) => choice(id)) : [];
@@ -505,7 +514,8 @@ export function firstSpellsPlan(
     const n = knownCount(known, level);
     // Any list level the class's list has (of-6, G-119: glamours or runes kept at level 1); 0 by default.
     const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
-    if (n > 0) cantrips = pickPlan(n, (byLevel.get(at) ?? []).map((id) => choice(id, at)));
+    const knownKeys = [classId, knownFrom].filter(Boolean);
+    if (n > 0) cantrips = pickPlan(n, (knownByLevel.get(at) ?? []).map((id) => spellChoice(id, at, setting.spells, knownKeys, level, knownListEntry)));
   }
 
   // Learned at level N (dec-1b): each level of `learnByLevel` from 2 to this one, from the spell levels the class casts
@@ -528,11 +538,11 @@ export function firstSpellsPlan(
   const magic = fromKindred || (classShows && type !== 'book' && type !== 'divine');
   // Powers, runes or knacks are named by their list (the pack's word); a book's or prayers' known block, and a level-0
   // known block beside first spells on any class, by the list's name for its level (lv-1, pf-22), else "Level 0".
-  const listName = classListEntry?.name.trim() ?? '';
+  const listName = knownListEntry?.name.trim() ?? '';
   const knownLevel = isRecord(known) && typeof known.listLevel === 'number' ? known.listLevel : 0;
   const hasFirst = !!casting && isRecord(casting.firstSpells);
   const knownByList = !!(type !== 'book' && type !== 'divine' && listName && (knownLevel > 0 || !hasFirst));
-  const knownName = levelNameOf(classListEntry, knownLevel);
+  const knownName = levelNameOf(knownListEntry, knownLevel);
   const knownTitle = knownByList ? listName : levelWord(knownName, knownLevel, 'title');
   return {
     classId,

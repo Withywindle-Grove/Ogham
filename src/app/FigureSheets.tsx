@@ -17,10 +17,12 @@ const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.
 /**
  * A Save tile's at-times lines from its working (pp-24, row 3 of plans/dec-15-save-bonus.md): a line a condition, the
  * number to roll then and "vs" and the condition's words, heard "against" (two sources on one condition are already one
- * row, ruling 6). A bonus every save shares (`shared`) is on no tile (pp-30's note 2).
+ * row, ruling 6). The pack's short word, where it gives one, is what the eye reads ("10 vs rot"); the tile is heard
+ * with the whole words ("10 against marsh-rot fever"; pp-15). A bonus every save shares (`shared`) is on no tile
+ * (pp-30's note 2).
  */
 export const saveAtTimesLines = (working: SaveWorking): AtTimesLine[] =>
-  working.atTimes.map((row) => ({ number: String(row.number), words: `vs ${row.condition}`, heard: `against ${row.condition}` }));
+  working.atTimes.map((row) => ({ number: String(row.number), words: `vs ${row.short ?? row.condition}`, heard: `against ${row.condition}` }));
 
 /**
  * Five named tiles (the Save tile), the pack's short names, and under them the Saves line (sv-1, plan

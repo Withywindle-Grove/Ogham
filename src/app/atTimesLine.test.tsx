@@ -22,7 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
-import { acAtTimesLines, workOutAc, type AcWorkedOut, type Save } from '../modules/characters/play.ts';
+import { acAtTimesLines, saveModifierLines, workOutAc, type AcWorkedOut, type Save } from '../modules/characters/play.ts';
 import type { AttackFigures } from '../modules/characters/sheetCombat.ts';
 import { saveWorking, type SaveWorkingInput } from '../modules/characters/saveWorking.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -129,6 +129,21 @@ describe('a Save tile with its at-times line (pp-24, row 3)', () => {
     render(<SaveRow saves={[{ ...FEVER, value: '12', atTimes: [{ number: '10', words: 'vs rot', heard: 'against marsh-rot fever' }] }]} onOpen={() => undefined} />);
     const tile = screen.getByRole('button', { name: 'Fever 12, 10 against marsh-rot fever: where it comes from' });
     expect(lines(tile)).toEqual([`10${NBSP}vs rot`]);
+  });
+
+  it("the pack's short word is what the tile's line shows; the tile is heard, and its Breakdown says, the whole words (pp-15)", async () => {
+    // Purpose (64-B1): a `saveBonus` with `short` reads "10 vs rot" on the tile, is heard "10 against marsh-rot fever",
+    // and the save's Breakdown names "marsh-rot fever" whole, never the short word; a bonus with none keeps its words.
+    const race = { saveBonus: [{ bonus: 5, vs: 'marsh-rot fever', short: 'rot', saves: ['F'] }, { bonus: 2, vs: 'venom', saves: ['F'] }] };
+    const into = input(race);
+    render(<SaveTiles saves={[FEVER]} rules={[]} rulesSets={HIGH} source={null} working={(s) => saveWorking(s.key, into)} modifiers={(s) => saveModifierLines(s.key, into)} />);
+    const tile = screen.getByRole('button', { name: 'Fever 15, 10 against marsh-rot fever, 13 against venom: where it comes from' });
+    expect(lines(tile)).toEqual([`10${NBSP}vs rot`, `13${NBSP}vs venom`]);
+    await userEvent.setup().click(tile);
+    const sheet = screen.getByRole('dialog', { name: 'Fever' });
+    expect(within(sheet).getByText('Vs marsh-rot fever: +5 from Bog folk.')).toBeTruthy();
+    expect(sheet.textContent).not.toContain('vs rot');
+    expect(sheet.textContent).not.toMatch(/Vs rot\b/);
   });
 });
 

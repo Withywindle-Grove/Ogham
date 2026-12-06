@@ -400,12 +400,14 @@ export function FactsRow({ facts, onOpen, centred = false }: { facts: readonly F
 /**
  * A player's tap on a fact (PL8): the app's centred pop-up in the book's faces, the fact's state as labelled lines (the
  * book's labelled line, as the Weather sheet's), then "The rule" in the book's format with its source. No rule where the
- * player's copy of the setting has no words for it (or keeps them for the GM): the state alone.
+ * player's copy of the setting has no words for it (or keeps them for the GM): the state alone. Light's rule is a
+ * labelled line of its own under the state (`ruleLines`, pp-15), not the book-format rule.
  */
 export function FactSheet({
   title,
   lines,
   rule,
+  ruleLines = null,
   onClose,
   foot = null,
   step = null,
@@ -413,6 +415,8 @@ export function FactSheet({
   title: string;
   lines: readonly FactLine[];
   rule: readonly RuleBlock[];
+  /** Labelled lines drawn by the caller under the state (Light's "The rule.", pp-15: words with link marks). */
+  ruleLines?: ReactNode;
   onClose: () => void;
   /** The pop-up's one act at its foot (Light's "Light", PL8). */
   foot?: ReactNode;
@@ -440,6 +444,7 @@ export function FactSheet({
               {line.words && <DiceWords>{line.words}</DiceWords>}
             </p>
           ))}
+          {ruleLines}
           {rule.length > 0 && (
             <>
               <h3 className="book-subhead">The rule</h3>

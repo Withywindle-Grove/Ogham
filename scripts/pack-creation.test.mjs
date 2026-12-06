@@ -361,4 +361,20 @@ describe('pack:check on the bonuses', () => {
   it('says nothing about the ruled shapes', () => {
     expect(creationNotes({ rulesSets: [bonusRules], races: [thistleKin], classes: [hedgeAbbot] }).filter((n) => /Bonus/.test(n))).toEqual([]);
   });
+
+  // Purpose (pp-23): a kindred's or a trait-list entry's xpBonus or retainerLoyaltyBonus that is not a whole number is
+  // named, and whole ones pass quietly.
+  it('reads xpBonus and retainerLoyaltyBonus as whole numbers on a kindred and a trait entry', () => {
+    const notes = creationNotes({
+      rulesSets: [bonusRules],
+      races: [{ id: 'moss-kin', name: 'Moss kin', xpBonus: 10, retainerLoyaltyBonus: 1 }, { id: 'reed-kin', name: 'Reed kin', xpBonus: '10%', retainerLoyaltyBonus: 0.5 }],
+      traitLists: [{ id: 'hedge-gifts', name: 'Hedge gifts', entries: [{ id: 'bark-hide', name: 'Bark hide', xpBonus: 5 }, { id: 'owl-eye', name: 'Owl eye', xpBonus: 2.5, retainerLoyaltyBonus: 'one' }] }],
+    }).filter((n) => /xpBonus|retainerLoyaltyBonus/.test(n));
+    expect(notes).toEqual([
+      expect.stringMatching(/^races: "reed-kin": xpBonus should be a whole percent/),
+      expect.stringMatching(/^races: "reed-kin": retainerLoyaltyBonus should be a whole number/),
+      expect.stringMatching(/^traitLists: "hedge-gifts", "owl-eye": xpBonus should be a whole percent/),
+      expect.stringMatching(/^traitLists: "hedge-gifts", "owl-eye": retainerLoyaltyBonus should be a whole number/),
+    ]);
+  });
 });

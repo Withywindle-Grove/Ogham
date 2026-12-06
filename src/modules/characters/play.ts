@@ -722,6 +722,8 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
+  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
+  traits?: readonly { name: string; saveBonus?: unknown }[];
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -785,7 +787,7 @@ export function saveModifierParts(m: Record<string, unknown>, input: SaveModifie
  *  - a save modifier read from the kindred's own field (`{ raceField }`, pf-21): "Vs hexes: +2 from Marsh-born.", nothing
  *    at 0; a value carrying two shapes is read fill, then raceField, then from, as explain.ts reads it;
  *  - the kindred's bonus by its Constitution row (`saveBonusByCon`) for the saves it names ("Vs poison: +3 from Stone
- *    kin."), and the kindred's and class's `saveBonus` ("To the roll: +2 from Lantern Warden.").
+ *    kin."), and the kindred's, class's and each picked trait's `saveBonus` ("To the roll: +2 from Lantern Warden.").
  * A part that gives nothing is left out; none at all means no section. The class-and-level number is where the save
  * comes from, not a modifier, so it is never here. No new arithmetic: each part is a number the pack gives.
  */
@@ -807,6 +809,7 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
   }
   for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
   for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
+  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
   return lines;
 }
 
