@@ -1,12 +1,12 @@
 ---
-status: written 2026-12-06 from Francis's `/to-spec` (the performance loop, step 2; no interview: everything was ruled at the two sittings A). The test seams and the technical decisions below were taken by the Fable advisor, for Francis (his rule of 6 December: every decision in this loop may be taken by a Fable advisor serving as a performance expert). Seam 1 the database (read functions and the tick); seam 2 the store and the command path in Vitest; seam 3 the real browser (the layout job, with the request counter folded into it).
+status: written 2026-12-06 from Francis's `/to-spec` (the performance loop, step 2; no interview: everything was ruled at the two sittings A). The test seams and the technical decisions below were taken by the Fable advisor, for Francis (his rule of 6 December: every decision in this loop may be taken by a Fable advisor serving as a performance expert). Seam 1 the database (read functions and the tick); seam 2 the store and the command path in Vitest; seam 3 the real browser (the layout job, with the request counter folded into it). Sitting B ruled 6 December: ⚑ 1 to ⚑ 18 below (Francis; ⚑ 3 and ⚑ 8 by the Fable advisor, technical).
 loop: the performance loop (one spec: the store, its first three screens, and the states of pa-10)
 rulings: docs/design/rulings/performance-architecture-2026-12-06.md (pa-1 to pa-11, the numbers of pa-6); docs/design/rulings/perf-states-a-2026-12-06.md (pst-1 to pst-14); 09 lines of 6 December ([process] speed for seven people; [ui]/[words]/[perm] pst lines); the advisor's lines in docs/09-new/spec-performance-store.md
 intents: docs/intents/performance-loop-2026-12-06.md; docs/intents/performance-architecture-2026-12-06.md
 reviews: docs/reviews/performance-2026-12-06.md (stage 1); docs/reviews/performance-architecture-2026-12-06.md (the proposal); docs/reviews/performance-architecture-pass-2026-12-06.md (the pass, F1 to F8)
 mockups: december/71-perf-states-sitting-a.html (page 71), approved 2026-12-06 (the tablet by Francis, the phone by Claude after Home Two's re-audit): the states only (pst). The store's slices: none: data and logic only (pa-10: a moved screen shows the same pictures as today)
-order: P0 the request counter (the baseline before any change); P1 the tick and `scene_for_players`; P6 the reads-in-flight cap beside P1; P2 the store and `PartyGroups`; P3 `SceneTime`'s player path (the stop rule is measured here); P4 the Player tab; P5 the Pack tab; P7 predictions and the queue; P8 page 71's states. Dates: pa-7 (the test-project pass by 16 December; Francis decides on 17 December what goes live)
-estimate: 14 / 20 / 30 builder turns, low / likely / high, before review rounds (9 tickets: P0 to P8). Not measured: `SceneTime.tsx` is 3,564 lines and its player path is the largest unknown
+order: P0 the request counter (the baseline before any change); P1 the tick and `scene_for_players`; P6 the reads-in-flight cap, built early (⚑ 1: as soon as P0's baseline gives its number); P2 the store and `PartyGroups`; P3a `SceneTime`'s player path; P3b the five shared readers (the stop rule is measured here); P3c the other player-tab readers (⚑ 7); P4 the Player tab; P5 the Pack tab; P7 predictions and the queue; P8 page 71's states. Dates: pa-7 (the test-project pass by 16 December; Francis decides on 17 December what goes live)
+estimate: 14 / 20 / 30 builder turns, low / likely / high, before review rounds (11 tickets: P0 to P8, P3 in three: P3a, P3b, P3c). Not measured: `SceneTime.tsx` is 3,564 lines and its player path is the largest unknown
 ---
 
 # Spec: the campaign store (performance loop)
@@ -92,7 +92,7 @@ The screens move in this order: the players' Scene, the Player tab, the Pack tab
 - It calls the existing player functions (`scene_pieces`, `place_card_for_players`, `map_for_players`, `campaign_ways_on` and the rest the facts list); it never holds a second copy of their rules.
 - Where they live (scout, 6 December): `scene_pieces(campaign, as_player)` and `place_card_for_players(campaign, as_player)` in `supabase/migrations/20261122150000_c15f_reads_as_player.sql:40`, `:105`; `map_for_players(campaign)` in `20261122140000_p5_players_map.sql:44`; `campaign_ways_on(campaign)` in `20261203235500_renamed_route_ends_465.sql:14`. `map_for_players` and `campaign_ways_on` have no `as_player` version today: P1's migration adds one of each (new functions; the one-argument versions stay), so that the GM's view of a player's Scene reads as that player.
 - The answer carries the caller's role, because roles are read only at sign-in today (`src/core/currentUser.ts:5-19`).
-- A refused read (no right) empties that screen (pst-5). No answer keeps the last content (pst-4). The two are told apart. Nothing sets the refused flag today: P1 must define how `scene_for_players` signals a refusal, as distinct from no answer, and test it. The precedent in the code: commands refuse with errcode `42501` ("You don't have permission to do that."; for example `purse_spend`, `dec_6b_purse_commands.sql:363`). The shape is ⚑ 6.
+- A refused read (no right) empties that screen (pst-5). No answer keeps the last content (pst-4). The two are told apart. Nothing sets it today; P1 defines it and tests it (⚑ 6, ruled 6 Dec): on a refusal the read function returns a plain "refused" marker and no data, and the store shows the emptied state; a timeout or a network error is no answer, and the store keeps the last content. The precedent in the code: commands refuse with errcode `42501` ("You don't have permission to do that."; for example `purse_spend`, `dec_6b_purse_commands.sql:363`). P4's and P5's read functions use the same marker.
 - Then `player_tab_for_players` (P4) and `pack_for_players` (P5), built the same way. Each needs its own migration: P4's adds `public.player_tab_for_players` and the part functions it needs; P5's adds `public.pack_for_players` and its parts. New functions only, nothing dropped or renamed; each goes to the test project first.
 
 ### The store (pa-3, pa-9; advisor D9, D10a, D10h)
@@ -102,9 +102,10 @@ The screens move in this order: the players' Scene, the Player tab, the Pack tab
 - A device that was asleep or offline reads again before a person can tap.
 - Sign-out, or another person signing in, clears the store, as the pack cache is cleared today (`src/app/App.tsx:105`).
 - The precedent inside the app is the `Messaging` context (`src/app/Messages.tsx:76-92`).
-- **The border (pa-9).** Outside the store, each keeping its present path: the setting rules and library (`campaign_packs`, `campaign_library`, `campaign_exceptions`, `campaign_calendars`, `library_entries`, the setting columns of `campaigns`, the pack places cache); the log view (`events`, `notes`, the log names read); pictures (`assets`, `scene_pictures`, `scene_town_pictures`, storage files, signed links). The texts of place cards, knowledge and maps are in the store; their pictures are outside. `campaigns` is split by use: its clock and expedition columns are in the store. Every other table the three screens read is in the store: `campaign_clocks`, `sessions`, `expeditions`, `actors`, `character_play`, `character_alignments`, `character_lights`, `character_statuses`, `status_secrets`, `party_group_members`, `marching_orders`, `travel_groups`, `travel_group_secrets`, `group_lost`, `carrier_loads`, `weather_rolls`, `camps`, `camp_entries`, `requests`, `inventory_lines`, `inventory_line_secrets`, `locations`, `purses`, `messages`, and the answers of `item_truths` and the player functions.
+- **The border (pa-9).** Outside the store, each keeping its present path: the setting rules and library (`campaign_packs`, `campaign_library`, `campaign_exceptions`, `campaign_calendars`, `library_entries`, the setting columns of `campaigns`, the pack places cache); the log view (`events`, `notes`, the log names read); pictures (`assets`, `scene_pictures`, `scene_town_pictures`, storage files, signed links). The texts of place cards, knowledge and maps are in the store; their pictures are outside. `campaigns` is split by use: its clock and expedition columns are in the store; P1 does the split (⚑ 15, ruled 6 Dec). Every other table the three screens read is in the store: `campaign_clocks`, `sessions`, `expeditions`, `actors`, `character_play`, `character_alignments`, `character_lights`, `character_statuses`, `status_secrets`, `party_group_members`, `marching_orders`, `travel_groups`, `travel_group_secrets`, `group_lost`, `carrier_loads`, `weather_rolls`, `camps`, `camp_entries`, `requests`, `inventory_lines`, `inventory_line_secrets`, `locations`, `purses`, `messages`, and the answers of `item_truths` and the player functions.
+- **Who checks the border (⚑ 10 and ⚑ 14, ruled 6 Dec).** P2 checks this list table by table against the code and names each table store or outside in its `pr-text.md`. P2 holds the rule "texts in the store, pictures outside"; P1 and P5 follow it.
 - **The five readers shared by all three tabs** (`useLogVersion` in `Messages.tsx:82`, `TopRow.tsx:258`, `PlayerScreen.tsx:178`, `packFinds.ts:135`, `stashToast.ts:27`): each moves to the store with the first screen that reads it, or the spec's ticket names it "outside" with its reason. Left on the old path, "2 requests per tap" is out of reach.
-- **How many readers (scout, 6 December, `grep` on the base).** `useLogVersion` is defined in `src/app/campaignLog.tsx:94` and used in 38 files under `src/` (39 with `campaignLog.test.tsx`). Following imports from `src/app/PlayerScreen.tsx`, 29 of them can mount on a player's three tabs (an upper bound: the graph also counts GM-only branches and sheets). Beyond the five above and the files P2 and P3a move, they are `ActivityButtons`, `CallsToAdventure`, `CompanyPage`, `KnowledgeSheet`, `LinkedNote`, `MarchingOrder`, `PersonSheet`, `PlaceCard`, `PlayersTown`, `RequestCard`, `SceneFinds`, `StockTable`, `TownActions`, `WaitingForYou`, `WeatherCard`, `WhatWeKnow`, `placeLinesAtHand` (17 files, all `src/app/`). "2 per tap" needs each one that mounts on a moved tab to read the store or be named outside. With the five, P3b would reach about 22 files, over the 15-file limit: ⚑ 7.
+- **How many readers (scout, 6 December, `grep` on the base).** `useLogVersion` is defined in `src/app/campaignLog.tsx:94` and used in 38 files under `src/` (39 with `campaignLog.test.tsx`). Following imports from `src/app/PlayerScreen.tsx`, 29 of them can mount on a player's three tabs (an upper bound: the graph also counts GM-only branches and sheets). Beyond the five above and the files P2 and P3a move, they are `ActivityButtons`, `CallsToAdventure`, `CompanyPage`, `KnowledgeSheet`, `LinkedNote`, `MarchingOrder`, `PersonSheet`, `PlaceCard`, `PlayersTown`, `RequestCard`, `SceneFinds`, `StockTable`, `TownActions`, `WaitingForYou`, `WeatherCard`, `WhatWeKnow`, `placeLinesAtHand` (17 files, all `src/app/`). "2 per tap" needs each one that mounts on a moved tab to read the store or be named outside. With the five, one ticket would reach about 22 files, over the 15-file limit, so it is split (⚑ 7, ruled 6 Dec): P3b keeps the five shared readers; P3c takes these 17 files, each to the store or named outside with its reason.
 
 ### Moving the screens (pa-5; advisor D3, D8)
 - The players' Scene first. It mounts `SceneTime` (`src/app/PlayerScreen.tsx:560`); `SceneTime` decides `gm = isGm && player === undefined` (`src/app/SceneTime.tsx:238`) and makes about 15 reads that run for a player as well (`SceneTime.tsx:427-453`, `:584-680`, `:738-771`). The pass's F6 ("GM only") was wrong: slice 1 moves `PartyGroups` (P2) and then `SceneTime`'s player path (P3). The GM's path in `SceneTime` does not move in this loop.
@@ -118,29 +119,29 @@ The screens move in this order: the players' Scene, the Player tab, the Pack tab
 - The prediction lives in the command, once (hard rule 3): a command may declare what it changes in the store; `runCommand` (`src/core/commands.ts:106`) applies it, sends the write and, on the answer, keeps or takes it back.
 - One queue per device and campaign, in order. Every command joins it while a predicted tap waits, Undo included; Undo stays tappable and runs when the queue is empty. A read's answer never overwrites a waiting prediction.
 - No answer: at 10 s the request is aborted and never sent again by itself (the database stops a signed-in request at 8 s, so by 10 s it has landed or died). One read follows; the value's control waits for that read.
-- A late landing must be harmless. `character.setHp` sets an absolute value and `inventory.move` is repeat-safe by request id (`docs/02-architecture.md`, Offline), so both are safe. The spec said `purse.spend` sends no request id and that P7 adds one (a new version of `purse_spend`). The code (scout and designer, 6 December) shows otherwise: every logged command's rpc carries its request id and part in the `x-grimoire-command` header (`taggedDb`, `src/core/eventTags.ts:58-65`, from `runCommand`, `src/core/commands.ts:122-128`), and `purse_spend` already skips a repeat through `private.repeated_request('purses', …)` (`supabase/migrations/20261114090000_dec_6b_purse_commands.sql:370`; the check in `20261029160000_m5_intents.sql:51`). Its own comment names one gap: a retry whose transaction began before the original's can still apply twice (`dec_6b_purse_commands.sql:366-369`). Neither `grimoire.request_id` (set only for a coin Undo's own lines, `:562`) nor `public.logged_commands` (`purse.spend` is already a logged type) needs a change. Whether P7 still needs a migration is ⚑ 8; the database test "the same id twice spends once" stays either way.
-- Today `purse.spend` shows a refusal as an inline alert in the purse sheet (`src/app/PurseSheet.tsx:227`). Under pst-1 the predicted spend's refusal is the error toast; whether the sheet's inline alert stays for the typed amount is P7's to keep as built.
+- A late landing must be harmless. `character.setHp` sets an absolute value and `inventory.move` is repeat-safe by request id (`docs/02-architecture.md`, Offline), so both are safe. The spec said `purse.spend` sends no request id and that P7 adds one (a new version of `purse_spend`). The code (scout and designer, 6 December) shows otherwise: every logged command's rpc carries its request id and part in the `x-grimoire-command` header (`taggedDb`, `src/core/eventTags.ts:58-65`, from `runCommand`, `src/core/commands.ts:122-128`), and `purse_spend` already skips a repeat through `private.repeated_request('purses', …)` (`supabase/migrations/20261114090000_dec_6b_purse_commands.sql:370`; the check in `20261029160000_m5_intents.sql:51`). Its own comment names one gap: a retry whose transaction began before the original's can still apply twice (`dec_6b_purse_commands.sql:366-369`). Neither `grimoire.request_id` (set only for a coin Undo's own lines, `:562`) nor `public.logged_commands` (`purse.spend` is already a logged type) needs a change. P7 has no migration (⚑ 3 and ⚑ 8, ruled 6 Dec by the Fable advisor, technical): the overlap gap in `private.repeated_request` is real (a read, then a write behind a row lock; `e.created_at < now()` against a `clock_timestamp` default), but P7 never resends a spend under its first id: `runCommand` mints a fresh id for each command, `spendCoin` passes none, a tap is aborted at 10 s and never resent, and the per-device queue runs in order. The database test "the same id twice spends once" stays. If P7 ever resends under its first id, reopen: fix `repeated_request` or add a unique index.
+- Today `purse.spend` shows a refusal as an inline alert in the purse sheet (`src/app/PurseSheet.tsx:227`). Under pst-1 the predicted spend's refusal is the error toast; the sheet's inline alert stays for the typed amount (⚑ 16, ruled 6 Dec), and P7 adds a test that it does.
 - A refused tap in flight on something taken away goes back silently (pst-5).
 
 ### The states (page 71; pst-1 to pst-14; advisor D5)
 - The parts are built: `Toast` with `error` (`src/ui/parts.tsx:1081`), `SyncTag` (`parts.tsx:1068`), `OfflinePill` with its catching-up kind (`parts.tsx:1040`, `:1053`), the Error line `.form-error` (`src/app/SignIn.css:68-73`). `SyncTag` and `OfflinePill` are shown today only in the gallery; P8 puts them on screens as page 71 draws.
-- pst-1: the value goes back; the same toast turns in place into the error toast (no Undo, no Try again); a fresh error toast if it has gone. Words: what happened and where things stand, at most about 20 words, balanced wrap (pst-13 says `text-wrap: pretty`; the repo's balanced wraps use `text-wrap: balance`, `src/ui/parts.css:621`, `src/ui/creation.css:30`: which one is ⚑ 9).
+- pst-1: the value goes back; the same toast turns in place into the error toast (no Undo, no Try again); a fresh error toast if it has gone. Words: what happened and where things stand, at most about 20 words, balanced wrap: `text-wrap: balance`, as the repo's other balanced wraps (`src/ui/parts.css:621`, `src/ui/creation.css:30`); pst-13's `pretty` is corrected (⚑ 9, ruled 6 Dec).
 - pst-2: after 1 s, the dashed `SyncTag` beside each value not yet saved; gone when saved.
 - pst-3, pst-6, pst-12: after 1 s, the "Catching up…" pill in the header before its icons; tapped, "Showing the last values read. Fresh ones are on the way."; on the phone, the pill takes the top bar's title place and its sentence opens under the bar in the page's flow.
 - pst-4, pst-7, pst-10: "The server didn't answer." on the Error line at the top with Try again (secondary) beside it, under it on a phone; no warning sign; it moves the content down, as built.
 - pst-8: one fade on a value that went back after a refusal or no answer: a new token `--value-return: 600ms`, `ease-out`, background from `--tint` (`src/ui/tokens.css:24`, `:202`, `:265`) to none; no movement, no layout change. Under reduced motion, none. Never on pst-5's silent go-back.
 - pst-9: the tap's no-answer toast says "Not saved: the server didn't answer."
 - pst-5, pst-11: "You can no longer see this." with one secondary button that starts with a verb and names where it goes ("Go to the Scene", "See your campaigns"); everything that named the thing goes in the same read (header title, avatar, the browser tab's title, rows that led there); focus moves to the line as the one announcement.
-- pst-14: on the phone's Pack, Add item stays where `PackFoot` puts it (`src/app/PackParts.tsx:114`).
-- The 1 s thresholds are a design choice; the seven-device pass may move them.
+- pst-14: on the phone's Pack, Add item stays where `PackFoot` puts it (`src/app/PackParts.tsx:114`); P5 checks it does not move (⚑ 13, ruled 6 Dec).
+- The 1 s thresholds are a design choice. P0's pass reports how they fare; any move goes to Francis (⚑ 12, ruled 6 Dec).
 
 ### The reads-in-flight cap (pa-7; advisor D8)
-- A cap on how many reads one device sends at the same time, in `src/core/readFetch.ts` only, for any screen still on today's path. Built beside P1 so it exists before the 17th whatever else slips. Its number is set from the P0 baseline.
+- A cap on how many reads one device sends at the same time, in `src/core/readFetch.ts` only, for any screen still on today's path. Built early, beside P1, so it exists before the 17th whatever else slips (⚑ 1, ruled 6 Dec). Its number is set from the P0 baseline.
 
 ### What counts (pa-6; advisor D10c to e)
 - A request is a database REST call or rpc. Storage, auth and the Realtime socket do not count.
 - Targets: 2 or fewer per tap per device on a moved screen; about 10 for a player's Scene's first open; under 30 in all for seven devices once the four screens of pa-6 are moved; each read function under 200 ms as the slowest of seven callers at once on a local database; every device quiet within 1 s locally.
-- Each answer's size is reported (a note at 200 KB), not gated; Francis sets the limit after P3.
+- Each answer's size is reported by P0's counter (a note at 200 KB), not gated; Francis sets the limit after P3 (⚑ 11, ruled 6 Dec).
 
 ## Testing Decisions
 
@@ -150,7 +151,7 @@ A good test checks what a person or the database sees, not how the code gets the
 - Per read function: a player's answer equals what today's reads give that player, part by part. Prior art: `supabase/tests/p4-players-place-card.test.ts`, `c15f-reads-as-player.test.ts`, `dec-9-scene-hidden.test.ts`.
 - The pa-2 cases, one test each: a member removed, a role change, a group change, a reveal taken back. After each, the next read drops what the rules take away.
 - The tick: one transaction makes one tick per campaign; a removed member hears their own row; a non-member hears nothing; the tick carries no values; a campaign being deleted makes no tick.
-- `as_player`: the GM reading as a player gets that player's answer, not the GM's.
+- `as_player`: the GM reading as a player gets that player's answer, not the GM's (P1 tests it, though the GM's view stays off the store in this loop: ⚑ 17).
 - `purse_spend` with a request id: the same id twice spends once.
 
 ### Seam 2: the store and the command path (Vitest, a fake database)
@@ -165,7 +166,7 @@ A good test checks what a person or the database sees, not how the code gets the
 
 ## Out of Scope
 
-- The GM's Scene, the GM's path in `SceneTime`, and every screen after the Pack tab (a later loop, pa-5).
+- The GM's Scene, the GM's path in `SceneTime`, the GM's view of a player's Scene on the store (⚑ 17: the GM path, a later loop), and every screen after the Pack tab (a later loop, pa-5).
 - A disk copy of the store, offline reading and offline taps (pa-3; M9).
 - Next turn and Undo shown before the database agrees (pa-4: measured after the store; a later question if over 100 ms).
 - Row stamps and "what changed since" reads (pa-1: only for a table a measurement shows is too large).
@@ -176,32 +177,30 @@ A good test checks what a person or the database sees, not how the code gets the
 
 ## Further Notes
 
-- **⚑ 1 (for Francis, to hear before the 17th):** slice 1 is about twice the size the pass said, because the players' Scene runs through `SceneTime`. Whether three screens fit by the 17th is less likely (pa-7 already marked it not known).
-- **⚑ 2 (advisor's reading, for Francis to confirm or refuse):** a person's own tick row tells a removed member that their access changed, with no content. The advisor reads pa-1 as allowing it.
-- **⚑ 3 (technical, widens the loop):** P7's request id for `purse_spend` is a migration (a new function version; nothing dropped).
+- **⚑ 1, ruled 6 Dec:** slice 1 is about twice the size the pass said, because the players' Scene runs through `SceneTime`. Francis keeps the order and the fallback (pa-7), and P6 is built early.
+- **⚑ 2, ruled 6 Dec:** allowed. A removed member's own tick row tells them, with no content, that their access changed (pa-1).
+- **⚑ 3, ruled 6 Dec (Fable advisor, technical):** P7 has no migration; see Taps shown at once and ⚑ 8.
 - The seven-device pass, before and after each slice, goes in that ticket's `pr-text.md` (pa-5).
 - No number in this spec is measured yet. P0 is the first measurement.
-- **Push order (migrations:pending, 6 December):** `npm run migrations:pending -- --before 20261207000000` lists no migration on a remote branch that `origin/main` lacks, so nothing waits ahead of this spec: P1's migration goes first, then P3a's, P4's, P5's (and P7's if ⚑ 8 keeps it), in ticket order.
+- **Push order (migrations:pending, 6 December):** `npm run migrations:pending -- --before 20261207000000` lists no migration on a remote branch that `origin/main` lacks, so nothing waits ahead of this spec: the push order is P1, P3a, P4, P5 (P7 has no migration, ⚑ 8).
 
-### ⚑ for sitting B (scout's parts, 6 December)
+### ⚑ ruled at sitting B (6 December)
 
-Parts the scout did not find. Each is new by design unless said; Francis confirms it is meant to be built, and by which ticket.
-- **⚑ 4.** `campaign_ticks` (new; P1). `scene_for_players` (new; P1). `player_tab_for_players` (new; P4). `pack_for_players` (new; P5).
-- **⚑ 5.** The store, its hook and the prediction in a command (new; P2 and P7). The token `--value-return` (new; P7). The four new sentences of page 71 (new words; P7 and P8).
-- **⚑ 6.** How `scene_for_players` signals a refusal, as apart from no answer: nothing sets the refused flag today (The read functions). P1 must define it, or Francis rules the shape.
-- **⚑ 7.** P3b's size: the five shared readers plus the 17 other `useLogVersion` files on a player's tabs is about 22 files, over 15. Split P3b (a P3c for the 17), or name some of them outside.
-- **⚑ 8.** `purse_spend`'s request id: not missing; the code already applies a repeat once (Taps shown at once). Does P7 still need its migration, for the gap of two overlapping transactions, or is it cut?
-- **⚑ 9.** pst-13 says `text-wrap: pretty`; the repo's balanced wraps use `text-wrap: balance`. Which one?
+The scout's parts and the lines no ticket named, each with Francis's ruling (⚑ 3 and ⚑ 8 by the Fable advisor). The plain part says what Francis wants; no ticket is missing or too much, once P3b is split.
+- **⚑ 4, ruled 6 Dec:** new by design. `campaign_ticks`: new, built by P1. `scene_for_players`: new, built by P1. `player_tab_for_players`: new, built by P4. `pack_for_players`: new, built by P5.
+- **⚑ 5, ruled 6 Dec:** new by design. The store and its hook: new, built by P2. The prediction in a command: new, built by P7. The token `--value-return`: new, built by P7. The four new sentences of page 71: new, built by P7 and P8.
+- **⚑ 6, ruled 6 Dec:** on a refusal the read function returns a plain "refused" marker and no data: the emptied state. A timeout or network error: the no-answer state. P1 defines it (The read functions).
+- **⚑ 7, ruled 6 Dec:** split. P3b keeps the five shared readers; a new P3c (#733) takes the other 17 `useLogVersion` files on a player's tabs.
+- **⚑ 8, ruled 6 Dec (Fable advisor, technical):** P7 has no migration. If P7 ever resends a spend under its first id, reopen (Taps shown at once).
+- **⚑ 9, ruled 6 Dec:** `text-wrap: balance` (pst-13 corrected).
+- **⚑ 10, ruled 6 Dec:** P2 checks pa-9's border table by table (The store).
+- **⚑ 11, ruled 6 Dec:** P0 reports each answer's size, with the note at 200 KB.
+- **⚑ 12, ruled 6 Dec:** P0's pass reports how the 1 s thresholds fare; any move goes to Francis.
+- **⚑ 13, ruled 6 Dec:** P5 checks that Add item does not move on the phone's Pack (pst-14).
+- **⚑ 14, ruled 6 Dec:** P2 holds "texts in the store, pictures outside"; P1 and P5 follow it.
+- **⚑ 15, ruled 6 Dec:** P1 splits `campaigns` by use (its clock and expedition columns in the store).
+- **⚑ 16, ruled 6 Dec:** P7 keeps the purse sheet's inline refusal alert (`PurseSheet.tsx:227`), with a test.
+- **⚑ 17, ruled 6 Dec:** cut from this loop: the GM's view of a player's Scene stays off the store (the GM path, a later loop). P1 still tests the `as_player` read.
+- **⚑ 18, ruled 6 Dec:** P8 names pst-5's list (header title, avatar, the browser tab's title, rows that led there) in its acceptance criteria.
 
-Spec lines no ticket's acceptance criteria name: built, ticketed or cut?
-- **⚑ 10.** pa-9's border table by table (story 47): no ticket lists each table as store or outside.
-- **⚑ 11.** The answer-size note at 200 KB.
-- **⚑ 12.** "The 1 s thresholds are movable by the seven-device pass."
-- **⚑ 13.** pst-14: Add item stays where `PackFoot` puts it on the phone's Pack.
-- **⚑ 14.** "Texts in the store, pictures outside" for place cards, knowledge and maps.
-- **⚑ 15.** `campaigns` split by use (clock and expedition columns in the store).
-- **⚑ 16.** The purse sheet's inline refusal alert (`PurseSheet.tsx:227`): P7's ticket is silent on keeping it.
-- **⚑ 17.** The GM's view of a player's Scene through `as_player`: P1 tests it, but no ticket moves that view onto the store.
-- **⚑ 18.** pst-5's list (header title, avatar, the browser tab's title, rows that led there) is not named in P8's criteria.
-
-The three earlier notes stay above as ⚑ 1 to ⚑ 3. P8 depends on P2's store only through #729 (scout); no change proposed.
+P8 depends on P2's store only through #729 (scout); no change proposed.
