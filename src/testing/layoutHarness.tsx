@@ -1399,10 +1399,18 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
+  // its row and the Languages step draws its row with no ⓘ. Only with the flag.
+  const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
+    const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (!bareTongue || !languages?.list) return rules;
+    return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
+  };
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only

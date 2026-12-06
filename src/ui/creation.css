@@ -469,6 +469,20 @@ body:has(.creation-step__bar--app) .top-row {
   vertical-align: -3px;
 }
 
+/* A row whose entry has nothing more (cef-9; frame 70-F4): its name is text, not a button, and the ⓘ's room stays
+   empty (the same icon, unseen) so the name lines up with its neighbours'. */
+.pick-row__body--text {
+  cursor: auto;
+}
+
+.pick-row__no-info .icon {
+  visibility: hidden;
+}
+
+.pick-row--lines:has(.pick-row__body--text) .pick-row__lines {
+  cursor: auto;
+}
+
 .pick-row__blurb {
   color: var(--muted);
   font-size: var(--text-14);

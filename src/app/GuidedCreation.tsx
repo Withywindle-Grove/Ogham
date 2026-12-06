@@ -481,6 +481,8 @@ export function GuidedCreation({
         },
       });
     };
+    // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
+    const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
     return (
       <CreationStep
         onLeave={leaveHere}
@@ -509,12 +511,13 @@ export function GuidedCreation({
                   picked={method?.id === m.id}
                   onPick={() => pickMethod(m)}
                   onOpen={() => setOpened(isOpen ? null : m.id)}
+                  entry={{ headings: methodHeadings(m) }}
                 />
                 {isOpen && (
                   <EntryPanel
                     name={m.name}
                     meta={option ? sourceOf(option) : undefined}
-                    headings={[{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }]}
+                    headings={methodHeadings(m)}
                     picked={method?.id === m.id}
                     onPick={() => {
                       pickMethod(m);
@@ -727,6 +730,7 @@ export function GuidedCreation({
           setChipClass(null);
           setOpened(opened === r.packEntryId ? null : r.packEntryId);
         }}
+        entry={{ lead: blurbOf(r.data), description: descriptionOf(r.data), headings: raceHeadings(r, rolled, fullName, classNameOf, classOffered, setting.rulesSets) }}
       />
     );
     return (
@@ -868,6 +872,7 @@ export function GuidedCreation({
           closed={!!fit.blocked && !picked}
           onPick={() => pickClass(c)}
           onOpen={() => setOpened(opened === c.packEntryId ? null : c.packEntryId)}
+          entry={{ lead: blurbOf(c.data), description: descriptionOf(c.data), headings: classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race)), part: levelTableOf(c) }}
         />
       );
     };
@@ -971,6 +976,7 @@ export function GuidedCreation({
           picked={p.id === picked?.id}
           onPick={() => pickPatron(p.id)}
           onOpen={() => setPatronOpen(p.id)}
+          entry={entryOf(p) ?? undefined}
         />
       );
     };
@@ -980,7 +986,8 @@ export function GuidedCreation({
       klass: (classId: string) => everyClass.find((c) => c.packEntryId === classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
-    const entry = open ? patronEntry(open.patron, names, setting.packs.find((pk) => pk.packId === open.patron.packId)?.name ?? '') : null;
+    const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
+    const entry = open ? entryOf(open.patron) : null;
     return (
       <CreationStep
         onLeave={leaveHere}

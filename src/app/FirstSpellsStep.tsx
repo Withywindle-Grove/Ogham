@@ -200,11 +200,13 @@ export function FirstSpellsStep({
   ) : null;
 
   const shownList = plan.lists.find((l) => l.id === listOpen);
+  // A list's entry: its line, then the book's words; the row reads the same to know whether there is more (cef-9).
+  const listDescription = (l: (typeof plan.lists)[number]) => [l.blurb, ...['description', 'notes'].map((k) => l.entry.data[k]).filter((v): v is string => typeof v === 'string' && !!v.trim())].filter(Boolean);
   const listPanel = shownList ? (
     <EntryPanel
       name={shownList.name}
       meta={shownList.countWords}
-      description={[shownList.blurb, ...['description', 'notes'].map((k) => shownList.entry.data[k]).filter((v): v is string => typeof v === 'string' && !!v.trim())].filter(Boolean)}
+      description={listDescription(shownList)}
       headings={[]}
       source=""
       picked={plan.listPicked === shownList.id}
@@ -228,6 +230,7 @@ export function FirstSpellsStep({
       given={group === 'given'}
       onPick={() => tap(group, s.id)}
       onOpen={() => setOpened(opened?.group === group && opened.key === s.id ? null : { group, key: s.id })}
+      entry={((book) => ({ headings: book.headings, lead: book.rules ?? undefined }))(spellBookEntry(s, keys, level))}
     />
   );
 
@@ -293,6 +296,7 @@ export function FirstSpellsStep({
               picked={plan.listPicked === l.id}
               onPick={() => tapList(l.id)}
               onOpen={() => setListOpen(listOpen === l.id ? null : l.id)}
+              entry={{ headings: [], description: listDescription(l) }}
             />
           ))}
         </PickGroup>
