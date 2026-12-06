@@ -58,6 +58,33 @@ describe('this device’s own writes', () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
+  // A command whose answer never came may still be written a moment later (the connection dropped after the request
+  // left): the screens reloaded too early, so its lines must reload them like another device's would.
+  it('a command that throws or comes back failed is not known as this page’s own afterwards', async () => {
+    const lost = defineCommand({
+      name: 'test.lostAnswer',
+      target: () => ({}),
+      allowed: () => true,
+      run: async () => {
+        throw new Error('Failed to fetch');
+      },
+    });
+    const refused = defineCommand({
+      name: 'test.refusedByDatabase',
+      target: () => ({}),
+      allowed: () => true,
+      run: async () => ({ ok: false as const, reason: 'failed' as const, message: 'The reeds are too wet.' }),
+    });
+    const registry = registryWith(lost, refused);
+    for (const command of [lost, refused]) {
+      const result = await runCommand(registry, db, player, command, {});
+      expect(result.ok).toBe(false);
+      const id = result.ok ? undefined : result.requestId;
+      expect(typeof id).toBe('string');
+      expect(isOwnRequest(id)).toBe(false);
+    }
+  });
+
   // A command that writes no log line (log: 'none') reloaded nothing before and reloads nothing now; a refused
   // command never ran.
   it('a command that is not logged, or is refused, tells nobody', async () => {

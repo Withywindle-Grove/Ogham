@@ -17,6 +17,14 @@ export function noteOwnRequest(requestId: string): void {
   if (own.size > KEPT) own.delete(own.values().next().value!);
 }
 
+/**
+ * The command failed, or its answer never came: its lines, if the database did write them, reload the screens like
+ * anyone's. (A lost answer: the screens reloaded before the write was in, so its lines must not be passed over.)
+ */
+export function forgetOwnRequest(requestId: string): void {
+  own.delete(requestId);
+}
+
 /** Was this request id one of this page's own commands? */
 export function isOwnRequest(requestId: unknown): boolean {
   return typeof requestId === 'string' && own.has(requestId);
