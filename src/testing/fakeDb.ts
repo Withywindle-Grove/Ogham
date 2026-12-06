@@ -872,6 +872,11 @@ export function createFakeDb(): FakeWorld {
       // The stack a used split-off part came from gets back only what's left (5b).
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       Object.assign(row, before);
+      // Like the database (…_magic_loop_cast_undo.sql, the trigger light_given_back_on_undo): a spell's light going
+      // back past its cast gives the light before it back as the cast's own Undo does.
+      if (change.target_table === 'character_lights' && was.spell_id && was.line_id === null && was.before_cast && JSON.stringify(row.before_cast ?? null) !== JSON.stringify(was.before_cast)) {
+        Object.assign(row, lightGivenBack(row, was.before_cast as Row));
+      }
       // Like the database (…_m8b_0_safe_place_answer.sql): an expedition under way again forgets In a safe place?.
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
@@ -5093,6 +5098,12 @@ export function createFakeDb(): FakeWorld {
     if (now < 0) return { data: null, error: { message: "That spell hasn't been cast." } };
     if (now === 0) delete spent[key];
     else spent[key] = now;
+    // Like the database (…_magic_loop_cast_undo.sql): a character with no play row gets one apart from the cast, on
+    // a line of its own (no command, no request), so the cast's own lines are changes only and the log can undo it.
+    if (!found) {
+      const made = (await db.from('character_play').upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: {} }).select('actor_id')) as Result;
+      if (made.error) return made;
+    }
     const query = db.from('character_play');
     if (tag) query.headers.set('x-grimoire-command', tag);
     const saved = (await query.upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: spent }).select('spells_cast')) as Result;
@@ -5123,16 +5134,29 @@ export function createFakeDb(): FakeWorld {
     }
     const back = row.before_cast as Row | null | undefined;
     if (change !== -1 || row.spell_id !== spell || row.line_id !== null || !back) return;
+    const given = lightGivenBack(row, back);
+    changeRow('character_lights', row, given, tag);
+    const line = given.line_id ? tables.inventory_lines.find((l) => l.id === given.line_id) : undefined;
+    if (line && typeof line.fuel_left_seconds === 'number') changeRow('inventory_lines', line, { fuel_left_seconds: null }, tag);
+  }
+
+  // Like the database's private.light_given_back (…_magic_loop_cast_undo.sql): the light a cast put out, as the cast's
+  // Undo gives it back (the toast's and the log's alike): relit from now with the time it had left at the cast; or,
+  // when its line is no longer the character's (handed on, not approved, none left), no light at all.
+  function lightGivenBack(row: Row, back: Row): Row {
+    const lineId = (back.line_id ?? null) as string | null;
+    const carried = lineId === null || tables.inventory_lines.some((l) => l.id === lineId && l.actor_id === row.actor_id && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1);
+    if (!carried) {
+      return { line_id: null, spell_id: null, type_id: null, name: '', lit_at: null, burn_seconds: null, full_seconds: null, warn_seconds: null, left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, before_cast: null };
+    }
     const lit = back.lit_at !== null && back.lit_at !== undefined;
-    changeRow('character_lights', row, {
-      line_id: back.line_id ?? null, spell_id: back.spell_id ?? null, type_id: back.type_id ?? null, name: back.name ?? '',
-      lit_at: lit ? now : null, burn_seconds: lit ? (back.kept ?? null) : (back.burn_seconds ?? null), full_seconds: back.full_seconds ?? null,
+    return {
+      line_id: lineId, spell_id: back.spell_id ?? null, type_id: back.type_id ?? null, name: back.name ?? '',
+      lit_at: lit ? clockNow(row.campaign_id) : null, burn_seconds: lit ? (back.kept ?? null) : (back.burn_seconds ?? null), full_seconds: back.full_seconds ?? null,
       warn_seconds: back.warn_seconds ?? null, left_seconds: lit ? null : (back.left_seconds ?? null), consumed: back.consumed === true,
       fuel_item: back.fuel_item ?? null, keep_lit: back.keep_lit === true, out_at: back.out_at ?? null,
       before_cast: back.before_cast && typeof back.before_cast === 'object' ? back.before_cast : null,
-    }, tag);
-    const line = back.line_id ? tables.inventory_lines.find((l) => l.id === back.line_id) : undefined;
-    if (line && typeof line.fuel_left_seconds === 'number') changeRow('inventory_lines', line, { fuel_left_seconds: null }, tag);
+    };
   }
 
   // Like set_spells (dec-8 piece A): the GM alone sets what is ready, chosen and cast.

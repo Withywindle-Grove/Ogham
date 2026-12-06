@@ -13,10 +13,13 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -135,6 +138,69 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
     await toTab(user, 'Player');
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+  });
+});
+
+// The review fixes 1, 7 and 8 of #670 (…_magic_loop_cast_undo.sql), on the stand-in database.
+describe("the cast's Undos", () => {
+  const castLine = () => world.tables.events.filter((e) => e.type === 'character.castSpell').at(-1)!;
+  const undoFromLog = (person: string, campaign: string) => {
+    world.signInAs(person);
+    const user: CurrentUser = { id: person, roles: { [campaign]: 'player' } };
+    return runCommand(createAppRegistry(), world.db, user, undoChange, { campaignId: campaign, eventId: String(castLine().id), authorUserId: person });
+  };
+  const castFromToast = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Cast Spark of the Fen' }));
+    return (await screen.findByText('Spark of the Fen cast')).closest('[role="status"]') as HTMLElement;
+  };
+  const moveClock = (campaign: string, seconds: number) => {
+    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = seconds;
+  };
+
+  // Purpose: the first cast of an always-ready glimmer, which makes Wren's play row, is given back by the log's Undo
+  // (the row is made apart from the cast, so the cast's lines are changes only).
+  it("the log's Undo of the first cast, which made the play row, gives the cast back", async () => {
+    const { me, campaign, wren } = wrenWithASpark();
+    const user = await open(me, 'Magic');
+    await screen.findByRole('button', { name: 'Cast Spark of the Fen' });
+    // The row goes once the tab is drawn (with no row the tab opens on the first spells), so the cast makes it.
+    world.tables.character_play.splice(world.tables.character_play.findIndex((p) => p.actor_id === wren), 1);
+    await castFromToast(user);
+    expect(world.tables.events.filter((e) => e.type === 'character.castSpell').every((e) => e.before !== null)).toBe(true);
+    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
+    expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({});
+    expect(light()).toMatchObject({ line_id: 'line-rush', spell_id: null, name: 'Rushlight' });
+  });
+
+  // Purpose: the toast's Undo and the log's Undo give the rushlight back with the same time, the turn that passed
+  // under the spell kept off it: relit from now with the 4 turns it had left at the cast.
+  it("the toast's Undo and the log's Undo give the rushlight the same time after the clock moves", async () => {
+    const { me, campaign } = wrenWithASpark();
+    const user = await open(me, 'Magic');
+    const toast = await castFromToast(user);
+    moveClock(campaign, 3 * TURN);
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(light()).toMatchObject({ line_id: 'line-rush', lit_at: 3 * TURN, burn_seconds: 4 * TURN }));
+
+    moveClock(campaign, 4 * TURN);
+    await castFromToast(user);
+    moveClock(campaign, 5 * TURN);
+    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
+    // Lit at 3 turns for 4, the cast at 4 kept 3; relit at 5 with those 3.
+    expect(light()).toMatchObject({ line_id: 'line-rush', spell_id: null, lit_at: 5 * TURN, burn_seconds: 3 * TURN, left_seconds: null, before_cast: null });
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
+  });
+
+  // Purpose: the cast's Undo gives the rushlight back only while Wren still carries its line; handed on, she is left
+  // unlit and the line keeps the time the cast kept on it.
+  it("the cast's Undo leaves Wren unlit when the rushlights have been handed on", async () => {
+    const { me } = wrenWithASpark();
+    const user = await open(me, 'Magic');
+    const toast = await castFromToast(user);
+    world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.actor_id = 'someone-else';
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(light()).toMatchObject({ line_id: null, spell_id: null, type_id: null, name: '', lit_at: null, before_cast: null }));
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
   });
 });
 
