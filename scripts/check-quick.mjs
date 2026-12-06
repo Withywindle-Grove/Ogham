@@ -7,13 +7,15 @@
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
 // check: commit through the hook. It lists the database tests that import a changed file: the cloud has no Postgres,
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
-// line, so a builder reading the tail sees it (retro of loop 7b, change 1).
+// line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
+// order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
+import { run as stampOrder } from './migration-stamp-order.mjs';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TESTED = /\.(ts|tsx|js|jsx|mjs)$/;
@@ -156,6 +158,8 @@ async function main() {
   };
 
   if (!step('type check (tsc --noEmit)', 'npx', ['tsc', '--noEmit'])) fail('the type check');
+  console.log('\ncheck:quick: migration stamp order (scripts/migration-stamp-order.mjs)');
+  if (stampOrder() !== 0) fail('the migration stamp order');
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
   else if (!step(`lint (${lint.length} changed files)`, 'npx', ['eslint', '--no-warn-ignored', ...lint])) fail('lint');
   const direct = directTests(paths, [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)]);

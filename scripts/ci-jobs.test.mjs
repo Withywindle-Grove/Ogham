@@ -449,6 +449,16 @@ describe('the workflow uses the plan', () => {
     expect(workflow).not.toContain('Keep the screenshots when a check fails');
   });
 
+  // The driver fetches each shard's small index of picture names first, then only the shards it needs (retro of the
+  // magic loop, change 5); the index never turns a run red.
+  it('keeps an index of the pictures each shard drew, under its own name, on every run', () => {
+    expect(workflow).toMatch(/- name: List the pictures drawn\n {8}if: always\(\)\n/);
+    expect(workflow).toContain("find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt");
+    expect(workflow).toMatch(
+      /- name: Keep the pictures index\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}uses: actions\/upload-artifact@v7\n {8}with:\n {10}name: layout-screens-index-\$\{\{ matrix\.shard \}\}\n {10}path: layout-screens-index\.txt\n/,
+    );
+  });
+
   // A full artifact store (2026-11-09) must not turn a run red; the run says so instead, so nobody approves missing pictures.
   it('keeps the pictures without failing the run, and says when they were not kept', () => {
     expect(workflow).toMatch(/- name: Keep the gallery pictures\n {8}if: always\(\)\n {8}id: keep_gallery\n(.*\n)? {8}continue-on-error: true\n/);
