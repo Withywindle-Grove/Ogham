@@ -10,8 +10,11 @@
 // An entry with a spell roll (rc-2 `spells.roll`; bq3-18 A, 2026-11-04) opens the roll under its pick: "From <entry> ·
 // roll d12 for one cantrip", the list level's spells numbered for the die, tapped or typed in What you rolled; Next
 // asks for it while the level has spells. With N picks, the roll is the first picked entry's that has one.
+// An entry that grants powers (07 `abilities`, G-213) lists them under Powers, after Rules (mg-12; frames 68-E1, 68-E2):
+// one line a power, its uses in words, and "Casts <spell>" with the spell's name a Link in text to the spell's entry,
+// whose way back returns to the trait's entry.
 import { Fragment, useState, type ReactNode } from 'react';
-import { EMPTY_LEVEL_WORDS, spellBookEntry } from '../modules/characters/firstSpells.ts';
+import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
   addTraitOther,
   tapTraitPick,
@@ -27,11 +30,13 @@ import {
   takesTicks,
   withoutTake,
   type TraitEntry,
+  type TraitHeading,
   type TraitList,
   type TraitPick,
 } from '../modules/characters/traitLists.ts';
 import { rollTyped, spellRollHeading, spellRollProblem, type RolledSpell, type SpellRollPlan } from '../modules/characters/traitSpellRoll.ts';
-import { CreationStep, EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold } from '../ui/creation.tsx';
+import { CreationStep, EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold, type EntrySection } from '../ui/creation.tsx';
+import { LinkInText } from '../ui/LinkInText.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 
@@ -44,6 +49,7 @@ export function TraitListStep({
   counter,
   itemName = () => undefined,
   rollPlan = () => null,
+  powerSpell = () => null,
   rolled: rolledBefore = null,
   onPicks,
   onSave,
@@ -63,6 +69,8 @@ export function TraitListStep({
   itemName?: (itemId: string) => string | undefined;
   /** An entry's spell roll in the setting (bq3-18), or null when it has none. */
   rollPlan?: (entry: TraitEntry) => SpellRollPlan | null;
+  /** The spell a power casts (mg-12), by its id, or null when the setting has no such spell. */
+  powerSpell?: (spellId: string) => SpellChoice | null;
   /** The spell rolled so far for the pick, or null. */
   rolled?: RolledSpell | null;
   /** Told of every change, so Back keeps the picks and the roll (cr-2). */
@@ -95,6 +103,8 @@ export function TraitListStep({
     setBoth(next, keep);
   };
   const [opened, setOpened] = useState<string | null>(null);
+  // The trait entry a power's spell was opened from (mg-12): its way back returns there.
+  const [castFrom, setCastFrom] = useState<TraitEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const tap = (entryId: string) => {
     const out = tapTraitPick(list, picks, entryId);
@@ -132,7 +142,57 @@ export function TraitListStep({
 
   // The open entry: one of the list's, or a spell of the roll ("spell:<id>").
   const openRollRow = opened?.startsWith('spell:') ? plan?.rows.find((r) => `spell:${r.spell.id}` === opened) : undefined;
-  const open = opened && !openRollRow ? list.entries.find((e) => e.id === opened) : undefined;
+  const openCast = opened?.startsWith('cast:') && castFrom ? powerSpell(opened.slice('cast:'.length)) : null;
+  const open = opened && !openRollRow && !openCast ? list.entries.find((e) => e.id === opened) : undefined;
+  const castSpell = openCast ? spellBookEntry(openCast, [], 1) : null;
+  const castPanel =
+    openCast && castFrom ? (
+      <EntryPanel
+        name={openCast.name}
+        meta={openCast.line}
+        headings={castSpell!.headings}
+        description={castSpell!.description}
+        source={castSpell!.source}
+        backTo={castFrom.name}
+        onClose={() => setOpened(castFrom.id)}
+        asSheet
+      />
+    ) : null;
+  // The Powers heading's lines (mg-12): a power's spell is a link to its entry; one the setting lacks is plain words.
+  const withPowers = (entry: TraitEntry, h: TraitHeading): EntrySection =>
+    h.powers
+      ? {
+          label: h.label,
+          content: (
+            <span className="trait-powers">
+              {h.powers.map((p, n) => {
+                const spell = p.spellId ? powerSpell(p.spellId) : null;
+                return (
+                  <span key={n} className="trait-powers__line">
+                    {p.words}
+                    {p.spellId &&
+                      (spell ? (
+                        <>
+                          {'. Casts '}
+                          <LinkInText
+                            text={`[[spell:x|${spell.name.replace(/\]/g, '')}]]`}
+                            canOpen={() => true}
+                            onOpen={() => {
+                              setCastFrom(entry);
+                              setOpened(`cast:${p.spellId}`);
+                            }}
+                          />
+                        </>
+                      ) : (
+                        '. Casts a spell not in these setting rules'
+                      ))}
+                  </span>
+                );
+              })}
+            </span>
+          ),
+        }
+      : h;
   const rollSpell = openRollRow ? spellBookEntry(openRollRow.spell, [pickedEntry?.spellRoll?.listId ?? ''], 1) : null;
   const spellPanel = openRollRow ? (
     <EntryPanel
@@ -159,7 +219,7 @@ export function TraitListStep({
     <EntryPanel
       name={open.name}
       meta={open.source || list.source || undefined}
-      headings={traitHeadings(list, open, itemName, open.spellRoll ? rollPlan(open)?.what : undefined)}
+      headings={traitHeadings(list, open, itemName, open.spellRoll ? rollPlan(open)?.what : undefined).map((h) => withPowers(open, h))}
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
       onPick={() => {
@@ -173,7 +233,7 @@ export function TraitListStep({
       asSheet
     />
   ) : null;
-  const panel = spellPanel ?? entryPanel;
+  const panel = spellPanel ?? castPanel ?? entryPanel;
   // The fold's "Picked: …" names the list's own entries (a typed one shows in its own row below).
   const entryNames = picks.flatMap((p) => ('entryId' in p ? [traitPickName(list, p)] : []));
   // Each entry once, with its ticks when taken more than once, as on its row (ruled 2026-11-13); the ticks are hidden
