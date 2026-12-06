@@ -1,1 +1,0 @@
-- 2026-12-06 — [test] The gallery's `source-list` pictures (#374, T-1) approved by Francis ("source-list approved", 6 Dec) and committed from the labelled run of #647 (gallery-baselines-2); the section leaves the waiting list of `scripts/gallery-baselines.test.mjs` — a section with no approved picture was drawn anew in every run and compared against nothing
