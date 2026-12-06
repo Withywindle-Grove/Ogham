@@ -5,7 +5,7 @@
 import { inRange } from '../library/fills.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
-import { classLevelCap, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
+import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
@@ -220,10 +220,11 @@ export function whyNotOpen(klass: CreationEntry, method: CreationMethod | null, 
  * What a method leaves out, for its row before it is picked (dec-10 B, cs-6; picture creation/final 17-B2): the classes
  * whose `creationMethods` don't include it, which picked under it need the GM's special approval (corrected
  * 2026-11-12). "The Marsh Chaplain then needs the GM's special approval"; two named; more counted; null for none.
+ * A class the method hides (`methodHides`, fxb-3) is neither named nor counted: it is not offered at all.
  */
 export function methodLeavesOut(method: CreationMethod, classes: readonly CreationEntry[]): string | null {
-  // Same-named classes from two packs count once (sn-1).
-  const out = [...new Set(classes.filter((k) => whyNotOpen(k, method, null) !== null).map((k) => k.name))];
+  // Same-named classes from two packs count once (sn-1); a hidden one drops out first, so its unmarked namesake stays.
+  const out = [...new Set(classes.filter((k) => whyNotOpen(k, method, null) !== null && !methodHides(k, method)).map((k) => k.name))];
   if (out.length === 0) return null;
   const who = out.length === 1 ? `The ${out[0]}` : out.length === 2 ? `The ${out[0]} and the ${out[1]}` : `${out.length} classes`;
   return `${who} then ${out.length === 1 ? 'needs' : 'need'} the GM’s special approval`;

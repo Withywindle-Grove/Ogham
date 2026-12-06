@@ -9,8 +9,8 @@
 //      its own form (CLAUDE.md): the Sheet K22i draws, whole on screen, and that pop-up lays out as cleanly (its own
 //      checks: k22-reveal.spec.ts); its ✕ closes it alone.
 //   4. The cursed sword (M3g2) names only what Sam can't see (audit fix 6): Sam's copy shows its "Magic bonus -1", so
-//      the line reads "Only you see this: cursed.", under the sword's details (audit fix 7), with "Reveal…" (its curse
-//      is a hidden field).
+//      the line reads "Cursed." (its lead-in gone: fxl-2, ⚑ 7 B; a capital first letter, SB-7), under the sword's
+//      details (audit fix 7), with "Reveal…" (its curse is a hidden field).
 //   5. After the ✕ on the Reveal pop-up (a tap) or Escape (a keyboard), focus is back on "Reveal…" in the player's
 //      sheet, as it goes back to the opener after the other pop-ups (audit fix 3a; Francis's A, 24 Nov; the Dialog's
 //      shared rule, #90).
@@ -42,7 +42,8 @@ for (const size of [
       await page.getByRole('button', { name: /^Mooring ring/ }).click();
       const sheet = page.getByRole('region', { name: 'Mooring ring' });
       const line = sheet.locator('.gm-line');
-      await expect(line).toContainText('Only you see this: cursed, Whoever wears it');
+      await expect(line).toContainText('Cursed, Whoever wears it');
+      await expect(line).not.toContainText('Only you see this');
       expect(await line.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
       await expect(line.locator('svg')).toHaveCount(1);
       // Under the item's figures, after its details (M3g2; audit fix 7).
@@ -97,7 +98,7 @@ for (const size of [
       await page.getByRole('button', { name: /^Old bronze sword/ }).click();
       const sheet = page.getByRole('region', { name: 'Old bronze sword' });
       await expect(sheet.getByText(/Magic bonus/)).toBeVisible();
-      await expect(sheet.locator('.gm-line')).toHaveText('Only you see this: cursed.');
+      await expect(sheet.locator('.gm-line')).toHaveText('Cursed.');
       await expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/gm-view-pack-sword-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);

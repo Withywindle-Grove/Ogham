@@ -26,10 +26,9 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { GM_ONLY_LABEL } from '../modules/expedition/personHolds.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
-import { GM_ONLY_DETAILS_LABEL } from './placeLinesAtHand.ts';
+import { onlyTheName } from './placeLinesAtHand.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { hasPlaceFacts, leadWords, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
@@ -784,12 +783,24 @@ export interface DroppedWords {
   text: string;
 }
 
+/** What a Treasure piece hands out, for its row (fxl-1; page 67, 67-2 A): see `PieceRow`'s `find`. */
+export interface PieceFind {
+  /** The piece's name as its find sheet heads it ("Strongbox"), for the spoken names. */
+  name: string;
+  /** Something is left to give: Give… stands where the arrow stood. Everything sent: the arrow is back. */
+  left: boolean;
+  /** Whether this piece's find sheet is open now (focus comes back to the row's control as it closes). */
+  open: boolean;
+  onOpen: () => void;
+}
+
 /**
  * One piece (B1): its text and kind, and the 44 × 44 eye button that shows it to the group in focus. On today's card
  * (a town) the text is the tap target for Edit piece (g2b, gp-1). On the place page (`page`; sf-16, page 44, ⚑ 7
- * "Behind the arrow"): a tap on the words never opens the form; every piece has an arrow before its eye; a Treasure
- * piece's words and arrow open its find sheet (`onOpen`), any other piece's words open nothing and its arrow opens
- * Edit piece at once.
+ * "Behind the arrow"): a tap on the words never opens the form; any other piece's words open nothing and its arrow
+ * opens Edit piece at once; a Treasure piece with something to send (`find`; fxl-1, page 67, 67-2 A) carries Give…
+ * where its arrow stood, or with everything sent the arrow, each opening its find sheet, and its words open nothing;
+ * a person who carries things opens her sheet from her words and her arrow (`onOpen`).
  */
 export function PieceRow({
   piece,
@@ -798,6 +809,7 @@ export function PieceRow({
   page = false,
   named = [],
   onOpen,
+  find = null,
   note,
   carries,
   details = null,
@@ -810,21 +822,48 @@ export function PieceRow({
   named?: readonly string[];
   /** The pack entries' names for the GM's small line (Q7): `usePieceNames`. */
   names?: PieceNames;
-  /** B15 (pg30-1); sf-8: a Treasure piece opens its find sheet from its words and from the arrow before its eye. */
+  /** A person who carries things (dec5-gaps F, #192): her words and the arrow before her eye open her sheet. */
   onOpen?: () => void;
+  /**
+   * fxl-1 (page 67, 67-2 A, 67-10, 67-11 B): a Treasure piece with something to send. Something left: Give… (the
+   * Stacked button, the open palm) where its arrow stood; everything sent: the arrow; each opens its find sheet. Its
+   * words open nothing. Null: no find (the arrow opens Edit piece).
+   */
+  find?: PieceFind | null;
   /** B15 (HM1, PK5b): the line under a hoard's piece, saying where it went. */
   note?: ReactNode;
   /**
-   * dec5-gaps F (#192; page 50): a person's Carries line, under "Only you see this." (`GM_ONLY_LABEL`); `first` puts it
-   * above her stat line (a phone, finding 5), else it follows it (a tablet).
+   * dec5-gaps F (#192; page 50): a person's Carries line, under no label (fxl-2); `first` puts it above her stat line
+   * (a phone, finding 5), else it follows it (a tablet).
    */
   carries?: { line: ReactNode; first: boolean } | null;
   /**
    * Spec scene-pack, piece B (#205; sf-6b, l4-2; page 44, DT1, DT2, TR1): the detail rows piece A puts on this piece,
-   * each a full-width row under it; the label over them by the piece's eye. None (or null): the piece as before.
+   * each a full-width row under it, under no label (fxl-2; page 67, 67-4: a hidden piece is told by its closed eye).
+   * None (or null): the piece as before.
    */
   details?: readonly HandRow<BookDetail>[] | null;
 }) {
+  const row = useRef<HTMLLIElement>(null);
+  const left = find ? find.left : null;
+  const sheetOpen = find?.open ?? false;
+  const before = useRef({ left, sheetOpen });
+  // fxl-1: Give… and the arrow swap as the last thing goes or comes back, so the control that opened the find sheet
+  // can be gone as the sheet closes, or go while focus sits on it after the sheet has closed. Then focus comes back to
+  // the row's control now (the 24 Nov pick, "focus back on the Strongbox"), after the sheet's own focus-back has run;
+  // never when focus is somewhere on purpose.
+  useEffect(() => {
+    const was = before.current;
+    before.current = { left, sheetOpen };
+    const swapped = was.left !== null && left !== null && was.left !== left;
+    const closed = was.sheetOpen && !sheetOpen;
+    if (!swapped && !closed) return;
+    queueMicrotask(() => {
+      const at = document.activeElement;
+      if (at && at !== document.body && at.isConnected) return;
+      row.current?.querySelector<HTMLElement>('.place-page__give, .place-page__opens')?.focus({ preventScroll: true });
+    });
+  }, [left, sheetOpen]);
   if (page) {
     // The Location's card (p2p-10; page 23, LA1, approved 2026-11-18): in the book's format, no kind word. A piece the
     // pack leads with its own word starts with it in bold; the description has none, and its words that name another
@@ -832,8 +871,10 @@ export function PieceRow({
     // and the bare eye at the right.
     const rows = details ?? [];
     const fact = rows.length > 0 ? factBesideRows(piece, names) : gmFactLine(piece, names);
-    // l4-2, sb4-4: a shown piece's GM-only rows are "these details" (the players have its words); a hidden one's "this".
-    const label = rows.length > 0 || carries ? (piece.shown ? GM_ONLY_DETAILS_LABEL : GM_ONLY_LABEL) : null;
+    // fxl-6 (page 67, 67-3 B): under a Treasure piece whose words are only a thing's own name, that thing's row drops
+    // the name (Count alone). Its words are all the piece draws, its lead too.
+    const pieceWords = piece.lead ? `${leadWords(piece.lead)} ${piece.text}` : piece.text;
+    const alone = (row: HandRow<BookDetail>) => piece.kind === 'treasure' && row.form === 'full' && row.kind === 'item' && onlyTheName(pieceWords, row.name);
     // Her Carries line (page 50, finding 5): on a phone under her name in her row; on a tablet a line after her row.
     // With no row of hers, in the piece's words as before.
     const herRow = carries ? rows.findIndex((r) => r.kind === 'npc' && r.form !== 'missing') : -1;
@@ -851,28 +892,37 @@ export function PieceRow({
             <Fragment key={i}>{part.named ? <strong className="place-page__named">{part.text}</strong> : part.text}</Fragment>
           ))}
         </span>
-        {label && <span className="place-page__fact">{label}</span>}
         {carriesInWords?.first && carriesInWords.line}
         {fact && <span className="place-page__fact">{fact}</span>}
         {carriesInWords && !carriesInWords.first && carriesInWords.line}
         {note}
       </>
     );
+    // A person's words open her sheet; a Treasure piece's, like every other piece's, open nothing (fxl-1).
+    const wordsOpen = onOpen && !find ? onOpen : null;
     const pieceRow = (
-      <li className="place-page__piece">
-        {onOpen ? (
-          <button type="button" className="place-page__piece-words" aria-haspopup="dialog" onClick={onOpen}>
+      <li ref={row} className="place-page__piece">
+        {wordsOpen ? (
+          <button type="button" className="place-page__piece-words" aria-haspopup="dialog" onClick={wordsOpen}>
             {words}
           </button>
         ) : (
           // sf-16: a stray tap on the words does nothing.
           <div className="place-page__piece-words place-page__piece-words--still">{words}</div>
         )}
-        {/* sf-8, sf-16 (page 44, TR1, EP1): every piece's arrow, a 44 px target of its own 8 px from the eye. A Treasure
-            piece's opens its find sheet, as its words' button (which already says it to a screen reader and the
-            keyboard, so that arrow is a pointer's alone); any other piece's opens Edit piece and is its one button. */}
-        {onOpen ? (
-          <button type="button" className="place-page__opens" aria-hidden="true" tabIndex={-1} onClick={onOpen}>
+        {/* sf-8, sf-16 (page 44, TR1, EP1): every piece's arrow, a 44 px target of its own 8 px from the eye. A person's
+            opens her sheet, as her words' button (which already says it to a screen reader and the keyboard, so that
+            arrow is a pointer's alone); any other piece's opens Edit piece and is its one button. fxl-1 (page 67, 67-2
+            A): a Treasure piece with something left to give carries Give… there instead, the Stacked button at its own
+            size; with everything sent its arrow opens the find sheet, saying where the thing went. */}
+        {find?.left ? (
+          <StackedButton icon="open-palm" label="Give…" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
+        ) : find ? (
+          <button type="button" className="place-page__opens" aria-label={`${find.name}: sent. Open it`} aria-haspopup="dialog" onClick={find.onOpen}>
+            <Icon name="chevron" size={20} />
+          </button>
+        ) : wordsOpen ? (
+          <button type="button" className="place-page__opens" aria-hidden="true" tabIndex={-1} onClick={wordsOpen}>
             <Icon name="chevron" size={20} />
           </button>
         ) : (
@@ -891,7 +941,7 @@ export function PieceRow({
         {pieceRow}
         {rows.map((row, i) => (
           <li key={i} className="place-page__detail">
-            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} />
+            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} alone={alone(row)} />
           </li>
         ))}
         {herRow >= 0 && carries && !carries.first && <li className="place-page__detail place-page__detail--line">{carries.line}</li>}

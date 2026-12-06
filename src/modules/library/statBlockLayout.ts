@@ -124,13 +124,16 @@ const BOOKKEEPING = new Set([...STAT_BLOCK_BEHAVIOUR_KEYS, 'gmOnly', ...BOOKKEEP
 
 /**
  * The block laid out by its pack's layout (or, with none, one compact group in its own order). `alsoHide` adds labels
- * and keys left out for this reader (an entry's `gmOnly` fields, for anyone but the GM).
+ * and keys left out for this reader (an entry's `gmOnly` fields, for anyone but the GM). `reader`: an item's words are
+ * read by the item reader (`kind: 'item'`, fxl-5), its Slot and Category as words and its category by `categoryWord`
+ * (the campaign's, `categoryWord.ts`); with none, the rest reads as a stat block's.
  */
 export function layOutStatBlock(
   data: Record<string, unknown>,
   layout: StatBlockLayout | null,
   nameOf: (id: string) => string | undefined = () => undefined,
   alsoHide: readonly string[] = [],
+  reader: { kind?: 'statBlock' | 'item'; categoryWord?: (category: string) => string | undefined } = {},
 ): StatBlockShown {
   const hidden = (label: string) => [...(layout?.hide ?? []), ...alsoHide].some((h) => same(h, label));
   const figures = figuresOf(data).filter((f) => !hidden(f.key) && !hidden(f.label));
@@ -157,7 +160,7 @@ export function layOutStatBlock(
   const restData = Object.fromEntries(Object.entries(data).filter(([key]) => !DRAWN.has(key) && !BOOKKEEPING.has(key) && !hidden(key)));
   // Notes kept by class ({ "lantern-warden": "…" }) can't be a paragraph: they show with the rest.
   if (isRecord(data.notes)) restData.notes = data.notes;
-  const rest = describeEntry({ kind: 'statBlock', packEntryId: '', name: '', data: restData }, nameOf, { gm: true }).lines;
+  const rest = describeEntry({ kind: reader.kind ?? 'statBlock', packEntryId: '', name: '', data: restData }, nameOf, { gm: true, categoryWord: reader.categoryWord }).lines;
 
   const line = layout ? (groups[0] ?? []).flat() : (groups[0] ?? []).flat().slice(0, 6);
   return { notes, descriptor, groups, abilities: [...abilitiesOf(data.abilities), ...abilitiesOf(data.groupAbilities)], rest, line };

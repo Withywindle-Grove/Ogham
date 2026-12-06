@@ -7,7 +7,9 @@
 //     light and dark, folded, opened, with a lone section and with nothing written;
 //   * sf-13 (KN1; `area`, `alone`, `neither`, `long`): a Location's own knowledge under its name, then its Area's; a
 //     folded section has no eye; unfolded, its heading's eye and its chevron are each 44 px, 8 px apart, on the
-//     heading's row; a tap shares the section and its lines say how far; with long names nothing scrolls sideways.
+//     heading's row; a tap shares the section and its lines say how far; with long names nothing scrolls sideways;
+//   * fxl-3 (`room`; frames 67-5 A, 67-12 A): a room on a floor of an Area shows the Area's part, its lines naming the
+//     Area, at 1180, 1440 and 375 px, light and dark; a picture of each under test-results/layout-screens/fx4-*.png.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -127,6 +129,45 @@ for (const size of [
         await long.getByText('How the harbour silted', { exact: true }).click();
         // The place's lone own section open from the start (⚑ 8), and this one.
         await expect(long.getByRole('switch')).toHaveCount(2);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
+
+// fxl-3 (spec fixes-loop, FX4; page 67, frames 67-5 A and 67-12 A, approved 2026-12-05): the sheet at a room on a floor
+// of an Area (`room`), the Area's part found by the app's own rule, at the tablet held sideways, the PC and the phone.
+for (const size of [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the Knowledge sheet at a room in an Area (${size.name}, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
+
+      // Purpose (67-5 A, 67-12 A): a room two levels inside its Area says it has nothing of its own, then shows the
+      // Area's knowledge under the Area's name and its quiet line; the shared section names the whole Area; an Area's
+      // section opened says a share reaches every place in the Area; the foot counts the Area's two; nothing overflows.
+      test("shows the Area's knowledge under the room's nothing", async ({ page }) => {
+        await page.goto('/layout.html?knowledge=room');
+        const sheet = page.getByRole('dialog', { name: '7. The Grain Loft: Knowledge' });
+        await sheet.waitFor();
+        await expect(sheet.getByText('Nothing written for this place alone.')).toBeVisible();
+        await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['The Sunken Mill']);
+        await expect(sheet.getByText('The Area’s knowledge, at each of its places.')).toBeVisible();
+        await expect(sheet.getByText('Shared with the party: all of The Sunken Mill, turn 9.')).toBeVisible();
+        await expect(sheet.getByText('1 of 2 sections shared.')).toBeVisible();
+        if (size.name === 'phone') expect(Math.round((await sheet.boundingBox())!.width)).toBe(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await sheet.screenshot({ path: `test-results/layout-screens/fx4-knowledge-room-${size.width}-${scheme}.png` });
+        await sheet.getByText('What walks the wheel room', { exact: true }).click();
+        await expect(sheet.getByText('Not shared. A share reaches the party at every place in The Sunken Mill.')).toBeVisible();
+        const eye = sheet.getByRole('switch', { name: 'Share with the party: What walks the wheel room' });
+        const box = await eye.boundingBox();
+        expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

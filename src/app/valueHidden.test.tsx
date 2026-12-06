@@ -5,7 +5,7 @@
 // person's screen shows of it. Invented names only (hard rule 2). Purposes:
 //   The holder's item sheet of an unidentified ring shows no value.
 //   The GM's own item sheet shows the entry's value among the lines hidden from players ("Value: 40 herons"), and in
-//     the view as the player his line says it ("Only you see this: …, 40 herons.").
+//     the view as the player his line says it ("…, 40 herons."; no lead-in since fxl-2).
 //   With the ring's entry gone, the GM's sheet shows the value the line keeps for him alone (pp-21).
 //   Once the true name is told the holder's sheet shows the value, and the GM's hidden lines no longer list it.
 //   The player's sell request carries no suggested price: read with the player's copy of the setting (the face, no
@@ -122,7 +122,7 @@ describe('the value of an unidentified ring on its sheet (pp-3, pp-29)', () => {
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
     await screen.findByRole('note');
     await user.click(await screen.findByRole('button', { name: /^Tin ring/ }));
-    expect(await screen.findByText('Only you see this: Ring of the Quiet Heron, 40 herons.')).toBeTruthy();
+    expect(await screen.findByText('Ring of the Quiet Heron, 40 herons.')).toBeTruthy();
   });
 
   it('with the entry gone, the GM’s sheet shows the value the line keeps for him alone (pp-21)', async () => {

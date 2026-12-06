@@ -34,7 +34,7 @@ describe('describing an entry', () => {
     );
     expect(described.notes).toEqual([]);
     expect(described.lines).toEqual([
-      { label: 'Category', value: 'gear' },
+      { label: 'Category', value: 'Gear' },
       { label: 'Weight (coins)', value: '50' },
       { label: 'Value', value: '1 gp' },
       { label: 'Cursed', value: 'No' },
@@ -86,11 +86,11 @@ describe('describing an entry', () => {
   it('players don’t see the fields marked GM-only; the GM sees which they are', () => {
     const cursed = entry('item', { id: 'ring', name: 'Ring', category: 'ring', cursed: true, gmOnly: ['cursed'], fields: { Glow: 'faint' } });
     expect(describeEntry(cursed, nameOf).lines).toEqual([
-      { label: 'Category', value: 'ring' },
+      { label: 'Category', value: 'Ring' },
       { label: 'Glow', value: 'faint' },
     ]);
     expect(describeEntry(cursed, nameOf, { gm: true }).lines).toEqual([
-      { label: 'Category', value: 'ring' },
+      { label: 'Category', value: 'Ring' },
       { label: 'Cursed', value: 'Yes' },
       { label: 'Hidden from players', value: 'Cursed' },
       { label: 'Glow', value: 'faint' },
@@ -156,9 +156,63 @@ describe("the app's own bookkeeping never prints (test feedback 2026-11-19, A4)"
   });
 
   // Purpose: the list names the keys the plan calls the app's own, starting with sn-1b's pinnedFrom, with of-7's tags
-  // and baseId, and B15's truthPiece (an item line's pointer to its truth's piece).
-  it('the shared list holds pinnedFrom, convertedFrom, sameAs, imageId, turnAs, tags, baseId and truthPiece', () => {
-    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'convertedFrom', 'imageId', 'pinnedFrom', 'sameAs', 'tags', 'truthPiece', 'turnAs']);
+  // and baseId, B15's truthPiece (an item line's pointer to its truth's piece), and fxl-5's part and replaces (ids).
+  it('the shared list holds pinnedFrom, convertedFrom, sameAs, imageId, turnAs, tags, baseId, truthPiece, part and replaces', () => {
+    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'convertedFrom', 'imageId', 'part', 'pinnedFrom', 'replaces', 'sameAs', 'tags', 'truthPiece', 'turnAs']);
+  });
+});
+
+describe("an entry's details: no ids, and an item's Slot and Category in words (fxl-5; fixes loop FX3, #657)", () => {
+  const ids = { part: 'rz-arms-and-armour', replaces: ['rz-reed-hook', 'reed-hook-2'] };
+
+  // Purpose: `part` and `replaces` give no row on an item, a stat block, a table and a class, for a player or the GM.
+  it('part and replaces give no line on an item, a stat block, a table and a class', () => {
+    for (const kind of ['item', 'statBlock', 'table', 'class'] as const) {
+      for (const gm of [false, true]) {
+        const labels = describeEntry(entry(kind, { id: 'x', name: 'Reed cutter', ...ids, weightCoin: 30 }), nameOf, { gm }).lines.map((l) => l.label);
+        expect(labels).toEqual(['Weight (coins)']);
+      }
+    }
+  });
+
+  // Purpose: the keys are hidden at the entry's own level only: a nested row named `part` still shows.
+  it('a nested part is untouched', () => {
+    const lines = describeEntry(entry('class', { id: 'x', abilities: [{ name: 'Lamp lore', part: 'the second half' }] }), nameOf).lines;
+    expect(lines).toEqual([{ label: 'Abilities', lines: [{ label: 'Lamp lore', value: 'Part the second half' }] }]);
+  });
+
+  // Purpose: an item's Slot reads the app's own word with a capital, and a word outside the four with a capital first letter.
+  it('Slot reads Armour, Shield, Hand and Worn, and an unknown word with a capital', () => {
+    const slot = (word: string) => describeEntry(entry('item', { id: 'x', slot: word }), nameOf).lines;
+    expect(['armour', 'shield', 'hand', 'worn', 'ring finger'].map((word) => slot(word)[0]!.value)).toEqual(['Armour', 'Shield', 'Hand', 'Worn', 'Ring finger']);
+    expect(slot('hand')).toEqual([{ label: 'Slot', value: 'Hand' }]);
+  });
+
+  // Purpose: Category reads the caller's word for it (the category's `singular`, else its `name`), else the stored word
+  // tidied; with no reader given, the stored word tidied.
+  it('Category reads the word it is given, else the stored word tidied ("magic-misc" to "Magic misc")', () => {
+    const item = (category: string) => entry('item', { id: 'x', category });
+    const given = (category: string) => (category === 'weapon' ? 'Weapon' : category === 'magic-misc' ? 'Wondrous item' : undefined);
+    expect(describeEntry(item('weapon'), nameOf, { categoryWord: given }).lines).toEqual([{ label: 'Category', value: 'Weapon' }]);
+    expect(describeEntry(item('magic-misc'), nameOf, { categoryWord: given }).lines).toEqual([{ label: 'Category', value: 'Wondrous item' }]);
+    expect(describeEntry(item('reed_craft'), nameOf, { categoryWord: given }).lines).toEqual([{ label: 'Category', value: 'Reed craft' }]);
+    expect(describeEntry(item('magic-misc'), nameOf).lines).toEqual([{ label: 'Category', value: 'Magic misc' }]);
+    expect(describeEntry(item('magic-misc'), nameOf, { categoryWord: () => '' }).lines).toEqual([{ label: 'Category', value: 'Magic misc' }]);
+  });
+
+  // Purpose: a stored category that is also another entry's id reads as the category, never as that entry's name.
+  it('a category never reads as the name of an entry with the same id', () => {
+    expect(describeEntry(entry('item', { id: 'x', category: 'torch' }), nameOf).lines).toEqual([{ label: 'Category', value: 'Torch' }]);
+    expect(describeEntry(entry('item', { id: 'x', category: 'lantern-warden' }), nameOf).lines).toEqual([{ label: 'Category', value: 'Lantern warden' }]);
+  });
+
+  // Purpose: other lower-case stored words are left as they are (◈), and a slot or category on another kind of entry too.
+  it("every other row is as before: an armour's type, and a class's own category or slot", () => {
+    expect(describeEntry(entry('item', { id: 'x', armourType: 'padded' }), nameOf).lines).toEqual([{ label: 'Armour type', value: 'padded' }]);
+    expect(describeEntry(entry('class', { id: 'x', category: 'fen-folk', slot: 'hand' }), nameOf).lines).toEqual([
+      { label: 'Category', value: 'fen-folk' },
+      { label: 'Slot', value: 'hand' },
+    ]);
   });
 });
 

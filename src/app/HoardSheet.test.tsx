@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // B15 (page 30, HM1 to HM5; the Pack page's PK5 and PK5b): the hoard's sheet and the words around it. Invented things.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Hoard, HoardRow } from '../modules/expedition/hoard.ts';
@@ -174,18 +174,23 @@ describe("the hoard's sheet (HM2, HM5)", () => {
 });
 
 describe("the hoard's piece on the GM's card (HM1)", () => {
-  // Purpose (impeccable audit 2, Francis picked 2026-11-24): the Strongbox piece's accessible name is its visible
-  // words, not a hidden "Open Strongbox" a screen reader alone would hear.
-  it('is named by its visible words', () => {
-    const piece: Piece = { id: 'p-box', kind: 'other', lead: 'Strongbox', text: '240 herons and a hooded lantern.', shown: false, shownAt: null, gm: { value: '', trigger: '', statLine: '' }, version: 1 };
+  // Purpose (fxl-1; page 67, 67-2 A): the Strongbox piece's one button is Give…, whose spoken name carries the piece
+  // ("Strongbox: give its things"); its words are plain words, no button, and a tap on them opens nothing.
+  it('carries Give…, named for the piece; its words open nothing', async () => {
+    const onOpen = vi.fn();
+    const piece: Piece = { id: 'p-box', kind: 'treasure', lead: 'Strongbox', text: '240 herons and a hooded lantern.', shown: false, shownAt: null, gm: { value: '', trigger: '', statLine: '' }, version: 1 };
     render(
       <ul>
-        <PieceRow page piece={piece} onToggle={() => undefined} onEdit={() => undefined} onOpen={() => undefined} />
+        <PieceRow page piece={piece} onToggle={() => undefined} onEdit={() => undefined} find={{ name: 'Strongbox', left: true, open: false, onOpen }} />
       </ul>,
     );
     const words = document.querySelector('.place-page__piece-words') as HTMLElement;
-    expect(words.hasAttribute('aria-label')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Strongbox. 240 herons and a hooded lantern.' })).toBe(words);
+    expect(words.tagName).toBe('DIV');
+    await userEvent.click(words);
+    expect(onOpen).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Strongbox: give its things' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.place-page__opens')).toBeNull();
   });
 });
 
@@ -220,23 +225,55 @@ describe("a Treasure piece's find sheet (sf-8; page 44, TR1)", () => {
     expect(takenBackWords(null, nameOf, [thing(4, 'Lamp oil', 8)])).toBe('Taken back from the party stash: 8 lamp oil.');
   });
 
-  // Purpose: the arrow is a 44 px pointer target that opens the sheet as the words do, left out of the keyboard's and
-  // a screen reader's way (the words' button already says it), and a piece's GM line still shows beside it.
-  it("the arrow opens what the words open, and the piece's value line stays", async () => {
+  // Purpose (fxl-1): with everything sent the piece's arrow is its one button, named for the piece and in the keyboard's
+  // way, opening where the thing went; the words open nothing, and a piece's GM line still shows beside them.
+  it("a sent piece's arrow opens its sheet, and the piece's value line stays", async () => {
     const onOpen = vi.fn();
     const piece: Piece = { id: 'p-ring', kind: 'treasure', text: 'Bronze ring', shown: false, shownAt: null, gm: { value: '40 herons', trigger: '', statLine: '' }, version: 1 };
     render(
       <ul>
-        <PieceRow page piece={piece} onToggle={() => undefined} onEdit={() => undefined} onOpen={onOpen} />
+        <PieceRow page piece={piece} onToggle={() => undefined} onEdit={() => undefined} find={{ name: 'Bronze ring', left: false, open: false, onOpen }} />
       </ul>,
     );
-    const arrow = document.querySelector('.place-page__opens') as HTMLButtonElement;
-    expect(arrow.tagName).toBe('BUTTON');
-    expect(arrow.getAttribute('aria-hidden')).toBe('true');
-    expect(arrow.tabIndex).toBe(-1);
+    const arrow = screen.getByRole('button', { name: 'Bronze ring: sent. Open it' });
+    expect(arrow.classList.contains('place-page__opens')).toBe(true);
+    expect(arrow.tabIndex).toBe(0);
+    expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
+    await userEvent.click(document.querySelector('.place-page__piece-words') as HTMLElement);
+    expect(onOpen).not.toHaveBeenCalled();
     await userEvent.click(arrow);
-    await userEvent.click(screen.getByRole('button', { name: /^Bronze ring/ }));
-    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Value stays yours (40 herons).')).toBeTruthy();
+  });
+
+  // Purpose (fxl-1, the 24 Nov pick "focus back on the piece"): when the last thing goes, Give… becomes the arrow; focus
+  // that fell to the page as Give… went comes to the arrow, and back to Give… once the thing is taken back and the
+  // sheet closes. Focus somewhere on purpose stays where it is.
+  it('focus follows the swap between Give… and the arrow', async () => {
+    const piece: Piece = { id: 'p-ring', kind: 'treasure', text: 'Bronze ring', shown: false, shownAt: null, gm: { value: '', trigger: '', statLine: '' }, version: 1 };
+    const row = (left: boolean, open: boolean) => (
+      <ul>
+        <PieceRow page piece={piece} onToggle={() => undefined} onEdit={() => undefined} find={{ name: 'Bronze ring', left, open, onOpen: () => undefined }} />
+        <li>
+          <button type="button">Elsewhere</button>
+        </li>
+      </ul>
+    );
+    const { rerender } = render(row(true, false));
+    screen.getByRole('button', { name: 'Bronze ring: give its things' }).focus();
+    rerender(row(false, false));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bronze ring: sent. Open it' })));
+    // The sheet open from the arrow, focus inside it (here elsewhere); taken back, Give… is back; the sheet closes with
+    // focus fallen: Give… takes it.
+    rerender(row(false, true));
+    rerender(row(true, true));
+    (document.activeElement as HTMLElement).blur();
+    rerender(row(true, false));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bronze ring: give its things' })));
+    // Focus on purpose elsewhere: left alone.
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    rerender(row(false, false));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
   });
 });

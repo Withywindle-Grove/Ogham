@@ -19,6 +19,7 @@
 // value) reads "<option's name> · <choice's name>" from the campaign's options ("Initiative ties · Roll again").
 import { groupActions, readPlayerActions } from '../expedition/playerActions.ts';
 import { sourceWords } from './sourceTitles.ts';
+import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
@@ -116,9 +117,9 @@ function sectionEntry(key: string, heading: string, value: unknown, nameOf: (id:
   return { key, heading, group, paragraphs, lines, tableId: null, source: sourceOf(value.source, nameOf) };
 }
 
-/** A whole entry (a class, an item) as the rules browser describes it. */
-function wholeEntry(entry: PackEntry, nameOf: (id: string) => string | undefined, group: string | null = null): RefEntry | null {
-  const { notes, lines } = describeEntry(entry, nameOf, { gm: true });
+/** A whole entry (a class, an item) as the rules browser describes it; an item's "Category" in the setting's word (fxl-5). */
+function wholeEntry(entry: PackEntry, nameOf: (id: string) => string | undefined, group: string | null = null, categoryOf?: (category: string) => string): RefEntry | null {
+  const { notes, lines } = describeEntry(entry, nameOf, { gm: true, categoryWord: categoryOf });
   if (notes.length === 0 && lines.length === 0) return null;
   return { key: entry.packEntryId, heading: entry.name, group, paragraphs: notes, lines, tableId: null, source: sourceOf(entry.data.source, nameOf) };
 }
@@ -211,7 +212,7 @@ function dungeonsPanel(rulesSets: Record<string, unknown>[], nameOf: (id: string
   return entries;
 }
 
-function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined): RefEntry[] {
+function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
   const categoryOf = (item: PackEntry) => (typeof item.data.category === 'string' ? item.data.category : '');
   const order = [...new Set(items.map(categoryOf))]
     .map((id) => ({ id, name: categories.get(id)?.name ?? tidied(id), order: categories.get(id)?.order ?? 1000 }))
@@ -220,7 +221,7 @@ function equipmentPanel(items: PackEntry[], categories: Map<string, { name: stri
     items
       .filter((item) => categoryOf(item) === category.id)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .flatMap((item) => wholeEntry(item, nameOf, category.name) ?? []),
+      .flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []),
   );
 }
 
@@ -275,6 +276,9 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
       }
     }
   }
+  // An item's "Category" row (fxl-5): the shared rule over every rules set, lowest in the stack first (the highest wins).
+  const allRulesSets = rulesSetsLowestFirst(packs, entries);
+  const categoryWordOf = (category: string) => categoryWord(category, allRulesSets);
 
   return [...packs].reverse().flatMap((pack): RefPack[] => {
     const own = entries.filter((entry) => entry.packId === pack.packId);
@@ -288,7 +292,7 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
       ['combat', combatPanel(rulesSets, nameOf)],
       ['dungeons', dungeonsPanel(rulesSets, nameOf)],
       ['classes', of('class').sort((a, b) => a.name.localeCompare(b.name)).flatMap((entry) => wholeEntry(worded(entry), nameOf) ?? [])],
-      ['equipment', equipmentPanel(of('item').map(worded), categories, nameOf)],
+      ['equipment', equipmentPanel(of('item').map(worded), categories, nameOf, categoryWordOf)],
       ['tables', tables],
     ];
     const panels: RefPanel[] = [

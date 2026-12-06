@@ -48,6 +48,8 @@ import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
+import { arrivalPlaceNotes, beingTwiceNotes } from './pack-place-notes.mjs';
+import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
@@ -122,10 +124,9 @@ async function checkOne(path) {
     for (const [part, count] of Object.entries(newParts))
       console.log(`  ${part}: ${count}`);
   }
-  // In a run of several files, an uncommon spell's list and place ids are checked together below (us-1): the file's
-  // own "check it together" lines would repeat or contradict that, so they're left out, as the carry-bonus notes are.
-  // So are a save modifier's raceField lines naming a field no kindred carries (pf-21): the stack may carry it.
-  // So are a weapon rule's bars names and an armourAllowed that narrows (pp-11, pp-12): the class may be another file's.
+  // In a run of several files these are checked together below, so the file's own "check it together" lines are left out
+  // (as the carry-bonus notes are): an uncommon spell's list and place ids (us-1), a save modifier's raceField (pf-21), a
+  // weapon rule's bars and a narrowing armourAllowed (pp-11, pp-12), minor spells known (pp-13), an ability's cap (pp-17).
   const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...exceptClassNotes([file]), ...weaponBarAndArmourLibraryNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
   const notes = formatNotes(file).filter((n) => !togetherLater.has(n));
   // A Markdown pack's conditions need their brief effect too (07, conditions): checked on what the reader made of them.
@@ -155,6 +156,7 @@ async function checkOne(path) {
   // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
+  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
@@ -255,7 +257,7 @@ async function checkOne(path) {
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
@@ -346,10 +348,8 @@ if (packs.length > 1) {
   const bandsAlone = new Set(packs.flatMap((p) => carryBonusBandNotes([p.file])));
   const bands = carryBonusBandNotes(packs.map((p) => p.file)).filter((n) => !bandsAlone.has(n));
   const uncommon = uncommonReferenceNotes(packs.map((p) => p.file), true);
-  // A class's minor spells known with no list to read from (pp-13), as only the stack shows the lists and classes.
-  const minor = knownListNotes(packs.map((p) => p.file), true);
-  // A class ability's cap naming a condition no pack in the stack has (pp-17).
-  const caps = abilityCapNotes(packs.map((p) => p.file), true);
+  // Minor spells known with no list to read from (pp-13), and an ability's cap naming a condition no pack has (pp-17).
+  const [minor, caps] = [knownListNotes(packs.map((p) => p.file), true), abilityCapNotes(packs.map((p) => p.file), true)];
   // A save modifier's raceField no kindred in the stack carries (pf-21).
   const raceFields = saveModifierNotes(packs.map((p) => p.file), true);
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.

@@ -26,6 +26,7 @@ import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import type { PieceFind } from './PlaceCard.tsx';
 import { registry } from './services.ts';
 import './HoardSheet.css';
 
@@ -367,11 +368,23 @@ export function useHoards({
     ) : null;
 
   return {
-    /** Whether a tap on this piece's words or its arrow opens its find sheet (pg30-1; sf-8: every Treasure piece with something to send). */
-    opens: (piece: Piece) => hoardOf(piece) !== null,
-    open: (piece: Piece) => {
-      setFocusRow(null);
-      setOpen({ piece, step: 'hoard', rows: [] });
+    /**
+     * A Treasure piece's find on its row (pg30-1; sf-8: every Treasure piece with something to send), or null with
+     * nothing to send. fxl-1 (page 67, 67-2 A): the name its sheet heads with, for the spoken names, and whether a thing
+     * is left unsent (Give…; a hoard partly sent too) or everything went (the arrow).
+     */
+    findOf: (piece: Piece): PieceFind | null => {
+      const found = hoardOf(piece);
+      if (!found) return null;
+      return {
+        name: sheetHoard(found, piece).name ?? piece.text,
+        left: found.rows.some((r) => !sent.has(rowKey(r))),
+        open: open?.piece.id === piece.id,
+        onOpen: () => {
+          setFocusRow(null);
+          setOpen({ piece, step: 'hoard', rows: [] });
+        },
+      };
     },
     noteOf,
     /** Whether a find sheet is open, its own button the accent (Move on plain behind it; page 44, TR1). */
