@@ -16,6 +16,8 @@ import type { Trait } from './bonuses.ts';
 import type { RuleTextBlocks } from '../library/ruleText.ts';
 import type { AbilityRoll } from '../library/abilityRoll.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
+import { countsHeading, type CountsContext } from './countsLine.ts';
+import { savesOf } from './play.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
 export interface ListedEntry {
@@ -62,11 +64,28 @@ export interface EntryContext {
   classRef: string | null;
   /** The character's creation record, for a trait entry's rolled spell (`traitSpells`, bq3-18); left out: none shown. */
   creation?: unknown;
+  /** The character's level, for a trait's Counts line (its bonus hit points for the level, pp-14); left out: no Counts line. */
+  level?: number;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const join = (...parts: string[]) => parts.filter(Boolean).join(', ');
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** What a Counts line is worked out for (pp-14): the level, and a save's name as the setting's rules sets give it. */
+export const countsContext = (rulesSets: readonly Record<string, unknown>[], level: number): CountsContext => ({
+  level,
+  saveName: (key) => savesOf({ [`saves.${key}`]: '' }, rulesSets)[0]?.name ?? key,
+});
+
+/**
+ * A picked entry's headings with its Counts line (pp-14, #627) after what it does: after its Rules line when its words
+ * are there (its `notes`), else first, before From, its words being the entry's lead (64-A3, 64-A6).
+ */
+function withCounts(headings: EntryHeading[], counts: EntryHeading[]): EntryHeading[] {
+  const rules = headings.findIndex((h) => h.label === 'Rules');
+  return rules < 0 ? [...counts, ...headings] : [...headings.slice(0, rules + 1), ...counts, ...headings.slice(rules + 1)];
+}
 
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
 const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
@@ -155,7 +174,10 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
         name: entry.name,
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
-        headings: [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short'), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+        headings: withCounts(
+          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short'), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+          ctx.level !== undefined ? countsHeading(entry, countsContext(ctx.rulesSets, ctx.level)) : [],
+        ),
         ...(rolledWords ? { rolled: rolledWords } : {}),
       },
     ];
@@ -163,12 +185,13 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
 }
 
 /**
- * A kindred's or class's trait as an entry (cs-7, the full sheet's Traits section; ct3-11): what it does, where it's
- * from, and when it starts if later. `packName` is the short name of the pack the kindred or class comes from.
+ * A kindred's or class's trait as an entry (cs-7, the full sheet's Traits section; ct3-11): what it does, its Counts
+ * line (a kindred's trait's bonus hit points for the level, pp-14; with `counts`), where it's from, and when it starts
+ * if later. `packName` is the short name of the pack the kindred or class comes from.
  */
-export function traitEntry(trait: Trait, packName = ''): ValueEntry {
+export function traitEntry(trait: Trait, packName = '', counts?: CountsContext): ValueEntry {
   const whose = trait.from === 'kindred' ? 'Your kindred' : 'Your class';
-  const headings: EntryHeading[] = [{ label: 'From', text: trait.sourceName ? `${whose}, ${trait.sourceName}` : whose }];
+  const headings: EntryHeading[] = [...(counts ? countsHeading(trait, counts) : []), { label: 'From', text: trait.sourceName ? `${whose}, ${trait.sourceName}` : whose }];
   if (trait.fromLevel !== null && trait.fromLevel > 1) headings.push({ label: 'When', text: `At level ${trait.fromLevel}` });
   if (trait.kind === 'disadvantage') headings.push({ label: 'Kind', text: 'A drawback' });
   return { key: `trait:${trait.key}`, name: trait.name, meta: join(packName, trait.source), lead: trait.noteBlocks ?? trait.note, headings, ...(trait.roll ? { roll: trait.roll } : {}) };
