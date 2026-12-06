@@ -6,7 +6,7 @@ import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
 import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
-import { acBonusCounts, acBonusesOf, joinNotes, saveBonusNotes, type AcBonus } from '../modules/characters/bonuses.ts';
+import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, type AcBonus, type ClassUnarmouredAc } from '../modules/characters/bonuses.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { groupChoice, type CampaignSetting } from './campaignSetting.ts';
@@ -72,6 +72,12 @@ export function characterAcBonuses(setting: CampaignSetting, character: Pick<Fil
   return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass), klass, character.level);
 }
 
+/** The class's armour class by level for a character (pp-8): the base AC works from with no armour worn; null without one. */
+export function characterClassAc(setting: CampaignSetting, character: Pick<FillFor, 'level' | 'classRef'>): ClassUnarmouredAc | null {
+  const klass = character.classRef ? (entryByRef(setting.all, 'class', character.classRef)?.data ?? null) : null;
+  return classUnarmouredAcOf(klass, character.level);
+}
+
 /** A character's scores: from its fields named like the setting's abilities, or else as recorded at creation. */
 export function scoresOf(setting: CampaignSetting, fields: unknown, creation: unknown): Record<string, number> {
   const keys = abilityKeys(setting.rulesSets);
@@ -128,6 +134,8 @@ export interface CharacterFigures {
   fieldNotes: Record<string, string>;
   /** The kindred's and class's own AC bonuses (cs-7), counted in `ac` when their condition holds. */
   acBonuses: AcBonus[];
+  /** The class's armour class by level (pp-8): `ac`'s base with no armour worn; null when the class gives none. */
+  classAc: ClassUnarmouredAc | null;
   /** For tap-to-explain (ruled 2026-10-26). */
   explaining: Explaining;
   /** What a worked-out figure's breakdown reads beyond `explaining` (ct3-9). */
@@ -180,9 +188,9 @@ export function attackStyleOption(setting: CampaignSetting): string | null {
  * scores give AC (the DEX column, whatever the setting calls it) — the same sum as the sheet's AC line. Only when no
  * fill hook gave `ac` already and the setting has the numbers; never a guess.
  */
-export function withCreationAc(setting: CampaignSetting, filled: Filled, fieldDefs: readonly FieldDefinition[], bonuses: readonly AcBonus[] = []): Filled {
+export function withCreationAc(setting: CampaignSetting, filled: Filled, fieldDefs: readonly FieldDefinition[], bonuses: readonly AcBonus[] = [], classAc: ClassUnarmouredAc | null = null): Filled {
   if (filled.ac !== undefined || !fieldDefs.some((f) => !f.hidden && f.fill?.trim() === 'ac')) return filled;
-  const worked = workOutAc({ rulesSets: setting.rulesSets, chosenStyle: acStyleOf(setting), worn: [], filled, abilityName: (k) => k, bonuses });
+  const worked = workOutAc({ rulesSets: setting.rulesSets, chosenStyle: acStyleOf(setting), worn: [], filled, abilityName: (k) => k, bonuses, classAc });
   return worked.value === null ? filled : { ...filled, ac: worked.value };
 }
 
@@ -190,8 +198,8 @@ export function withCreationAc(setting: CampaignSetting, filled: Filled, fieldDe
  * AC's parts at creation (ct-5): "unarmoured, DEX +0" — the setting's unarmoured AC and each ability modifier the
  * scores give AC (a 0 named too, so the player sees the score counted). Null when `withCreationAc` gave no AC.
  */
-export function creationAcParts(setting: CampaignSetting, filled: Filled, abilityName: (key: string) => string, bonuses: readonly AcBonus[] = []): string | null {
-  if (unarmouredAc(setting.rulesSets, acStyleOf(setting)) === null) return null;
+export function creationAcParts(setting: CampaignSetting, filled: Filled, abilityName: (key: string) => string, bonuses: readonly AcBonus[] = [], classAc: ClassUnarmouredAc | null = null): string | null {
+  if (unarmouredAc(setting.rulesSets, acStyleOf(setting)) === null && classAc === null) return null;
   const better = acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending' ? 1 : -1;
   const parts = ['unarmoured'];
   for (const [name, row] of Object.entries(filled)) {
@@ -244,6 +252,7 @@ export function characterFigures(
   const filled = fills?.filled ?? {};
   const notes = fills?.notes ?? {};
   const acBonuses = setting && character.classRef ? characterAcBonuses(setting, character) : [];
+  const classAc = setting ? characterClassAc(setting, character) : null;
   const fieldNotes = Object.fromEntries(fieldDefs.flatMap((f) => (f.fill && notes[f.fill.trim()] ? [[f.key, notes[f.fill.trim()]!] as const] : [])));
   // Explanations use the long names (N23, ruled 2026-10-28).
   const explaining: Explaining = { level: character.level, filled, klass, klassName: className, race, raceName, xpTable: dataOf('xpTable', klass?.xpTableId), abilityLabel: (k) => abilityName(k).long };
@@ -262,6 +271,7 @@ export function characterFigures(
     bests: fills?.bests ?? {},
     fieldNotes,
     acBonuses,
+    classAc,
     explaining,
     figureCtx,
     explain: (name) => explainFigure(name, explaining, figureCtx),
@@ -275,6 +285,7 @@ export function characterFigures(
         abilityName: (k) => abilityName(k).long,
         seesHidden,
         bonuses: acBonuses,
+        classAc,
       }),
     baseArmour,
     acDirection: acDirection(setting?.rulesSets ?? [], setting ? acStyleOf(setting) : null),
@@ -335,9 +346,9 @@ export const CREATION_AC_CHECKED = 'Your GM checks it at the table.';
  * worked figure creation still ends with "Your GM checks it at the table.": kept in creation (Francis, 2026-11-19),
  * while the sheet's pop-up dropped it (tfw-1).
  */
-export function creationAcLines(setting: CampaignSetting, filled: Filled, fieldDefs: readonly FieldDefinition[], bonuses: readonly AcBonus[] = []): string[] {
+export function creationAcLines(setting: CampaignSetting, filled: Filled, fieldDefs: readonly FieldDefinition[], bonuses: readonly AcBonus[] = [], classAc: ClassUnarmouredAc | null = null): string[] {
   const abilityName = abilityNames(setting.rulesSets, fieldDefs);
-  const worked = workOutAc({ rulesSets: setting.rulesSets, chosenStyle: acStyleOf(setting), worn: [], filled, abilityName: (k) => abilityName(k).long, bonuses });
+  const worked = workOutAc({ rulesSets: setting.rulesSets, chosenStyle: acStyleOf(setting), worn: [], filled, abilityName: (k) => abilityName(k).long, bonuses, classAc });
   const lines = acLines(null, worked);
   return worked.known && !worked.chooseBase && worked.value !== null ? [...lines, CREATION_AC_CHECKED] : lines;
 }
