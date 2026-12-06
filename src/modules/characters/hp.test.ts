@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterPlus, burstWords, downAtOf, hpLine, readHpInput, shownHp, stepHp } from './hp.ts';
+import { afterPlus, bonusHpNow, burstWords, downAtOf, hpLine, readHpInput, shownHp, splitHpChange, stepHp } from './hp.ts';
 
 describe('hit points', () => {
   it('an empty current HP shows as full, and stays empty when there is no max either', () => {
@@ -59,5 +59,50 @@ describe('hit points', () => {
     expect(words(0, 0, -1, 8, 0)).toBe('Wren is at the lowest already, 0 of 8: Down');
     expect(words(5, 5, 1)).toBe('No change, 5 of 8');
     expect(words(6, 5, -1, null)).toBe('Took 1 damage, HP 5');
+  });
+});
+
+// Bonus hit points (pp-32, ticket #636): kept apart from hit points, lost first, never refilled by healing.
+describe('bonus hit points', () => {
+  // Purpose: damage of N against bonus B and hit points H takes B first and only the rest from H.
+  it('damage takes the bonus first, then hit points', () => {
+    expect(splitHpChange({ bonus: 3, hp: 8, change: -5 })).toEqual({ bonus: 0, hp: 6, fromBonus: 3, fromHp: 2 });
+    expect(splitHpChange({ bonus: 4, hp: 8, change: -2 })).toEqual({ bonus: 2, hp: 8, fromBonus: 2, fromHp: 0 });
+    expect(splitHpChange({ bonus: 0, hp: 8, change: -3 })).toEqual({ bonus: 0, hp: 5, fromBonus: 0, fromHp: 3 });
+    expect(splitHpChange({ bonus: 999, hp: 1, change: -999 })).toEqual({ bonus: 0, hp: 1, fromBonus: 999, fromHp: 0 });
+    expect(splitHpChange({ bonus: 2, hp: 1, change: -10 })).toEqual({ bonus: 0, hp: -7, fromBonus: 2, fromHp: 8 });
+  });
+
+  // Purpose: healing goes to hit points only; a spent bonus stays spent.
+  it('healing never refills the bonus', () => {
+    expect(splitHpChange({ bonus: 1, hp: 4, change: 3 })).toEqual({ bonus: 1, hp: 7, fromBonus: 0, fromHp: 0 });
+    expect(splitHpChange({ bonus: 0, hp: 4, change: 3 })).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
+    expect(splitHpChange({ bonus: 2, hp: 4, change: 0 })).toEqual({ bonus: 2, hp: 4, fromBonus: 0, fromHp: 0 });
+  });
+
+  const row = (extra: Partial<Parameters<typeof bonusHpNow>[0]> = {}) => ({
+    bonus_hp: 4,
+    bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' },
+    bonus_hp_until_rest: true,
+    bonus_hp_ends_at: null,
+    ...extra,
+  });
+
+  // Purpose: the row's four columns read back as one bonus, with its source and how it ends; none reads as none.
+  it('reads the kept bonus, and none as none', () => {
+    expect(bonusHpNow(row(), 0)).toEqual({ amount: 4, source: { id: 'reed-luck', name: 'Reed luck' }, untilRest: true, endsAt: null });
+    expect(bonusHpNow(row({ bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }), 0)).toBeNull();
+    expect(bonusHpNow(row({ bonus_hp: 0 }), 0)).toBeNull();
+    expect(bonusHpNow(row({ bonus_hp_source: { name: 'Lantern blessing' } }), null)).toMatchObject({ source: { name: 'Lantern blessing' } });
+  });
+
+  // Purpose: bonus hit points past their end on the clock count as none, wherever they are read (the end is applied at
+  // the read, so no later write can bring them back into view while the clock is past it).
+  it('an end on the clock: kept before it, none from it on', () => {
+    const timed = row({ bonus_hp_until_rest: false, bonus_hp_ends_at: 3600 });
+    expect(bonusHpNow(timed, 3599)).toMatchObject({ amount: 4, endsAt: 3600 });
+    expect(bonusHpNow(timed, 3600)).toBeNull();
+    expect(bonusHpNow(timed, 99999)).toBeNull();
+    expect(bonusHpNow(timed, null)).toMatchObject({ amount: 4 });
   });
 });

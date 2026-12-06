@@ -1726,8 +1726,19 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         : by('wrote a note');
     case 'note.edit':
       return by('edited a note');
-    case 'character.setHp':
-      return by(`set ${possessive(character())} HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})`);
+    case 'character.setHp': {
+      // The log keeps only what changed: a blow the bonus hit points took whole changes no HP (pp-32).
+      const hp = 'hp_current' in after ? `HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})` : '';
+      const bonus = 'bonus_hp' in after ? `bonus HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
+      return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}`);
+    }
+    case 'character.grantBonusHp': {
+      // pp-32: a grant replaces what was left. The source's name shows when it changed (the log keeps only that).
+      const source = after.bonus_hp_source && typeof after.bonus_hp_source === 'object' ? (after.bonus_hp_source as Record<string, unknown>).name : undefined;
+      const from = typeof source === 'string' && source !== '' ? ` from ${source}` : '';
+      const was = typeof before.bonus_hp === 'number' ? ` (was ${before.bonus_hp})` : '';
+      return by(`gave ${character()} ${String(after.bonus_hp ?? before.bonus_hp ?? '')} bonus HP${from}${was}`.replace(/  +/g, ' '));
+    }
     case 'character.prepare': {
       const count = Array.isArray(after.prepared) ? after.prepared.length : 0;
       return by(`prepared ${count === 1 ? '1 spell' : `${count} spells`} for ${character()}`);

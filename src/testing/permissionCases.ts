@@ -40,7 +40,7 @@ import {
   type CharacterRef,
 } from '../modules/characters/commands.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { undoChange } from '../core/undo.ts';
 import { addNote, editNote } from '../core/notes.ts';
@@ -562,6 +562,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change a player character's HP", 'gm', setHp, (w) => ({ character: w.ash, hpCurrent: -2 }), true),
   rule("a player can't change another player's character's HP", 'playerB', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
   rule("an outsider can't change a character's HP", 'outsider', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
+  // pp-32: bonus hit points, allowed exactly as HP is (invented source).
+  rule('a player can grant their own character bonus hit points', 'playerA', grantBonusHp, (w) => ({ character: w.wren, amount: 3, source: { id: 'reed-luck', name: 'Reed luck' }, ends: 'rest' as const }), true),
+  rule("the GM can grant a player's character bonus hit points", 'gm', grantBonusHp, (w) => ({ character: w.ash, amount: 5, source: { name: 'Lantern blessing' }, ends: null }), true),
+  rule("a player can't grant another player's character bonus hit points", 'playerB', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
+  rule("an outsider can't grant a character bonus hit points", 'outsider', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
   rule('a player can undo their own change', 'playerA', undoChange, (w) => w.freshChange('playerA'), true),
   rule("a player can't undo another player's change", 'playerB', undoChange, (w) => w.freshChange('playerA'), false),
   rule("the GM can undo a player's change", 'gm', undoChange, (w) => w.freshChange('playerA'), true),

@@ -1,6 +1,6 @@
 // Hit points on the Player screen: whole numbers; HP may go below 0; + stops at max, but the keypad may set
 // any whole number, including above max (temporary HP). M2 adds a log entry and undo to setHp.
-import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
+import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
 
 /** An empty current HP shows as full; null when there's no max either. */
@@ -25,22 +25,122 @@ export function readHpInput(text: string): number | null {
   return /^-?\d+$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-/** The owner or the GM sets current HP on an approved character still in play. */
+/** Who may change a character's hit points (and so its bonus hit points): its owner or the GM, approved and in play. */
+const mayChangeHp = (user: CurrentUser, character: CharacterRef): boolean =>
+  character.approval === 'approved' && !character.archived && (isGm(user, character.campaignId) || isOwner(user, character));
+
+/** What none looks like on the character's row: no amount, no source, no until-rest mark, no end (pp-32). */
+const NO_BONUS_HP = { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null } as const;
+
+/**
+ * The owner or the GM sets current HP on an approved character still in play. With `bonusLeft` (pp-32), the bonus hit
+ * points left after a blow (worked out by `splitHpChange`) are written in the same change, so one log line and one
+ * Undo cover both; 0 left is stored as none. `bonusLeft` never sets a source or an end: a bonus can only shrink here.
+ */
 export const setHp = defineCommand({
   name: 'character.setHp',
   log: 'verbose',
-  target: (input: { character: CharacterRef; hpCurrent: number }) => input.character,
-  allowed: (user, character) =>
-    character.approval === 'approved' &&
-    !character.archived &&
-    (isGm(user, character.campaignId) || isOwner(user, character)),
+  target: (input: { character: CharacterRef; hpCurrent: number; bonusLeft?: number }) => input.character,
+  allowed: mayChangeHp,
   fiat: gmRuling,
   run: async (db, _user, input): Promise<CommandResult<number>> => {
     if (!Number.isInteger(input.hpCurrent)) return failed('HP must be a whole number.');
+    const { bonusLeft } = input;
+    if (bonusLeft !== undefined && !(Number.isInteger(bonusLeft) && bonusLeft >= 0)) return failed('Bonus HP must be a whole number, 0 or more.');
+    const bonus = bonusLeft === undefined ? {} : bonusLeft === 0 ? NO_BONUS_HP : { bonus_hp: bonusLeft };
     const saved = fromWrite(
-      await db.from('actors').update({ hp_current: input.hpCurrent }).eq('id', input.character.id).select('id, hp_current'),
+      await db.from('actors').update({ hp_current: input.hpCurrent, ...bonus }).eq('id', input.character.id).select('id, hp_current'),
     );
     return saved.ok ? ok(saved.value.hp_current ?? input.hpCurrent) : saved;
+  },
+});
+
+// Bonus hit points (pp-32, ruled 2026-12-05, ⚑ C-3; 04 `bonusHp`): kept on the character where hp_current is, taken
+// first by damage, never refilled by healing, ended by a rest (until rest), by the clock (an end), or at 0.
+
+/** What granted them: a trait's id and name (later a spell's, an item's, or "by hand"). */
+export interface BonusHpSource {
+  id?: string;
+  name: string;
+}
+
+/** How they end: at the character's next rest, at a time on the campaign clock (seconds), or neither. */
+export type BonusHpEnd = 'rest' | { atClock: number } | null;
+
+/** A character's bonus hit points as kept. */
+export interface BonusHp {
+  amount: number;
+  source: BonusHpSource;
+  untilRest: boolean;
+  /** On the campaign clock (seconds); null with no end on the clock. */
+  endsAt: number | null;
+}
+
+/** The four columns of the character's row that keep them. */
+export interface BonusHpColumns {
+  bonus_hp: number | null;
+  bonus_hp_source: unknown;
+  bonus_hp_until_rest: boolean;
+  bonus_hp_ends_at: number | null;
+}
+
+/**
+ * The bonus hit points a character has now: null with none, and null once the campaign clock has reached their end
+ * (the end on the clock is applied here, at the read, never by a write: pp-32 leaves where to the builder). A row read
+ * before any clock (`clockNow` null) keeps them.
+ */
+export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusHp | null {
+  const amount = row.bonus_hp;
+  if (amount === null || !Number.isInteger(amount) || amount <= 0) return null;
+  const endsAt = row.bonus_hp_ends_at;
+  if (endsAt !== null && clockNow !== null && clockNow >= endsAt) return null;
+  const raw = row.bonus_hp_source && typeof row.bonus_hp_source === 'object' ? (row.bonus_hp_source as Record<string, unknown>) : {};
+  const source: BonusHpSource = { name: typeof raw.name === 'string' ? raw.name : '' };
+  if (typeof raw.id === 'string') source.id = raw.id;
+  return { amount, source, untilRest: row.bonus_hp_until_rest, endsAt };
+}
+
+/**
+ * A change to hit points against bonus hit points (pp-32): damage (a negative change) takes the bonus first and the
+ * rest from hit points; healing (a positive change) goes to hit points only and never refills the bonus. Says how much
+ * of the damage each took, for the split's words ("3 from bonus HP · 2 from HP", 06; shown from PPhp2).
+ */
+export function splitHpChange(input: { bonus: number; hp: number; change: number }): { bonus: number; hp: number; fromBonus: number; fromHp: number } {
+  const bonus = Math.max(0, input.bonus);
+  if (input.change >= 0) return { bonus, hp: input.hp + input.change, fromBonus: 0, fromHp: 0 };
+  const damage = -input.change;
+  const fromBonus = Math.min(bonus, damage);
+  const fromHp = damage - fromBonus;
+  return { bonus: bonus - fromBonus, hp: input.hp - fromHp, fromBonus, fromHp };
+}
+
+/**
+ * Takes bonus hit points for a character (pp-32): the owner or the GM, exactly as `character.setHp` allows. A new grant
+ * replaces what is left (amount, source and end together), never adds to it; one logged event, Undo puts back the
+ * earlier amount, source and end, or none. Named for what it does, so M6's "Add bonus HP…" and M7's spells call it too.
+ */
+export const grantBonusHp = defineCommand({
+  name: 'character.grantBonusHp',
+  log: 'simple',
+  target: (input: { character: CharacterRef; amount: number; source: BonusHpSource; ends: BonusHpEnd }) => input.character,
+  allowed: mayChangeHp,
+  fiat: gmRuling,
+  run: async (db, _user, input): Promise<CommandResult<BonusHp>> => {
+    const { amount, source, ends } = input;
+    if (!(Number.isInteger(amount) && amount >= 1)) return failed('Bonus HP must be a whole number, 1 or more.');
+    const name = source.name.trim();
+    if (name === '') return failed('Say what grants the bonus HP.');
+    const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
+    if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return failed('The end must be a time on the campaign clock.');
+    const kept: BonusHp = { amount, source: source.id === undefined ? { name } : { id: source.id, name }, untilRest: ends === 'rest', endsAt };
+    const saved = fromWrite(
+      await db
+        .from('actors')
+        .update({ bonus_hp: amount, bonus_hp_source: { ...kept.source }, bonus_hp_until_rest: kept.untilRest, bonus_hp_ends_at: endsAt })
+        .eq('id', input.character.id)
+        .select('id'),
+    );
+    return saved.ok ? ok(kept) : saved;
   },
 });
 

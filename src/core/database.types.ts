@@ -178,6 +178,10 @@ export type Database = {
         Row: {
           approval: string
           backstory: string
+          bonus_hp: number | null
+          bonus_hp_ends_at: number | null
+          bonus_hp_source: Json | null
+          bonus_hp_until_rest: boolean
           campaign_id: string
           carrying_treasure: boolean | null
           classes: Json
@@ -209,6 +213,10 @@ export type Database = {
         Insert: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id: string
           carrying_treasure?: boolean | null
           classes?: Json
@@ -240,6 +248,10 @@ export type Database = {
         Update: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id?: string
           carrying_treasure?: boolean | null
           classes?: Json

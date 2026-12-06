@@ -63,6 +63,19 @@ describe('log lines in plain words', () => {
     );
   });
 
+  // Purpose (pp-32): HP and bonus HP changed in one write read as one line; a blow the bonus took whole names only the
+  // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced.
+  it('bonus hit points: the HP write with the bonus left, and a grant', () => {
+    expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: 3 }, after: { hp_current: 6, bonus_hp: null } }))).toBe(
+      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3).',
+    );
+    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4).');
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }, after: { bonus_hp: 4, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' }, bonus_hp_until_rest: true } }))).toBe(
+      'Priya gave Wren 4 bonus HP from Reed luck.',
+    );
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 1 }, after: { bonus_hp: 5 } }))).toBe('Priya gave Wren 5 bonus HP (was 1).');
+  });
+
   // Purpose (eq-8): a form switch names the form, and the gear the switch took off in the same change (the request's
   // inventory events), by name when the log kept it, else by count; clearing the switch reads "the first form".
   it('a form switch names the form and what came off with it', () => {
@@ -603,6 +616,15 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(
       sayS(
         rest('rest-wren', { rested_at: 1200, chosen_at: null, period_from: 1200 }),
+        rest('rest-ash', { pushed_on_at: 1200, period_from: 1200 }, { chosen_at: null }),
+        event('rest.applied', { ...on('status-ash'), requestId: turn, before: { stacks: 1 }, after: { stacks: 2 } }),
+      ),
+    ).toBe('Rest, rested: Wren, pushed on: Ash (Reeling ×2)');
+    // pp-32: the rest ending Wren's until-rest bonus hit points is an actors event in the same request; the line is the same.
+    expect(
+      sayS(
+        rest('rest-wren', { rested_at: 1200, chosen_at: null, period_from: 1200 }),
+        event('rest.applied', { targetTable: 'actors', targetId: 'actor-wren', requestId: turn, before: { bonus_hp: 3, bonus_hp_until_rest: true }, after: { bonus_hp: null, bonus_hp_until_rest: false } }),
         rest('rest-ash', { pushed_on_at: 1200, period_from: 1200 }, { chosen_at: null }),
         event('rest.applied', { ...on('status-ash'), requestId: turn, before: { stacks: 1 }, after: { stacks: 2 } }),
       ),
