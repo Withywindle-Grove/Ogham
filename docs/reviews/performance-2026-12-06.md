@@ -209,7 +209,7 @@ A1, A2 and A4 come first: they are small, they need no new idea in the code, and
 
 | # | Change | Why it is his | Gain |
 |---|---|---|---|
-| B1 | **Answer at once on a write.** The row moves, the coin changes, the turn advances the moment of the tap, with the toast and Undo. If the database refuses, the screen goes back and says why. | Visible: the refused case is a new state on screen. | Rows 3, 6, 9, 17 drop from 0.5 to 4 s to under 100 ms. The largest gain a person feels. |
+| B1 (ruled yes, 6 December; mockup of the refused case owed) | **Answer at once on a write.** The row moves, the coin changes, the turn advances the moment of the tap, with the toast and Undo. If the database refuses, the screen goes back and says why. | Visible: the refused case is a new state on screen. | Rows 3, 6, 9, 17 drop from 0.5 to 4 s to under 100 ms. The largest gain a person feels. |
 | B2 | **A place opens in two steps.** The name and the way there show at once; the pieces, people and checks fill in as they arrive. | Visible: a loading state on the place page. | Row 1 and 2: something true on screen in under 200 ms. |
 | B3 | **Tabs show what they last held**, at once, and refresh behind; a mark shows while it refreshes. | Visible: old data for a moment, and the mark. | Rows 8, 10 to 13. |
 | B4 | **One database function per screen** that answers the whole Scene, the whole pack, the whole place in one request. | Migrations (they add functions only; no data is dropped, renamed or changed). Each function must give exactly what row-level security gives today, proven by database tests. | The lasting repair for C2 and C3: 100 to 300 reads become 1 to 3. |

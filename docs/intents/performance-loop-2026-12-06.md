@@ -34,7 +34,7 @@ A tap answers at once: something on screen changes within a moment of the press,
 - The database's hosting plan and region (reported if they matter; a change of plan is a spend decision).
 
 ## Open questions
-- ⚑ The group B questions of the review, asked one at a time.
+- ⚑ The group B questions of the review, asked one at a time. Ruled so far: B1, yes (6 December; `docs/09-new/perf-review.md`).
 - ⚑ What "fast enough" is, as numbers a check can hold (the review proposes them).
 
 ## Links (filled in later)
