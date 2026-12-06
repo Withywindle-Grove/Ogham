@@ -20,8 +20,8 @@
     --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
     --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
   }
-  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --info-1:#E2E7E8; --scrim:rgb(0 0 0 / 35%); }
-  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --info-1:#212424; --scrim:rgb(0 0 0 / 55%); }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --info-1:#E2E7E8; --tint:#EDEAE3; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --info-1:#212424; --tint:#4A3A22; --scrim:rgb(0 0 0 / 55%); }
   .light, .dark { --toast-bar-ink:color-mix(in srgb, var(--page) 65%, transparent); }
   body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
   h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
@@ -87,21 +87,25 @@
   .box .v { font-size:var(--text-30); font-weight:var(--weight-bold); line-height:var(--line-heading); }
   .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
   .foot { display:flex; align-items:center; justify-content:space-between; border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
-  .ph .foot { display:none; }
 
   /* the waiting tag (SyncTag, dashed; 06 Offline and sync states), shown after 1 s */
   .wt { display:inline-block; white-space:nowrap; margin-left:var(--space-1); padding:0 var(--space-1); border:var(--line-hair) dashed var(--muted); border-radius:var(--radius); color:var(--muted); font-size:var(--text-14); font-weight:400; line-height:var(--line-body); vertical-align:middle; }
   /* the info pill (OfflinePill, catching-up), shown after 1 s */
   .pill { display:inline-flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--info); border-radius:var(--radius); background:var(--info-1); color:var(--ink); font-size:var(--text-14); white-space:nowrap; box-sizing:border-box; }
   .pill .ii { color:var(--info); font-weight:var(--weight-bold); }
-  .ph .pillrow { margin:0 0 var(--space-3); }
+  /* the phone: the pill takes the top bar's title place while it shows (pst-12); the list never moves for it */
+  .pbar .pill { justify-self:center; }
+  /* the phone: the pill's sentence, tapped, opens in the page's flow under the bar (pst-12): it covers no row */
+  .saybox { margin:0 0 var(--space-3); padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--info); background:var(--info-1); color:var(--ink); font-size:var(--text-14); }
+  /* the fade (pst-8): a value that went back, a still of its first moment. The tint of the press flash, behind the value,
+     drawn out by a spread shadow so nothing moves; it fades to nothing; with reduced motion it is not drawn */
+  .fade { background:var(--tint); border-radius:var(--radius); box-shadow:0 0 0 var(--space-1) var(--tint); }
   /* the Error line (PlayerStateLine's, as built in .form-error): no sign (pst-7) */
   .errline { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); margin:0 0 var(--space-4); }
   .errline p { margin:0; flex:1 1 auto; padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--warning); background:var(--surface); color:var(--warning); font-weight:var(--weight-bold); display:flex; gap:var(--space-2); align-items:center; }
   .ph .errline { flex-direction:column; align-items:stretch; }
   .ph .errline .btn { align-self:flex-start; }
   .pillsay { position:absolute; top:calc(var(--tap) + var(--space-3)); right:var(--space-8); z-index:6; max-width:calc(var(--space-8) * 5); padding:var(--space-3) var(--space-4); background:var(--popup); color:var(--ink); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); }
-  .ph .pillsay { top:calc(var(--tap) * 2 + var(--space-6)); left:var(--gutter); right:var(--gutter); max-width:none; }
   /* access taken away: one line, one secondary button, under a nameless header */
   .gone { max-width:calc(var(--space-8) * 7); margin:var(--space-8) auto 0; text-align:center; }
   .gone p { margin:0 0 var(--space-4); font-size:var(--text-20); }
@@ -111,6 +115,7 @@
   .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
   .toast { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); min-height:calc(var(--tap) + var(--space-4)); min-width:calc(var(--tap) * 5); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
   .ph .toast { width:100%; max-width:none; }
+  .toast .w > span { text-wrap:pretty; }
   .toast .w { flex:1 1 0; min-width:0; display:flex; gap:var(--space-2); align-items:flex-start; }
   .toast .undo { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
   .toast .tb { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); border-radius:var(--radius-pill); background:var(--toast-bar-ink); }
@@ -138,14 +143,14 @@ const pill = '<span class="pill" role="button" aria-label="Catching up: read why
 const rail = (on) => `<div class="rail">${[['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']].map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${sym(k, 24)}</span>`).join('')}</div>`;
 const topRowOf = (title, o = {}) => `<div class="toprow">${o.noBack ? '<span></span>' : '<span><span class="back" role="link">‹ The Reed Marches</span></span>'}<span class="t">${title}</span><span class="r">${o.pill ? pill : ''}${o.noIcons ? '' : `${ico('mail', 'Messages')}${ico('book', 'Log')}`}<span class="ico" role="button" aria-label="More">${I.more}</span></span></div>`;
 const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}${o.noRail ? ' norail' : ''}" data-shot="${shot}-${m}">${o.noRail ? '' : rail(on)}<div class="main">${topRowOf(title, o)}<div class="page">${inner}</div>${o.toast || ''}${o.say ? `<div class="pillsay" role="status">${SAY}</div>` : ''}</div></div>`;
-const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.pill ? `<div class="pillrow">${pill}</div>` : ''}${inner}</div>${o.say ? `<div class="pillsay" role="status">${SAY}</div>` : ''}${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span>${o.pill ? pill : `<span class="t">${title}</span>`}<span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.say ? `<div class="saybox" role="status">${SAY}</div>` : ''}${inner}</div>${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
 // the toast: words, then Undo (no middle dot, voice rule 11); the error toast: the ✕ on a disc, no Undo, no action (Q1, Q4)
 const toast = (words, o = {}) => `<div class="toasthost"><div class="toast" role="${o.err ? 'alert' : 'status'}"><span class="w">${o.err ? '<span class="disc" aria-hidden="true">✕</span>' : ''}<span>${o.err ? '<span class="sr">Problem: </span>' : ''}${words}</span></span>${o.undo ? '<span class="undo" role="button">Undo</span>' : ''}<span class="tb" style="width:${o.bar || 70}%"></span></div></div>`;
 
 // ---- the Player tab (page 64's layout, trimmed) ----
 const player = (hp, o = {}) => `${o.line || ''}<div class="pl"><div>
   <div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Bog folk Lantern Warden, level 3</div></div></div>
-  <div class="hprow"><span class="k">Hit points</span><span class="v">${hp} of 22${o.hpTag || ''}</span>${btn('−', { hp: true, label: 'Lose hit points' })}${btn('+', { hp: true, label: 'Gain hit points' })}</div>
+  <div class="hprow"><span class="k">Hit points</span><span class="v">${o.fade ? `<span class="fade">${hp} of 22</span>` : `${hp} of 22`}${o.hpTag || ''}</span>${btn('−', { hp: true, label: 'Lose hit points' })}${btn('+', { hp: true, label: 'Gain hit points' })}</div>
   <div class="bar"><i style="width:${Math.round(hp / 22 * 100)}%"></i></div>
   <h3 class="sec">At hand</h3>
   <div class="row"><span class="w">Reed spear <small>1d6</small></span></div>
@@ -157,7 +162,7 @@ const player = (hp, o = {}) => `${o.line || ''}<div class="pl"><div>
 
 // ---- the Pack tab (page 32's list, trimmed) ----
 const pack = (o = {}) => `${o.line || ''}<div class="pl"><div>
-  <div class="row" role="button"><span class="w"><b>Coin</b><small>${o.coin ?? 32} herons${o.coinTag || ''}</small></span>${chev}</div>
+  <div class="row" role="button"><span class="w"><b>Coin</b><small>${o.coinFade ? `<span class="fade">${o.coin ?? 32} herons</span>` : `${o.coin ?? 32} herons`}${o.coinTag || ''}</small></span>${chev}</div>
   <div class="over"><span>At hand</span><span>2 items</span></div>
   <div class="row" role="button"><span class="w"><b>Reed spear</b><small>1d6</small></span>${chev}</div>
   ${o.lantern ? '<div class="row" role="button"><span class="w"><b>Storm lantern</b><small>Unlit, 3 refills left</small></span>' + chev + '</div>' : ''}
@@ -165,15 +170,15 @@ const pack = (o = {}) => `${o.line || ''}<div class="pl"><div>
   <div class="row" role="button"><span class="w"><b>Rations</b><small>×3</small></span>${chev}</div>
   ${o.rope === false ? '' : `<div class="row" role="button"><span class="w"><b>${o.long ? LONG : 'Rope, 50 feet'}</b><small>${o.long ? 'Holds 6 things' : 'Coiled'}</small></span>${chev}</div>`}
   <div class="row" role="button"><span class="w"><b>Tallow candles</b><small>×4</small></span>${chev}</div>
-  <div class="row" role="button"><span class="w"><b>Party stash</b><small>${o.stash ?? 11} things${o.stashTag || ''}</small></span>${chev}</div>
+  <div class="row" role="button"><span class="w"><b>Party stash</b><small>${o.stashFade ? `<span class="fade">${o.stash ?? 11} things</span>` : `${o.stash ?? 11} things`}${o.stashTag || ''}</small></span>${chev}</div>
   <div class="foot"><span class="sub">${o.count ?? 7} items</span>${btn('Add item', { pri: true })}</div>
   </div><div class="tabside"></div></div>`;
 
 // ---- frames ----
 const A1 = tabDev('71-A1-hp-at-the-tap-tablet', 'Player', 'Wren', player(19), { toast: toast('Wren took 3 damage.', { undo: true, bar: 92 }) });
-const A2 = tabDev('71-A2-hp-refused-tablet', 'Player', 'Wren', player(20), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
-const A3 = tabDev('71-A3-take-refused-tablet', 'Pack', 'Wren’s pack', pack({ stash: 10 }), { toast: toast('Not taken: Tam took the Storm lantern first. It is in Tam’s pack.', { err: true, bar: 95 }) });
-const A4 = tabDev('71-A4-spend-refused-tablet', 'Pack', 'Wren’s pack', pack({ coin: 8 }), { toast: toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true, bar: 95 }) });
+const A2 = tabDev('71-A2-hp-refused-tablet', 'Player', 'Wren', player(20, { fade: true }), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
+const A3 = tabDev('71-A3-take-refused-tablet', 'Pack', 'Wren’s pack', pack({ stash: 10, stashFade: true }), { toast: toast('Not taken: Tam took the Storm lantern first. It is in Tam’s pack.', { err: true, bar: 95 }) });
+const A4 = tabDev('71-A4-spend-refused-tablet', 'Pack', 'Wren’s pack', pack({ coin: 8, coinFade: true }), { toast: toast('Not spent: Wren has 8 herons now, fewer than 12.', { err: true, bar: 95 }) });
 const B1 = tabDev('71-B1-two-taps-waiting-tablet', 'Pack', 'Wren’s pack', pack({ coin: 28, coinTag: wt, rope: false, stash: 12, stashTag: wt, count: 6 }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
 const C1 = tabDev('71-C1-catching-up-tablet', 'Pack', 'Wren’s pack', pack(), { pill: true });
 const C2 = tabDev('71-C2-catching-up-tapped-tablet', 'Pack', 'Wren’s pack', pack(), { pill: true, say: true });
@@ -182,14 +187,15 @@ const errOff = `<div class="errline"><p role="alert">Couldn’t open this charac
 const D1 = tabDev('71-D1-no-answer-with-content-tablet', 'Player', 'Wren', player(22, { line: errNo }));
 const D2 = tabDev('71-D2-no-answer-nothing-yet-tablet', 'Player', '', errNo);
 const D3 = tabDev('71-D3-offline-words-kept-tablet', 'Player', '', errOff);
-const D4 = tabDev('71-D4-tap-no-answer-tablet', 'Player', 'Wren', player(22), { toast: toast('The server didn’t answer.', { err: true, bar: 95 }) });
+const D4 = tabDev('71-D4-tap-no-answer-tablet', 'Player', 'Wren', player(22, { fade: true }), { toast: toast('Not saved: the server didn’t answer.', { err: true, bar: 95 }) });
 const gone = (where) => `<div class="gone"><p>You can no longer see this.</p>${btn(where)}</div>`;
 const E1 = tabDev('71-E1-access-gone-tablet', 'none', '', gone('Go to the Scene'));
 const E2 = tabDev('71-E2-campaign-gone-tablet', '', '', gone('See your campaigns'), { noRail: true, noBack: true, noIcons: true });
 // phone
-const P1 = phoneDev('71-P1-hp-refused-375', 'Player', 'Wren', player(20), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
+const P1 = phoneDev('71-P1-hp-refused-375', 'Player', 'Wren', player(20, { fade: true }), { toast: toast('Not saved: the GM changed Wren’s hit points at the same moment. They are 20.', { err: true, bar: 95 }) });
 const P2 = phoneDev('71-P2-two-taps-waiting-375', 'Pack', 'Wren’s pack', pack({ coin: 999, coinTag: wt, long: true, stash: 12, stashTag: wt }), { toast: toast('Spent 4 herons.', { undo: true, bar: 75 }) });
-const P3 = phoneDev('71-P3-catching-up-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true, say: true });
+const P3 = phoneDev('71-P3-catching-up-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true });
+const P3t = phoneDev('71-P3t-catching-up-tapped-375', 'Pack', 'Wren’s pack', pack({ coin: 0, long: true }), { pill: true, say: true });
 const P4 = phoneDev('71-P4-no-answer-375', 'Player', 'Wren', player(22, { line: errNo }));
 const P5 = phoneDev('71-P5-access-gone-375', '', '', gone('Go to the Scene'));
 const P6 = phoneDev('71-P6-campaign-gone-375', '', '', gone('See your campaigns'), { noTabs: true });
@@ -207,16 +213,16 @@ const F = '<span class="flag">⚑</span>';
 document.getElementById('out').innerHTML = `
 <h1>Page 71: the performance loop’s states, sitting A</h1>
 <div class="note">
-<p><b>Not approved.</b> Drawn 2026-12-06 for ruling pa-10 (<code>../../rulings/performance-architecture-2026-12-06.md</code>). Rulings of this page: <code>../../rulings/perf-states-a-2026-12-06.md</code> (pst-1 to pst-7), from five questions and two follow-ups: Q1 to Q3 answered by Francis, Q4, Q5 and the follow-ups by the Fable advisor, for Francis (his rule of 6 Dec for this loop). Francis approves the tablet landscape (A to E); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet (the toast is as wide as its words from 600 px; the rest is the same column), so it is not drawn.</p>
-<p><b>The five states.</b> 1, a tap the database refused (pst-1): the value goes back at once and the same toast turns into the error toast; if it has gone, a fresh one. No Try again on a refusal: the control is the retry. 2, a tap that waits behind another (pst-2): nothing for 1 s, then the dashed “waiting” tag beside each value not yet saved. 3, last content while fresh data arrives (pst-3): full strength and tappable; after 1 s the ⓘ “Catching up…” pill in the header. 4, the server did not answer (pst-4): the Error line “The server didn’t answer.” and Try again; a tap with no answer goes back with the error toast “The server didn’t answer.”. 5, access taken away (pst-5): “You can no longer see this.” under a nameless header, with one button that names where it goes.</p>
+<p><b>Not approved.</b> Drawn 2026-12-06 for ruling pa-10 (<code>../../rulings/performance-architecture-2026-12-06.md</code>). Rulings of this page: <code>../../rulings/perf-states-a-2026-12-06.md</code> (pst-1 to pst-14), from five questions and two follow-ups: Q1 to Q3 answered by Francis, Q4, Q5 and the follow-ups by the Fable advisor, for Francis (his rule of 6 Dec for this loop). <b>Round 2, 6 Dec:</b> after Home Two’s critique, findings 1, 2, 5 and 6 were ruled (Francis: “Fable advisor’s choices”; pst-8 to pst-11) and the phone was redrawn for 3, 4, 8 and 9 (pst-12 to pst-14, Claude’s). Francis approves the tablet landscape (A to E); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet (the toast is as wide as its words from 600 px; the rest is the same column), so it is not drawn.</p>
+<p><b>The five states.</b> 1, a tap the database refused (pst-1): the value goes back at once and the same toast turns into the error toast; if it has gone, a fresh one. No Try again on a refusal: the control is the retry; the value that went back gets one short fade (pst-8). 2, a tap that waits behind another (pst-2): nothing for 1 s, then the dashed “waiting” tag beside each value not yet saved. 3, last content while fresh data arrives (pst-3): full strength and tappable; after 1 s the ⓘ “Catching up…” pill in the header. 4, the server did not answer (pst-4): the Error line “The server didn’t answer.” and Try again; a tap with no answer goes back with the error toast “Not saved: the server didn’t answer.” (pst-9). A value that a refusal or a no-answer sent back gets one short fade in place (pst-8). 5, access taken away (pst-5): “You can no longer see this.” under a nameless header, with one button that names where it goes.</p>
 <p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons. Hard rule 10: no confirm, no disabled button, toast and Undo.</p>
 </div>
 
 <h1>A. A tap the database refused (tablet landscape)</h1>
 ${frame('71-A1', '<b>At the tap.</b> Wren’s player taps − with 3: the hit points show 19 at once, with the toast and Undo, before the database answers (pa-4).', pair(A1))}
-${frame('71-A2', '<b>Refused.</b> The value goes back to the database’s, 20 (the GM’s change of the same moment), and the same toast turns into the error toast in place: the ✕ disc, no Undo, no Try again (pst-1). 16 words, inside the 20 (tr-19).', pair(A2))}
-${frame('71-A3', '<b>Move an item, refused.</b> Wren’s player tapped Take on the Storm lantern in the Party stash; Tam’s player took it first. The lantern never joins At hand and the stash reads 10; the toast says where it is.', pair(A3))}
-${frame('71-A4', '<b>Spend coin, refused after the toast had gone.</b> The spend toast went after its 5 s; the refusal comes later, so a fresh error toast shows and the coin line reads 8 again.', pair(A4))}
+${frame('71-A2', '<b>Refused.</b> The value goes back to the database’s, 20 (the GM’s change of the same moment), and the same toast turns into the error toast in place: the ✕ disc, no Undo, no Try again (pst-1). 16 words, inside the 20 (tr-19). <b>The tint behind the value is the fade (pst-8), drawn as a still of its first moment:</b> the press flash’s tint, no movement, no layout change, no words; it fades to nothing, and with reduced motion it is not drawn and the toast stands alone.', pair(A2))}
+${frame('71-A3', '<b>Move an item, refused.</b> Wren’s player tapped Take on the Storm lantern in the Party stash; Tam’s player took it first. The lantern never joins At hand and the stash reads 10; the toast says where it is. The fade is on the stash’s count, the value that went back.', pair(A3))}
+${frame('71-A4', '<b>Spend coin, refused after the toast had gone.</b> The spend toast went after its 5 s; the refusal comes later, so a fresh error toast shows and the coin line reads 8 again, with the fade on it.', pair(A4))}
 
 <h1>B. A tap that waits behind another (tablet)</h1>
 ${frame('71-B1', '<b>Two taps, one saved, one waiting.</b> Wren’s player put the rope in the Party stash, then spent 4 herons; the spend waits for the first answer. Drawn after 1 s: the dashed “waiting” tag beside the stash’s count and the coin, each gone when saved (pst-2). Under 1 s nothing shows. The toast is the newest one; the log keeps the first one’s Undo (tr-7).', pair(B1))}
@@ -226,18 +232,19 @@ ${frame('71-C1', '<b>Back to the Pack.</b> It shows what it held last time, at f
 ${frame('71-C2', '<b>The pill tapped.</b> Its one sentence, as the other pills give theirs: “' + SAY + '” No time is promised; the values are from this session (the store is in memory only, pa-3). A tap anywhere closes it (pst-6).', pair(C2))}
 
 <h1>D. The server did not answer (tablet)</h1>
-${frame('71-D1', '<b>With last content.</b> The Error line at the top, as built (no sign, pst-7), then Try again, a secondary button; the content stays under it and still works (pst-4).', pair(D1))}
+${frame('71-D1', '<b>With last content.</b> The Error line at the top, as built (no sign, pst-7), then Try again, a secondary button; the content stays under it and still works (pst-4). It moves the content down when it comes: kept as built (pst-10).', pair(D1))}
 ${frame('71-D2', '<b>With nothing yet.</b> The Player tab opened for the first time on this device: the line stands alone.', pair(D2))}
 ${frame('71-D3', '<b>Offline, to compare: kept as built.</b> “Check your connection” stays only for a device that is offline (B9). The words and the line are today’s (<code>PlayerStateLine</code>).', pair(D3))}
-${frame('71-D4', '<b>A tap that got no answer.</b> The hit points go back to 22 and the error toast says so (pst-4). No Try again: tapping − again is the retry.', pair(D4))}
+${frame('71-D4', '<b>A tap that got no answer.</b> The hit points go back to 22, with the fade, and the error toast says the tap did not count: “Not saved: the server didn’t answer.” (pst-9; the Error line at the top keeps pst-4’s words). No Try again: tapping − again is the retry. For the spec: the tap must not land later unseen.', pair(D4))}
 
 <h1>E. A screen emptied because access was taken away (tablet)</h1>
-${frame('71-E1', '<b>A thing taken away.</b> Wren’s player had a shared character open; the GM took it back. In the same read everything that named it goes: the header’s title, the avatar, the browser tab’s title, the row that led there. One line and one button to a place they can still see (pst-5). The same words for a character, the stash, a reveal taken back or a role change.', pair(E1))}
+${frame('71-E1', '<b>A thing taken away.</b> Wren’s player had a shared character open; the GM took it back. In the same read everything that named it goes: the header’s title, the avatar, the browser tab’s title, the row that led there. One line and one button to a place they can still see (pst-5). For the build: focus moves to the line, and that is the one announcement (pst-11). No fade here: a mark would hint at what was hidden. The same words for a character, the stash, a reveal taken back or a role change.', pair(E1))}
 ${frame('71-E2', '<b>The campaign itself gone</b> (a member removed). No campaign link, no sections, no icons: the button leads to the campaign list.', pair(E2))}
 
 <h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
-${frame('71-P1, P2', '<b>P1</b> the refusal on the phone: the error toast fills the width, the page colour under it to the tab bar (tr-18); three lines. <b>P2</b> two taps waiting, messy: 999 herons, a 46-letter container name, both tags wrapping with their words.', `<div class="pair"><div><p>P1 light</p>${P1('light')}</div><div><p>P1 dark</p>${P1('dark')}</div><div><p>P2 light</p>${P2('light')}</div><div><p>P2 dark</p>${P2('dark')}</div></div>`)}
-${frame('71-P3, P4', '<b>P3</b> Catching up, tapped: the bar has no room for a pill beside the title, so the pill takes its own row at the top of the page; its sentence opens under it, the page’s width, over the coin line (0 herons, read when it closes). <b>P4</b> the server did not answer: the line, then Try again under it at the left.', `<div class="pair"><div><p>P3 light</p>${P3('light')}</div><div><p>P3 dark</p>${P3('dark')}</div><div><p>P4 light</p>${P4('light')}</div><div><p>P4 dark</p>${P4('dark')}</div></div>`)}
+${frame('71-P1, P2', '<b>P1</b> the refusal on the phone: the error toast fills the width, the page colour under it to the tab bar (tr-18); its wrap balanced so “20.” is not alone on the last line (pst-13); the fade on the hit points (pst-8). <b>P2</b> two taps waiting, messy: 999 herons, a 46-letter container name, both tags wrapping with their words; Add item where the built phone Pack has it, at the list’s end beside the count, its own width (<code>PackFoot</code>, <code>src/app/PackParts.tsx</code>; pst-14).', `<div class="pair"><div><p>P1 light</p>${P1('light')}</div><div><p>P1 dark</p>${P1('dark')}</div><div><p>P2 light</p>${P2('light')}</div><div><p>P2 dark</p>${P2('dark')}</div></div>`)}
+${frame('71-P3, P3t', '<b>P3</b> Catching up on the phone: the pill takes the top bar’s title place while it shows (the tab bar already marks Pack), so the list does not move when it comes or goes (pst-12). <b>P3t</b> the pill tapped: its sentence opens under the bar, in the page’s flow, so it covers no row; the list moves only for the tap the player made, and goes back when a tap closes it. 0 herons and the 46-letter name; Add item at the list’s end (pst-14).', `<div class="pair"><div><p>P3 light</p>${P3('light')}</div><div><p>P3 dark</p>${P3('dark')}</div><div><p>P3t light</p>${P3t('light')}</div><div><p>P3t dark</p>${P3t('dark')}</div></div>`)}
+${frame('71-P4', '<b>P4</b> the server did not answer: the line, then Try again under it at the left. It moves the content down when it comes: kept as built (pst-10).', pair(P4))}
 ${frame('71-P5, P6', '<b>P5</b> access taken away inside the campaign: the tab bar stays, no tab marked. <b>P6</b> the campaign gone: the tab bar’s tabs go too.', `<div class="pair"><div><p>P5 light</p>${P5('light')}</div><div><p>P5 dark</p>${P5('dark')}</div><div><p>P6 light</p>${P6('light')}</div><div><p>P6 dark</p>${P6('dark')}</div></div>`)}
 
 <h1>G. Colour alone (greyscale)</h1>
@@ -248,12 +255,13 @@ ${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting 
 <tr><th>Check</th><th>What I found</th></tr>
 <tr><td>Contrast (measured from the tokens)</td><td id="contrast">computed below</td></tr>
 <tr><td>44 px targets, 8 px apart</td><td>Every button, the pill and the rows are 44 px or more; − and + are 56 px. The toast’s Undo is 44 px tall. Try again sits 12 px from the line.</td></tr>
-<tr><td>375 px</td><td>P1 to P6. The refused-HP toast is three lines on the phone (16 words); the 46-letter name wraps; the pill moves to its own row.</td></tr>
+<tr><td>375 px</td><td>P1 to P6. The refused-HP toast is three lines on the phone (16 words), balanced so no word stands alone; the 46-letter name wraps; the pill takes the bar’s title place and the list stays where it is; the tapped sentence covers no row; Add item is in the foot.</td></tr>
 <tr><td>Messy data</td><td>999 and 0 herons (P2, P3), a 46-letter name (P2, P3). Not drawn: a 20-word error toast at its 6 s, a tag on a value already wrapped to three lines.</td></tr>
 <tr><td>Every state</td><td>Empty and nothing-yet (D2), loading as “Catching up…” (C1), partial (B1), error (A, D), offline (D3). Not drawn: two refusals in a row (the second replaces the first, tr-7).</td></tr>
 <tr><td>Hard rule 10</td><td>No confirm, no disabled button. Try again is never on a refused tap’s toast (pst-1).</td></tr>
 <tr><td>One accent button</td><td>Add item on the Pack; none on the Player tab or on E (Go to the Scene is secondary, as ruled).</td></tr>
-<tr><td>Not drawn</td><td>The toast’s own motion (in place, no slide); a reduced-motion bar; a screen reader’s reading of the swap (“Problem” first, tr-13).</td></tr>
+<tr><td>Not drawn</td><td>The toast’s own motion (in place, no slide); a reduced-motion bar; a screen reader’s reading of the swap (“Problem” first, tr-13). The fade (pst-8) is drawn only as a still of its first moment: its length and curve are for the spec.</td></tr>
+<tr><td>Round 2 (6 Dec)</td><td>The fade’s tint behind ink: measured below. The fade adds no box and no words, so no target moves. P3’s list starts at the same height with and without the pill. P1’s last line holds more than one word. Add item on P2 and P3 is 44 px, beside the count, inside the 375 px.</td></tr>
 </table>
 
 <h1>Findings (impeccable critique)</h1>
@@ -276,32 +284,32 @@ ${frame('71-G1', '<b>No distinction here rests on colour alone:</b> the waiting 
 <p><b>What works.</b> The states are calm: nothing appears under a second, and no state blocks the table. The refused toasts follow one pattern (“Not saved / Not taken / Not spent: …”) and say where things stand. Contrast measures 5.65:1 or better everywhere it was measured, in both modes. The greyscale strip (G1) holds: no state relies on colour alone.</p>
 <p><b>Findings, by priority.</b> Pick by number.</p>
 <table class="sc">
-<tr><th>#</th><th>Frames</th><th>What</th><th>Fix proposed</th><th>Whose</th></tr>
-<tr><td>1</td><td>A2, D4 (P1)</td><td>The value goes back with no cue on the value itself. On the tablet the toast sits about 550 px below the hit points, so a player watching the number sees 19 turn to 20 and may miss why.</td><td>A short mark on the value that went back (in place, no motion beyond a fade, reduced-motion safe), or accept the toast alone. New behaviour, so it needs a scope check. Command: <code>animate</code>.</td><td>Francis (question)</td></tr>
-<tr><td>2</td><td>D4</td><td>The no-answer toast “The server didn’t answer.” is the one toast that does not open with what happened to the tap (A2 “Not saved:”, A3 “Not taken:”, A4 “Not spent:”). It reads like news, not like “your tap did not count”.</td><td>“Not saved: the server didn’t answer.” (6 words, the same pattern). This changes pst-4’s words. Command: <code>clarify</code>.</td><td>Francis (question)</td></tr>
-<tr><td>3</td><td>P3</td><td>On the phone the pill’s sentence covers the Coin row entirely (from 120 to 192 px), which is the value the player most likely came to check. The tablet’s pop-up (C2) sits in empty space and is fine.</td><td>On the phone, open the sentence in the page’s flow under the pill, so it pushes the list down while it is open instead of covering a row. Command: <code>adapt</code>.</td><td>Claude (phone)</td></tr>
-<tr><td>4</td><td>P3</td><td>On the phone the pill gets its own row. It appears after 1 s and goes when the data is in, and each time the whole list jumps 56 px. A thumb already on its way to a row lands on the row above or below.</td><td>Keep the list still: put the pill in the top bar in place of the title while catching up (the tab bar already marks Pack), or float it over the top right corner of the page without moving anything. Command: <code>adapt</code>.</td><td>Claude (phone)</td></tr>
-<tr><td>5</td><td>D1, P4</td><td>The Error line arriving above content moves the content down (about 60 px on the tablet, 110 px on the phone, where Try again sits under the line). The same mis-tap risk as 4, but rarer, and this is the built line.</td><td>Keep as built. If 4 is fixed by floating, look at the same idea for the line in the build. Command: <code>harden</code>.</td><td>For the spec, note only</td></tr>
-<tr><td>6</td><td>E1, E2, P5, P6</td><td>When the screen empties, a screen-reader user hears nothing unless focus moves.</td><td>For the build: move focus to “You can no longer see this.” and announce it once. No change to the drawing. Command: <code>harden</code>.</td><td>For the spec</td></tr>
-<tr><td>7</td><td>C2 dark</td><td>In dark mode the pop-up (#28231D) is barely lighter than the page (#12100D), and its shadow disappears, so the sentence floats with no edge. Built pop-ups (Dialog.css) have no edge either.</td><td>Leave as built here. If it is wanted, a hairline <code>--rule</code> edge on pop-ups in dark mode is a system change, for its own sitting. Command: <code>colorize</code>.</td><td>Note only</td></tr>
-<tr><td>8</td><td>P1</td><td>The error toast’s third line holds a single word, “20.”, which is the value that matters.</td><td>Balance the wrap (text-wrap: pretty) so the value is not left alone on the last line. Command: <code>typeset</code>.</td><td>Claude (phone)</td></tr>
-<tr><td>9</td><td>P2, P3</td><td>The phone’s Pack shows no Add item (the drawing hides the footer on the phone).</td><td>Draw Add item where the built phone Pack places it, so the frame is true to the built screen. Drawing only.</td><td>Claude (phone)</td></tr>
-<tr><td>10</td><td>A1 to E1</td><td>The back link “‹ The Reed Marches” is drawn 20 px tall.</td><td>Check that the built header gives it a 44 px tap area. Drawing only.</td><td>Note only</td></tr>
+<tr><th>#</th><th>Frames</th><th>What</th><th>Fix proposed</th><th>Whose</th><th>Outcome (round 2, 6 Dec)</th></tr>
+<tr><td>1</td><td>A2, D4 (P1)</td><td>The value goes back with no cue on the value itself. On the tablet the toast sits about 550 px below the hit points, so a player watching the number sees 19 turn to 20 and may miss why.</td><td>A short mark on the value that went back (in place, no motion beyond a fade, reduced-motion safe), or accept the toast alone. New behaviour, so it needs a scope check. Command: <code>animate</code>.</td><td>Francis (question)</td><td><b>Ruled</b>, pst-8 (advisor: A): one short fade in place; <b>redrawn</b> A2, A3, A4, D4, P1.</td></tr>
+<tr><td>2</td><td>D4</td><td>The no-answer toast “The server didn’t answer.” is the one toast that does not open with what happened to the tap (A2 “Not saved:”, A3 “Not taken:”, A4 “Not spent:”). It reads like news, not like “your tap did not count”.</td><td>“Not saved: the server didn’t answer.” (6 words, the same pattern). This changes pst-4’s words. Command: <code>clarify</code>.</td><td>Francis (question)</td><td><b>Ruled</b>, pst-9 (advisor: A): “Not saved: the server didn’t answer.”; <b>redrawn</b> D4.</td></tr>
+<tr><td>3</td><td>P3</td><td>On the phone the pill’s sentence covers the Coin row entirely (from 120 to 192 px), which is the value the player most likely came to check. The tablet’s pop-up (C2) sits in empty space and is fine.</td><td>On the phone, open the sentence in the page’s flow under the pill, so it pushes the list down while it is open instead of covering a row. Command: <code>adapt</code>.</td><td>Claude (phone)</td><td><b>Redrawn</b>, pst-12: the sentence opens in the flow under the bar (P3t).</td></tr>
+<tr><td>4</td><td>P3</td><td>On the phone the pill gets its own row. It appears after 1 s and goes when the data is in, and each time the whole list jumps 56 px. A thumb already on its way to a row lands on the row above or below.</td><td>Keep the list still: put the pill in the top bar in place of the title while catching up (the tab bar already marks Pack), or float it over the top right corner of the page without moving anything. Command: <code>adapt</code>.</td><td>Claude (phone)</td><td><b>Redrawn</b>, pst-12: the pill takes the bar’s title place (P3).</td></tr>
+<tr><td>5</td><td>D1, P4</td><td>The Error line arriving above content moves the content down (about 60 px on the tablet, 110 px on the phone, where Try again sits under the line). The same mis-tap risk as 4, but rarer, and this is the built line.</td><td>Keep as built. If 4 is fixed by floating, look at the same idea for the line in the build. Command: <code>harden</code>.</td><td>For the spec, note only</td><td><b>Ruled</b>, pst-10 (advisor: yes): kept as built; it moves content down; revisited only if a floating pill is wanted for it, not in this loop.</td></tr>
+<tr><td>6</td><td>E1, E2, P5, P6</td><td>When the screen empties, a screen-reader user hears nothing unless focus moves.</td><td>For the build: move focus to “You can no longer see this.” and announce it once. No change to the drawing. Command: <code>harden</code>.</td><td>For the spec</td><td><b>Ruled</b>, pst-11 (advisor: yes): focus moves to the line, the one announcement; no name, no reason.</td></tr>
+<tr><td>7</td><td>C2 dark</td><td>In dark mode the pop-up (#28231D) is barely lighter than the page (#12100D), and its shadow disappears, so the sentence floats with no edge. Built pop-ups (Dialog.css) have no edge either.</td><td>Leave as built here. If it is wanted, a hairline <code>--rule</code> edge on pop-ups in dark mode is a system change, for its own sitting. Command: <code>colorize</code>.</td><td>Note only</td><td><b>Note</b>, kept as a note in the rulings.</td></tr>
+<tr><td>8</td><td>P1</td><td>The error toast’s third line holds a single word, “20.”, which is the value that matters.</td><td>Balance the wrap (text-wrap: pretty) so the value is not left alone on the last line. Command: <code>typeset</code>.</td><td>Claude (phone)</td><td><b>Redrawn</b>, pst-13: P1’s wrap balanced.</td></tr>
+<tr><td>9</td><td>P2, P3</td><td>The phone’s Pack shows no Add item (the drawing hides the footer on the phone).</td><td>Draw Add item where the built phone Pack places it, so the frame is true to the built screen. Drawing only.</td><td>Claude (phone)</td><td><b>Redrawn</b>, pst-14: Add item in the foot (P2, P3, P3t).</td></tr>
+<tr><td>10</td><td>A1 to E1</td><td>The back link “‹ The Reed Marches” is drawn 20 px tall.</td><td>Check that the built header gives it a 44 px tap area. Drawing only.</td><td>Note only</td><td><b>Note</b>, kept as a note in the rulings.</td></tr>
 </table>
-<p><b>Phone audit (P1 to P6, 375 by 812).</b> Measured in the browser: no frame overflows sideways; every button and row is 44 px or more (the − and + are 56 px); the 46-letter name and 999 and 0 herons wrap and fit; contrast in both modes is as in the self-review. Issues: 3, 4, 8 and 9 (phone, Claude’s), 5 and 6 (for the spec). <b>The phone is not approved until 3, 4, 8 and 9 are redrawn.</b></p>
-<p><b>Questions for Francis.</b> Finding 1: a mark on the value that went back, or the toast alone? Finding 2: “Not saved: the server didn’t answer.”, or keep pst-4’s words?</p>
+<p><b>Phone audit (P1 to P6, 375 by 812).</b> Measured in the browser: no frame overflows sideways; every button and row is 44 px or more (the − and + are 56 px); the 46-letter name and 999 and 0 herons wrap and fit; contrast in both modes is as in the self-review. Issues: 3, 4, 8 and 9 (phone, Claude’s), 5 and 6 (for the spec). <b>The phone is not approved until 3, 4, 8 and 9 are redrawn.</b> Round 2: they are redrawn (P1, P2, P3, P3t); the phone awaits Claude’s re-audit.</p>
+<p><b>Questions for Francis.</b> Finding 1: a mark on the value that went back, or the toast alone? Finding 2: “Not saved: the server didn’t answer.”, or keep pst-4’s words? <b>Ruled 6 Dec</b> (Francis: “Fable advisor’s choices”): pst-8 and pst-9.</p>
 <p>Not checked here: motion and reduced motion (not drawn), and a real screen reader (labels and roles were read from the drawing only).</p>
 </div>
 
 <h1>Left open</h1>
-<p class="note">Nothing. The two ⚑ of the first drawing were ruled by the Fable advisor, for Francis, 6 Dec: the pill’s sentence (pst-6, frames C2 and P3) and no sign on the Error line (pst-7, D1 to D3, P4).</p>
+<p class="note">Nothing. The two ⚑ of the first drawing were ruled by the Fable advisor, for Francis, 6 Dec: the pill’s sentence (pst-6, frames C2 and P3t) and no sign on the Error line (pst-7, D1 to D3, P4). The critique’s findings: ruled (pst-8 to pst-11), redrawn on the phone (pst-12 to pst-14), or kept as notes (7 and 10). The page waits for Francis’s look at the tablet frames.</p>
 `;
 // measured contrast (WCAG), from the tokens of each mode
 const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
 const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
-const M = { light: { page: '#FAFAF7', surface: '#F2F1EC', ink: '#191714', muted: '#5E574C', info: '#2F5D7C', info1: '#E2E7E8', warning: '#7A4A00' }, dark: { page: '#12100D', surface: '#1C1915', ink: '#F1EADC', muted: '#B5AA96', info: '#8DB4D0', info1: '#212424', warning: '#F2D46B' } };
-document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = M[m]; return `<b>${m}:</b> toast words ${cr(t.page, t.ink)}:1; waiting tag ${cr(t.muted, t.page)}:1 (its dashed edge the same); pill words ${cr(t.ink, t.info1)}:1, its edge ${cr(t.info, t.info1)}:1; Error line ${cr(t.warning, t.surface)}:1.`; }).join('<br>');
+const M = { light: { page: '#FAFAF7', surface: '#F2F1EC', ink: '#191714', muted: '#5E574C', info: '#2F5D7C', info1: '#E2E7E8', warning: '#7A4A00', tint: '#EDEAE3' }, dark: { page: '#12100D', surface: '#1C1915', ink: '#F1EADC', muted: '#B5AA96', info: '#8DB4D0', info1: '#212424', warning: '#F2D46B', tint: '#4A3A22' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = M[m]; return `<b>${m}:</b> toast words ${cr(t.page, t.ink)}:1; waiting tag ${cr(t.muted, t.page)}:1 (its dashed edge the same); pill words ${cr(t.ink, t.info1)}:1, its edge ${cr(t.info, t.info1)}:1; Error line ${cr(t.warning, t.surface)}:1; ink on the fade’s tint ${cr(t.ink, t.tint)}:1.`; }).join('<br>');
 </script>
 </body>
 </html>
