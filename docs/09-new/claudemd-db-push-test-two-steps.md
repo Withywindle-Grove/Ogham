@@ -1,1 +1,0 @@
-- 2026-12-03 — [process] The root CLAUDE.md names the two steps of a test push (look at the list `npm run db:push:test` prints, then `npm run db:push:test -- --yes`), as supabase/CLAUDE.md already did since #430; a glued bullet in supabase/CLAUDE.md split in two — Francis (yes, 3 Dec) — CLAUDE.md

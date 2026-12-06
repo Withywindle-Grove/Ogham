@@ -1,1 +1,0 @@
-- 2026-12-06 — [testing] Fixes loop FX2: PlaceCard's focus hand-back joins the known focus calls (noAutoFocus) — Home Two, technical ownership; it returns focus to a button after a sheet closes, never on open and never to a text field.

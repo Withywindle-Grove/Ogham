@@ -1,1 +1,0 @@
-- 2026-12-03 — [process] Sitting B of loop 8 passed the setting-rebuild spec and its six tickets #518 to #523 under #516 (Francis: "Yes, as written (Recommended)"; "The six are right (Recommended)") — the spec and tickets are ruled, so the build can start once `pack-creation-skill` is merged

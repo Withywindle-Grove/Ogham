@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-05; sitting B held 2026-12-05 (SB-1 to SB-9 ruled; SB-8 and SB-9, the cast that starts a light, ruled by Francis 2026-12-05, its frame 68-F drawn and not yet approved). Written by the driver's worker from Francis's `/to-spec` of 2026-12-05 (the magic loop, step 2; no interview, everything ruled at sitting A). The test seams, as the driver set them under technical ownership: seam 1 the pure readers and views (an invented class with `spellcasting.known` and each `memorise` form; `magicTabLevels`, `prepareView`, `refillUses`); seam 2 the rendered Magic tab, Prepare and the trait pick step on the stand-in database, with the real commands and Undo; seam 3 the pack checker's notes; seam 4 the real-browser layout suite against page 68's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`
+status: written 2026-12-05; sitting B held 2026-12-05 (SB-1 to SB-9 ruled; SB-8 and SB-9, the cast that starts a light, ruled by Francis 2026-12-05, its frame 68-F drawn and approved 2026-12-06). Written by the driver's worker from Francis's `/to-spec` of 2026-12-05 (the magic loop, step 2; no interview, everything ruled at sitting A). The test seams, as the driver set them under technical ownership: seam 1 the pure readers and views (an invented class with `spellcasting.known` and each `memorise` form; `magicTabLevels`, `prepareView`, `refillUses`); seam 2 the rendered Magic tab, Prepare and the trait pick step on the stand-in database, with the real commands and Undo; seam 3 the pack checker's notes; seam 4 the real-browser layout suite against page 68's frames, at 1180 × 820, the PC and 375, light and dark, Playwright at most `--workers=2`
 loop: the magic loop (one spec)
 rulings: docs/design/rulings/magic-loop-a-2026-12-05.md (mg-1 to mg-14, its Assumptions, Left open); 09 lines in docs/09-new/magic-loop-a.md. Earlier rulings read with them: G-49 and G-63 (09 2026-11-01: `spellcasting.known`), sp-1 (the Spell book's count line), mm-1 (a dot per casting, a spent row crossed out), ic-2 (Cast's `magic-palm` icon), stk-1 (the stacked button), fsr-1 (a new caster's first choice ready at once), lv-1 (a list level's word), G-213 (a trait entry's `abilities`), G-62 and G-204 (patrons replace a trait's spell swap)
 intents: docs/intents/magic-loop-2026-12-05.md (accepted 2026-12-05)
@@ -39,17 +39,17 @@ With a prepared group and no number anywhere, the group holds the known count.
 
 **Always ready, on the Magic tab** (mg-2, mg-10; 68-A1 to 68-A4). A group first, before the spell levels: its heading is the list's word and "at will" ("Glimmers, at will"). One row a known cantrip, each with **Cast** (the `magic-palm` stacked button, read aloud "Cast <spell>"). A cast logs, shows the toast "<Spell> cast" with Undo, and never crosses the row out. Prepare shows no glimmer group.
 
-**With uses a day** (mg-10; 68-A4). Where the pack sets `usesPerDay`, the row shows that many dots after the name. Cast hollows one. The last use crosses the row out ("Cast" under the name, as a spent spell is today) until the caster's rest, when their spells come back (SB-4). Undo fills the dot again.
+**With uses a day** (mg-10; 68-A4). Where the pack sets `usesPerDay`, the group is headed as a level is, "Glimmers, <n> a day", and every glimmer shows that many dots after the name (sitting C, M4); an at-will glimmer shows no dots. A pinned glimmer with no uses a day reads "At will" at hand, with no count (M6: `src/app/player/PinnedSpells.tsx:35`). Cast hollows one. The last use crosses the row out ("Cast" under the name, as a spent spell is today) until the caster's rest, when their spells come back (SB-4). Undo fills the dot again.
 
-**Prepared each day** (mg-2; 68-B1 to 68-B4). On the Magic tab the chosen glimmers show as a spell level does: "Glimmers, 3 a day", a glimmer chosen twice shown "×2", a cast one crossed out. In Prepare their group comes first: "Glimmers, 3 a day. 2 chosen", a stepper a glimmer, as a level is. "Same as yesterday" includes the group. The foot's count of empty slots counts its empty places too.
+**Prepared each day** (mg-2; 68-B1 to 68-B4). On the Magic tab the chosen glimmers show as a spell level does: "Glimmers, 3 a day", a glimmer chosen twice shown with a dot a casting after its name, not "×2" (sitting C, M2: `ReadySpellRow`, `src/ui/parts.tsx:1628`), a cast one crossed out. In Prepare their group comes first: "Glimmers, 3 a day. 2 chosen", a stepper a glimmer, as a level is. "Same as yesterday" includes the group. The foot's count of empty slots counts its empty places too.
 
-**A cast that starts a light** (SB-2 "B", SB-8 "A", SB-9 "A"; MG6; 68-F1 to 68-F3, not yet approved). A spell whose `lightTypeId` names a light type (a string, or keyed by class) lights the caster's light when cast. It lasts the spell's `duration` at the caster's level where that is a value or a formula, else the light type's, else until put out. The reversed form lights nothing. A torch lit before is put out with its time kept. In At hand the light block as built shows it, with three differences: the name opens the spell's entry; no Keep lit row; when it runs out, "Ended" under the name in place of "Burnt out" (Light another where the pack has a light), and the ending's toast says "<Spell> ended" with its Light another action (F-2 "B"). The toast "<Spell> cast" with Undo stays; Undo puts the cast light out and relights the torch as it was. `pack:check` notes a `lightTypeId` naming no light type, and a light spell whose duration cannot time the light.
+**A cast that starts a light** (SB-2 "B", SB-8 "A", SB-9 "A"; MG6; 68-F1 to 68-F3, approved 2026-12-06). A spell whose `lightTypeId` names a light type (a string, or keyed by class) lights the caster's light when cast. It lasts the spell's `duration` at the caster's level where that is a value or a formula, else the light type's, else until put out. The reversed form lights nothing. A torch lit before is put out with its time kept. In At hand the light block as built shows it, with three differences: the name opens the spell's entry; no Keep lit row; when it runs out, "Ended" under the name in place of "Burnt out" (Light another where the pack has a light), and the ending's toast says "<Spell> ended" with its Light another action (F-2 "B"). The toast "<Spell> cast" with Undo stays; Undo puts the cast light out and relights the torch as it was. `pack:check` notes a `lightTypeId` naming no light type, and a light spell whose duration cannot time the light.
 
 **Many glimmers on a phone** (critique 3; 68-D1). Past 8 rows the group folds behind "4 more", the sheet's fold.
 
 **None at all** (68-D2, 68-D3). An always-ready class with no glimmer in its book shows no group. A prepared group with none in the book says "No glimmers to choose: none in your book."
 
-**A trait's powers at the pick step** (mg-12; 68-E1, 68-E2). The entry the pick row opens gains a **Powers** heading after Rules: one line a power, "Frost breath, once a day", "Glimmer of ice, once a day. Casts Spark of the Fen", the spell's name a tap to its entry. The pick row is unchanged.
+**A trait's powers at the pick step** (mg-12; 68-E1, 68-E2). The entry the pick row opens gains a **Powers** heading after Rules: one line a power, "Frost breath, 1 use a day", "Glimmer of ice, 1 use a day. Casts Spark of the Fen" (the sheet's `usesWords`, `src/modules/characters/traitChips.ts:35`; 68-E1's drawn "once a day" yields to it), the spell's name a tap to its entry. The pick row is unchanged.
 
 **The pack checker** (mg-8, mg-13). Two new warnings, which never change the exit code:
 - a `known` block at list level 0 without `memorise`: "say whether these are always ready or prepared";
@@ -86,7 +86,7 @@ With a prepared group and no number anywhere, the group holds the known count.
 20. As that player, I want a stepper on each glimmer, so that I can choose one twice.
 21. As that player, I want "Same as yesterday" to include my glimmers, so that one tap prepares everything.
 22. As that player, I want the foot to count the glimmer places still empty, so that I know when I am done.
-23. As that player, I want the chosen glimmers on my Magic tab as a level is shown, "×2" for one chosen twice, so that I see what is ready today.
+23. As that player, I want the chosen glimmers on my Magic tab as a level is shown, a dot a casting for one chosen twice, so that I see what is ready today.
 24. As that player, I want a cast glimmer crossed out, as a cast spell is, so that I do not cast one I have spent.
 25. As that player, I want the group's size to follow my level, so that rising in level gives me the extra places.
 26. As a new caster, I want my first glimmers ready at once after creation, as my first spells are, so that I can play at once.
@@ -231,10 +231,24 @@ Held 2026-12-05. Francis: "Spec is good"; SB-2 "B"; SB-4 "A"; SB-8 "A"; SB-9 "A"
 - Ruled: "A": At hand's light block as built, with three differences: the name opens the spell's entry; no Keep lit row; "<Spell> ended" in place of "Burnt out". The toast "<Spell> cast" with Undo stays. A torch lit before is put out with its time kept, and Undo relights it. Frame F drawn 2026-12-05 (68-F1, F2 tablet; F3 the phone), not yet approved; its critique, F-1 to F-5, is on page 68.
 - Amended by F-2 "B" (Francis, 2026-12-05, frame F's critique): the line under the bold name says "Ended", not "<Spell> ended"; the ending's toast keeps "<Spell> ended" with its Light another action. 68-F2 and 68-F3 redrawn so; frame F still not approved.
 
+## Sitting C and the build's departures
+
+Held 2026-12-06 (Francis, M1 to M7); each departure below is as the code has it.
+
+- **M1.** Screens 68-A, 68-B, 68-E and 68-F approved as built, except M2 to M7.
+- **M2.** The prepared count is dots after the name (`src/ui/parts.tsx:1628`), not the frame's "×2".
+- **M3.** An always-ready glimmer's cast does not close a new caster's first spells, and its toast says nothing of them (`src/modules/characters/magicState.ts:60`; `src/app/MagicTab.tsx:74`).
+- **M4.** At-will glimmers show no dots; a pack with uses a day heads the group "Glimmers, <n> a day" and every glimmer shows its dots.
+- **M5.** A spell's light in the party's light lines keeps the spell's capitals, "Wren's Spark of the Fen"; an item's stays in lower case (`src/modules/expedition/lightPlay.ts:83`).
+- **M6.** A pinned glimmer with no uses a day reads "At will" (`src/app/player/PinnedSpells.tsx:35`).
+- **M7.** 68-E stands as built (serif title, no "In short", link colour); creation's shared entry format is a separate loop (`docs/09-new/creation-entry-format-sitting-a.md`, cef-2).
+- **A cast light keeps the light it replaced** (MG6, #668; technical). The light row gains `spell_id` and `before_cast` (two casts deep) and the item line keeps `fuel_left_seconds`, a torch's too; the toast's Undo gives the light back, relit from now with the time it had left (`supabase/migrations/20261206120000_magic_loop_cast_light.sql:32`, `:33`, `:149`; `light_light` `:193`). SB-9's "the torch keeps its time" is this.
+- **The cast's Undo, both doors** (review fixes 1, 7, 8; technical). A character with no play row gets one at its first cast, on its own log line (`character_play.insert`, `supabase/migrations/20261206130000_magic_loop_cast_undo.sql:176`), so the log's Undo of that first cast is no longer refused. The light is given back only while the character still carries its line; otherwise they are left unlit and the line keeps the time. The log's Undo does the same through a trigger on `character_lights` (`:240`, `:252`).
+
 ## Further Notes
 
 **Sitting B**: its rulings are in their own section, above.
 
 **Assumptions carried from the rulings.** A cantrip picked at creation is already in the book. "Same as yesterday" includes a prepared group. No stored data changes for an existing character.
 
-**The order inside the loop.** MG1 first. MG2 and MG4 after MG1, side by side (they share no file). MG3 after MG2, on Home One. MG6 after MG3, on Home One; its screen once frame 68-F is approved. MG5 any time; its 07 line on `add` and `replace` waits for the Pack Creator's move.
+**The order inside the loop.** MG1 first. MG2 and MG4 after MG1, side by side (they share no file). MG3 after MG2, on Home One. MG6 after MG3, on Home One; its screen once frame 68-F is approved (done 2026-12-06). MG5 any time; its 07 line on `add` and `replace` waits for the Pack Creator's move.
