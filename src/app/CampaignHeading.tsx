@@ -38,7 +38,8 @@ export function CampaignHeading({
     sigilAssetId: null,
   });
   const [version, setVersion] = useState(0);
-  const logVersion = useLogVersion();
+  // Reads the campaign's own row only: it reloads for a change of that table (reload by table, fix A1).
+  const logVersion = useLogVersion(['campaigns']);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 

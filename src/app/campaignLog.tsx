@@ -10,7 +10,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { watchLog, watchRows } from '../core/events.ts';
-import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
+import type { LoggedTable } from '../core/loggedTables.ts';
+import { isOwnRequest, onOwnWrite, ownLineOwesReload } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
@@ -29,31 +30,55 @@ const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messa
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
 
-type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; version: number; changed: () => void };
+// When each table last changed, as a reload count (fix A1, performance review 2026-12-06). `all` is the count of the
+// last change whose tables are not known: every part reloads for it.
+type Changes = { version: number; all: number; tables: ReadonlyMap<string, number> };
+const NO_CHANGES: Changes = { version: 0, all: 0, tables: new Map() };
+
+/** One more change: of these tables, or (null) of tables not known. A change of the rules is never by table. */
+function changedBy(changes: Changes, tables: readonly string[] | null): Changes {
+  const version = changes.version + 1;
+  if (!tables || tables.some((table) => RULES_TABLES.has(table))) return { version, all: version, tables: changes.tables };
+  const next = new Map(changes.tables);
+  for (const table of tables) next.set(table, version);
+  return { version, all: changes.all, tables: next };
+}
+
+type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; changes: Changes; changed: () => void };
 
 const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
-  const [version, setVersion] = useState(0);
-  const changed = useCallback(() => setVersion((v) => v + 1), []);
+  const [changes, setChanges] = useState(NO_CHANGES);
+  const changed = useCallback(() => setChanges((c) => changedBy(c, null)), []);
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const bump = () => {
+    // The tables of the lines waiting for the reload; null once one of them is not known.
+    let waiting: Set<string> | null = new Set();
+    const bump = (table?: string) => {
+      if (table === undefined) waiting = null;
+      else waiting?.add(table);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
+      timer = setTimeout(() => {
+        const tables = waiting && [...waiting];
+        waiting = new Set();
+        setChanges((c) => changedBy(c, tables));
+      }, SETTLE);
     };
     const listen = () => {
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
-        // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
-        // A change to the setting rules still reloads: the kept copy was forgotten only now.
-        if (!rules && isOwnRequest(event?.requestId)) return;
-        bump();
+        // A line of this device's own command: the screens reloaded for the command's answer (below), so not for it,
+        // unless it names a table that reload did not cover. A change to the setting rules still reloads: the kept
+        // copy was forgotten only now.
+        if (!rules && isOwnRequest(event?.requestId) && !ownLineOwesReload(event!.requestId!, event?.targetTable)) return;
+        bump(event?.targetTable);
       });
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
-      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump);
+      // Never by table: the row stands for a change of other rows the player cannot follow.
+      const stopRows = watchRows(db, campaignId, LIVE_ROWS, () => bump());
       return () => {
         stopLog();
         stopRows();
@@ -63,7 +88,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
-    const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
+    const stopOwn = onOwnWrite((tables) => setChanges((c) => changedBy(c, tables)));
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // listen afresh and reload what's on screen.
@@ -72,7 +97,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stop();
       stop = listen();
       forgetCampaignSetting(campaignId);
-      setVersion((v) => v + 1);
+      setChanges((c) => changedBy(c, null));
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -86,13 +111,22 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       window.removeEventListener('online', back);
     };
   }, [db, campaignId]);
-  const value = useMemo(() => ({ db, user, campaignId, version, changed }), [db, user, campaignId, version, changed]);
+  const value = useMemo(() => ({ db, user, campaignId, changes, changed }), [db, user, campaignId, changes, changed]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-/** Goes up by one after something changed (a new log entry from any device, or an undo), so a screen can reload its data. */
-export function useLogVersion(): number {
-  return useContext(Context)?.version ?? 0;
+/**
+ * Goes up after something changed (a new log entry from any device, or an undo), so a screen part can reload its data.
+ * With `tables`, it goes up only for a change of one of them, or a change whose tables are not known: name EVERY table
+ * the part's reads touch, database functions' included, and name none when one of them is not fully logged (the type
+ * allows only the fully logged ones, `loggedTables.ts`). A missed table leaves the part stale.
+ */
+export function useLogVersion(tables?: readonly LoggedTable[]): number {
+  const changes = useContext(Context)?.changes ?? NO_CHANGES;
+  if (!tables) return changes.version;
+  let at = changes.all;
+  for (const table of tables) at = Math.max(at, changes.tables.get(table) ?? 0);
+  return at;
 }
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */

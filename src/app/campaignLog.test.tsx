@@ -70,6 +70,26 @@ function Screen() {
   );
 }
 
+/** Two screen parts that name their tables: one reads characters, one reads sessions. */
+function Parts() {
+  const actors = useLogVersion(['actors']);
+  const sessions = useLogVersion(['sessions']);
+  return (
+    <main>
+      <p>Characters reloaded at {actors}</p>
+      <p>Sessions reloaded at {sessions}</p>
+    </main>
+  );
+}
+
+function parts() {
+  return render(
+    <CampaignLog db={db} user={user} campaignId="campaign-reedmouth">
+      <Parts />
+    </CampaignLog>,
+  );
+}
+
 function app() {
   return render(
     <CampaignLog db={db} user={user} campaignId="campaign-reedmouth">
@@ -234,6 +254,76 @@ describe('the Log button in the top row', () => {
         vi.advanceTimersByTime(500);
       });
       expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Reload by table (fix A1): a part that names its tables reloads only when one of them changed. One tap must not
+  // reload the parts that read nothing it wrote.
+  it('an own command that tells its tables reloads only the parts that read them', () => {
+    parts();
+    act(() => ownWriteDone('request-move', ['actors', 'inventory_lines']));
+    expect(screen.getByText('Characters reloaded at 1')).toBeTruthy();
+    expect(screen.getByText('Sessions reloaded at 0')).toBeTruthy();
+  });
+
+  // When the tables are not known, every part reloads, as before: the safe side.
+  it('an own command whose tables are not known reloads every part', () => {
+    parts();
+    act(() => ownWriteDone('request-function'));
+    expect(screen.getByText('Characters reloaded at 1')).toBeTruthy();
+    expect(screen.getByText('Sessions reloaded at 1')).toBeTruthy();
+  });
+
+  // Another device's change comes as log lines, each naming its table: only the parts that read those tables reload.
+  it('a line from another device reloads only the parts that read its table', () => {
+    vi.useFakeTimers();
+    try {
+      parts();
+      act(() => arrive('sessions', 'request-of-another-device'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Characters reloaded at 0')).toBeTruthy();
+      expect(screen.getByText('Sessions reloaded at 1')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A change of the setting rules changes what many parts show from the kept rules: it is never by table.
+  it('a line about the setting rules reloads every part', () => {
+    vi.useFakeTimers();
+    try {
+      parts();
+      act(() => arrive('library_entries', 'request-of-another-device'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Characters reloaded at 1')).toBeTruthy();
+      expect(screen.getByText('Sessions reloaded at 1')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The safety net: an own command wrote a table it did not tell. Its log line names the table, and the part that
+  // reads it reloads then; the part the answer already reloaded does not reload again.
+  it('an own line that names a table the answer did not cover reloads the parts that read it, late', () => {
+    vi.useFakeTimers();
+    try {
+      parts();
+      noteOwnRequest('request-short-list');
+      act(() => ownWriteDone('request-short-list', ['actors']));
+      expect(screen.getByText('Sessions reloaded at 0')).toBeTruthy();
+      act(() => arrive('actors', 'request-short-list'));
+      act(() => arrive('sessions', 'request-short-list'));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Characters reloaded at 1')).toBeTruthy();
+      expect(screen.getByText('Sessions reloaded at 2')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
