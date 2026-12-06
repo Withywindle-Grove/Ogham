@@ -12,6 +12,7 @@ import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type 
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRows, type Rows } from '../../core/marchingRows.ts';
+import type { BonusHpColumns } from '../characters/hp.ts';
 
 export interface MarchingPreset {
   name: string;
@@ -72,6 +73,8 @@ export interface Marcher {
   classRef?: string | null;
   /** Their portrait's file, for the marching order's circle (S12); missing: not loaded. */
   portraitAssetId?: string | null;
+  /** Their bonus hit points as kept (pp-32): the circle says "+4 bonus" under its small bar (pp-33; page 66, R4). */
+  bonusHp?: BonusHpColumns;
 }
 
 /** A character's first class (actors.classes[0].classRef), or null. */
@@ -84,7 +87,7 @@ function firstClassRef(classes: unknown): string | null {
 export async function loadMarchers(db: Db, campaignId: string): Promise<Marcher[] | null> {
   const { data, error } = await db
     .from('actors')
-    .select('id, campaign_id, name, kind, owner_user_id, approval, status, level, hp_current, hp_max, classes, portrait_asset_id')
+    .select('id, campaign_id, name, kind, owner_user_id, approval, status, level, hp_current, hp_max, classes, portrait_asset_id, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .eq('campaign_id', campaignId)
     .in('kind', ['pc', 'hireling'])
     .eq('approval', 'approved');
@@ -103,6 +106,7 @@ export async function loadMarchers(db: Db, campaignId: string): Promise<Marcher[
       archived: false,
       classRef: firstClassRef(a.classes),
       portraitAssetId: a.portrait_asset_id ?? null,
+      bonusHp: { bonus_hp: a.bonus_hp ?? null, bonus_hp_source: a.bonus_hp_source ?? null, bonus_hp_until_rest: a.bonus_hp_until_rest === true, bonus_hp_ends_at: a.bonus_hp_ends_at ?? null },
     }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }

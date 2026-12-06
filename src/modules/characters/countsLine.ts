@@ -69,7 +69,7 @@ export function tempHpAtLevel(grant: unknown, level: number): TempHpAtLevel | nu
 }
 
 /** "until you rest" for a rest's length; "until …" as written; "for 6 turns" otherwise; '' without one. */
-function durationWords(duration: string): string {
+export function durationWords(duration: string): string {
   if (!duration) return '';
   if (/^(until\s+)?(the\s+next\s+|a\s+|your\s+|next\s+)?rest$/i.test(duration)) return 'until you rest';
   if (/^until\b/i.test(duration)) return duration;

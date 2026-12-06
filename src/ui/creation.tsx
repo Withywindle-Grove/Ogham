@@ -759,6 +759,11 @@ export interface EntrySection {
   content?: ReactNode;
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
+  /**
+   * A block of its own straight after the line (the **act after a line** variant: "Take bonus hit points" after a
+   * trait's Counts line, pp-33; page 66, 66-A1): one plain button, never the accent.
+   */
+  after?: ReactNode;
 }
 
 /** An entry's lead: its one line in words, or a trait's note in pf-18's blocks (tfb-5). */
@@ -811,6 +816,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
                 <span className="book-label">{b.name}</span> {b.effect}
               </p>
             ))}
+          {h.after && <div className="entry-panel__after">{h.after}</div>}
         </Fragment>
       ))}
       {lists.map((h) => (
@@ -1144,6 +1150,7 @@ export function EntryPanel({
               <dd>
                 {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
                 {h.content}
+                {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
                   <ul className="entry-panel__bullets">
                     {h.bullets.map((b, n) => (

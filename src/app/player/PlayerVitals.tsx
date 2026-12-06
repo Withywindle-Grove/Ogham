@@ -45,7 +45,10 @@ export function PlayerVitals({
   onMaxSaved,
   onAcSaved,
   hpShown,
+  clockNow,
 }: {
+  /** The campaign clock, from the screen's status book: bonus hit points past their end go at once (pp-33). */
+  clockNow?: number | null;
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
@@ -186,7 +189,7 @@ export function PlayerVitals({
 
   return (
     <section className="vitals" aria-label="Vitals">
-      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} />
+      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} {...(clockNow !== undefined ? { clockNow } : {})} />
       {(showAc || attackShown !== null) && (
         <StatRow>
           {showAc &&

@@ -989,8 +989,11 @@ export function Toast({
   error = false,
   warning,
   undoIcon = false,
+  detail,
 }: {
   text: string;
+  /** The **second line** variant (pp-33; page 66, 66-D1): a plain line of its own under the words (the split after damage). */
+  detail?: string;
   /**
    * The **icon Undo** variant (K12, the lead's ruling on ⚑ 6 of #66, 24 Nov): Undo as a small stacked button, the set's
    * turned-back arrow (ic-2) above the word, never underlined (fl-1). The stash's Take uses it.
@@ -1018,6 +1021,7 @@ export function Toast({
     <div className="toast" role={error ? 'alert' : 'status'}>
       <span className="toast__text">
         {text}
+        {detail && <span className="toast__detail">{detail}</span>}
         {warning && (
           <span className="toast__warning">
             <WarningLine>{warning}</WarningLine>
@@ -1270,6 +1274,32 @@ export function HpBar({
           <span className="hp-bar__fill" style={{ inlineSize: `${Math.round(fill * 100)}%` }} />
         </span>
       ))}
+    </span>
+  );
+}
+
+/**
+ * The HP bar's **bonus band** variant (pp-33; page 66, 66-C1 to C6, approved 2026-12-06): bonus hit points on a row of
+ * their own under the bar, never joined to it nor counted into its figure. Its words first ("+4 bonus", 06), then its
+ * pips in the boon tone, one a point up to `BONUS_PIPS_MOST` and above it one block as long as those, so it never grows
+ * as it drains (R5); then, muted, what gave them and when they end ("Bark hide, until you rest"). Told from the bar by
+ * its words and its place, the tone a third sign. Heard as one line ("4 bonus hit points from Bark hide, until you
+ * rest"). None: nothing drawn, no gap for one.
+ */
+export function HpBonusBand({ amount, words, source, most }: { amount: number; words: string; source: string; most: number }) {
+  if (amount <= 0) return null;
+  const heard = `${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
+  return (
+    <span className="hp-band" role="img" aria-label={heard}>
+      <b className="hp-band__words">{words}</b>
+      <span className="hp-band__pips" aria-hidden="true">
+        {amount > most ? <span className="hp-band__pip hp-band__pip--whole" /> : Array.from({ length: amount }, (_, i) => <span key={i} className="hp-band__pip" />)}
+      </span>
+      {source && (
+        <span className="hp-band__source" aria-hidden="true">
+          {source}
+        </span>
+      )}
     </span>
   );
 }

@@ -2,6 +2,7 @@
 // any whole number, including above max (temporary HP). M2 adds a log entry and undo to setHp.
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
+import { diceRange } from './creationRules.ts';
 
 /** An empty current HP shows as full; null when there's no max either. */
 export function shownHp(current: number | null, max: number | null): number | null {
@@ -103,7 +104,7 @@ export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusH
 /**
  * A change to hit points against bonus hit points (pp-32): damage (a negative change) takes the bonus first and the
  * rest from hit points; healing (a positive change) goes to hit points only and never refills the bonus. Says how much
- * of the damage each took, for the split's words ("3 from bonus HP · 2 from HP", 06; shown from PPhp2).
+ * of the damage each took, for the split's words ("3 from bonus HP, 2 from HP", `splitWords`).
  */
 export function splitHpChange(input: { bonus: number; hp: number; change: number }): { bonus: number; hp: number; fromBonus: number; fromHp: number } {
   const bonus = Math.max(0, input.bonus);
@@ -200,3 +201,81 @@ export function burstWords(input: { name: string; start: number; now: number; ma
   if (step < 0 && now <= 0) return `${name} is at the lowest already, ${figureWords(now, max, downAt).replace(', the lowest it goes', '')}`;
   return `No change, ${figureLine(now, max)}`;
 }
+
+// What a person sees of bonus hit points (pp-33, ticket #637; page 66 of december, approved 2026-12-06): the band's and
+// the split's words, a tap of − or + against them, and how a trait's grant is taken (a roll asked, or a figure taken).
+
+/** The band's words (06): "+4 bonus". */
+export const bonusWords = (amount: number): string => `+${amount} bonus`;
+
+/**
+ * The split's words (06's, with a comma for its middle dot: page 66, Francis 2026-12-06): "3 from bonus HP, 2 from HP".
+ */
+export const splitWords = (fromBonus: number, fromHp: number): string => `${fromBonus} from bonus HP, ${fromHp} from HP`;
+
+/** The band's pips (page 66, R5): one a point up to this many; above it, one block as long as these, so it never grows. */
+export const BONUS_PIPS_MOST = 12;
+
+/** Hit points and bonus hit points together, as a tap of − or + moves them. */
+export interface HpAndBonus {
+  hp: number;
+  bonus: number;
+}
+
+/**
+ * One tap of − or + with bonus hit points (page 66, R1): − takes a point of the bonus while any is left (hit points stay
+ * as they are, at 0 or below too), then steps hit points as `stepHp` does; + heals hit points only, never the bonus.
+ * Says what the tap took from each, so a burst can add them up for its split.
+ */
+export function stepWithBonus(now: HpAndBonus, max: number | null, step: 1 | -1): HpAndBonus & { fromBonus: number; fromHp: number } {
+  if (step < 0 && now.bonus > 0) return { hp: now.hp, bonus: now.bonus - 1, fromBonus: 1, fromHp: 0 };
+  const hp = stepHp(now.hp, max, step);
+  return { hp, bonus: now.bonus, fromBonus: 0, fromHp: step < 0 ? now.hp - hp : 0 };
+}
+
+/**
+ * A burst's toast with bonus hit points held (page 66, D1 and D2; R7): the first line counts the damage both took
+ * ("Took 6 damage, 20 of 27"), the second is the split ("4 from bonus HP, 2 from HP"). A burst the bonus had no part in
+ * reads as `burstWords`, with no second line.
+ */
+export function burstWordsWithBonus(input: {
+  name: string;
+  start: HpAndBonus;
+  now: HpAndBonus;
+  max: number | null;
+  downAt: number | null;
+  step: 1 | -1;
+  fromBonus: number;
+  fromHp: number;
+}): { text: string; split: string | null } {
+  const { name, start, now, max, downAt, step, fromBonus, fromHp } = input;
+  if (fromBonus === 0) return { text: burstWords({ name, start: start.hp, now: now.hp, max, downAt, step }), split: null };
+  const lost = start.hp + start.bonus - (now.hp + now.bonus);
+  const text = lost > 0 ? `Took ${lost} damage, ${figureWords(now.hp, max, downAt)}` : lost < 0 ? `Healed ${-lost}, ${figureWords(now.hp, max, downAt)}` : `No change, ${figureLine(now.hp, max)}`;
+  return { text, split: splitWords(fromBonus, fromHp) };
+}
+
+/**
+ * How a trait's bonus hit points are taken (pp-28, "Who rolls"; page 66, B1 and R6): dice are asked, the figure stepper
+ * opening at the middle of what they roll (never under 1: a roll of none grants none); a figure worked out ("5", the
+ * formula `level`) is taken at once; anything else (a formula the app can't work out) can't be taken here.
+ */
+export type BonusTake = { kind: 'roll'; dice: string; min: number; max: number; start: number } | { kind: 'figure'; amount: number } | { kind: 'unread' };
+
+export function bonusTakeOf(amount: string): BonusTake {
+  const words = amount.trim();
+  if (/^\d+$/.test(words)) return Number(words) >= 1 ? { kind: 'figure', amount: Number(words) } : { kind: 'unread' };
+  const range = diceRange(words);
+  if (!range || range.max < 1) return { kind: 'unread' };
+  const min = Math.max(1, range.min);
+  return { kind: 'roll', dice: words, min, max: range.max, start: Math.max(min, Math.round((range.min + range.max) / 2)) };
+}
+
+/**
+ * The band's muted words (page 66, R5): what gave them and, when a rest ends them, "until you rest" ("Bark hide, until
+ * you rest"). An end on the clock is not said: page 66 draws none (⚑ in #637's pull request text).
+ */
+export const bandSourceWords = (bonus: Pick<BonusHp, 'source' | 'untilRest'>): string => [bonus.source.name, bonus.untilRest ? 'until you rest' : ''].filter(Boolean).join(', ');
+
+/** "Took 4 bonus hit points from Bark hide" (page 66, C1): the taking's toast, with Undo. */
+export const tookBonusWords = (amount: number, source: string): string => `Took ${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;

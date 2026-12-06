@@ -150,11 +150,29 @@ const COUNTS_GIFTS = {
  */
 export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void, head: string = TRAITS_HEAD) {
   const counts = head === TRAIT_COUNTS_HEAD;
-  entry('traitList', counts ? COUNTS_GIFTS : P1_HEDGE_GIFTS);
+  entry('traitList', counts ? COUNTS_GIFTS : isBonusHpHead(head) ? BONUS_GIFTS : P1_HEDGE_GIFTS);
   world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
   actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : P1_TRAIT_FIELD.value };
+  if (head === 'bonushpheld') Object.assign(actor, { bonus_hp: 4, bonus_hp_source: { id: 'bark-hide', name: 'Bark hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+  if (head === 'bonushp999') Object.assign(actor, { hp_current: 999, hp_max: 999, bonus_hp: 999, bonus_hp_source: { id: 'long-halls', name: P1_LONG_TRAIT }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
 }
+
+// The bonus hit points heads (pp-33, ticket #637; page 66 of december, approved 2026-12-06), by `?p1=`, picks as
+// `traits` makes them: Bark hide grants bonus hit points by level (2d4 at level 3), until he rests; the long gift 1d6.
+//   `bonushp`: none held yet (66-A1, A2, B1, E1, E2).
+//   `bonushpheld`: +4 held from Bark hide, until he rests (66-B2, B3, C1, C3, C4, D1, D3, D4).
+//   `bonushp999`: 999 of 999 hit points and +999 held from the 48-letter gift (66-C2, C5: one block, the name wrapping).
+export const BONUS_HP_HEADS = ['bonushp', 'bonushpheld', 'bonushp999'] as const;
+export const isBonusHpHead = (head: string): boolean => (BONUS_HP_HEADS as readonly string[]).includes(head);
+
+/** Bark hide's grant: 1d4 from level 1, 2d4 from level 3, until a rest. */
+export const BARK_HIDE_GRANT = { byLevel: [{ level: 1, dice: '1d4' }, { level: 3, dice: '2d4' }], duration: 'until rest' };
+
+const BONUS_GIFTS = {
+  ...P1_HEDGE_GIFTS,
+  entries: P1_HEDGE_GIFTS.entries.map((e) => ({ ...e, grantsTempHp: e.id === 'bark-hide' ? BARK_HIDE_GRANT : { dice: '1d6', duration: 'until rest' } })),
+};
 
 /** The class (`lantern-warden`) with an armour class by level; the kindred (`bog-folk`) with a bonus that always counts and an experience bonus. */
 export function withTraitBonuses(head: string, kind: string, data: Record<string, unknown>): Record<string, unknown> {

@@ -1740,7 +1740,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       // The log keeps only what changed: a blow the bonus hit points took whole changes no HP (pp-32).
       const hp = 'hp_current' in after ? `HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})` : '';
       const bonus = 'bonus_hp' in after ? `bonus HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
-      return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}`);
+      // The split (page 66, R7): when the bonus took a blow, the line ends with what each took, as the toast's second line.
+      const fromBonus = Number(before.bonus_hp ?? 0) - Number(after.bonus_hp ?? 0);
+      const fromHp = 'hp_current' in after && typeof before.hp_current === 'number' && typeof after.hp_current === 'number' ? before.hp_current - after.hp_current : 0;
+      const split = 'bonus_hp' in after && fromBonus > 0 && fromHp >= 0 ? `: ${fromBonus} from bonus HP, ${fromHp} from HP` : '';
+      return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}${split}`);
     }
     case 'character.grantBonusHp': {
       // pp-32: a grant replaces what was left. The source's name shows when it changed (the log keeps only that).

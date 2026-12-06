@@ -502,6 +502,8 @@ export function PlayerScreen({
               acOverride={play?.acOverride ?? null}
               downAt={downAt}
               hpShown={hpShown}
+              // The clock as the status book keeps it (read again as it moves): bonus hit points past their end go (pp-33).
+              {...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {})}
               onSaved={onHpChange}
               onMaxSaved={onDataChange}
               onAcSaved={() => setPlayVersion((v) => v + 1)}

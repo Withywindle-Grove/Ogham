@@ -682,6 +682,13 @@ body:has(.creation-step__bar--app) .top-row {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* The act after a line (pp-33; page 66, 66-A1): one plain button on its own row under the line, about 12 px from the
+   line above and the line under. */
+.entry-panel__after {
+  display: flex;
+  margin-block: var(--space-2) var(--space-3);
+}
+
 /* The entry, formatted (ct-2): the blurb, small-caps headings, bullet lines "name — effect", chips for open classes. */
 .entry-panel__lead {
   margin: 0;

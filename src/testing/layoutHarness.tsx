@@ -2270,6 +2270,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     });
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 6, hp_max: 8 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 9, hp_max: 12 });
+    // &bonus=1 (pp-33, #637; page 66, 66-C6): Ash holds +4 bonus hit points and the long-named Bram +999, said under
+    // the circles' small bars.
+    if (new URLSearchParams(window.location.search).get('bonus') === '1') {
+      Object.assign(world.tables.actors.find((a) => a.id === ash)!, { bonus_hp: 4, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+      Object.assign(world.tables.actors.find((a) => a.id === ids[1])!, { bonus_hp: 999, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+    }
     // Tam's status carries a symbol of the approved set (T10 draws Exhausted with the stone); Ash's typed ones have none,
     // so they show the Status ring's letter fallback.
     status('status-tam', { actor_id: ids[0], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });

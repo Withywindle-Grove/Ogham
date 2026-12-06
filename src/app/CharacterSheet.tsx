@@ -19,6 +19,7 @@ import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from ".
 import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
+import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import {
@@ -855,6 +856,26 @@ export function CharacterSheet({
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
         {...(hosted ? { hosted } : {})}
         {...(hosted && pins ? { pins } : {})}
+        bonusTake={(entry, parts) =>
+          // Only where it can be taken here: otherwise no button and no gap after the Counts line.
+          entry.grantsTempHp &&
+          takeableAt(entry.grantsTempHp.grant, sheetOf.level) && (
+            <BonusHpTake
+              db={db}
+              user={user}
+              character={sheetOf}
+              grant={entry.grantsTempHp.grant}
+              sourceId={entry.grantsTempHp.sourceId}
+              sourceName={entry.name}
+              rulesSets={setting?.rulesSets ?? []}
+              {...parts}
+              onTaken={() => {
+                setVersion((v) => v + 1);
+                onSaved?.();
+              }}
+            />
+          )
+        }
       />
     );
 
@@ -1065,7 +1086,13 @@ function SheetView({
   hosted,
   pins,
   onMovePoints,
+  bonusTake,
 }: {
+  /**
+   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * its ask, drawn in the entry's place.
+   */
+  bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
   /** Hosted on the Player tab: the pins (row P3). */
   pins?: SheetPins;
   /** The GM's Move points on a class skill's sheet (G-208, ex-6). */
@@ -1145,6 +1172,8 @@ function SheetView({
       : [];
   // A value from a pack list opens its entry (ct3-11): the kindred, the calling, the alignment, each language, a trait.
   const [entry, setEntry] = useState<ValueEntry | null>(null);
+  // A trait's bonus hit points asked for (pp-33; page 66, 66-B1): the ask in its entry's place.
+  const [askingBonus, setAskingBonus] = useState<ValueEntry | null>(null);
   const entryCtx: EntryContext | null = setting
     ? {
         all: setting.all,
@@ -2648,7 +2677,7 @@ function SheetView({
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
-          headings={
+          headings={withBonusTake(
             entry.roll
               ? [
                   {
@@ -2658,8 +2687,18 @@ function SheetView({
                   },
                   ...entry.headings,
                 ]
-              : entry.headings
-          }
+              : entry.headings,
+            // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
+            bonusTake?.(entry, {
+              asking: false,
+              onAsk: () => {
+                setAskingBonus(entry);
+                setEntry(null);
+              },
+              onBack: () => undefined,
+              onClose: () => setEntry(null),
+            }),
+          )}
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           backLabel="Got it"
@@ -2672,6 +2711,16 @@ function SheetView({
             : {})}
         />
       )}
+      {askingBonus &&
+        bonusTake?.(askingBonus, {
+          asking: true,
+          onAsk: () => undefined,
+          onBack: () => {
+            setEntry(askingBonus);
+            setAskingBonus(null);
+          },
+          onClose: () => setAskingBonus(null),
+        })}
       {open && breakdown(open)}
       {openSkill && (
         <SkillSheet

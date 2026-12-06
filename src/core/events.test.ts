@@ -64,12 +64,15 @@ describe('log lines in plain words', () => {
   });
 
   // Purpose (pp-32): HP and bonus HP changed in one write read as one line; a blow the bonus took whole names only the
-  // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced.
+  // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced. A blow the bonus
+  // took ends with the split, as the toast's second line says it (pp-33, page 66 R7; a comma, never a middle dot).
   it('bonus hit points: the HP write with the bonus left, and a grant', () => {
     expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: 3 }, after: { hp_current: 6, bonus_hp: null } }))).toBe(
-      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3).',
+      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3): 3 from bonus HP, 2 from HP.',
     );
-    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4).');
+    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4): 2 from bonus HP, 0 from HP.');
+    // An Undo's write that raises the bonus again is no blow: no split.
+    expect(say(event('character.setHp', { before: { bonus_hp: 2 }, after: { bonus_hp: 4 } }))).toBe('Priya set Wren’s bonus HP to 4 (was 2).');
     expect(say(event('character.grantBonusHp', { before: { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }, after: { bonus_hp: 4, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' }, bonus_hp_until_rest: true } }))).toBe(
       'Priya gave Wren 4 bonus HP from Reed luck.',
     );

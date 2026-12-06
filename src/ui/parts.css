@@ -801,6 +801,12 @@
   color: inherit;
 }
 
+/* The second-line variant (pp-33; page 66, 66-D1 to D3): a line of its own under the words, in the toast's colour (the
+   split after damage, "4 from bonus HP, 2 from HP"). */
+.toast__detail {
+  display: block;
+}
+
 .toast__undo {
   margin-inline-start: auto;
   text-align: end; /* a label too long for one line wraps with its lines at the right */
@@ -1200,6 +1206,51 @@
 
 .hp-bar--small.hp-bar--whole .hp-bar__segment {
   flex-basis: calc(var(--space-6) + var(--space-5));
+}
+
+/* Variant bonus band (pp-33; page 66, 66-C1 to C6): its own row under the bar, the words, the pips in the boon tone at
+   a fixed size (they never stretch with the bar, 66-C3), then the source, muted, taking its own line when the row is
+   full. The pip keeps the bar segment's own sizes (12 px tall, a 2 px corner, 4 px at the narrowest). */
+.hp-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.hp-band__words {
+  white-space: nowrap;
+}
+
+.hp-band__pips {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.hp-band__pip {
+  flex: 0 1 var(--space-3);
+  inline-size: var(--space-3);
+  min-inline-size: 4px;
+  block-size: 12px;
+  border-radius: 2px;
+  background: var(--info);
+}
+
+/* Above twelve: one block as long as twelve pips and the gaps between them. */
+.hp-band__pip--whole {
+  flex-basis: calc(var(--space-3) * 12 + var(--space-1) * 11);
+  inline-size: calc(var(--space-3) * 12 + var(--space-1) * 11);
+}
+
+.hp-band__source {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--text-14);
 }
 
 /* Skills (ruled 2026-10-26): two columns, each a name with its value in the pack's style. */

@@ -46,6 +46,12 @@ export interface ValueEntry {
   rolled?: string;
   /** An ability's one fixed chance (07 `roll`, plf-5): its pop-up's Roll line (plf-9); absent without one. */
   roll?: AbilityRoll;
+  /**
+   * A kindred's trait's or a picked trait-list entry's bonus hit points (07 `grantsTempHp`, ZS-T11), with the id kept as
+   * their source: its entry offers "Take bonus hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any
+   * other entry, a class ability's included (M7's).
+   */
+  grantsTempHp?: { grant: Record<string, unknown>; sourceId: string };
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */
@@ -179,6 +185,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
           ctx.level !== undefined ? countsHeading(entry, countsContext(ctx.rulesSets, ctx.level)) : [],
         ),
         ...(rolledWords ? { rolled: rolledWords } : {}),
+        ...(entry.grantsTempHp ? { grantsTempHp: { grant: entry.grantsTempHp, sourceId: entry.id } } : {}),
       },
     ];
   });
@@ -194,5 +201,14 @@ export function traitEntry(trait: Trait, packName = '', counts?: CountsContext):
   const headings: EntryHeading[] = [...(counts ? countsHeading(trait, counts) : []), { label: 'From', text: trait.sourceName ? `${whose}, ${trait.sourceName}` : whose }];
   if (trait.fromLevel !== null && trait.fromLevel > 1) headings.push({ label: 'When', text: `At level ${trait.fromLevel}` });
   if (trait.kind === 'disadvantage') headings.push({ label: 'Kind', text: 'A drawback' });
-  return { key: `trait:${trait.key}`, name: trait.name, meta: join(packName, trait.source), lead: trait.noteBlocks ?? trait.note, headings, ...(trait.roll ? { roll: trait.roll } : {}) };
+  return {
+    key: `trait:${trait.key}`,
+    name: trait.name,
+    meta: join(packName, trait.source),
+    lead: trait.noteBlocks ?? trait.note,
+    headings,
+    ...(trait.roll ? { roll: trait.roll } : {}),
+    // A kindred's trait only: a class ability never carries it (`traitsOf`; M7's).
+    ...(trait.grantsTempHp ? { grantsTempHp: { grant: trait.grantsTempHp, sourceId: trait.key } } : {}),
+  };
 }

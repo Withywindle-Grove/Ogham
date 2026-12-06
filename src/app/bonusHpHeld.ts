@@ -1,0 +1,52 @@
+// Bonus hit points on the screen (pp-33, ticket #637; page 66 of december, approved 2026-12-06): what a character holds
+// now, with an end on the campaign clock applied at the read (pp-32: nobody sees them after it), and how a trait's
+// grant ends when taken (a rest, a time on the clock, or neither).
+import { useEffect, useState } from 'react';
+import type { KeptBonusHp } from '../core/myCharacters.ts';
+import type { Db } from '../core/supabase.ts';
+import { durationWords } from '../modules/characters/countsLine.ts';
+import { bonusHpNow, type BonusHp, type BonusHpEnd } from '../modules/characters/hp.ts';
+import { toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
+import { loadClockNow } from '../modules/expedition/lightPlay.ts';
+
+/**
+ * The bonus hit points a character holds now, or null with none. `clockNow`, when the screen already keeps the clock
+ * (the Player screen's status book, read again as the clock moves), is used as it changes. Without it the clock is read
+ * here, only when they have an end on it (most end at a rest, which the database applies), and again each time the
+ * character is read again; until it is read they show as kept.
+ */
+export function useBonusHpHeld(db: Db, campaignId: string, kept: KeptBonusHp | undefined, clockNow?: number | null): BonusHp | null {
+  const endsAt = kept?.bonus_hp_ends_at ?? null;
+  const given = clockNow !== undefined;
+  const [clock, setClock] = useState<{ endsAt: number; now: number } | null>(null);
+  useEffect(() => {
+    if (endsAt === null || given) return;
+    let current = true;
+    void loadClockNow(db, campaignId).then((now) => current && now !== null && setClock({ endsAt, now }));
+    return () => {
+      current = false;
+    };
+  }, [db, campaignId, endsAt, given, kept]);
+  if (!kept) return null;
+  if (given) return bonusHpNow(kept, clockNow);
+  return bonusHpNow(kept, endsAt !== null && clock?.endsAt === endsAt ? clock.now : null);
+}
+
+/**
+ * How a trait's grant ends (pp-28, "How they end"), from its `duration` as written: a rest's length ends at the rest; a
+ * length on the clock ("1 turn", "6 turns") ends that long after the clock now; none, or a length the app can't read
+ * ("until dawn"), has no end it can keep (⚑ in #637's pull request text).
+ */
+export function bonusEndOf(duration: string, units: TimeUnits | null, now: number | null): BonusHpEnd {
+  const words = duration.trim();
+  if (!words) return null;
+  // A rest's length as the Counts line reads it ("until rest", "rest", "until the next rest").
+  if (durationWords(words) === 'until you rest') return 'rest';
+  const length = /^(\d+)\s+([a-z]+)$/i.exec(words);
+  if (!length || !units || now === null) return null;
+  const seconds = toSeconds({ value: Number(length[1]), unit: length[2]! }, units);
+  return seconds && seconds > 0 ? { atClock: now + seconds } : null;
+}
+
+/** Whether a duration is a rest's length (no clock is needed to keep it). */
+export const endsAtRest = (duration: string): boolean => bonusEndOf(duration, null, null) === 'rest';
