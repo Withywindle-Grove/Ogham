@@ -4,7 +4,7 @@
 //   1. encounter.meet makes a waiting encounter with no check behind it, for one piece and for all (two cards from
 //      places are allowed); a player and an outsider are refused; Undo takes it away. encounter.queue is unchanged:
 //      it still refuses a miss and still makes one card a hit. A dice count is kept as the book writes it ("1d4";
-//      sitting C, C2 "A"; 20261206100000_en_sitc_meet_dice_count.sql); any other count is refused.
+//      sitting C, C2 "A"; 20261206150000_en_sitc_meet_dice_count.sql); any other count is refused.
 //   2. The four steps, on a hit's card and on a place's: each writes its line, read in the spec's words by the log's
 //      own wording; distance refuses a number that isn't whole or is below 0; a step answered twice in one run is
 //      refused until the first is undone.
