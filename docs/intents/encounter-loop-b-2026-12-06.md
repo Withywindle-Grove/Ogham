@@ -19,7 +19,7 @@ Author: Francis · Date: 2026-12-06 · Status: accepted (his words to the driver
 |---|---|
 | G-254 | The party put at an Area's arrival place when it enters, and the Area played by its `mode` |
 | G-251 | The free trip back to the arrival place: Move on's "No time" row |
-| Items 57 and 64 of the driver's 5 Dec gap list | Not written down where the designer could find them: asked of the driver |
+| Items 57 and 64 of the driver's 5 Dec gap list | The list's words, from the driver: "57. Lock and key on a link; ways that open after an event [Dec 4 list 14, ZS-F21]. M" and "64. Coin a person carries; an entry named from a place's contents [G-290, G-277]. M". Kept in loop B by Francis at sitting A, 6 Dec (S1: "B") |
 | G-113 | Light from a spell. Since taken by the magic loop (`docs/specs/magic-loop.md`, SB-2) |
 
 ## Where it goes next
