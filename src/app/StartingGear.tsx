@@ -957,6 +957,8 @@ export function StartingGear({
     );
   }
 
+  /** A kit's own notes (07, startingKits): its `notes` as text, or nothing. */
+  const kitNote = (kit: ResolvedEntry) => (typeof kit.data.notes === 'string' ? kit.data.notes.trim() : '');
   const openKit = kits.find((k) => k.packEntryId === opened) ?? null;
   const panel = openKit ? kitPanel(openKit) : null;
   function kitPanel(kit: ResolvedEntry) {
@@ -967,8 +969,11 @@ export function StartingGear({
     const rolls = kitRolls(kit.data, ctx).filter((r) => !r.choice);
     const notes = pieces.filter((p) => p.why).map((p) => `${p.name} goes ${backpack ? `in ${withThe(backpack.toLowerCase())}` : 'in the pack'}: ${p.why}`);
     const weight = weightWords(pieces.map((p) => ({ weightCoin: copyOf(p.item).weightCoin, slots: copyOf(p.item).slots, qty: p.qty })), mode);
+    const note = kitNote(kit);
     const headings = [
       ...(blurbOf(kit.data) ? [{ label: 'About', text: blurbOf(kit.data) }] : []),
+      // The kit's notes, right after About (cl-5, cl-14; frame 63-B2).
+      ...(note ? [{ label: 'Note', text: note }] : []),
       ...kitGroups(pieces, backpack).map((g) => ({ label: g.name, text: g.pieces.map((p) => (p.qty > 1 ? `${p.name} ×${p.qty}` : p.name)).join(', ') })),
       ...(notes.length > 0 ? [{ label: 'Why', text: notes.join(' ') }] : []),
       ...(typeof kit.data.classItems === 'string' && kit.data.classItems.trim() ? [{ label: 'Also', text: kit.data.classItems.trim() }] : []),
@@ -1033,6 +1038,8 @@ export function StartingGear({
           // Its price at the right of the blurb's first line (cs-22, 21-F1); none, never "Free", when it has no price (follow-up E, nit 3).
           price={price ? show(price) : undefined}
           fit={[...(weight ? [{ text: weight }] : []), ...carried.map((p) => ({ text: cantUseWords(p), warn: true })), ...(specialKits ? [{ text: SPECIAL_NOTE, warn: true }] : [])]}
+          // Once taken, the kit's notes under its lines, led by "Note:" in ink (cl-5, cl-14; frame 63-B1).
+          note={taken ? kitNote(kit) : undefined}
           source={sourceOf(kit)}
           picked={!!taken}
           // The accent follows the ask (final drafts D): the first kit's Pick until a kit is taken.

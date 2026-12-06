@@ -481,6 +481,13 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
+/* A taken kit's notes (cl-5, cl-14; frame 63-B1): in ink, not muted, and not the book's label colour (4.42 to 1 on the
+   Selected wash in light). */
+.pick-row__note {
+  color: var(--ink);
+  font-size: var(--text-14);
+}
+
 /* The review's foot (cs-36, pictures creation/final 22-G1, 22-G8): the quiet pair, then the accent outermost at the
    right; on one row when they fit, else the accent drops to a row of its own, still at the right. */
 .creation-step__quiet {
@@ -887,6 +894,12 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
+/* The ability pop-up's capped line (cl-7, 63-C2): after the score's words, on an edge in the info colour. */
+.ability-explained__capped {
+  border-inline-start: var(--line-selected) solid var(--info);
+  padding-inline-start: var(--space-3);
+}
+
 /* The prime's tag (final drafts A9, mockup creation/final/01): "Prime" in a small outlined box beside the name. */
 .score-tile__prime {
   display: inline-block;
@@ -980,6 +993,40 @@ body:has(.creation-step__bar--app) .top-row {
 
 .scores-strip__why {
   color: var(--muted);
+}
+
+/* A capped score's entry (cl-11, 63-C1): the tap to the score's pop-up, bordered as a control, "capped" in bold
+   words (not colour alone, 63-C5). With one, the strip's wrapped lines stand 8 px apart (cl-16, 63-C3), its entries 16 px
+   across. */
+.scores-strip--taps {
+  gap: var(--space-2) var(--space-4);
+}
+
+/* As 63-C1 draws them: every entry a 44 px line beside the capped one, 16 px across. */
+.scores-strip--taps > li {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+}
+
+.scores-strip__capped {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-block-size: var(--tap);
+  padding: 0 var(--space-2);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.scores-strip__capped-word {
+  font-weight: 700;
 }
 
 /* The start-over callout. */
@@ -1167,6 +1214,18 @@ body:has(.creation-step__bar--app) .top-row {
   margin: 0 0 var(--space-2);
   color: var(--muted);
   font-size: var(--text-14);
+}
+
+/* The waiting variant (cl-4, frame 63-A1): what follows once something above is picked, in a dashed box. */
+.creation-group__line--waiting {
+  padding: var(--space-3);
+  border: var(--line-hair) dashed var(--rule);
+  border-radius: var(--radius);
+}
+
+/* The box spans the column, as the rows above it do. */
+.creation-step .creation-group__line--waiting {
+  max-inline-size: none;
 }
 
 

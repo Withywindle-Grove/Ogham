@@ -23,6 +23,7 @@ import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
 import { groupMembers, groupOf, groupTree, settingWayOf, type GroupNode, type SupplementGroup } from './supplementGroups.ts';
+import { joinedId, type JoinedEntry } from './joinedPicks.ts';
 import { partOf, writtenForNone, type SupplementPart } from './supplementParts.ts';
 
 /** An entry as the layout reads it: the pack's options, and its classes and kindreds (pick lists' members). */
@@ -43,6 +44,8 @@ export interface SupplementSource {
   requires?: readonly string[];
   /** The pack's format version, which decides how a place's stored `type` reads (lb-18, E-D2); absent: 1. */
   formatVersion?: number;
+  /** Other packs' classes and kindreds that join its pick-many groups (cl-2, `joinedEntries`); absent: none. */
+  joined?: readonly JoinedEntry[];
 }
 
 /** A topic's timing, said once on its line (C3; 56's words table). `warn` has no words of its own on page 56 (⚑). */
@@ -305,6 +308,9 @@ export interface PickMember {
   allowed: boolean;
   /** The characters using it, by name (#328; `charactersUsing`): its rows say so while it is off. Absent where none are read (set-up). */
   usedBy?: readonly string[];
+  /** Another pack's member joining the list (cl-2): its own pack and its own id there; absent on the list's own. */
+  packId?: string;
+  memberId?: string;
 }
 
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -317,19 +323,32 @@ const words = (value: unknown) => (typeof value === 'string' ? value.trim() : ''
  */
 export function pickMembers(
   group: SupplementGroup,
-  source: Pick<RuleSource, 'kind' | 'choices'> & { supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries' | 'writtenFor' | 'requires'> },
-  usersOf?: (key: string) => readonly string[],
+  source: Pick<RuleSource, 'kind' | 'choices'> & { supplement: Pick<SupplementSource, 'parts' | 'groups' | 'entries' | 'writtenFor' | 'requires' | 'joined'> },
+  usersOf?: (key: string, packId?: string) => readonly string[],
 ): PickMember[] {
   const { supplement } = source;
   const allows = pickAllowed({ kind: source.kind, optionChoices: source.choices, prefers: supplement.writtenFor, requires: supplement.requires });
-  return groupMembers(group.id, supplement.entries, supplement.groups).map((entry) => ({
+  const about = (entry: ListEntry) => [words(entry.data.description), words(entry.data.notes)].filter(Boolean).join(' ');
+  const own = groupMembers(group.id, supplement.entries, supplement.groups).map((entry) => ({
     id: entry.packEntryId,
     name: words(entry.data.name) || entry.packEntryId,
     source: words(entry.data.source) || (supplement.parts.find((p) => p.id === partOf(entry.data))?.name ?? ''),
-    about: [words(entry.data.description), words(entry.data.notes)].filter(Boolean).join(' '),
+    about: about(entry),
     allowed: allows(entry.packEntryId),
     ...(usersOf ? { usedBy: usersOf(pieceKey(entry)) } : {}),
   }));
+  // Another pack's members of this list (cl-2): with its source line, read and stored on their own pack (CL-1 B).
+  const joined = (supplement.joined ?? []).filter((entry) => groupOf(entry.data) === group.id).map((entry) => ({
+    id: joinedId(entry.packId, entry.packEntryId),
+    name: words(entry.data.name) || entry.packEntryId,
+    source: entry.from,
+    about: about(entry),
+    allowed: entry.allowed,
+    packId: entry.packId,
+    memberId: entry.packEntryId,
+    ...(usersOf ? { usedBy: usersOf(pieceKey(entry), entry.packId) } : {}),
+  }));
+  return [...own, ...joined];
 }
 
 /** A pick list's state, on its row's button and at its pop-up's head: "3 of 16 allowed" (56's words table). */

@@ -10,7 +10,10 @@
 //   &gear=1     "The Fen Muster" on the invented fixture pack, Jo (?as=new) joined with no character: creation's Gear step
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
-//   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled
+//               (&kitNotes=1: the Warden's kit with notes and an added line, and a kit at 999 with a long name; 63-B)
+//               (&capped=1|long: the stone kin's score changes capped at the setting's range; 63-C)
+//   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
+//               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
 //   &creation=full  "The Fen Census" on the whole fixture pack with creation-full.fixture.json over it, Jo (?as=new)
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
 //               Roll for a name, First spells, Gear's pick and trinket sheets, Languages, Weapon skills, backgrounds,
@@ -387,7 +390,7 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       created_at: '2026-12-02T12:00:00Z',
     });
 }
-// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off or setup (layoutSetting.ts).
+// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
@@ -1263,6 +1266,49 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
     for (const found of fenPack[list] ?? []) world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name ?? found.id), data: found });
 }
 
+// A kit's notes on Gear (cl-5, cl-14; page 63, frames 63-B1 to 63-B4), only with ?gear=1&kitNotes=1: in The Fen Muster
+// the Warden's kit carries notes and one line marked `added` (read as any other), and the Lantern Warden has a second
+// kit with a long name at 999, so the rows and the entry wrap as the frames draw them.
+if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSearchParams(window.location.search).get('kitNotes') === '1') {
+  const warden = world.tables.library_entries.find((e) => e.id === 'entry-gear-startingKit-warden-kit')!;
+  const data = warden.data as Record<string, unknown> & { items: Record<string, unknown>[] };
+  warden.data = { ...data, notes: 'If your class can’t use a spear, take a bog sling in its place.', items: data.items.map((line, n) => (n === data.items.length - 1 ? { ...line, added: true } : line)) };
+  const name = 'Kit of the Night Ferry across the Drowned Causeway, with every lamp and pole it needs';
+  world.tables.library_entries.push({
+    id: 'entry-gear-startingKit-night-ferry-kit', pack_id: 'pack-fen-gear', kind: 'startingKit', pack_entry_id: 'night-ferry-kit', name,
+    data: { id: 'night-ferry-kit', name, classIds: ['lantern-warden'], blurb: 'The long way round, for a party that travels by night.', costGp: 999, items: [{ itemId: 'storm-lantern', qty: 1 }], notes: 'Light the lamps before the causeway, never on it.' },
+  });
+}
+
+// The spell list picked at the top of First spells (cl-4; frames 63-A1 to A6), only with ?gear=1&spelllist=1: in The
+// Fen Muster the Marsh Chaplain casts from a choice of two lists from level 1 (a spell from its class, then pick 2),
+// one with a long name that wraps, as page 63 draws them.
+if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSearchParams(window.location.search).get('spelllist') === '1') {
+  const chaplain = world.tables.library_entries.find((e) => e.id === 'entry-gear-class-marsh-chaplain')!;
+  const data = chaplain.data as Record<string, unknown> & { spellcasting: Record<string, unknown> };
+  chaplain.data = { ...data, spellcasting: { ...data.spellcasting, type: 'book', fromLevel: 1, listId: ['marsh-rites', 'lamp-lore'], firstSpells: { given: ['still-water'], choose: 2 } } };
+  const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
+  const spell = (id: string, name: string, blurb: string, duration: string, range: string) => add('spell', { id, name, blurb, duration: { text: duration }, range });
+  spell('still-water', 'Still Water', 'Calm a pool or a reach of river.', '1 turn', '60 feet');
+  spell('mend-net', 'Mend the Net', 'Knots and tears close up as you watch.', 'instant', 'touch');
+  spell('herons-patience', 'Heron’s Patience', 'Stand unseen while you do not move.', 'until you move', 'self');
+  spell('fog-hand', 'Fog Hand', 'A hand of fog that carries one small thing.', '3 turns', '30 feet');
+  spell('glimmer-spark', 'Glimmer', 'A small light that follows your hand.', '6 turns', 'touch');
+  spell('smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.', '1 turn', '30 feet');
+  add('spellList', { id: 'marsh-rites', name: 'Marsh rites', blurb: 'Old prayers of the fen: mending, warding, calm water.', levels: [{ level: 1, spells: ['still-water', 'mend-net', 'herons-patience', 'fog-hand'] }] });
+  add('spellList', { id: 'lamp-lore', name: 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it', blurb: 'Lights, signs and the reading of smoke.', levels: [{ level: 1, spells: ['glimmer-spark', 'smoke-reading'] }] });
+}
+
+// A capped score (cl-7, cl-11; frames 63-C1 to C5), only with ?gear=1&capped=1: in The Fen Muster the stone kin change
+// Muscle by +2, Grit by +1 and Charm by −2, as page 63 draws them, so a Muscle of 15 stops at the setting's 16 and a
+// Charm of 3 at its 2; with &capped=long their name is long, so the strip's capped entries wrap.
+const cappedFlag = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('capped') : null;
+if (cappedFlag === '1' || cappedFlag === 'long') {
+  const stoneKin = world.tables.library_entries.find((e) => e.id === 'entry-gear-race-stone-kin')!;
+  if (cappedFlag === 'long') stoneKin.name = 'Stone kin of the Lower Causeway Deeps';
+  stoneKin.data = { ...(stoneKin.data as Record<string, unknown>), name: stoneKin.name, abilityModifiers: { MUS: 2, GRT: 1, CHARM: -2 } };
+}
+
 // Every step of guided creation on the invented fixture pack (row test-creation-world), only with ?creation=full: "The
 // Fen Census", which Jo (?as=new) has joined with no character yet. The whole fixture pack (its spells, tables, trait
 // lists, hooks and layout too) with creation-full.fixture.json laid over it (a patron, and a table of odds and ends
@@ -1352,6 +1398,18 @@ if (new URLSearchParams(window.location.search).get('gmWaiting') === '1') {
       scoresAverage: ['MUS', 'NIM', 'GRT', 'WIT', 'LORE', 'CHARM'],
     },
   });
+}
+
+// The approval card's spell list line (cl-18, a5-6), only with ?gmWaiting=1&spelllist=1: in The Fen Reckoning the Reed
+// Witch casts from a choice of two lists, and Tam is a Reed Witch who picked the one with a long name, which wraps.
+if (new URLSearchParams(window.location.search).get('gmWaiting') === '1' && new URLSearchParams(window.location.search).get('spelllist') === '1') {
+  const witch = world.tables.library_entries.find((e) => e.id === 'entry-reckoning-class-reed-witch')!;
+  const data = witch.data as Record<string, unknown> & { spellcasting: Record<string, unknown> };
+  witch.data = { ...data, spellcasting: { ...data.spellcasting, listId: ['marsh-rites', 'lamp-lore'] } };
+  for (const [id, name] of [['marsh-rites', 'Marsh rites'], ['lamp-lore', 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it']])
+    world.tables.library_entries.push({ id: `entry-reckoning-spellList-${id}`, pack_id: 'pack-fen-reckoning', kind: 'spellList', pack_entry_id: id, name, data: { id, name, levels: [{ level: 1, spells: [] }] } });
+  const tam = world.tables.actors.find((a) => a.name === 'Tam' && a.approval === 'pending')!;
+  Object.assign(tam, { classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }], creation: { ...(tam.creation as Record<string, unknown>), spellList: 'lamp-lore' } });
 }
 
 // A place's rules and its own check (December dec-7 piece 3), only with ?placeRules=1: an invented harbour in River

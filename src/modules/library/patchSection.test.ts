@@ -1,7 +1,7 @@
 // F3 (sp-16, design/rulings/loop7-supplement-packs-2026-11-30.md; spec supplement-format, ticket #305): a patch may
 // set a whole section another pack's entry lacks, objects only; pf-19's "set creates keys" widens from a key to a
-// section. A list is never made or padded, so a set that would make one (a list as the value, or inside the section)
-// changes nothing. Invented names and figures.
+// section. A list is never made or padded, so a set whose value is a list where the entry has nothing changes nothing;
+// since ZS-T1 (cl-3, #607) the section itself may hold lists. Invented names and figures.
 import { describe, expect, it } from 'vitest';
 import { applyPatches, readPatches } from './patches.ts';
 import { planSet, withSet } from './patchPath.ts';
@@ -45,17 +45,12 @@ describe('a patch never makes or pads a list (pf-19c, F3)', () => {
     expect(withSet(entry.data, 'ranks', ['Cinder'], 'race')).toBeNull();
   });
 
-  // Purpose: a new section holding a list anywhere inside would make a list: refused, nothing changes.
-  it('refuses a new section that holds a list', () => {
-    const entry = ashBorn();
-    const done = applyPatches(entry, read({ usual: { age: { base: 20, rolls: [1, 2] } } }));
-    expect(done.data).toBe(entry.data);
-    expect(planSet(entry.data, 'usual', 'race', { age: { rolls: [1] } })).toMatchObject({
-      kind: 'refused',
-      reason: 'list',
-      at: 'usual',
-      text: 'the value set at "usual" holds a list, and a patch never makes a list; set the list in the pack that owns the entry',
-    });
+  // Purpose: since ZS-T1 (cl-3, #607) a new section may hold lists, written whole: it is added as written, where F3
+  // alone refused it.
+  it('adds a new section that holds a list (ZS-T1 form 3)', () => {
+    const done = applyPatches(ashBorn(), read({ usual: { age: { base: 20, rolls: [1, 2] } } }));
+    expect(done.data.usual).toEqual({ age: { base: 20, rolls: [1, 2] } });
+    expect(planSet(ashBorn().data, 'usual', 'race', { age: { rolls: [1] } })).toEqual({ kind: 'create', from: 'usual' });
   });
 
   // Purpose: a list that is there is never padded, whatever the value (as pf-19c).

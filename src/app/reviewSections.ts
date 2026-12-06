@@ -55,6 +55,11 @@ export interface ReviewInput {
    * no such block): the line with its reason, as before.
    */
   exceptionsAbove?: boolean;
+  /**
+   * The spell list picked from the class's choice, by name (cl-18, a5-6): "Spell list: <list>" in Who they are, a line
+   * the GM's Approve confirms. Given on the GM's card only; null or left out (a class with one list), no line.
+   */
+  spellList?: string | null;
 }
 
 export function reviewSections(input: ReviewInput): ReviewSection[] {
@@ -74,6 +79,7 @@ export function reviewSections(input: ReviewInput): ReviewSection[] {
       { text: `Level ${input.level}` },
       // The patron picked (December 1a; pt-7): named for the player and the GM alike.
       ...(patronNameOf(creation) ? [{ text: `Patron: ${patronNameOf(creation)}` }] : []),
+      ...(input.spellList ? [{ text: `Spell list: ${input.spellList}` }] : []),
       ...special.map((s) =>
         input.exceptionsAbove
           ? { text: String(s.name ?? s.entryId ?? ''), mark: 'exception' as const }
