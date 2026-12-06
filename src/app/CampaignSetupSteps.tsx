@@ -147,6 +147,7 @@ export function SetupPacksStep({
         <KindGroup key={group.kind} title={group.title} count={group.items.length} note={KIND_NOTES[group.kind]}>
           {group.items.map((pack) => {
             const on = picked.includes(pack.id);
+            const left = leftBehind[pack.id] ?? 0;
             return (
               <PackRow
                 key={pack.id}
@@ -160,7 +161,7 @@ export function SetupPacksStep({
                 lead={<PickTick name={pack.name} picked={on} onPick={() => onPick(pack)} />}
                 onOpen={() => void browse(pack)}
               >
-                {(leftBehind[pack.id] ?? 0) > 0 && <LeftBehind pack={pack} count={leftBehind[pack.id]!} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
+                {left > 0 && <LeftBehind pack={pack} count={left} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
               </PackRow>
             );
           })}

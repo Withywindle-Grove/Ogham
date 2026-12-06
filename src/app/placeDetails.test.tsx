@@ -13,6 +13,10 @@
 //      and its rule, spoken "Lamp oil, 12: read it"; any other word, another kind of piece or the fold keeps the name;
 //      no count shows the rule alone; no count and no rule keep the name; ×999 reads whole.
 //   6. An item's row (fxl-7; 67-3 A): its weapon's figures, then its rule, each on its own line.
+//   7. From the pack's own entry (the card's reader, then the row, then its pop-up): the item's pop-up reads "Slot Hand"
+//      and "Category Weapon", by the campaign's word, with no Part or Replaces row, and a category id never reads as
+//      another entry's name (fxl-5); a weapon whose range is set out in bands shows it on its row as one figure (FX1
+//      ⚑ 1, ruled 2026-12-06, "Bands as one figure").
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,6 +24,7 @@ import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { PieceRow } from './PlaceCard.tsx';
+import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
 import { BookTextFold } from './PlaceFacts.tsx';
 
 afterEach(cleanup);
@@ -205,6 +210,14 @@ describe('5. Count alone (fxl-6; page 67, 67-3 B)', () => {
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil');
   });
 
+  // Purpose: no count and no rule keeps the name even where the row has figures (a weapon's Damage): the figures
+  // alone would not say what the thing is.
+  it('keeps the name over figures with no count and no rule', () => {
+    const knife: BookDetail = { name: 'Reed cutter', figures: [{ label: 'Damage', value: '1d4' }], rule: null, shown: block([]), source: null };
+    draw(loot('Reed cutter.'), [item(knife, null)]);
+    expect(screen.getByRole('button', { name: 'Reed cutter: read it' }).textContent).toBe('Reed cutterDamage 1d4');
+  });
+
   // Purpose: a count of 999 reads whole, "×999".
   it('reads ×999 whole', () => {
     draw(loot('Lamp oil'), [item(oil, '999')]);
@@ -254,5 +267,52 @@ describe("6. an item's row (fxl-7; page 67, 67-3 A)", () => {
     cleanup();
     draw(crate, [row({ ...fire, figures: [], rule: null })]);
     expect(screen.getByRole('button', { name: 'Flask of marsh-fire: read it' }).textContent).toBe('Flask of marsh-fire ×6');
+  });
+});
+
+describe("7. an item's row and pop-up, from the pack's entry (fxl-5; FX1 ⚑ 1)", () => {
+  const PACK = 'pack-fen';
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
+  // The setting names its weapons; a creature whose id is the category's word is there to be mistaken for it.
+  const rules = entry('rulesSet', 'fen-rules', 'Fen rules', { itemCategories: [{ id: 'weapon', name: 'Weapons', singular: 'Weapon' }] });
+  const lurker = entry('statBlock', 'weapon', 'Bog lurker', { fields: { Level: '2' } });
+  const bands = [
+    { name: 'Short', upTo: 10, toHit: 1 },
+    { name: 'Medium', upTo: 30, toHit: 0 },
+    { name: 'Long', upTo: 50, toHit: -1 },
+  ];
+  const cutter = entry('item', 'reed-cutter', 'Reed cutter', {
+    category: 'weapon',
+    slot: 'hand',
+    part: 'fen-arms',
+    replaces: ['fen-reed-hook'],
+    weapon: { damage: '1d6', range: { unit: 'feet', bands } },
+    description: 'A hooked blade on a long pole.',
+  });
+  const read: AtHandRead = { packs: [{ packId: PACK, shortName: 'Fen', statBlockLayout: null }], entries: [rules, lurker, cutter] };
+  const rushes = piece('treasure', 'A reed cutter lies in the rushes.', { value: 'Item: reed-cutter' }, false);
+  const rows = () => {
+    const lines = cardLinesAtHand([rushes], null, read);
+    return lines.pieces[0]!;
+  };
+
+  // Purpose: the item's pop-up on the place card reads its Slot and Category in words, "Slot Hand" and "Category
+  // Weapon" (the setting's word, never the creature whose id is "weapon"), with no Part and no Replaces row.
+  it('reads "Slot Hand" and "Category Weapon" in the pop-up, with no Part or Replaces', async () => {
+    const user = userEvent.setup();
+    draw(rushes, rows());
+    await user.click(screen.getByRole('button', { name: 'Reed cutter: read it' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reed cutter' });
+    const lines = [...dialog.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+    expect(lines).toContainEqual(['Slot', 'Hand']);
+    expect(lines).toContainEqual(['Category', 'Weapon']);
+    expect(dialog.textContent).not.toMatch(/Part|Replaces|fen-arms|fen-reed-hook|Bog lurker/);
+  });
+
+  // Purpose: a weapon whose range is set out in bands shows it on its row as one figure after Damage, "Range 10 / 30 /
+  // 50 feet", then its words.
+  it('shows a range set out in bands on the row as one figure', () => {
+    draw(rushes, rows());
+    expect(screen.getByRole('button', { name: 'Reed cutter: read it' }).textContent).toBe('Reed cutterDamage 1d6 Range 10 / 30 / 50 feetA hooked blade on a long pole.');
   });
 });

@@ -514,7 +514,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
  *
  * Its Pictures left behind variant (fxl-9; page 67, frames 67-9 and 67-12 E, approved 2026-12-05): a file that was not a
  * .zip, whose maps' pictures did not come with it. The ticked row for the file, then the warning row with the count and
- * where the pictures are; its one accent, "Import the .zip…", picks the pack's .zip.
+ * where the pictures are; its one accent, "Import the .zip…" (the primary Button, no icon, as 67-9 draws it), picks the
+ * pack's .zip.
  */
 function ImportedPanel({ imported, onAdd, onZip, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onZip: (file: File | undefined) => void; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
@@ -528,8 +529,10 @@ function ImportedPanel({ imported, onAdd, onZip, onClose }: { imported: Imported
           <PicturesLeftBehindRow count={leftBehind.length} />
         </RowList>
         <div className="sheet-foot sheet-foot--end">
-          {/* The same foot button as "Add it…" (spec FX5); no icon is ruled for it, so the part's generic mark (sb-2). */}
-          <StackedButton icon={null} label="Import the .zip…" variant="primary" onClick={() => picker.current?.click()} />
+          {/* The primary Button with no icon, as frame 67-9 draws it (FX5 ⚑ 2): the Sheet's one accent. */}
+          <button type="button" className="button-primary" onClick={() => picker.current?.click()}>
+            Import the .zip…
+          </button>
           <input
             ref={picker}
             type="file"

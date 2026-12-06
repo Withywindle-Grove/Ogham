@@ -24,3 +24,14 @@ export function categoryWord(category: string, rulesSets: readonly Record<string
   }
   return tidiedCategory(category) || 'Item';
 }
+
+/**
+ * A stack's rules sets as `categoryWord` reads them, lowest first, from its packs (top of the stack first, as the
+ * campaign's packs are loaded) and their entries: every `rulesSet` entry of each pack, the lowest pack's first.
+ */
+export function rulesSetsLowestFirst(
+  packs: readonly { packId: string }[],
+  entries: readonly { packId: string; kind: string; data: Record<string, unknown> }[],
+): Record<string, unknown>[] {
+  return [...packs].reverse().flatMap((pack) => entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet').map((e) => e.data));
+}

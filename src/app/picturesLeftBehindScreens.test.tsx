@@ -65,7 +65,8 @@ describe("the Rules library's Imported panel: Pictures left behind", () => {
   };
 
   // Purpose (67-9): after a .pack.json that names four maps, the panel says four pictures did not come, where they are,
-  // and offers "Import the .zip…" as its one accent, in place of the import's toast.
+  // and offers "Import the .zip…" as its one accent, a plain accent button with no mark (FX5 ⚑ 2), in place of the
+  // import's toast.
   it('names the pictures left behind, with "Import the .zip…" as its accent', async () => {
     await importFile(packFile());
     const panel = await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' });
@@ -76,6 +77,10 @@ describe("the Rules library's Imported panel: Pictures left behind", () => {
     const zip = within(panel).getByRole('button', { name: 'Import the .zip…' });
     expect(zip.className).toContain('button-primary');
     expect(panel.querySelectorAll('.button-primary')).toHaveLength(1);
+    // A plain accent button as 67-9 draws it (FX5 ⚑ 2): no Stacked button, so no mark over its word.
+    expect(zip.className).not.toContain('stacked-button');
+    expect(zip.querySelector('svg')).toBeNull();
+    expect(zip.textContent).toBe('Import the .zip…');
     expect(screen.queryByText('The Sunken Mill was added to your library.')).toBeNull();
     expect(world.tables.packs.some((p) => p.name === 'The Sunken Mill')).toBe(true);
   });

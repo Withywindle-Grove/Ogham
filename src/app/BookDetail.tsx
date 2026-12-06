@@ -53,8 +53,8 @@ const countAlone = (count: string): string => (/\d*d\d/i.test(count) ? count : `
  * shows the name alone; the pop-up says why (Francis, 2026-11-26, PR #111). An item's line is its weapon's figures,
  * then its rule; with no rule, its own fields' line as before (fxl-7). `alone` draws the Count alone variant (fxl-6;
  * page 67, 67-3 B): the name dropped, the count and the line kept ("×12"), its spoken name still the thing's ("Lamp
- * oil, 12: read it"); with no count, the line alone; with no count and no line, the name stays, so the row says
- * something.
+ * oil, 12: read it"); with no count, the rule alone; with no count and no rule, the name stays (over the figures,
+ * if any), so the row says what it is.
  */
 export function BookDetailRow({ detail, short, under, alone = false }: { detail: BookDetail; short?: string; under?: ReactNode; alone?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +70,8 @@ export function BookDetailRow({ detail, short, under, alone = false }: { detail:
       {detail.rule && <span className="book-detail__rule">{detail.rule}</span>}
     </>
   );
-  const dropName = alone && !short && uses === undefined && (!!detail.count || figures.length > 0 || !!detail.rule);
+  // No count and no rule: the name stays, even over a weapon's figures (fxl-6; spec fixes-loop, FX1).
+  const dropName = alone && !short && uses === undefined && (!!detail.count || !!detail.rule);
   const spoken = dropName && detail.count ? `${detail.name}, ${detail.count}` : detail.name;
   return (
     <>

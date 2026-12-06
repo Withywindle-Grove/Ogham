@@ -49,8 +49,9 @@ export function arrivalPlaceNotes(file) {
     const fixes = [];
     if (!(arrival.key === 0 || words(arrival.key) === '0')) fixes.push(`its key is ${written(arrival.key)}; write "key": "0"`);
     if (words(arrival.name) !== 'Arrival') fixes.push(`its name is ${written(arrival.name)}; write "name": "Arrival"`);
+    // A playerView.name of nothing but spaces counts as not written, as null does: the place's own name stands.
     const shown = isObject(arrival.playerView) ? arrival.playerView.name : undefined;
-    if (shown !== undefined && shown !== null && words(shown) !== 'Arrival') fixes.push(`its playerView.name is ${written(shown)}; write "Arrival" there too, or leave it out`);
+    if (shown !== undefined && shown !== null && !(typeof shown === 'string' && shown.trim() === '') && words(shown) !== 'Arrival') fixes.push(`its playerView.name is ${written(shown)}; write "Arrival" there too, or leave it out`);
     if (fixes.length > 0) notes.push(`locations: "${label(loc)}" (${words(loc.name) || 'no name'}): the arrival place "${place.entryId}" isn't written "0. Arrival": ${fixes.join('; ')} (07, An Area).`);
   }
   return notes;
@@ -86,7 +87,7 @@ export function beingTwiceNotes(file) {
         const same = isText(entry.appearance) ? lookOf(entry.appearance) === look : isOneBeing(entry.count);
         if (same) {
           notes.push(
-            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at + 1}] ("${statBlockId}"): one stat block, the same words; write the being once and keep one (07, contents).`,
+            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlockId}"): one stat block, the same words; write the being once and keep one (07, contents).`,
           );
         }
       });

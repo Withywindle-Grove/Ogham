@@ -10,7 +10,8 @@
 //   6. A link in a fact (pw-5) opens the book entry it names, from the pack it names; one not there, or of a kind the
 //      pop-up can't show, opens nothing; for one read each entry is built once.
 //   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
-//      the block has none (SB-6), then `description`, else `notes`.
+//      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
+//      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. Count alone's rule (fxl-6): a piece whose words are only the thing's name, capitals and one closing stop aside.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
@@ -231,10 +232,32 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
     expect(itemRowParts(spear).figures).toEqual([{ label: 'Damage', value: '1d6' }]);
   });
 
-  // Purpose: a range set out in bands (G-219) is lines on its sheet, not one figure, so the row shows Damage alone.
-  it('leaves out a range set out in bands', () => {
-    const banded = { weapon: { damage: '1d8', range: { unit: 'feet', bands: [{ name: 'Short', upTo: 10, toHit: 1 }] } } };
-    expect(itemRowParts(banded).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
+  // Purpose: a range set out in bands (G-219) is one figure on the row, after Damage: each band's far end, then the
+  // pack's unit word (FX1 ⚑ 1, "Bands as one figure"); where the first band starts and the outdoor unit are left out.
+  it('reads a range set out in bands as one figure', () => {
+    const bands = [
+      { name: 'Short', upTo: 10, toHit: 1 },
+      { name: 'Medium', upTo: 30, toHit: 0 },
+      { name: 'Long', upTo: 50, toHit: -1 },
+    ];
+    const banded = { weapon: { damage: '1d8', range: { unit: 'feet', wildernessUnit: 'yards', from: 5, bands } } };
+    expect(itemRowParts(banded).figures).toEqual([
+      { label: 'Damage', value: '1d8' },
+      { label: 'Range', value: '10 / 30 / 50 feet' },
+    ]);
+    // On the first mode where the block has none (SB-6).
+    const spear = { weapon: { modes: { button: 'grip', list: [{ id: 'thrown', name: 'Thrown', damage: '1d4', range: { unit: 'feet', bands } }] } } };
+    expect(itemRowParts(spear).figures).toEqual([
+      { label: 'Damage', value: '1d4' },
+      { label: 'Range', value: '10 / 30 / 50 feet' },
+    ]);
+  });
+
+  // Purpose: bands the app can't trust (no unit, or bands that don't reach further each time) are no figure on the row.
+  it('leaves out bands it cannot read', () => {
+    const noUnit = { weapon: { damage: '1d8', range: { bands: [{ name: 'Short', upTo: 10, toHit: 1 }] } } };
+    const backwards = { weapon: { damage: '1d8', range: { unit: 'feet', bands: [{ name: 'Short', upTo: 30, toHit: 1 }, { name: 'Long', upTo: 10, toHit: 0 }] } } };
+    for (const weapon of [noUnit, backwards]) expect(itemRowParts(weapon).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
   });
 
   // Purpose: the place card's row is built the same way from the pack's item.

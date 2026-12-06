@@ -56,6 +56,11 @@ describe('an arrival place not written "0. Arrival"', () => {
     expect(arrivalPlaceNotes(pack([MILL, { ...SLUICE, playerView: { text: 'Cold water, a rusted gate.' } }]))).toEqual([]);
   });
 
+  // Purpose: a playerView.name written empty, or as spaces only, counts as not written, as null does: no note.
+  it('says nothing of an empty playerView.name', () => {
+    for (const name of ['', '   ', null]) expect(arrivalPlaceNotes(pack([MILL, { ...SLUICE, playerView: { name } }]))).toEqual([]);
+  });
+
   // Purpose: three faults on one place are one note, each fault in it.
   it('gives one note for a place with all three faults', () => {
     const notes = arrivalPlaceNotes(pack([MILL, { ...SLUICE, key: '3', name: 'The Sluice Gate', playerView: { name: 'The wet gate' } }]));
@@ -104,9 +109,17 @@ describe('one being written twice', () => {
   it('notes a person and a contents entry with one stat block and the same words', () => {
     const entry = { statBlockId: 'reed-cutter', count: '1', appearance: 'A hunched figure in a reed cloak' };
     expect(beingTwiceNotes(withContents(entry))).toEqual([
-      'locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[1] ("reed-cutter"): one stat block, the same words; write the being once and keep one (07, contents).',
+      'locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[0] ("reed-cutter"): one stat block, the same words; write the being once and keep one (07, contents).',
     ]);
     expect(beingTwiceNotes(withContents({ ...entry, appearance: '  a HUNCHED figure in a reed cloak.  ' }))).toHaveLength(1);
+  });
+
+  // Purpose: the note counts a place's contents from 0, as every other checker note does: the first entry is
+  // contents[0], the second contents[1].
+  it('names the contents entry by its place counted from 0', () => {
+    const entry = { statBlockId: 'reed-cutter', count: '1', appearance: 'A hunched figure in a reed cloak' };
+    expect(beingTwiceNotes(withContents(entry))).toEqual([expect.stringContaining('as contents[0] ("reed-cutter")')]);
+    expect(beingTwiceNotes(withContents({ statBlockId: 'bog-lurker', count: '2' }, entry))).toEqual([expect.stringContaining('as contents[1] ("reed-cutter")')]);
   });
 
   // Purpose: the person's own words stand in when the place gives none for them, and the pair is noted when they match.
@@ -168,7 +181,7 @@ describe('one being written twice', () => {
     };
     const notes = beingTwiceNotes(pack([hall], { npcs: [OSWY, edda] }));
     expect(notes).toHaveLength(3);
-    expect(notes.map((n) => n.match(/contents\[(\d)\]/)[1])).toEqual(['1', '3', '2']);
+    expect(notes.map((n) => n.match(/contents\[(\d)\]/)[1])).toEqual(['0', '2', '1']);
   });
 
   // Purpose: a person with no look at all makes no piece, so nothing is listed twice and no note is given.
@@ -199,7 +212,7 @@ describe('pack:check on the two notes', () => {
       const run = (...args) => spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), ...args], { cwd: CHECKOUT, encoding: 'utf8' });
       for (const result of [run(adventure), run('--stack', setting, adventure)]) {
         expect(result.stdout).toContain('locations: "sm" (The Sunken Mill): the arrival place "sm-sluice" isn\'t written "0. Arrival": its key is "3"');
-        expect(result.stdout).toContain('locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[1]');
+        expect(result.stdout).toContain('locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[0]');
         expect(result.status).toBe(0);
       }
     } finally {

@@ -19,7 +19,7 @@
 // value) reads "<option's name> · <choice's name>" from the campaign's options ("Initiative ties · Roll again").
 import { groupActions, readPlayerActions } from '../expedition/playerActions.ts';
 import { sourceWords } from './sourceTitles.ts';
-import { categoryWord } from './categoryWord.ts';
+import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
@@ -277,7 +277,7 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
     }
   }
   // An item's "Category" row (fxl-5): the shared rule over every rules set, lowest in the stack first (the highest wins).
-  const allRulesSets = [...packs].reverse().flatMap((pack) => entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet').map((e) => e.data));
+  const allRulesSets = rulesSetsLowestFirst(packs, entries);
   const categoryWordOf = (category: string) => categoryWord(category, allRulesSets);
 
   return [...packs].reverse().flatMap((pack): RefPack[] => {
