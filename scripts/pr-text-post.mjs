@@ -80,8 +80,8 @@ const FLAG_MARK = '⚑ for Francis';
 const FLAG_LIMIT = 200;
 const HEADING = /^#{1,6}\s/;
 const LIST_ITEM = /^ {0,3}(\d+[.)]|[-*+])\s+\S/;
-/** "None.", "None:" or "None new…", with or without a list's mark or bold: no flag. */
-const isNone = (words) => /^none(\s*$|[.:,]|\s+new\b)/i.test(words.replace(/[*_`]/g, '').replace(/^\s*(\d+[.)]|[-*+])\s+/, '').trim());
+/** "None.", "None:", "None new…" or "None from this ticket.", with or without a list's mark or bold: no flag. */
+const isNone = (words) => /^none\b/i.test(words.replace(/[*_`]/g, '').replace(/^\s*(\d+[.)]|[-*+])\s+/, '').trim());
 const cut = (line) => (line.length > FLAG_LIMIT ? `${line.slice(0, FLAG_LIMIT - 1)}…` : line);
 
 /**
@@ -92,16 +92,21 @@ const cut = (line) => (line.length > FLAG_LIMIT ? `${line.slice(0, FLAG_LIMIT - 
 export function openFlags(text) {
   const flags = [];
   let under = false;
+  let indent = -1;
   for (const line of String(text ?? '').replace(/\r\n/g, '\n').split('\n')) {
     if (HEADING.test(line)) {
       under = line.includes(FLAG_MARK);
+      indent = -1;
       continue;
     }
     if (under) {
-      if (LIST_ITEM.test(line) && !isNone(line)) flags.push(cut(line.trim()));
+      if (!LIST_ITEM.test(line)) continue;
+      const here = line.length - line.trimStart().length;
+      if (indent < 0) indent = here;
+      if (here === indent && !isNone(line)) flags.push(cut(line.trim()));
       continue;
     }
-    if (LIST_ITEM.test(line) && line.includes(FLAG_MARK)) {
+    if (/^\s*\d+[.)]\s+\**⚑ for Francis/.test(line)) {
       const words = line.slice(line.indexOf(FLAG_MARK) + FLAG_MARK.length).replace(/^[.:*_\s]+/, '');
       if (words && !isNone(words)) flags.push(cut(words));
     }

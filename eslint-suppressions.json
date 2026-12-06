@@ -116,6 +116,11 @@
       "count": 1
     }
   },
+  "src/app/EncounterRun.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/EncounterTables.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -845,14 +850,29 @@
       "count": 12
     }
   },
+  "src/app/encounterCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
   "src/app/encounterCheckHour.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     }
   },
+  "src/app/encounterLoopAsk.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/encounterMark.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "src/app/encounterRun.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
     }
   },
   "src/app/encounterTablePage.test.tsx": {
@@ -1140,6 +1160,11 @@
       "count": 14
     }
   },
+  "src/app/meetAtPlace.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
   "src/app/moveOnWiring.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
@@ -1367,6 +1392,11 @@
   "src/app/placeMapLogUndo.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "src/app/placeMeet.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/app/placeOnReload.ts": {
@@ -1885,7 +1915,7 @@
   },
   "src/app/waitingFeeders.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 12
     }
   },
   "src/app/weaponDamageRule.test.ts": {
@@ -1929,6 +1959,11 @@
     }
   },
   "src/core/commands.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/events.encounter.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
@@ -2601,9 +2636,24 @@
       "count": 1
     }
   },
+  "src/modules/expedition/encounterModifiers.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/modules/expedition/encounterPlay.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/encounterSequence.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "src/modules/expedition/encounterSequence.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/modules/expedition/endCard.test.ts": {
@@ -3753,7 +3803,7 @@
   },
   "src/testing/permissionCases.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 38
+      "count": 44
     },
     "tome/max-lines": {
       "count": 1
@@ -3898,7 +3948,7 @@
   },
   "src/ui/iconSet.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 19
     }
   },
   "src/ui/iconSet.ts": {
@@ -4180,6 +4230,11 @@
   "supabase/tests/dec5-e-held-send.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
+    }
+  },
+  "supabase/tests/en2-encounter-commands.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
     }
   },
   "supabase/tests/events.test.ts": {
@@ -4845,6 +4900,21 @@
   "tests/layout/detailRow.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
+    }
+  },
+  "tests/layout/dismissCheck.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/encounterCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/encounterRun.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "tests/layout/expertiseStep.spec.ts": {

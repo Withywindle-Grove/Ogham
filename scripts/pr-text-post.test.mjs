@@ -305,6 +305,21 @@ describe('reading the open flags of a ticket\'s text', () => {
     ]);
   });
 
+  // Only a list item whose number is followed by the mark is an inline flag; a mention in other words is not.
+  it('reads an inline flag only when the mark follows the list number', () => {
+    expect(openFlags('5. **⚑ for Francis.** Keep the damaged-zip words?\n')).toEqual(['Keep the damaged-zip words?']);
+    expect(openFlags('- The Lantern Warden: see the ⚑ for Francis in section 5.\n')).toEqual([]);
+  });
+
+  // A sub-bullet under a flag is part of that flag, and "None from this ticket." is no flag.
+  it('takes only the items at the first item\'s indent and reads "None from this ticket." as none', () => {
+    expect(openFlags('### 5. ⚑ for Francis\n1. A Bog lurker question.\n   - the detail of it\n2. A second.\n')).toEqual([
+      '1. A Bog lurker question.',
+      '2. A second.',
+    ]);
+    expect(openFlags('### 5. ⚑ for Francis\n- None from this ticket.\n')).toEqual([]);
+  });
+
   // A flag longer than 200 characters is cut there, with "…".
   it('cuts a long first line at 200 characters with "…"', () => {
     const long = `1. ${'a'.repeat(300)}`;
@@ -331,6 +346,13 @@ describe('gathering the open flags at the top', () => {
     );
   });
 
+  // A list that ends the body (no heading after it) is extended at its end.
+  it('extends an "## Open flags" list that ends the body', () => {
+    expect(addOpenFlags('Top.\n\n## Open flags\n\n- LW1 #901: 1. Old.\n', 'LW2 #902', ['1. New.'])).toBe(
+      'Top.\n\n## Open flags\n\n- LW1 #901: 1. Old.\n- LW2 #902: 1. New.\n',
+    );
+  });
+
   // No flag leaves the body as it is: no empty heading.
   it('leaves the body as it is when there is no flag', () => {
     expect(addOpenFlags('Top.\n\n## Not done\n', 'LW1 #901', [])).toBe('Top.\n\n## Not done\n');
@@ -345,6 +367,22 @@ describe('gathering the open flags at the top', () => {
     expect(body.startsWith('The loop\'s one pull request.\n\n## Open flags\n\n- LW2 #902: 1. **A Bog lurker')).toBe(true);
     expect(body).toContain('- LW2 #902: 2. **The mark over the button.** Keep the scales or a plain button?\n\n## Not done');
     expect(body).toContain('## LW2 #902\n\n## LW2 (#902)');
+  });
+
+  // A second ticket appended after the first adds its flags to the same list, and a ticket with no flag adds none.
+  it('gathers a second ticket\'s flags into the same list, and an --append with no flags adds no list', () => {
+    const first = fakeGh('Top.\n\n## Not done\n');
+    expect(runWith(['42', textFile(ticketWithFlags), '--append', 'LW2 #902'], { gh: first.gh }).code).toBe(0);
+    const once = JSON.parse(patches(first.calls)[0].input).body;
+    const second = fakeGh(once);
+    const other = '### 5. ⚑ for Francis\n1. A third question.\n';
+    expect(runWith(['42', textFile(other), '--append', 'LW3 #903'], { gh: second.gh }).code).toBe(0);
+    const twice = JSON.parse(patches(second.calls)[0].input).body;
+    expect(twice.match(/## Open flags/g)).toHaveLength(1);
+    expect(twice).toContain('- LW3 #903: 1. A third question.');
+    const none = fakeGh('Top.\n\n## Not done\n');
+    expect(runWith(['42', textFile('### 5. ⚑ for Francis\nNone.\n'), '--append', 'LW4 #904'], { gh: none.gh }).code).toBe(0);
+    expect(JSON.parse(patches(none.calls)[0].input).body).not.toContain('## Open flags');
   });
 
   // Plain mode posts the file as it is, flags and all, with no list made.

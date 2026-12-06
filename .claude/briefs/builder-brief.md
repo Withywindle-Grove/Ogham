@@ -30,6 +30,7 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 - **A change to how a kind of entry reads** gets one test per screen the spec lists for it; search the reader's callers and check each passes the right kind (retro of the fixes loop, 6 Dec).
 - Tests with each feature, each with its purpose as a plain sentence first. On a `fix-` branch the failing test comes first as `it.fails`, in a commit of its own: that commit passes the commit hook (the test fails, as marked); only a plain failing test is refused, so never fold the test and the fix into one commit. And test files change only with the Edit tool (`.claude/README.md`, Fix branches).
 - Hard rules in `CLAUDE.md` in full: every command through `can()` and an event; tokens only; never a disabled button; the Components inventory's Code column kept current.
+- **Never run a formatter the project does not list** (no `npx prettier`, no global one): it rewrites files outside your row (retro of the fixes loop, 6 Dec).
 - The smallest change that fully delivers the row (`docs/12-coding-standards.md`); say in `pr-text.md` what you skipped and any risk. With a ticket, use `tdd`.
 - Stay inside the row's files. Another builder works on another row at the same time: if you need a file outside your row, stop and say which.
 - **A shared guard or checker that fails your change is a stop:** report it. Change a guard only when the ticket says so (retro player feedback).
