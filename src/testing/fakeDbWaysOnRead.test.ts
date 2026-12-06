@@ -772,6 +772,8 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
     other.shared = true;
     expect(await read()).toHaveLength(1);
     const stamp = made!.updated_at;
+    // The stamp is the clock's millisecond: let it move on, so a fast machine doesn't stamp both changes alike.
+    await new Promise((done) => setTimeout(done, 3));
     await share(false);
     expect(world.tables.knowledge_shares.find((k) => k.id === made!.id)!.updated_at).not.toBe(stamp);
     world.signInAs(player);
