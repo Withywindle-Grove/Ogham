@@ -6,7 +6,6 @@
 import { withThe, withTheStart } from '../../core/nameWords.ts';
 import { namesIn, parseExpression, testHolds, type Value } from '../library/expression.ts';
 import { isAmmunition } from '../../core/useWords.ts';
-import { isMinorCaster } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
@@ -148,14 +147,21 @@ export interface WeaponRule {
   classCategories: string[];
   exceptClasses: string[];
   note: string;
+  /** Who may never use a weapon of this category (pp-11): class categories, class ids, kindred ids. */
+  bars: { classCategories: string[]; classes: string[]; races: string[] };
 }
+
+const barsOf = (value: unknown): WeaponRule['bars'] => {
+  const bars = isRecord(value) ? value : {};
+  return { classCategories: strings(bars.classCategories), classes: strings(bars.classes), races: strings(bars.races) };
+};
 
 /** The weapon rules the app reads: each with a category and a list of class categories; anything else is left out. */
 export function weaponRulesOf(rules: Value): WeaponRule[] {
   if (!Array.isArray(rules)) return [];
   return rules.flatMap((r) => {
     if (!isRecord(r) || typeof r.category !== 'string' || !r.category.trim() || !Array.isArray(r.classCategories)) return [];
-    return [{ category: r.category.trim(), classCategories: strings(r.classCategories), exceptClasses: strings(r.exceptClasses), note: noteOf(r.note) }];
+    return [{ category: r.category.trim(), classCategories: strings(r.classCategories), exceptClasses: strings(r.exceptClasses), note: noteOf(r.note), bars: barsOf(r.bars) }];
   });
 }
 
@@ -192,6 +198,35 @@ export function weaponRuleVerdict(rules: Value, cls: Value, item: Value): { rule
   return { rule, allowed: false, why: `${withTheStart(rule.category)} rule allows ${who}; ${own}.${note}` };
 }
 
+/** A weapon rule's bar on a character (pp-11): the rule, who it names, and whether it names the kindred. */
+export interface WeaponBar {
+  rule: WeaponRule;
+  who: string;
+  byKindred: boolean;
+}
+
+/**
+ * The bar the first weapon rule for an item's category (through its base, pp-6) puts on this class or kindred (pp-11,
+ * ⚑ 1): the class's combat category, its id, or the kindred's id named in the rule's `bars`. Read before any allow, so
+ * a bar beats the class's own list, its optional ids and the rule's own allow. A class on `exceptClasses` is out of the
+ * rule and its bar. Null when nothing bars it.
+ */
+export function weaponBar(rules: Value, cls: Value, race: Value, item: Value): WeaponBar | null {
+  const rule = weaponRuleFor(rules, item);
+  if (!rule || !isRecord(cls)) return null;
+  const classId = typeof cls.id === 'string' ? cls.id : '';
+  if (classId && rule.exceptClasses.includes(classId)) return null;
+  const category = noteOf(cls.weaponProficiencyCategory);
+  if (category && rule.bars.classCategories.includes(category)) return { rule, who: `${category} classes`, byKindred: false };
+  if (classId && rule.bars.classes.includes(classId)) return { rule, who: noteOf(cls.name) || classId, byKindred: false };
+  const raceId = isRecord(race) && typeof race.id === 'string' ? race.id : '';
+  if (raceId && rule.bars.races.includes(raceId)) return { rule, who: (isRecord(race) && noteOf(race.name)) || raceId, byKindred: true };
+  return null;
+}
+
+/** A bar in words, under the block's title: "The Hand-cannon rule bars lettered classes." and the rule's note. */
+const barWords = (bar: WeaponBar): string => [`${withTheStart(bar.rule.category)} rule bars ${bar.who}.`, bar.rule.note].filter(Boolean).join(' ');
+
 const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`);
 
 /**
@@ -203,6 +238,7 @@ export function allowedByRule(character: Value, item: Value, weaponRules: Value)
   if (!isListedWeapon(item)) return null;
   const list = limitsInPlay(character.class, character.formId ?? null).weaponsAllowed;
   if (!isRecord(list) || allows(list, item)) return null;
+  if (weaponBar(weaponRules, character.class, character.race ?? null, item)) return null;
   const verdict = weaponRuleVerdict(weaponRules, character.class, item);
   return verdict?.allowed ? verdict.rule : null;
 }
@@ -216,7 +252,8 @@ export function allowedByRule(character: Value, item: Value, weaponRules: Value)
  * staves). A weapon the class's list lacks still passes when a rules set's weapon rule for its category includes the
  * class's combat category (`weaponRules`, eq-7), unless the class is on the rule's `exceptClasses` (mb-4); blocked,
  * the reason names the rule and its note. Only an item in a weapon category is a weapon here (pp-5, isListedWeapon), and
- * an item with a base is read through it (pp-6): the list, the weapon rules and the kindred's limit.
+ * an item with a base is read through it (pp-6): the list, the weapon rules and the kindred's limit. A weapon rule's
+ * `bars` (pp-11) is read first: a barred class, category or kindred is refused whatever any list allows.
  */
 export function equipBlocks(character: Value, item: Value, weaponRules: Value = null): string[] {
   return equipBlocksApart(character, item, weaponRules).map(blockWords);
@@ -257,6 +294,12 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   }
   // Gear in hand (a torch, oil) and ammunition aren't weapons the class must allow (pp-5, mw-3).
   if (!isListedWeapon(item)) return [];
+  // A weapon rule's bar is read before any allow (pp-11); one naming the kindred is titled by the kindred.
+  const bar = weaponBar(weaponRules, cls, character.race ?? null, item);
+  if (bar) {
+    const who = bar.byKindred ? (isRecord(character.race) && noteOf(character.race.name)) || 'Your kindred' : `${className}`;
+    return [{ rule: `${who} can't use ${itemName}${bar.byKindred ? '' : inForm}`, note: barWords(bar), why: '' }];
+  }
   const rule = limits.weaponsAllowed;
   const { classOk, verdict } = classWeaponCheck(cls, limits.weaponsAllowed, item, weaponRules);
   if (!classOk) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
@@ -269,8 +312,13 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   return [{ rule: `${raceName} can't use ${itemName}`, note: typeof raceRule.note === 'string' ? raceRule.note.trim() : '', why: '' }];
 }
 
-/** The class side of the weapon check: the list in play (its optional ids pass), else a weapon rule's verdict (eq-7). */
+/**
+ * The class side of the weapon check: a weapon rule's bar on the class first (pp-11), then the list in play (its
+ * optional ids pass), else a weapon rule's verdict (eq-7).
+ */
 function classWeaponCheck(cls: Value, rule: Value, item: Value, weaponRules: Value): { classOk: boolean; verdict: ReturnType<typeof weaponRuleVerdict> } {
+  const bar = weaponBar(weaponRules, cls, null, item);
+  if (bar) return { classOk: false, verdict: null };
   const optional = isRecord(rule) && isRecord(rule.optional) ? strings(rule.optional.ids) : [];
   const ids = isRecord(item) ? throughBase(item).ids : [];
   const listOk = !isRecord(rule) || ids.some((x) => optional.includes(x)) || allows(rule, item);
@@ -280,8 +328,9 @@ function classWeaponCheck(cls: Value, rule: Value, item: Value, weaponRules: Val
 
 /**
  * Whether the character's class may use a weapon, as the equip check decides it (equipBlocks' class side): the list of
- * the class's current form (eq-8), its optional ids, and the rules sets' weapon rules (eq-7, mb-4). The kindred's limit
- * isn't the class's, so it isn't read. A character without a class: true. For the Attack sheet's "Not your class’s
+ * the class's current form (eq-8), its optional ids, and the rules sets' weapon rules (eq-7, mb-4), a rule's bar on the
+ * class or its category included (pp-11). The kindred's limit isn't the class's, so it isn't read, nor a bar naming the
+ * kindred. A character without a class: true. For the Attack sheet's "Not your class’s
  * weapon" (as-4), so the penalty and the equip block never disagree.
  */
 export function classAllowsWeapon(character: Value, item: Value, weaponRules: Value = null): boolean {
@@ -289,60 +338,8 @@ export function classAllowsWeapon(character: Value, item: Value, weaponRules: Va
   return classWeaponCheck(character.class, limitsInPlay(character.class, character.formId ?? null).weaponsAllowed, item, weaponRules).classOk;
 }
 
-export interface CastingStop {
-  /** The status the pack names ("Can't kindle"), or "Can't cast". */
-  statusName: string;
-  /** "Chainmail stops divine casting." plus the pack's note. */
-  reason: string;
-  /** The toast's words: "Chainmail stops divine casting" ("…stops your casting" when the class has no casting type). */
-  short: string;
-  /** The muted note on the gear's row in the Pack: "Stops divine casting". */
-  note: string;
-}
-
-/**
- * Whether an item stops the character's casting (docs/07 spellcasting.blockedBy; ruled 2026-10-25, B25): armour of a
- * listed type (or "any"), a shield (true, or of that material), or an item with a listed tag. A rule limited to
- * castingTypes applies only to those. Such gear can still be worn; the character gets the derived status.
- */
-export function castingStoppedBy(character: Value, item: Value): CastingStop | null {
-  if (!isRecord(character) || !isRecord(character.class) || !isRecord(item)) return null;
-  const casting = character.class.spellcasting;
-  // A caster of minor spells only (pp-13) has no casting to stop: no casting status, whatever the pack writes.
-  if (!isRecord(casting) || !isRecord(casting.blockedBy) || isMinorCaster(character.class)) return null;
-  const rule = casting.blockedBy;
-  const castingType = typeof casting.castingType === 'string' ? casting.castingType : '';
-  const types = strings(rule.castingTypes);
-  if (types.length > 0 && !types.includes(castingType)) return null;
-  let stops = false;
-  if (item.slot === 'armour') {
-    stops = rule.armour === 'any' || (typeof item.armourType === 'string' && strings(rule.armour).includes(item.armourType));
-  } else if (item.slot === 'shield') {
-    stops = rule.shields === true || ((rule.shields === 'wood' || rule.shields === 'metal') && strings(item.material).includes(rule.shields));
-  }
-  const tags = [...strings(item.weaponTags), ...strings(item.tags)].map((t) => t.toLowerCase());
-  if (!stops) stops = strings(rule.tags).some((t) => tags.includes(t.toLowerCase()));
-  if (!stops) return null;
-  const itemName = typeof item.name === 'string' && item.name ? item.name : 'This';
-  const note = typeof rule.note === 'string' && rule.note.trim() ? ` ${rule.note.trim()}` : '';
-  const what = castingType ? `${castingType} casting` : 'your casting';
-  const short = `${itemName} stops ${what}`;
-  return {
-    statusName: typeof casting.statusName === 'string' && casting.statusName.trim() ? casting.statusName.trim() : "Can't cast",
-    reason: `${short}.${note}`,
-    short,
-    note: `Stops ${what}`,
-  };
-}
-
-/** The derived status from everything worn or held: its name and the reasons, or null when casting is free. */
-export function castingStatus(character: Value, equipped: readonly Value[]): { statusName: string; reasons: string[] } | null {
-  const stops = equipped.flatMap((item) => {
-    const stop = castingStoppedBy(character, item);
-    return stop ? [stop] : [];
-  });
-  return stops.length === 0 ? null : { statusName: stops[0]!.statusName, reasons: stops.map((s) => s.reason) };
-}
+// The gear that stops a class casting (B25) lives in castingStops.ts; read from here as before.
+export { castingStatus, castingStoppedBy, type CastingStop } from './castingStops.ts';
 
 export interface EquipWarning {
   id: string;
