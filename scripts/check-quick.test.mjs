@@ -126,7 +126,7 @@ afterEach(() => root && rmSync(root, { recursive: true, force: true }));
  * A throwaway repository where src/a.ts is changed (a test imports it, and so does a database test), and a fake npx
  * that logs each call to npx.log; with SLOW set, its `vitest related` writes progress (5 files, 1 done) and hangs.
  */
-function runQuickCheck(extraEnv = {}) {
+function runQuickCheck(extraEnv = {}, setup = () => {}) {
   root = mkdtempSync(join(tmpdir(), 'check-quick-'));
   const repo = join(root, 'repo');
   const bin = join(root, 'bin');
@@ -147,6 +147,7 @@ function runQuickCheck(extraEnv = {}) {
   git('add', '.');
   git('commit', '-qm', 'base');
   writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 2;\n');
+  setup(repo, git);
   writeFileSync(
     join(bin, 'npx'),
     [
@@ -186,6 +187,22 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(direct).toBeGreaterThanOrEqual(0);
     expect(related).toBeGreaterThan(direct);
     expect(calls[related]).toContain('--exclude **/src/c.test.ts');
+  });
+
+  // A new migration older than one already on a remote branch stops the quick check after the type check.
+  it('fails at the migration stamp order', () => {
+    const { result, last, calls } = runQuickCheck({}, (repo, git) => {
+      mkdirSync(join(repo, 'supabase', 'migrations'));
+      writeFileSync(join(repo, 'supabase', 'migrations', '20261120000000_bog_lurker.sql'), '-- invented\n');
+      git('add', '.');
+      git('commit', '-qm', 'remote migration');
+      git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      writeFileSync(join(repo, 'supabase', 'migrations', '20261110000000_mossy_tower.sql'), '-- invented\n');
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('20261110000000_mossy_tower.sql: its stamp 20261110000000 is not newer than 20261120000000');
+    expect(last).toMatch(/^check:quick: FAILED at the migration stamp order/);
+    expect(calls).toEqual(['tsc --noEmit']);
   });
 
   // When the budget stops the related tests, the last line says how many of them did not run.
