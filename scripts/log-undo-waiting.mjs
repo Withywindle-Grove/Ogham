@@ -1,0 +1,57 @@
+// The waiting list of the log-Undo check (scripts/log-undo-coverage.mjs; retro of the magic loop, #670, change 1),
+// in one place for its two runs: supabase/tests/m3-health.test.ts against public.logged_commands, and
+// scripts/log-undo-waiting.test.mjs in `npm run check`, against the app's registry, with no database (retro of the
+// player-pack loop, #651, finding 2: a stale entry was found only by the database tests, on #670 and #651).
+
+// The logged commands no database test undoes from the log yet (found 6 Dec). A new logged command needs its
+// log-Undo test; an entry whose test now exists is stale, and both checks fail on it: take it off the list.
+const WAITING = 'no log-Undo test yet (found 6 Dec)';
+export const NO_LOG_UNDO_TEST_YET = {
+  'calendar.seasonNotNow': WAITING,
+  'camp.apply': WAITING,
+  'campaign.clearSigil': WAITING,
+  'campaign.create': WAITING,
+  'campaign.update': WAITING,
+  'character.archive': WAITING,
+  'character.arrange': WAITING,
+  'character.assignCompany': WAITING,
+  'character.chooseSpells': WAITING,
+  'character.clearPortrait': WAITING,
+  'character.movePin': WAITING,
+  'character.pin': WAITING,
+  'character.prepare': WAITING,
+  'character.restore': WAITING,
+  'character.resubmit': WAITING,
+  'character.sameAsYesterday': WAITING,
+  'character.setAc': WAITING,
+  'character.setForm': WAITING,
+  'character.setPortrait': WAITING,
+  'character.useAbility': WAITING,
+  'company.answer': WAITING,
+  'company.ask': WAITING,
+  'company.cancel': WAITING,
+  'company.create': WAITING,
+  'company.delete': WAITING,
+  'company.rename': WAITING,
+  'field.delete': WAITING,
+  'field.reorder': WAITING,
+  'field.update': WAITING,
+  'inventory.atHand': WAITING,
+  'inventory.equipAnyway': WAITING,
+  'inventory.pin': WAITING,
+  'inventory.recharge': WAITING,
+  'inventory.revealCharges': WAITING,
+  'inventory.revealSpent': WAITING,
+  'invite.create': WAITING,
+  'invite.redeem': WAITING,
+  'invite.revoke': WAITING,
+  'member.setActiveCharacter': WAITING,
+  'note.edit': WAITING,
+  'rest.taken': WAITING,
+  'rules.setOptions': WAITING,
+  'time.downtime': WAITING,
+};
+
+// Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as
+// the clock moves (M5 step 7), and a status timer ending and a rest taken with the clock's move (M5 step 9).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied'];

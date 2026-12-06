@@ -82,6 +82,33 @@ describe('the pull request text scan', () => {
     expect(findPaperworkErrors(text)).toEqual([]);
   });
 
+  // Each "Not done" bullet starts with its tag, so the driver sorts them without an extra worker (retro of the
+  // player-pack loop, finding 9). An indented line continues its bullet; the section ends at the next heading; a
+  // bullet that says "none" needs no tag; a quoted line is the ticket's words, not the builder's.
+  it('finds a Not done bullet with no tag, in a heading or a numbered section, and nowhere else', () => {
+    const text = [
+      '4. **Not done, fragile or a workaround**',
+      '- [note] The lantern list is slow past 999 rows.',
+      '- **[ticket]** The bog lurker card needs its own sheet.',
+      '  a second line of the bullet above, with no tag',
+      '- The reed gate words are not in the voice guide yet.',
+      '- [⚑] Hold or drop the tower glow?',
+      '* [fix] The toast names the wrong lantern.',
+      '> - quoted from the ticket, untagged',
+      '5. **⚑ for Francis**',
+      '- An untagged bullet outside Not done.',
+      '## Not done',
+      '- None.',
+      '- [later] Not a tag.',
+      '### Departures',
+      '- none',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([
+      { line: 5, kind: 'untagged Not done' },
+      { line: 13, kind: 'untagged Not done' },
+    ]);
+  });
+
   // A clean status text, with one announcing line and pictures named in ordinary words, has no paperwork error.
   it('passes a clean text', () => {
     const text = ['## 6. Manual checks', '1. Open the Update preview; the picture is in layout-screens/.', '', 'Gallery pictures expected to change: phone-light-atoms.png'].join('\n');

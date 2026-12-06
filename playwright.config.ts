@@ -28,6 +28,10 @@ export default defineConfig({
   metadata: CI ? { runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? '', sha: process.env.GITHUB_SHA ?? '' } : {},
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Motion off by default, so a check never races an animation; the gallery spec turns it back on (retro, finding 4a).
+    // So every other spec's pictures, the layout-screens ones shown at sitting C included, show the still look (the lit
+    // tab's still glow, not the moving one): a picture of an animation is judged from the gallery (review of #710, 6).
+    reducedMotion: 'reduce',
     ...devices['Desktop Safari'],
   },
   // Chromium runs one spec file only (pp-24; ruling 5 of docs/plans/dec-15-save-bonus.md): the at-times line's 80 px
