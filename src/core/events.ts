@@ -3,6 +3,7 @@
 import type { Db } from './supabase.ts';
 import { shownWords } from './storedWords.ts';
 import type { LogLevel } from './eventTags.ts';
+import { readsChanged } from './readFetch.ts';
 import { moveWords, readRows } from './marchingRows.ts';
 import { groupName, groupWords } from './partyGroups.ts';
 import { MOVE_ON_WORDS } from './moveWords.ts';
@@ -344,9 +345,11 @@ function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown 
 export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string }) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) =>
-      onNew({ targetTable: typeof payload?.new?.target_table === 'string' ? payload.new.target_table : undefined }),
-    )
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
+      // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
+      readsChanged();
+      onNew({ targetTable: typeof payload?.new?.target_table === 'string' ? payload.new.target_table : undefined });
+    })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') onReady?.();
     });
@@ -363,7 +366,10 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTab
 export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
-    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => onChange(table));
+    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
+      readsChanged();
+      onChange(table);
+    });
   }
   channel.subscribe();
   return () => {
