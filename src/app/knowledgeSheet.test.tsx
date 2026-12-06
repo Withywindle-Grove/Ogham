@@ -6,10 +6,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { knowledgeSourceLine, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import type { PlaceSection } from '../modules/expedition/placeFacts.ts';
-import type { KnowledgePart } from '../modules/expedition/placeKnowledge.ts';
+import { knowledgeParts, type KnowledgePart } from '../modules/expedition/placeKnowledge.ts';
+import type { CurrentUser } from '../core/commands.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { KnowledgeSheet, type KnowledgeSharing } from './KnowledgeSheet.tsx';
+import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeSharing } from './KnowledgeSheet.tsx';
 
 afterEach(cleanup);
 
@@ -259,5 +261,69 @@ describe("the Knowledge sheet's eyes (P4, p4s-2; sf-13, KN1)", () => {
     await user.click(within(sheet).getByText('Who strips her'));
     expect(within(sheet).getAllByRole('switch')).toHaveLength(1);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Fold Who strips her');
+  });
+});
+
+describe('the Knowledge sheet at a room on a floor in an Area (fxl-3; FX4; frames 67-5 A, 67-12 A)', () => {
+  const MILL = { entryId: 'sunken-mill', name: 'The Sunken Mill', data: { type: 'area', facts: [{ lead: 'Water', text: 'Knee-deep on the lower floor.' }], gm: { sections: [{ heading: 'Who drowned the mill', text: 'The miller’s debt was called in at midwinter.' }, { heading: 'What walks the wheel room', text: 'It keeps to the wheel room while the wheel turns.' }] } } };
+  const LOWER = { entryId: 'lower-floor', name: 'The Lower Floor', data: { type: 'floor', parentId: 'sunken-mill' } };
+  const LOFT = { entryId: 'grain-loft', name: '7. The Grain Loft', data: { type: 'room', parentId: 'lower-floor', gm: { sections: [{ heading: 'Under the sacks', text: 'A trap to the wheel room.' }] } } };
+
+  function Loft({ world, gmId, campaign, areaName = MILL.name }: { world: FakeWorld; gmId: string; campaign: string; areaName?: string }) {
+    const own = readPlaceFacts(LOFT.data);
+    const parts = knowledgeParts(own, [LOFT, LOWER, { ...MILL, name: areaName }]);
+    const sharing = useKnowledgeSharing({
+      db: world.db,
+      user: { id: gmId, roles: { [campaign]: 'gm' } } as unknown as CurrentUser,
+      campaignId: campaign,
+      group: 1,
+      groupLabel: null,
+      place: { packId: 'pack-mill', entryId: LOFT.entryId },
+      area: parts.area ? { entryId: parts.area.entryId, name: parts.area.name } : null,
+      reach: parts.reach,
+      turns: null,
+      open: true,
+    });
+    return <KnowledgeSheet placeName={LOFT.name} facts={own} area={parts.area} source={null} sharing={sharing} onClose={() => undefined} />;
+  }
+
+  // Purpose: at a room two levels inside its Area the sheet shows the room's own part, then the Area's under the Area's
+  // name, each section with its eye; the Area's shared section names the Area as its reach, and so does an open one of
+  // the Area's not shared, while the room's own names its parent, the floor, as built (SB-8; G-294).
+  it("shows the room's own, then the Area's, each line naming its own reach", async () => {
+    const user = userEvent.setup();
+    const world = createFakeDb();
+    const gmId = world.addPerson('wren@mill.example', 'Wren');
+    const campaign = world.addCampaign('The Wet Year', gmId);
+    world.signInAs(gmId);
+    world.tables.knowledge_shares.push({ id: 'share-1', campaign_id: campaign, group_number: 1, pack_id: 'pack-mill', entry_id: 'sunken-mill', section_at: 0, heading: 'Who drowned the mill', body: '', shared: true, shared_clock: 0, place_name: 'The Sunken Mill', undone: false, updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T10:00:00Z' } as never);
+    render(<Loft world={world} gmId={gmId} campaign={campaign} />);
+    const sheet = screen.getByRole('dialog', { name: '7. The Grain Loft: Knowledge' });
+    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['7. The Grain Loft', 'The Sunken Mill']);
+    expect(await within(sheet).findByText('Shared with the party: all of The Sunken Mill.')).toBeTruthy();
+    // The room's lone own section starts open (⚑ 8), its line naming the floor.
+    expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Lower Floor.')).toBeTruthy();
+    await user.click(within(sheet).getByText('What walks the wheel room'));
+    expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Sunken Mill.')).toBeTruthy();
+    expect(within(sheet).getAllByRole('switch').map((e) => e.getAttribute('aria-label'))).toEqual(['Share with the party: Under the sacks', 'Share with the party: What walks the wheel room']);
+    expect(sheet.textContent).toContain('1 of 3 sections shared.');
+  });
+
+  // Purpose (messy data): with a long Area name, the Area's heading and both of its lines carry the name whole.
+  it("keeps a long Area name whole in the Area's lines", async () => {
+    const user = userEvent.setup();
+    const world = createFakeDb();
+    const gmId = world.addPerson('wren@mill.example', 'Wren');
+    const campaign = world.addCampaign('The Wet Year', gmId);
+    world.signInAs(gmId);
+    world.tables.knowledge_shares.push({ id: 'share-1', campaign_id: campaign, group_number: 1, pack_id: 'pack-mill', entry_id: 'sunken-mill', section_at: 0, heading: 'Who drowned the mill', body: '', shared: true, shared_clock: 0, place_name: 'The Sunken Mill', undone: false, updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T10:00:00Z' } as never);
+    const long = 'The Sunken Mill of the Lower Fen, below the Old Sluice Gate and the Miller’s Bridge';
+    render(<Loft world={world} gmId={gmId} campaign={campaign} areaName={long} />);
+    const sheet = screen.getByRole('dialog', { name: '7. The Grain Loft: Knowledge' });
+    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['7. The Grain Loft', long]);
+    expect(await within(sheet).findByText(`Shared with the party: all of ${long}.`)).toBeTruthy();
+    await user.click(within(sheet).getByText('What walks the wheel room'));
+    expect(within(sheet).getByText(`Not shared. A share reaches the party at every place in ${long}.`)).toBeTruthy();
+    expect(within(sheet).getByText('Not shared. A share reaches the party at every place in The Lower Floor.')).toBeTruthy();
   });
 });
