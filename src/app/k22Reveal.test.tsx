@@ -474,12 +474,12 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
   it("in the GM's view the GM's line lists only what is still hidden; with nothing hidden, neither line nor Reveal…", async () => {
     let user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    expect(screen.getByText('Only you see this: Ring of the Drowned Bell, +1 to saves, cursed.')).toBeTruthy();
+    expect(screen.getByText('Ring of the Drowned Bell, +1 to saves, cursed.')).toBeTruthy();
     cleanup();
     await tell('cursed');
     user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    expect(screen.getByText('Only you see this: Ring of the Drowned Bell, +1 to saves.')).toBeTruthy();
+    expect(screen.getByText('Ring of the Drowned Bell, +1 to saves.')).toBeTruthy();
     cleanup();
     await tell('everything');
     user = await openInView();

@@ -2575,6 +2575,28 @@ if (new URLSearchParams(window.location.search).get('k22') === '1') {
   const unset = new URLSearchParams(window.location.search).get('k22charges') === 'unset';
   world.tables.inventory_line_secrets.push({ id: 'line-hooded-lantern', campaign_id: campaign, charges_total: unset ? null : 999, spent: false });
 }
+// An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
+// Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";
+// and a bell with a long name whose two-word category ("magic-misc") the setting calls "Wondrous item", worn, of no weight.
+if (new URLSearchParams(window.location.search).get('fx3') === '1') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  rules.itemCategories = [
+    { id: 'weapon', name: 'Weapons', singular: 'Weapon' },
+    { id: 'magic-misc', name: 'Wondrous items', singular: 'Wondrous item' },
+  ];
+  line('line-reed-cutter', wren, 'Reed cutter', {
+    category: 'weapon',
+    weight_coin: 30,
+    // In 67-7 B's order: Slot, Hands, Category, Weight, then the two ids.
+    item_data: { id: 'reed-cutter', name: 'Reed cutter', description: 'A hooked blade on a short haft.', slot: 'hand', hands: 1, category: 'weapon', weightCoin: 30, part: 'rz-arms-and-armour', replaces: ['rz-reed-hook', 'reed-hook-2'] },
+  });
+  const bell = 'The Bell of the Nine Drowned Lock-keepers of the Lower Sluice';
+  line('line-drowned-bell', wren, bell, {
+    category: 'magic-misc',
+    weight_coin: 0,
+    item_data: { id: 'drowned-bell', name: bell, description: 'A green bronze bell no bigger than a thumb, worn on a cord.', slot: 'worn', category: 'magic-misc', weightCoin: 0 },
+  });
+}
 
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's

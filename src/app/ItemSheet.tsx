@@ -84,10 +84,11 @@ export function useItemSheetState(line: InventoryLine) {
 export type ItemSheetState = ReturnType<typeof useItemSheetState>;
 
 /**
- * The GM's line in the view (pg32-4), in the form M3g and M3g2 draw ("Only you see this: the true figure is d20 −1,
- * cursed."; "…: Ring of the Drowned Bell, +1 to saves, cursed."), or null when nothing is hidden: the weapon's true
- * figure and hidden notes first, then each hidden field not yet revealed by its value (a yes-or-no field by its name,
- * "cursed"; a "no" left out), then the hidden charge count ("3 charges left"), joined by commas.
+ * The GM's line in the view (pg32-4), in the form M3g and M3g2 draw less their lead-in (fxl-2, ⚑ 7 B; SB-7): "The true
+ * figure is d20 −1, cursed."; "Ring of the Drowned Bell, +1 to saves, cursed.", or null when nothing is hidden: the
+ * weapon's true figure and hidden notes first, then each hidden field not yet revealed by its value (a yes-or-no field
+ * by its name, "cursed"; a "no" left out), then the hidden charge count ("3 charges left"), joined by commas, with a
+ * capital first letter and a closing full stop.
  */
 export function gmLineWords(hidden: readonly Line[], charges: { total: number | null; spent: boolean; used: number } | null, figures: readonly string[], unit: ChargeUnit = chargeUnitOf({})): string | null {
   const leaves = (all: readonly Line[]): string[] =>
@@ -95,7 +96,8 @@ export function gmLineWords(hidden: readonly Line[], charges: { total: number | 
   const left = charges && charges.total !== null ? Math.max(0, charges.total - charges.used) : null;
   const count = !charges ? [] : [left === null ? `${unit.many} not set` : charges.spent || left === 0 ? 'spent' : `${countOf(left, unit)} left`];
   const facts = [...new Set([...figures, ...leaves(hidden), ...count].map((f) => f.trim().replace(/\.$/, '')).filter((f) => f !== ''))];
-  return facts.length === 0 ? null : `Only you see this: ${facts.join(', ')}.`;
+  const words = facts.join(', ');
+  return facts.length === 0 ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 }
 
 /**
@@ -254,7 +256,10 @@ export function ItemSheet(props: ItemSheetProps) {
   const looks = typeof line.details.looks === 'string' && line.details.looks.trim() ? line.details.looks.trim() : null;
   const curseTold = (line.revealedFields ?? []).includes('cursed');
   const detailData = Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold)));
-  const shown = describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: detailData }, () => undefined);
+  // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
+  // (`categoryWord`), given by the Pack; without it, the stored word tidied.
+  const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
+  const shown = describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: detailData }, () => undefined, { categoryWord: categoryOf });
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
   const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
@@ -264,7 +269,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // lines, pick 13), and the facts still hidden (K22b's list) for the GM's line and "Reveal…".
   const gm = gmHere;
   const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => key in entry.data && !(key in line.details)) : [];
-  const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true }).lines : []);
+  const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true, categoryWord: categoryOf }).lines : []);
   const hiddenLines = gm ? hiddenOf(unrevealed) : [];
   const facts = gmTruth ? factsOf(line, entry, secret) : [];
   // The GM's line shrinks to what is still hidden (K22g 1 to 3): the facts, then any other hidden field (his notes).
