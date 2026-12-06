@@ -588,6 +588,29 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(sayS(event('status.step', { ...on('status-ash'), before: { level: 0 }, after: { level: 1 } }))).toBe('Priya changed the level of Reeling on Ash.');
   });
 
+  // Purpose (pp-17, #631): "Which ward ends?" ends one status and puts another on in one request; the log keeps one
+  // line naming both.
+  it('a capped effect put on in place of another is one line naming both', () => {
+    const requestId = 'request-cap';
+    expect(
+      sayS(
+        event('status.add', { ...on('status-new'), requestId, before: null, after: { name: 'Lamp ward', actor_id: 'actor-ash' } }),
+        event('status.add', { ...on('status-wren'), requestId, before: { ended_at: null, ended_for: null }, after: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' } }),
+      ),
+    ).toBe('Priya put Lamp ward on Ash, ending Weary on Wren.');
+  });
+
+  // Purpose (pp-17, #631): its Undo, one request reverting both, names the ward put on, whichever change comes first.
+  it("the Undo of a capped effect put on in place of another names the new one, in either order", () => {
+    const undoNew = () => event('event.undo', { ...on('status-new'), requestId: 'request-undo-cap', before: { undone: false }, after: { undone: true, name: 'Lamp ward', actor_id: 'actor-ash' }, revertsEventId: 'event-a' });
+    const undoEnd = () => event('event.undo', { ...on('status-wren'), requestId: 'request-undo-cap', before: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' }, after: { ended_at: null, end_reason: null, ended_for: null }, revertsEventId: 'event-b' });
+    // The log reads every status of the campaign for its names, the undone one included.
+    const named: LogNames = { ...withStatuses, statuses: new Map([...withStatuses.statuses!, ['status-new', { who: 'Ash', name: 'Lamp ward' }]]) };
+    const say2 = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, named);
+    expect(say2(undoNew(), undoEnd())).toBe('Priya undid putting on Lamp ward on Ash.');
+    expect(say2(undoEnd(), undoNew())).toBe('Priya undid putting on Lamp ward on Ash.');
+  });
+
   it("the GM's time-left stepper names the status with its character, on the status or on its secret timer", () => {
     expect(sayS(event('status.setTime', { ...on('status-wren'), before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
     expect(sayS(event('status.setTime', { ...on('status-wren'), targetTable: 'status_secrets', before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
