@@ -5,7 +5,9 @@
 // `known` block; named by the class's list for powers or runes, F45) · Learned at level N (dec-1b: a character made above level 1, one group per level of the class's
 // `learnByLevel`, the same pick rows and counts). A row opens the spell's full rules with Pick / Unpick. Next checks every count; Decide later puts
 // First spells on the To finish card. Next writes the spell book (creation.spellBook.set). A list only: prepare and
-// cast are M7's.
+// cast are M7's. A class with a choice of spell lists (cl-4, cl-12, cl-13; mockup december/63, 63-A1 to A6): "Your
+// spell list" at the top, one Option row a list; until one is picked the step holds the pick alone, and a change of
+// list puts back the spells picked from the other, with Undo.
 import { useId, useState, type ReactNode } from 'react';
 import {
   allGiven,
@@ -40,6 +42,7 @@ import {
 import { BookTapTable, CreationStep, EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
 
 type Group = 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey;
 /** A group the player picks from by ticking spells: Pick N, the cantrips, a Learned at level N. */
@@ -89,6 +92,8 @@ export function FirstSpellsStep({
   const [busy, setBusy] = useState(false);
   // The open entry; `spell`: one spell of a roll row's book, opened from the book's rows (ct-7).
   const [opened, setOpened] = useState<{ group: Group; key: string; spell?: string } | null>(null);
+  // A spell list's entry, opened from its ⓘ (63-A1).
+  const [listOpen, setListOpen] = useState<string | null>(null);
   const [query, setQuery] = useState<Record<string, string>>({});
   const keys = [plan.classId];
   const rows = rollRows(plan);
@@ -128,6 +133,15 @@ export function FirstSpellsStep({
           });
       });
     }
+  }
+
+  /** A list's Pick (cl-12): the spells picked from the list before go at once, said in the toast with Undo. */
+  function tapList(listId: string) {
+    const was = picks;
+    const tap = listTapped(plan, picks, listId);
+    onPicks(tap.picks);
+    const words = listChangeWords(plan, tap);
+    if (words) toast({ text: words, onUndo: () => onPicks(was) });
   }
 
   async function next() {
@@ -180,6 +194,24 @@ export function FirstSpellsStep({
       }}
       onClose={() => setOpened(bookSpell ? { group: 'roll', key: opened.key } : null)}
       backTo={bookSpell && openRow ? rowName(openRow) : undefined}
+      asSheet
+    />
+  ) : null;
+
+  const shownList = plan.lists.find((l) => l.id === listOpen);
+  const listPanel = shownList ? (
+    <EntryPanel
+      name={shownList.name}
+      meta={shownList.countWords}
+      description={[shownList.blurb, ...['description', 'notes'].map((k) => shownList.entry.data[k]).filter((v): v is string => typeof v === 'string' && !!v.trim())].filter(Boolean)}
+      headings={[]}
+      source=""
+      picked={plan.listPicked === shownList.id}
+      onPick={() => {
+        tapList(shownList.id);
+        setListOpen(null);
+      }}
+      onClose={() => setListOpen(null)}
       asSheet
     />
   ) : null;
@@ -248,6 +280,23 @@ export function FirstSpellsStep({
       waitsOnline
       onNext={() => void next()}
     >
+      {plan.lists.length > 0 && (
+        // No default list, so no row carries the accent (63-A1).
+        <PickGroup title="Your spell list" meta={plan.listPicked ? groupCount(1, 1) : 'Pick 1'}>
+          {plan.lists.map((l) => (
+            <PickRow
+              key={`list:${l.id}`}
+              name={l.name}
+              blurb={l.blurb || undefined}
+              source={l.countWords}
+              picked={plan.listPicked === l.id}
+              onPick={() => tapList(l.id)}
+              onOpen={() => setListOpen(listOpen === l.id ? null : l.id)}
+            />
+          ))}
+        </PickGroup>
+      )}
+      {plan.lists.length > 0 && !plan.listPicked && <p className="creation-group__line creation-group__line--waiting">The spells follow once a list is picked.</p>}
       {plan.note && <p className="creation-group__line">{plan.note}</p>}
       {plan.kindredNote && <p className="creation-group__line">{plan.kindredNote}</p>}
       {plan.given.length > 0 && (
@@ -303,6 +352,7 @@ export function FirstSpellsStep({
         );
       })}
       {panel}
+      {listPanel}
     </CreationStep>
   );
 }

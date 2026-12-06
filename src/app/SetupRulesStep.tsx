@@ -27,7 +27,8 @@ import {
 } from '../modules/library/ruleGroups.ts';
 import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { CreationStep } from '../ui/creation.tsx';
-import { pickMembers, supplementLayout, supplementRow } from '../modules/library/supplementList.ts';
+import { picksByPack } from '../modules/library/joinedPicks.ts';
+import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import type { PickOf } from '../modules/library/supplementGroups.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
@@ -119,6 +120,10 @@ export function SetupRulesStep({
   const shown = offeredSources(sources);
   const withRules = shown.filter((s) => s.rules.length > 0);
   const [open, setOpen] = useState<string[]>(() => (withRules[0] ? [withRules[0].packId] : []));
+  // A pick list's change, each member on its own pack: one joining from another pack (cl-2) on its own (CL-1 B).
+  const allowEach = (members: readonly PickMember[], packId: string, ids: readonly string[], allowed: boolean) => {
+    for (const each of picksByPack(members, ids, packId)) onAllow?.(each.packId, each.memberIds, allowed);
+  };
   const [preview, setPreview] = useState<PresetPlan | null>(null);
   const clashes = ruleClashes(setupOrder(shown.map((s) => ({ ...s, id: s.packId }))), picks);
 
@@ -214,7 +219,11 @@ export function SetupRulesStep({
               phone={phone}
               top={presets}
               ruleRow={(item) => row(source, item.rule, { source: item.line, chapter: phone ? 'phone' : 'tablet' })}
-              pickList={(item) => (onAllow && source.supplement ? { members: pickMembers(item.group, { ...source, supplement: source.supplement }), onChange: (ids, allowed) => onAllow(source.packId, ids, allowed) } : null)}
+              pickList={(item) => {
+                if (!onAllow || !source.supplement) return null;
+                const members = pickMembers(item.group, { ...source, supplement: source.supplement });
+                return { members, onChange: (ids, allowed) => allowEach(members, source.packId, ids, allowed) };
+              }}
               adventureRule={(item) => row(source, item.rule, supplementRow(item, source, shown))}
               onAllowPart={(part, allowed) => onAllowPart?.(source.packId, part, allowed)}
             />
@@ -223,8 +232,11 @@ export function SetupRulesStep({
         const layout = supplementLayout(source);
         if (layout) {
           // A pick list (C3; 56-2): each switch at once, one toast for the visit with Undo.
-          const pickRow = (item: { group: Parameters<typeof pickMembers>[0] }) =>
-            onAllow && source.supplement ? <PickListRow name={item.group.name} members={pickMembers(item.group, { ...source, supplement: source.supplement })} onChange={(ids, allowed) => onAllow(source.packId, ids, allowed)} /> : null;
+          const pickRow = (item: { group: Parameters<typeof pickMembers>[0] }) => {
+            if (!onAllow || !source.supplement) return null;
+            const members = pickMembers(item.group, { ...source, supplement: source.supplement });
+            return <PickListRow name={item.group.name} members={members} onChange={(ids, allowed) => allowEach(members, source.packId, ids, allowed)} />;
+          };
           return <SupplementGroup key={source.packId} title={source.name} layout={layout} startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} onAllowPart={onAllowPart && ((part, allowed) => onAllowPart(source.packId, part, allowed))} />;
         }
         return (
