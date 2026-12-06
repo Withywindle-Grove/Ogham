@@ -34,6 +34,8 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { hiddenFigures } from './CarrierItems.tsx';
 import { gmLineWords } from './ItemSheet.tsx';
+import { ChargesDialog } from './ChargesDialog.tsx';
+import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { HIDDEN_FROM_PLAYER, type AttackRoll } from '../modules/characters/play.ts';
 
 vi.mock('./services.ts', async () => {
@@ -303,6 +305,18 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
     await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
     expect(await screen.findByRole('button', { name: /^Switch (on|off)$/ })).toBeTruthy();
+  });
+});
+
+describe('the charges pop-up keeps its own sentence (fxl-2, ⚑ 7 B)', () => {
+  // Purpose: the GM's line lost its lead-in, but "Only you see this count." on the charges pop-up is another sentence
+  // and stays, for a hidden count.
+  it('"Only you see this count." still shows for a hidden count', () => {
+    const wand = { id: 'line-murky-wand', name: 'Murky wand', category: 'wand', details: {}, chargesHidden: true } as unknown as InventoryLine;
+    const carrier = { actorId: wren, locationId: null, name: 'Wren', ownerUserId: sam } as unknown as NamedCarrier;
+    const rules = { hidden: true, dice: { wand: '2d6' }, rechargeable: false };
+    render(<ChargesDialog db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} line={wand} rules={rules} campaignId={campaign} carrier={carrier} busy={false} run={async () => true} onDone={() => undefined} />);
+    expect(screen.getByText('Only you see this count.')).toBeTruthy();
   });
 });
 
