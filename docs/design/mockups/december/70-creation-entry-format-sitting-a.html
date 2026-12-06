@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 70, creation's entry format, sitting A (the entry pop-up in frame 68-E1's style, every entry kind). Drawn 2026-12-06 for Francis; not approved</title>
+<style>
+  /* The faces, loaded this time (page 68 loaded none: its picture shows Georgia and the system's sans). */
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }
+  @font-face { font-family:"Alegreya Sans SC"; src:url(fonts/AlegreyaSansSC-Bold.ttf) format("truetype"); font-weight:700; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-book-text:"Bitter", Georgia, serif; --font-book-descriptor:"Alegreya Sans SC", "Atkinson Hyperlegible", sans-serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700; --weight-book-heading:900; --weight-book-subhead:800; --weight-book-label:400; --weight-book-descriptor:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-pc-w:1440px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:812px;
+    --device-pop-w:600px; /* a fitted pop-up's width in these drawings, inside wbp-1's 440 to 720 */
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --book-label:#B5482C; --book-subhead:#6F3221; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --book-label:#C9875A; --book-subhead:#DBB494; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  .rec { display:inline-block; border:var(--line-control) solid var(--info); color:var(--info); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); font-size:var(--text-14); }
+
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); padding-bottom:var(--foot-h); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:var(--device-phone-h); --foot-h:calc(var(--tap) * 2 + var(--space-2) * 3); }
+  /* creation's book type behind the pop-up (BookType): the words and headings in Bitter */
+  .bt { font-family:var(--font-book-text); }
+  .vbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .vbar .t { text-align:center; font-size:var(--text-20); font-weight:var(--weight-book-name); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vbar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .col { max-width:var(--device-cut-w); margin:0 auto; padding:var(--space-4) var(--space-5); box-sizing:border-box; }
+  .ph .col { padding:var(--space-3) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .why { margin:0 0 var(--space-2); }
+  .card { border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:var(--space-1) var(--space-2) var(--space-2); margin-bottom:var(--space-2); }
+  .prow { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:var(--tap); }
+  .prow .nm { font-weight:var(--weight-book-name); overflow-wrap:anywhere; }
+  .under { padding-left:calc(var(--tap) + var(--space-2)); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:var(--space-2); box-sizing:border-box; min-height:var(--foot-h); padding:var(--space-2) var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .foot .say { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .ph .foot { flex-wrap:wrap; padding:var(--space-2) var(--space-4); }
+  .ph .foot .say { flex:1 0 100%; order:-1; }
+  .ph .foot .btn { flex:1; }
+
+  /* the pop-up (Dialog, EntryPanel's book variant): centred and fitted on a tablet or PC, the sheet from the foot on a phone */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-pop-w)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; font-family:var(--font-book-text); }
+  .pop.alone { position:relative; left:auto; top:auto; transform:none; }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow:hidden; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd h2 { margin:0; font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .ln { margin:0 0 var(--space-1); }
+  .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
+  .pop .sub { margin-left:var(--space-4); }
+  .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-subhead); line-height:var(--line-heading); color:var(--book-subhead); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
+  .pop li + li { margin-top:var(--space-1); }
+  .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .pop .ef.ruled { padding-top:var(--space-3); border-top:var(--line-hair) solid var(--rule); }
+  .pop .empty { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:0 0 var(--space-2); }
+  .chip { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); }
+  .tagline { margin:0 0 var(--space-2); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; color:var(--muted); }
+  /* the title, three ways */
+  .t-built { font-family:var(--font-book-text); font-weight:var(--weight-book-heading); text-transform:uppercase; letter-spacing:.02em; color:var(--book-label); }
+  .t-book { font-family:var(--font-book-text); font-weight:var(--weight-book-name); color:var(--ink); }
+  .t-gar { font-family:var(--font-heading); font-weight:var(--weight-heading); color:var(--ink); }
+  /* the words in the app's body face (68-E1's) */
+  .w-app { font-family:var(--font-body); }
+  /* links: the Link in text (pw-5), and 68-E1's info-coloured one */
+  .lk { color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
+  .lk.info { color:var(--info); text-decoration-thickness:var(--line-hair); }
+  /* a book table, small (ds-8) */
+  .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
+  .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; }
+  .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
+  .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  .grey { filter:grayscale(1); }
+  .cards { display:flex; gap:var(--space-5); align-items:flex-start; }
+  .cards > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  .ground { display:inline-block; padding:var(--space-4); border-radius:var(--radius-sheet); background:var(--page); }
+  .pop.alone { width:var(--device-pop-w); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk.
+const LONG = 'Keeper of the Drowned Lantern of the Reed Fens'; // 46 letters
+const X = '✕';
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} bt ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn, l = 'Light', d = 'Dark') => `<div class="pair"><div><p>${l}</p>${fn('light')}</div><div><p>${d}</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const REC = '<span class="rec">Recommended</span>';
+const vbar = (title) => `<div class="vbar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const opt = (name, line) => `<div class="card"><div class="prow">${info(name)}<span class="nm">${name}</span><span class="btn" role="button">Pick</span></div><div class="under">${line}</div></div>`;
+
+// The look: t = title class, w = words class ('' Bitter, 'w-app' Atkinson), short = how the blurb shows ('label' | 'lead' | 'tag' | 'none'),
+// link = 'accent' | 'info', src = 'long' | 'short', rule = the hairline over the foot.
+const LOOK = {
+  built: { t: 't-built', w: '', short: 'label', link: 'accent', src: 'long', rule: true },
+  rec:   { t: 't-book', w: '', short: 'lead', link: 'accent', src: 'long', rule: false },
+  e1:    { t: 't-gar', w: 'w-app', short: 'none', link: 'info', src: 'short', rule: false },
+  garBitter: { t: 't-gar', w: '', short: 'lead', link: 'accent', src: 'long', rule: false },
+};
+const link = (L, w) => `<span class="lk${L.link === 'info' ? ' info' : ''}" role="link">${w}</span>`;
+const source = (L, book, page) => L.src === 'long' ? `<p class="src">From your setting’s rules: ${book}, p. ${page}.</p>` : `<p class="src">${book}, p. ${page}</p>`;
+const blurb = (L, words) => L.short === 'label' ? `<p class="ln"><span class="lb">In short</span>${words}</p>` : L.short === 'lead' ? `<p>${words}</p>` : L.short === 'tag' ? `<p class="tagline">${words}</p>` : '';
+const head = (L, name) => `<div class="hd"><h2 class="${L.t}">${name}</h2><span class="x" role="button" aria-label="Close">${X}</span></div>`;
+const foot = (L, word = 'Pick', pri = true) => `<div class="ef${L.rule ? ' ruled' : ''}"><span class="btn${pri ? ' pri' : ''}" role="button">${word}</span></div>`;
+const pop = (L, name, body, o = {}) => `<div class="pop ${L.w}${o.alone ? ' alone' : ''}" role="dialog" aria-label="${name}">${head(L, name)}${body}${foot(L, o.word, o.pri !== false)}</div>`;
+
+// ---- the entries (EntryPanel's book variant), one a kind ----
+// A trait with powers (a rolled list: Roll, the blurb, Rules, Powers; mg-12)
+const traitBody = (L, o = {}) => `${L.short === 'tag' ? blurb(L, 'Pale skin, cold breath.') : ''}<p class="ln"><span class="lb">Roll</span>7–8 on d10</p>
+  ${L.short !== 'tag' ? blurb(L, 'Pale skin, cold breath.') : ''}
+  <p class="ln"><span class="lb">Rules</span>Your breath can freeze. Once a day you breathe a cone of frost; those in it save or are slowed. You also know one glimmer, cast once a day.</p>
+  <p class="ln"><span class="lb">Powers</span></p>
+  <p class="ln sub">Frost breath, once a day</p>
+  <p class="ln sub">Glimmer of ice, once a day. Casts ${link(L, 'Spark of the Fen')}</p>
+  ${source(L, 'Fen Rules', 14)}`;
+// The same with the blurb first when it leads (the lead goes before the labelled lines, as a class's does)
+const traitBodyLead = (L) => L.short === 'lead' ? `<p>Pale skin, cold breath.</p><p class="ln"><span class="lb">Roll</span>7–8 on d10</p>
+  <p class="ln"><span class="lb">Rules</span>Your breath can freeze. Once a day you breathe a cone of frost; those in it save or are slowed. You also know one glimmer, cast once a day.</p>
+  <p class="ln"><span class="lb">Powers</span></p>
+  <p class="ln sub">Frost breath, once a day</p>
+  <p class="ln sub">Glimmer of ice, once a day. Casts ${link(L, 'Spark of the Fen')}</p>
+  ${source(L, 'Fen Rules', 14)}` : traitBody(L);
+// A class (cs-32: its blurb, Requirement, Prime requisite, Hit die, Languages, Level cap, Advantages, Disadvantages, source)
+const classBody = (L) => `${L.short === 'label' ? '' : ''}<p>Keepers of the marsh lights, who walk ahead with a lamp and a word.</p>
+  <p class="ln"><span class="lb">Requirement</span>Wits 9 or more. Yours: 12</p>
+  <p class="ln"><span class="lb">Prime requisite</span>Wits</p>
+  <p class="ln"><span class="lb">Hit die</span>d6</p>
+  <p class="ln"><span class="lb">Languages</span>Reed-speech</p>
+  <h3 class="sh">Advantages</h3>
+  <ul><li><b>Lamp-sight.</b> In a lantern’s light you see what hides in the reeds.</li><li><b>Glimmers.</b> You know two glimmers and learn one more each level.</li></ul>
+  <h3 class="sh">Disadvantages</h3>
+  <ul><li><b>Light armour only.</b> A heavy coat smothers the lamp.</li></ul>
+  ${source(L, 'Fen Rules', 22)}`;
+// A kindred (blurb, Requirement, Languages, Advantages, Open classes as chips)
+const kinBody = (L) => `<p>Small, patient folk of the drowned meadows, at home in water to the knee.</p>
+  <p class="ln"><span class="lb">Requirement</span>Grit 9 or more. Yours: 11</p>
+  <p class="ln"><span class="lb">Languages</span>Reed-speech, Common</p>
+  <h3 class="sh">Advantages</h3>
+  <ul><li><b>Wader.</b> Marsh costs you no extra time.</li></ul>
+  <h3 class="sh">Open classes</h3>
+  <div class="chips"><span class="chip" role="button">Lantern Warden, to 8</span><span class="chip" role="button">Eel-catcher, to 6</span></div>
+  ${source(L, 'Fen Rules', 9)}`;
+// A background (a trait list with no die: no Roll line; Rules, Starts with, Money)
+const bgBody = (L) => `${L.short === 'tag' ? blurb(L, 'Carried the post across the fens.') : blurb(L, 'Carried the post across the fens.')}
+  <p class="ln"><span class="lb">Rules</span>You know every dry path within a day’s walk of home, and the folk along it know your face.</p>
+  <p class="ln"><span class="lb">Starts with</span>Oilskin satchel, reed whistle, added to your pack when picked</p>
+  <p class="ln"><span class="lb">Money</span>Adds 12 to your starting money</p>
+  ${source(L, 'Fen Rules', 31)}`;
+// A rolled table row (a trait list with a die: Roll first)
+const rowBody = (L) => `${L.short === 'lead' ? blurb(L, 'Lays stone where the bog allows.') : ''}<p class="ln"><span class="lb">Roll</span>1–2 on d4</p>
+  ${L.short !== 'lead' ? blurb(L, 'Lays stone where the bog allows.') : ''}
+  <p class="ln"><span class="lb">Rules</span>Stone listens to you. Once a day you can set a stone so firmly no tide shifts it.</p>
+  <p class="ln"><span class="lb">Starts with</span>Mason’s hammer, added to your pack when picked</p>
+  ${source(L, 'Fen Rules', 15)}`;
+
+// ---- the step behind, as built (cr-1), in creation's book type ----
+const step = (title, n, why, rows, say) => `${vbar(title)}<div class="col"><p class="counter">Step ${n}</p><p class="why">${why}</p>${rows}</div>
+  <div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Next</span></div><div class="scrim"></div>`;
+const bloodline = step('Bloodline', '6 of 11', 'Your character’s blood, rolled or picked.', opt('Frost-touched', '7–8: Pale skin, cold breath.') + opt('Heron-kin', '9–10: Long legs, keen eyes.'), 'Roll d10, then tap, or pick');
+const classes = step('Class', '3 of 11', 'What your character does.', opt('Lantern Warden', 'Keepers of the marsh lights') + opt('Eel-catcher', 'Nets, hooks and patience'), 'Pick one');
+const kindreds = step('Kindred', '2 of 11', 'Who your character’s people are.', opt('Bog folk', 'Small, patient folk of the drowned meadows') + opt('Stone kin', 'Broad and slow, from the causeways'), 'Pick one');
+const backgrounds = step('Background', '7 of 11', 'What your character did before.', opt('Fen courier', 'Carried the post across the fens.') + opt('Net mender', 'Knots, and the gossip that goes with them.'), 'Pick one');
+const stonekin = step('Stone kin backgrounds', '12 of 14', 'Roll at the table, or pick one with the GM’s nod.', opt('1–2: Causeway mason', 'Lays stone where the bog allows.') + opt('3–4: Rope walker', 'Crosses the mire on lines.'), 'Roll d4, then tap, or pick');
+
+// ---- frames ----
+const A0 = dev('tab', '70-A0-today-tablet', bloodline + pop(LOOK.built, 'Frost-touched', traitBody(LOOK.built)));
+const A1 = dev('tab', '70-A1-recommended-tablet', bloodline + pop(LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec)));
+const A2 = dev('tab', '70-A2-e1-in-its-faces-tablet', bloodline + pop(LOOK.e1, 'Frost-touched', traitBody(LOOK.e1)));
+const A3 = dev('tab', '70-A3-garamond-over-bitter-tablet', bloodline + pop(LOOK.garBitter, 'Frost-touched', traitBodyLead(LOOK.garBitter)));
+
+const card = (shot, L, name, body, o = {}) => (m) => `<div class="ground ${m}" data-shot="${shot}-${m}">${pop(L, name, body, { alone: true, ...o })}</div>`;
+const B1 = card('70-B1-in-short-dropped', { ...LOOK.rec, short: 'none' }, 'Frost-touched', traitBody({ ...LOOK.rec, short: 'none' }));
+const B2 = card('70-B2-in-short-as-lead', LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec));
+const B3 = card('70-B3-in-short-as-tagline', { ...LOOK.rec, short: 'tag' }, 'Frost-touched', traitBody({ ...LOOK.rec, short: 'tag' }));
+
+const C1 = card('70-C1-link-accent', LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec));
+const C2 = card('70-C2-link-info', { ...LOOK.rec, link: 'info' }, 'Frost-touched', traitBodyLead({ ...LOOK.rec, link: 'info' }));
+const C1g = card('70-C1-link-accent-grey', LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec));
+
+const D1 = dev('tab', '70-D1-class-tablet', classes + pop(LOOK.rec, 'Lantern Warden', classBody(LOOK.rec)));
+const D2 = dev('tab', '70-D2-kindred-tablet', kindreds + pop(LOOK.rec, 'Bog folk', kinBody(LOOK.rec)));
+const D3 = dev('tab', '70-D3-background-tablet', backgrounds + pop(LOOK.rec, 'Fen courier', bgBody(LOOK.rec)));
+const D4 = dev('tab', '70-D4-rolled-row-tablet', stonekin + pop(LOOK.rec, 'Causeway mason', rowBody(LOOK.rec)));
+
+const E1 = dev('pc', '70-E1-pc', bloodline + pop(LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec)));
+
+const F1 = dev('ph', '70-F1-trait-375', bloodline + pop(LOOK.rec, 'Frost-touched', traitBodyLead(LOOK.rec)));
+const F2 = dev('ph', '70-F2-class-375', classes + pop(LOOK.rec, 'Lantern Warden', classBody(LOOK.rec)));
+const F3 = dev('ph', '70-F3-long-name-375', backgrounds + pop(LOOK.rec, LONG, `<p>Tends the one lamp no wind puts out, and the 999 steps of the drowned tower.</p>
+  <p class="ln"><span class="lb">Rules</span>Once a day you can relight any flame you can see.</p>
+  <p class="ln"><span class="lb">Money</span>Adds 999 to your starting money</p>
+  <p class="ln"><span class="lb">Starts with</span>Storm lantern, a coil of tarred rope, three tallow candles, oilskin cloak, added to your pack when picked</p>${source(LOOK.rec, 'Fen Rules', 31)}`));
+const F4 = dev('ph', '70-F4-empty-375', backgrounds + pop(LOOK.rec, 'Net mender', `<p class="empty">Your setting says nothing more about Net mender.</p>`));
+
+// The reach (⚑ 1): a kindred opened from the Player tab, and a pop-up you act in (tfb-1), today and after
+const G1 = card('70-G1-player-tab-kindred-today', LOOK.built, 'Bog folk', kinBody(LOOK.built), { word: 'Got it', pri: false });
+const G2 = card('70-G2-player-tab-kindred-after', LOOK.rec, 'Bog folk', kinBody(LOOK.rec), { word: 'Got it', pri: false });
+
+const gap = '<div style="height:var(--space-4)"></div>';
+document.getElementById('out').innerHTML = `
+<h1>Page 70: creation’s entry format, sitting A</h1>
+<div class="note"><p><b>Drawn 2026-12-06 for Francis. Not approved.</b> At the magic loop’s sitting C you said frame 68-E1 “looks much better than what’s built”. This page draws creation’s entry pop-up in 68-E1’s style for every kind of entry, and the choices that are still open. What is ruled so far: <code>../../notes/creation-entry-ruled-so-far-2026-12-06.md</code>. The draft rulings: <code>../../rulings/creation-entry-format-a-2026-12-06.md</code>.</p>
+<p><b>One thing to know first.</b> Page 68 loaded no font files, so 68-E1 shows Georgia and the system’s sans, not the app’s faces. This page loads the real ones (Bitter, EB Garamond, Atkinson Hyperlegible). Frame A2 is 68-E1 in the faces it named; A1 is the recommendation, in creation’s own face.</p>
+<p><b>Where the entry appears.</b> The same part (<code>EntryPanel</code> in the book format) opens every entry in creation: a trait, a class, a kindred, a background, a rolled list’s row, a patron, a spell, a weapon, a kit. The Player tab’s pop-ups share its red heading (tfb-1). So a change here reaches all of those (${F} 1).</p>
+<p>Tablet landscape first (A to D), then the PC (E), then the phone (F, Claude’s to approve). Pop-up cards drawn alone (B, C, G) are the tablet’s fitted pop-up, 600 px wide, on the page colour.</p></div>
+
+<h1>A. The whole look (${F} 2 the name, ${F} 3 the words’ face)</h1>
+${frame('70-A0', '<b>Today, as built.</b> Creation’s book type: the name in Bitter 900 capitals, brick; “In short” as a labelled line; Bitter words; the link in the accent; the long source; a rule over the foot.', pair(A0))}
+${frame('70-A1', `${REC} <b>The book’s face, a quiet name.</b> The name in Bitter at the book’s name weight (700), its own case, in ink; the blurb as the opening line, unlabelled, as a class’s and a kindred’s already open (${F} 4); the words stay Bitter (${F} 3 A); the link stays the accent (${F} 5 A); the source’s words as ruled (${F} 6 A); no rule over the foot (${F} 7 A).`, pair(A1))}
+${frame('70-A2', '<b>68-E1 in the faces it named.</b> The name in EB Garamond 600, own case, ink; the words in Atkinson Hyperlegible; no “In short”; the link in the info colour; the short source; no rule. This is what 68-E1 would have looked like with its fonts loaded. Inside creation it is the only part not in Bitter.', pair(A2))}
+${frame('70-A3', '<b>Garamond name over Bitter words</b> (${F} 2 B with ${F} 3 A): drawn so each pairing is seen.', pair(A3))}
+
+<h1>B. What happens to “In short” (${F} 4)</h1>
+<p class="note">Today “In short” shows only on a trait list’s entries (a trait, a background, a rolled row), when the blurb differs from the rules (<code>traitHeadings</code>). A class and a kindred show their blurb as the opening line, unlabelled. The same blurb is on the row under the name, so the pop-up repeats it.</p>
+${frame('70-B1', '<b>Dropped</b>, as 68-E1 drew it. The row already says it; on a phone the sheet covers the row.', pair(B1))}
+${frame('70-B2', `${REC} <b>Folded into the opening line</b>, unlabelled, before Roll: one rule for every entry kind (a class and a kindred already do this).`, pair(B2))}
+${frame('70-B3', '<b>Folded into the small-capitals line</b> under the name (the patron’s title line, <code>tagline</code>).', pair(B3))}
+
+<h1>C. The link’s colour (${F} 5)</h1>
+${frame('70-C1', `${REC} <b>The accent</b>, as every Link in text (pw-5). Light: accent on the pop-up 10.43:1, against the ink beside it 1.72:1; dark: 5.26:1 and 2.47:1. Told by its underline, not its colour. In dark the accent is the label colour too (1.00:1 between them): the underline is what tells a link from a label.`, pair(C1))}
+${frame('70-C2', '<b>The info colour</b>, as 68-E1 drew it. Light 7.05:1 on the pop-up, 2.54:1 against ink; dark 7.10:1 and 1.83:1. The info colour is “always with ⓘ” in 06; this would be the app’s only link in it.', pair(C2))}
+${frame('70-C1 grey', 'The greyscale strip for C1: the link is still told by its underline.', `<div class="grey">${pair(C1g)}</div>`)}
+
+<h1>D. Every entry kind, in A1’s look (tablet)</h1>
+${frame('70-D1', '<b>A class.</b> The opening line, the labelled lines, the sub-headings with bold lead-ins (unchanged), the source, Pick.', pair(D1))}
+${frame('70-D2', '<b>A kindred.</b> Open classes as chips under their sub-heading (unchanged).', pair(D2))}
+${frame('70-D3', '<b>A background</b> (a list with no die): no Roll line; the blurb opens.', pair(D3))}
+${frame('70-D4', '<b>A rolled list’s row</b> (the built picture’s Causeway mason): the blurb opens, then Roll.', pair(D4))}
+
+<h1>E. PC window (1440)</h1>
+${frame('70-E1', '<b>The PC does not differ:</b> the same centred, fitted pop-up (wbp-1). Drawn once.', pair(E1))}
+
+<h1>F. Phone, 375 (Claude’s to approve)</h1>
+${frame('70-F1, F2', '<b>The sheet from the foot.</b> F1 the trait with powers; F2 a class, which fits; a longer one scrolls inside the sheet as built (the head and Pick staying in view is sweep row S-25, not this loop).', `${pair(F1)}${gap}${pair(F2)}`)}
+${frame('70-F3, F4', '<b>Messy data.</b> F3: a 46-letter name wraps under ✕ in its own case (capitals would have taken a third line); 999 in Money; a long Starts with. F4: an entry with nothing in it, as built (“Your setting says nothing more about …”).', `${pair(F3)}${gap}${pair(F4)}`)}
+
+<h1>G. The reach (${F} 1): the Player tab</h1>
+${frame('70-G1, G2', 'A kindred opened from the Player tab (tfb-1: an entry “as it is”, ending with Got it). Left today, right after A1 if the change reaches every entry. A pop-up you act in (Hit points) takes the same heading today.', `${pair(G1, 'Today, light', 'Today, dark')}${gap}${pair(G2, 'After, light', 'After, dark')}`)}
+
+<h1>Critique (impeccable critique, done by hand by the drawer: the skill is not installed in this worktree, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
+<tr><td>1</td><td><b>The built name shouts.</b> Bitter 900 capitals in brick is the loudest thing on the screen, louder than Pick, the screen’s one accent. 68-E1’s quiet name lets the labels and Pick lead.</td><td>A1: own case, ink, the book’s name weight.</td></tr>
+<tr><td>2</td><td><b>Two reds compete.</b> Brick name, brick labels and an oxblood Pick: three warm reds in one card. With the name in ink, red means “a label” and “the action” only.</td><td>Follows from 1.</td></tr>
+<tr><td>3</td><td><b>“In short” repeats the row</b> and sits between Roll and Rules, so the rules start third.</td><td>B2: the blurb opens, unlabelled, as a class does.</td></tr>
+<tr><td>4</td><td><b>68-E1’s look was partly the fallback fonts.</b> Its lightness came from a sans body; Bitter is heavier. A1 keeps Bitter, so it will read a little denser than 68-E1.</td><td>Compare A1 with A2 at arm’s length on the tablet; ${F} 3.</td></tr>
+<tr><td>5</td><td><b>A Garamond name over Bitter words (A3)</b> mixes an old-style and a slab serif in one card; the step behind uses Bitter for its own title.</td><td>Not recommended; drawn for completeness.</td></tr>
+<tr><td>6</td><td><b>The info-blue link</b> (68-E1) reads as “help”, the colour of ⓘ, and would be the app’s only link in it.</td><td>C1: the accent.</td></tr>
+<tr><td>7</td><td><b>The rule over the foot</b> adds a line to a short card; the pop-up’s padding already parts reading from acting.</td><td>Drop it (${F} 7 A).</td></tr>
+<tr><td>8</td><td><b>The long source sentence</b> (“From your setting’s rules: …”) is the longest muted line in a short entry.</td><td>Keep (cs-4’s words tell a player where it comes from); ${F} 6 offers the short form.</td></tr>
+</table>
+
+<h1>Self-review, and the phone audit (impeccable audit by hand at 375 px; Hallmark read)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Found</th></tr>
+<tr><td>Nielsen</td><td>Visibility: the name, then the roll, then the rules, then Pick. Match: the book’s own words and labels. Control: ✕ and Pick only; no confirm. Consistency: one opening line for every kind (B2), one link (C1). Recognition: Powers keeps its label. Minimal: one line fewer (In short), one rule fewer.</td></tr>
+<tr><td>States</td><td>Empty (F4) as built. Loading: the entry opens from data already on the step, no wait. Partial: an entry with no Rules shows what it has. Overflow: F2 scrolls inside the sheet; F3 a long name wraps. Error and offline: none of its own (the pack is already loaded).</td></tr>
+<tr><td>Contrast</td><td>Ink on the pop-up 17.89:1 light, 13.01:1 dark; muted 7.13 and 6.79; labels 5.35 and 5.26; the accent link 10.43 and 5.26. The name in ink passes far above 4.5:1 (it was 5.35:1 in brick).</td></tr>
+<tr><td>Targets</td><td>✕ 44 by 44; Pick 44 high; chips 44 high, 8 apart; the link in text keeps pw-5’s 44 px tap (the named exception).</td></tr>
+<tr><td>375 px (F1 to F4)</td><td>Nothing passes the edge; the 46-letter name wraps to two lines in own case (three in capitals today); Money 999 fits; Pick at the right at its own width (ft-1). Hallmark: built parts and the pack’s words only; nothing a template would add. <b>Not yet approved by Claude:</b> waits on ${F} 2 to 4, which change what the phone draws.</td></tr>
+<tr><td>Colour alone</td><td>The link (C1) is told by its underline; the greyscale strip shows it. Labels by colour alone, as cr-c1 allows, unchanged.</td></tr>
+<tr><td>One accent</td><td>Pick is the only accent in the pop-up; Next behind it is under the scrim.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; WebKit (Chrome only); these frames beside the built screen at 1180 px (the built picture is the magic loop’s, <code>out-68-E.png</code>); the Player tab’s act pop-ups (Hit points) drawn in the new heading; a second, independent critique.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
