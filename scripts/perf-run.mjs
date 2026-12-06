@@ -1,0 +1,344 @@
+// The seven-device request counter (ticket #722; spec performance-store, Seam 3; pa-6). Run with `npm run perf:count`
+// against a local Supabase (the numbers pa-6 gates) or the test project (times reported only, pa-7, ruling B8); never
+// the main project. It builds an invented campaign (a GM and six players, hard rule 2), serves this copy of the app
+// pointed at that project, opens seven browsers (the GM and three players on the Scene, two on the Player tab, one on
+// the Pack tab), then counts every request each sends: on the first open, on the GM's Next turn and on one player's
+// "move an item" (giving it). It prints the report (scripts/perf-count.mjs), writes it and the raw records to
+// --out, removes the campaign and its people, and fails (exit 1) when the gate fails. Options: `--local` (read the
+// running local Supabase's address and keys from `npx supabase status`; otherwise the environment, or `.env.test`),
+// `--browser webkit` (Chromium by default), `--out <folder>` (test-results/perf/<time> by default).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import { formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs } from './perf-count.mjs';
+
+const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
+
+export class PerfStop extends Error {}
+const stop = (message) => {
+  throw new PerfStop(message);
+};
+
+/** The seven devices: who each is and which screen it shows. Player n is the nth of PLAYERS. */
+export const DEVICES = [
+  { id: 'gm', screen: 'gm-scene', player: null },
+  { id: 'scene-1', screen: 'players-scene', player: 0 },
+  { id: 'scene-2', screen: 'players-scene', player: 1 },
+  { id: 'scene-3', screen: 'players-scene', player: 2 },
+  { id: 'player-1', screen: 'player-tab', player: 3 },
+  { id: 'player-2', screen: 'player-tab', player: 4 },
+  { id: 'pack-1', screen: 'pack-tab', player: 5 },
+];
+
+/** The invented campaign: its name, the GM, six players and their characters, and the item the Pack's player gives. */
+export const CAMPAIGN = 'The Lantern Coast Muster';
+export const GM_NAME = 'Priya';
+export const PLAYERS = [
+  ['Sam', 'Wren of the Lantern Wardens'],
+  ['Jo', 'Ash the Reed Cutter'],
+  ['Rin', 'Moss of the Reed Ferry'],
+  ['Tove', 'Tamsin Lowmarsh'],
+  ['Kit', 'Bram of the Sluice'],
+  ['Ola', 'Ivy Heronsong'],
+];
+export const GIVEN_ITEM = 'Reed lamp';
+export const PLACE = 'The Mustering Field';
+
+/** Quiet: nothing in flight and nothing new for this long; a phase that never goes quiet stops the run. */
+export const QUIET_MS = 1500;
+const QUIET_LIMIT_MS = 60_000;
+const VIEWPORT = { width: 1180, height: 820 };
+
+/** The project from the environment: a local Supabase or the hosted test project, never the main one. */
+export function checkPerfProject(env) {
+  const url = env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '') ?? '';
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+  const secret = env.SUPABASE_SECRET_KEY?.trim() ?? '';
+  if (!url || !key || !secret) stop('Needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY (a local Supabase, or .env.test).');
+  if (url.includes(MAIN_PROJECT_REF)) stop('VITE_SUPABASE_URL points at the main project. This only runs on a local Supabase or the test project.');
+  const local = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url);
+  const hosted = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url);
+  if (!local && !hosted) stop('VITE_SUPABASE_URL should be a local Supabase (http://127.0.0.1:<port>) or https://<ref>.supabase.co.');
+  return { url, key, secret, local };
+}
+
+/** The command line: --browser chromium|webkit, --out <folder>, --local (read a local Supabase's own status). */
+export function readArgs(argv) {
+  const value = (name) => {
+    const i = argv.indexOf(name);
+    if (i < 0) return undefined;
+    const v = argv[i + 1];
+    if (!v || v.startsWith('--')) stop(`${name} needs a value.`);
+    return v;
+  };
+  const withValue = new Set(['--browser', '--out']);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (withValue.has(argv[i])) i += 1;
+    else if (argv[i] !== '--local') stop(`Unknown option ${argv[i]}. Use --browser, --out or --local.`);
+  }
+  const browser = value('--browser') ?? 'chromium';
+  if (!['chromium', 'webkit'].includes(browser)) stop('--browser is chromium or webkit.');
+  return { browser, out: value('--out'), local: argv.includes('--local') };
+}
+
+/** The app's settings from `npx supabase status -o env`, under the CLI's new names or its old ones (as CI reads them). */
+export function envFromStatus(text) {
+  const value = (name) => new RegExp(`^${name}="?([^"\\n]*)"?$`, 'm').exec(text)?.[1] ?? '';
+  return {
+    VITE_SUPABASE_URL: value('API_URL'),
+    VITE_SUPABASE_PUBLISHABLE_KEY: value('PUBLISHABLE_KEY') || value('ANON_KEY'),
+    SUPABASE_SECRET_KEY: value('SECRET_KEY') || value('SERVICE_ROLE_KEY'),
+  };
+}
+
+const must = (result, what) => {
+  if (result.error) stop(`Couldn't ${what}: ${result.error.message}`);
+  return result.data;
+};
+
+/** Builds the invented campaign with the secret key: seven people signed in, six approved characters, one item each. */
+async function buildWorld(project) {
+  const admin = createClient(project.url, project.secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  const run = Math.random().toString(36).slice(2, 8);
+  const password = `P-${crypto.randomUUID()}`;
+  const world = { admin, people: [], campaignId: null };
+  try {
+    for (const [i, name] of [GM_NAME, ...PLAYERS.map(([p]) => p)].entries()) {
+      const email = `perf-${run}-${i}@grimoire.test`;
+      const made = must(await admin.auth.admin.createUser({ email, password, email_confirm: true }), 'make a test person');
+      world.people.push({ id: made.user.id, name, email });
+      must(await admin.from('profiles').update({ display_name: name, named_at: new Date().toISOString() }).eq('id', made.user.id), 'name a test person');
+    }
+    const [gm, ...players] = world.people;
+    const campaign = must(await admin.from('campaigns').insert({ name: CAMPAIGN, created_by: gm.id }).select().single(), 'make the campaign');
+    world.campaignId = campaign.id;
+    must(await admin.from('members').insert({ campaign_id: campaign.id, user_id: gm.id, base_role: 'gm' }), 'add the GM');
+    for (const [i, player] of players.entries()) {
+      const actor = must(
+        await admin
+          .from('actors')
+          .insert({ campaign_id: campaign.id, kind: 'pc', name: PLAYERS[i][1], owner_type: 'user', owner_user_id: player.id, approval: 'approved', hp_current: 7, hp_max: 9 })
+          .select()
+          .single(),
+        'make a character',
+      );
+      must(await admin.from('members').insert({ campaign_id: campaign.id, user_id: player.id, base_role: 'player', active_actor_id: actor.id }), 'add a player');
+      const items = [{ name: 'Coil of rope', qty: 1 }, ...(i === 5 ? [{ name: GIVEN_ITEM, qty: 1 }] : [])];
+      for (const item of items) {
+        must(await admin.from('inventory_lines').insert({ campaign_id: campaign.id, actor_id: actor.id, how_got: 'found', ...item }), 'give a character an item');
+      }
+    }
+    for (const person of world.people) {
+      const db = createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false } });
+      person.session = must(await db.auth.signInWithPassword({ email: person.email, password }), 'sign a test person in').session;
+    }
+    return world;
+  } catch (error) {
+    await tearDown(world);
+    throw error;
+  }
+}
+
+/** Removes the campaign (with all its rows) and the seven people. */
+async function tearDown(world) {
+  if (world.campaignId) await world.admin.from('campaigns').delete().eq('id', world.campaignId);
+  for (const person of world.people) await world.admin.auth.admin.deleteUser(person.id);
+}
+
+/** This copy of the app, served on this computer with only this project's address and publishable key. */
+async function startApp(project) {
+  const { createServer } = await import('vite');
+  // Set before the server starts: Vite lets these win over any .env file, so no other project reaches the app.
+  process.env.VITE_SUPABASE_URL = project.url;
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = project.key;
+  const server = await createServer({ server: { port: 5191, strictPort: false }, logLevel: 'warn', clearScreen: false });
+  await server.listen();
+  const url = server.resolvedUrls?.local[0];
+  if (!url || !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) {
+    await server.close();
+    stop(`The app was served at ${url ?? 'no address'}, not on this computer.`);
+  }
+  return { url, stop: () => server.close() };
+}
+
+/**
+ * One browser and seven separate contexts (each its own storage, as seven devices), each signed in as its person and
+ * recording every request it sends: { device, url, method, start, end, bytes }.
+ */
+async function openDevices(kind, project, world) {
+  const playwright = await import('@playwright/test');
+  const browser = await playwright[kind].launch();
+  const records = [];
+  let inFlight = 0;
+  let lastActivity = Date.now();
+  const sessionKey = `sb-${new URL(project.url).hostname.split('.')[0]}-auth-token`;
+  const devices = [];
+  for (const device of DEVICES) {
+    const person = device.player === null ? world.people[0] : world.people[device.player + 1];
+    const context = await browser.newContext({ viewport: VIEWPORT });
+    await context.addInitScript(
+      ([key, value]) => {
+        if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, value);
+      },
+      [sessionKey, JSON.stringify(person.session)],
+    );
+    const started = new Map();
+    context.on('request', (request) => {
+      started.set(request, Date.now());
+      inFlight += 1;
+      lastActivity = Date.now();
+    });
+    const finish = async (request, failed) => {
+      const end = Date.now();
+      let bytes = 0;
+      if (!failed) bytes = await request.sizes().then((s) => s.responseBodySize, () => 0);
+      records.push({ device: device.id, url: request.url(), method: request.method(), start: started.get(request) ?? end, end, bytes });
+      inFlight -= 1;
+      lastActivity = Date.now();
+    };
+    context.on('requestfinished', (request) => void finish(request, false));
+    context.on('requestfailed', (request) => void finish(request, true));
+    devices.push({ ...device, person, page: await context.newPage() });
+  }
+  /** Waits until no device has a request in flight and none started for QUIET_MS. */
+  const quiet = async (what) => {
+    const limit = Date.now() + QUIET_LIMIT_MS;
+    while (inFlight > 0 || Date.now() - lastActivity < QUIET_MS) {
+      if (Date.now() > limit) stop(`The devices never went quiet after ${what} (${inFlight} requests still in flight after ${QUIET_LIMIT_MS / 1000} s).`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
+  return { devices, records, quiet, close: () => browser.close() };
+}
+
+const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
+
+/** The run in the browsers: the first open, the GM's Next turn and the Pack player's give. Returns the phases' times. */
+async function drive({ devices, quiet }, home) {
+  const gm = devices.find((d) => d.id === 'gm').page;
+  const packer = devices.find((d) => d.id === 'pack-1').page;
+  await Promise.all(devices.map(({ page }) => page.goto(home)));
+  await Promise.all(devices.map(({ page }) => page.getByRole('button', { name: CAMPAIGN }).first().waitFor({ timeout: 30_000 })));
+  await quiet('the campaign list');
+
+  // The first open: from each device's own tap onto its screen (a player's Scene and Pack are a tap past the Player tab).
+  const openAt = {};
+  await Promise.all(
+    devices.map(async ({ id, screen, page }) => {
+      openAt[id] = Date.now();
+      await page.getByRole('button', { name: CAMPAIGN }).first().click();
+      if (screen === 'players-scene' || screen === 'pack-tab') {
+        await nav(page, 'Scene').waitFor({ timeout: 30_000 });
+        openAt[id] = Date.now();
+        await nav(page, screen === 'pack-tab' ? 'Pack' : 'Scene').click();
+      }
+    }),
+  );
+  await quiet('the first open');
+
+  // Not counted: the GM starts a session and an expedition, so Next turn is there.
+  const setupAt = Date.now();
+  await gm.getByRole('button', { name: 'Start session' }).click();
+  await gm.getByRole('button', { name: 'Depart' }).click();
+  const sheet = gm.getByRole('dialog', { name: /Depart$/ });
+  const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
+  if ((await unpicked.count()) > 0) {
+    await unpicked.click();
+    await gm.getByRole('button', { name: /^Other…/ }).click();
+    await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
+    await gm.getByRole('button', { name: 'Set place' }).click();
+  }
+  await sheet.getByRole('button', { name: 'Start' }).click();
+  await gm.getByRole('button', { name: 'Next turn' }).waitFor({ timeout: 30_000 });
+  await quiet('the expedition starting');
+
+  const turnAt = Date.now();
+  await gm.getByRole('button', { name: 'Next turn' }).click();
+  await gm.getByRole('heading', { name: `${PLACE}, turn 2` }).waitFor({ timeout: 30_000 });
+  await quiet('Next turn');
+
+  const moveAt = Date.now();
+  await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
+  await packer.getByRole('button', { name: 'Give to…' }).click();
+  await packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
+  await packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`)).waitFor({ timeout: 30_000 });
+  await quiet('the move');
+  return { openAt, setupAt, turnAt, moveAt };
+}
+
+/**
+ * The result scripts/perf-count.mjs reads, from the records and the phases' times: the first open runs from each
+ * device's own tap to the GM's set-up (not counted), Next turn from its tap to the move's, the move from its tap on.
+ */
+export function resultOf(records, { openAt, setupAt, turnAt, moveAt }) {
+  const ids = DEVICES.map((d) => d.id);
+  const before = (end) => records.filter((r) => r.start < end);
+  return {
+    devices: DEVICES.map(({ id, screen }) => ({ id, screen })),
+    phases: {
+      open: tally(before(setupAt), { at: openAt, devices: ids }),
+      turn: tally(before(moveAt), { at: turnAt, devices: ids }),
+      move: tally(records, { at: moveAt, devices: ids }),
+    },
+    sizes: sizes(records),
+    tapMs: { turn: tapMs(before(moveAt), 'gm', turnAt), move: tapMs(records, 'pack-1', moveAt) },
+  };
+}
+
+/** The real steps; the tests give their own to check the order and that the campaign is always removed. */
+export const perfRunSteps = { buildWorld, tearDown, startApp, openDevices, drive };
+
+export async function run({ argv, env, log = console.log, steps = perfRunSteps }) {
+  const args = readArgs(argv);
+  // The project is checked before anything is made, served or opened.
+  const project = checkPerfProject(env);
+  const out = resolve(args.out ?? `test-results/perf/${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  mkdirSync(out, { recursive: true });
+  const world = await steps.buildWorld(project);
+  try {
+    const app = await steps.startApp(project);
+    try {
+      const browsers = await steps.openDevices(args.browser, project, world);
+      try {
+        const times = await steps.drive(browsers, app.url);
+        const result = resultOf(browsers.records, times);
+        const where = project.local ? 'a local Supabase' : 'the test project (times reported only, ruling B8)';
+        const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}`;
+        writeFileSync(join(out, 'report.md'), `${report}\n`);
+        writeFileSync(join(out, 'records.json'), `${JSON.stringify({ times, records: browsers.records }, null, 1)}\n`);
+        log(report);
+        log(`\nWritten to ${out}`);
+        return { result, fails: gate(result, MOVED_SCREENS), out };
+      } finally {
+        await browsers.close();
+      }
+    } finally {
+      await app.stop();
+    }
+  } finally {
+    await steps.tearDown(world);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  let env = { ...process.env };
+  if (argv.includes('--local')) {
+    const { execFileSync } = await import('node:child_process');
+    env = { ...env, ...envFromStatus(execFileSync('npx', ['supabase', 'status', '-o', 'env'], { encoding: 'utf8', shell: process.platform === 'win32' })) };
+  } else if (!env.VITE_SUPABASE_URL) {
+    try {
+      process.loadEnvFile('.env.test');
+      env = { ...process.env };
+    } catch {
+      // checkPerfProject says what is missing.
+    }
+  }
+  run({ argv, env })
+    .then(({ fails }) => process.exit(fails.length ? 1 : 0))
+    .catch((error) => {
+      console.error(`perf:count stopped: ${error instanceof PerfStop ? error.message : (error.stack ?? error)}`);
+      process.exit(1);
+    });
+}
