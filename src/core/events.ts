@@ -1830,15 +1830,20 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`chose the same spells as yesterday for ${possessive(character())} next rest`);
     case 'character.castSpell':
     case 'character.uncastSpell': {
+      // A cast that lights the caster's light (MG6) changes the light in the same request, and the light ranks first:
+      // the play row's event says which spell, and for whom.
+      const playEvent = entry.events.find((e) => e.targetTable === 'character_play') ?? main;
+      const caster = playEvent === main ? character() : named(names.characters, playEvent.targetId, 'a character');
+      const [was, now] = [playEvent.before ?? {}, playEvent.after ?? {}];
       // The one spell whose count of casts changed, by "<level>:<spell id>".
       const casts = (row: Record<string, unknown>) => (row.spells_cast && typeof row.spells_cast === 'object' ? (row.spells_cast as Record<string, unknown>) : {});
-      const keys = [...new Set([...Object.keys(casts(before)), ...Object.keys(casts(after))])];
-      const changed = keys.find((k) => casts(before)[k] !== casts(after)[k]);
+      const keys = [...new Set([...Object.keys(casts(was)), ...Object.keys(casts(now))])];
+      const changed = keys.find((k) => casts(was)[k] !== casts(now)[k]);
       const at = changed ? changed.indexOf(':') : -1;
       const spellId = changed && at > 0 ? changed.slice(at + 1) : '';
       const level = changed && at > 0 ? changed.slice(0, at) : '';
       const spell = (spellId && names.spells?.get(spellId)) || (level ? `a level ${level} spell` : 'a spell');
-      return main.type === 'character.castSpell' ? by(`cast ${spell} for ${character()}`) : by(`took back a cast of ${spell} for ${character()}`);
+      return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}`) : by(`took back a cast of ${spell} for ${caster}`);
     }
     case 'character.pin': {
       // A spell pinned to At hand, an ability or a trait pinned to the Player tab's list (pin-2, euf-2), or unpinned: the

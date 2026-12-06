@@ -16,6 +16,11 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
+Two rules for the spec's lines (retro of the fixes loop, 6 Dec):
+
+- A line that says something is built, or "as built", names the file that holds it (a path, a function); unbuilt behaviour is written as a requirement, never as built.
+- A row that changes how a kind of entry reads (its words, its rows) lists every screen that shows that kind, found by searching the callers of the shared reader.
+
 3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
 
 <spec-template>

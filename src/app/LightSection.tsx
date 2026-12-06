@@ -18,6 +18,7 @@ import {
   burnoutWords,
   douseLight,
   fuelLeft,
+  isCastLight,
   keepLightLit,
   leftWords,
   lightAct,
@@ -312,8 +313,21 @@ export interface LightUse {
  * no heading, lit or not. The ring leads it: lit, a tap over "Put out"; one light to light, a tap over "Light"; several,
  * "Light…" opening the pick; burnt out, struck through and still, with Refill and Light another under it when each can
  * act. Its name opens the item's sheet (`onOpenItem`). Lit, Keep lit's row is under it, with a holder's Refill.
+ * A light a cast lit (the magic loop, MG6; SB-9; page 68, frames 68-F1 to 68-F3), with no item line: the same block,
+ * its name opening the spell's entry (`onOpenSpell`), no Keep lit row, and "Ended" in place of "Burnt out".
  */
-export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: CharacterLightView; onOpenItem?: (() => void) | null; use?: LightUse | null }) {
+export function LightInAtHand({
+  view,
+  onOpenItem = null,
+  use = null,
+  onOpenSpell = null,
+}: {
+  view: CharacterLightView;
+  onOpenItem?: (() => void) | null;
+  use?: LightUse | null;
+  /** Opens the entry of the spell whose cast lit the light (MG6). */
+  onOpenSpell?: (() => void) | null;
+}) {
   const [picking, setPicking] = useState(false);
   const block = blockOf(view);
   const { light, now, fuel } = view;
@@ -332,10 +346,13 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
     );
   }
   if (!block) return null;
+  // The light a cast lit, lit or ended (68-F1, 68-F2): its name opens the spell's entry, not an item's sheet.
+  const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
+  const opener = fromSpell ? onOpenSpell : onOpenItem;
   const name = (text: string) =>
-    onOpenItem ? (
+    opener ? (
       // The light's own item row is left out, so its name opens the item's sheet (frame P1; dec-13 C9).
-      <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={onOpenItem}>
+      <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={opener}>
         {text}
       </button>
     ) : (
@@ -374,10 +391,13 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
           // Use, beside the ring at the row's right (frame 47-3): the item's own Use a charge.
           use?.button ?? null,
         )}
-        {/* Keep lit's own row (lt-6): its name and ⓘ, a holder's Refill, the switch at the right edge. */}
-        <div className="light-block__keep">
-          <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
-        </div>
+        {/* Keep lit's own row (lt-6): its name and ⓘ, a holder's Refill, the switch at the right edge. A spell's light has
+            none: no item to light again (68-F1). */}
+        {!fromSpell && (
+          <div className="light-block__keep">
+            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
+          </div>
+        )}
       </div>
     );
   }
@@ -405,8 +425,9 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
       <StatusRingTap verb="Light…" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
     ) : (
       // Burnt out, or nothing to light: a picture, not a tap (no verb under it, lt-5).
-      // Read aloud "Storm lantern, burnt out", "Reed lamp, not lit", or (nothing to light among several) "No light lit".
-      <span className="light-block__still" role="img" aria-label={block.kind === 'burnt' ? `${block.name}, burnt out` : block.lineId ? `${block.name}, not lit` : block.name}>
+      // Read aloud "Storm lantern, burnt out", "Spark of the Fen, ended", "Reed lamp, not lit", or (nothing to light
+      // among several) "No light lit".
+      <span className="light-block__still" role="img" aria-label={block.kind === 'burnt' ? `${block.name}, ${fromSpell ? 'ended' : 'burnt out'}` : block.lineId ? `${block.name}, not lit` : block.name}>
         <StatusRingMark name={block.name} {...flame} fraction={null} still={block.kind === 'burnt' ? 'out' : 'unlit'} />
       </span>
     );

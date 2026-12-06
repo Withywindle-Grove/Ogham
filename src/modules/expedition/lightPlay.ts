@@ -38,6 +38,11 @@ export interface CharacterLight {
   keepLit: boolean;
   /** When it last burnt out, on the campaign clock (null once it's lit again). */
   outAt: number | null;
+  /**
+   * The spell whose cast lit it (the magic loop, MG6; SB-9), with no item line: its name opens the spell's entry, it
+   * has no Keep lit, and it "ended" rather than burnt out. Null or missing: an item's light.
+   */
+  spellId?: string | null;
   version: number;
 }
 
@@ -58,9 +63,13 @@ export function toCharacterLight(row: Record<string, unknown>): CharacterLight {
     fuelItem: textOrNull(row.fuel_item),
     keepLit: row.keep_lit === true,
     outAt: numOrNull(row.out_at),
+    spellId: textOrNull(row.spell_id),
     version: numOrNull(row.version) ?? 1,
   };
 }
+
+/** A light a cast lit (MG6): the spell's, with no item line (a burnt-out item's light keeps its line). */
+export const isCastLight = (light: Pick<CharacterLight, 'lineId' | 'spellId'>): boolean => light.lineId === null && !!light.spellId;
 
 /** Every light this person can see in the campaign (one per character). Null if they couldn't be loaded. */
 export async function loadLights(db: Db, campaignId: string): Promise<CharacterLight[] | null> {
@@ -69,10 +78,14 @@ export async function loadLights(db: Db, campaignId: string): Promise<CharacterL
   return ((data ?? []) as Record<string, unknown>[]).map(toCharacterLight);
 }
 
-/** "Ash's torch" ("Wren of the Wardens' lantern"): a light named with its character, for the card and the log. */
-export function lightOfWords(who: string, light: string): string {
+/**
+ * "Ash's torch" ("Wren of the Wardens' lantern"): a light named with its character, for the card and the log. A spell's
+ * light keeps the spell's own capitals: "Wren's Spark of the Fen" (sitting C, M5).
+ */
+export function lightOfWords(who: string, light: string, spell = false): string {
   const owner = who.trim() || 'Someone';
-  return `${possessive(owner)} ${light.trim().toLowerCase() || 'light'}`;
+  const name = light.trim();
+  return `${possessive(owner)} ${(spell ? name : name.toLowerCase()) || 'light'}`;
 }
 
 /**
@@ -86,7 +99,7 @@ export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit 
   const names = new Map(((actors.data ?? []) as { id: string; name: string }[]).map((a) => [a.id, a.name]));
   return lights.flatMap((l) => {
     const lit = asLit(l);
-    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name), typeId: l.typeId }] : [];
+    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)), typeId: l.typeId }] : [];
   });
 }
 
@@ -213,12 +226,14 @@ export function pluralName(name: string): string {
  * "Out of oil").
  */
 export function burnoutWords(
-  light: Pick<CharacterLight, 'name' | 'fuelItem' | 'lineId'>,
+  light: Pick<CharacterLight, 'name' | 'fuelItem' | 'lineId' | 'spellId'>,
   options: readonly LightOption[],
   fuel: { left: number; name: string | null },
 ): { text: string; action: 'light' | 'refill' | null; actionLabel: string | null } {
   const name = light.name || 'Light';
   const others = othersThan(options, light);
+  // A spell's light ends (SB-9, F-2 "B"): "Spark of the Fen ended", with Light another where the pack has a light.
+  if (isCastLight(light)) return others.length > 0 ? { text: `${name} ended`, action: 'light', actionLabel: 'Light another' } : { text: `${name} ended`, action: null, actionLabel: null };
   if (light.fuelItem) {
     if (fuel.left > 0) return { text: `${name} burnt out`, action: 'refill', actionLabel: `Refill (${fuel.left} left)` };
     const out = `${name} burnt out, Out of ${(fuel.name ?? 'fuel').toLowerCase()}`;
@@ -285,6 +300,8 @@ export function lightBlock(
   const refills = refillable(options, lines, light?.lineId ?? null);
   if (light && state === 'out') {
     const name = light.name || 'Light';
+    // A spell's light (MG6, SB-9; frame 68-F2): "Ended", and Light another where the pack has a light; never a Refill.
+    if (isCastLight(light)) return { kind: 'burnt', lineId: null, name, words: 'Ended', refill: false, another: now1.length + refills.length > 0, lightable: now1, refills };
     const holderHere = !!light.fuelItem && !!light.lineId && options.some((o) => o.line.id === light.lineId);
     // The block's own words, without the name beside them (35E2): "Burnt out. 3 refills left" for a holder still in
     // the pack ("Out of oil" with no fuel); otherwise "Burnt out", and "No torches left" with nothing else to light.

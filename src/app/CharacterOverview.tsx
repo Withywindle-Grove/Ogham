@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { leftWords, lightState, mayLight, secondsLeft } from '../modules/expedition/lightPlay.ts';
+import { isCastLight, leftWords, lightState, mayLight, secondsLeft } from '../modules/expedition/lightPlay.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
@@ -147,9 +147,10 @@ export function CharacterOverview({
               <span className={state === 'low' ? 'overview__words overview__words--low' : 'overview__words'}>{`${row.name}, ${words}`}</span>
             </div>
           ) : (
-            <p className="overview__words">{row && state === 'out' ? `${row.name} burnt out` : row?.typeId ? `${row.name}, not lit` : 'No light lit'}</p>
+            <p className="overview__words">{row && state === 'out' ? `${row.name} ${isCastLight(row) ? 'ended' : 'burnt out'}` : row?.typeId ? `${row.name}, not lit` : 'No light lit'}</p>
           )}
-          {may && row?.typeId && <KeepLit on={row.keepLit} onChange={(on) => void view.keepLit(on)} />}
+          {/* A spell's light (MG6) has no Keep lit: no item to light again. */}
+          {may && row?.typeId && !isCastLight(row) && <KeepLit on={row.keepLit} onChange={(on) => void view.keepLit(on)} />}
         </div>
 
         <div className="overview__part">

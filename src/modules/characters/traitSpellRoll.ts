@@ -121,3 +121,20 @@ export function rolledSpellReview(plan: SpellRollPlan | null, rolled: RolledSpel
   const what = startCapital(plan.what);
   return { text: `${what} not rolled yet`, strong: true, problem: spellRollProblem(plan, null) };
 }
+
+/**
+ * The spell a trait entry's power casts (07 `abilities[].spellId`, G-213), for its entry at the pick step (mg-12): found
+ * in any attached pack, through a rename, as the sheet finds it; at the level of the first spell list that has it, in
+ * that list's word for the level (lv-1), else level 1. Null when the setting has no such spell.
+ */
+export function powerSpell(spellId: string, all: readonly (SpellEntry & { kind: string })[]): SpellChoice | null {
+  const spells = all.filter((e) => e.kind === 'spell');
+  const choice = spellChoice(spellId, 1, spells, [], 1);
+  if (!choice.entry) return null;
+  const id = choice.entry.packEntryId;
+  for (const list of all.filter((e) => e.kind === 'spellList')) {
+    const at = (Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : []).find((l) => Array.isArray(l.spells) && l.spells.map(String).includes(id));
+    if (at && typeof at.level === 'number') return spellChoice(spellId, at.level, spells, [list.packEntryId], 1, list);
+  }
+  return choice;
+}

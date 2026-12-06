@@ -2,7 +2,9 @@
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
+import { spellLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 
@@ -24,6 +26,10 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const nameOf = (level: number) => levelNameOf(classList, level);
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
+  /** A number of a level's spells in a sentence: "3 glimmers", "3 level 0 spells" (lv-1). */
+  const countOf = (level: number, n: number) => levelWord(nameOf(level), level, { count: n });
+  /** A level's word for several of its spells mid-sentence: "glimmers", else "level 0 spells" (lv-1). */
+  const manyOf = (level: number) => nameOf(level)?.many ?? `level ${level} spells`;
   const choiceOf = (spell: string, level: number, inPack = true) => {
     const choice = spellChoice(spell, level, spells, keys, character.level, classList);
     if (inPack) return choice;
@@ -47,5 +53,15 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   };
   /** Its roll for the pinned spell's block, a rolled duration ("d6+2", "turns"), or null (Player sitting piece 2). */
   const rollOf = (choice: Choice) => spellRollOf(choice, keys);
-  return { packSpells: new Set(spells.map((e) => e.packEntryId)), choiceOf, headingsOf, lineOf, describe, levelTitle, rollOf };
+  /**
+   * The light a cast of the spell starts (the magic loop, MG6; SB-8): its pack entry's `lightTypeId`, read for this
+   * class, timed at the caster's level in the campaign's units; null for a spell that starts none.
+   */
+  const lightOf = (spell: string, units: TimeUnits) => {
+    const entry = spells.find((e) => e.packEntryId === spell);
+    if (!entry) return null;
+    const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
+    return spellLight(entry.data, keys, character.level, lightTypes, units);
+  };
+  return { packSpells: new Set(spells.map((e) => e.packEntryId)), choiceOf, headingsOf, lineOf, describe, levelTitle, countOf, manyOf, rollOf, lightOf };
 }

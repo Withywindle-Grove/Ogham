@@ -175,7 +175,8 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   return ids.flatMap((id) => {
     const entry = step.list.entries.find((e) => e.id === id);
     if (!entry) return [];
-    // The spell rolled under the pick (bq3-18), from the creation record.
+    // The spell rolled under the pick (bq3-18), from the creation record. The entry's Powers (mg-12) stay with the
+    // pick step: on the sheet each power is its own Abilities row (G-213).
     const plan = entryRollPlan(entry.spellRoll, ctx.all);
     const rolled = plan ? rolledSpellOf(ctx.creation, step.list.id, entry.id) : null;
     const rolledWords = plan && rolled ? rolledSpellWords(rolled, plan) : '';
@@ -186,7 +187,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
         headings: withCounts(
-          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short'), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short' && !h.powers), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
           ctx.level !== undefined ? countsHeading(entry, countsContext(ctx.rulesSets, ctx.level)) : [],
         ),
         ...(rolledWords ? { rolled: rolledWords } : {}),

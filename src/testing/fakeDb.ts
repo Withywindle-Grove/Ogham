@@ -882,6 +882,11 @@ export function createFakeDb(): FakeWorld {
       // The stack a used split-off part came from gets back only what's left (5b).
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       Object.assign(row, before);
+      // Like the database (…_magic_loop_cast_undo.sql, the trigger light_given_back_on_undo): a spell's light going
+      // back past its cast gives the light before it back as the cast's own Undo does.
+      if (change.target_table === 'character_lights' && was.spell_id && was.line_id === null && was.before_cast && JSON.stringify(row.before_cast ?? null) !== JSON.stringify(was.before_cast)) {
+        Object.assign(row, lightGivenBack(row, was.before_cast as Row));
+      }
       // Like the database (…_m8b_0_safe_place_answer.sql): an expedition under way again forgets In a safe place?.
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
@@ -1233,7 +1238,8 @@ export function createFakeDb(): FakeWorld {
       if (tables.character_lights.some((l) => l.actor_id === a.id)) continue;
       tables.character_lights.push({
         id: newId('light'), actor_id: a.id, campaign_id: a.campaign_id, line_id: null, type_id: null, name: '', lit_at: null, burn_seconds: null,
-        full_seconds: null, warn_seconds: null, left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, version: 1,
+        full_seconds: null, warn_seconds: null, left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, spell_id: null,
+        before_cast: null, version: 1,
       });
     }
   };
@@ -3261,15 +3267,15 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, args.seen_version)) return staleResult;
       const type = String(args.light_type).trim();
       // Like the database (…_m5_party_groups.sql): a holder burns on from the fuel kept on its line; the holder it
-      // replaces keeps the fuel left in it.
-      const kept = typeof line.fuel_left_seconds === 'number' && trimmed(args.fuel_item) ? line.fuel_left_seconds : null;
+      // replaces keeps the fuel left in it. A torch too, since MG6 (…_magic_loop_cast_light.sql): a cast keeps its time there.
+      const kept = typeof line.fuel_left_seconds === 'number' ? line.fuel_left_seconds : null;
       const burn = row.line_id === args.line && row.type_id === type && row.left_seconds !== null ? row.left_seconds : (kept ?? args.burn_seconds ?? null);
       keepHolderFuel(row, args.line, tag);
       if (typeof line.fuel_left_seconds === 'number') changeRow('inventory_lines', line, { fuel_left_seconds: null }, tag);
       changeRow('character_lights', row, {
         line_id: args.line, type_id: type, name: String(args.light_name).trim(), lit_at: clockNow(row.campaign_id), burn_seconds: burn,
         full_seconds: args.burn_seconds ?? null, warn_seconds: args.warn_seconds ?? null, left_seconds: null, consumed: args.consumed === true,
-        fuel_item: trimmed(args.fuel_item), out_at: null, keep_lit: row.type_id === type ? row.keep_lit : false,
+        fuel_item: trimmed(args.fuel_item), out_at: null, keep_lit: row.type_id === type ? row.keep_lit : false, spell_id: null, before_cast: null,
       }, tag);
       return copy(row);
     },
@@ -5219,25 +5225,93 @@ export function createFakeDb(): FakeWorld {
     if (!spell || spell.length > 200) return { data: null, error: { message: 'Which spell?' } };
     if (!Number.isInteger(level) || level < 0 || level > 99) return { data: null, error: { message: 'Which spell level?' } };
     if (change !== 1 && change !== -1) return { data: null, error: { message: 'A spell is cast, or given back, one at a time.' } };
+    // An always-ready glimmer's uses a day (MG3, SB-5): passed by the app, taken only at level 0, 1 to 99.
+    const uses = args.uses_per_day === undefined || args.uses_per_day === null ? null : Number(args.uses_per_day);
+    if (uses !== null && (!Number.isInteger(uses) || uses < 1 || uses > 99)) return { data: null, error: { message: 'Uses a day must be a whole number from 1 to 99.' } };
+    if (uses !== null && level !== 0) return { data: null, error: { message: 'Only a level 0 spell has uses a day.' } };
+    // A cast that starts a light (MG6, …_magic_loop_cast_light.sql): the light type and length passed with the cast.
+    const lightType = args.light_type === undefined || args.light_type === null ? null : String(args.light_type).trim();
+    if (lightType !== null && (!lightType || lightType.length > 200 || !String(args.light_name ?? '').trim() || String(args.light_name).trim().length > 200)) return { data: null, error: { message: 'Which light?' } };
+    const burn = args.burn_seconds === undefined || args.burn_seconds === null ? null : Number(args.burn_seconds);
+    const warn = args.warn_seconds === undefined || args.warn_seconds === null ? null : Number(args.warn_seconds);
+    if ((burn !== null && burn < 1) || (warn !== null && warn < 0)) return { data: null, error: { message: 'A light burns for a whole amount of time above 0.' } };
     const actor = tables.actors.find((a) => a.id === args.actor);
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown }[]) : [];
-    const times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    let times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
+    // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
+    const atWill = times === 0 && level === 0 && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    if (atWill) times = uses ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
     const key = `${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
-    const now = Math.min(spent[key] ?? 0, times) + change;
+    const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
     if (now < 0) return { data: null, error: { message: "That spell hasn't been cast." } };
     if (now === 0) delete spent[key];
     else spent[key] = now;
+    // Like the database (…_magic_loop_cast_undo.sql): a character with no play row gets one apart from the cast, on
+    // a line of its own (no command, no request), so the cast's own lines are changes only and the log can undo it.
+    if (!found) {
+      const made = (await db.from('character_play').upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: {} }).select('actor_id')) as Result;
+      if (made.error) return made;
+    }
     const query = db.from('character_play');
     if (tag) query.headers.set('x-grimoire-command', tag);
     const saved = (await query.upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: spent }).select('spells_cast')) as Result;
     if (saved.error) return saved;
+    castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {})));
     return { data: spent, error: null };
+  }
+
+  // Like the database's cast_spell (MG6): a cast with a light puts the light lit before out, its time kept on its line,
+  // and lights the spell's, with no line; its Undo, while the light is still that spell's, gives the one before back,
+  // relit from now with the time it had left.
+  function castLight(actorId: unknown, spell: string, change: number, light: { type: string; name: string; burn: number | null; warn: number | null } | null, tag: ReturnType<typeof readTag>) {
+    const row = lightOf(actorId);
+    if (!row) return;
+    const now = clockNow(row.campaign_id);
+    if (change === 1 && light) {
+      const kept = row.lit_at !== null ? (row.burn_seconds === null ? null : Math.max(1, Number(row.lit_at) + Number(row.burn_seconds) - now)) : (row.left_seconds as number | null);
+      const line = row.line_id ? tables.inventory_lines.find((l) => l.id === row.line_id) : undefined;
+      if (line && typeof kept === 'number' && line.fuel_left_seconds !== kept) changeRow('inventory_lines', line, { fuel_left_seconds: kept }, tag);
+      const was = Object.fromEntries(Object.entries(row).filter(([key]) => !['id', 'actor_id', 'campaign_id', 'version', 'before_cast'].includes(key)));
+      const older = row.before_cast;
+      const snapshot = { ...was, kept, before_cast: older && typeof older === 'object' ? { ...(older as Row), before_cast: null } : null };
+      changeRow('character_lights', row, {
+        line_id: null, spell_id: spell, type_id: light.type, name: light.name, lit_at: now, burn_seconds: light.burn, full_seconds: light.burn,
+        warn_seconds: light.warn, left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, before_cast: snapshot,
+      }, tag);
+      return;
+    }
+    const back = row.before_cast as Row | null | undefined;
+    if (change !== -1 || row.spell_id !== spell || row.line_id !== null || !back) return;
+    const given = lightGivenBack(row, back);
+    changeRow('character_lights', row, given, tag);
+    const line = given.line_id ? tables.inventory_lines.find((l) => l.id === given.line_id) : undefined;
+    if (line && typeof line.fuel_left_seconds === 'number') changeRow('inventory_lines', line, { fuel_left_seconds: null }, tag);
+  }
+
+  // Like the database's private.light_given_back (…_magic_loop_cast_undo.sql): the light a cast put out, as the cast's
+  // Undo gives it back (the toast's and the log's alike): relit from now with the time it had left at the cast; or,
+  // when its line is no longer the character's (handed on, not approved, none left), no light at all.
+  function lightGivenBack(row: Row, back: Row): Row {
+    const lineId = (back.line_id ?? null) as string | null;
+    const carried = lineId === null || tables.inventory_lines.some((l) => l.id === lineId && l.actor_id === row.actor_id && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1);
+    if (!carried) {
+      return { line_id: null, spell_id: null, type_id: null, name: '', lit_at: null, burn_seconds: null, full_seconds: null, warn_seconds: null, left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, before_cast: null };
+    }
+    const lit = back.lit_at !== null && back.lit_at !== undefined;
+    return {
+      line_id: lineId, spell_id: back.spell_id ?? null, type_id: back.type_id ?? null, name: back.name ?? '',
+      lit_at: lit ? clockNow(row.campaign_id) : null, burn_seconds: lit ? (back.kept ?? null) : (back.burn_seconds ?? null), full_seconds: back.full_seconds ?? null,
+      warn_seconds: back.warn_seconds ?? null, left_seconds: lit ? null : (back.left_seconds ?? null), consumed: back.consumed === true,
+      fuel_item: back.fuel_item ?? null, keep_lit: back.keep_lit === true, out_at: back.out_at ?? null,
+      before_cast: back.before_cast && typeof back.before_cast === 'object' ? back.before_cast : null,
+    };
   }
 
   // Like set_spells (dec-8 piece A): the GM alone sets what is ready, chosen and cast.

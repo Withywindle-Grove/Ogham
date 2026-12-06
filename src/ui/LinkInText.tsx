@@ -5,7 +5,8 @@
 // by an invisible box over the words, so the line keeps its height (the named exception to the 8 px gap, Component
 // patterns 5). A link whose entry can't be found, or of a kind the app can't open, is its label in plain words.
 // First use: the facts on the GM's place page (the place facts and the town watch's leads); then an item's notes on its
-// sheet and its entry (pp-10, `LinkedNote` in src/app/LinkedNote.tsx).
+// sheet and its entry (pp-10, `LinkedNote` in src/app/LinkedNote.tsx); and a power's spell in a trait entry's Powers at
+// creation's pick step (mg-12, `TraitListStep.tsx`).
 import { Fragment } from 'react';
 import { linkParts, type LinkMark } from '../modules/library/linkMarks.ts';
 import './LinkInText.css';
