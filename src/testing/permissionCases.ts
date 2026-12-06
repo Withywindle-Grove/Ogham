@@ -1190,6 +1190,11 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can put a status on any character, with a secret timer', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: true }, status: fenSight }), true),
   rule("a player can't keep a status's timer secret", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: true }, status: fenSight }), false),
   rule("an outsider can't put a status on anyone", 'outsider', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: muddyBoots }), false),
+  // pp-26 (#629): the add's caster, its length's figures and the status it ends in the same request; still the GM's.
+  rule('the GM can put a status on with its caster and the figures of its length', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...fenSight, secret: false, caster: w.ash.id, figures: { level: 3 } } }), true),
+  rule("a player can't put a status on with a caster", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, caster: w.wren.id } }), false),
+  rule('the GM can end one status and put another on in one request', 'gm', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('ash')).id } }), true),
+  rule("a player can't end a status by putting another on", 'playerA', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('wren')).id } }), false),
   rule('a player can remove a status from their own character', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), true),
   rule("a player can't remove a status from someone else's character", 'playerB', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), false),
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),

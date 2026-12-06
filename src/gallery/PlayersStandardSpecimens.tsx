@@ -105,18 +105,19 @@ const SAVES = [
 export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Status rings: tones, a long name, 0 left, 999, no end, an unknown icon, a hidden time; the sheet's big ring">
+      <Specimen name="Status rings: tones, a long name, 0 left, 999, no end, an unknown icon, a hidden time, until a rest (pp-16); the sheet's big ring">
         <div className="gallery__col">
           <StatusRingRow>
-            <StatusRing name="Torch-lit" icon="flame" tone="light" fraction={4 / 6} words="4 turns" label="Torch-lit, 4 turns left. Details" onOpen={none} />
-            <StatusRing name="Blessed" icon="star" tone="boon" fraction={1 / 6} words="1 turn" label="Blessed, 1 turn left. Details" onOpen={none} />
-            <StatusRing name="Poisoned" icon="drop" tone="harm" fraction={2 / 3} words="2 days" label="Poisoned, 2 days left. Details" onOpen={none} />
-            <StatusRing name="Soaked to the bone by the long causeway's rain" icon="snowflake" tone="harm" fraction={3 / 4} words="12 turns" label="Soaked to the bone by the long causeway's rain, 12 turns left. Details" onOpen={none} />
+            <StatusRing name="Torch-lit" icon="flame" tone="light" fraction={4 / 6} words="4 turns left" label="Torch-lit, 4 turns left. Details" onOpen={none} />
+            <StatusRing name="Blessed" icon="star" tone="boon" fraction={1 / 6} words="1 turn left" label="Blessed, 1 turn left. Details" onOpen={none} />
+            <StatusRing name="Poisoned" icon="drop" tone="harm" fraction={2 / 3} words="2 days left" label="Poisoned, 2 days left. Details" onOpen={none} />
+            <StatusRing name="Soaked to the bone by the long causeway's rain" icon="snowflake" tone="harm" fraction={3 / 4} words="12 turns left" label="Soaked to the bone by the long causeway's rain, 12 turns left. Details" onOpen={none} />
             <StatusRing name="Reed ward" icon="shield" tone="boon" fraction={0} words="ran out" label="Reed ward, ran out. Details" onOpen={none} />
-            <StatusRing name="Fen-sight" icon="eye-half" tone="neutral" fraction={1} words="999 turns" label="Fen-sight, 999 turns left. Details" onOpen={none} />
+            <StatusRing name="Fen-sight" icon="eye-half" tone="neutral" fraction={1} words="999 turns left" label="Fen-sight, 999 turns left. Details" onOpen={none} />
             <StatusRing name="Down" icon="bed" tone="harm" fraction={null} endless words="until removed" label="Down, until removed. Details" onOpen={none} />
-            <StatusRing name="Muddy boots" icon="no-such-symbol" fraction={1 / 2} words="3 turns" label="Muddy boots, 3 turns left. Details" onOpen={none} />
+            <StatusRing name="Muddy boots" icon="no-such-symbol" fraction={1 / 2} words="3 turns left" label="Muddy boots, 3 turns left. Details" onOpen={none} />
             <StatusRing name="Marked" icon="lock" tone="harm" fraction={null} words="time hidden" label="Marked, active. Details" onOpen={none} />
+            <StatusRing name="Lamp-dazzle" icon="eye-half" tone="harm" fraction={1} words="until you rest" label="Lamp-dazzle, until you rest. Details" onOpen={none} />
             <StatusRing name="Can't cast" fraction={null} endless words="while worn" label="Can't cast, while worn. Details" onOpen={none} />
           </StatusRingRow>
           <div className="gallery__row">

@@ -3079,7 +3079,8 @@ export function createFakeDb(): FakeWorld {
   const statusRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     add_status: (args, tag) => {
       const done = requestTargets('character_statuses', tag);
-      if (done.length > 0) return { data: tables.character_statuses.filter((st) => done.includes(st.id)).map((st) => ({ ...st })), error: null };
+      // pp-26 (20261206010000): a repeat returns what the first call put on, not the status it ended.
+      if (done.length > 0) return { data: tables.character_statuses.filter((st) => done.includes(st.id) && st.id !== args.end_status).map((st) => ({ ...st })), error: null };
       const actors = Array.isArray(args.actors) ? args.actors : [];
       const name = String(args.status_name ?? '').trim();
       if (actors.length === 0) return plain('Who has it?');
@@ -3092,11 +3093,28 @@ export function createFakeDb(): FakeWorld {
       const condition = typeof args.condition_id === 'string' && args.condition_id.trim() ? args.condition_id.trim() : null;
       const levels = Array.isArray(args.levels) ? (args.levels as Row[]).map((l) => ({ id: String(l.id ?? l.name), name: String(l.name ?? '').trim() })) : null;
       const now = clockNow(args.campaign);
+      // pp-26: the caster (a character of this campaign), the length's figures (only with a timer; a secret length's
+      // in the GM's table) and a running status ended in the same request, after the new one is on.
+      const caster = typeof args.caster === 'string' ? args.caster : null;
+      if (caster && !tables.actors.some((a) => a.id === caster && a.campaign_id === args.campaign)) return plain('Whose is it? Pick a character in this campaign.');
+      const figuresIn = args.length_figures as Row | null | undefined;
+      const figureKeys = ['level', 'spellLevel', 'roll'];
+      if (figuresIn !== null && figuresIn !== undefined) {
+        const bad = typeof figuresIn !== 'object' || Array.isArray(figuresIn) || Object.entries(figuresIn).some(([k, v]) => !figureKeys.includes(k) || typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 9999);
+        if (bad) return plain("The length's figures are whole numbers from 1 to 9999.");
+      }
+      const figures = figuresIn && Object.keys(figuresIn).length > 0 ? figuresIn : null;
+      if (figures && timer === null) return plain('Only a timed status keeps the figures of its length.');
+      const ending = typeof args.end_status === 'string' ? tables.character_statuses.find((st) => st.id === args.end_status && st.campaign_id === args.campaign) : undefined;
+      if (typeof args.end_status === 'string' && !ending) return refused("You don't have permission to do that.");
+      if (ending && (ending.undone || ending.ended_at !== null)) return plain('That status has already ended.');
       const touched: Row[] = [];
       for (const who of actors) {
         if (!mayPlayActor(args.campaign, who)) return refused("You don't have permission to do that.");
         const found = tables.character_statuses.find(
-          (st) => st.actor_id === who && st.ended_at === null && !st.undone && (condition ? st.condition_id === condition : st.condition_id === null && String(st.name).toLowerCase() === name.toLowerCase()),
+          (st) =>
+            st.actor_id === who && st.ended_at === null && !st.undone && st !== ending &&
+            (condition ? st.condition_id === condition : st.condition_id === null && String(st.name).toLowerCase() === name.toLowerCase()),
         );
         if (found) {
           if (found.stacking && Number(found.stacks) < 99) changeRow('character_statuses', found, { stacks: Number(found.stacks) + 1 }, tag);
@@ -3108,13 +3126,15 @@ export function createFakeDb(): FakeWorld {
           id: newId('status'), campaign_id: args.campaign, actor_id: who, name, condition_id: condition, icon: args.icon ?? null, stacks: 1, stacking: args.stacking === true,
           levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !hidden ? now + timer : null,
           total_seconds: hidden ? null : timer, unit: timer !== null && !hidden ? (args.timer_unit ?? null) : null, secret: hidden, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
+          caster_id: caster, length_figures: hidden ? null : figures, ended_for: null,
           undone: false, version: 1, created_at: new Date().toISOString(),
         };
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
-        if (hidden) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, version: 1 });
+        if (hidden) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
         touched.push(row);
       }
+      if (ending) changeRow('character_statuses', ending, { ended_at: now, end_reason: 'removed', ended_for: touched[0]?.id ?? null }, tag);
       return { data: touched.map((st) => ({ ...st })), error: null };
     },
     remove_status: (args, tag) => {

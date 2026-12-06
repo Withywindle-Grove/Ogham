@@ -687,7 +687,8 @@ describe("the Statuses row as rings (plan m5b-creation-retest-3 F)", () => {
       .split(" ")
       .map(Number);
     expect(drawn! / length!).toBeCloseTo(2 / 3, 3);
-    expect(venom.textContent).toBe("Bog adder venom4 turns");
+    // The time left in words under the ring (64-C1, pp-16, #629).
+    expect(venom.textContent).toBe("Bog adder venom4 turns left");
     // A typed status: no symbol named (the first letter), no tone (ink), no end (dashed, no arc).
     expect(boots.querySelector(".status-ring__letter")?.textContent).toBe("M");
     expect(boots.querySelector(".status-ring__track--endless")).not.toBeNull();
@@ -782,8 +783,9 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     await openPlayer(user);
     const row = await screen.findByRole("group", { name: "Statuses" });
     expect(ringsIn(row)).toBe(3);
-    // Three or more: the ring alone, its name and time in its label.
-    expect(row.querySelector(".status-ring__name")).toBeNull();
+    // Three or more on a phone (the rings on their own row): tiles, the name and time left under each ring (64-C1;
+    // Francis, 6 Dec, "C"; #629). A tablet held sideways keeps the ring alone.
+    expect(row.querySelectorAll(".status-ring__name").length).toBe(3);
     const more = within(row).getByRole("button", { name: "3 more: see every status" });
     expect(more.textContent).toBe("+3");
     const sheet = await opensSheet(user, more, "Statuses");

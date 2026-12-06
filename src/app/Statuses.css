@@ -360,3 +360,11 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* + Status's ask for a condition's length (pp-16, frame 64-C4): each figure's label over its stepper. */
+.add-status__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
