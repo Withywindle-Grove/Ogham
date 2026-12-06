@@ -3,7 +3,8 @@
 // a level 3 Lantern Warden with no armour worn who picked Bark hide and a 48-letter gift from the Hedge gifts list.
 // Purposes, in plain words:
 //   1. 64-A1, A4, A5: the Armour class tile reads 15, the picked Bark hide counted in, with its at-times line "16 in the
-//      dark" from the long-named gift, at 1,180 × 820, 1,440 × 900 and 375, light and dark.
+//      dark" from the long-named gift, and the Fever tile counts the gift's +1 (12), at 1,180 × 820, 1,440 × 900 and
+//      375, light and dark.
 //   2. 64-A2: tapped, its Breakdown names the kindred's and Bark hide's rows and the long-named gift's at-times row, not
 //      added in, and the 48-letter name fits (nothing runs past the screen).
 //   3. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
@@ -30,6 +31,9 @@ for (const size of SIZES) {
       const tile = page.getByRole('button', { name: TILE });
       await expect(tile.locator('.stat-tile__value')).toHaveText('15');
       await expect(tile.locator('.stat-tile__at-times')).toHaveText('16 in the dark');
+      // The long-named gift's +1 to Fever is counted on the Save tile (13 without it): the sheet passes the picks to the
+      // save working.
+      await expect(page.getByRole('button', { name: 'Fever 12: where it comes from' }).locator('.stat-tile__value')).toHaveText('12');
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/${size.frame}-traits-counted-${size.name}-${scheme}.png` });
