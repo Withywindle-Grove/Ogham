@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import type { Value } from '../library/expression.ts';
 import { allowedByRule, currentForm, equipBlocks, formsOf, limitsInPlay, weaponRuleFor, weaponRuleVerdict } from './equipWarnings.ts';
 
-const thunderTube = { id: 'reed-thunder-tube', name: 'Reed thunder-tube', slot: 'hand', hands: 2, weaponTags: ['Thunder-tube', 'Missile'] };
-const eelKnife = { id: 'eel-knife', name: 'Eel knife', slot: 'hand', hands: 1, weaponTags: ['Melee'] };
+const thunderTube = { id: 'reed-thunder-tube', name: 'Reed thunder-tube', category: 'weapon', slot: 'hand', hands: 2, weaponTags: ['Thunder-tube', 'Missile'] };
+const eelKnife = { id: 'eel-knife', name: 'Eel knife', category: 'weapon', slot: 'hand', hands: 1, weaponTags: ['Melee'] };
 const ironCoat = { id: 'iron-coat', name: 'Iron coat', slot: 'armour', armourType: 'heavy' };
 const reedShield = { id: 'reed-shield', name: 'Reed shield', slot: 'shield', material: ['wood'] };
 
