@@ -2,12 +2,17 @@
 // Spec scene-pack, piece B (#205; sf-6b, sf-24, l4-2, sb4-4; page 44, DT1, DT2, TR1, approved 2026-11-26 as redrawn;
 // page 50, approved 2026-11-28): the place card's detail rows and the book's fold. Seam 2, the parts drawn in a test.
 // Invented names only (the Ferryman, Old Harl, Lamp oil, Mother Sedge). In plain words:
-//   1. A piece that carries a row says "Only you see these details." when shown and "Only you see this." when hidden;
-//      its stat line or item no longer stands in the small line, a value does; a piece with no row is as before.
+//   1. A piece that carries a row says no "Only you see these details." and no "Only you see this.", shown or hidden
+//      (fxl-2; page 67, 67-4); its stat line or item no longer stands in the small line, a value does; a piece with
+//      no row is as before.
 //   2. A tap on any row, full or short, opens its one pop-up.
-//   3. A person's Carries line: under her name inside her row on a phone, after her row on a tablet.
+//   3. A person's Carries line: under her name inside her row on a phone, after her row on a tablet; no label over it.
 //   4. The fold ends with the rows left for it, under "Stat line" (one) or "Stat lines" (two or more) and "Items", then
 //      the quiet line where pieces carry lines; with nothing left, the quiet line alone. It keeps no eye.
+//   5. Count alone (fxl-6; 67-3 B): under a Treasure piece whose words are only the thing's name, its row reads "×12"
+//      and its rule, spoken "Lamp oil, 12: read it"; any other word, another kind of piece or the fold keeps the name;
+//      no count shows the rule alone; no count and no rule keep the name; ×999 reads whole.
+//   6. An item's row (fxl-7; 67-3 A): its weapon's figures, then its rule, each on its own line.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -33,18 +38,20 @@ const draw = (p: Piece, details: HandRow<BookDetail>[] | null, extra: Partial<Pa
     </ul>,
   );
 
-describe('1. the label under a piece (l4-2)', () => {
-  // Purpose: a shown piece that carries a row says "Only you see these details.": the players see its words, not the row.
-  it('says "these details" under a shown piece', () => {
+describe('1. no label under a piece (fxl-2, replacing l4-2)', () => {
+  // Purpose: a shown piece that carries a row says neither label: its rows follow its words with no mark (⚑ 6 A).
+  it('says no "these details" under a shown piece', () => {
     draw(sailcloth(true), [full(ferryman, '3')]);
-    expect(screen.getByText('Only you see these details.')).toBeTruthy();
+    expect(screen.queryByText('Only you see these details.')).toBeNull();
     expect(screen.queryByText('Only you see this.')).toBeNull();
+    expect(screen.queryByText(/Only you see/)).toBeNull();
   });
 
-  // Purpose: a hidden piece says "Only you see this.": none of it has reached the players.
-  it('says "this" under a hidden piece', () => {
+  // Purpose: a hidden piece says no "Only you see this.": its closed eye tells it.
+  it('says no "this" under a hidden piece', () => {
     draw(sailcloth(false), [full(ferryman, '3')]);
-    expect(screen.getByText('Only you see this.')).toBeTruthy();
+    expect(screen.queryByText(/Only you see/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show players' })).toBeTruthy();
   });
 
   // Purpose: the stat line moves to its row, so the small line no longer repeats it; a treasure's value stays.
@@ -104,8 +111,8 @@ describe('3. her Carries line (page 50, finding 5; sb4-4)', () => {
     const text = row.textContent ?? '';
     expect(text.indexOf('Carries:')).toBeGreaterThan(text.indexOf('Mother Sedge'));
     expect(text.indexOf('Carries:')).toBeLessThan(text.indexOf('Level'));
-    // A shown person: her row and her line under "Only you see these details." (sb4-4).
-    expect(screen.getByText('Only you see these details.')).toBeTruthy();
+    // A shown person: her row and her line under no label (fxl-2, replacing sb4-4).
+    expect(screen.queryByText(/Only you see/)).toBeNull();
   });
 
   // Purpose: on a tablet it follows her row, as its own line.
@@ -156,5 +163,96 @@ describe('4. the fold (sf-24, F17, F18)', () => {
     render(<BookTextFold text={null} atHand={{ statLines: [full(ferryman)], items: [], onPieces: false }} />);
     await user.click(screen.getByRole('button', { name: /From the book, for the GM/ }));
     expect(screen.getByRole('button', { name: 'Ferryman: read it' })).toBeTruthy();
+  });
+});
+
+describe('5. Count alone (fxl-6; page 67, 67-3 B)', () => {
+  const item = (detail: BookDetail, count: string | null): HandRow<BookDetail> => ({ form: 'full', kind: 'item', name: detail.name, count, detail });
+  const loot = (text: string, extra: Partial<Piece> = {}): Piece => ({ ...piece('treasure', text, {}, true), ...extra });
+
+  // Purpose: under a Treasure piece whose words are only the thing's name, the row reads "×12" and the rule, no name;
+  // its spoken name still names the thing.
+  it('drops the name and keeps the count and the rule', () => {
+    draw(loot('Lamp oil.'), [item(oil, '12')]);
+    const row = screen.getByRole('button', { name: 'Lamp oil, 12: read it' });
+    expect(row.textContent).toBe('×12One flask fills a lantern once.');
+  });
+
+  // Purpose: capitals and a closing full stop don't matter; the piece's bold lead counts as its words.
+  it('reads "lamp oil" and a lead of "Lamp oil" as the name', () => {
+    draw(loot('lamp oil'), [item(oil, '12')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil, 12: read it' })).toBeTruthy();
+    cleanup();
+    draw(loot('', { lead: 'Lamp oil' }), [item(oil, '12')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil, 12: read it' })).toBeTruthy();
+  });
+
+  // Purpose: any other word in the piece's words keeps the row's name, a hoard's lead word too.
+  it('keeps the name when the piece says more', () => {
+    draw(loot('Lamp oil, in a wicker hamper.'), [item(oil, '12')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toContain('Lamp oil ×12');
+    cleanup();
+    draw(loot('Lamp oil', { lead: 'Crate' }), [item(oil, '12')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toContain('Lamp oil ×12');
+  });
+
+  // Purpose: no count shows the rule alone; no count and no rule keeps the name, so there is still a row to tap.
+  it('shows the rule alone with no count, and the name with neither', () => {
+    draw(loot('Lamp oil.'), [item(oil, null)]);
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('One flask fills a lantern once.');
+    cleanup();
+    draw(loot('Lamp oil.'), [item({ ...oil, rule: null }, null)]);
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil');
+  });
+
+  // Purpose: a count of 999 reads whole, "×999".
+  it('reads ×999 whole', () => {
+    draw(loot('Lamp oil'), [item(oil, '999')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil, 999: read it' }).textContent).toBe('×999One flask fills a lantern once.');
+  });
+
+  // Purpose: only a Treasure piece's row drops its name: the same words on another kind of piece, and the fold, keep it.
+  it('keeps the name under any other piece and in the fold', async () => {
+    draw({ ...loot('Lamp oil.'), kind: 'other' }, [item(oil, '12')]);
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toContain('Lamp oil ×12');
+    cleanup();
+    const user = userEvent.setup();
+    render(<BookTextFold text={null} atHand={{ statLines: [], items: [item(oil, '12')], onPieces: false }} />);
+    await user.click(screen.getByRole('button', { name: /From the book, for the GM/ }));
+    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toContain('Lamp oil ×12');
+  });
+});
+
+describe("6. an item's row (fxl-7; page 67, 67-3 A)", () => {
+  const fire: BookDetail = {
+    name: 'Flask of marsh-fire',
+    figures: [
+      { label: 'Damage', value: '1d8' },
+      { label: 'Range', value: '10 / 30 / 50 ft' },
+    ],
+    rule: 'Thrown and lit, it bursts where it lands.',
+    shown: block([]),
+    source: null,
+  };
+  const row = (detail: BookDetail): HandRow<BookDetail> => ({ form: 'full', kind: 'item', name: detail.name, count: '6', detail });
+  const crate = piece('treasure', 'Six flasks of marsh-fire, stoppered with wax.', {}, true);
+
+  // Purpose: the row reads its name and count, then the weapon's figures, then its rule, each on its own line.
+  it('reads the figures, then the rule', () => {
+    draw(crate, [row(fire)]);
+    const button = screen.getByRole('button', { name: 'Flask of marsh-fire: read it' });
+    expect(button.textContent).toBe('Flask of marsh-fire ×6Damage 1d8 Range 10 / 30 / 50 ftThrown and lit, it bursts where it lands.');
+    const figures = button.querySelector('.stat-line')!;
+    const rule = button.querySelector('.book-detail__rule')!;
+    expect(figures.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose: an item with figures and no rule still shows its own fields after them, as built; with neither, its name.
+  it('keeps its fields line with no rule', () => {
+    draw(crate, [row({ ...fire, rule: null, shown: block([{ label: 'Weight', value: '1' }]) })]);
+    expect(screen.getByRole('button', { name: 'Flask of marsh-fire: read it' }).textContent).toBe('Flask of marsh-fire ×6Damage 1d8 Range 10 / 30 / 50 ft Weight 1');
+    cleanup();
+    draw(crate, [row({ ...fire, figures: [], rule: null })]);
+    expect(screen.getByRole('button', { name: 'Flask of marsh-fire: read it' }).textContent).toBe('Flask of marsh-fire ×6');
   });
 });

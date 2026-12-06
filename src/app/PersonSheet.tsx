@@ -1,5 +1,5 @@
 // dec5-gaps piece F (#192; G-228, dg-10 to dg-16, dg-19): what a person carries, on the GM's place page. Page 50,
-// approved by Francis 2026-11-28 with findings 1, 5 and 6. Her piece gains a Carries line under "Only you see this."
+// approved by Francis 2026-11-28 with findings 1, 5 and 6. Her piece gains a Carries line, under no label since fxl-2
 // (on a phone above her stat line, finding 5); her words and arrow open her sheet, the find sheet (TR1, `HoardSheet.tsx`)
 // in the person's dress: over the title the place, her name, the piece's words, "Carries" and a row a thing (the book's
 // note under it), "Sent before" for things sent at another place, "Edit the piece's words" last; no "Send all" and no
