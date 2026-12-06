@@ -47,9 +47,10 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       if (contrast(c['on-accent']!, c.accent!) < 4.5) short.push('on-accent on accent');
       // A stat block's labels (December 5c, cr-c2) are text in the pop-up too.
       if (contrast(c['book-label']!, c.popup!) < 4.5) short.push(`book-label on popup: ${contrast(c['book-label']!, c.popup!).toFixed(2)}`);
-      // The book format's sub-headings and a book table's band (dec-10 S3): the sub-heading is text on every ground an
-      // entry sits on; the band holds a table's text.
-      for (const bg of ['page', 'surface', 'sheet', 'popup']) if (contrast(c['book-subhead']!, c[bg]!) < 4.5) short.push(`book-subhead on ${bg}: ${contrast(c['book-subhead']!, c[bg]!).toFixed(2)}`);
+      // The book format's sub-headings and a book table's band (dec-10 S3): the sub-heading (`--book-subhead`, ink in
+      // light and muted in dark since page 70's finding 1; bookLook.test.tsx holds its values) is text on every ground
+      // an entry sits on, the pop-up included; the band holds a table's text.
+      for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c.popup!) < 4.5) short.push(`${fg} on popup: ${contrast(c[fg]!, c.popup!).toFixed(2)}`);
       for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c['book-band']!) < 4.5) short.push(`${fg} on book-band: ${contrast(c[fg]!, c['book-band']!).toFixed(2)}`);
       // The Selected wash (tf-4): ink and muted text on it, and its edge against it and the pop-up behind.
       for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c.selected!) < 4.5) short.push(`${fg} on selected`);
