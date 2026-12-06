@@ -360,3 +360,48 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* + Status's ask for a condition's length (pp-16, frame 64-C4): each figure's label over its stepper. */
+.add-status__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* pp-17 (64-D1, D3): "Which ward ends?" and + Status's "Whose?": one full-width row each, its name over a muted line,
+   44 px or more and 8 px apart; a long name wraps inside its row. */
+.cap-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cap-ask__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cap-ask__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding-block: var(--space-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cap-ask__name {
+  font-weight: var(--weight-heading);
+}
+
+.cap-ask__sub {
+  color: var(--muted);
+  font-size: var(--text-14);
+}

@@ -31,6 +31,7 @@
 //               with your proposal, `players-other` with another's, `queue` the proposals' queue worked by hand
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
+//   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -679,6 +680,41 @@ line('line-arrows', wren, 'Reed arrows', { weight_coin: 1, qty: 18, stack: 20 })
 line('line-chalk', wren, 'Chalk');
 line('line-wand', wren, 'Glow wand', { category: 'magic-wand', weight_coin: 10 });
 line('line-ewer', null, 'Silver ewer', { weight_coin: 30 });
+// A table where a spell's notes name it, and links in an item's notes (#623, pp-9, pp-10), only with ?links=1: with
+// ?magic=1 too, Mire grip's notes name a table players may read (drawn where it stands) and a GM-only one (never on a
+// player's device, so it draws nothing); Wren's reed lantern's notes link a thing she may read (a fen candle) and a
+// creature she may not (a bog lurker, its label in plain words). Invented.
+if (new URLSearchParams(window.location.search).get('links') === '1') {
+  const fen = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  fen('table', 'mud-lets-go', 'Where the mud lets go', {
+    gmOnly: false,
+    die: 'd6',
+    rows: [
+      { min: 1, max: 2, result: 'At the ankles: the held creature stumbles free and falls prone' },
+      { min: 3, max: 5, result: 'At the knees' },
+      { min: 6, max: 6, result: 'Not at all' },
+    ],
+  });
+  fen('table', 'mud-whispers', 'What the mud whispers', { die: 'd4', rows: [{ min: 1, max: 4, result: 'A name the caster forgot' }] });
+  const grip = world.tables.library_entries.find((e) => e.id === 'entry-mire-grip');
+  const notes = grip ? ((grip.data as Record<string, unknown>).notes as { blocks: unknown[] } | undefined) : undefined;
+  if (notes) notes.blocks.splice(2, 0, { tableRef: 'mud-lets-go' }, { tableRef: 'mud-whispers' });
+  // The Lantern Warden's ability whose note names the same table (the rules browser's class, pp-9).
+  const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden');
+  if (warden) {
+    const data = warden.data as Record<string, unknown>;
+    const note = { blocks: [{ p: 'From level 2 the warden reads which way the mud will give.' }, { tableRef: 'mud-lets-go' }] };
+    data.abilities = [...(Array.isArray(data.abilities) ? data.abilities : []), { name: 'Mud sense', note }];
+  }
+  // Prepared, so the Magic tab opens its whole description.
+  const play = world.tables.character_play.find((p) => p.actor_id === wren);
+  if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });
+  fen('item', 'fen-candle', 'Fen candle', { category: 'gear', weightCoin: 1, description: 'A stub of rush and tallow that burns green.' });
+  fen('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A thing of reeds and mud.' });
+  const lanternNotes = 'Burns a [[item:fen-candle|fen candle]] a night; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
+  line('line-reed-lantern', wren, 'Reed lantern', { weight_coin: 10, item_data: { notes: lanternNotes }, source_pack_id: 'pack-fen' });
+}
 // Take from the stash (K12, PK4b), only with ?stash=1: a stack of 999 with a long name (the "Take" sheet), and a heavy
 // chest that puts Wren over the limit (the toast's warning).
 if (new URLSearchParams(window.location.search).get('stash') === '1') {
@@ -814,6 +850,9 @@ if (findsFlag) {
     return undone === null ? 'nothing to undo' : undone.ok ? 'ok' : undone.message;
   };
 }
+/** The rushlight's rule with &lights=rule (pp-15; invented). */
+const LIGHT_RULE_NOTES =
+  'Lights a 30-foot circle. Put down, it keeps burning; dropped in a fight, it goes out on 1–2 on a d6. Hung over the water from an [[item:eel-trap|eel trap]], it draws eels. A [[item:tinder-box|tinder box]] lights it.';
 // A light (M5 step 7, invented): River Rules' rushlight, used up when it burns out, and four of them in Wren's pack,
 // so Light lights one in one tap (key journey 5).
 world.tables.library_entries.push({
@@ -822,7 +861,18 @@ world.tables.library_entries.push({
   kind: 'lightType',
   pack_entry_id: 'rushlight',
   name: 'Rushlight',
-  data: { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+  data: {
+    id: 'rushlight',
+    name: 'Rushlight',
+    duration: 6,
+    unit: 'turn',
+    radius: '30 ft',
+    warnAt: 1,
+    consumed: true,
+    // &lights=rule (pp-15, 64-B2, 64-B4): the light type's rule, long enough to wrap on a phone, with one link mark to a
+    // thing the setting holds (it opens) and one to a thing it doesn't (its label in plain words).
+    ...(new URLSearchParams(window.location.search).get('lights') === 'rule' ? { notes: LIGHT_RULE_NOTES } : {}),
+  },
 });
 line('line-rushlights', wren, 'Rushlights', { category: 'light', qty: 4, stack: 10, item_data: { lightTypeId: 'rushlight' } });
 // &lights=several (PL8's Light button, the local review): two reed lamps too, so the Light pop-up's Light opens
@@ -1900,12 +1950,19 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
 // ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
 // ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
+// ?p1=saves|savesmessy|saves20|savesshort|savesstop: save and armour class bonuses, the tiles' at-times lines (pp-24;
+// with the pack's short words, pp-15) and the save's sheet with its stops (pp-30; layoutSaveBonuses.ts).
 // ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
 const p1Head = p1Flag === '1' ? 'four' : p1Page?.P1_HEADS.find((h) => h === p1Flag);
 if (p1Page && p1Head) {
   const p1Id = await p1Page.addP1Character(world, { gm, sam, fenPack, head: p1Head });
+  // ?p1=timed: the GM's clock moving on while the page is open, `window.__timedEnds` (pp-16, frames 64-C3, C6).
+  if (p1Head === 'timed') {
+    const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
+    (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
+  }
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);
@@ -2294,6 +2351,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const session = (await world.db.rpc('start_session' as never, { campaign } as never)) as unknown as { data: { id: string; version: number } | null };
     if (sessionFlag === 'paused' && session.data) await world.db.rpc('end_session' as never, { session: session.data.id, seen_version: session.data.version } as never);
   }
+  // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
+  if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
   // &party=five (S12, the marching order as circles): five in the party, in two ranks; Ash's statuses as above, Tam
   // Exhausted ×2, Pell's hit points not set (— of 9), and Wren the caller (the campaign's settings, clr-1).
   if (new URLSearchParams(window.location.search).get('party') === 'five') {
@@ -2309,6 +2370,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     });
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 6, hp_max: 8 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 9, hp_max: 12 });
+    // &bonus=1 (pp-33, #637; page 66, 66-C6): Ash holds +4 bonus hit points and the long-named Bram +999, said under
+    // the circles' small bars.
+    if (new URLSearchParams(window.location.search).get('bonus') === '1') {
+      Object.assign(world.tables.actors.find((a) => a.id === ash)!, { bonus_hp: 4, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+      Object.assign(world.tables.actors.find((a) => a.id === ids[1])!, { bonus_hp: 999, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+    }
     // Tam's status carries a symbol of the approved set (T10 draws Exhausted with the stone); Ash's typed ones have none,
     // so they show the Status ring's letter fallback.
     status('status-tam', { actor_id: ids[0], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });

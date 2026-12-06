@@ -14,7 +14,9 @@
 //     waits for the GM;
 //   * the transaction setting the function uses can't be set by a player to answer their own send_request;
 //   * review fix, round 1 (migration 20261126100000_dec16_tc12_ask_only_offered_shop.sql): a shop not shown, closed,
-//     or not in the town the group is in answers nothing at once; the price said is the entry's, never the prompt's.
+//     or not in the town the group is in answers nothing at once; the price said is the entry's, never the prompt's;
+//   * ticket #619 (pp-3, migration 20261205210000_pp1_value_off_face.sql): a thing that starts unidentified (a cursed
+//     ring) gets no price at once, even set in today: the request waits for the GM, and the stored request holds no price.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -55,6 +57,8 @@ const HOOK = 'tc12-boat-hook';
 const FAR = 'tc12-far-lamp';
 // Its availability in plain words (tac-6, ticket #267).
 const SHAWL = 'tc12-river-shawl';
+// Cursed, so it starts unidentified (pp-3, #619).
+const GREY_RING = 'tc12-grey-ring';
 
 async function makePack(person: Person, name: string, items: Record<string, unknown>[]) {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version: '0.1' }, items }));
@@ -67,7 +71,7 @@ async function makePack(person: Person, name: string, items: Record<string, unkn
 beforeAll(async () => {
   world = await buildWorld();
   const chance = (id: string, c: string) => ({ id, name: id, category: 'gear', value: { herons: 2 }, availability: { chance: c } });
-  const packId = await makePack(world.gm, 'TC12 fen goods', [chance(OIL, '3-in-6'), chance(ROPE, '3-in-6'), chance(TRAP, 'always'), chance(GLASS, '1-in-6'), chance(HOOK, '2-in-6'), { id: SHAWL, name: SHAWL, category: 'gear', value: { herons: 2 }, availability: 'towns only' }]);
+  const packId = await makePack(world.gm, 'TC12 fen goods', [chance(OIL, '3-in-6'), chance(ROPE, '3-in-6'), chance(TRAP, 'always'), chance(GLASS, '1-in-6'), chance(HOOK, '2-in-6'), { id: SHAWL, name: SHAWL, category: 'gear', value: { herons: 2 }, availability: 'towns only' }, { id: GREY_RING, name: 'Ring of Still Water', appearsAs: 'Grey ring', category: 'gear', value: { herons: 9 }, cursed: true, availability: { chance: '3-in-6' } }]);
   await as(world.gm, attachPack, { campaignId: world.campaignId, packId });
   const otherPackId = await makePack(world.gm, 'TC12 barrow goods', [chance(FAR, '3-in-6')]);
   await as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId: otherPackId });
@@ -147,6 +151,21 @@ describe('answered at once from the day\'s stock (tn-7)', () => {
     expect((line[0]!.after as { answer: { price: string } }).answer.price).toBe('2 herons');
     const unpriced = await ask(prompt(OIL, ''));
     expect([unpriced.status, unpriced.answer]).toEqual(['answered', { kind: 'buy', result: 'inStock', price: '2 herons', note: '' }]);
+  });
+});
+
+describe('a thing that starts unidentified gets no price at once (pp-3, #619)', () => {
+  // Purpose: a player's ask for a cursed ring the GM set in today waits for the GM with no price said, and the request
+  // the player reads holds none; a plain thing set in today is still answered at its price.
+  it('waits for the GM, with no price on the answer or the stored request', async () => {
+    expect(await set(GREY_RING, 'in')).toMatchObject({ ok: true });
+    const asked = await ask({ ...prompt(GREY_RING, '9 herons'), item: 'Grey ring' });
+    expect([asked.status, asked.answer]).toEqual(['waiting', null]);
+    const stored = must(await world.playerA.db.from('requests').select('*').eq('id', asked.id));
+    expect(stored[0]).toMatchObject({ prompt: { price: '' } });
+    expect(JSON.stringify(stored)).not.toContain('9 herons');
+    expect(await set(OIL, 'in')).toMatchObject({ ok: true });
+    expect((await ask(prompt(OIL))).answer).toEqual({ kind: 'buy', result: 'inStock', price: '2 herons', note: '' });
   });
 });
 

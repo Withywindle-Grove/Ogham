@@ -50,7 +50,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,
   'time.downtime': WAITING,
-  'town.askFor': WAITING,
 };
 
 // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as

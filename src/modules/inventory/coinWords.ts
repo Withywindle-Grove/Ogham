@@ -94,6 +94,15 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
   return line === NO_COIN ? '' : line;
 }
 
+/** An entry's price as a pack writes it ({ "gp": 40 } → "40 gp"), as the database's private.price_words says it. */
+export function priceText(value: unknown): string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([, amount]) => typeof amount === 'number')
+    .map(([coin, amount]) => `${String(amount)} ${coin}`)
+    .join(' ');
+}
+
 /**
  * A cost written in the setting's coin words read back as coins (K7: what "Spend N" fills in): "4 herons", "1 crown, 2
  * herons", "1,000 bits and 3 herons". Each part is a whole number and one of the setting's coins by its key, label,

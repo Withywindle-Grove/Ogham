@@ -105,18 +105,19 @@ const SAVES = [
 export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Status rings: tones, a long name, 0 left, 999, no end, an unknown icon, a hidden time; the sheet's big ring">
+      <Specimen name="Status rings: tones, a long name, 0 left, 999, no end, an unknown icon, a hidden time, until a rest (pp-16); the sheet's big ring">
         <div className="gallery__col">
           <StatusRingRow>
-            <StatusRing name="Torch-lit" icon="flame" tone="light" fraction={4 / 6} words="4 turns" label="Torch-lit, 4 turns left. Details" onOpen={none} />
-            <StatusRing name="Blessed" icon="star" tone="boon" fraction={1 / 6} words="1 turn" label="Blessed, 1 turn left. Details" onOpen={none} />
-            <StatusRing name="Poisoned" icon="drop" tone="harm" fraction={2 / 3} words="2 days" label="Poisoned, 2 days left. Details" onOpen={none} />
-            <StatusRing name="Soaked to the bone by the long causeway's rain" icon="snowflake" tone="harm" fraction={3 / 4} words="12 turns" label="Soaked to the bone by the long causeway's rain, 12 turns left. Details" onOpen={none} />
+            <StatusRing name="Torch-lit" icon="flame" tone="light" fraction={4 / 6} words="4 turns left" label="Torch-lit, 4 turns left. Details" onOpen={none} />
+            <StatusRing name="Blessed" icon="star" tone="boon" fraction={1 / 6} words="1 turn left" label="Blessed, 1 turn left. Details" onOpen={none} />
+            <StatusRing name="Poisoned" icon="drop" tone="harm" fraction={2 / 3} words="2 days left" label="Poisoned, 2 days left. Details" onOpen={none} />
+            <StatusRing name="Soaked to the bone by the long causeway's rain" icon="snowflake" tone="harm" fraction={3 / 4} words="12 turns left" label="Soaked to the bone by the long causeway's rain, 12 turns left. Details" onOpen={none} />
             <StatusRing name="Reed ward" icon="shield" tone="boon" fraction={0} words="ran out" label="Reed ward, ran out. Details" onOpen={none} />
-            <StatusRing name="Fen-sight" icon="eye-half" tone="neutral" fraction={1} words="999 turns" label="Fen-sight, 999 turns left. Details" onOpen={none} />
+            <StatusRing name="Fen-sight" icon="eye-half" tone="neutral" fraction={1} words="999 turns left" label="Fen-sight, 999 turns left. Details" onOpen={none} />
             <StatusRing name="Down" icon="bed" tone="harm" fraction={null} endless words="until removed" label="Down, until removed. Details" onOpen={none} />
-            <StatusRing name="Muddy boots" icon="no-such-symbol" fraction={1 / 2} words="3 turns" label="Muddy boots, 3 turns left. Details" onOpen={none} />
+            <StatusRing name="Muddy boots" icon="no-such-symbol" fraction={1 / 2} words="3 turns left" label="Muddy boots, 3 turns left. Details" onOpen={none} />
             <StatusRing name="Marked" icon="lock" tone="harm" fraction={null} words="time hidden" label="Marked, active. Details" onOpen={none} />
+            <StatusRing name="Lamp-dazzle" icon="eye-half" tone="harm" fraction={1} words="until you rest" label="Lamp-dazzle, until you rest. Details" onOpen={none} />
             <StatusRing name="Can't cast" fraction={null} endless words="while worn" label="Can't cast, while worn. Details" onOpen={none} />
           </StatusRingRow>
           <div className="gallery__row">
@@ -179,6 +180,29 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           figureHead
           modifiers={['Spell ward: +1 from Wit.', 'Spell ward: +2 from Bog folk.', 'Vs mire: +1 from Bog folk.']}
           rule={['Roll d20 at the table; meet or beat the number and you are spared the worst of it.']}
+          source="Fen sample"
+          onClose={none}
+        />
+      </Specimen>
+      <Specimen name="The breakdown sheet's working rows (pp-30; 42-26): the class's number, a counted bonus with the number it gives, then &quot;Only at times&quot; over the rows each ending &quot;→ N&quot;; a row the stop held back says so quietly">
+        <BreakdownSheet
+          preview
+          title="Fever"
+          figure="2"
+          figureHead
+          lead="When struck by a bog lurker's spit or a cursed draught."
+          roll={{ die: 20, words: 'Roll d20: 2 or higher succeeds.' }}
+          moreRolls={[{ die: 20, words: 'Vs venom: 1 or higher succeeds.' }]}
+          working={{
+            counted: [
+              { words: 'Lantern Warden at level 12', number: 4 },
+              { words: '+2 from Bog folk', number: 2 },
+            ],
+            atTimes: [
+              { words: 'Vs venom: +2 from Bog folk, +1 from the Reed-sworn oath of the Drowned Cairn', number: 1, quiet: 'no lower than 1' },
+              { words: 'Vs magic: +1 from Lore', number: 1 },
+            ],
+          }}
           source="Fen sample"
           onClose={none}
         />

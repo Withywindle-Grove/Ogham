@@ -465,7 +465,7 @@ export function CarrierItems({
                     inflicts={inflicts}
                     modeView={state}
                     // A rule's every-weapon die (of-8) with this line's patch deltas: the die the Attack sheet rolls.
-                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0)}
+                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0, (item as Record<string, unknown>).weapon)}
                     tiny={tiny}
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}

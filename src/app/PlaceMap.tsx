@@ -87,7 +87,7 @@ export function AddPlaceMap({
   const [failedHere, setFailedHere] = useState(false);
 
   const undo = async (assetId: string): Promise<void> => {
-    const found = await findLatestChange(db, campaignId, setPlaceMap.name, user.id);
+    const found = await findLatestChange(db, campaignId, setPlaceMap.name, user.id, { table: 'places', id: place.id });
     const eventId = found.kind === 'found' ? found.eventId : null;
     const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
     onChanged();

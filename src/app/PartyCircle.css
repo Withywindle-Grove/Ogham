@@ -137,6 +137,11 @@
   line-height: var(--line-heading);
 }
 
+/* Bonus hit points held (pp-33; page 66, R4): "+4 bonus" under the small bar, words alone, never wrapped. */
+.party-circle__bonus {
+  white-space: nowrap;
+}
+
 .party-circle__hp-now {
   font-family: var(--font-heading);
   font-size: var(--text-20);

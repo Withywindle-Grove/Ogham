@@ -136,7 +136,7 @@ Some rules are enforced by hooks, because written instructions alone aren't foll
 - **A new screen adds a scene** to the list in the test file.
 - First time on a computer: `npx playwright install webkit` downloads the browser (about 100–150 MB, in your user folder).
 - **In a cloud container** (Chromium, no WebKit): `npx playwright test -c playwright.chromium.config.ts <specs> --workers=2`, through `scripts/check-slot.sh`. The same checks in another browser: a filter before CI, never the final word. A WebKit-only failure (a 0.5 px rounding, a Safari font) shows only on CI or the PC (retro of loop 1, 2026-11-27).
-- **One spec file also runs in Chromium** (ruled 2026-11-25; not built: plan `dec-15-save-bonus`, row 4): the save tile's 80 px check, `tests/layout/saveBonusTile.spec.ts`, and no other. It means a second browser download (about 150 MB) on the runner and in CI and about a minute a run; no new package.
+- **One spec file also runs in Chromium** (ruled 2026-11-25; built #632, pp-24: plan `dec-15-save-bonus`, row 4): the at-times line's 80 px check, `tests/layout/saveBonusTile.spec.ts`, and no other (`playwright.config.ts`, the `chromium` project's `testMatch`). CI's Playwright image carries Chromium already, so nothing changes there; about a minute a run. **The first time on a computer**, before `npm run test:layout`, download it once (about 150 MB; no new package): `npx playwright install chromium`. Without it, that one file fails in Chromium with "Executable doesn't exist"; `npx playwright test <specs> --project=webkit` runs WebKit alone.
 
 ## The component gallery
 

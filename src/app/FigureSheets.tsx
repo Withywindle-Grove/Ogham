@@ -5,13 +5,68 @@ import { useState } from 'react';
 import './FigureSheets.css';
 import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
 import { saveGeneralRule, type Save, type Skill } from '../modules/characters/play.ts';
-import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
-import { saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
+import { BreakdownSheet, type Working, type WorkingRow } from '../ui/BreakdownSheet.tsx';
+import { saveAtTimesLine, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
-import { SaveRow } from '../ui/parts.tsx';
+import { SaveRow, type AtTimesLine } from '../ui/parts.tsx';
+import type { SavePart, SaveWorking } from '../modules/characters/saveWorking.ts';
 
 /** A roll line's parts as the Roll row and the sheet draw them: the glyph's die, the words. */
 const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.words } : null);
+
+/**
+ * A Save tile's at-times lines from its working (pp-24, row 3 of plans/dec-15-save-bonus.md): a line a condition, the
+ * number to roll then and "vs" and the condition's words, heard "against" (two sources on one condition are already one
+ * row, ruling 6). The pack's short word, where it gives one, is what the eye reads ("10 vs rot"); the tile is heard
+ * with the whole words ("10 against marsh-rot fever"; pp-15). A bonus every save shares (`shared`) is on no tile
+ * (pp-30's note 2).
+ */
+export const saveAtTimesLines = (working: SaveWorking): AtTimesLine[] =>
+  working.atTimes.map((row) => ({ number: String(row.number), words: `vs ${row.short ?? row.condition}`, heard: `against ${row.condition}` }));
+
+/** A number in the book's sign: "+2", "−1". */
+const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+/** A condition without its leading "vs" ("vs magic" → "magic"). */
+const bare = (condition: string) => condition.replace(/^vs\.?\s+/i, '').trim();
+
+/** A part in the book's sign and who gives it: "+2 from Bog folk", "+2 more from Bog folk", "+1" for the rules set's own. */
+function partWords(part: SavePart): string {
+  const from = part.from ?? (part.kind === 'kindred' ? 'your kindred' : part.kind === 'class' ? 'your class' : null);
+  return `${signed(part.bonus)}${part.more ? ' more' : ''}${from ? ` from ${from}` : ''}`;
+}
+
+/**
+ * A save's sheet from its working (pp-30; row 7 of plans/dec-15-save-bonus.md, its rulings 1, 6 and 11; frames 42-26
+ * and 42-25): a roll line a condition at times on this save ("Vs venom: 11 or higher succeeds."; none for the bonus every
+ * save shares), and the working rows. Counted: the class's number at this level (none for a character with no class,
+ * ruling 11), then a row a counted bonus with the number it gives. Only at times: a row a condition, its sources in one
+ * row (ruling 6), then each bonus every save shares, each with the number to roll then. A row the stop held back carries
+ * "no lower than 1" (or "no higher than 20"). Nothing changes the number: no rows at all, so no Modifiers. Words only:
+ * every number is the working's.
+ */
+export function saveSheetOf(working: SaveWorking, level: number | null): { rolls: { die: RollLine['sides']; words: string }[]; working: Working } {
+  const lowers = working.pass === 'atOrOver';
+  // Held at the easy stop: no lower (where high rolls succeed); held at the hard stop: the other way.
+  const quiet = (held: number | null) => (held === null ? null : (held === working.stops.easy) === lowers ? `no lower than ${held}` : `no higher than ${held}`);
+  const atTimes: WorkingRow[] = [
+    ...working.atTimes.map((r) => ({ words: `Vs ${r.condition}: ${r.parts.map(partWords).join(', ')}`, number: r.number, quiet: quiet(r.held) })),
+    ...working.shared.map((r) => ({ words: `${r.appliesWhen ? `Vs ${bare(r.appliesWhen)}` : capital(r.name)}: ${r.parts.map(partWords).join(', ')}`, number: r.number, quiet: quiet(r.held) })),
+  ];
+  const changed = working.counted.length > 0 || atTimes.length > 0;
+  const classRow: WorkingRow[] =
+    changed && working.hasClass ? [{ words: `${working.className ?? 'Your class'}${level !== null ? ` at level ${level}` : ''}`, number: working.base }] : [];
+  return {
+    rolls: working.atTimes.map((r) => {
+      const line = saveAtTimesLine(working, r.condition, r.number);
+      return { die: line.sides, words: line.words };
+    }),
+    working: {
+      counted: [...classRow, ...working.counted.map((r) => ({ words: partWords(r), number: r.number, quiet: quiet(r.held) }))],
+      atTimes,
+    },
+  };
+}
 
 /**
  * Five named tiles (the Save tile), the pack's short names, and under them the Saves line (sv-1, plan
@@ -24,31 +79,53 @@ const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.
  * play.ts saveModifierLines), none when nothing does; the rule's lines (`rules`: the host leaves the general rule out
  * while the Saves line's ⓘ says it, `savesGeneralRule`); the source. No class-and-level line
  * and no section about the character (sv-2a; the lead's ruling on ⚑ 1).
+ * With a save's working (`working`, saveWorking.ts; pp-24): the tile's figure is the counted number, with its at-times
+ * lines under it, and the sheet's head and its roll line take the same number, so tile and sheet never disagree; the
+ * sheet's Modifiers are the working's rows (`saveSheetOf`, pp-30) and its rule's lines `workedRules`. With no working
+ * (no `rolls.save`, a save of "—") the tile and sheet are as before, its Modifiers the `modifiers` lines.
  */
 export function SaveTiles({
   saves,
   rules,
+  workedRules = rules,
   rulesSets,
   source,
+  level = null,
   modifiers = () => [],
+  working = () => null,
   lineInHeading = false,
 }: {
   saves: Save[];
   rules: string[];
+  /** The rule's lines on a sheet with a working (pp-30): a save modifier is a row there, so it is not said again here. */
+  workedRules?: string[];
+  /** The character's level, for the class's row ("Lantern Warden at level 3"). */
+  level?: number | null;
   /** The campaign's rules sets as the options leave them, lowest first: the roll lines are built from them. */
   rulesSets: readonly Record<string, unknown>[];
   source: string | null;
-  /** What changes a save, one line each ("Spell ward: +1 from Lore."). */
+  /** What changes a save, one line each ("Spell ward: +1 from Lore."), for a save with no working (pp-30). */
   modifiers?: (save: Save) => readonly string[];
+  /** A save's working (saveWorking.ts), the one counting; null where nothing can be counted. */
+  working?: (save: Save) => SaveWorking | null;
   /** The Saves heading's row carries the line (sv-3, `RuleHeading`), so it isn't drawn again under the tiles. */
   lineInHeading?: boolean;
 }) {
-  const [open, setOpen] = useState<Save | null>(null);
+  const [openKey, setOpen] = useState<string | null>(null);
+  // The counted figure and its at-times lines, read from the working; the save as before where there is none.
+  const shown = saves.map((save) => {
+    const worked = working(save);
+    return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked), worked } : { ...save, worked: null };
+  });
+  const open = shown.find((s) => s.key === openKey) ?? null;
   const line = drawn(savesLine(rulesSets));
   const rolled = open ? drawn(saveOwnLine(rulesSets, open.value)) : null;
+  // With a working, the sheet's rows are its (pp-30); without one, the built Modifiers lines (saveModifierLines).
+  const sheet = open?.worked ? saveSheetOf(open.worked, level) : null;
+  const openRules = sheet ? workedRules : rules;
   return (
     <>
-      <SaveRow saves={saves} onOpen={(key) => setOpen(saves.find((s) => s.key === key) ?? null)} />
+      <SaveRow saves={shown} onOpen={setOpen} />
       {line && !lineInHeading && <RollRow die={line.die}>{line.words}</RollRow>}
       {open && (
         <BreakdownSheet
@@ -57,9 +134,9 @@ export function SaveTiles({
           figureHead
           lead={open.note}
           roll={rolled}
-          modifiers={modifiers(open)}
-          rule={rules}
-          {...(rules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
+          {...(sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(open) })}
+          rule={openRules}
+          {...(openRules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
           source={source}
           onClose={() => setOpen(null)}
         />

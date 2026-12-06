@@ -90,15 +90,16 @@ export function lightOfWords(who: string, light: string, spell = false): string 
 
 /**
  * The lit lights of everyone this person can see in the campaign, each named with its character ("Ash's torch"), as
- * the engine burns them (the hour track, the reminder card, Set time…). Null if they couldn't be loaded.
+ * the engine burns them (the hour track, the reminder card, Set time…), with its light type's id (the Light pop-up's
+ * rule, pp-15). Null if they couldn't be loaded.
  */
-export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit & { name: string })[] | null> {
+export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit & { name: string; typeId: string | null })[] | null> {
   const [lights, actors] = await Promise.all([loadLights(db, campaignId), db.from('actors').select('id, name').eq('campaign_id', campaignId)]);
   if (!lights || actors.error) return null;
   const names = new Map(((actors.data ?? []) as { id: string; name: string }[]).map((a) => [a.id, a.name]));
   return lights.flatMap((l) => {
     const lit = asLit(l);
-    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)) }] : [];
+    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)), typeId: l.typeId }] : [];
   });
 }
 

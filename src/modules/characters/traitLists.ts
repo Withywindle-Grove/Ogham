@@ -51,6 +51,22 @@ export interface TraitEntry {
    * shape): they join the sheet's Abilities rows. Absent without.
    */
   abilities?: TraitAbility[];
+  /**
+   * What the entry counts into the figures (ZS-T8, pp-14; read by bonuses.ts and saveWorking.ts in the race shape):
+   * `acBonus` a whole number or `{ value, when? }`, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
+   * Absent without.
+   */
+  acBonus?: unknown;
+  saveBonus?: unknown;
+  /** The experience bonus it adds, a whole percent (pp-23); absent without, or when it isn't a whole number. */
+  xpBonus?: number;
+  /** What it adds to retainers' loyalty, a whole number (pp-23; said in the entry's Counts line, PP8b); absent without. */
+  retainerLoyaltyBonus?: number;
+  /**
+   * The bonus hit points it grants (07 Temporary HP, ZS-T11's `byLevel` included): its Counts line names them for the
+   * character's level (pp-14, #627); the grant is PPhp1's and PPhp2's. Absent without.
+   */
+  grantsTempHp?: Record<string, unknown>;
 }
 
 /** One power a trait-list entry gives (G-213): `uses` for the dots; `spellId` the spell it casts (any attached pack). */
@@ -157,7 +173,30 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
         const money = whole(raw.money) !== null && whole(raw.money)! > 0 ? whole(raw.money)! : 0;
         const spellRoll = spellRollOf(raw.spells);
         const abilities = traitAbilitiesOf(raw.abilities);
-        return [{ id, name, min: whole(raw.min), max: whole(raw.max), blurb: text(raw.blurb) || text(raw.summary), notes: text(raw.notes), source: text(raw.source), items, ...(money > 0 ? { money } : {}), ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}), ...(spellRoll ? { spellRoll } : {}), ...(abilities.length > 0 ? { abilities } : {}) }];
+        const xpBonus = whole(raw.xpBonus);
+        const loyalty = whole(raw.retainerLoyaltyBonus);
+        return [
+          {
+            id,
+            name,
+            min: whole(raw.min),
+            max: whole(raw.max),
+            blurb: text(raw.blurb) || text(raw.summary),
+            notes: text(raw.notes),
+            source: text(raw.source),
+            items,
+            ...(money > 0 ? { money } : {}),
+            ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}),
+            ...(spellRoll ? { spellRoll } : {}),
+            ...(abilities.length > 0 ? { abilities } : {}),
+            // What it counts into the figures (ZS-T8, pp-14, pp-23).
+            ...(raw.acBonus !== undefined && raw.acBonus !== null ? { acBonus: raw.acBonus } : {}),
+            ...(raw.saveBonus !== undefined && raw.saveBonus !== null ? { saveBonus: raw.saveBonus } : {}),
+            ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
+            ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
+            ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
+          },
+        ];
       }),
     }))
     .filter((list) => list.entries.length > 0);
@@ -575,19 +614,33 @@ export interface PickedTraitAbility extends TraitAbility {
   entry: TraitEntry;
 }
 
+/** A picked trait-list entry, with its list (pp-14). */
+export interface PickedTraitEntry {
+  list: TraitList;
+  entry: TraitEntry;
+}
+
+/**
+ * The trait-list entries the character picked or rolled (pp-14), in the steps' order, each entry once even when a
+ * list rolled more than once took it twice (as its powers are read, `pickedTraitAbilities`); a typed one-off ("other")
+ * is no entry and counts nothing.
+ */
+export function pickedTraitEntries(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): PickedTraitEntry[] {
+  return steps.flatMap((step) => {
+    const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
+    return ids.flatMap((id) => {
+      const entry = step.list.entries.find((e) => e.id === id);
+      return entry ? [{ list: step.list, entry }] : [];
+    });
+  });
+}
+
 /**
  * The powers of the trait-list entries the character picked or rolled (G-213; retest 4 T9), in the steps' order: each
  * step's field holds the entry's id or name. A power with uses whose name a class or race power with uses already has
  * stays with the class or race (`taken`, their names), so it never shows twice.
  */
 export function pickedTraitAbilities(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>, taken: ReadonlySet<string> = new Set()): PickedTraitAbility[] {
-  return steps.flatMap((step) => {
-    // Every pick's powers (pf-16), each entry once.
-    const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
-    return ids.flatMap((id) => {
-      const entry = step.list.entries.find((e) => e.id === id);
-      if (!entry) return [];
-      return (entry.abilities ?? []).filter((a) => !(a.uses && taken.has(a.name))).map((a) => ({ ...a, list: step.list, entry }));
-    });
-  });
+  // Every pick's powers (pf-16), each entry once.
+  return pickedTraitEntries(steps, values).flatMap(({ list, entry }) => (entry.abilities ?? []).filter((a) => !(a.uses && taken.has(a.name))).map((a) => ({ ...a, list, entry })));
 }

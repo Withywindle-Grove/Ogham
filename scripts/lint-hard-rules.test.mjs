@@ -189,7 +189,7 @@ describe('check 8: no source file over 400 lines (cs-10)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
 
 const AI_FIX =

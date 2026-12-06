@@ -516,6 +516,16 @@ function bonusNotes(file) {
       }
     }
   }
+  // pp-23: a kindred's and a trait-list entry's experience bonus (a whole percent) and retainers' loyalty bonus (a whole
+  // number); the app reads neither otherwise.
+  const wholeFields = (where, entry) => {
+    if (entry.xpBonus !== undefined && !isWhole(entry.xpBonus)) notes.push(`${where}: xpBonus should be a whole percent (10 for +10%); the app doesn't count it.`);
+    if (entry.retainerLoyaltyBonus !== undefined && !isWhole(entry.retainerLoyaltyBonus)) notes.push(`${where}: retainerLoyaltyBonus should be a whole number; the app doesn't read it.`);
+  };
+  for (const race of entriesOf(file, 'races')) wholeFields(`races: "${label(race)}"`, race);
+  for (const traitList of entriesOf(file, 'traitLists')) {
+    for (const entry of (Array.isArray(traitList.entries) ? traitList.entries : []).filter(isObject)) wholeFields(`traitLists: "${label(traitList)}", "${label(entry)}"`, entry);
+  }
   return notes;
 }
 

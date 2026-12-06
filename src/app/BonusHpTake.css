@@ -1,0 +1,12 @@
+/* The ask for a trait's bonus hit points (pp-33; page 66, 66-B1 to B3): its lines, then the dice named, the figure
+   stepper and what the dice can roll, one under another at the left. */
+.bonus-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.bonus-ask p {
+  margin: 0;
+}

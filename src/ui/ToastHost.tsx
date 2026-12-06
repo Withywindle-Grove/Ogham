@@ -15,6 +15,8 @@ export interface ToastRequest {
   error?: boolean;
   /** A warning of its own under the words, with the warning sign: the taker put over the limit (K12, PK4b). */
   warning?: string;
+  /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
+  detail?: string;
   /** The **icon Undo** variant: Undo as a small stacked button, the turned-back arrow above the word (the stash's Take, ⚑ 6). */
   undoIcon?: boolean;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
@@ -192,6 +194,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
           <Toast
             key={current.id}
             text={current.text}
+            detail={current.detail}
             warning={current.warning}
             error={current.error}
             undoIcon={current.undoIcon}
