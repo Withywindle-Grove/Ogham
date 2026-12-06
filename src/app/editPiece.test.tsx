@@ -32,6 +32,8 @@ let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
 const SAYS = 'Nets hang to dry over a cold brazier.';
+/** The Bronze ring's Give… (fxl-1), where its arrow stood. */
+const GIVE = 'Bronze ring: give its things';
 const SHED = {
   id: 'net-shed',
   name: 'The net shed',
@@ -67,8 +69,8 @@ async function page() {
       </SceneWaitingProvider>
     </ToastHost>,
   );
-  // The Treasure piece opens once the setting is read: its words are a button.
-  await waitFor(() => expect(piece('Bronze ring').querySelector('button.place-page__piece-words')).not.toBeNull());
+  // The Treasure piece opens once the setting is read: Give… stands where its arrow stood (fxl-1).
+  await waitFor(() => expect(within(piece('Bronze ring')).queryByRole('button', { name: GIVE })).not.toBeNull());
 }
 
 /** A piece's row on the card, by the words it starts with. */
@@ -86,14 +88,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Edit piece behind the arrow (sf-16)', () => {
-  // Purpose: a tap on any piece's words never opens the form: the description's words do nothing, a Treasure piece's
-  // words open its find sheet.
+  // Purpose: a tap on any piece's words never opens the form: the description's words do nothing, and a Treasure
+  // piece's words do nothing either (fxl-1); its Give… opens its find sheet.
   it("a tap on a piece's words never opens the form", async () => {
     await page();
     await userEvent.click(piece(SAYS).querySelector<HTMLElement>('.place-page__piece-words')!);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(piece(SAYS)).queryByRole('button', { name: new RegExp(`^${SAYS}`) })).toBeNull();
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: /^Bronze ring/ }));
+    await userEvent.click(piece('Bronze ring').querySelector<HTMLElement>('.place-page__piece-words')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
   });
@@ -120,7 +124,7 @@ describe('Edit piece behind the arrow (sf-16)', () => {
   // Purpose: a Treasure piece's sheet opens the same form from its last row.
   it("a Treasure piece's sheet opens the form from its edit row", async () => {
     await page();
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: /^Bronze ring/ }));
+    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Edit the piece's words" }));
     expect(field().value).toBe('Bronze ring');
     expect(within(form()).getByRole('button', { name: 'Kind Treasure' })).toBeTruthy();
@@ -196,7 +200,7 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     await userEvent.type(field(), ' And gulls.');
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     await screen.findByText('Changes dropped.');
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: /^Bronze ring/ }));
+    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Edit the piece's words" }));
     await userEvent.clear(field());
     await userEvent.type(field(), 'A green bronze ring');
@@ -216,7 +220,7 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(document.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     expect(moveOn().className).toContain('button-primary');
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: /^Bronze ring/ }));
+    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     expect(moveOn().className).toContain('button-secondary');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close/ }));
     expect(moveOn().className).toContain('button-primary');

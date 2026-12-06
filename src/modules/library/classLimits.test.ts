@@ -136,6 +136,19 @@ describe('pack:check’s notes on class limits', () => {
     ]);
   });
 
+  // Purpose: the checker reads a supplement kindred's cross-pack key (cl-1, ZS-T3) with the same parse as the app: the
+  // setting's option is found, a choice it lacks is named, and the key isn't called misspelt.
+  it('reads a cross-pack key "<pack>:<option>=<choice>" as the app does', () => {
+    const notes = raceOptionNotes(
+      [
+        { kind: 'option', packEntryId: 'lift-kindred-limits', data: { choices: [{ id: 'off' }, { id: 'on' }] } },
+        { kind: 'race', packEntryId: 'stone-kin', data: { byOption: { 'fen-rules:lift-kindred-limits=on': { classMaxLevels: {} }, 'fen-rules:lift-kindred-limits=half': {} } } },
+      ],
+      true,
+    );
+    expect(notes).toEqual(['races: "stone-kin": byOption "fen-rules:lift-kindred-limits=half": "half" isn\'t one of that option\'s choices.']);
+  });
+
   it('an option no entry has is noted only when every pack is checked together (an overlay’s races name its base’s options)', () => {
     const overlay = [{ kind: 'race', packEntryId: 'dune-walker', data: { byOption: { 'fen-kin-limits=lifted': { classMaxLevels: {} } } } }];
     expect(raceOptionNotes(overlay)).toEqual([]);

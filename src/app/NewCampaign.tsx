@@ -23,7 +23,9 @@ import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
+import { joinedEntries, type JoiningPack } from '../modules/library/joinedPicks.ts';
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
+import { readSourceTitles } from '../modules/library/sourceTitles.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
 import { onlyMaps, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
@@ -129,13 +131,32 @@ export function NewCampaign({
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
     const groups = pack ? storedGroups(pack.extraMeta) : undefined;
     const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
-    return { kind: pack?.kind ?? 'setting', optionChoices: choices[id] ?? {}, entries: own, ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(pack?.requires ? { requires: pack.requires } : {}) };
+    const metaId = pack ? metaIdOf(pack) : null;
+    return { kind: pack?.kind ?? 'setting', optionChoices: choices[id] ?? {}, entries: own, ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(pack?.requires ? { requires: pack.requires } : {}), ...(metaId ? { metaId } : {}), ...(pack ? { refId: packRefId(pack.extraMeta, pack.name) } : {}) };
+  };
+  // A picked pack as one whose members may join another's pick list (cl-2).
+  const joiningOf = (p: (typeof chosen)[number]): JoiningPack => {
+    const pack = packs.find((l) => l.id === p.id);
+    const groups = pack ? storedGroups(pack.extraMeta) : undefined;
+    const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
+    return {
+      packId: p.id,
+      refIds: pack ? [metaIdOf(pack), packRefId(pack.extraMeta, pack.name)].filter((r): r is string => !!r) : [],
+      shortName: pack ? shortNameOf(pack) : p.name,
+      ...(pack ? { sourceTitles: readSourceTitles(pack.extraMeta) } : {}),
+      kind: pack?.kind ?? 'setting',
+      choices: choices[p.id] ?? {},
+      ...(groups ? { groups } : {}),
+      ...(prefers ? { prefers } : {}),
+      ...(pack?.requires ? { requires: pack.requires } : {}),
+      entries: p.entries,
+    };
   };
   const sources: RuleSource[] = withExtends(chosen.map((p) => {
     const pack = packs.find((l) => l.id === p.id);
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
     const groups = pack ? storedGroups(pack.extraMeta) : undefined;
-    const supplement = pack && parts ? { parts, ...(groups ? { groups } : {}), entries: p.entries, writtenFor: writtenForWords(storedPrefers(pack.extraMeta), pickedNamed, named(packs)), requires: pack.requires, formatVersion: pack.formatVersion } : undefined;
+    const supplement = pack && parts ? { parts, ...(groups ? { groups } : {}), entries: p.entries, writtenFor: writtenForWords(storedPrefers(pack.extraMeta), pickedNamed, named(packs)), requires: pack.requires, formatVersion: pack.formatVersion, joined: joinedEntries(joiningOf(p), chosen.map(joiningOf)) } : undefined;
     return {
       ...(supplement ? { supplement } : {}),
       packId: p.id,

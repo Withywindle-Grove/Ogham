@@ -5,11 +5,11 @@
 //   pathSteps / plainPath: a path's steps, a dot inside brackets kept in its step; the path with each member step
 //     written as its list alone, for the checks every path gets (a forbidden or empty step, pf-19).
 //   isListForm: whether a change is one of these forms (a member path, or an append or remove).
-//   listFormNotes: one file alone, a malformed form (a bracket that isn't `[id=…]` or `[name=…]`, a member reached by a
-//     delta or a multiplier, an append or remove written with something else).
-//   listFormLines: each well-formed one, listed (not a fault): the app doesn't apply them yet (step 4), so the build
-//     keeps each as words meanwhile (the spec's Further Notes 2).
-// Whether the member is found in the pack a patch reaches is the stack's check (ticket #587). Used by
+//   listFormNotes: one file alone, a malformed form (a bracket that isn't `[id=…]` or `[name=…]`, an append or remove
+//     written with something else). A member reached by a delta, a multiplier or null is an error (memberChangeErrors):
+//     the app changes nothing there (cl-3, #607).
+//   listFormLines: each well-formed one, listed (not a fault), so a slip of the pen shows; the app applies them (cl-3).
+// Whether the member is found in the pack a patch reaches is the stack's check (ticket #587; a remove's too, #607). Used by
 // scripts/pack-option-gates.mjs and scripts/check-pack.mjs; tested in scripts/pack-zine-shapes.test.mjs (invented packs).
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,7 +72,6 @@ export function listFormNotes(file) {
         for (const step of pathSteps(path).filter(hasBracket).filter((s) => !memberStep(s))) {
           notes.push(`${where}: "${step}" should name a list member as <list>[id=<id>] or <list>[name=<name>] (ZS-T1).`);
         }
-        if (value === null || isDeltaOrTimes(value)) notes.push(`${where}: a list member is reached by a set, an append or a remove only, not by ${value === null ? 'null' : 'delta' in value ? 'a delta' : 'a multiplier'} (ZS-T1).`);
       }
       if (!isListOp(value)) continue;
       const others = Object.keys(value).filter((k) => k !== 'append' && k !== 'remove');
@@ -84,6 +83,25 @@ export function listFormNotes(file) {
   });
   return notes;
 }
+
+/**
+ * Errors, one file alone: a list member reached by a delta, a multiplier or null (ZS-T1: set only). The app changes
+ * nothing there (cl-3, #607).
+ */
+export function memberChangeErrors(file) {
+  const errors = [];
+  patchesOf(file).forEach((patch, i) => {
+    if (!isObject(patch) || !isObject(patch.change)) return;
+    for (const [path, value] of Object.entries(patch.change)) {
+      if (!namesMember(path) || !(value === null || isDeltaOrTimes(value))) continue;
+      errors.push(`patches #${i + 1}: change "${path}": a list member is reached by a set, an append or a remove only, not by ${value === null ? 'null' : 'delta' in value ? 'a delta' : 'a multiplier'}, so the app changes nothing there (ZS-T1).`);
+    }
+  });
+  return errors;
+}
+
+/** What a remove names, for the stack's check: its words and numbers, or null when it is malformed. */
+export const removedNames = (value) => (isListOp(value) && 'remove' in value && !('append' in value) ? removed(value.remove) : null);
 
 /** A value for a line, short. */
 const shown = (value) => (isText(value) ? `"${value.trim()}"` : isObject(value) && isText(value.id) ? `"${value.id.trim()}"` : isObject(value) && isText(value.name) ? `"${value.name.trim()}"` : JSON.stringify(value));

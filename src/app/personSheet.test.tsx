@@ -216,12 +216,14 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   });
 
   // Purpose: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with the toast and
-  // Undo; her sheet and her line say where it went; Take it back returns it, with its toast.
+  // Undo; her sheet and her line say where it went; Take it back returns it, with its toast. Her piece carries no Give…
+  // (fxl-1, ⚑ 5 A: a person who carries things stays as built).
   it('sends a thing she carries to Wren, and takes it back', async () => {
     const user = userEvent.setup();
     const { trip, row } = await atShed();
     const view = page(trip, row);
     await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
+    expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
     expect(within(sheet).getByText('One thing Mother Sedge carries isn’t in your packs.')).toBeTruthy();

@@ -92,6 +92,15 @@ describe('redoRecord', () => {
     expect(creation.specialApprovals).toEqual([...witch.specialApprovals!, alignment]);
     expect(redoRecord({ specialApprovals: [alignment] }, warden, false).creation.specialApprovals).toEqual([alignment]);
   });
+  // Purpose: the spell list picked at creation (cl-4) was the old class's choice, so a class change clears it with the
+  // other later picks; a changed race alone, or a scores-only redo, keeps it (spec creation-loop, cl-4; review finding 3).
+  it('a class change clears the picked spell list; a race change alone or a scores-only redo keeps it', () => {
+    const was = { scores: { GRT: 9 }, spellList: 'marsh-rites' };
+    expect(redoRecord(was, witch, true, false, true).creation.spellList).toBeUndefined();
+    expect(redoRecord(was, witch, true, true, true).creation.spellList).toBeUndefined();
+    expect(redoRecord(was, witch, true, true, false).creation.spellList).toBe('marsh-rites');
+    expect(redoRecord(was, warden, false).creation.spellList).toBe('marsh-rites');
+  });
 });
 
 describe('creation.redo', () => {
@@ -110,6 +119,14 @@ describe('creation.redo', () => {
     expect(row.creation).not.toHaveProperty('traitGear');
     expect(row.creation).not.toHaveProperty('toFinish');
     expect(row.creation).not.toHaveProperty('gearDone');
+  });
+
+  // Purpose: the command passes the class change on, so the saved record loses the picked spell list (cl-4).
+  it('a class change takes the picked spell list off the saved record', async () => {
+    const { ref, id } = draft();
+    tam(id).creation = { ...(tam(id).creation as Record<string, unknown>), spellList: 'marsh-rites' };
+    expect(await runCommand(registry, world.db, user, redoCreation, { character: ref, choice: witch, fields: { background: '' } })).toMatchObject({ ok: true });
+    expect(tam(id).creation).not.toHaveProperty('spellList');
   });
 
   it('Undo puts the row and every deleted line back at once', async () => {
