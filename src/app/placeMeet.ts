@@ -8,7 +8,7 @@
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
 // And the card made from them (65-7 C): each picked piece's Detail row and the other side's name. All read on the GM's
 // device from the campaign's entries (bookReader), never sent.
-import type { MeetPiece } from '../modules/expedition/encounterPlay.ts';
+import { MEET_DICE_COUNT, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
 import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
@@ -34,9 +34,11 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** A count `encounter.meet` keeps: a whole number from 1 to 999; a dice count ("1d4") is not kept. */
-function wholeCount(count: string | null): number | undefined {
-  if (count === null || !/^\d+$/.test(count)) return undefined;
+/** A count `encounter.meet` keeps: a whole number from 1 to 999, or a dice count as written ("1d4"; C2 "A"); else none. */
+function keptCount(count: string | null): number | string | undefined {
+  if (count === null) return undefined;
+  if (MEET_DICE_COUNT.test(count)) return count;
+  if (!/^\d+$/.test(count)) return undefined;
   const n = Number(count);
   return n >= 1 && n <= 999 ? n : undefined;
 }
@@ -60,8 +62,8 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     // A name no attached pack has (or one that is only its id) can't be met: there is no Detail row to show.
     if (!entry || !name || name === id || seen.has(ref)) return;
     seen.add(ref);
-    const whole = wholeCount(count);
-    const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: id } : { npcId: id }), ...(whole !== undefined ? { count: whole } : {}) };
+    const kept = keptCount(count);
+    const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: id } : { npcId: id }), ...(kept !== undefined ? { count: kept } : {}) };
     found.push({ key: piece ? `${piece}:${ref}` : ref, name, count, meet, other: { kind, id, name, data: entry.data } });
   };
   for (const p of pieces) {
@@ -98,7 +100,7 @@ export function metCardParts(pieces: readonly MeetPiece[], read: AtHandRead): { 
     const line = lineOf(`${kind}/${id}`);
     const entry = byRef(`${kind}/${id}`);
     if (!line?.detail || !entry) continue;
-    details.push({ ...line.detail, count: p.count && p.count > 1 ? String(p.count) : null });
+    details.push({ ...line.detail, count: typeof p.count === 'string' ? p.count : p.count && p.count > 1 ? String(p.count) : null });
     others.push({ kind, id, name: line.name, data: entry.data });
   }
   return { details, others };

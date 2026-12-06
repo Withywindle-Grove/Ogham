@@ -17,14 +17,18 @@ import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 
 /**
  * One piece a card from a place was made for (EN2, encounter.meet): the place's piece by its id, or the pack's stat
- * block or person by theirs, with a count. The card's Detail rows read it (EN5).
+ * block or person by theirs, with a count: a whole number from 1 to 999, or a dice count as the book writes it ("1d4",
+ * sitting C, C2 "A"), which the GM rolls. The card's Detail rows read it (EN5).
  */
 export interface MeetPiece {
   piece?: string;
   statBlockId?: string;
   npcId?: string;
-  count?: number;
+  count?: number | string;
 }
+
+/** A dice count `encounter.meet` keeps, as public.meet_encounter reads it: "1d4", "d6", "2d6+1" (at most 12 characters). */
+export const MEET_DICE_COUNT = /^[0-9]{0,2}d[0-9]{1,3}([+-][0-9]{1,3})?$/i;
 
 export interface WaitingEncounter {
   id: string;

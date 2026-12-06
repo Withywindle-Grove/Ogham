@@ -3,7 +3,8 @@
 // Reed Jetty).
 //   1. encounter.meet makes a waiting encounter with no check behind it, for one piece and for all (two cards from
 //      places are allowed); a player and an outsider are refused; Undo takes it away. encounter.queue is unchanged:
-//      it still refuses a miss and still makes one card a hit.
+//      it still refuses a miss and still makes one card a hit. A dice count is kept as the book writes it ("1d4";
+//      sitting C, C2 "A"; 20261206150000_en_sitc_meet_dice_count.sql); any other count is refused.
 //   2. The four steps, on a hit's card and on a place's: each writes its line, read in the spec's words by the log's
 //      own wording; distance refuses a number that isn't whole or is below 0; a step answered twice in one run is
 //      refused until the first is undone.
@@ -83,7 +84,7 @@ async function freshTrail() {
 const hitIn = (t: Trail, key = 'check:mode:wander', outcome: 'hit' | 'miss' = 'hit') =>
   ok(as(world.gm, recordCheck, { campaignId: t.campaignId, record: { checkKey: key, name: 'Wandering things', source: 'mode' as const, outcome, modifiers: [] } })) as Promise<CheckResult>;
 const cardOf = async (t: Trail, key?: string) => ok(as(world.gm, queueEncounter, { campaignId: t.campaignId, result: await hitIn(t, key) }));
-const meet = (person: Person, t: Trail, pieces: { piece?: string; statBlockId?: string; count?: number }[], group?: number) =>
+const meet = (person: Person, t: Trail, pieces: { piece?: string; statBlockId?: string; count?: number | string }[], group?: number) =>
   as(person, meetEncounter, { campaignId: t.campaignId, placeId: t.placeId, pieces, group });
 /** A full run on a card: surprise (the other side), 40 feet, the party first, Neutral. */
 async function fullRun(t: Trail, card: WaitingEncounter, run: number, otherName = 'Lurkers') {
@@ -144,6 +145,17 @@ describe('encounter.meet (enc-19, SB-5)', () => {
     expect((await world.outsider.db.rpc('meet_encounter', { place: t.placeId, pieces: [{ piece: t.lurkers }] })).error?.code).toBe('42501');
     expect(said(await meet(world.gm, t, []))).toBe('Pick who they meet first.');
     expect(said(await meet(world.gm, t, [{ piece: '00000000-0000-0000-0000-000000000001' }]))).toBe("That isn't someone at this place.");
+  });
+
+  // Purpose (sitting C, C2 "A"): a dice count is kept as the book writes it, for the GM to roll; a count that is neither
+  // a whole number from 1 to 999 nor a short dice count is refused, words and all.
+  it('keeps a dice count as written, and refuses any other count', async () => {
+    const card = await ok(meet(world.gm, t, [{ piece: t.lurkers, count: '1d4' }]));
+    expect(card.pieces).toEqual([{ piece: t.lurkers, count: '1d4' }]);
+    expect((await ok(meet(world.gm, t, [{ statBlockId: 'bog-lurker', count: '2d6+1' }]))).pieces).toEqual([{ statBlockId: 'bog-lurker', count: '2d6+1' }]);
+    for (const count of ['1d4; drop table', '0', 'abc', 0, 1000, 2.5, '1d4444444444']) {
+      expect(said(await meet(world.gm, t, [{ piece: t.lurkers, count }]))).toBe("That isn't someone at this place.");
+    }
   });
 
   it('Undo takes the card away (marked undone, never removed)', async () => {
