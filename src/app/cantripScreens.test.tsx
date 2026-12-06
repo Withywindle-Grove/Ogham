@@ -12,13 +12,20 @@
 //   An always-ready caster with no glimmer in the book shows no group; a prepared one says "No glimmers to choose: none
 //   in your book." in Prepare.
 //   Twelve glimmers fold after 8 behind "4 more", which opens the rest in place.
+//   Cast on an always-ready glimmer (MG3, 68-A4): the toast "<spell> cast" with Undo, logged, and the row never crossed
+//   out; with uses a day the row has that many dots, read "2 of 3 left today", Cast hollows one, the last use crosses
+//   the row out, Undo fills the dot again, and the caster's rest fills them all (SB-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { applyNightRest } from './NightRest.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -49,7 +56,20 @@ const idOf = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, '-');
  * Wren, a level 1 Lantern Warden (a book caster, 2 level-1 slots) whose list calls level 0 "Glimmers", on the Magic
  * tab. `memorise` is the class's `known.memorise`; `book` the glimmers in the book (Mire lamp, level 1, always there).
  */
-async function wrenOnTheMagicTab({ memorise, book, prepared = [], cast = {} }: { memorise: unknown; book: readonly string[]; prepared?: { spell: string; level: number }[]; cast?: Record<string, number> }) {
+async function wrenOnTheMagicTab({
+  memorise,
+  book,
+  prepared = [],
+  cast = {},
+  usesPerDay,
+}: {
+  memorise: unknown;
+  book: readonly string[];
+  prepared?: { spell: string; level: number }[];
+  cast?: Record<string, number>;
+  /** The class's `known.usesPerDay` (MG3, 68-A4); none by default. */
+  usesPerDay?: number;
+}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -58,7 +78,7 @@ async function wrenOnTheMagicTab({ memorise, book, prepared = [], cast = {} }: {
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }], saveCategories: [{ key: 'R', name: 'Save vs river' }] });
   entry('class', 'lantern-warden', 'Lantern Warden', {
-    spellcasting: { listId: 'warden-list', type: 'book', known: { listLevel: 0, count: 3, ...(memorise === undefined ? {} : { memorise }) } },
+    spellcasting: { listId: 'warden-list', type: 'book', known: { listLevel: 0, count: 3, ...(memorise === undefined ? {} : { memorise }), ...(usesPerDay === undefined ? {} : { usesPerDay }) } },
     progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
   });
   entry('hook', 'fill-level', 'fill-level', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'saves', 'spellSlots'] });
@@ -83,13 +103,19 @@ async function wrenOnTheMagicTab({ memorise, book, prepared = [], cast = {} }: {
   });
   world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared, chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: true });
   world.addMember(campaign, me, 'player', wren);
-  world.signInAs(me);
+  const user = await toTheMagicTab(me);
+  return { user, gm, me, campaign, wren };
+}
+
+/** Signed in as `person`, the app opened on the campaign's Magic tab. */
+async function toTheMagicTab(person: string) {
+  world.signInAs(person);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
   await screen.findByRole('heading', { name: 'Spells' });
-  return { user };
+  return user;
 }
 
 const play = () => world.tables.character_play[0]!;
@@ -197,5 +223,60 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
     expect(prepare.getByText('No glimmers to choose: none in your book.')).toBeTruthy();
     expect(prepare.getByText('Saved as you go. 2 slots still empty')).toBeTruthy();
+  });
+});
+
+describe('casting an always-ready glimmer (68-A4; MG3)', () => {
+  it('at will: the toast with Undo, logged, and the row never crossed out', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Spark of the Fen'] });
+    const group = () => within(screen.getByRole('region', { name: 'Glimmers, at will' }));
+    await user.click(group().getByRole('button', { name: 'Cast Spark of the Fen' }));
+    expect(await screen.findByText('Spark of the Fen cast')).toBeTruthy();
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.castSpell')).toHaveLength(1));
+    expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
+    expect(group().queryByRole('button', { name: /, cast$/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.uncastSpell')).toHaveLength(1));
+    expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
+  });
+
+  it('uses a day: the dots, Cast hollows one, the last use crosses out, Undo fills it again', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2 });
+    const group = () => within(screen.getByRole('region', { name: 'Glimmers, at will' }));
+    expect(group().getByRole('button', { name: /^Reed whistle, 2 of 2 left today/ })).toBeTruthy();
+    await user.click(group().getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
+    await user.click(group().getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await group().findByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
+    expect(group().queryByRole('button', { name: 'Cast Reed whistle' })).toBeNull();
+    expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
+
+    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
+    expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
+  });
+
+  it("the caster's rest fills the dots again (SB-4)", async () => {
+    const { gm, me, campaign, wren } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 1, cast: { '0:reed-whistle': 1 } });
+    expect(within(screen.getByRole('region', { name: 'Glimmers, at will' })).getByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
+
+    // The GM's night rest, Wren on ✓ (as NightRest.test.tsx applies it).
+    const registry = createAppRegistry();
+    const ref = { id: wren, campaignId: campaign, ownerType: 'user' as const, ownerUserId: me, approval: 'approved' as const, archived: false };
+    world.signInAs(gm);
+    const done = await applyNightRest({
+      resters: [{ ref, name: 'Wren', rest: { id: wren, slots: [2], powers: [], play: (await loadCharacterPlay(world.db, wren))! } }],
+      marks: { [wren]: true },
+      act: async (command, input) => {
+        const result = await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, command, input);
+        return result.ok ? result.value : null;
+      },
+      fullRest: async () => true,
+    });
+    expect(done).toEqual({ done: true, notBack: [] });
+
+    cleanup();
+    await toTheMagicTab(me);
+    expect(within(screen.getByRole('region', { name: 'Glimmers, at will' })).getByRole('button', { name: /^Reed whistle, 1 of 1 left today/ })).toBeTruthy();
   });
 });

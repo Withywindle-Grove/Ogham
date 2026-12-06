@@ -140,7 +140,28 @@ export const sameAsYesterday = defineCommand({
   },
 });
 
-type CastInput = { character: Target; spell: string; level: number; /** The spell's name, for a refusal's words. */ name?: string };
+type CastInput = {
+  character: Target;
+  spell: string;
+  level: number;
+  /** The spell's name, for a refusal's words. */
+  name?: string;
+  /**
+   * An always-ready glimmer's uses a day (`known.usesPerDay`; MG3, SB-5): the database cannot read the pack, so the cast
+   * passes the limit; it is taken only at level 0, a whole number from 1 to 99. Left out, an always-ready glimmer casts
+   * at will.
+   */
+  usesPerDay?: number | null;
+};
+
+/** The cast_spell call's arguments: the uses a day only when given. */
+const castArgs = (input: CastInput, change: 1 | -1) => ({
+  actor: input.character.id,
+  spell: input.spell,
+  spell_level: input.level,
+  change,
+  ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
+});
 
 /** The database's refusal in the spell's own name ("Every casting of Mire lamp is spent."). */
 function castResult(result: { data: unknown; error: { code?: string; message: string } | null }, name: string | undefined): CommandResult<Record<string, number>> {
@@ -162,7 +183,7 @@ export const castSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
-    castResult(await db.rpc('cast_spell', { actor: input.character.id, spell: input.spell, spell_level: input.level, change: 1 }), input.name),
+    castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });
 
 /** Undo a cast (the toast's Undo; the simple log): one casting of that spell comes back. */
@@ -172,7 +193,7 @@ export const uncastSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
-    castResult(await db.rpc('cast_spell', { actor: input.character.id, spell: input.spell, spell_level: input.level, change: -1 }), input.name),
+    castResult(await db.rpc('cast_spell', castArgs(input, -1)), input.name),
 });
 
 /** The three things the GM's set changes; what it leaves out stays as it is. */

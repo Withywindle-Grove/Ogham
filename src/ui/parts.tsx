@@ -1531,12 +1531,18 @@ export interface ReadySpellRow {
   times: number;
   /** How many castings are left: none left, it is crossed out and says "Cast". */
   left: number;
+  /**
+   * The times are an always-ready glimmer's uses a day (MG3, 68-A4): a dot each, even one, read aloud "2 of 3 left
+   * today".
+   */
+  usesADay?: boolean;
 }
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
- * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once (the use
- * pips, the castings left filled, the cast ones hollow), its duration and range under it, and **Cast** while a casting
+ * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once, or for
+ * each use a day of an always-ready glimmer (MG3, 68-A4) (the use pips, the castings left filled, the cast ones
+ * hollow), its duration and range under it, and **Cast** while a casting
  * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
  * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
  */
@@ -1575,8 +1581,8 @@ export function SpellLevel({
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
-          const dots = !spent && spell.times > 1;
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const dots = !spent && (spell.times > 1 || !!spell.usesADay);
+          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
           if (spent)
             return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (

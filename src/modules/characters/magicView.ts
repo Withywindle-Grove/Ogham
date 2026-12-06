@@ -37,6 +37,11 @@ export interface MagicTabRow {
   offersCast: boolean;
   /** No casting is left: the screen crosses it out and says it is cast (mm-1). */
   spent: boolean;
+  /**
+   * An always-ready glimmer's uses a day (`known.usesPerDay`; MG3, mg-10): `times` is then that many, a dot each, even
+   * one; the cast passes it on to the database (SB-5). Absent everywhere else.
+   */
+  usesPerDay?: number;
 }
 
 /** One level of the Magic tab: its slots a day (the level line, "Level 1, 2 a day") and its rows. */
@@ -94,8 +99,16 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
     if (!chosen) return spellLevels;
     return [{ level: group.level, slots: group.size, rows: chosen?.rows ?? [], group: 'prepared' }, ...spellLevels.filter((l) => l !== chosen)];
   }
-  // Always ready: each book spell once, Cast offered, never crossed out (mg-10; uses a day are MG3's).
-  const rows = [...new Set(book)].map((spell): MagicTabRow => ({ spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false }));
+  // Always ready: each book spell once, Cast offered, never crossed out (mg-10). With uses a day (MG3, 68-A4) a dot a
+  // use, counted in the casts under "<level>:<spell>" as a ready spell's are; the last use crosses the row out until
+  // the caster's rest clears the casts (SB-4). Without, a count kept for the log is never shown.
+  const uses = group.usesPerDay;
+  const rows = [...new Set(book)].map((spell): MagicTabRow => {
+    if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false };
+    const cast = Math.min(uses, play.spellsCast[castKey(group.level, spell)] ?? 0);
+    const left = uses - cast;
+    return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses };
+  });
   return rows.length > 0 ? [{ level: group.level, slots: 0, rows, group: 'always' }, ...spellLevels] : spellLevels;
 }
 

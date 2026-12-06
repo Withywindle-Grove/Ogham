@@ -5516,6 +5516,7 @@ export type Database = {
           change: number
           spell: string
           spell_level: number
+          uses_per_day?: number
         }
         Returns: Json
       }

@@ -535,12 +535,13 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   // The cantrip group (the magic loop, MG2; page 68), only with ?magic=1&glimmers=…: the list calls level 0 "Glimmers"
   // and the class's `known` block says how they are ready. always: three in the book, at will (68-A1 to A3); prepared:
   // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a
-  // 44-letter name (68-D1); none: at will, none in the book (68-D2); prepared-none: 3 a day, none in the book (68-D3).
+  // 44-letter name (68-D1); none: at will, none in the book (68-D2); prepared-none: 3 a day, none in the book (68-D3);
+  // uses: at will with 3 uses a day, Reed whistle cast once (MG3, 68-A4).
   const glimmersFlag = new URLSearchParams(window.location.search).get('glimmers');
   if (magicFlag === '1' && glimmersFlag) {
     const prepared = glimmersFlag.startsWith('prepared');
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> };
-    warden.spellcasting.known = { listLevel: 0, count: 3, memorise: prepared ? 3 : 'all' };
+    warden.spellcasting.known = { listLevel: 0, count: 3, memorise: prepared ? 3 : 'all', ...(glimmersFlag === 'uses' ? { usesPerDay: 3 } : {}) };
     const twelve = ['Spark of the Fen', 'Reed whistle', 'Mote of moss', 'Hush of the heron', 'Fen-fire wink', 'Knot of the net', 'Dew drop', 'The small green spark of the Lantern Wardens', 'Eel slip', 'Owl ear', 'Rush light', 'Mud mend'];
     const glimmerId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
     for (const name of twelve) spell(glimmerId(name), name, { range: 'touch', duration: 'instant' });
@@ -555,6 +556,7 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       row.prepared = [at0('Spark of the Fen'), at0('Spark of the Fen'), at0('Mote of moss'), ...(row.prepared as unknown[])] as typeof row.prepared;
       row.spells_cast = { [`0:${glimmerId('Mote of moss')}`]: 1 };
     }
+    if (glimmersFlag === 'uses') row.spells_cast = { [`0:${glimmerId('Reed whistle')}`]: 1 };
   }
 }
 

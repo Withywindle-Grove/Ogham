@@ -5064,16 +5064,24 @@ export function createFakeDb(): FakeWorld {
     if (!spell || spell.length > 200) return { data: null, error: { message: 'Which spell?' } };
     if (!Number.isInteger(level) || level < 0 || level > 99) return { data: null, error: { message: 'Which spell level?' } };
     if (change !== 1 && change !== -1) return { data: null, error: { message: 'A spell is cast, or given back, one at a time.' } };
+    // An always-ready glimmer's uses a day (MG3, SB-5): passed by the app, taken only at level 0, 1 to 99.
+    const uses = args.uses_per_day === undefined || args.uses_per_day === null ? null : Number(args.uses_per_day);
+    if (uses !== null && (!Number.isInteger(uses) || uses < 1 || uses > 99)) return { data: null, error: { message: 'Uses a day must be a whole number from 1 to 99.' } };
+    if (uses !== null && level !== 0) return { data: null, error: { message: 'Only a level 0 spell has uses a day.' } };
     const actor = tables.actors.find((a) => a.id === args.actor);
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown }[]) : [];
-    const times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    let times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
+    // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
+    const atWill = times === 0 && level === 0 && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    if (atWill) times = uses ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
     const key = `${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
-    const now = Math.min(spent[key] ?? 0, times) + change;
+    const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
     if (now < 0) return { data: null, error: { message: "That spell hasn't been cast." } };
     if (now === 0) delete spent[key];

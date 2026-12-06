@@ -292,7 +292,10 @@ describe.skipIf(packs.length === 0)('the options audit, across all packs (privat
         const known = (klass.data.spellcasting as Record<string, unknown>).known;
         const gate = isRecord(known) && typeof known.option === 'string' ? (specOptions(known.option)[0] ?? '') : '';
         const choices = { ...choicesInPlay(base), ...(gate ? { [gate]: 'on' } : {}) };
-        const plan = firstSpellsPlan(klass, 1, { spells: base.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(base.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(base.all).filter((e) => e.kind === 'table'), choices });
+        const setting = { spells: base.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(base.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(base.all).filter((e) => e.kind === 'table'), choices };
+        const offered = firstSpellsPlan(klass, 1, setting);
+        // A class with a choice of lists (cl-4) asks for the list first: the audit picks the first one offered.
+        const plan = offered && offered.lists.length > 0 ? firstSpellsPlan(klass, 1, setting, null, null, () => undefined, offered.lists[0]!.id) : offered;
         if (!plan) continue;
         const picks = {
           chosen: (plan.choose?.options ?? []).slice(0, plan.choose?.count ?? 0).map((o) => o.id),

@@ -7,6 +7,8 @@
 //      least 44 px each way.
 //   3. A 44-letter glimmer wraps beside its Cast, which keeps its size and stays on the screen; twelve fold after 8.
 //   4. Prepare fits with its glimmer group first, and its "none in your book" line when the book has none.
+//   5. After Cast on an always-ready glimmer (MG3, 68-A4) the toast with Undo shows and the row is not crossed out; with
+//      uses a day every row has its dots ("2 of 3 left today" to a screen reader) and the page still fits.
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -71,6 +73,21 @@ for (const scheme of ['light', 'dark'] as const) {
           await oneCastSize(page);
           await fits(page, size.width);
           await screenshot(page, `68-B-prepared-tab-${size.name}-${scheme}`);
+        });
+
+        test(`5. uses a day: the dots, Cast's toast with Undo, nothing crossed out, fits (68-A4, ${size.name}, ${scheme})`, async ({ page }) => {
+          await magicTab(page, 'uses', scheme);
+          const group = page.getByRole('region', { name: 'Glimmers, at will' });
+          await expect(group.getByRole('button', { name: /^Reed whistle, 2 of 3 left today/ })).toBeVisible();
+          await expect(group.locator('.use-pips')).toHaveCount(3);
+          await group.getByRole('button', { name: 'Cast Spark of the Fen' }).click();
+          await expect(page.getByText('Spark of the Fen cast')).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+          await expect(group.getByRole('button', { name: /^Spark of the Fen, 2 of 3 left today/ })).toBeVisible();
+          await expect(group.getByRole('button', { name: /, cast$/ })).toHaveCount(0);
+          await oneCastSize(page);
+          await fits(page, size.width);
+          await screenshot(page, `68-A4-cast-and-uses-${size.name}-${scheme}`);
         });
 
         test(`4. Prepare: the glimmer group first, fits (${size.name}, ${scheme})`, async ({ page }) => {

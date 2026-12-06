@@ -46,18 +46,19 @@ export const castToastText = (name: string, closesFirstSpells: boolean) =>
  */
 export function useCast({ db, user, character, play, onChanged }: { db: Db; user: CurrentUser; character: MyCharacter; play: CharacterPlay; onChanged: () => void }) {
   const toast = useToast();
-  async function uncast(spell: string, level: number, name: string) {
-    const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name });
+  async function uncast(spell: string, level: number, name: string, usesPerDay: number | null) {
+    const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name, usesPerDay });
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
   }
-  return async function cast(spell: string, level: number, name: string) {
+  /** `usesPerDay`: an always-ready glimmer's uses a day (MG3, SB-5), passed to the database with the cast; else null. */
+  return async function cast(spell: string, level: number, name: string, usesPerDay: number | null = null) {
     // The cast that closes the first spells says so, once (fsr-8): read before it, as the screen last read the play row.
     const closes = firstSpellsOpen(play);
-    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name });
+    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay });
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
-    toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name) });
+    toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name, usesPerDay) });
   };
 }
 
@@ -167,7 +168,8 @@ export function MagicTab({
   const castSpellNow = useCast({ db, user, character, play, onChanged });
   function cast(row: MagicTabRow) {
     setOpen(null);
-    void castSpellNow(row.spell, row.level, choiceOf(row).name);
+    // An always-ready glimmer's uses a day go with the cast (MG3, SB-5): the database can't read the pack.
+    void castSpellNow(row.spell, row.level, choiceOf(row).name, row.usesPerDay ?? null);
   }
 
   const readyRow = (row: MagicTabRow): ReadySpellRow => {
@@ -175,7 +177,7 @@ export function MagicTab({
     const facts = headingsOf(row);
     const fact = (label: string) => facts.find((h) => h.label === label)?.text ?? '';
     const line = [fact('Duration'), fact('Range')].filter(Boolean).join(', ');
-    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left };
+    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left, ...(row.usesPerDay ? { usesADay: true } : {}) };
   };
 
   return (
