@@ -9,6 +9,10 @@
 //   dropped (the harness adds one after each post). A gallery line with words that are neither picture names nor
 //   "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
 //   lines are already on GitHub, and there are two of them: the attribution and the harness's), then all is posted.
+//   Each item under the file's "⚑ for Francis" heading (a ticket's "### 5."), "None." aside, is copied by its first
+//   line (cut at 200 characters) into one list at the top, "## Open flags", made just before the body's first "##"
+//   or extended where it stands, each line led by the heading: "- <heading>: <flag>"; a line already there is not
+//   added twice (retro of the fixes loop, 6 Dec: #671's flags lay in its sections, out of sight).
 // A missing private names list refuses too, in a cloud session or not: a post must not go out unchecked.
 // It refuses, printing the scan's findings and exiting 1, when any finding remains. It posts through `gh api` (REST,
 // the issues endpoint, which holds a pull request's body too); GraphQL is refused in this project's sessions.
@@ -72,6 +76,63 @@ export function joinGalleryLines(text) {
     .join('\n');
 }
 
+const FLAG_MARK = '⚑ for Francis';
+const FLAG_LIMIT = 200;
+const HEADING = /^#{1,6}\s/;
+const LIST_ITEM = /^ {0,3}(\d+[.)]|[-*+])\s+\S/;
+/** "None.", "None:" or "None new…", with or without a list's mark or bold: no flag. */
+const isNone = (words) => /^none(\s*$|[.:,]|\s+new\b)/i.test(words.replace(/[*_`]/g, '').replace(/^\s*(\d+[.)]|[-*+])\s+/, '').trim());
+const cut = (line) => (line.length > FLAG_LIMIT ? `${line.slice(0, FLAG_LIMIT - 1)}…` : line);
+
+/**
+ * The open flags of a ticket's text: each list item, numbered or bulleted, under a heading holding "⚑ for Francis"
+ * (the "### 5." of a ticket's pr-text) up to the next heading, by its first line cut at 200 characters with "…". An
+ * inline "5. **⚑ for Francis.** <words>" line gives its words as one flag. "None." (or "- None new…") is no flag.
+ */
+export function openFlags(text) {
+  const flags = [];
+  let under = false;
+  for (const line of String(text ?? '').replace(/\r\n/g, '\n').split('\n')) {
+    if (HEADING.test(line)) {
+      under = line.includes(FLAG_MARK);
+      continue;
+    }
+    if (under) {
+      if (LIST_ITEM.test(line) && !isNone(line)) flags.push(cut(line.trim()));
+      continue;
+    }
+    if (LIST_ITEM.test(line) && line.includes(FLAG_MARK)) {
+      const words = line.slice(line.indexOf(FLAG_MARK) + FLAG_MARK.length).replace(/^[.:*_\s]+/, '');
+      if (words && !isNone(words)) flags.push(cut(words));
+    }
+  }
+  return flags;
+}
+
+/**
+ * The body with the flags listed under "## Open flags", each as "- <heading>: <flag>": the list is extended at its
+ * end when it is there, or made just before the body's first "##" (after the title block) when it is not. A flag
+ * already listed is not added twice; no flag leaves the body as it is.
+ */
+export function addOpenFlags(body, heading, flags) {
+  const lines = String(body ?? '').split('\n');
+  const listed = new Set(lines);
+  const fresh = [...new Set(flags.map((flag) => `- ${heading}: ${flag}`))].filter((line) => !listed.has(line));
+  if (fresh.length === 0) return lines.join('\n');
+  const at = lines.findIndex((line) => /^##\s+Open flags\s*$/i.test(line));
+  if (at >= 0) {
+    const next = lines.findIndex((line, i) => i > at && HEADING.test(line));
+    let end = next < 0 ? lines.length : next;
+    while (end > at + 1 && lines[end - 1].trim() === '') end -= 1;
+    lines.splice(end, 0, ...fresh);
+    return lines.join('\n');
+  }
+  const first = lines.findIndex((line) => /^##/.test(line));
+  const place = first < 0 ? lines.length : first;
+  lines.splice(place, 0, '## Open flags', '', ...fresh, '');
+  return lines.join('\n');
+}
+
 /** A text cut at its first footer line: { main, footer } (footer '' when it has none). */
 function splitFooter(text) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -82,14 +143,16 @@ function splitFooter(text) {
 
 /**
  * The appended body in two parts: `main`, everything above the body's first footer line with "## <heading>" and the
- * file's text (its own footer dropped) added and the gallery lines joined into one, which is what gets scanned; and
+ * file's text (its own footer dropped) added, the gallery lines joined into one and the file's open flags gathered at
+ * the top, which is what gets scanned; and
  * `footer`, the body's footer lines as GitHub holds them, kept at the end (the harness adds one after each post).
  */
 function appendParts(body, heading, text) {
   const { main, footer } = splitFooter(String(body ?? ''));
   const top = main.replace(/\n+$/, '');
   const own = splitFooter(text).main.replace(/\n+$/, '');
-  return { main: joinGalleryLines(`${top ? `${top}\n\n` : ''}## ${heading}\n\n${own}\n`), footer };
+  const joined = joinGalleryLines(`${top ? `${top}\n\n` : ''}## ${heading}\n\n${own}\n`);
+  return { main: addOpenFlags(joined, heading, openFlags(own)), footer };
 }
 
 /** The body with "## <heading>" and the file's text added before its first footer line (at its end with none). */

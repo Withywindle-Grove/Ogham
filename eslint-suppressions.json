@@ -38,6 +38,9 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -45,24 +48,44 @@
   "src/app/AppUpdate.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 6
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
     }
   },
   "src/app/CallsToAdventure.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/CampCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/app/CampaignSetupSteps.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/CarrierItems.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/CharacterSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -70,6 +93,9 @@
   "src/app/Characters.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
     },
     "tome/max-lines": {
       "count": 1
@@ -80,8 +106,26 @@
       "count": 1
     }
   },
+  "src/app/CreationReview.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/Darkness.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/EncounterTables.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/app/EncounterWaiting.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -95,14 +139,47 @@
       "count": 1
     }
   },
+  "src/app/EquipWarning.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/ExpertiseStep.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/FieldsEditor.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/FindCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/FindCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/app/FinishCreation.tsx": {
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/FirstSpellsStep.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/FormSwitch.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/app/GmCampaign.tsx": {
@@ -114,38 +191,74 @@
     }
   },
   "src/app/GmPlacePage.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/GmReference.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/GuidedCreation.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/app/HoardSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/HoardSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/app/ItemMoves.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/app/ItemRow.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/ItemSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/KindredTables.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/LanguagesStep.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/app/LibraryScreen.tsx": {
@@ -157,16 +270,25 @@
     }
   },
   "src/app/LightSection.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/LoadSummary.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/LogView.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -179,9 +301,17 @@
       "count": 1
     }
   },
+  "src/app/Messages.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
   "src/app/Messages.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 3
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     },
     "tome/max-lines": {
       "count": 1
@@ -190,6 +320,11 @@
   "src/app/NewCampaign.tsx": {
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/NightRest.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/app/PackScreen.tsx": {
@@ -201,12 +336,23 @@
     }
   },
   "src/app/PartyGroups.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/PlaceCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/app/PlaceFacts.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -216,8 +362,16 @@
     }
   },
   "src/app/PlacePicker.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/PlaceRules.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/app/PlayerScreen.tsx": {
@@ -225,8 +379,36 @@
       "count": 1
     }
   },
+  "src/app/PlayersPlaceCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/PrepareScreen.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/no-screen-import": {
+      "count": 2
+    }
+  },
+  "src/app/PrepareSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/PromptSlot.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/PurseSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/ReminderCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
   },
@@ -236,11 +418,17 @@
     }
   },
   "src/app/RulesBrowser.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/RulesForCampaign.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -259,6 +447,9 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 8
     },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -266,6 +457,9 @@
   "src/app/SettingRules.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     },
     "tome/max-lines": {
       "count": 1
@@ -276,9 +470,17 @@
       "count": 1
     }
   },
+  "src/app/SetupRulesStep.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/SheetEdit.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
     },
     "tome/max-lines": {
       "count": 1
@@ -300,21 +502,50 @@
     }
   },
   "src/app/StartingGear.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/StashScreen.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/app/Statuses.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 3
     },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/TownActions.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/TownPlaceSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/TraitListStep.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/TraitListStep.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/app/TravelCard.tsx": {
@@ -323,23 +554,285 @@
     }
   },
   "src/app/WaitingForYou.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/WeaponInHand.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/app/WeatherCard.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/app/WeatherSheet.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/abilityOption.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/abilityRollRows.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/aboutCredits.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/activityButtons.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/answerIcons.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/appRules.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/appUpdates.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/appUpdates.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/approvalHomebrew.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/app/atHandActions.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/atHandStacked.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/attackSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/bandHold.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/bandHoldOlderRead.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/blockedRuleTitle.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/bonuses.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/bookDetail.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/brandScreens.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/burdenPopUp.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/app/callCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/callsToAdventure.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/campCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/campView.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/campaignLog.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/campaignLog.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/app/campaignSetting.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/app/campaignSetup.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/chargeUndo.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/classChangeSteps.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/countUnit.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/creationAlphabetical.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/creationCapped.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/creationFieldGate.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/creationFinalA.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/creationFinalB.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/creationFinalC.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/creationGateBugs.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/creationOptions.realPacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/creationOptions.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    },
     "tome/no-screen-import": {
       "count": 2
+    }
+  },
+  "src/app/creationRetest2.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
+  "src/app/creationRetest3.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/creationReview.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 23
+    }
+  },
+  "src/app/creationRevisited.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/creationRows.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/creationShell.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/creationStepsBothWays.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/app/creationTest2Bugs.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/creationTest3Bugs.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/app/creationTest3Explain.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/app/departList.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/app/describeField.test.ts": {
@@ -347,9 +840,254 @@
       "count": 1
     }
   },
+  "src/app/editPiece.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/encounterCheckHour.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/encounterMark.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/encounterTablePage.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/encounterTablesTerrain.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/encounterWaiting.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/endCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/endInSafety.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/expertiseCreation.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/expertiseStep.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/faceUnit.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/figurePopupsTf.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/figureSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/firstSpells.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 29
+    }
+  },
+  "src/app/formSwitch.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/foundTreasure.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/fromSetting.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/fullSheetStandard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/app/gearStep.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/app/giveCharacter.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/gmPlacePage.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 33
+    }
+  },
+  "src/app/gmReference.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/gmTownPage.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/gmTownPlaces.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/gmView.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/gmViewAsPlayer.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/app/gmViewPack.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/gmViewScene.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/homebrewAdds.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/hpFoot.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/hpInPlace.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/joinedPickList.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/k22Reveal.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/keeperBox.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/keptCreation.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/keptSettingRows.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/kindredClasses.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/app/kindredLift.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/kindredLiftAttached.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/kindredTables.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 27
+    }
+  },
+  "src/app/kitLines.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 47
+    }
+  },
+  "src/app/kitNotes.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/knightsLiege.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/app/knowledgeSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/languagesAndTraits.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
   "src/app/lazyScreen.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
+    }
+  },
+  "src/app/learnedSpells.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/libraryCountLine.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/libraryUpdateUndo.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/lightSection.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
     }
   },
   "src/app/lineFigureParts.test.ts": {
@@ -357,14 +1095,112 @@
       "count": 1
     }
   },
+  "src/app/loadSummary.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/locationPhone.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/locationView.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/logNames.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/longTableSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/app/m5Gate.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/m5bGate.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 27
+    }
+  },
+  "src/app/magicTabPin.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/marchingOrder.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/app/moveOnWiring.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/app/nameTableKeyedCells.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "src/app/navTabs.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/app/optionGates.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/optionGatesSmall.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/optionPatches.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/optionRequires.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/optionRequiresFixture.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/optionsAudit.realPacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 28
+    }
+  },
   "src/app/packCache.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/no-screen-import": {
       "count": 3
+    }
+  },
+  "src/app/packCoin.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 34
+    }
+  },
+  "src/app/packFinds.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "src/app/packFinds.ts": {
@@ -373,13 +1209,84 @@
     }
   },
   "src/app/packImport.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/app/packLoad.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/packMapTie.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/packPreview.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/packPurchase.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/packStandard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/packTiny.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
   "src/app/packUpdateReachesItems.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
     "tome/no-screen-import": {
       "count": 2
+    }
+  },
+  "src/app/packUpdateReachesItems.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/partRows.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/partyCircle.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/partyGroups.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/patchListsSetting.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/patronClassAlignment.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/patronGarbSwap.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/app/patronGarbSwap.ts": {
@@ -387,9 +1294,44 @@
       "count": 1
     }
   },
+  "src/app/patronOption.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/patronStep.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 32
+    }
+  },
+  "src/app/personSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/phoneNavigation.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/pickBase.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/pickBase.ts": {
     "tome/no-screen-import": {
       "count": 1
+    }
+  },
+  "src/app/pickList.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/pinnedSource.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
     }
   },
   "src/app/placeActions.ts": {
@@ -397,8 +1339,33 @@
       "count": 3
     }
   },
+  "src/app/placeCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/app/placeDetails.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/placeLinesAtHand.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
   "src/app/placeLinesAtHand.ts": {
     "tome/no-screen-import": {
+      "count": 2
+    }
+  },
+  "src/app/placeMap.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/placeMapLogUndo.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
   },
@@ -407,13 +1374,91 @@
       "count": 1
     }
   },
+  "src/app/placePicker.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/app/placeRules.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "src/app/plainClassForRaces.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/app/player/PlayerAtHand.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/player/PlayerAtHandPopup.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/player/PlayerDetails.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/player/PlayerDown.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/app/player/PlayerHead.test.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/app/player/PlayerLevel.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/player/PlayerNotices.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/player/PlayerNotices.tsx": {
     "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/player/PlayerP1Fixes.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/app/player/PlayerPinnedSpells.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/player/PlayerScreenStates.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/player/PlayerTraits.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/app/player/PlayerTraits.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/player/PlayerVitals.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -422,8 +1467,68 @@
       "count": 1
     }
   },
+  "src/app/player/PlayerWeaponInHand.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/player/playerFeedbackFixes.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
   "src/app/player/playerFigures.ts": {
     "tome/no-screen-import": {
+      "count": 1
+    }
+  },
+  "src/app/playerCallsMount.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/playerFindCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/playersActivities.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/playersPlaceCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/playersScenePage.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/app/playersStandard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 57
+    }
+  },
+  "src/app/playersTop.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/playersTown.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/playersWhereTo.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/procedureStrip.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -432,14 +1537,135 @@
       "count": 1
     }
   },
+  "src/app/raceFields.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/app/renamedOptionChoice.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/requests.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/requiredPacks.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/restFlow.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/revealedCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/reviewSections.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
   "src/app/reviewSections.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/no-screen-import": {
+      "count": 1
+    }
+  },
+  "src/app/rollRowGuard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/ruleHeading.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/app/rulesCopySetup.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/rulesLibrary.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/rumours.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/sameNameSource.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/app/sceneBand.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 19
+    }
+  },
+  "src/app/sceneFinds.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/sceneProcedure.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/sceneReminders.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/sceneStartLive.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/app/sceneTime.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 35
+    }
+  },
+  "src/app/sceneTools.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/sceneWaiting.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/settingGroup.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/settingRulesDrag.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/settingRulesUpdateUndo.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/app/setupText.test.ts": {
@@ -452,9 +1678,79 @@
       "count": 1
     }
   },
+  "src/app/sheetCombat.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 23
+    }
+  },
+  "src/app/sheetHeadingEdit.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/app/sheetOrder.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/sheetPackLayout.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/sheetRevised.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 31
+    }
+  },
+  "src/app/sheetTraitPowers.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/skillOneRow.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/skillsLine.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/smoke.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 230
+    }
+  },
+  "src/app/specialKits.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "src/app/spellListPick.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
   "src/app/spendCharge.ts": {
     "tome/no-screen-import": {
       "count": 2
+    }
+  },
+  "src/app/startClock.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/app/startingXp.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/stashToast.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "src/app/stashToast.ts": {
@@ -462,14 +1758,119 @@
       "count": 2
     }
   },
+  "src/app/statusTime.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/statuses.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/stockTable.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/supplementGroup.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/app/sweepFollowUp.test.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/app/switchedOffFlag.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/switchedOffInUse.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/tableRollPopUp.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/tableRowShapes.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/tappableFigures.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
+  "src/app/timeInTown.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/app/townPlaceSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/townRequests.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 54
+    }
+  },
+  "src/app/townScreen.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/app/townSheetEyes.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/app/townSwitches.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/townTiles.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/townTop.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
   "src/app/townTrade.ts": {
     "tome/no-screen-import": {
       "count": 1
+    }
+  },
+  "src/app/traitGear.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/app/traitLists.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/app/traitSpellRoll.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/travelCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 19
     }
   },
   "src/app/usePlayerCalls.ts": {
@@ -482,29 +1883,326 @@
       "count": 2
     }
   },
+  "src/app/waitingFeeders.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/app/weaponDamageRule.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/app/weaponSkills.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/app/weatherCard.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/app/weatherSheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/app/whatWeKnow.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/app/whoTheyAre.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
   "src/app/wornSlot.test.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/core/commands.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/commands.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/events.k28.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/events.reassign.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/events.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
+  "src/core/events.travel.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/core/events.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/core/marchingRows.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/marchingRows.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/core/ownWrites.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/readFetch.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/core/readFetch.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/rolls.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/core/undoLatest.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/AtHandSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/CreationFinalSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/gallery/CreationGearSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/CreationLongTablesSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/gallery/CreationShellSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/CreationWhoSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/gallery/FindCardSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/gallery/Gallery.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/gallery/GmViewPopUpSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/gallery/LevelNameSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/gallery/MoveOnSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/gallery/PackStandardSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/gallery/PatronSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/gallery/PlacesSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/PlayersPlaceCardSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/TappedTableSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/gallery/TraitListSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/WeatherSheetSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/WildernessSpecimens.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/atHandSpecimens.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 27
+    }
+  },
+  "src/gallery/creationBookTypeGallery.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/gallery/main.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/gallery/packStandardSpecimens.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/gallery/playersStandardSpecimens.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "src/modules/characters/abilityRolls.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/adjustScores.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/advancement.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/allClasses.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
     }
   },
   "src/modules/characters/commands.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/characters/creation.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/characters/creation.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/creationRework.b.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/characters/creationRules.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/creationRules.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/characters/creationSteps.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
   "src/modules/characters/creationSteps.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/characters/expertise.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/explain.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/explain.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/fields.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/modules/characters/fields.ts": {
@@ -512,49 +2210,591 @@
       "count": 1
     }
   },
+  "src/modules/characters/findCard.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "src/modules/characters/findCard.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/characters/findsSeen.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
+  "src/modules/characters/findsSeen.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/characters/firstSpells.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 61
+    }
+  },
   "src/modules/characters/firstSpells.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/characters/kindredGrants.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/modules/characters/kindredTables.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
   "src/modules/characters/kindredTables.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/kitLines.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/modules/characters/languagesStep.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/learnByLevel.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 29
+    }
+  },
+  "src/modules/characters/levelNamesPlaces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "src/modules/characters/listEntries.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/characters/magic.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 32
+    }
+  },
+  "src/modules/characters/magic.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/magicState.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/characters/magicView.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "src/modules/characters/magicView.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/movement.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "src/modules/characters/movement.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/nightRest.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/patronFit.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/patrons.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/modules/characters/patrons.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/characters/pins.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/pins.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/play.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
     }
   },
   "src/modules/characters/play.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/characters/playState.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/reassign.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/characters/redo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/characters/saveWorking.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 36
+    }
+  },
+  "src/modules/characters/screenLayout.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/sheetCombat.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/skillOdds.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/speedHandEdits.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/characters/speedHandModes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/characters/spellListPick.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/modules/characters/spellListPick.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/startingGear.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/modules/characters/startingGear.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/characters/startingGearRows.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/characters/startingXp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/characters/startingXp.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/stepHelp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/traitChips.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/characters/traitListRolls.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/characters/traitLists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 48
+    }
+  },
   "src/modules/characters/traitLists.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/typedEntries.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/characters/typedEntries.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/characters/weaponRolls.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 41
+    }
+  },
+  "src/modules/characters/weaponSkills.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/characters/weaponSkills.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/characters/whoTheyAre.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/modules/characters/whoTheyAre.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/activities.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/modules/expedition/activities.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/areas.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/b15Hoard.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/camp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/camp.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/card.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 38
+    }
+  },
+  "src/modules/expedition/card.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/checks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/clock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/modules/expedition/clock.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "src/modules/expedition/dungeonExit.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/dungeonWayOut.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/expedition/dungeonWayOut.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/eating.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/effects.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/effects.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/encounterPlay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/endCard.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/eventChecks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/findSend.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/expedition/findSend.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/expedition/heldSend.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/hoard.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/modules/expedition/hoard.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/hoardCoin.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/modules/expedition/hourTrack.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/knowledge.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/lastPlaces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/light.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/lightPlay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/modules/expedition/lightPlay.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/expedition/modes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
   "src/modules/expedition/modes.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/modifierOption.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/expedition/moveOn.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/moveOnWays.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 32
+    }
+  },
+  "src/modules/expedition/nightChecks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/oldIdsReads.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/expedition/partsOfDay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/partyModifiers.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/modules/expedition/partyModifiers.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/personHolds.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/modules/expedition/pieceNames.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/pieceNames.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/placeCompare.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/placeCompare.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/modules/expedition/placeFacts.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/placeFacts.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/placeFromPack.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/placeFromPack.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/placeKnowledge.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/placeMap.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/placeMove.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/expedition/placeMove.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/modules/expedition/placePlay.ts": {
@@ -562,39 +2802,365 @@
       "count": 1
     }
   },
+  "src/modules/expedition/placeRefresh.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/placeRefresh.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/placeRules.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
   "src/modules/expedition/placeRules.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/placeTree.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "src/modules/expedition/placeTree.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/placeWords.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/play.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
     }
   },
   "src/modules/expedition/play.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/playerActions.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/playersTown.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/playersWays.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/expedition/procedure.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 85
     }
   },
   "src/modules/expedition/procedure.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/readAhead.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/realPacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/modules/expedition/reminderSheet.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/expedition/reminderSheet.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/reminders.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/modules/expedition/reminders.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/renamedPlaces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/restFlow.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/rowCreatures.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/expedition/rowLinks.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/modules/expedition/rulings.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 41
+    }
+  },
+  "src/modules/expedition/sceneTop.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
     }
   },
   "src/modules/expedition/sceneTop.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/schedule.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/skillLists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/sleep.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/sleep.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/expedition/startClock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/expedition/startSeed.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/statusLook.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/statusPlay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/modules/expedition/statusPlay.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/expedition/statusTimer.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/stripSteps.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/expedition/tableList.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/modules/expedition/tableList.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/tables.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
+  "src/modules/expedition/tables.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/town.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 30
+    }
+  },
+  "src/modules/expedition/town.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/townPlacePeople.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/townPlay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/townSwitches.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/expedition/travel.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "src/modules/expedition/travel.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/expedition/updatePlaces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/expedition/waitingModel.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/waitingModel.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/expedition/weather.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/expedition/weatherSheet.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/fight/engine.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
     }
   },
   "src/modules/fight/engine.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/fight/fights.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/fight/fights.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/fight/order.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/fight/purity.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/fight/undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/inventory/coinWords.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/inventory/encumbrance.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "src/modules/inventory/encumbrance.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/inventory/equipWarnings.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/inventory/equipWarnings.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/inventory/gripRollLines.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/inventory/hiddenFacts.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
     }
   },
   "src/modules/inventory/inventory.ts": {
@@ -602,24 +3168,256 @@
       "count": 1
     }
   },
+  "src/modules/inventory/itemTruths.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/inventory/lightJoin.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/modules/inventory/packView.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/inventory/packView.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/inventory/purse.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/modules/inventory/stashHistory.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "src/modules/inventory/stashHistory.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/inventory/stashTake.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/inventory/weaponModes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "src/modules/inventory/weaponModes.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/inventory/weaponRange.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/library/adventureHooks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/library/armourVs.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/callCards.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/callCards.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/callsToAdventure.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/callsToAdventure.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/campaignAllowed.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/library/campaignAllowed.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "src/modules/library/campaignPacks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/library/clashes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/classLimits.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/library/convertInstructions.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/modules/library/editor.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/modules/library/entryByRef.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/expectedNotes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/modules/library/expression.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/modules/library/fills.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/modules/library/formatThree.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/formula.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/gmReference.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 28
+    }
+  },
+  "src/modules/library/gmReference.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/groupsByPack.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/hooks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/modules/library/joinedPicks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/joinedPicks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/keptEntries.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/keptParts.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/libraryList.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/namesakes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/namesakes.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/optionLists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/optionRequires.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/modules/library/options.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/options.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/packBundle.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/modules/library/packBundle.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/packFile.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
     }
   },
   "src/modules/library/packFile.ts": {
@@ -627,23 +3425,347 @@
       "count": 1
     }
   },
+  "src/modules/library/packMaps.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/library/packMarkdown.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/modules/library/packPeople.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/packReferences.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/packShops.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/partsByPack.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/patchLists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/patchPath.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/patchPath.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/library/patches.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/library/patches.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/patronsKind.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/pieceUsers.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/placeCopies.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/raceFields.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/raceReach.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/raceReachSetting.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/renamedStillNamed.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/modules/library/replaces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/replaces.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/requiredGroups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/requiredPacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/rolls.realPacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/modules/library/rolls.test.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
   },
+  "src/modules/library/routes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/ruleChoices.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/ruleGroups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 29
+    }
+  },
+  "src/modules/library/ruleGroups.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/ruleKeyResolution.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/ruleText.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/modules/library/ruleText.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/library/rumours.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/library/settingChapters.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "src/modules/library/settingToolkit.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/situationalShown.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "src/modules/library/skillChance.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/sourceTitles.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/sourceWords.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/stack.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/library/statBlockLayout.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/modules/library/statBlockLayout.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/library/storedLists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/library/supplementGroups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/supplementList.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 36
+    }
+  },
+  "src/modules/library/supplementList.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/switchedOffFlags.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/modules/library/updateAll.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/modules/library/updateAll.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "src/modules/library/updateNames.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/modules/requests/askFor.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/modules/requests/requests.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/requests/shopStock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/requests/townRequests.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/modules/requests/townRequests.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/testing/fakeDb.camp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "src/testing/fakeDb.purses.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/testing/fakeDb.reveals.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 29
+    }
+  },
+  "src/testing/fakeDb.travelDay.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/testing/fakeDb.travelLines.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
   "src/testing/fakeDb.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 55
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/testing/fakeDbWaysOnRead.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 45
+    }
+  },
   "src/testing/layoutHarness.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 113
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/testing/layoutP1Character.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/testing/openFullSheet.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
   "src/testing/permissionCases.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 38
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/testing/realPackStacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/testing/realPacks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -652,9 +3774,27 @@
       "count": 1
     }
   },
+  "src/ui/Dialog.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
   "src/ui/Dialog.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/ui/LinkInText.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/ui/MagicBlock.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
     }
   },
   "src/ui/MapParts.tsx": {
@@ -663,6 +3803,9 @@
     }
   },
   "src/ui/MoveOnParts.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
@@ -670,6 +3813,19 @@
   "src/ui/SortableList.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 6
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 47
+    }
+  },
+  "src/ui/SortableList.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "src/ui/SpellLevel.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "src/ui/ToastHost.test.tsx": {
@@ -677,8 +3833,76 @@
       "count": 5
     }
   },
+  "src/ui/ToastHost.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/ui/averageStepper.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/ui/bookPopUps.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "src/ui/bookTapTable.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "src/ui/creation.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "src/ui/creationFinalD.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/ui/creationFrame.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "src/ui/creationRework.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/ui/creationStep.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/ui/designSystem.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 45
+    }
+  },
+  "src/ui/dialogFocusBack.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/ui/dice.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "src/ui/iconSet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "src/ui/iconSet.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -687,14 +3911,1565 @@
       "count": 1
     }
   },
+  "src/ui/mapParts.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/ui/moveOnParts.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
   "src/ui/parts.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
     "tome/max-lines": {
       "count": 1
     }
   },
+  "src/ui/popupCentred.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/ui/rawValues.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "src/ui/ruleRows.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
   "src/ui/ruleRows.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    },
     "tome/max-lines": {
       "count": 1
+    }
+  },
+  "src/ui/sheet.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/ui/sheetFoot.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/ui/squareChits.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "src/ui/standardParts.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "src/ui/statusRing.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "src/ui/stockRow.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "src/ui/stockToggle.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "src/ui/tileFullNames.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/ui/traitNoteBlocks.test.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "src/ui/words.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/account-deletion-calls.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/account-deletion-everywhere.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/add-item.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/af-375-starts-unidentified.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/b14-pack-files.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "supabase/tests/c15f-reads-as-player.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/campaign-packs.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/character-play.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/charges.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/commands.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/companies.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/dec-12b-calls-to-adventure.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/dec-12e-rumours-gm-only.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/dec-12e-rumours.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/dec-16-tc12-ask-at-once.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/dec-1a-patrons.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/dec-2c-piece-lead.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/dec-3-town-hidden.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/dec-3-w12-shop-stock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/dec-3-w4b-w4c-place-in-town.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/dec-4c-move-between-places.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "supabase/tests/dec-6-k16b-send-find.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 36
+    }
+  },
+  "supabase/tests/dec-6-k20-finds-seen.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/dec-6-pack-hidden.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/dec-6a-purse-data.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/dec-6b-purse-commands.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "supabase/tests/dec-7-3-place-check-and-rules.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 26
+    }
+  },
+  "supabase/tests/dec-7-5m-2-place-map.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/dec-7-5m-3-map-eye.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "supabase/tests/dec-9-p8-marching-order.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/dec-9-scene-hidden.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/dec-hd2-ways-on-read.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "supabase/tests/dec3-w11b-buy-undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "supabase/tests/dec5-b-none-for-players.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/dec5-d-face-unit.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/dec5-e-held-send.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/events.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/fiat.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/fix-charges-first-roll-undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/fix-creation-review-foot.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/fix-downtime-undone-check.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/fix-one-off-undo-approval.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/fix-travel-day-with-clock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "supabase/tests/fm1-group-log-audience.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "supabase/tests/g208-expertise.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/g70-one-hidden-field.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/homebrew.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/hp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/inventory-copy.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "supabase/tests/inventory.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/item-use.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/k22-reveal-hidden.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "supabase/tests/library.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/loadTiers.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/log.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/m3-cleanup.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/m3-health.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m3-review.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/m4-review.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "supabase/tests/m4b-charges.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-companies.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/m4b-fill-links.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-hooks-readable.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/m4b-new-characters.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-one-offs.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-review-fixes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-review-sections.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m4b-rulings.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m4b-undo-drop.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m4b-undo-split.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/m5-calendar-followups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/m5-clock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/m5-groups.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/m5-intents.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "supabase/tests/m5-light.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/m5-marching.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/m5-places.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "supabase/tests/m5-reminders.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "supabase/tests/m5-requests.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "supabase/tests/m5-review.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "supabase/tests/m5-small-fixes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m5-start-clock.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5-statuses.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "supabase/tests/m5-weather-tags.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/m5b-0c-class-race-undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-0c-creation-one-offs.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-0c-creation-redo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-0c-layouts-players-read.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-0c-spell-book-undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-0c-spell-tables.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-1-travel.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/m5b-1b-place-picture.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "supabase/tests/m5b-2-waiting-encounters.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m5b-3-activities.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/m5b-3-secret.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "supabase/tests/m5b-4-camp-night.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/m5b-4-camp.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "supabase/tests/m5b-6-0-town-switches.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/m5b-6a-time-in-town.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/m5b-6b-safe-places.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "supabase/tests/m5b-6c-town-screen.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "supabase/tests/m5b-6e-town-requests.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "supabase/tests/m5b-area-3-carrying-treasure.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "supabase/tests/m5b-g2b-pieces-follow-up.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "supabase/tests/m5b-g3-table-pins.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-g4-messages.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "supabase/tests/m5b-g6-rest-flow.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-g6-until-rest.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m5b-g6c-next-rest-due.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-patches-kind.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "supabase/tests/m5b-place-pieces.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/m5b-rules-figures-undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-safe-paths.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-sheet-changes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/m5b-start-time.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/m5b-status-time.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "supabase/tests/m5b-trait-lists.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m5b-weather-roll.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/m8b-0-places-from-packs.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "supabase/tests/m8b-0-places-settlement.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/m8b-0-safe-place-answer.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/notes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/p2p-b15-item-truth.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 55
+    }
+  },
+  "supabase/tests/p4-players-place-card.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 32
+    }
+  },
+  "supabase/tests/p5-players-map.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 28
+    }
+  },
+  "supabase/tests/p7-calls-seen.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/pack-cache.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/pack-delete.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/place-words-357-stored-types.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/q2-stacks.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "supabase/tests/renamed-place-reads-465.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "supabase/tests/renamed-town-place-533.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "supabase/tests/retire.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/review-fixes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/scene-s14-book-text.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/sf-311-ways-on-opens-after.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/sf-409-replaces-off-face.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "supabase/tests/sf-7a-reveal-words.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "supabase/tests/sf-9-ways-on-area-is-site.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/sigils.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/stacking.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "supabase/tests/supplement-315c-renamed-place.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/supplement-316-kept-removed.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/supplement-317-undo-update.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/supplement-map-keys.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/supplement-provenance.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/supplement-rename-choice.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/supplement-review-fixes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/supplement-row-treasure.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "supabase/tests/switch-match-469.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "supabase/tests/town-rest-267-map-number.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "supabase/tests/town-rest-i-sheet-eyes.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "supabase/tests/uas-382-refresh-places.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "supabase/tests/undo.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "supabase/tests/weapon-mode.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "supabase/tests/weather-default-471.test.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/askCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "tests/layout/b15-hoard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/book-popups-tf.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/bookRows.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "tests/layout/buyToast.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/cappedScore.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/carrierLoad.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/checks.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/controlEdge.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/count-unit.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/creationAuditGear.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/departSwitch.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 12
+    }
+  },
+  "tests/layout/detailRow.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "tests/layout/expertiseStep.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "tests/layout/failedPicture.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "tests/layout/figure-popups-tf.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/findCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    }
+  },
+  "tests/layout/findCardPart.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/fullSheet.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/layout/fullSheetMenu.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/gallery.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 65
+    }
+  },
+  "tests/layout/gm-view-pack.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/gm-view-popups.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "tests/layout/gm-view-row.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/layout/gm-view-scene.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/gmTownPage.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/gmTownPlaces.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/k22-reveal.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 20
+    }
+  },
+  "tests/layout/k29-pack-rows.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/keeperBox.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/knowledge.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/layout.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 152
+    }
+  },
+  "tests/layout/light-tap.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/linkInText.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/longTables.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "tests/layout/magic-pin-star.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/mapParts.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "tests/layout/marchingCircles.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "tests/layout/moveOn.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/notInCampaign.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/packBundle.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/packCoin.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/layout/packCount.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/packPurchase.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/partRows.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/personCarries.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/pickList.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/pictureRow.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/placeDetails.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/placeHead.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/player-ability-rolls.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 35
+    }
+  },
+  "tests/layout/player-at-hand-popup.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/player-c1.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/player-c11.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/player-c12.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/player-c13.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 24
+    }
+  },
+  "tests/layout/player-c14.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "tests/layout/player-c2.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/layout/player-c3.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/player-c4.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/player-c6.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "tests/layout/player-column-edges.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/player-down.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/player-icons.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/player-light-use.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/player-m1-fixes.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/player-p1-fixes.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/player-p2-spells.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/player-p3-details.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "tests/layout/player-p3-pins.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/player-p5-weapons.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/player-plus-zero.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/player-popups-centred.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/player-popups.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/player-skill-from-class.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/layout/player-skills-line.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 18
+    }
+  },
+  "tests/layout/player-whole.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/playerAuditGaps.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/playerAuditName.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "tests/layout/playerAuditRail.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/layout/playerAuditRows.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/playerAuditWords.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/playerFindCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/layout/playersActivities.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    }
+  },
+  "tests/layout/playersCallCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 37
+    }
+  },
+  "tests/layout/playersFactsMap.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/playersMarching.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 13
+    }
+  },
+  "tests/layout/playersPage.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 23
+    }
+  },
+  "tests/layout/playersPlaceCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 32
+    }
+  },
+  "tests/layout/playersRevealedCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "tests/layout/playersTop.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/playersTown.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/playersWhereTo.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 16
+    }
+  },
+  "tests/layout/prepare.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/reviewFoot.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    }
+  },
+  "tests/layout/reviewTiles.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/rollPopUp.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/ruleClashFold.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/ruleHeading.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    }
+  },
+  "tests/layout/ruleSwitch.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/saveBonusHeading.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 31
+    }
+  },
+  "tests/layout/sceneBand.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 71
+    }
+  },
+  "tests/layout/sceneFindCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/scenePhone.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/sceneQuickCard.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/sceneQuickLists.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/sceneQuickTop.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 40
+    }
+  },
+  "tests/layout/sceneSheets.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/sceneStrip.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    }
+  },
+  "tests/layout/settingGroup.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/settingRulesUpdateUndo.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/sf16-edit-piece.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/sf8-found-treasure.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/sheetFoot.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/sheetSteady.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    }
+  },
+  "tests/layout/skippedStep.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "tests/layout/spellListPick.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/stackedWidth.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/stashCoin.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/stashTake.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/stashToast.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/stockTable.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/stockToggle.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 10
+    }
+  },
+  "tests/layout/stripWords.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 11
+    }
+  },
+  "tests/layout/supplementGroup.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/switchedOffFlag.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/switchedOffFullSheet.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    }
+  },
+  "tests/layout/switchedOffInUse.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/takesRows.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  },
+  "tests/layout/tap-through.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/toastWrap.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    }
+  },
+  "tests/layout/townPlaceSheet.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/townRestAskShops.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/townSheetEyes.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "tests/layout/townTop.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "tests/layout/updateGrouped.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "tests/layout/updateNames.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "tests/layout/waitingPanel.spec.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
     }
   }
 }

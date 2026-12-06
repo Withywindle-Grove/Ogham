@@ -201,6 +201,9 @@ export default defineConfig([
       // promise-returning function goes only where a promise is expected. The old breaks are in eslint-suppressions.json.
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
+      // cs-14: no `!` to silence the compiler; narrow with a check, or fix the type (retro of the fixes loop, 6 Dec).
+      // Tests included, as for cs-22. The old cases are in eslint-suppressions.json.
+      '@typescript-eslint/no-non-null-assertion': 'error',
     },
   },
   {
