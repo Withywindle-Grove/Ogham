@@ -27,7 +27,7 @@ function hasRef(ref, cwd) {
  * The problems, one plain line each (empty when every new migration is newer than every remote one). Returns null
  * when there is no origin/main to compare with.
  */
-export function stampProblems({ cwd = process.cwd() } = {}) {
+function stampProblems({ cwd = process.cwd() } = {}) {
   if (!hasRef(MAIN, cwd)) return null;
   const folder = join(cwd, MIGRATIONS);
   const onDisk = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.sql')) : [];

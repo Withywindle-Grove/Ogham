@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { run, stampProblems } from './migration-stamp-order.mjs';
+import { run } from './migration-stamp-order.mjs';
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',
@@ -64,7 +64,14 @@ afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
 });
 
-describe('stampProblems', () => {
+/** The lines the check prints on stderr (the problems), through run(), as the hook and the quick check call it. */
+function stampProblems({ cwd }) {
+  const lines = [];
+  run({ cwd, log: () => {}, error: (line) => lines.push(line) });
+  return lines;
+}
+
+describe('the problems it prints', () => {
   it('passes a new migration newer than every remote one', () => {
     write('20261125000000_mossy_tower.sql');
     expect(stampProblems({ cwd: repo })).toEqual([]);

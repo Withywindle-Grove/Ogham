@@ -529,6 +529,7 @@ jobs:
       # the magic loop, change 5). It changes nothing that is compared or kept.
       - name: List the pictures drawn
         if: always()
+        continue-on-error: true
         run: |
           if [ -d test-results ]; then find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt
       - name: Keep the pictures index

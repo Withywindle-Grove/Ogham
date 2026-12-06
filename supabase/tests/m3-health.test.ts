@@ -103,7 +103,7 @@ const NO_LOG_UNDO_TEST_YET: Record<string, string> = {
 // The app's source (for each command's export names) and these database tests, as text.
 const asFiles = (files: Record<string, string>) => Object.entries(files).map(([path, text]) => ({ path, text }));
 const SOURCES = asFiles(import.meta.glob<string>(['../../src/**/*.{ts,tsx}', '!../../src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }));
-const DB_TESTS = asFiles(import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true }));
+const DB_TESTS = asFiles(import.meta.glob<string>(['./**/*.ts', '!./m3-health.test.ts'], { query: '?raw', import: 'default', eager: true }));
 
 describe('1. the logged commands are a table that matches the app', () => {
   it('every app command that logs is in it at the same level; the others ("none") are not', async () => {
