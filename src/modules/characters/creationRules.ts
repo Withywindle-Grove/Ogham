@@ -8,7 +8,7 @@
 //   alignmentVisibility: who sees a character's alignment ("owner": its owner and the GM; "all", the default).
 //   abilities' kind: advantage (default) or disadvantage, for the entry pop-up's headings.
 //   fill: the only derived mark; creation never asks for a field that has one (cr-23).
-import { inRange } from '../library/fills.ts';
+import { inRange, scoreRange } from '../library/fills.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -117,6 +117,16 @@ export function scoresRule(rulesSets: readonly Record<string, unknown>[]): Score
     if (countAtMost || everyAtMost !== null) startOver = { everyAtMost, countAtMost, option: text(raw.startOver.option) || null, note: text(raw.startOver.note) };
   }
   return { dice, average, min, max, startOver };
+}
+
+/**
+ * Each score's lowest and highest in this setting (caf: the setting's own numbers, never the app's): the `scores`
+ * rule's min and max, else the range its modifier table covers (fills.ts scoreRange); null when the setting gives none.
+ * The Scores step refuses beyond it; the kindred's changes stop at it (cl-7).
+ */
+export function scoreLimitsOf(rulesSets: readonly Record<string, unknown>[]): (key: string) => { min: number; max: number | null } | null {
+  const rule = scoresRule(rulesSets);
+  return (key) => (rule ? { min: rule.min, max: rule.max } : scoreRange(rulesSets, key));
 }
 
 /**

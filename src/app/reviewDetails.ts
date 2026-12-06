@@ -5,6 +5,7 @@ import { coinsOf, entryMoneyOf, showMoney, type Coin } from '../modules/characte
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -43,4 +44,15 @@ export function reviewDetails(
     gear: gear.length > 0 ? gear.join(', ') : null,
     over,
   };
+}
+
+/**
+ * The spell list a character picked from its class's choice, by name, for the GM's approval card (cl-18, a5-6); null
+ * when its class has one list or none, or no list is picked yet.
+ */
+export function pickedSpellListName(setting: CampaignSetting | null, character: { classRef: string | null; creation: unknown }): string | null {
+  const klass = character.classRef ? entryByRef(setting?.all, 'class', character.classRef) : undefined;
+  if (!klass || listChoicesOf(klass.data).length === 0) return null;
+  const id = characterListId(klass.data, character.creation);
+  return id ? (entryByRef(setting?.all, 'spellList', id)?.name ?? id) : null;
 }
