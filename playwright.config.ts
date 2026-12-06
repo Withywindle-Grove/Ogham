@@ -28,6 +28,8 @@ export default defineConfig({
   metadata: CI ? { runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? '', sha: process.env.GITHUB_SHA ?? '' } : {},
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Motion off by default, so a check never races an animation; the gallery spec turns it back on (retro, finding 4a).
+    reducedMotion: 'reduce',
     ...devices['Desktop Safari'],
   },
   projects: [{ name: 'webkit', use: { browserName: 'webkit' } }],
