@@ -9,8 +9,7 @@ import { renamedUsers, updateNames } from '../modules/library/updateNames.ts';
 import { changelogBetween } from '../modules/library/changelogBetween.ts';
 import { loadMadePlaces } from '../modules/expedition/refreshPlaces.ts';
 import { loadOtherGmCampaigns, updatePlaces } from '../modules/expedition/updatePlaces.ts';
-import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
-import { readPackFile } from '../modules/library/packMarkdown.ts';
+import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
@@ -32,7 +31,8 @@ export interface ChosenBundle {
   picture: PackBundle['picture'];
 }
 
-export type ChosenPack = { ok: true; pack: ReadPack; bundle?: ChosenBundle } | { ok: false; message: string };
+/** A pack file as read: the pack, the picked file's own name, and the bundle it came in when it is a .zip. */
+export type ChosenPack = { ok: true; pack: ReadPack; file: string; bundle?: ChosenBundle } | { ok: false; message: string };
 
 /**
  * Reads the file picked in a file input, or null if none was picked. The input is cleared either way,
@@ -45,12 +45,12 @@ export async function readChosenPack(event: ChangeEvent<HTMLInputElement>): Prom
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isZip(bytes)) {
     const read = readPackFile(file.name, await file.text());
-    return read.ok ? { ok: true, pack: read.pack } : { ok: false, message: read.message };
+    return read.ok ? { ok: true, pack: read.pack, file: file.name } : { ok: false, message: read.message };
   }
   const bundle = await readBundle(bytes);
   if (!bundle.ok) return bundle;
   const read = readPackFile(bundle.bundle.fileName, bundle.bundle.text);
-  return read.ok ? { ok: true, pack: read.pack, bundle: { name: file.name, picture: bundle.bundle.picture } } : { ok: false, message: read.message };
+  return read.ok ? { ok: true, pack: read.pack, file: file.name, bundle: { name: file.name, picture: bundle.bundle.picture } } : { ok: false, message: read.message };
 }
 
 /**
@@ -172,4 +172,46 @@ export function matchPicked<F extends { name: string }>(missing: readonly PackMa
     const file = files.find((picked) => base(picked.name) === base(map.file));
     return file ? [{ map, file }] : [];
   });
+}
+
+// A pack file imported without its pictures (fxl-9; spec fixes-loop, FX5; page 67, frames 67-9 and 67-12 E, approved
+// 2026-12-05): a .pack.json names its maps' pictures and holds none; they travel in the pack's .zip. The import says so
+// in the Imported panel (the Rules library) and under the pack's row (New campaign), and "Import the .zip…" brings the
+// pictures to the pack already imported, without importing its words again (SB-3).
+
+/**
+ * The maps a pack names whose picture is not kept with it once the import ends (SB-1, SB-2): maps only, since they are
+ * the only pictures the app reads and keeps (a handout, an art picture or a crop is left out at read, so never here).
+ * A fresh import keeps nothing yet (`kept` empty); an Update counts only the maps with no picture kept. A .zip brought
+ * its own pictures, so it never leaves any behind here (a picture missing from it is IM1b's).
+ */
+export function picturesLeftBehind(pack: Pick<ReadPack, 'entries'>, kept: ReadonlySet<string>, zip: boolean): PackMap[] {
+  if (zip) return [];
+  return pack.entries.filter((entry) => entry.kind === 'map' && !kept.has(entry.packEntryId)).map(readStoredMap);
+}
+
+/** The notice's sentence: "4 pictures did not come with this file." */
+export const leftBehindWords = (count: number): string => `${count === 1 ? '1 picture' : `${count} pictures`} did not come with this file.`;
+
+/** Quiet under it: where the pictures are. */
+export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.";
+
+/**
+ * "Import the .zip…" (SB-3): reads the picked file as a bundle of the pack already imported. A file that is not a .zip,
+ * or one that can't be read, gives the built message for it; a .zip of another pack is refused. The same pack is told
+ * by its own id (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken.
+ */
+export async function readPackZip(file: Blob & { name: string }, pack: Pick<ReadPack, 'meta'>): Promise<{ ok: true; bundle: ChosenBundle } | { ok: false; message: string }> {
+  const read = await readBundle(new Uint8Array(await file.arrayBuffer()));
+  if (!read.ok) return read;
+  const inside = readPackFile(read.bundle.fileName, read.bundle.text);
+  if (!inside.ok) return { ok: false, message: inside.message };
+  const same = packRefId(inside.pack.meta.extra, inside.pack.meta.name) === packRefId(pack.meta.extra, pack.meta.name);
+  return same ? { ok: true, bundle: { name: file.name, picture: read.bundle.picture } } : { ok: false, message: `That .zip holds another pack. Pick ${pack.meta.name}'s .zip.` };
+}
+
+/** The pack with only these maps among its maps: the .zip brings the pictures left behind, never one already kept. */
+export function onlyMaps(pack: ReadPack, maps: readonly Pick<PackMap, 'id'>[]): ReadPack {
+  const ids = new Set(maps.map((map) => map.id));
+  return { ...pack, entries: pack.entries.filter((entry) => entry.kind !== 'map' || ids.has(entry.packEntryId)) };
 }

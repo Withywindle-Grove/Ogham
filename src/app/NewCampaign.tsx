@@ -26,7 +26,8 @@ import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '.
 import { storedPrefers, writtenForWords } from '../modules/library/supplementList.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
-import { readChosenPack, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
+import { onlyMaps, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
+import type { PackMap } from '../modules/library/packMaps.ts';
 import { PackPreview } from './PackPreview.tsx';
 import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
@@ -77,6 +78,9 @@ export function NewCampaign({
   const firstStep = useRef(true);
   /** The bundle the file being imported came in, when it is one (B14). */
   const bundle = useRef<ChosenBundle | undefined>(undefined);
+  // Packs imported here from a file that was not a .zip, with the maps whose pictures did not come (fxl-9; page 67,
+  // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
+  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; maps: PackMap[] }>>({});
   const toast = useToast();
 
   useEffect(() => {
@@ -249,12 +253,35 @@ export function NewCampaign({
     setBusy(false);
     if (!made.ok) return setError(made.message);
     const packId = made.value;
+    // A file that was not a .zip keeps no picture yet: the maps it names are left behind (SB-1).
+    const maps = picturesLeftBehind(importing, new Set(), !!bundle.current);
+    if (maps.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, maps } }));
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
     setEntries((all) => ({ ...all, [packId]: importing.entries }));
     setChoices((all) => ({ ...all, [packId]: defaultChoices(readOptions(importing.entries)) }));
     setPicked((now) => [...now, packId]);
     setImporting(null);
+  }
+
+  /**
+   * "Import the .zip…" under a pack imported without its pictures (fxl-9, SB-3): the .zip's pictures are kept with that
+   * pack, its words not read in again, and the row goes. A picture the .zip lacks is asked for at its place, as a
+   * bundle's is on this screen. A file that is not the pack's .zip is said in plain words, and the row stays.
+   */
+  async function importZip(packId: string, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const left = leftBehind[packId];
+    if (!file || !left) return;
+    if (busy) return toast({ text: 'One moment: the last pack is still opening.', error: true });
+    setBusy(true);
+    const read = await readPackZip(file, left.pack);
+    if (read.ok) await savePackPictures(db, user, { id: packId, ownerUserId: user.id }, onlyMaps(left.pack, left.maps), read.bundle);
+    setBusy(false);
+    if (!read.ok) return setError(read.message);
+    setError(null);
+    setLeftBehind((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)));
   }
 
   async function create(event?: FormEvent) {
@@ -360,6 +387,8 @@ export function NewCampaign({
           onPick={(pack) => void pick(pack)}
           loadEntries={entriesOf}
           onImport={(event) => void readFile(event)}
+          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.maps.length]))}
+          onImportZip={(packId, event) => void importZip(packId, event)}
           onBack={() => go(0)}
           onNext={nextFromPacks}
           onCreateNow={() => void create()}

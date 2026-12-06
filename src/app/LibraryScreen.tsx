@@ -11,7 +11,25 @@ import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, s
 import type { PackKind } from '../modules/library/packFile.ts';
 import { ConvertWithAi } from './ConvertWithAi.tsx';
 import { downloadJson } from './download.ts';
-import { importedWords, matchPicked, missingWords, readChosenPack, withReplacedNotes, savePackPictures, savePicture, updatePreview, type ChosenBundle, type PackPictures, type SavedPack } from './packImport.ts';
+import {
+  importedWords,
+  matchPicked,
+  missingWords,
+  onlyMaps,
+  picturesLeftBehind,
+  readChosenPack,
+  readPackZip,
+  withReplacedNotes,
+  savePackPictures,
+  savePicture,
+  updatePreview,
+  type ChosenBundle,
+  type PackPictures,
+  type SavedPack,
+} from './packImport.ts';
+import type { PackMap } from '../modules/library/packMaps.ts';
+import { loadKeptPictures } from '../modules/library/packPictures.ts';
+import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
 import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -31,9 +49,14 @@ interface Imported extends PackPictures {
   name: string;
   /** Saved over a pack already in the library ("Updated" over its name, not "Imported"). */
   updated: boolean;
-  /** The bundle's own file name. */
+  /** The bundle's own file name (or the pack file's, when its pictures were left behind). */
   file: string;
   pack: ReadPack;
+  /**
+   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps whose picture
+   * is not kept with the pack. Empty for IM1b.
+   */
+  leftBehind: PackMap[];
 }
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -49,6 +72,8 @@ interface Imported extends PackPictures {
 // names it, with what it costs and "Add it…" to pick the file.
 export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
   const [bundle, setBundle] = useState<ChosenBundle | null>(null);
+  // The picked file's own name: the Imported panel's ticked row when its pictures were left behind (fxl-9).
+  const [fileName, setFileName] = useState('');
   const [imported, setImported] = useState<Imported | null>(null);
   // B14 audit 1 and 3 (Francis's picks, 2026-11-24; IM1 draws the new pack in view): the pack a bundle's import ends on.
   // Once the import is over (every picture found, the panel closed, or its last picture added), the list brings that
@@ -118,6 +143,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setNotice(null);
     setProblem(read.ok ? null : read.message);
     setBundle(read.ok ? (read.bundle ?? null) : null);
+    setFileName(read.ok ? read.file : '');
     return read.ok ? withReplacedNotes(db, Array.isArray(packs) ? packs : [], read.pack) : null;
   }
 
@@ -143,6 +169,28 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setImported(null);
     setLandOn(imported.saved.id);
     setNotice(importedWords(imported.name, found.length, imported.updated));
+  }
+
+  /**
+   * "Import the .zip…" (fxl-9, SB-3): the picked .zip's pictures are kept with the pack already imported, its words not
+   * read in again. Every picture in it: the panel gives way to the built toast; one missing: the panel becomes IM1b; a
+   * file that is not this pack's .zip: said in plain words, the panel stays.
+   */
+  async function addZip(file: File | undefined) {
+    if (!imported || !file) return;
+    setBusy(true);
+    const read = await readPackZip(file, imported.pack);
+    if (!read.ok) {
+      setBusy(false);
+      return setProblem(read.message);
+    }
+    const pictures = await savePackPictures(db, user, imported.saved, onlyMaps(imported.pack, imported.leftBehind), read.bundle);
+    setBusy(false);
+    setProblem(null);
+    if (pictures.missing.length > 0) return setImported({ ...imported, file: read.bundle.name, ...pictures, leftBehind: [] });
+    setImported(null);
+    setLandOn(imported.saved.id);
+    setNotice(importedWords(imported.name, pictures.found.length, imported.updated));
   }
 
   async function startUpdate(target: LibraryPack, event: ChangeEvent<HTMLInputElement>) {
@@ -232,11 +280,21 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       // The bundle's pictures are kept with the pack: all found, the toast says so; any missing, the panel names it.
       const pictures = await savePackPictures(db, user, saved, preview.pack, bundle);
       if (pictures.missing.length > 0) {
-        setImported({ saved, name, updated, file: bundle.name, pack: preview.pack, ...pictures });
+        setImported({ saved, name, updated, file: bundle.name, pack: preview.pack, ...pictures, leftBehind: [] });
         said = null;
       } else {
         if (pictures.found.length > 0) said = importedWords(name, pictures.found.length, updated);
         setLandOn(saved.id);
+      }
+    } else {
+      // A file that was not a .zip: the maps whose picture is not kept with the pack are named in the panel, in place of
+      // the toast (fxl-9). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a
+      // read of those that can't be made says nothing rather than warn of pictures the pack may already have.
+      const kept = updated ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      const leftBehind = kept ? picturesLeftBehind(preview.pack, kept, false) : [];
+      if (leftBehind.length > 0) {
+        setImported({ saved, name, updated, file: fileName, pack: preview.pack, found: [], missing: [], leftBehind });
+        said = null;
       }
     }
     setBusy(false);
@@ -362,6 +420,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         <ImportedPanel
           imported={imported}
           onAdd={(files) => void addMissing(files)}
+          onZip={(file) => void addZip(file)}
           onClose={() => {
             setLandOn(imported.saved.id);
             setImported(null);
@@ -450,11 +509,41 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
  * The import's result when a picture is missing (B14; page 24, IM1b): a Side sheet, "Imported" over the pack's name;
  * a ticked row for the bundle and what the pack holds, one for the maps whose pictures were found, then each missing
  * picture by its path in the bundle with what it costs. Its one accent, "Add it…", picks the file; the ✕ closes.
+ *
+ * Its Pictures left behind variant (fxl-9; page 67, frames 67-9 and 67-12 E, approved 2026-12-05): a file that was not a
+ * .zip, whose maps' pictures did not come with it. The ticked row for the file, then the warning row with the count and
+ * where the pictures are; its one accent, "Import the .zip…", picks the pack's .zip.
  */
-function ImportedPanel({ imported, onAdd, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onClose: () => void }) {
+function ImportedPanel({ imported, onAdd, onZip, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onZip: (file: File | undefined) => void; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
-  const { found, missing } = imported;
+  const { found, missing, leftBehind } = imported;
   const tick = <Icon name="tick" size={20} />;
+  if (leftBehind.length > 0) {
+    return (
+      <Dialog side label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
+        <RowList dotted>
+          <ListRow icon={tick} title={imported.file} sub={`The pack: ${countsLine(imported.pack.counts)}.`} />
+          <PicturesLeftBehindRow count={leftBehind.length} />
+        </RowList>
+        <div className="sheet-foot sheet-foot--end">
+          {/* The same foot button as "Add it…" (spec FX5); no icon is ruled for it, so the part's generic mark (sb-2). */}
+          <StackedButton icon={null} label="Import the .zip…" variant="primary" onClick={() => picker.current?.click()} />
+          <input
+            ref={picker}
+            type="file"
+            // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the read checks the file.
+            hidden
+            aria-label={`Choose ${imported.name}'s .zip`}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              onZip(file);
+            }}
+          />
+        </div>
+      </Dialog>
+    );
+  }
   return (
     <Dialog side label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
       <RowList dotted>
