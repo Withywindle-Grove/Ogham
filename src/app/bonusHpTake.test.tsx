@@ -25,8 +25,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { toCharacterRef } from '../modules/characters/commands.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
 import { registry } from './services.ts';
+import { changeBeforeLook } from '../testing/changeBeforeLook.ts';
+import { LogView } from './LogView.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { traitsOf } from '../modules/characters/bonuses.ts';
@@ -161,6 +163,53 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     expect(screen.queryByRole('dialog', { name: 'Moss hide' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp ?? null).toBeNull());
+  });
+
+  /** Sam also plays Moth; the grant of 3 bonus hit points to Moth, as Sam's own change. */
+  function addMoth(campaign: string, reed: string) {
+    const sam = actor(reed).owner_user_id as string;
+    const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
+    Object.assign(actor(moth), { hp_current: 6, hp_max: 6 });
+    const me: CurrentUser = { id: sam, roles: { [campaign]: 'player' } };
+    const grantMoth = async () => {
+      const done = await runCommand(registry, world.db, me, grantBonusHp, { character: toCharacterRef(actor(moth) as Parameters<typeof toCharacterRef>[0]), amount: 3, source: { name: 'Moss hide' }, ends: 'rest' });
+      if (!done.ok) throw new Error(done.message);
+    };
+    return { moth, me, grantMoth };
+  }
+
+  // Retro of #651, item 3 (the toast's door): the toast's Undo takes back this character's grant, even when the same
+  // person granted another character bonus hit points between the grant and the look-up of its change.
+  it.fails('the toast’s Undo takes back this character’s grant, not another’s made just after', async () => {
+    const { campaign, reed } = fenWorld();
+    const { moth, grantMoth } = addMoth(campaign, reed);
+    const { user, entry } = await openTrait('Moss hide');
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    changeBeforeLook(world.db, grantBonusHp.name, grantMoth);
+    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await screen.findByText('Took 5 bonus hit points from Moss hide');
+    expect(actor(moth).bonus_hp).toBe(3);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp ?? null).toBeNull());
+    expect(actor(moth).bonus_hp).toBe(3);
+  });
+
+  // Retro of #651, item 3 (the log's door): the log's Undo of the same grant leaves the same state as the toast's,
+  // Reed's grant gone and Moth's kept.
+  it('the log’s Undo takes back this character’s grant and leaves another’s', async () => {
+    const { campaign, reed } = fenWorld();
+    const { moth, me, grantMoth } = addMoth(campaign, reed);
+    const granted = await runCommand(registry, world.db, me, grantBonusHp, { character: toCharacterRef(actor(reed) as Parameters<typeof toCharacterRef>[0]), amount: 5, source: { name: 'Moss hide' }, ends: 'rest' });
+    expect(granted.ok).toBe(true);
+    await grantMoth();
+    const user = userEvent.setup();
+    render(<LogView db={world.db} user={me} campaignId={campaign} />);
+    const reedLine = (await screen.findAllByRole('button', { name: /Reed/ })).find((b) => !/^Undo/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!;
+    await user.click(reedLine);
+    await user.click(await screen.findByRole('button', { name: /^Undo: .*Reed/ }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp ?? null).toBeNull());
+    expect(actor(moth).bonus_hp).toBe(3);
   });
 
   // Purpose 3.
