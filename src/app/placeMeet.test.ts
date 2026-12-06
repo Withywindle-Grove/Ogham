@@ -69,19 +69,28 @@ describe('the piece-kind rule', () => {
       ['Mud crab', '4'],
       ['Ferryman', '1d4'],
     ]);
-    // A dice count isn't kept by encounter.meet: the card shows the creature without it.
-    expect(found[2]!.meet).toEqual({ statBlockId: 'reed-ferryman' });
+    expect(found[2]!.meet).toEqual({ statBlockId: 'reed-ferryman', count: '1d4' });
+  });
+
+  // Purpose (sitting C, C2 "A"): a dice count is met as the book writes it, from a piece's stat line too; a count that
+  // is neither a whole number from 1 to 999 nor a short dice count is left off, so encounter.meet never refuses it.
+  it('meets a dice count as written, and leaves off a count it cannot keep', () => {
+    const lurk = piece('person', 'reed-ferryman ×1d4');
+    expect(meetablesAt([lurk], null, read)[0]!.meet).toEqual({ piece: lurk.id, statBlockId: 'reed-ferryman', count: '1d4' });
+    const data = { contents: [{ statBlockId: 'mud-crab', count: '0' }, { statBlockId: 'reed-ferryman', count: 'a few' }] };
+    expect(meetablesAt([], { ...place, entryId: 'the-jetty', data }, read).map((m) => m.meet)).toEqual([{ statBlockId: 'mud-crab' }, { statBlockId: 'reed-ferryman' }]);
   });
 });
 
 describe('the card made at a place', () => {
   it('has each picked piece’s Detail row with its count, and its names for the other side', () => {
-    const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 4 }, { npcId: 'old-harl', piece: 'piece-x' }, { statBlockId: 'gone' }], read);
+    const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 4 }, { statBlockId: 'reed-ferryman', count: '1d4' }, { npcId: 'old-harl', piece: 'piece-x' }, { statBlockId: 'gone' }], read);
     expect(details.map((d) => [d.name, d.count])).toEqual([
       ['Mud crab', '4'],
+      ['Ferryman', '1d4'],
       ['Old Harl', null],
     ]);
-    expect(details[1]!.kind).toBe('the toll keeper');
-    expect(others.map((o) => `${o.kind}:${o.id}`)).toEqual(['statBlock:mud-crab', 'npc:old-harl']);
+    expect(details[2]!.kind).toBe('the toll keeper');
+    expect(others.map((o) => `${o.kind}:${o.id}`)).toEqual(['statBlock:mud-crab', 'statBlock:reed-ferryman', 'npc:old-harl']);
   });
 });

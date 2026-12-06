@@ -60,6 +60,14 @@ for (const size of [
         expect(s.top).toBeGreaterThanOrEqual(picked.bottom + 8);
         expect(group.top).toBeGreaterThanOrEqual(s.bottom + 8);
         expect(Math.abs(s.width - group.width)).toBeLessThanOrEqual(1);
+        // Purpose (sitting C, C1; 65-1): the creature's row shows its stat line under its name, inside the card.
+        const statLine = card(page).locator('.book-detail .stat-line');
+        await expect(statLine).toBeVisible();
+        await expect(statLine).toContainText('AC');
+        const row = await box(page, '.waiting-encounter .book-detail');
+        const figures = await box(page, '.waiting-encounter .book-detail .stat-line');
+        expect(figures.top).toBeGreaterThanOrEqual(row.top);
+        expect(figures.bottom).toBeLessThanOrEqual(row.bottom);
         await card(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-before-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

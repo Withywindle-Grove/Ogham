@@ -163,6 +163,20 @@ describe('Start encounter on the place card', () => {
     expect(world.tables.place_pieces.length).toBe(pieces);
   });
 
+  // Purpose (sitting C, C2 "A"): a dice count is kept as the book writes it: a place's "Bog lurker ×1d4" is met with
+  // its count, and the card's Detail row reads "Bog lurker, 1d4" for the GM to roll.
+  it('keeps a dice count on the card, as the book writes it', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: '1d4', appearance: 'Grey shapes under the duckweed.' }] });
+    const tap = scene(t);
+    await tap.click(await within(foot()).findByRole('button', { name: 'Start encounter' }));
+    await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' })]);
+    await tap.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openWaiting(tap, 'An encounter: Bog lurker, 1d4');
+    expect(within(card()).getByText('Bog lurker, 1d4')).toBeTruthy();
+  });
+
   // Purpose (review of #647, finding 2): a card made at a place before the party split names no group; in the split
   // party it is group 1's, as the database sends its open lines, so the Actions sheet's Modifier line names group 1's
   // caller, not "No caller".
