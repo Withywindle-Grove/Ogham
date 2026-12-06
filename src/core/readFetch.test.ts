@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readsChanged, sharedReadFetch } from './readFetch.ts';
 
@@ -21,7 +22,7 @@ function scripted(answers: (Response | Error)[]) {
     urls.push(String(input));
     const next = answers[Math.min(at, answers.length - 1)]!;
     at += 1;
-    if (next instanceof Error) throw next;
+    if (!(next instanceof Response)) throw next;
     return next.clone();
   }) as typeof globalThis.fetch;
   return { fetch, urls };
@@ -72,6 +73,71 @@ describe('sharedReadFetch: equal reads in flight share one request', () => {
     void fetch(`${REST}actors?id=eq.1`, { method: 'PATCH', body: '{}' });
     void fetch(`${REST}actors?select=hp_current`);
     expect(base.calls.map((c) => c.init?.method ?? 'GET')).toEqual(['GET', 'PATCH', 'GET']);
+  });
+
+  // A read sent after a write was answered must see the write: it never joins a read sent while the write ran, which
+  // the database may have answered from the rows before it (found in review of #680).
+  it('does not let a read sent after a write was answered join one sent while the write ran', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, noWait);
+    const write = fetch(`${REST}rpc/turn_next`, { method: 'POST', body: '{}' });
+    void fetch(`${REST}campaign_clocks?select=turn`);
+    base.calls[0]!.answer(json({}));
+    await write;
+    void fetch(`${REST}campaign_clocks?select=turn`);
+    expect(base.calls).toHaveLength(3);
+  });
+
+  // A write that fails may still have reached the database: reads after it are fresh too.
+  it('does not let a read sent after a write failed join one sent while the write ran', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, noWait);
+    const write = fetch(`${REST}actors?id=eq.1`, { method: 'PATCH', body: '{}' });
+    void fetch(`${REST}actors?select=hp_current`);
+    base.calls[0]!.fail(new TypeError('Failed to fetch'));
+    await expect(write).rejects.toThrow('Failed to fetch');
+    void fetch(`${REST}actors?select=hp_current`);
+    expect(base.calls).toHaveLength(3);
+  });
+
+  // Coming back to the app (the screen unlocked, the connection back): what changed meanwhile brought no live update,
+  // so the reload must be a fresh request and never joins one that hangs from before (found in review of #680).
+  it.each([
+    ['visibilitychange', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['focus', () => window.dispatchEvent(new Event('focus'))],
+    ['online', () => window.dispatchEvent(new Event('online'))],
+  ])('does not let a read sent after the app came back (%s) join one sent before', (_name, comeBack) => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, noWait);
+    void fetch(`${REST}places?select=id`);
+    comeBack();
+    void fetch(`${REST}places?select=id`);
+    expect(base.calls).toHaveLength(2);
+  });
+
+  // A request that has hung for seconds (a dropped connection) is not waited for a second time.
+  it('does not let a read join a request older than five seconds', () => {
+    const base = slowFetch();
+    let clock = 1000;
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, now: () => clock });
+    void fetch(`${REST}places?select=id`);
+    clock += 4000;
+    void fetch(`${REST}places?select=id`);
+    expect(base.calls).toHaveLength(1);
+    clock += 2000;
+    void fetch(`${REST}places?select=id`);
+    expect(base.calls).toHaveLength(2);
+  });
+
+  // A count of rows (HEAD) is passed on as it is: not shared, and it is no write.
+  it('passes a HEAD request on, and reads still share across it', () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, noWait);
+    void fetch(`${REST}actors?select=id`);
+    void fetch(`${REST}actors?select=id`, { method: 'HEAD' });
+    void fetch(`${REST}actors?select=id`, { method: 'HEAD' });
+    void fetch(`${REST}actors?select=id`);
+    expect(base.calls).toHaveLength(3);
   });
 
   // A read started after a live update arrived (someone else's change) must see it, so it never joins an older read.

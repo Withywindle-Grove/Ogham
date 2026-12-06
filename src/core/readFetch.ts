@@ -5,11 +5,12 @@
 //    turn" read the campaign's row 26 times); those that are equal to the letter (address and every header) and in
 //    flight together are sent once, and each reader gets its own copy of the answer. Nothing is kept once the answer
 //    is in, so no reader ever gets an answer older than its own question could have had: a read never joins one that
-//    was sent before this device wrote something or before a live update arrived (`readsChanged`).
+//    was sent before a write of this device was answered, before a live update arrived, or before the app came back
+//    (visible, focused, online: changes made meanwhile bring no live update), and never one older than a few seconds.
 // 2. A read that fails for the server or the network is tried again, three tries in all: a busy server (502, 503,
-//    504), "too many requests" (429) or a request that could not be sent. One failed read out of a hundred stopped a
-//    whole screen ("Couldn't open this character", 5 December). Never a write: a command tried again keeps its own
-//    request id (commands.ts), and that is the caller's to do.
+//    504), "too many requests" (429) or a request that could not be sent, so one bad moment doesn't stop a screen.
+//    Never a write or a database function: a command tried again keeps its own request id (commands.ts), and that
+//    is the caller's to do. (Not the failure of 5 December: that was a database function stopped at its time limit.)
 //
 // Everything else (writes, database functions, sign-in, files) passes through untouched. What a person may read is
 // unchanged: a read is shared only with a read that carries the same sign-in.
@@ -23,6 +24,8 @@ export interface ReadFetchOptions {
   wait?: (ms: number) => Promise<void>;
   /** Is the device online? Offline, a failed read is not tried again. */
   online?: () => boolean;
+  /** The clock (ms); the tests set it. */
+  now?: () => number;
 }
 
 /** Statuses that say "not now": the read is worth another try. 500 is left out: the database gave its answer. */
@@ -30,12 +33,23 @@ const TRY_AGAIN = new Set([429, 502, 503, 504]);
 /** The wait before the second and the third try (ms), with up to a third more added so a burst doesn't return as one. */
 const WAITS = [300, 900];
 
-// Raised by every write and every live update; a read joins only reads of the same count.
+// Raised when a write is sent and again when it is answered, by every live update and when the app comes back; a
+// read joins only reads of the same count.
 let changes = 0;
+/** A read joins no request older than this (ms): a request that hangs on a dropped connection is not waited for twice. */
+const JOIN_FOR = 5000;
 
 /** A live update arrived (or something else changed the rows): reads sent from now on join no earlier read. */
 export function readsChanged(): void {
   changes += 1;
+}
+
+// Coming back to the app (A12): the screens reload because changes made meanwhile never arrived as live updates, so
+// those reloads must be fresh requests. Listened for here, at start, so it runs before any screen's own listener.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', readsChanged);
+  window.addEventListener('focus', readsChanged);
+  window.addEventListener('online', readsChanged);
 }
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -58,7 +72,8 @@ export function sharedReadFetch(base: Fetch, options: ReadFetchOptions = {}): Fe
   const tries = options.tries ?? 3;
   const wait = options.wait ?? sleep;
   const online = options.online ?? isOnline;
-  const inFlight = new Map<string, Promise<Response>>();
+  const now = options.now ?? Date.now;
+  const inFlight = new Map<string, { answer: Promise<Response>; since: number }>();
 
   const withTries = async (input: RequestInfo | URL, init: RequestInit | undefined): Promise<Response> => {
     for (let attempt = 1; ; attempt += 1) {
@@ -66,6 +81,8 @@ export function sharedReadFetch(base: Fetch, options: ReadFetchOptions = {}): Fe
       try {
         const response = await base(input, init);
         if (last || !TRY_AGAIN.has(response.status)) return response;
+        // This answer is dropped: let go of its body.
+        void response.body?.cancel().catch(() => undefined);
       } catch (error) {
         if (last || init?.signal?.aborted || !online()) throw error;
       }
@@ -81,21 +98,36 @@ export function sharedReadFetch(base: Fetch, options: ReadFetchOptions = {}): Fe
     if (typeof input !== 'string' && !(input instanceof URL)) return base(input, init);
     const url = String(input);
     if (!isRowRead(url, method)) {
-      // A write (or a database function, which may write): reads sent after it must not join a read sent before it.
-      if (method !== 'GET' && method !== 'HEAD') changes += 1;
-      return base(input, init);
+      if (method === 'GET' || method === 'HEAD') return base(input, init);
+      // A write (or a database function, which may write). Reads sent after it must not join a read sent before it;
+      // and reads sent after its answer must not join a read sent while it ran, which may hold the rows from before.
+      changes += 1;
+      try {
+        return await base(input, init);
+      } finally {
+        changes += 1;
+      }
     }
     // A read its caller may stop stays its own request.
     if (init?.signal) return withTries(input, init);
     const key = readKey(url, init);
     let shared = inFlight.get(key);
-    if (!shared) {
-      shared = withTries(input, init).finally(() => {
-        if (inFlight.get(key) === shared) inFlight.delete(key);
-      });
-      inFlight.set(key, shared);
+    if (!shared || now() - shared.since > JOIN_FOR) {
+      const mine: { answer: Promise<Response>; since: number } = {
+        since: now(),
+        answer: withTries(input, init).finally(() => {
+          if (inFlight.get(key) === mine) inFlight.delete(key);
+        }),
+      };
+      // Each reader reads its own copy; the answer itself is never read. Once every reader has its copy (they take it
+      // in this same turn; no one can join after the answer), its body is let go, so it isn't held twice.
+      void mine.answer.then(
+        (response) => setTimeout(() => void response.body?.cancel().catch(() => undefined), 0),
+        () => undefined,
+      );
+      inFlight.set(key, mine);
+      shared = mine;
     }
-    // Each reader reads its own copy; the first answer itself is never read, so it can be copied for every reader.
-    return (await shared).clone();
+    return (await shared.answer).clone();
   }) as Fetch;
 }
