@@ -178,6 +178,10 @@ export type Database = {
         Row: {
           approval: string
           backstory: string
+          bonus_hp: number | null
+          bonus_hp_ends_at: number | null
+          bonus_hp_source: Json | null
+          bonus_hp_until_rest: boolean
           campaign_id: string
           carrying_treasure: boolean | null
           classes: Json
@@ -209,6 +213,10 @@ export type Database = {
         Insert: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id: string
           carrying_treasure?: boolean | null
           classes?: Json
@@ -240,6 +248,10 @@ export type Database = {
         Update: {
           approval?: string
           backstory?: string
+          bonus_hp?: number | null
+          bonus_hp_ends_at?: number | null
+          bonus_hp_source?: Json | null
+          bonus_hp_until_rest?: boolean
           campaign_id?: string
           carrying_treasure?: boolean | null
           classes?: Json
@@ -961,6 +973,7 @@ export type Database = {
       character_lights: {
         Row: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -974,6 +987,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -981,6 +995,7 @@ export type Database = {
         }
         Insert: {
           actor_id: string
+          before_cast?: Json | null
           burn_seconds?: number | null
           campaign_id: string
           consumed?: boolean
@@ -994,6 +1009,7 @@ export type Database = {
           lit_at?: number | null
           name?: string
           out_at?: number | null
+          spell_id?: string | null
           type_id?: string | null
           updated_at?: string
           version?: number
@@ -1001,6 +1017,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string
+          before_cast?: Json | null
           burn_seconds?: number | null
           campaign_id?: string
           consumed?: boolean
@@ -1014,6 +1031,7 @@ export type Database = {
           lit_at?: number | null
           name?: string
           out_at?: number | null
+          spell_id?: string | null
           type_id?: string | null
           updated_at?: string
           version?: number
@@ -1173,13 +1191,16 @@ export type Database = {
         Row: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -1199,13 +1220,16 @@ export type Database = {
         Insert: {
           actor_id: string
           campaign_id: string
+          caster_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
           ended_at?: number | null
+          ended_for?: string | null
           ends_at?: number | null
           icon?: string | null
           id?: string
+          length_figures?: Json | null
           level?: number | null
           levels?: Json | null
           name: string
@@ -1225,13 +1249,16 @@ export type Database = {
         Update: {
           actor_id?: string
           campaign_id?: string
+          caster_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
           ended_at?: number | null
+          ended_for?: string | null
           ends_at?: number | null
           icon?: string | null
           id?: string
+          length_figures?: Json | null
           level?: number | null
           levels?: Json | null
           name?: string
@@ -2356,6 +2383,7 @@ export type Database = {
           id: string
           last_roll: string | null
           spent: boolean
+          value: Json | null
         }
         Insert: {
           campaign_id: string
@@ -2363,6 +2391,7 @@ export type Database = {
           id: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Update: {
           campaign_id?: string
@@ -2370,6 +2399,7 @@ export type Database = {
           id?: string
           last_roll?: string | null
           spent?: boolean
+          value?: Json | null
         }
         Relationships: [
           {
@@ -4373,6 +4403,7 @@ export type Database = {
           created_at: string
           ends_at: number
           id: string
+          length_figures: Json | null
           total_seconds: number
           unit: string | null
           updated_at: string
@@ -4383,6 +4414,7 @@ export type Database = {
           created_at?: string
           ends_at: number
           id: string
+          length_figures?: Json | null
           total_seconds: number
           unit?: string | null
           updated_at?: string
@@ -4393,6 +4425,7 @@ export type Database = {
           created_at?: string
           ends_at?: number
           id?: string
+          length_figures?: Json | null
           total_seconds?: number
           unit?: string | null
           updated_at?: string
@@ -5124,8 +5157,11 @@ export type Database = {
         Args: {
           actors: string[]
           campaign: string
+          caster?: string
           condition_id?: string
+          end_status?: string
           icon?: string
+          length_figures?: Json
           levels?: Json
           note?: string
           secret?: boolean
@@ -5139,13 +5175,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -5703,9 +5742,14 @@ export type Database = {
       cast_spell: {
         Args: {
           actor: string
+          burn_seconds?: number
           change: number
+          light_name?: string
+          light_type?: string
           spell: string
           spell_level: number
+          uses_per_day?: number
+          warn_seconds?: number
         }
         Returns: Json
       }
@@ -5896,6 +5940,7 @@ export type Database = {
         Args: { actor: string; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -5909,6 +5954,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6352,6 +6398,7 @@ export type Database = {
         Args: { actor: string; keep: boolean; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6365,6 +6412,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6462,6 +6510,7 @@ export type Database = {
         }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6475,6 +6524,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6884,6 +6934,7 @@ export type Database = {
         }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6897,6 +6948,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6913,6 +6965,7 @@ export type Database = {
         Args: { actor: string; seen_version?: number }
         Returns: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -6926,6 +6979,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -6970,13 +7024,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -7766,13 +7823,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
@@ -8105,13 +8165,16 @@ export type Database = {
         Returns: {
           actor_id: string
           campaign_id: string
+          caster_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
           ended_at: number | null
+          ended_for: string | null
           ends_at: number | null
           icon: string | null
           id: string
+          length_figures: Json | null
           level: number | null
           levels: Json | null
           name: string
