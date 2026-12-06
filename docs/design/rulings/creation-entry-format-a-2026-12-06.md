@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: the creation entry format loop, sitting A (cef-1 to cef-7 ruled, Francis, sitting A, 2026-12-06; cef-8 to cef-10 and the second pass's picks, Francis, 6 Dec; page 70 approved 2026-12-06): creation's entry pop-up, one look for every entry kind and every pop-up with the book's heading
+milestone: the creation entry format loop, sitting A (cef-1 to cef-7 ruled, Francis, sitting A, 2026-12-06; cef-8 to cef-11 and the second pass's picks, Francis, 6 Dec; page 70 approved 2026-12-06): creation's entry pop-up, one look for every entry kind and every pop-up with the book's heading
 absorbed-into: none yet
 supersedes: none (no ruling file is replaced). In part it changes cs-4's and cs-41's "the name as the brick heading" and dec-10 S3's sub-headings (`dec-creation-sweep-2026-11-12.md`, `dec-evening-2026-11-13.md`; 06, Entry, book format), mg-12's Powers label (`magic-loop-a-2026-12-05.md`), and reaches tfb-1's "the book's red heading" (06, Player tab pop-ups)
 ---
@@ -29,6 +29,7 @@ Francis, sitting A, 2026-12-06. At the magic loop's sitting C (6 Dec) he compare
 | cef-8 | The entry pop-up keeps the built cap, 720 px (`--popup-width-max`, pw-1); no wider card for book entries. A long line at 720 already runs past a readable measure (second pass 2: 93 characters), so 760 would read worse. | "Yes" on second pass 2, so **A** | A1, D1 to D4, E1 |
 | cef-9 | **New rule.** A row whose entry has nothing beyond its short line shows no ⓘ: the row reads as its siblings do, its ⓘ's 44 px column left empty so the names line up, its name, short line and Pick as on any row. "Nothing beyond" is the case the build answers today with "Your setting says nothing more about …"; that line is no longer reached from a row. | "A" (second pass 5) | F4 |
 | cef-10 | The scope of the new look (finding 1's B): every book sub-heading and labelled line takes it, not creation's entries only. The screens that share the CSS (`.book-subhead`, `.book-line`, `--book-subhead`, `--weight-book-subhead`) change with it: the Scene's fact pop-ups ("The rule", P10), the knowledge sheet's place names, the GM's stock table, the Player tab's Details lines, creation's step headings ("Hit points", "Pick 2", field legends) and Where to?. No frames drawn for them. | "B" (second pass 1) | none drawn |
+| cef-11 | In dark mode the name and labels part from the link and Pick: `--book-label`'s dark value is a rose brick, #E9877C (6.10:1 on the pop-up), in place of the accent's copper; the link and Pick's fill keep `--accent`. Light unchanged. Every book label in dark takes it. | "A" (finding 8, the rose as drawn) | A1, D1 to D4, E1 dark |
 
 **Findings picked** (impeccable critique and phone audit of the first drawing; Francis picked 1, 2, 4, 6, 11, 13, 15). Drawn on page 70 as follows; their approval comes with the page's.
 
@@ -55,7 +56,7 @@ The second impeccable pass on the redraw (page 70, findings 1 to 14; commits 6cf
 | 5, an ⓘ that opens nothing | "A" | cef-9; F4 redrawn. |
 | 6, every entry kind | "List them" | The kinds covered, below. |
 | 7, a second foot rule | "Fix" | cef-7 names `.dialog__got-it`. |
-| 8, the accent not rare in dark | "Fix" | The split below; ⚑ its value. |
+| 8, the accent not rare in dark | "Fix", then "A" on the value | cef-11; the split below. |
 | 9, F5 scrolls its head away | "OK" | Stays with sweep row S-25. |
 | 10, F1's tap box | "Fix" (drawing) | Drawn as a tint behind the words, not a dashed outline through them; caption measured (12 px into the line above, 2 px short of the source). |
 | 11, F3's ✕ | "Fix" (drawing) | ✕ at the top right, level with the name's first line, as built (`.dialog__head`, tf-8); F3's entry is the first row behind it. |
@@ -64,7 +65,7 @@ The second impeccable pass on the redraw (page 70, findings 1 to 14; commits 6cf
 
 **The entry kinds cef-1 covers** (06, Entry, book format; second pass 6): a trait (with or without powers), a background, a rolled list's row, a class (its level table included), a kindred, a patron, a spell, a weapon, a kit, a class opened read-only from a kindred's chip (its "Back to <kindred>" at its top), an entry already chosen ("Picked ✓" in Pick's place), and the Player tab's entries (ending in Got it). Each keeps its own parts as 06 lists them (a patron's small-capitals line and its ladder of indented lines, `.book-line--sub`, stay); each takes the red name, the sub-headings, the 8 px spacing and the foot with no rule. Drawn: trait, background, rolled row, class, kindred, the Player tab; the others are not drawn.
 
-**Finding 8, the dark split (proposed; ⚑ the value).** In dark mode today the name, the labels, the link and Pick's fill are one colour (`--book-label` and `--accent` both copper #C9875A). Proposed within the tokens: the name and labels keep `--book-label`, whose **dark value** moves from copper to a rose brick, **#E9877C**; the link (pw-5) and Pick's fill keep `--accent`, copper. Light mode unchanged.
+**Finding 8, the dark split (cef-11; Francis chose A, the rose as drawn, 6 Dec).** In dark mode today the name, the labels, the link and Pick's fill are one colour (`--book-label` and `--accent` both copper #C9875A). Within the tokens: the name and labels keep `--book-label`, whose **dark value** moves from copper to a rose brick, **#E9877C**; the link (pw-5) and Pick's fill keep `--accent`, copper. Light mode unchanged.
 
 | Part | Token | Dark value | On the pop-up (#28231D) | On the sheet (#1E1A16) |
 |---|---|---|---|---|
@@ -73,7 +74,7 @@ The second impeccable pass on the redraw (page 70, findings 1 to 14; commits 6cf
 | Sub-headings | `--muted` | #B5AA96 | 6.79:1 | 7.54:1 |
 | Words | `--ink` | #F1EADC | 13.01:1 | |
 
-Label against words 2.13:1 (was 2.47, still told by colour and place, cr-c1); label against link 1.16:1 (was 1.00): they part by hue (rose, about 6°, against copper, about 24°), the link by its underline and Pick by its fill, so in grey nothing rests on the hue. It keeps cef-2's "in red" in dark, which copper did not. Because `--book-label` is shared, every book label in dark takes it (stat blocks, place lines, Details lines), as cef-10 wants. If Francis prefers no new value: B, the name and labels take `--book-subhead`'s tan #DBB494 (8.13:1; 1.55:1 from the link, but only 1.60:1 from the words).
+Label against words 2.13:1 (was 2.47, still told by colour and place, cr-c1); label against link 1.16:1 (was 1.00): they part by hue (rose, about 6°, against copper, about 24°), the link by its underline and Pick by its fill, so in grey nothing rests on the hue. It keeps cef-2's "in red" in dark, which copper did not. Because `--book-label` is shared, every book label in dark takes it (stat blocks, place lines, Details lines), as cef-10 wants. B, not chosen: the name and labels in `--book-subhead`'s tan #DBB494 (8.13:1; 1.55:1 from the link, but only 1.60:1 from the words).
 
 ## Docs to update
 
@@ -81,14 +82,14 @@ Label against words 2.13:1 (was 2.47, still told by colour and place, cr-c1); la
 - 06, Player tab pop-ups (tfb-1): "the book's red heading" is the name as above; `.dialog__got-it` with no rule over it (cef-7).
 - 06, Pop-up widths: 720 stays the cap for book entries (cef-8 A).
 - 06, the parts cef-10 reaches (Facts row's player pop-up, the knowledge sheet, the stock table, Details ledger, creation's steps, Where to?): their sub-headings and lines take the new look.
-- 06, Design tokens: `--book-label` dark #E9877C, once Francis rules the value (finding 8); a letter-spacing token for the book table's bar (second pass 14).
+- 06, Design tokens: `--book-label` dark #E9877C (cef-11); a letter-spacing token for the book table's bar (second pass 14).
 - 09: the lines in `docs/09-new/creation-entry-format-sitting-a.md`.
-- Not yet done in this commit: the 06 lines above; the spec (`/to-spec`) carries them.
+- Done 2026-12-06, after the approval: the 06 lines above, marked not built.
 
 ## Caveats
 
 - In greyscale the red name reads lighter than the ink sub-headings (70-C1 grey): size and place carry the lead there, not contrast. For Francis to judge.
-- Finding 8's value is a proposal: it changes every book label in dark, and the rose sits 1.16:1 from the copper link, so the two part by hue, underline and fill, not by grey. For Francis to judge in D1 and A1 dark.
+- cef-11 changes every book label in dark, and the rose sits 1.16:1 from the copper link, so the two part by hue, underline and fill, not by grey.
 - cef-9's "nothing beyond its short line" is read as the build's empty case; whether the build already drops that ⓘ was not checked.
 - cef-10 reaches screens with no frame: their look is worked out, not drawn.
 - Build cost: CSS on `.book-heading`, `.book-subhead`, `.book-line`, `.entry-panel__foot` and `.dialog__got-it`; the ⓘ's test on each list row (cef-9); `traitHeadings` loses "In short"; Powers' lines become a list; the Player tab's layout baselines are redrawn (cef-1).
