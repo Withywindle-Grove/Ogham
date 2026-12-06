@@ -5,7 +5,7 @@
 //  - The class's number at this level is the save's filled figure (`saves.<key>`).
 //  - Always holds, counted into the figure (S1, S2): a `saveBonus` with no condition, the "otherwise" part of a list
 //    ("+4 vs venom, +2 otherwise"), a `saveBonusByCon` entry that names a whole save. A row each, with the number
-//    after it, in the order: the kindred's by Constitution, the kindred's, the class's.
+//    after it, in the order: the kindred's by Constitution, the kindred's, the class's, each picked trait's (pp-14).
 //  - Holds at times on this save: a `saveBonus` with a condition, a `saveBonusByCon` entry for part of a save. One
 //    row a condition, its sources summed (ruling 6), with the number to roll then. Beside an "otherwise" in the same
 //    list, only the difference is added ("+2 more vs venom").
@@ -29,7 +29,7 @@ import { isOtherwise, saveBonusesOn } from './bonuses.ts';
 import { saveModifierEntries, saveModifierName, saveModifierParts, type SaveModifierInput } from './play.ts';
 
 /** Where a part of a bonus comes from: the kindred, the class, a score, or the rules set's own number. */
-export type SaveSourceKind = 'kindred' | 'class' | 'score' | 'rule';
+export type SaveSourceKind = 'kindred' | 'class' | 'trait' | 'score' | 'rule';
 
 /** One part of a bonus: how much (in the book's sign), and who gives it. */
 export interface SavePart {
@@ -146,11 +146,14 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
       else always.push(part);
     }
   }
-  // The kindred's and the class's `saveBonus`, each list read on its own for its "otherwise".
-  for (const [entry, from, kind] of [
+  // The kindred's, the class's and each picked trait's `saveBonus` (pp-14: a trait's beside the kindred's, by the same
+  // rules), each list read on its own for its "otherwise".
+  const sources: [Record<string, unknown> | null, string | null, SaveSourceKind][] = [
     [input.race, kindred, 'kindred'],
     [input.klass, klass, 'class'],
-  ] as const) {
+    ...(input.traits ?? []).map((t): [Record<string, unknown>, string, SaveSourceKind] => [{ saveBonus: t.saveBonus }, t.name, 'trait']),
+  ];
+  for (const [entry, from, kind] of sources) {
     const bonuses = saveBonusesOn(entry, saveKey);
     const otherwise = bonuses.filter((b) => isOtherwise(b.against)).reduce((sum, b) => sum + b.bonus, 0);
     for (const b of bonuses) {

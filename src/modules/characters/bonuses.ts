@@ -1,6 +1,7 @@
 // The kindred's and class's own bonuses (cs-7, ruled 2026-11-03; the creation survey's PR 5): AC bonuses counted in
 // the AC fill and its breakdown when their condition holds, and save bonuses shown beside the saves. Pure: from the
-// race as the class plays it (a kindred-class's own fields replace its kindred's, cs-4) and the class at a level.
+// race as the class plays it (a kindred-class's own fields replace its kindred's, cs-4) and the class at a level. A
+// picked trait-list entry's `acBonus`, `saveBonus` and `xpBonus` (ZS-T8, pp-14, pp-23) are read the same way.
 //
 // Pack shapes read (07, the survey's fields):
 //  - a race's or class's `acBonus`: a whole number, or `{ value, when? }` with `when` in words ("unarmoured or Light
@@ -92,12 +93,21 @@ export function classUnarmouredAcOf(klass: Record<string, unknown> | null, level
   return { label: name ? `Unarmoured, ${name} level ${level}` : `Unarmoured, level ${level}`, figure: row.armourClass };
 }
 
+/** A picked trait-list entry as the bonuses read it (ZS-T8, pp-14): its name and its fields in the race shape. */
+export interface PickedBonuses {
+  name: string;
+  acBonus?: unknown;
+  saveBonus?: unknown;
+  xpBonus?: number;
+}
+
 /**
- * The AC bonuses a character has from its kindred and class (cs-7): the race's `acBonus` (as the class plays it, so
- * a kindred-class's replaces its kindred's), the class's own `acBonus`, and the class's progression `acBonus` at this
- * level. In that order; none that are 0.
+ * The AC bonuses a character has from its kindred, class and picked traits (cs-7, pp-14): the race's `acBonus` (as the
+ * class plays it, so a kindred-class's replaces its kindred's), the class's own `acBonus`, the class's progression
+ * `acBonus` at this level, then each picked trait-list entry's `acBonus`, named by the entry. In that order; none
+ * that are 0.
  */
-export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number): AcBonus[] {
+export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const raceName = text(race?.name) || 'Your kindred';
   const className = text(klass?.name) || 'Your class';
   const out: AcBonus[] = [];
@@ -107,6 +117,32 @@ export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<
   if (fromClass) out.push(fromClass);
   const byLevel = bonusOf(rowAt(klass, level)?.acBonus, `${className} at level ${level}`);
   if (byLevel) out.push(byLevel);
+  for (const trait of picked) {
+    const fromTrait = bonusOf(trait.acBonus, trait.name);
+    if (fromTrait) out.push(fromTrait);
+  }
+  return out;
+}
+
+/** One part of the Experience bonus beyond the prime requisite's (pp-23): who gives it and its whole percent. */
+export interface XpBonusPart {
+  /** "Stone kin", "Bark hide". */
+  source: string;
+  value: number;
+}
+
+/**
+ * The experience bonuses beyond the prime requisite's (pp-23, ⚑ B-3 ruled A): the kindred's `xpBonus` (the race as the
+ * class plays it), then each picked trait-list entry's, named by its source; a whole percent each, none that are 0.
+ */
+export function xpBonusesOf(race: Record<string, unknown> | null, picked: readonly PickedBonuses[] = []): XpBonusPart[] {
+  const out: XpBonusPart[] = [];
+  const fromRace = whole(race?.xpBonus);
+  if (fromRace) out.push({ source: text(race?.name) || 'Your kindred', value: fromRace });
+  for (const trait of picked) {
+    const value = whole(trait.xpBonus);
+    if (value) out.push({ source: trait.name, value });
+  }
   return out;
 }
 
