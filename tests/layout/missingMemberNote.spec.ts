@@ -2,7 +2,7 @@
 // finding 2 of the creation loop), in a real browser on a campaign's Setting rules. The GM imports a supplement whose
 // patch names an ability the attached Lantern Warden doesn't have, by a long name. What it checks, in plain words:
 //   * the preview says, under "Good to know", "The Reed Zine of the Cinder Roads’s change to Lantern Warden can’t find
-//     "…" in its abilities, so it isn’t made.";
+//     “…” in its abilities, so it isn’t made.";
 //   * the long name wraps inside the preview (more than two lines at 375); nothing runs past the screen, every target
 //     is 44 px and 8 px apart, and axe finds no serious problem;
 //   * at 1180 × 820 and 375, light and dark. Saves `test-results/layout-screens/607-missing-member-note-*.png` for
@@ -43,7 +43,7 @@ for (const size of [
       const preview = page.getByRole('region', { name: 'Preview' });
       await expect(preview.getByRole('heading', { name: `Import ${PACK}?` })).toBeVisible();
       await expect(preview.getByText('Good to know')).toBeVisible();
-      const line = preview.getByRole('listitem').filter({ hasText: `${PACK}’s change to Lantern Warden can’t find "${MEMBER}" in its abilities, so it isn’t made.` });
+      const line = preview.getByRole('listitem').filter({ hasText: `${PACK}’s change to Lantern Warden can’t find “${MEMBER}” in its abilities, so it isn’t made.` });
       await expect(line).toBeVisible();
       const fits = await line.evaluate((el) => ({ inside: el.scrollWidth <= el.clientWidth + 1, right: el.getBoundingClientRect().right, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
       expect(fits.inside, 'the line wraps inside the preview').toBe(true);

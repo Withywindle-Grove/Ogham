@@ -127,14 +127,14 @@ describe('a member the entry lacks (never guessed)', () => {
     const done = applyPatches(warden(), read({ change: { 'abilities[name=Read runes].level': 1, usableBy: { append: 'lantern-warden' } } }));
     expect(done.data.abilities).toEqual(warden().data.abilities);
     expect(done.data.usableBy).toEqual(['fen-guard', 'reed-cutter', 'lantern-warden']);
-    expect(done.missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "Read runes" in its abilities, so it isn’t made.']);
+    expect(done.missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find “Read runes” in its abilities, so it isn’t made.']);
   });
 
   // Purpose: a remove naming a member the list doesn't have takes nothing out, and names it.
   it('names a remove’s missing member and takes nothing out', () => {
     const done = applyPatches(warden(), read({ change: { usableBy: { remove: ['fen-guard', 'swamp-hag'] } } }));
     expect(done.data.usableBy).toEqual(['fen-guard', 'reed-cutter']);
-    expect(done.missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "swamp-hag" in its usableBy, so it isn’t made.']);
+    expect(done.missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find “swamp-hag” in its usableBy, so it isn’t made.']);
   });
 
   // Purpose: a remove on a list the entry lacks takes nothing out and names each member, as `pack:check --stack` does
@@ -143,22 +143,22 @@ describe('a member the entry lacks (never guessed)', () => {
     const done = applyPatches(warden(), read({ change: { perks: { remove: ['bane', 'Mire sight'] } } }));
     expect(done.data).toEqual(warden().data);
     expect(done.missing).toEqual([
-      'The Reed Zine’s change to Lantern Warden can’t find "bane" in its perks, so it isn’t made.',
-      'The Reed Zine’s change to Lantern Warden can’t find "Mire sight" in its perks, so it isn’t made.',
+      'The Reed Zine’s change to Lantern Warden can’t find “bane” in its perks, so it isn’t made.',
+      'The Reed Zine’s change to Lantern Warden can’t find “Mire sight” in its perks, so it isn’t made.',
     ]);
     expect(applyPatches(warden(), read({ change: { perks: { append: ['bane'] } } })).missing).toEqual([]);
   });
 
   // Purpose: a member step into a list the entry lacks is named the same way.
   it('names a member of a list the entry lacks', () => {
-    expect(applyPatches(warden(), read({ change: { 'perks[id=bane].level': 1 } })).missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "bane" in its perks, so it isn’t made.']);
+    expect(applyPatches(warden(), read({ change: { 'perks[id=bane].level': 1 } })).missing).toEqual(['The Reed Zine’s change to Lantern Warden can’t find “bane” in its perks, so it isn’t made.']);
   });
 
   // Purpose: other entries the patch matches still take the change where their member is there.
   it('still changes the other entries the patch matches', () => {
     const patches = read({ change: { 'abilities[id=read-script].level': 1 } });
     expect(applyPatches(warden(), patches).missing).toEqual([]);
-    expect(applyPatches(bogman(), patches).missing).toEqual(['The Reed Zine’s change to Bogman can’t find "read-script" in its abilities, so it isn’t made.']);
+    expect(applyPatches(bogman(), patches).missing).toEqual(['The Reed Zine’s change to Bogman can’t find “read-script” in its abilities, so it isn’t made.']);
   });
 
   // Purpose: the import preview reads the same lines for a pack's patches against the packs it would sit with,
@@ -166,8 +166,15 @@ describe('a member the entry lacks (never guessed)', () => {
   it('gives the import preview its lines', () => {
     const zine = { name: 'The Reed Zine', entries: [{ kind: 'patch', packEntryId: 'p1', name: 'p1', data: { byOption: 'lamps=on', match: { kind: 'class' }, change: { 'abilities[name=Read runes].level': 1 } } }] };
     const fen = { name: 'Fen rules', entries: [{ kind: 'class', packEntryId: 'lantern-warden', name: 'Lantern Warden', data: warden().data }] };
-    expect(missingMemberLines(zine, [fen])).toEqual(['The Reed Zine’s change to Lantern Warden can’t find "Read runes" in its abilities, so it isn’t made.']);
+    expect(missingMemberLines(zine, [fen])).toEqual(['The Reed Zine’s change to Lantern Warden can’t find “Read runes” in its abilities, so it isn’t made.']);
     expect(missingMemberLines(zine, [])).toEqual([]);
+  });
+  // Purpose: the member's name sits in curly double quotes, never straight ones (sitting C of the creation loop,
+  // Francis, 6 Dec: the "Good to know" line reads “Read runes”).
+  it('quotes the member in curly double quotes', () => {
+    const [line] = applyPatches(warden(), read({ change: { 'abilities[name=Read runes].level': 1 } })).missing;
+    expect(line).toContain('“Read runes”');
+    expect(line).not.toContain('"');
   });
 });
 

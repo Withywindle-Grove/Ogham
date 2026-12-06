@@ -105,7 +105,7 @@ describe('the import preview', () => {
     const fen: NamingPack = { name: 'Fen setting', entries: [{ kind: 'class', packEntryId: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', abilities: [{ id: 'wade', name: 'Wade', level: 1 }] } }] };
     const patch = (path: string) => ({ meta: { name: 'The Reed Zine', kind: 'setting' }, options: [{ id: 'lamps', name: 'Lamps', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }], patches: [{ byOption: 'lamps=on', match: { kind: 'class', ids: ['lantern-warden'] }, change: { [path]: 1 } }] });
     show(patch('abilities[name=Read runes].level'), [fen]);
-    expect(screen.getByText('The Reed Zine’s change to Lantern Warden can’t find "Read runes" in its abilities, so it isn’t made.')).toBeTruthy();
+    expect(screen.getByText('The Reed Zine’s change to Lantern Warden can’t find “Read runes” in its abilities, so it isn’t made.')).toBeTruthy();
     cleanup();
     show(patch('abilities[name=Wade].level'), [fen]);
     expect(screen.queryByText('Good to know')).toBeNull();

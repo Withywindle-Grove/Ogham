@@ -277,9 +277,9 @@ function removing(list: readonly unknown[], names: readonly (string | number)[])
   return { kept, notFound };
 }
 
-/** The line for a change not made: `The Reed Zine’s change to Lantern Warden can’t find "Read runes" in its abilities, so it isn’t made.` */
+/** The line for a change not made: `The Reed Zine’s change to Lantern Warden can’t find “Read runes” in its abilities, so it isn’t made.` */
 function missingLine(patch: Patch, entry: { packEntryId: string; data: Record<string, unknown> }, list: string, member: string | number): string {
-  return `${patch.packName}’s change to ${text(entry.data.name) || entry.packEntryId} can’t find "${member}" in its ${list}, so it isn’t made.`;
+  return `${patch.packName}’s change to ${text(entry.data.name) || entry.packEntryId} can’t find “${member}” in its ${list}, so it isn’t made.`;
 }
 
 /** The list a path ends at, for the words: "abilities[id=x].tags" → "tags", "weapons.allowed" → "allowed". */
