@@ -61,6 +61,7 @@
   color: var(--muted);
 }
 
+/* A small uppercase label over a block of the sheet: 8 px above it (--space-2), none below. */
 .breakdown-sheet__label {
   margin-block-start: var(--space-2);
   font-size: var(--text-14);

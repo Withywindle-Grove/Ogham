@@ -132,7 +132,7 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead, 2026-10-25) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them (ruled 2026-10-29) | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… (character's ⋯; ruled 2026-10-29) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo) |
-| Take a trait's bonus hit points (`character.grantBonusHp`; player and pack loop, pp-28, pp-32; the command built with #636, what is seen of it with PPhp2, to page 65) | ✅ for anyone | ✅ own | — | — (allowed exactly as HP is: an approved character still in play; logged; Undo puts back what was there; "Add bonus HP…" by hand stays M6's) |
+| Take a trait's bonus hit points (`character.grantBonusHp`; player and pack loop, pp-28, pp-32; the command built with #636, what is seen of it with PPhp2, to page 66) | ✅ for anyone | ✅ own | — | — (allowed exactly as HP is: an approved character still in play; logged; Undo puts back what was there; "Add bonus HP…" by hand stays M6's) |
 | Take from a Down or dead character's pack or purse (ruled 2026-10-29) | ✅ | — | — | ✅ while the character is Down or dead (per item or amount, every take logged; closes when Down clears, see below) |
 | Open a hireling's pack (Take from <name>; ruled 2026-10-29) | ✅ | ✅ the employer, always | — | — (logged) |
 | Award XP | ✅ | — | — | — |
