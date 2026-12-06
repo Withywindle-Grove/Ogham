@@ -9,6 +9,7 @@ import { DetailsStep, NameRoll, NameTableSheet } from '../app/KindredTables.tsx'
 import { physicalOf, tableOf, type CreationTable } from '../modules/characters/kindredTables.ts';
 import { hpAskLine, hpAverageLine, hpWorkedLine, type HpRoll } from '../modules/characters/whoTheyAre.ts';
 import { AVERAGE_LINE, ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel, PickGroup, PickRow } from '../ui/creation.tsx';
+import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { HelpMeChoose } from '../ui/parts.tsx';
 
@@ -115,7 +116,7 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <RollRow die={8}>Roll d8 for the house your knight serves, then tap the row; it sets your alignment.</RollRow>
           <p className="creation-group__line">The noble house your knight serves: roll or choose.</p>
           {HOUSES.map((h) => (
-            <PickRow key={h.name} name={h.name} blurb={`${h.alignment}, ${h.roll}`} picked={h.name === PICKED} onPick={() => {}} onOpen={() => {}} />
+            <PickRow key={h.name} name={h.name} blurb={`${h.alignment}, ${h.roll}`} picked={h.name === PICKED} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           ))}
         </PickGroup>
       </Specimen>
@@ -127,10 +128,10 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="Closed alignment rows (#526, cw-8; retest 2): the open ones first, then the approval fold, opened here: full contrast, the sign and why, no Pick">
         <PickGroup title="Leaning" meta="pick one">
-          <PickRow name="Lantern" blurb="Keeps faith with the light." picked={false} onPick={() => {}} onOpen={() => {}} />
-          <PickRow name="Reed" blurb="Bends, and stands again." picked onPick={() => {}} onOpen={() => {}} />
+          <PickRow name="Lantern" blurb="Keeps faith with the light." picked={false} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
+          <PickRow name="Reed" blurb="Bends, and stands again." picked onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           <ApprovalFold count={1} holdsPick>
-            <PickRow name="Mire" blurb="Takes what the water gives." fit={[{ text: 'Not open to marsh chaplain', warn: true }]} closed picked={false} onPick={() => {}} onOpen={() => {}} />
+            <PickRow name="Mire" blurb="Takes what the water gives." fit={[{ text: 'Not open to marsh chaplain', warn: true }]} closed picked={false} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           </ApprovalFold>
         </PickGroup>
       </Specimen>
