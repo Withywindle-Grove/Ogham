@@ -51,8 +51,8 @@ export interface MagicTabLevel {
   slots: number;
   rows: MagicTabRow[];
   /**
-   * Set on the cantrip group (MG1; mg-2), and only there: 'always', every book spell at its level, cast at will (the
-   * screen heads it with the level's word and "at will"); 'prepared', the chosen ones, `slots` its places a day.
+   * Set on the cantrip group (MG1; mg-2), and only there: 'always', every book spell, `slots` its uses a day, 0 at will
+   * ("<word>, at will"; else headed as a level, sitting C, M4); 'prepared', the chosen ones, `slots` its places a day.
    */
   group?: CantripGroup['ready'];
 }
@@ -109,7 +109,7 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
     const left = uses - cast;
     return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses };
   });
-  return rows.length > 0 ? [{ level: group.level, slots: 0, rows, group: 'always' }, ...spellLevels] : spellLevels;
+  return rows.length > 0 ? [{ level: group.level, slots: uses ?? 0, rows, group: 'always' }, ...spellLevels] : spellLevels; // slots: M4
 }
 
 /**
@@ -128,7 +128,7 @@ export type PinnedSpellBlock =
       level: number;
       /** The level Cast spends: the lowest with a casting left, as the Magic tab's first row for it; null with none. */
       castLevel: number | null;
-      usesPerDay?: number; // an always-ready glimmer's, passed on with its cast as on the Magic tab (MG3, SB-5)
+      usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
     };
 
 /**
@@ -137,7 +137,7 @@ export type PinnedSpellBlock =
  * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
  */
 export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null): PinnedSpellBlock[] {
-  const ready = magicTabLevels(play, [], undefined, cantrips).flatMap((l) => l.rows);
+  const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
   const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
   return live.map(({ key }): PinnedSpellBlock => {
     const rows = ready.filter((r) => r.spell === key);
@@ -145,7 +145,7 @@ export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay
     if (!first) return { spell: key, ready: false };
     const times = rows.reduce((n, r) => n + r.times, 0);
     const left = rows.reduce((n, r) => n + r.left, 0);
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: rows.find((r) => r.offersCast)?.level ?? null, ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}) };
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: rows.find((r) => r.offersCast)?.level ?? null, ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
   });
 }
 

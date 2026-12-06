@@ -57,10 +57,20 @@ export function nextReady(play: Pick<CharacterPlay, 'prepared' | 'chosen'>): Pre
 /**
  * Whether the character's first spells are open (fsr-1, fsr-7): never rested (nor set by the GM by hand) and nothing
  * cast today. While open, a choice in Prepare is ready at once. Never stored: a cast closes them and its Undo opens
- * them again with no write of its own. The one place the rule is written.
+ * them again with no write of its own. The one place the rule is written. An always-ready glimmer's cast (level 0,
+ * not in the ready list, as cast_spell reads it) leaves them open: it is never chosen in Prepare, so fsr-7's reason
+ * doesn't apply (sitting C, M3).
  */
-export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast'>): boolean {
-  return !play.restedOnce && !Object.values(play.spellsCast).some((n) => n > 0);
+export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast'> & { prepared?: readonly PreparedSpell[] }): boolean {
+  const ready = new Set((play.prepared ?? []).map((p) => castKey(p.level, p.spell)));
+  const glimmer = (key: string) => key.startsWith('0:') && !ready.has(key);
+  return !play.restedOnce && !Object.entries(play.spellsCast).some(([key, n]) => n > 0 && !glimmer(key));
+}
+
+/** Whether a cast of `spell` at `level` closes the first spells (fsr-8's toast sentence): open now, and not after it. */
+export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number): boolean {
+  const key = castKey(level, spell);
+  return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
 }
 
 /** The spells after a rest that brings magic back (piece D): the chosen set ready, nothing chosen anew, no casts. */
@@ -103,7 +113,7 @@ export const chooseSpells = defineCommand({
       if (problem) return failed(problem);
     }
     // Read first: open or not decides where the list goes (a missing row reads as open).
-    const found = await db.from('character_play').select('spells_cast, rested_once').eq('actor_id', input.character.id).maybeSingle();
+    const found = await db.from('character_play').select('prepared, spells_cast, rested_once').eq('actor_id', input.character.id).maybeSingle();
     if (found.error) return fromError(found.error);
     const atOnce = input.chosen !== null && firstSpellsOpen(readPlay(found.data));
     const change = atOnce ? { prepared: input.chosen as unknown as Json, chosen: null } : { chosen: input.chosen as unknown as Json };

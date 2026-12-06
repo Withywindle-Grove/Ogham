@@ -573,6 +573,14 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         lit_at: ended ? null : now, burn_seconds: 3600, full_seconds: 3600, warn_seconds: 600, left_seconds: null, consumed: !ended, fuel_item: null, keep_lit: false,
         out_at: ended ? now : null, spell_id: ended ? glimmerId(lightGlimmer) : null, before_cast: null, version: 1,
       });
+      // `window.__gmMovesTime(turns)`: the GM moves the clock while the page is open, so a cast light runs out in
+      // front of the player and the toast "<spell> ended" shows with Light another (68-F2; sitting C, M1).
+      (window as unknown as { __gmMovesTime: (turns: number) => Promise<string | null> }).__gmMovesTime = async (turns) => {
+        world.signInAs(gm);
+        const moved = await world.db.rpc('advance_clock', { campaign, by_seconds: turns * 600 });
+        world.signInAs(sam);
+        return moved.error ? moved.error.message : null;
+      };
     }
   }
 }

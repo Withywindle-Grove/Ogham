@@ -244,9 +244,12 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
   });
 
-  it('uses a day: the dots, Cast hollows one, the last use crosses out, Undo fills it again', async () => {
+  // Purpose (sitting C, M4): a pack that gives its glimmers uses a day heads the group "Glimmers, 2 a day", in the
+  // words the other levels use, never "at will", and every glimmer shows its dots.
+  it('uses a day: headed "2 a day"; the dots, Cast hollows one, the last use crosses out, Undo fills it again', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2 });
-    const group = () => within(screen.getByRole('region', { name: 'Glimmers, at will' }));
+    expect(screen.queryByRole('region', { name: 'Glimmers, at will' })).toBeNull();
+    const group = () => within(screen.getByRole('region', { name: 'Glimmers, 2 a day' }));
     expect(group().getByRole('button', { name: /^Reed whistle, 2 of 2 left today/ })).toBeTruthy();
     await user.click(group().getByRole('button', { name: 'Cast Reed whistle' }));
     expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
@@ -277,9 +280,24 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
   });
 
+  // Purpose (sitting C, M6): a glimmer pinned At hand with no uses a day reads "At will", the tab's word, with no count
+  // (never "Ready, 1 of 1 left"), and its Cast still casts.
+  it('a pinned glimmer with no uses a day reads "At will" At hand, no count', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], pins: [{ kind: 'spell', key: 'reed-whistle' }] });
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    const atHand = await screen.findByRole('region', { name: 'At hand' });
+    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    await waitFor(() => expect(block().textContent).toContain('At will'));
+    expect(block().textContent).not.toMatch(/left|Ready/);
+    await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await screen.findByText('Reed whistle cast')).toBeTruthy();
+    await waitFor(() => expect(block().textContent).toContain('At will'));
+    expect(block().textContent).not.toMatch(/left|Ready/);
+  });
+
   it("the caster's rest fills the dots again (SB-4)", async () => {
     const { gm, me, campaign, wren } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 1, cast: { '0:reed-whistle': 1 } });
-    expect(within(screen.getByRole('region', { name: 'Glimmers, at will' })).getByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Glimmers, 1 a day' })).getByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
 
     // The GM's night rest, Wren on ✓ (as NightRest.test.tsx applies it).
     const registry = createAppRegistry();
@@ -298,6 +316,6 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
 
     cleanup();
     await toTheMagicTab(me);
-    expect(within(screen.getByRole('region', { name: 'Glimmers, at will' })).getByRole('button', { name: /^Reed whistle, 1 of 1 left today/ })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Glimmers, 1 a day' })).getByRole('button', { name: /^Reed whistle, 1 of 1 left today/ })).toBeTruthy();
   });
 });

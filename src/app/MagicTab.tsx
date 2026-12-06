@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
+import { castClosesFirstSpells, castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
@@ -71,7 +71,8 @@ export function useCast({
   /** `usesPerDay`: an always-ready glimmer's uses a day (MG3, SB-5), passed to the database with the cast; else null. */
   return async function cast(spell: string, level: number, name: string, usesPerDay: number | null = null) {
     // The cast that closes the first spells says so, once (fsr-8): read before it, as the screen last read the play row.
-    const closes = firstSpellsOpen(play);
+    // An always-ready glimmer's cast closes nothing, so says nothing (sitting C, M3).
+    const closes = castClosesFirstSpells(play, spell, level);
     // A spell that brings light lights the caster's light with the cast (MG6); its Undo gives the light before back.
     const light = lightOf?.(spell) ?? null;
     const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay, light });
@@ -234,7 +235,7 @@ export function MagicTab({
                   level={l.level}
                   title={facts.levelTitle(l.level)}
                   slots={l.slots}
-                  atWill={l.group === 'always'}
+                  atWill={l.group === 'always' && l.slots === 0}
                   fold={MAGIC_FOLD}
                   spells={l.rows.map(readyRow)}
                   onOpen={setOpen}

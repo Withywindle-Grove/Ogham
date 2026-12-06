@@ -143,6 +143,13 @@ describe('a light now', () => {
     expect(lightOfWords('Ash', 'Rushlight')).toBe("Ash’s rushlight");
     expect(lightOfWords('Wren of the Wardens', 'Reed lamp')).toBe("Wren of the Wardens’ reed lamp");
   });
+
+  // Purpose (sitting C, M5): a spell's light keeps the spell's own capitals in the party's light lines ("Wren's Spark
+  // of the Fen"); an item's light stays in lower case.
+  it("keeps a spell's light in its own capitals", () => {
+    expect(lightOfWords('Wren', 'Spark of the Fen', true)).toBe('Wren’s Spark of the Fen');
+    expect(lightOfWords('Wren', 'Rushlight', false)).toBe('Wren’s rushlight');
+  });
 });
 
 describe('who may light (03: the GM, or the player for their own carrier)', () => {

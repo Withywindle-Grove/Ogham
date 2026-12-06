@@ -1561,7 +1561,7 @@ export function SpellLevel({
   title?: string;
   /** The caster's spells a day at this level; 0 says only the level (a spell ready where the slots give none, level 0 too). */
   slots: number;
-  /** An always-ready cantrip group (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
+  /** An always-ready cantrip group with no uses a day (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
   atWill?: boolean;
   /** Rows shown before the rest fold behind "N more" (the sheet's fold, `MAGIC_FOLD`; 68-D1); none: never folds. */
   fold?: number;

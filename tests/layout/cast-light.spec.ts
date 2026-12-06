@@ -5,7 +5,8 @@
 //      "Put out" one target of 72 by 76 at least, the spell's name a tap of 44 px or more, "Lit, 6 turns left", no Keep
 //      lit row; the page fits (no sideways scroll, every target 44 px, nothing cut, accessible).
 //   2. The light ended (68-F2, 68-F3 right): the still ring read "<spell>, ended", "Ended" under the name, Light another
-//      a 44 px target at the block's right edge; the page fits.
+//      a 44 px target at the block's right edge; the page fits. In 68-F2 it runs out while the player watches, so the
+//      toast "<spell> ended" with Light another shows as the frame draws it (sitting C, M1).
 //   3. The 44-letter glimmer wraps beside the ring, which keeps its 72 px column, inside the block.
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -80,9 +81,23 @@ for (const scheme of ['light', 'dark'] as const) {
           });
         }
 
-        for (const [flag, name, frame] of [['lightended', SPARK, '68-F2-light-ended'], ['lightlongended', LONG, '68-F3-light-ended-long']] as const) {
+        for (const [flag, name, frame] of [['light', SPARK, '68-F2-light-ended'], ['lightlongended', LONG, '68-F3-light-ended-long']] as const) {
           test(`2, 3. ended: "Ended" under the name, Light another, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {
-            await open(page, flag, scheme, 'Player');
+            if (flag === 'light') {
+              // 68-F2 draws the toast: the light runs out while the player watches (sitting C, M1), so cast it, then the
+              // GM moves the clock past its 6 turns.
+              await open(page, flag, scheme, 'Magic');
+              await page.getByRole('button', { name: `Cast ${name}` }).click();
+              await expect(page.getByText(`${name} cast`)).toBeVisible();
+              await page.getByRole('button', { name: 'Player', exact: true }).click();
+              await lightBlock(page);
+              expect(await page.evaluate(() => (window as unknown as { __gmMovesTime: (turns: number) => Promise<string | null> }).__gmMovesTime(7))).toBeNull();
+              const toast = page.locator('.toast').filter({ hasText: `${name} ended` });
+              await expect(toast).toBeVisible();
+              await expect(toast.getByRole('button', { name: 'Light another' })).toBeVisible();
+              // Saved at once: the toast lasts 6 seconds, the checks below can take longer.
+              await screenshot(page, `${frame}-${size.name}-${scheme}`);
+            } else await open(page, flag, scheme, 'Player');
             const block = await lightBlock(page);
             const still = block.getByRole('img', { name: `${name}, ended` });
             await expect(still).toBeVisible();
@@ -94,7 +109,7 @@ for (const scheme of ['light', 'dark'] as const) {
             const blockBox = await boxOf(block);
             expect(Math.abs(another.x + another.width - (blockBox.x + blockBox.width))).toBeLessThanOrEqual(1);
             await fits(page, size.width);
-            await screenshot(page, `${frame}-${size.name}-${scheme}`);
+            if (flag !== 'light') await screenshot(page, `${frame}-${size.name}-${scheme}`);
           });
         }
       });

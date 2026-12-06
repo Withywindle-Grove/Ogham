@@ -78,10 +78,14 @@ export async function loadLights(db: Db, campaignId: string): Promise<CharacterL
   return ((data ?? []) as Record<string, unknown>[]).map(toCharacterLight);
 }
 
-/** "Ash's torch" ("Wren of the Wardens' lantern"): a light named with its character, for the card and the log. */
-export function lightOfWords(who: string, light: string): string {
+/**
+ * "Ash's torch" ("Wren of the Wardens' lantern"): a light named with its character, for the card and the log. A spell's
+ * light keeps the spell's own capitals: "Wren's Spark of the Fen" (sitting C, M5).
+ */
+export function lightOfWords(who: string, light: string, spell = false): string {
   const owner = who.trim() || 'Someone';
-  return `${possessive(owner)} ${light.trim().toLowerCase() || 'light'}`;
+  const name = light.trim();
+  return `${possessive(owner)} ${(spell ? name : name.toLowerCase()) || 'light'}`;
 }
 
 /**
@@ -94,7 +98,7 @@ export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit 
   const names = new Map(((actors.data ?? []) as { id: string; name: string }[]).map((a) => [a.id, a.name]));
   return lights.flatMap((l) => {
     const lit = asLit(l);
-    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name) }] : [];
+    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)) }] : [];
   });
 }
 

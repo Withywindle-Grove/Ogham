@@ -8,7 +8,8 @@
 //   3. A 44-letter glimmer wraps beside its Cast, which keeps its size and stays on the screen; twelve fold after 8.
 //   4. Prepare fits with its glimmer group first, and its "none in your book" line when the book has none.
 //   5. After Cast on an always-ready glimmer (MG3, 68-A4) the toast with Undo shows and the row is not crossed out; with
-//      uses a day every row has its dots ("2 of 3 left today" to a screen reader) and the page still fits.
+//      uses a day the group is headed "Glimmers, 3 a day" (sitting C, M4), every row has its dots ("2 of 3 left today"
+//      to a screen reader) and the page still fits.
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -47,7 +48,11 @@ async function oneCastSize(page: Page) {
   expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
 }
 
-const screenshot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage: true });
+/**
+ * A frame saved for sitting C. A full-screen sheet (Prepare) is saved as the screen shows it, `fullPage` off: a
+ * full-page shot of a fixed sheet cuts it at the screen's foot and shows the page behind below (sitting C, M1).
+ */
+const screenshot = (page: Page, name: string, fullPage = true) => page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage });
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
@@ -77,7 +82,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
         test(`5. uses a day: the dots, Cast's toast with Undo, nothing crossed out, fits (68-A4, ${size.name}, ${scheme})`, async ({ page }) => {
           await magicTab(page, 'uses', scheme);
-          const group = page.getByRole('region', { name: 'Glimmers, at will' });
+          // Headed as a level is, with its uses a day (sitting C, M4), never "at will".
+          const group = page.getByRole('region', { name: 'Glimmers, 3 a day' });
           await expect(group.getByRole('button', { name: /^Reed whistle, 2 of 3 left today/ })).toBeVisible();
           await expect(group.locator('.use-pips')).toHaveCount(3);
           await group.getByRole('button', { name: 'Cast Spark of the Fen' }).click();
@@ -96,7 +102,7 @@ for (const scheme of ['light', 'dark'] as const) {
           const prepare = page.getByRole('dialog', { name: 'Prepare' });
           await expect(prepare.locator('.spell-level__title').first()).toHaveText('Glimmers, 3 a day. 3 chosen');
           await fits(page, size.width, '.dialog--full');
-          await screenshot(page, `68-B-prepare-${size.name}-${scheme}`);
+          await screenshot(page, `68-B-prepare-${size.name}-${scheme}`, false);
         });
       });
     }
