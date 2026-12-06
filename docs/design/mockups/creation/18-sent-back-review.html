@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Creation, page 18: a sent-back character opens on the creation review, and every step's Change works there (issue #672). A proposal, not approved</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), light and dark, as pages
+     december/63 and 64 carry them. The only sizes that are not tokens are the drawn devices' own screens (--device-*). */
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(../december/fonts/atkinson-hyperlegible-latin-400-normal.woff2); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(../december/fonts/atkinson-hyperlegible-latin-700-normal.woff2); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(../december/fonts/eb-garamond-latin-600-normal.woff2); font-weight:600; }
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-pc-w:1440px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --scrim:rgb(0 0 0 / 35%); --book-label:#b5482c; }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --scrim:rgb(0 0 0 / 55%); --book-label:#c9875a; }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device: a tablet held sideways (1180), a PC window (1440), a phone (375) */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); padding-bottom:var(--foot-h); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:var(--device-phone-h); --foot-h:calc(var(--tap) + var(--text-14) * 1.5 + var(--space-2) * 3); }
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .col { max-width:var(--device-cut-w); margin:0 auto; padding:var(--space-4) var(--space-5); box-sizing:border-box; }
+  .ph .col { padding:var(--space-3) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-2); }
+  .why { margin:0 0 var(--space-2); }
+  .h3 { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; margin:var(--space-4) 0 var(--space-2); display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-1) var(--space-2); }
+  .h3 .c { font-family:var(--font-body); font-size:var(--text-14); font-weight:normal; color:var(--muted); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* an Option row (cr-1): the ⓘ at its start, the name, the button; the short line under it */
+  .card { border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:var(--space-1) var(--space-2) var(--space-2); margin-bottom:var(--space-2); }
+  .card.picked { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .prow { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:var(--tap); }
+  .prow .nm { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .under { padding-left:calc(var(--tap) + var(--space-2)); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .giv { font-size:var(--text-14); color:var(--muted); font-weight:var(--weight-bold); letter-spacing:.04em; padding-right:var(--space-2); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.quiet { border-color:transparent; background:transparent; text-decoration:underline; font-weight:normal; }
+  .btn.sm { font-weight:normal; }
+  .help { margin:0 0 var(--space-3); }
+  /* the foot (cr-1; sent back, clo-2): the state, Back, Send to the GM */
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:var(--space-2); box-sizing:border-box; min-height:var(--foot-h); padding:var(--space-2) var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .tab .foot, .pc .foot { padding-left:calc((100% - var(--device-cut-w)) / 2 + var(--space-5)); padding-right:calc((100% - var(--device-cut-w)) / 2 + var(--space-5)); }
+  .foot .say { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .ph .foot { flex-wrap:wrap; align-content:center; row-gap:var(--space-2); padding:var(--space-2) var(--space-4); }
+  .ph .foot .say { flex:1 0 100%; }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--space-5)); width:min(calc(100% - var(--space-4) * 2), calc(var(--device-cut-w) - var(--space-5) * 2)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-4); display:flex; align-items:center; box-sizing:border-box; }
+  /* the warning sign and its words (06: the sign, never colour alone) */
+  .warn { color:var(--warning); font-weight:var(--weight-bold); font-size:var(--text-14); display:inline-flex; align-items:center; gap:var(--space-1); }
+  .warn svg, .done svg { flex:none; }
+  .done { color:var(--ink); font-weight:var(--weight-bold); font-size:var(--text-14); display:inline-flex; align-items:center; gap:var(--space-1); }
+  /* the review's cards (Review step, 06; 22-G1): one card a step, its title with a small Change */
+  .rc { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); background:var(--sheet); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); }
+  .rc.marked { border:var(--line-selected) solid var(--warning); }
+  .rc .hd { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-height:var(--tap); }
+  .rc .hd b { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); line-height:1.2; overflow-wrap:anywhere; }
+  .rc .ln2 { padding:var(--space-1) 0; border-bottom:var(--line-hair) dotted var(--rule); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); overflow-wrap:anywhere; }
+  .rc .ln2:last-child { border-bottom:0; }
+  .rc .ln2 small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .rc .flagline { margin:0 0 var(--space-1); }
+  /* the Pinned note panel (06): the GM's words, the sign, the author line */
+  .pin { border:var(--line-selected) solid var(--warning); border-radius:var(--radius); background:var(--sheet); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-3); }
+  .pin q { display:block; margin:var(--space-1) 0 0; quotes:"“" "”"; overflow-wrap:anywhere; }
+  .pin .by { font-size:var(--text-14); color:var(--muted); }
+  .pin.step { margin-bottom:var(--space-3); }
+  /* the sheet and the pop-up (Dialog) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 3); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-5); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
+  .ph .pop .ef .btn { flex:1 0 100%; }
+  .xbtn { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; }
+  /* Your characters, drawn plainly (not from a picture of the built page) */
+  .cc { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); background:var(--sheet); padding:var(--space-3); margin-bottom:var(--space-2); }
+  .cc b { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .cc .ef { display:flex; justify-content:flex-end; margin-top:var(--space-2); }
+  .grey { filter:grayscale(1); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only. "Fen Rules" stands for the setting. Kindreds, classes, spells and kits are made up.
+const WARN = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 20H2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.3" fill="currentColor"/></svg>`;
+const TICK = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const warn = (w) => `<span class="warn">${WARN}<span>${w}</span></span>`;
+const done = (w) => `<span class="done">${TICK}<span>${w}</span></span>`;
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const bar = (title, right = '⋯') => `<div class="bar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${right}</span></div>`;
+const row = (name, lines, state = 'pick') => `<div class="card${state === 'picked' ? ' picked' : ''}"><div class="prow">${info(name)}<span class="nm">${name}</span>${state === 'given' ? '<span class="giv">GIVEN</span>' : `<span class="btn" role="button">${state === 'picked' ? 'Picked ✓' : 'Pick'}</span>`}</div>${lines.map((l) => `<div class="under">${l}</div>`).join('')}</div>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const CHANGE = '<span class="btn sm" role="button">Change</span>';
+
+// ---- the example: Wenna Reedwright, a Fen folk Reed Witch, level 1, sent back by Maren, the GM ----
+const NAME = 'Wenna Reedwright';
+const NOTE = 'Eel Skin isn’t taught to Reed Witches in this campaign. Pick another first spell.';
+const pinNote = (note = NOTE, by = 'Maren, your GM, today') => `<div class="pin" role="note">${warn('Your GM asks for a change')}<q>${note}</q><div class="by">${by}</div></div>`;
+// one card a step (06, Review step); o.mark: the GM ticked it (clo-2's fix: the edge, the sign, a short line); o.changed: changed since
+const rc = (title, lines, o = {}) => `<div class="rc${o.mark && !o.changed ? ' marked' : ''}"><div class="hd"><b>${title}</b>${o.noChange ? '' : CHANGE}</div>${o.mark ? `<div class="flagline">${o.changed ? done('Changed since your GM asked') : warn('Your GM asks for a change here')}</div>` : ''}${lines.map((l) => `<div class="ln2"><span>${l}</span></div>`).join('')}</div>`;
+const kc = `<div class="rc"><div class="hd"><b>Kindred and class</b></div><div class="ln2"><span>Kindred: Fen folk</span>${CHANGE}</div><div class="ln2"><span>Class: Reed Witch, level 1</span>${CHANGE}</div></div>`;
+const scores = rc('Scores', ['Might 9, Nimbleness 12, Grit 11, Wits 15, Lore 13, Charm 10<small>1 trade made: Might 11 to 9, Wits 14 to 15</small>']);
+const who = rc('Who they are', [NAME, '5 hit points', 'Alignment: Reed']);
+const dv = `<div class="rc"><div class="hd" role="button" aria-expanded="false"><span><b>Derived values</b><small style="display:block;font-size:var(--text-14);color:var(--muted)">8 figures</small></span><span class="xbtn" aria-hidden="true">⌄</span></div></div>`;
+const gear = rc('Gear', ['Dredger’s kit<small>Reed rope, waxed coat, bog sling, eel hooks</small>', '9 items, unburdened', 'Starting coin<small>80 silver rolled, 12 spent: 68 left</small>']);
+const spells = (o = {}) => rc('First spells', [`Marsh Light<small>From your class</small>`, `${o.changed ? 'Fog Hand' : 'Eel Skin'}<small>Picked</small>`], { mark: true, ...o });
+const langs = rc('Languages', ['Marsh-common, Reed-tongue (alignment), Heron-tongue']);
+const weap = rc('Weapon skills', ['Staff, sling']);
+const det = rc('Details', ['Age: 19 years', 'Manner: counts things under her breath']);
+const reviewBody = (o = {}) => `${o.pin === false ? '' : pinNote(o.note, o.by)}${kc}${scores}${who}${dv}${gear}${spells(o)}${langs}${weap}${det}`;
+const SAY_MARKED = '1 part marked';
+const SAY_CHANGED = '1 part marked, changed';
+const sentFoot = (say) => `<div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Send to the GM</span></div>`;
+const review = (o = {}) => `${bar(o.name || NAME)}<div class="col"><p class="counter">Step 11 of 11, Review</p>${reviewBody(o)}</div>${sentFoot(o.say || SAY_MARKED)}`;
+
+// ---- A: the sent-back character opens on the creation review ----
+const fA1 = dev('tab', '18-A1-sent-back-review-tablet', review());
+const fA2 = dev('pc', '18-A2-sent-back-review-pc', review());
+const fAp1 = dev('ph', '18-A3-sent-back-review-375', review());
+// messy: a very long name, a long note, two parts marked, a special approval; a GM with no name
+const LONG = 'Wenna Reedwright of the Seventeen Drowned Bells, called the Patient';
+const messy = `${bar(LONG)}<div class="col"><p class="counter">Step 11 of 11, Review</p>${pinNote('Two things, sorry. Eel Skin isn’t taught to Reed Witches in this campaign, and Croak needs a reason: tell me where she learnt it, or pick another tongue. Everything else is lovely; the counting habit is perfect for the bog crossings.', 'Your GM, today')}
+  <div class="rc"><div>${warn('1 thing needs the GM’s special approval')}</div><div class="ln2"><span>Croak<small>A language usually learnt only by the toad folk</small></span></div></div>
+  ${kc}${spells()}${rc('Languages', ['Marsh-common, Reed-tongue (alignment), Croak'], { mark: true })}</div>${sentFoot('2 parts marked')}`;
+const fAp2 = dev('ph', '18-A4-sent-back-messy-375', messy);
+const greyA = dev('ph', '18-A5-marked-grey-375', `<div class="col grey">${pinNote()}${spells()}${spells({ changed: true })}${rc('Languages', ['Marsh-common, Reed-tongue (alignment), Heron-tongue'])}</div>`);
+
+// ---- B: a step's Change from there (First spells), and the way back ----
+const STEP_WHY = '<p class="why">The spells your character starts with.</p><div class="help"><span class="btn quiet" role="button">Help me choose</span></div>';
+const L1 = (d, r) => `Level 1, ${d}, ${r}`;
+const spellRows = (picked) => `<div class="h3">From your class <span class="c">always in your book</span></div>
+  ${row('Marsh Light', ['A floating glow that follows you.', L1('6 turns', '30 feet')], 'given')}
+  <div class="h3">Pick 1 <span class="c">1 of 1 picked</span></div>
+  ${row('Eel Skin', ['Slip ropes, nets and narrow gaps.', L1('6 turns', 'touch')], picked === 'eel' ? 'picked' : 'pick')}
+  ${row('Fog Hand', ['A hand of fog that carries one small thing.', L1('3 turns', '30 feet')], picked === 'fog' ? 'picked' : 'pick')}
+  ${row('Heron’s Patience of the Long Wait at the Drowned Causeway', ['Stand unseen while you do not move.', L1('until you move', 'self')])}
+  ${row('Mud Step', ['Walk on marsh as on a road.', L1('6 turns', 'touch')])}`;
+const stepFoot = (say, accent) => `<div class="foot"><span class="say">${say}</span><span class="btn${accent ? ' pri' : ''}" role="button">Back to review</span></div>`;
+const spellsStep = (picked, pin = true) => `${bar('First spells')}<div class="col"><p class="counter">From the review</p>${pin ? pinNote() : ''}${STEP_WHY}${spellRows(picked)}</div>${picked === 'eel' ? stepFoot('Nothing changed', false) : stepFoot('1 of 1 picked', true)}`;
+const fB1 = dev('tab', '18-B1-first-spells-from-review-tablet', spellsStep('eel'));
+const fB2 = dev('tab', '18-B2-first-spells-changed-tablet', spellsStep('fog'));
+const fB3 = dev('tab', '18-B3-back-on-review-tablet', review({ changed: true, say: SAY_CHANGED }));
+const fBp1 = dev('ph', '18-B4-first-spells-from-review-375', spellsStep('eel'));
+const fBp2 = dev('ph', '18-B5-first-spells-changed-375', spellsStep('fog'));
+const fBp3 = dev('ph', '18-B6-back-on-review-375', review({ changed: true, say: SAY_CHANGED }));
+
+// ---- C: sending it again ----
+// the Resend pop-up (05, ruled 2026-10-26): what's still to do, Fix <first item>, Resend anyway
+const resendPop = `<div class="scrim"></div><div class="pop" role="dialog" aria-label="1 thing still to do"><div class="hd"><b>1 thing still to do</b><span class="xbtn" role="button" aria-label="Close">✕</span></div>
+  <ul><li>First spells: your GM asks for a change</li></ul><p>You can resend now; the GM will see these marked.</p>
+  <div class="ef"><span class="btn" role="button">Resend anyway</span><span class="btn" role="button">Fix First spells</span></div></div>`;
+const fC1 = dev('tab', '18-C1-resend-unchanged-tablet', review() + resendPop);
+const yours = `${bar('Your characters')}<div class="col"><div class="cc"><b>${NAME}</b><div>Level 1, waiting for your GM’s approval.</div><div class="ef"><span class="btn sm" role="button">Delete…</span></div></div></div><div class="toast" role="status"><span>Sent ${NAME} to your GM again.</span></div>`;
+const fC2 = dev('tab', '18-C2-sent-again-tablet', yours);
+const fCp1 = dev('ph', '18-C3-resend-unchanged-375', review() + resendPop);
+const fCp2 = dev('ph', '18-C4-sent-again-375', yours);
+
+document.getElementById('out').innerHTML = `
+<h1>Creation, page 18: a sent-back character opens on the creation review (issue #672)</h1>
+<p class="note"><b>A proposal, not approved.</b> Drawn for the ruling of creation sitting C, Q1 “b” (Francis, 6 December 2026): a character the GM has sent back opens on the creation review, as a draft does, and every step’s Change works there, so a player can reach First spells (and any other step) again. Today a sent-back character opens on the shared review screen, whose sections do not reach First spells. The sent-back parts are the approved frame 22-G5 with clo-2’s fix (<code>../rulings/dec-creation-leftovers-2026-11-21.md</code>): the GM’s words in a card at the top, the marked part with the warning sign and a short line, the foot “1 part marked”, Back and “Send to the GM”, no Start over. Everything else is the draft’s review as built (22-G1, the Review step in 06), in the built one column (clo-3’s two columns wait for the clo-23 turn; ${F} 1). <b>Tablet landscape first</b> (Francis approves), then the PC where it differs, then the phone (Claude’s). Names, words and numbers are invented; “Fen Rules” stands for the setting.</p>
+<p class="note"><b>The example:</b> Wenna Reedwright, a Fen folk Reed Witch at level 1 (no magic from her kindred, so the card is “First spells”), sent back by Maren, the GM, with First spells ticked: she picked Eel Skin, which this campaign does not teach to Reed Witches.</p>
+
+<h1>A. Sent back, it opens on the creation review</h1>
+${frame('18-A1', '<b>Tablet, sideways (1180).</b> The draft’s review, in the built order and one centred column, with the sent-back parts of 22-G5 and clo-2: the GM’s note at the top (the Pinned note panel: the sign, “Your GM asks for a change”, the words, “Maren, your GM, today”); First spells edged in the warning tone with the sign and “Your GM asks for a change here”; <b>every card keeps its Change</b>, marked or not (Kindred and class has one a line, as built). The counter keeps “Step 11 of 11, Review” (22-G5). Foot: “1 part marked”, Back (to Your characters) and “Send to the GM”, the one accent. <b>New against today:</b> the cards are creation’s, so First spells (and Derived values, Details) are there; the shared review screen is no longer what a sent-back player sees. The GM’s card is unchanged.', pair(fA1))}
+${frame('18-A2', '<b>PC (1440).</b> The same column, centred; the foot’s buttons line up with the column’s right edge. Nothing else differs.', pair(fA2))}
+${frame('18-A3', '<b>Phone, 375 (Claude’s).</b> One column; the foot’s line on its own row, Back and “Send to the GM” under it at the right.', pair(fAp1))}
+${frame('18-A4', '<b>Phone, 375, messy.</b> A 66-letter name cut in the bar with an ellipsis (the counter and the cards say who it is); a long note, wrapping, from a GM who never chose a name (“Your GM, today”, 06); two parts marked; a pick that needs the GM’s special approval, its card under the GM’s note (clo-1 puts it first among the step cards; the note above it, ' + F + ' 4). Only the top of the review is drawn.', pair(fAp2))}
+${frame('18-A5', '<b>The marked card in grey.</b> Marked, changed, and not marked differ by the sign and words (and the marked card by its 2 px edge), not by colour alone.', pair(greyA))}
+
+<h1>B. A step’s Change from there (First spells), and the way back</h1>
+${frame('18-B1', '<b>Tablet: Change on First spells.</b> The step as it is anywhere, opened as from a draft’s review (22-G4): “From the review” where the counter would be; one foot button, “Back to review”, plain, with “Nothing changed”. <b>New, the lean (' + F + ' 2):</b> the GM’s note is pinned at the top of the step too, so the player reads what to change where they change it (06 calls it a pinned working panel “until it’s resent”). The bar’s ‹ does the same as the foot’s button.', pair(fB1))}
+${frame('18-B2', '<b>Tablet: Fog Hand picked instead.</b> The step finishes as it does from a draft’s review: the foot says the state, “1 of 1 picked”, and “Back to review” becomes the accent (it is Next’s). Nothing is sent yet.', pair(fB2))}
+${frame('18-B3', '<b>Tablet: back on the review.</b> The lean (' + F + ' 3): the GM’s note stays until it is resent; the card the GM ticked keeps its line but it now reads, with a tick, “Changed since your GM asked”, and drops the warning edge; the foot says “1 part marked, changed”. The card keeps its Change. Kindred and class or Scores, changed from here, walk on through what they touch, as from a draft (06, cf-7), and come back here.', pair(fB3))}
+${frame('18-B4, B5, B6', '<b>Phone, 375.</b> The same three: the step opened, the pick changed, back on the review.', pair(fBp1) + gap + pair(fBp2) + gap + pair(fBp3))}
+
+<h1>C. Sending it again</h1>
+${frame('18-C1', '<b>Tablet: “Send to the GM” with the marked part not changed.</b> The Resend pop-up as ruled 2026-10-26 (05): “1 thing still to do”, the line, “You can resend now; the GM will see these marked.”, then Resend anyway and Fix First spells, which opens the step as in B1. Both plain here (' + F + ' 5). With every marked part changed (B3), the tap sends at once and C2 follows.', pair(fC1))}
+${frame('18-C2', '<b>Tablet: sent again.</b> As 22-G5 drew a first send: the player is back on Your characters; the toast says “Sent Wenna Reedwright to your GM again.” (the resend’s words, 22-G5); the card reads “Level 1, waiting for your GM’s approval.”, a tap on it does nothing while it waits, and its one control is “Delete…”. The page around the card is drawn plainly, not from a picture of the built one.', pair(fC2))}
+${frame('18-C3, C4', '<b>Phone, 375.</b> The pop-up as a sheet from the foot, its two buttons stacked at full width; the toast above the foot of the page.', pair(fCp1) + gap + pair(fCp2))}
+
+<h1>Critique (impeccable critique, followed by hand by the drawer: the skill is the condensed port, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th></tr>
+<tr><td>1</td><td>Score 31 of 40 (status 3, language 3, control 4, consistency 4, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 3, help 3). Walked as: a new player whose character came back the evening before play; the same player on a phone, between turns at the table; a player whose GM ticked nothing and only wrote a note.</td><td>For reading.</td></tr>
+<tr><td>2</td><td><b>The GM’s words are on the review, not where the change is made</b> (18-B1): with the note only on the review, a player who opens First spells must remember what was asked.</td><td>Pin it on the step too, as drawn (${F} 2); or only on the marked steps’ screens; or not on the step.</td></tr>
+<tr><td>3</td><td><b>Nothing says a marked part was dealt with</b> (today’s rule): after the change the card looks the same as before, and the only sign is the Resend pop-up not opening.</td><td>The tick and “Changed since your GM asked”, the edge dropped, and “1 part marked, changed” in the foot, as drawn in B3 (${F} 3).</td></tr>
+<tr><td>4</td><td><b>Two warning cards stack at the top</b> on a busy send-back (18-A4): the note and the special-approval card both carry the sign and the warning colour, and they read as one block.</td><td>Keep the order note, then special approval (${F} 4); the note’s author line ends it, so the gap between them is the cards’ own 12 px. Or fold the special approval into the note when the GM wrote about the same pick. Lean: as drawn.</td></tr>
+<tr><td>5</td><td><b>The counter “Step 11 of 11, Review” reads like a fresh draft</b> to a player who sent it a week ago.</td><td>Keep it (22-G5, ruled with clo-2); the note above the cards says why they are here. Or “Sent back, Review”. Lean: keep, no new words.</td></tr>
+<tr><td>6</td><td><b>Back is the only way out, and it leaves changes where?</b> The foot has no “Save and leave”; a player may fear Back throws the change away.</td><td>Back keeps what was changed, as a draft’s steps save as they go (${F} 6); no new words. If it does not today, the builder reports it.</td></tr>
+<tr><td>7</td><td><b>The tablet’s column leaves two thirds of a sideways screen empty</b> (18-A1), as the draft’s review is built.</td><td>Not this frame’s to change: clo-3’s two columns and the clo-23 drawing turn (${F} 1).</td></tr>
+<tr><td>8</td><td><b>The Resend pop-up has no accent</b> (18-C1): two plain answers, neither marked as the usual one.</td><td>Make Fix First spells the accent (the pop-up is over the review, whose foot already has one; the pop-up is the screen while it is open). Or both plain, as drawn (${F} 5).</td></tr>
+</table>
+
+<h1>Self-review and the phone audit (impeccable audit by hand; Hallmark’s rules read and applied where they fit)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the foot says how many parts are marked and, after a change, that they were changed; the toast and the card say it was sent. Match: the GM’s own words; “Change”, “Back to review”, the ruled words of 22-G5, clo-2 and the Resend pop-up. Control: every card has its Change; the step from the review has the bar’s ‹ and one foot button. Consistency: built parts only (the review’s cards, the Pinned note panel, the step shell, the Option row, the Dialog, the Toast); a step from a sent-back review behaves as from a draft’s. Error prevention: Send is never disabled; with a marked part unchanged it says so and offers Fix. Recognition: the note pinned on the step (lean). Flexibility: Resend anyway. Minimalism: no new card; one new line on a changed card. Recovery: Resend anyway, Fix, Delete… on the waiting card. Help: Help me choose on the step, as built.</td></tr>
+<tr><td>Every state</td><td>Drawn: sent back with one part marked, two marked, a special approval, a GM with no name, a long note, a long name; the step opened unchanged and changed; back on the review changed; send with a part unchanged; sent again. Not drawn: a note with no part ticked (the foot shows no line, 06; the cards have no edge); loading (the creation review’s loaders, as built); offline (the creation foot’s offline line, as built: Send plain, repeating the line); a send that failed (22-G2’s line in the foot, “Couldn’t send it to the GM. Nothing is lost.”); the GM approving or sending back again (unchanged).</td></tr>
+<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>Ink on the sheet 17.89 / 14.44; muted words on the sheet 7.13 / 7.54 and on the surface (the foot) 6.31 / 7.63; the warning colour (sign, words, edge) on the sheet 7.48 / 11.86 and on the page 7.15 / 13.03; ink on the Selected wash 14.78 / 11.45; a control’s border on the sheet 3.75 / 3.30; the accent button’s words 10.43 / 6.42; the toast’s words 17.11 / 15.87. The marked edge is a 2 px line beside its sign and words (18-A5 in grey).</td></tr>
+<tr><td>Colour alone</td><td>None: marked carries the sign, “Your GM asks for a change here” and its 2 px edge; changed carries the tick and “Changed since your GM asked”; not marked carries neither (18-A5).</td></tr>
+<tr><td>44 px, 8 px between</td><td>Change, Back, Send to the GM, Back to review, Pick, the ⓘ, Resend anyway, Fix First spells, Delete… and ✕ are 44 px high or more; the foot’s buttons 8 px apart; on the phone the pop-up’s two buttons stack 8 px apart at full width; the Kindred and class card’s two Changes sit on two lines with the dotted rule and 8 px between them.</td></tr>
+<tr><td>375 px</td><td>Every phone frame is 375 wide. The foot puts its line on its own row and the two buttons under it, “Send to the GM” fitting with Back (about 260 px together); the 66-letter name is cut in the bar; the long note and the 57-letter spell name wrap inside their cards; nothing runs past the edge. Measured in Chromium at 375 when the pictures were made.</td></tr>
+<tr><td>Messy data</td><td>A 66-letter character name; a 240-letter note; a 57-letter spell name; two parts marked with a special approval; a GM with no name; 0 is not a figure here (no count drawn shows 0: with no part ticked the line is gone, 06).</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No greyed button; no confirm (the Resend pop-up is a choice of two ways forward, as ruled, not a confirm); one accent a screen: “Send to the GM” on the review, “Back to review” once changed, none on the unchanged step, none in the pop-up (${F} 5).</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td>Audited by hand against the 375 px rules after the pictures were made; Hallmark: built parts and the setting’s own words only, nothing a template would add. <b>Not yet approved by Claude</b>: they follow the tablet’s rulings (${F} 2, 3, 5 change them), and are approved with them.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; WebKit; these frames beside the built screens (drawn from 22-G1, 22-G4, 22-G5 and 06, not from pictures of the app). Whether the build can tell that a ticked part changed (05 says the Resend pop-up already knows it, so it should). The Your characters page around the card.</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
