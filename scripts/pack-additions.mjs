@@ -261,6 +261,7 @@ function gearAndSpellNotes(file) {
       for (const key of Object.keys(entry.spells).filter((k) => !['add', 'replace', 'roll'].includes(k))) notes.push(`${at}.${key} isn't read; the block takes add, replace and roll.`);
       // rc-2, bq3-18: one spell of a list's level, rolled under the entry's pick on its own step.
       if (entry.spells.roll !== undefined) notes.push(...spellRollNotes(`${at}.roll`, entry.spells.roll, file, lenient));
+      notes.push(...oldSpellFormNotes(at, entry.spells));
       if (entry.spells.add !== undefined) {
         if (!Array.isArray(entry.spells.add)) notes.push(`${at}.add should be a list of spell ids.`);
         else for (const id of entry.spells.add) {
@@ -279,6 +280,42 @@ function gearAndSpellNotes(file) {
           if (!spells.has(swap.spellId) && !lenient) notes.push(`${at}.replace: spellId "${swap.spellId}" isn't a spell in this pack (name a required pack in meta.requires if it's theirs).`);
         });
       }
+    }
+  }
+  return notes;
+}
+
+/** A trait entry's `spells.add` and `spells.replace` (mg-13, G-62): the app reads neither; patrons replaced them (G-204). */
+function oldSpellFormNotes(at, spells) {
+  return ['add', 'replace'].filter((key) => spells[key] !== undefined).map((key) => `${at}.${key} is not read: write a patron.`);
+}
+
+/** A field written once, or keyed by class id (07: any spell field may be): its values. */
+const perClass = (value, single) => (isObject(value) && !single(value) ? Object.values(value) : [value]);
+/** A duration's own shape ({ value | formula | roll, unit }), not a block keyed by class. */
+const isDurationShape = (value) => ['value', 'formula', 'roll', 'unit', 'text'].some((key) => key in value);
+/** A duration that times a light: a value or a formula (a roll or words can't, SB-8). */
+const timesALight = (duration) => isObject(duration) && (typeof duration.value === 'number' || isText(duration.formula));
+/** A light type's own length: a number, a formula or "permanent" (07 lightTypes). */
+const lightTypeLasts = (type) => (isWhole(type.duration) && type.duration > 0) || type.duration === 'permanent' || (isObject(type.duration) && isText(type.duration.formula));
+
+/**
+ * A spell's `lightTypeId` (MG6, SB-8): a cast lights the caster's light of that type, timed by the spell's duration,
+ * else the light type's. Noted: a light type the pack doesn't have (an overlay may name a required pack's), and a
+ * spell whose duration is dice or words (or none) when its light type has no duration either.
+ */
+function spellLightNotes(file) {
+  const types = new Map(entriesOf(file, 'lightTypes').filter((t) => isText(t.id)).map((t) => [t.id, t]));
+  const lenient = hasRequires(file);
+  const notes = [];
+  for (const spell of entriesOf(file, 'spells').filter((s) => s.lightTypeId !== undefined && s.lightTypeId !== null)) {
+    const where = `spells: "${label(spell)}"`;
+    const ids = [...new Set(perClass(spell.lightTypeId, () => false).filter(isText))];
+    for (const id of ids.filter((id) => !types.has(id) && !lenient)) notes.push(`${where}: lightTypeId "${id}" isn't a light type in this pack, so a cast lights nothing.`);
+    const durations = perClass(spell.duration, isDurationShape);
+    if (durations.every(timesALight)) continue;
+    for (const id of ids.filter((id) => types.has(id) && !lightTypeLasts(types.get(id)))) {
+      notes.push(`${where}: its duration can't time the light (dice or words) and light type "${id}" has no duration, so the light burns until put out.`);
     }
   }
   return notes;
@@ -311,7 +348,7 @@ function knownNotes(where, spellcasting, file, classId) {
     notes.push(`${at}.byLevel should be a list like [{ "level": 1, "count": 2 }].`);
   }
   if (known.usesPerDay !== undefined && !(isWhole(known.usesPerDay) && known.usesPerDay >= 1)) notes.push(`${at}.usesPerDay should be a whole number of 1 or more.`);
-  if (known.memorise !== undefined && !(known.memorise === 'all' || (isWhole(known.memorise) && known.memorise >= 0))) notes.push(`${at}.memorise should be "all" or a whole number.`);
+  notes.push(...memoriseNotes(at, known));
   // of-6 (G-119): any list level; noted only when it isn't a level number, or the class's list has no spells there.
   if (known.listLevel !== undefined) {
     if (!(isWhole(known.listLevel) && known.listLevel >= 0)) notes.push(`${at}.listLevel should be a list level: a whole number, 0 (the default) or more.`);
@@ -319,6 +356,27 @@ function knownNotes(where, spellcasting, file, classId) {
       const levels = listLevelsOf(file, isText(spellcasting.listId) ? spellcasting.listId.trim() : '', classId);
       if (levels && !levels.has(known.listLevel)) notes.push(`${at}.listLevel ${known.listLevel}: the class's spell list has no spells at that level in this pack, so creation asks for none.`);
     }
+  }
+  return notes;
+}
+
+/** A memorise the reader takes (cantripGroupOf): "all", or a whole number of 1 or more. */
+const isMemorise = (value) => value === 'all' || (isWhole(value) && value >= 1);
+
+/**
+ * How a `known` block's cantrips are ready (mg-8, SB-7): the block's `memorise` and each `byLevel` row's own are
+ * "all" or a whole number of 1 or more; a block with none anywhere is read as always ready, so the author is asked to
+ * say it once. Notes only: the exit code stays.
+ */
+function memoriseNotes(at, known) {
+  const notes = [];
+  const rows = Array.isArray(known.byLevel) ? known.byLevel : [];
+  if (known.memorise !== undefined && !isMemorise(known.memorise)) notes.push(`${at}.memorise should be "all" or a whole number of 1 or more.`);
+  rows.forEach((row, i) => {
+    if (isObject(row) && row.memorise !== undefined && !isMemorise(row.memorise)) notes.push(`${at}.byLevel, row ${i + 1} (level ${row.level ?? '?'}): memorise should be "all" or a whole number of 1 or more.`);
+  });
+  if (known.memorise === undefined && !rows.some((row) => isObject(row) && row.memorise !== undefined)) {
+    notes.push(`${at} has no memorise: say whether these are always ready or prepared ("all", or a number a day); without it they are always ready.`);
   }
   return notes;
 }
@@ -772,7 +830,7 @@ function rulesSetNotes(file) {
 /** The format notes for the 2026-11-01 additions: a list of plain lines, empty when all is as 07 says. Never throws. */
 export function additionNotes(file) {
   if (!isObject(file)) return [];
-  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
+  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
 }
 
 /** How many of each addition a pack holds, for the checker's summary (only parts that are there). */

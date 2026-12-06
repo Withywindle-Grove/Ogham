@@ -22,7 +22,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { undoChange } from '../../core/undo.ts';
-import { afterRest, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
+import { afterRest, castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
 import { loadCharacterPlay } from './playState.ts';
 
 const registry = createAppRegistry();
@@ -269,5 +269,33 @@ describe('the first spells (fsr-1 to fsr-7; page 46)', () => {
     expect(firstSpellsOpen({ restedOnce: false, spellsCast: { '1:mire-lamp': 0 } })).toBe(true);
     expect(firstSpellsOpen({ restedOnce: false, spellsCast: { '1:mire-lamp': 1 } })).toBe(false);
     expect(firstSpellsOpen({ restedOnce: true, spellsCast: {} })).toBe(false);
+  });
+
+  // Purpose: a cast of an always-ready glimmer (level 0, not in the ready list) leaves the first spells open (sitting C,
+  // M3: fsr-7's reason does not apply to a glimmer), while a prepared glimmer's cast still closes them.
+  it("10k. an always-ready glimmer's cast leaves them open; a prepared one's closes them", () => {
+    expect(firstSpellsOpen({ restedOnce: false, prepared: lamp, spellsCast: { '0:marsh-glint': 3 } })).toBe(true);
+    expect(firstSpellsOpen({ restedOnce: false, prepared: [{ spell: 'marsh-glint', level: 0 }], spellsCast: { '0:marsh-glint': 1 } })).toBe(false);
+    expect(firstSpellsOpen({ restedOnce: false, prepared: lamp, spellsCast: { '0:marsh-glint': 1, '1:mire-lamp': 1 } })).toBe(false);
+  });
+
+  // Purpose: the cast toast's "From now, …" sentence comes with the cast that closes the first spells, never with an
+  // always-ready glimmer's cast, which closes nothing (M3).
+  it("10m. an always-ready glimmer's cast doesn't say the first spells closed", () => {
+    const open = { restedOnce: false, prepared: lamp, spellsCast: {} };
+    expect(castClosesFirstSpells(open, 'marsh-glint', 0)).toBe(false);
+    expect(castClosesFirstSpells(open, 'mire-lamp', 1)).toBe(true);
+    expect(castClosesFirstSpells({ ...open, spellsCast: { '1:mire-lamp': 1 } }, 'mire-lamp', 1)).toBe(false);
+  });
+
+  // Purpose: after an always-ready glimmer's cast, the owner's next choice in Prepare is still ready at once (M3).
+  it("10l. after an always-ready glimmer's cast, a choice is still ready at once", async () => {
+    unrested(lamp);
+    const actor = world.tables.actors.find((a) => a.id === wren.id)!;
+    actor.spell_book = [...((actor.spell_book as string[] | undefined) ?? []), 'marsh-glint'];
+    expect(await runCommand(registry, world.db, as(sam), castSpell, { character: wren, spell: 'marsh-glint', level: 0, name: 'Marsh glint' })).toMatchObject({ ok: true });
+    expect(firstSpellsOpen((await play())!)).toBe(true);
+    await choose(two);
+    expect(await play()).toMatchObject({ prepared: two, chosen: null });
   });
 });

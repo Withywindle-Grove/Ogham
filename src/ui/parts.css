@@ -1454,6 +1454,11 @@ details[open] > summary > .disclosure::before {
   margin: var(--space-4) 0 0;
 }
 
+/* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
+.spell-level__fold {
+  margin-top: var(--space-2);
+}
+
 /* A spell with no casting left: crossed out and muted, with "Cast" in words under it (never colour alone). */
 .spell-level__cast {
   color: var(--muted);

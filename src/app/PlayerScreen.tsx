@@ -274,7 +274,8 @@ export function PlayerScreen({
     user,
     carrier: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId, archived: character.archived, level: character.level },
     setting,
-    refresh: logVersion,
+    // A cast that starts a light (MG6) changes the light: read again when the play row does, as when the log moves.
+    refresh: logVersion + playVersion,
   });
 
   // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
@@ -515,7 +516,7 @@ export function PlayerScreen({
               weaponLine={weaponLine}
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
-              spells={play && setting ? { setting, figures, character, play, onChanged: () => setPlayVersion((v) => v + 1) } : null}
+              spells={play && setting ? { setting, figures, character, play, onChanged: () => setPlayVersion((v) => v + 1), lightUnits: lightView.units } : null}
               onRead={onPackRead}
             />
             <div className="player__slot" ref={setLevelSlot} />
@@ -543,7 +544,7 @@ export function PlayerScreen({
           <>
             {/* In one column, the find card above the tab's own content (FD1c B). */}
             {!wide && tabCard}
-            <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => setPlayVersion((v) => v + 1)} />
+            <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => setPlayVersion((v) => v + 1)} lightUnits={lightView.units} />
           </>
         ) : tab === 'scene' ? (
           // The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request, a

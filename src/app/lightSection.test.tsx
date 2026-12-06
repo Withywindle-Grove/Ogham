@@ -296,6 +296,28 @@ describe('the light in At hand (page 35)', () => {
     expect(within(block).queryByRole('button')).toBeNull();
   });
 
+  it("a spell's light (MG6) run out by the clock: \"<Spell> ended\" with Light another; At hand says Ended, nothing used up", async () => {
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    // Wren cast Spark of the Fen (as cast_spell lights it): its light, with no item line, for 6 turns.
+    world.signInAs(t.sam);
+    world.tables.actors.find((a) => a.id === t.wren)!.spell_book = ['spark-of-the-fen'];
+    expect((await world.db.rpc('cast_spell', { actor: t.wren, spell: 'spark-of-the-fen', spell_level: 0, change: 1, light_type: 'fen-glow', light_name: 'Spark of the Fen', burn_seconds: 6 * TURN })).error).toBeNull();
+    const { reread } = show(t);
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Put out Spark of the Fen' });
+    await gmMoves(t, 6);
+    reread();
+    const host = await toastOf('Spark of the Fen ended');
+    expect(within(host).queryByRole('button', { name: 'Undo' })).toBeNull();
+    const block = screen.getByRole('region', { name: 'At hand' });
+    expect(within(block).getByRole('img', { name: 'Spark of the Fen, ended' })).toBeTruthy();
+    expect(within(block).getByText('Ended')).toBeTruthy();
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.qty).toBe(2);
+    await user.click(within(host).getByRole('button', { name: 'Light another' }));
+    expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+  });
+
   it('Light another with exactly one light to light lights it at once, no pick', async () => {
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });

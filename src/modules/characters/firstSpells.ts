@@ -331,12 +331,13 @@ export function spellDescription(choice: SpellChoice, keys: readonly string[]): 
 
 /**
  * A spell's entry in the book format (dec-10 S3, picture creation/final 20-E2): its facts as labelled lines, the spell's
- * text as the paragraph (the "Rules" heading's words, without the label), and its source for the last line.
+ * text as the paragraph (without a "Rules" label), and its source for the last line. The text is the Magic tab's
+ * (`spellDescription`, #675): notes, else blurb, read by the shared rule-text reader, so notes in blocks show; null
+ * with neither.
  */
-export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; description: string[]; source: string } {
-  const all = spellHeadings(choice, keys, atLevel);
-  const rules = all.find((h) => h.label === 'Rules')?.text;
-  return { headings: all.filter((h) => h.label !== 'Rules'), description: rules ? [rules] : [], source: pageOf(choice.entry?.data ?? {}, keys) };
+export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; rules: RuleText | null; source: string } {
+  const { text: rules, source } = spellDescription(choice, keys);
+  return { headings: spellHeadings(choice, keys, atLevel).filter((h) => h.label !== 'Rules'), rules, source };
 }
 
 /** The count at this level from `known.byLevel` (the highest row at or under the level); 0 without one. */
@@ -344,6 +345,42 @@ function knownCount(known: Record<string, unknown>, level: number): number {
   const rows = Array.isArray(known.byLevel) ? known.byLevel.filter(isRecord) : [];
   const row = rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0];
   return row && typeof row.count === 'number' && Number.isInteger(row.count) && row.count > 0 ? row.count : 0;
+}
+
+/**
+ * A caster's cantrip group at a level (the magic loop, MG1; mg-7 to mg-9): its `known` block's spells at the block's list
+ * level, `ready` 'always' (cast at will) or 'prepared' (chosen each day in their own group in Prepare). `size` is a
+ * prepared group's places a day; an always-ready group's known count (the views list the book's, whatever it is).
+ */
+export interface CantripGroup {
+  /** The list level the group's spells sit at (`known.listLevel`, 0 by default). */
+  level: number;
+  ready: 'always' | 'prepared';
+  size: number;
+  /** `known.usesPerDay`: each spell's uses a day; null without one. */
+  usesPerDay: number | null;
+}
+
+/** A `memorise` the reader can read: "all", or a whole number of 1 or more; anything else is none. */
+const memoriseOf = (value: unknown): 'all' | number | null => (value === 'all' ? 'all' : typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
+
+/**
+ * The one reader of how a class's cantrips are ready (mg-7, mg-8, mg-9): null for a class without `known` (or with its
+ * option off). `memorise` "all" is always ready; a number is prepared, that many a day; a `byLevel` row's own `memorise`
+ * wins from its level up (the highest row at or under the level that carries one); none is always ready (the silent
+ * default, mg-8). Only a number makes a group prepared, so its size is always that number.
+ */
+export function cantripGroupOf(spellcasting: unknown, level: number, choices: Readonly<Record<string, string>> = {}): CantripGroup | null {
+  const known = isRecord(spellcasting) && isRecord(spellcasting.known) ? spellcasting.known : null;
+  if (!known || (known.option !== undefined && !optionIsOn(known.option, choices))) return null;
+  const rows = (Array.isArray(known.byLevel) ? known.byLevel.filter(isRecord) : []).filter((r) => typeof r.level === 'number' && r.level <= level && memoriseOf(r.memorise) !== null);
+  const row = rows.sort((a, b) => (b.level as number) - (a.level as number))[0];
+  const memorise = (row ? memoriseOf(row.memorise) : null) ?? memoriseOf(known.memorise);
+  const count = knownCount(known, level);
+  const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
+  const uses = known.usesPerDay;
+  const usesPerDay = typeof uses === 'number' && Number.isInteger(uses) && uses > 0 ? uses : null;
+  return typeof memorise === 'number' ? { level: at, ready: 'prepared', size: memorise, usesPerDay } : { level: at, ready: 'always', size: count, usesPerDay };
 }
 
 /** A table row's range: "1–2", "3"; '' without numbers. */

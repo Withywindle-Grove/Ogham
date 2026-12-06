@@ -57,7 +57,7 @@ import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts'
 import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
-import { entryRollPlan, rolledSpellOf, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
+import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep } from '../modules/characters/creationGuide.ts';
@@ -1612,6 +1612,7 @@ function CreateCharacterSteps({
           list={trait.list}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
+          powerSpell={(spellId) => powerSpell(spellId, setting.all)}
           rolled={keptRoll !== undefined ? keptRoll : rolledSpellOf(later.creation, trait.id, pickNow.flatMap((p) => ('entryId' in p ? [p.entryId] : [])).find((id) => trait.list.entries.find((e) => e.id === id)?.spellRoll) ?? null)}
           onPicks={(picks, rolled) => setStepPicks((was) => ({ ...was, traits: { ...was.traits, [trait.id]: picks }, traitSpells: { ...was.traitSpells, [trait.id]: rolled } }))}
           {...traitLines(trait.list)}

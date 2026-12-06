@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
+import { castClosesFirstSpells, castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
 import { ListRow, RowList, SpellLevel, type ReadySpellRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
+import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { prepareSource, PrepareScreen, slotsToFill } from './PrepareScreen.tsx';
@@ -43,20 +46,39 @@ export const castToastText = (name: string, closesFirstSpells: boolean) =>
  * (`castToastText`) with Undo, which gives it back. Shared by the tab's rows and sheet and the pinned spell's block At
  * hand (Player sitting piece 2), so the two places agree.
  */
-export function useCast({ db, user, character, play, onChanged }: { db: Db; user: CurrentUser; character: MyCharacter; play: CharacterPlay; onChanged: () => void }) {
+export function useCast({
+  db,
+  user,
+  character,
+  play,
+  onChanged,
+  lightOf,
+}: {
+  db: Db;
+  user: CurrentUser;
+  character: MyCharacter;
+  play: CharacterPlay;
+  onChanged: () => void;
+  /** The light a cast of the spell starts (MG6, SB-8: `spellFacts`' `lightOf`), or null; left out, a cast lights nothing. */
+  lightOf?: ((spell: string) => CastLight | null) | undefined;
+}) {
   const toast = useToast();
-  async function uncast(spell: string, level: number, name: string) {
-    const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name });
+  async function uncast(spell: string, level: number, name: string, usesPerDay: number | null) {
+    const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name, usesPerDay });
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
   }
-  return async function cast(spell: string, level: number, name: string) {
+  /** `usesPerDay`: an always-ready glimmer's uses a day (MG3, SB-5), passed to the database with the cast; else null. */
+  return async function cast(spell: string, level: number, name: string, usesPerDay: number | null = null) {
     // The cast that closes the first spells says so, once (fsr-8): read before it, as the screen last read the play row.
-    const closes = firstSpellsOpen(play);
-    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name });
+    // An always-ready glimmer's cast closes nothing, so says nothing (sitting C, M3).
+    const closes = castClosesFirstSpells(play, spell, level);
+    // A spell that brings light lights the caster's light with the cast (MG6); its Undo gives the light before back.
+    const light = lightOf?.(spell) ?? null;
+    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay, light });
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
-    toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name) });
+    toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name, usesPerDay) });
   };
 }
 
@@ -132,6 +154,7 @@ export function MagicTab({
   figures,
   play,
   onChanged,
+  lightUnits = null,
 }: {
   db: Db;
   user: CurrentUser;
@@ -140,6 +163,8 @@ export function MagicTab({
   figures: Figures;
   play: CharacterPlay;
   onChanged: () => void;
+  /** The campaign's time units, for the length of a light a cast starts (MG6); null: a cast lights nothing. */
+  lightUnits?: TimeUnits | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -150,22 +175,24 @@ export function MagicTab({
   const facts = spellFacts(setting, figures, character);
   // The first spells open (fsr-1): Prepare's row counts the slots a choice could fill, as Prepare's foot does (fsr-9).
   const atOnce = firstSpellsOpen(play);
+  const source = prepareSource(setting, figures, character);
   const prepareLine = (() => {
     if (!atOnce) return FOR_NEXT_REST;
-    const source = prepareSource(setting, figures, character);
-    return readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { wholeList: source.wholeList })));
+    return readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { wholeList: source.wholeList, cantrips: source.cantrips?.group ?? null })));
   })();
-  const levels = magicTabLevels(play, slots, facts.packSpells);
+  // The cantrip group first (MG2; mg-2, mg-10): always ready lists the book's, at will; prepared, the chosen ones.
+  const levels = magicTabLevels(play, slots, facts.packSpells, source.cantrips);
   const choiceOf = (row: MagicTabRow) => facts.choiceOf(row.spell, row.level, row.inPack);
   const headingsOf = (row: MagicTabRow) => facts.headingsOf(choiceOf(row));
   const keyOf = (row: MagicTabRow) => `${row.level}:${row.spell}`;
   const rows = levels.flatMap((l) => l.rows);
   const shown = open ? rows.find((r) => keyOf(r) === open) : undefined;
 
-  const castSpellNow = useCast({ db, user, character, play, onChanged });
+  const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   function cast(row: MagicTabRow) {
     setOpen(null);
-    void castSpellNow(row.spell, row.level, choiceOf(row).name);
+    // An always-ready glimmer's uses a day go with the cast (MG3, SB-5): the database can't read the pack.
+    void castSpellNow(row.spell, row.level, choiceOf(row).name, row.usesPerDay ?? null);
   }
 
   const readyRow = (row: MagicTabRow): ReadySpellRow => {
@@ -173,7 +200,7 @@ export function MagicTab({
     const facts = headingsOf(row);
     const fact = (label: string) => facts.find((h) => h.label === label)?.text ?? '';
     const line = [fact('Duration'), fact('Range')].filter(Boolean).join(', ');
-    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left };
+    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left, ...(row.usesPerDay ? { usesADay: true } : {}) };
   };
 
   return (
@@ -208,6 +235,8 @@ export function MagicTab({
                   level={l.level}
                   title={facts.levelTitle(l.level)}
                   slots={l.slots}
+                  atWill={l.group === 'always' && l.slots === 0}
+                  fold={MAGIC_FOLD}
                   spells={l.rows.map(readyRow)}
                   onOpen={setOpen}
                   onCast={(key) => {
