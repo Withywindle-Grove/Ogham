@@ -26,10 +26,9 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { GM_ONLY_LABEL } from '../modules/expedition/personHolds.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
-import { GM_ONLY_DETAILS_LABEL } from './placeLinesAtHand.ts';
+import { onlyTheName } from './placeLinesAtHand.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { hasPlaceFacts, leadWords, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
@@ -815,13 +814,14 @@ export function PieceRow({
   /** B15 (HM1, PK5b): the line under a hoard's piece, saying where it went. */
   note?: ReactNode;
   /**
-   * dec5-gaps F (#192; page 50): a person's Carries line, under "Only you see this." (`GM_ONLY_LABEL`); `first` puts it
-   * above her stat line (a phone, finding 5), else it follows it (a tablet).
+   * dec5-gaps F (#192; page 50): a person's Carries line, under no label (fxl-2); `first` puts it above her stat line
+   * (a phone, finding 5), else it follows it (a tablet).
    */
   carries?: { line: ReactNode; first: boolean } | null;
   /**
    * Spec scene-pack, piece B (#205; sf-6b, l4-2; page 44, DT1, DT2, TR1): the detail rows piece A puts on this piece,
-   * each a full-width row under it; the label over them by the piece's eye. None (or null): the piece as before.
+   * each a full-width row under it, under no label (fxl-2; page 67, 67-4: a hidden piece is told by its closed eye).
+   * None (or null): the piece as before.
    */
   details?: readonly HandRow<BookDetail>[] | null;
 }) {
@@ -832,8 +832,10 @@ export function PieceRow({
     // and the bare eye at the right.
     const rows = details ?? [];
     const fact = rows.length > 0 ? factBesideRows(piece, names) : gmFactLine(piece, names);
-    // l4-2, sb4-4: a shown piece's GM-only rows are "these details" (the players have its words); a hidden one's "this".
-    const label = rows.length > 0 || carries ? (piece.shown ? GM_ONLY_DETAILS_LABEL : GM_ONLY_LABEL) : null;
+    // fxl-6 (page 67, 67-3 B): under a Treasure piece whose words are only a thing's own name, that thing's row drops
+    // the name (Count alone). Its words are all the piece draws, its lead too.
+    const pieceWords = piece.lead ? `${leadWords(piece.lead)} ${piece.text}` : piece.text;
+    const alone = (row: HandRow<BookDetail>) => piece.kind === 'treasure' && row.form === 'full' && row.kind === 'item' && onlyTheName(pieceWords, row.name);
     // Her Carries line (page 50, finding 5): on a phone under her name in her row; on a tablet a line after her row.
     // With no row of hers, in the piece's words as before.
     const herRow = carries ? rows.findIndex((r) => r.kind === 'npc' && r.form !== 'missing') : -1;
@@ -851,7 +853,6 @@ export function PieceRow({
             <Fragment key={i}>{part.named ? <strong className="place-page__named">{part.text}</strong> : part.text}</Fragment>
           ))}
         </span>
-        {label && <span className="place-page__fact">{label}</span>}
         {carriesInWords?.first && carriesInWords.line}
         {fact && <span className="place-page__fact">{fact}</span>}
         {carriesInWords && !carriesInWords.first && carriesInWords.line}
@@ -891,7 +892,7 @@ export function PieceRow({
         {pieceRow}
         {rows.map((row, i) => (
           <li key={i} className="place-page__detail">
-            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} />
+            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} alone={alone(row)} />
           </li>
         ))}
         {herRow >= 0 && carries && !carries.first && <li className="place-page__detail place-page__detail--line">{carries.line}</li>}

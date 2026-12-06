@@ -9,9 +9,12 @@
 //   5. Each row has a name, never a machine id; a thing the packs lack on a pack-made place says so.
 //   6. A link in a fact (pw-5) opens the book entry it names, from the pack it names; one not there, or of a kind the
 //      pop-up can't show, opens nothing; for one read each entry is built once.
+//   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
+//      the block has none (SB-6), then `description`, else `notes`.
+//   8. Count alone's rule (fxl-6): a piece whose words are only the thing's name, capitals and one closing stop aside.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { cardLinesAtHand, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
+import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, onlyTheName, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -192,5 +195,63 @@ describe('6. the entry a link names (pw-5, the Link in text)', () => {
     expect(details(mark('statBlock', 'reed-eel'), PACK)).toBe(first);
     expect(details(mark('statBlock', 'reed-eel'), null)).toBeNull();
     expect(details(mark('statBlock', 'reed-no-such-beast'), PACK)).toBeNull();
+  });
+});
+
+describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () => {
+  const flask = { weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] }, description: 'Thrown and lit, it bursts where it lands.' };
+
+  // Purpose: a weapon's Damage and Range come first, labelled as its sheet writes them; its qualities are not on the row.
+  it("reads a weapon's Damage and Range, then its description", () => {
+    expect(itemRowParts(flask)).toEqual({
+      figures: [
+        { label: 'Damage', value: '1d8' },
+        { label: 'Range', value: '10 / 30 / 50 ft' },
+      ],
+      rule: 'Thrown and lit, it bursts where it lands.',
+    });
+  });
+
+  // Purpose: the words come from `notes` where there is no `description`; `description` wins where both are written.
+  it('reads notes where there is no description, and the description where both are', () => {
+    expect(itemRowParts({ notes: 'Burns for two rounds.' }).rule).toBe('Burns for two rounds.');
+    expect(itemRowParts({ description: 'A clay flask.', notes: 'Burns for two rounds.' }).rule).toBe('A clay flask.');
+  });
+
+  // Purpose: no weapon, the words alone; a weapon with no range, Damage alone; neither, nothing.
+  it('reads the words alone, Damage alone, or nothing', () => {
+    expect(itemRowParts({ description: 'A clay flask.' })).toEqual({ figures: [], rule: 'A clay flask.' });
+    expect(itemRowParts({ weapon: { damage: '1d6' } }).figures).toEqual([{ label: 'Damage', value: '1d6' }]);
+    expect(itemRowParts({ name: 'Rope' })).toEqual({ figures: [], rule: null });
+  });
+
+  // Purpose: a weapon whose figures sit in its modes shows its first mode's (SB-6), never a later mode's.
+  it("reads a weapon's first mode where its block has no figures", () => {
+    const spear = { weapon: { modes: { button: 'grip', list: [{ id: 'held', name: 'Held', damage: '1d6' }, { id: 'thrown', name: 'Thrown', damage: '1d4', range: '20 / 40 / 60 ft' }] } } };
+    expect(itemRowParts(spear).figures).toEqual([{ label: 'Damage', value: '1d6' }]);
+  });
+
+  // Purpose: a range set out in bands (G-219) is lines on its sheet, not one figure, so the row shows Damage alone.
+  it('leaves out a range set out in bands', () => {
+    const banded = { weapon: { damage: '1d8', range: { unit: 'feet', bands: [{ name: 'Short', upTo: 10, toHit: 1 }] } } };
+    expect(itemRowParts(banded).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
+  });
+
+  // Purpose: the place card's row is built the same way from the pack's item.
+  it("builds the card's item row with its figures", () => {
+    const fire = entry('item', 'reed-marsh-fire', 'Flask of marsh-fire', { weapon: { damage: '1d8' }, notes: 'Burns for two rounds.' });
+    const lines = cardLinesAtHand([piece('treasure', 'Six flasks.', { value: 'Item: reed-marsh-fire' })], null, { ...read, entries: [...read.entries, fire] });
+    const row = lines.pieces[0]![0]!;
+    expect(row.form !== 'missing' && [row.detail.figures, row.detail.rule]).toEqual([[{ label: 'Damage', value: '1d8' }], 'Burns for two rounds.']);
+  });
+});
+
+describe('8. a piece that is only the thing\'s name (fxl-6)', () => {
+  // Purpose: "Lamp oil.", "lamp oil" and "Lamp oil" are the item "Lamp oil"; any other word is not; nothing is nothing.
+  it('matches the name whatever its capitals and closing stop', () => {
+    for (const words of ['Lamp oil.', 'lamp oil', 'Lamp oil', '  Lamp oil.  ']) expect(onlyTheName(words, 'Lamp oil')).toBe(true);
+    expect(onlyTheName('Lamp oil, in a wicker hamper.', 'Lamp oil')).toBe(false);
+    expect(onlyTheName('Lamp oil..', 'Lamp oil')).toBe(false);
+    expect(onlyTheName('', '')).toBe(false);
   });
 });

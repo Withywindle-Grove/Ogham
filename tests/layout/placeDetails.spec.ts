@@ -2,8 +2,8 @@
 // 2026-11-26 as redrawn), on the layout page's wreck (`layout.html?as=gm&placePage=wreck&details=…`;
 // src/testing/layoutHarness.tsx), in a real browser at 1024 px and 375 px, light and dark, and with Larger text at 375 px.
 // Test pictures under test-results/layout-screens/details-*.png, to be set beside frames 44-5 and 44-6. Purposes:
-//   DT1 B, DT2 B. Each piece that names a creature or a thing carries its full row under it; the shown crate says "Only
-//        you see these details.", the hidden pieces "Only you see this."; a tap on a row opens its one pop-up.
+//   DT1 B, DT2 B. Each piece that names a creature or a thing carries its full row under it, under no label, shown or
+//        hidden (fxl-2; page 67, 67-4); a tap on a row opens its one pop-up.
 //   DT1 A, DT2 A. The fold opened: the book's words, then "Stat lines" with the Eel and Old Harl's short row ("Same stat
 //        line as the Ferryman."), then the quiet line; no eye on it.
 //   DT1 C, DT2 C. Old Harl with a block of his own keeps his own line.
@@ -37,12 +37,12 @@ for (const size of SIZES) {
     test.describe(`the place card's detail rows (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: DT1 B and DT2 B, each line on the piece that names it, under the label its eye calls for.
-      test('each piece carries its row under its label', async ({ page }) => {
+      // Purpose: DT1 B and DT2 B, each line on the piece that names it, with no label over it, shown or hidden (fxl-2).
+      test('each piece carries its row under no label', async ({ page }) => {
         await open(page, scheme, '1');
         for (const name of ['Ferryman', 'Mud crab', 'Lamp oil']) await expect(page.getByRole('button', { name: `${name}: read it` })).toBeVisible();
-        await expect(page.getByText('Only you see these details.')).toHaveCount(1);
-        await expect(page.getByText('Only you see this.')).toHaveCount(2);
+        await expect(page.getByText('Only you see these details.')).toHaveCount(0);
+        await expect(page.getByText(/Only you see/)).toHaveCount(0);
         await expect(page.getByText(/stat line never shows/)).toHaveCount(0);
         // The row stands under its piece, at the card's width, not beside the piece's eye.
         const piece = page.locator('.place-page__piece').filter({ hasText: 'Three men sleep under the sailcloth' });
