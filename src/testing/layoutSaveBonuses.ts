@@ -62,3 +62,23 @@ export function withSaveBonuses(head: string, kind: string, data: Record<string,
   if (kind === 'class' && data.id === 'lantern-warden') return { ...data, ...CLASS[head] };
   return data;
 }
+
+// The armour class by level's head (pp-8, ticket #622; frame 64-A2 of december/64, approved 2026-12-05), `?p1=acbylevel`:
+// Brannoch, a level 3 Lantern Warden, wears no armour (his waxed coat stays in the pack, layoutP1Character.ts) and a
+// reed shield, so his armour class is the class's figure for level 3 (12), with the shield's +1, his Nimbleness +1 and
+// his kindred's +1 added: 15; the class's +1 in the dark is at times ("16 in the dark").
+
+export const AC_BY_LEVEL_HEAD = 'acbylevel';
+
+/** The class (`lantern-warden`) with an armour class by level, and the kindred (`bog-folk`) with a bonus that always counts. */
+export function withAcByLevel(head: string, kind: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (head !== AC_BY_LEVEL_HEAD) return data;
+  if (kind === 'race' && data.id === 'bog-folk') return { ...data, acBonus: 1 };
+  if (kind !== 'class' || data.id !== 'lantern-warden' || !Array.isArray(data.progression)) return data;
+  const byLevel: Record<number, number> = { 1: 11, 3: 12 };
+  return {
+    ...data,
+    acBonus: { value: 1, when: 'in the dark' },
+    progression: (data.progression as Record<string, unknown>[]).map((row) => (typeof row.level === 'number' && byLevel[row.level] ? { ...row, armourClass: byLevel[row.level] } : row)),
+  };
+}

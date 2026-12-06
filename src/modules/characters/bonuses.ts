@@ -70,6 +70,28 @@ function rowAt(klass: Record<string, unknown> | null, level: number): Record<str
   return rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0] ?? null;
 }
 
+/** A class's armour class with no armour worn (pp-8, G-61): the progression's `armourClass` as the pack writes it, and its Breakdown name. */
+export interface ClassUnarmouredAc {
+  /** "Unarmoured, Lantern Warden level 5". */
+  label: string;
+  /** A whole number, or `{ ac, aac }` (one figure for each AC direction), read by the AC working in the campaign's direction. */
+  figure: unknown;
+}
+
+/**
+ * The class's `armourClass` at a level (pp-8): from the latest progression row at or below the level that gives one, so
+ * a pack that writes it only where it changes keeps it between. Null when the class gives none.
+ */
+export function classUnarmouredAcOf(klass: Record<string, unknown> | null, level: number): ClassUnarmouredAc | null {
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord);
+  const row = rows
+    .filter((r) => typeof r.level === 'number' && r.level <= level && r.armourClass !== undefined && r.armourClass !== null)
+    .sort((a, b) => (b.level as number) - (a.level as number))[0];
+  if (!row) return null;
+  const name = text(klass?.name);
+  return { label: name ? `Unarmoured, ${name} level ${level}` : `Unarmoured, level ${level}`, figure: row.armourClass };
+}
+
 /**
  * The AC bonuses a character has from its kindred and class (cs-7): the race's `acBonus` (as the class plays it, so
  * a kindred-class's replaces its kindred's), the class's own `acBonus`, and the class's progression `acBonus` at this

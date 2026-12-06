@@ -5,7 +5,7 @@ import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/
 import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus } from './bonuses.ts';
+import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
 import { ruleWeaponDamage } from './weaponDamage.ts';
 import { adjustDice } from '../library/patches.ts';
 import { skillOdds } from './skillOdds.ts';
@@ -955,7 +955,7 @@ export const acNumber = (value: number) => (value < 0 ? `−${-value}` : String(
 
 /**
  * AC as players use it (ruled 2026-10-29, B9 and the armour block): the base (worn armour's AC from the pack, else
- * the setting's AC with nothing worn), each shield's bonus (its `armour.acBonus`, else the rules set's
+ * with nothing worn the class's armour class for the level (pp-8), else the setting's), each shield's bonus (its `armour.acBonus`, else the rules set's
  * `attack.shieldBonus`), any other worn item's `armour.acBonus`, each worn item's `armour.magicBonus`, and each
  * ability modifier the scores give AC. Bonuses make AC better: added when AC ascends, taken off when it descends.
  * A hidden magic bonus (bonusHidden) counts only for those who see hidden things (the GM): the player's numbers
@@ -974,6 +974,8 @@ export function workOutAc(input: {
   seesHidden?: boolean;
   /** The kindred's and class's own AC bonuses (cs-7; bonuses.ts acBonusesOf), each counted when its condition holds. */
   bonuses?: readonly AcBonus[];
+  /** The class's armour class by level (pp-8; bonuses.ts classUnarmouredAcOf): the base with no armour worn. */
+  classAc?: ClassUnarmouredAc | null;
 }): AcWorkedOut {
   if (input.worn === null) return { value: null, lines: [], known: false };
   const direction = acDirection(input.rulesSets, input.chosenStyle);
@@ -985,8 +987,12 @@ export function workOutAc(input: {
   const choices = armour ? baseArmourChoices(armour.armour) : null;
   const chosen = choices ? (armour?.chosenBase ?? null) : null;
   const chooseBase = choices && !chosen ? { item: armour!.name, choices } : undefined;
-  const base = chooseBase ? null : chosen ? armourAc(chosen.armour, direction) : armour ? armourAc(armour.armour, direction) : unarmouredAc(input.rulesSets, input.chosenStyle);
-  const baseName = armour ? (chosen ? `${armour.name} (${chosen.name})` : armour.name) : 'Unarmoured';
+  // With no armour worn, the class's armour class for the level is the base when it has a whole number in this
+  // direction (pp-8); else the setting's unarmoured figure. With armour worn it isn't read.
+  const byClass = armour || !input.classAc ? null : armourAc(input.classAc.figure, direction);
+  const classBase = byClass !== null && Number.isInteger(byClass) ? byClass : null;
+  const base = chooseBase ? null : chosen ? armourAc(chosen.armour, direction) : armour ? armourAc(armour.armour, direction) : (classBase ?? unarmouredAc(input.rulesSets, input.chosenStyle));
+  const baseName = armour ? (chosen ? `${armour.name} (${chosen.name})` : armour.name) : classBase !== null ? input.classAc!.label : 'Unarmoured';
   // A patched figure (of-13): the pack's own number on the item's line, then each patch's line; the total is the patched one.
   const patchedArmour = armour && !chosen && !chooseBase && armour.patched && base !== null ? armour.patched : null;
   const shownBase = patchedArmour ? (armourAc(patchedArmour.before, direction) ?? base) : base;
@@ -1050,11 +1056,15 @@ export function workOutAc(input: {
     }
   }
   if (direction === 'descending') lines.push('Lower is better.');
+  if (classBase !== null) lines.push(CLASS_AC_USED);
   if (chooseBase) return { value: null, lines, known: true, chooseBase };
   // The AC with each at-times bonus counted in (pp-24): none without a number, and none for a bonus that gives nothing.
   const shownAtTimes = total === null ? [] : atTimes.filter((a) => a.bonus !== 0).map((a) => ({ value: total + better(a.bonus), when: a.when }));
   return shownAtTimes.length > 0 ? { value: total, lines, known: true, atTimes: shownAtTimes } : { value: total, lines, known: true };
 }
+
+/** The Breakdown's last line when the class's armour class for the level is the base (pp-8; frame 64-A2). */
+export const CLASS_AC_USED = 'No armour worn, so your class’s armour class for your level is used.';
 
 /** What AC shows with no number: "Choose base armour" while worn magic armour waits for its base, else "—". */
 export function acEmpty(worked: AcWorkedOut): string {

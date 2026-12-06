@@ -36,7 +36,7 @@ import {
 import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
-import { characterAcBonuses, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
@@ -588,9 +588,11 @@ function CreateCharacterSteps({
   const baseFills = settingFilled?.filled ?? {};
   // The kindred's and class's AC bonuses (cs-7): those that count unarmoured join creation's AC and its parts.
   const acBonuses = chosen && setting ? characterAcBonuses(setting, { level, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }) : [];
-  const guidedFills = chosen && setting ? withCreationAc(setting, baseFills, fieldDefs, acBonuses) : {};
+  // The class's armour class by level (pp-8): creation's base with nothing worn, as the sheet's.
+  const classAc = chosen && setting ? characterClassAc(setting, { level, classRef: chosen.klass.packEntryId }) : null;
+  const guidedFills = chosen && setting ? withCreationAc(setting, baseFills, fieldDefs, acBonuses, classAc) : {};
   // AC's parts beside it on Derived fields (ct-5), when the AC is the unarmoured one worked out at creation.
-  const acParts = setting && baseFills.ac === undefined && guidedFills.ac !== undefined ? creationAcParts(setting, guidedFills, (key) => abilityNames(setting.rulesSets, fieldDefs)(key).long, acBonuses) : null;
+  const acParts = setting && baseFills.ac === undefined && guidedFills.ac !== undefined ? creationAcParts(setting, guidedFills, (key) => abilityNames(setting.rulesSets, fieldDefs)(key).long, acBonuses, classAc) : null;
   // And what the race says beside a figure (a save's bonus by CON, a skill target in a situation; fills.ts raceNotes).
   const derivedNotes: Record<string, string> = { ...(settingFilled?.notes ?? {}), ...(acParts ? { ac: acParts } : {}) };
   // A derived field's breakdown (bq-2: every worked-out figure tappable wherever it appears): the full sheet's words,
@@ -599,7 +601,7 @@ function CreateCharacterSteps({
   const derivedBreakdown = (key: string, label: string): { title: string; lines: string[] } | null => {
     const fill = fieldDefs.find((f) => f.key === key)?.fill?.trim();
     if (!fill || !explainDraft || !setting) return null;
-    return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses) : explainDraft(fill) };
+    return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
   // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
   const hpAsk = rules && hpRequiredOf(rules.settings)
