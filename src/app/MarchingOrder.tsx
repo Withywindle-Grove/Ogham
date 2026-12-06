@@ -23,6 +23,7 @@ import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
   applyMarchingPreset,
@@ -339,7 +340,9 @@ export function MarchingOrder({
                   {item.row.map((id) => {
                     const marcher = byId.get(id);
                     const light = lightOf(id);
-                    const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax } : null;
+                    // With them, their bonus hit points held (pp-33, page 66 R4), none past an end on the clock.
+                    const bonus = marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
+                    const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus } : null;
                     const statuses = statusWordsOf(statusBook, id);
                     const noLight = dark && !light;
                     return (
@@ -354,7 +357,7 @@ export function MarchingOrder({
                         dark={noLight}
                         hp={hp}
                         statuses={ringsOf(id)}
-                        label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
+                        label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
                         onOpen={() => setOpen(id)}
                       />
                     );

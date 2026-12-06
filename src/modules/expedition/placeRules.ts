@@ -25,6 +25,7 @@ import { readPackLocations, renamedLocationId, type PackLocationReads } from './
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
+import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
 
 /**
  * One block of a rule's text, as the book sets it out (rt-1, pf-18): a paragraph (with its bold lead-in), a sub-heading,
@@ -34,7 +35,8 @@ export type RuleBlock =
   | { kind: 'p'; lead: string; text: string }
   | { kind: 'h'; text: string }
   | { kind: 'list'; items: string[]; numbered?: true }
-  | { kind: 'table'; title: string; columns: string[]; rows: string[][] }
+  /** `byRoll`: a table drawn from a table entry with a die (pp-9), its first column the die's ranges, kept whole. */
+  | { kind: 'table'; title: string; columns: string[]; rows: string[][]; byRoll?: true }
   | { kind: 'box'; title: string; blocks: RuleBlock[] }
   | { kind: 'source'; text: string };
 
@@ -157,18 +159,51 @@ export function ruleBlocks(text: unknown): RuleBlock[] {
 }
 
 /**
- * The blocks to draw for a text the shared reader read (readRuleText, library/ruleText.ts; dec-8 B, a spell's whole
- * description): plain words are paragraphs split at blank lines; a lead-in is a paragraph with its lead; a numbered list
- * keeps its numbers; a box keeps its blocks; a table named only by its id adds nothing (as ruleBlocks). Link marks show
- * as their labels.
+ * The table a text names by id (pf-18's `tableRef`), as the viewer's setting holds it; null when it holds none (a
+ * GM-only table on a player's device, which the database never sends, or an id naming nothing).
  */
-export function blocksOfRead(value: ReadRuleText | null): RuleBlock[] {
-  if (value === null) return [];
-  if (typeof value === 'string') return ruleBlocks(value);
-  return value.blocks.flatMap(drawnBlock);
+export type TableOf = (tableId: string) => ReadTable | null;
+
+/**
+ * The tables a viewer's setting holds, by id (pp-9): its table entries, each read by the one table reader. A table in
+ * the text's own pack (`home`) comes first, else any attached pack's, as `pack:check` reads a `tableRef` ("fine if
+ * another attached pack has it"). Only what the entries hold: nothing here decides who may see a table (hard rule 5).
+ */
+export function tablesOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; packId?: string; optionOff?: string }[], home: string | null = null): TableOf {
+  // A table an option switches off is kept in the setting (bq3-17 (6)) but not in play: it draws nothing.
+  const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
+  return (tableId) => {
+    const id = tableId.trim();
+    const named = tables.filter((e) => e.packEntryId === id);
+    const found = named.find((e) => home !== null && e.packId === home) ?? named[0];
+    return found ? readTable(found.packEntryId, found.name, found.data) : null;
+  };
 }
 
-function drawnBlock(block: ReadBlock): RuleBlock[] {
+/**
+ * A table named by id, drawn as a titled table block (pp-9): its title the table's name, its die over the rows' ranges,
+ * then each row's result (a matrix's results under its columns' names), every row as the one row reader gives it.
+ */
+function tableBlock(table: ReadTable): RuleBlock {
+  const matrix = pickColumns(table);
+  const rows = table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => words(resultOf(table, row, column) ?? '')) : [words(rowText(table, row, null))])]);
+  return { kind: 'table', title: words(table.name), columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])], rows, ...(table.die ? { byRoll: true as const } : {}) };
+}
+
+/**
+ * The blocks to draw for a text the shared reader read (readRuleText, library/ruleText.ts; dec-8 B, a spell's whole
+ * description): plain words are paragraphs split at blank lines; a lead-in is a paragraph with its lead; a numbered list
+ * keeps its numbers; a box keeps its blocks. A table named only by its id draws as a titled table from `tableOf` (pp-9:
+ * a spell's notes, a class ability's note), and adds nothing when there is no `tableOf` (a place's text, as ruleBlocks)
+ * or it finds no table; a box with no title left with nothing to draw is left out. Link marks show as their labels.
+ */
+export function blocksOfRead(value: ReadRuleText | null, tableOf?: TableOf): RuleBlock[] {
+  if (value === null) return [];
+  if (typeof value === 'string') return ruleBlocks(value);
+  return value.blocks.flatMap((block) => drawnBlock(block, tableOf));
+}
+
+function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[] {
   switch (block.kind) {
     case 'p':
       return [{ kind: 'p', lead: '', text: words(block.text) }];
@@ -181,10 +216,15 @@ function drawnBlock(block: ReadBlock): RuleBlock[] {
       return [{ kind: 'list', items: block.items.map(words), ...(block.numbered ? { numbered: true as const } : {}) }];
     case 'table':
       return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)) }];
-    case 'tableRef':
-      return [];
-    case 'box':
-      return [{ kind: 'box', title: words(block.title ?? ''), blocks: block.blocks.flatMap(drawnBlock) }];
+    case 'tableRef': {
+      const table = tableOf?.(block.tableId) ?? null;
+      return table ? [tableBlock(table)] : [];
+    }
+    case 'box': {
+      const title = words(block.title ?? '');
+      const blocks = block.blocks.flatMap((inner) => drawnBlock(inner, tableOf));
+      return blocks.length === 0 && !title ? [] : [{ kind: 'box', title, blocks }];
+    }
   }
 }
 

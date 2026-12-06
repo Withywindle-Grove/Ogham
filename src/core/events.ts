@@ -464,6 +464,8 @@ const COLUMN_WORDS: Record<string, string> = {
   name: 'name',
   level: 'level',
   hp_current: 'HP',
+  // pp-32: undoing a grant, or a blow the bonus took ("undid a change to Wren's HP and bonus HP").
+  bonus_hp: 'bonus HP',
   hp_max: 'HP max',
   backstory: 'backstory',
   notes: 'notes',
@@ -933,7 +935,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       if (main.targetTable === 'reminders' && after.undone === true) return by('undid making a reminder');
       if (main.targetTable === 'check_results' && after.undone === true) return by('undid a check result');
       // A status put on, undone (M5 step 9): marked undone, never removed.
-      if (main.targetTable === 'character_statuses' && after.undone === true) return by(`undid putting on ${statusName()}`);
+      // pp-17: "Which ward ends?" undone is one request bringing one back and undoing the other: the line names the one
+      // put on, whichever change leads.
+      const putOn = main.targetTable === 'character_statuses' ? entry.events.find((e) => e.targetTable === 'character_statuses' && e.after?.undone === true) : undefined;
+      if (putOn) return by(`undid putting on ${statusName(putOn)}`);
       if (main.targetTable !== 'actors') {
         const what =
           main.targetTable === 'campaigns'
@@ -1256,14 +1261,19 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Statuses and rest (M5 step 9): put on, removed, stepped, ended by the clock; Rest this turn, Push on, rested.
     case 'status.add':
     case 'rest.pushOn': {
-      const touched = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      // pp-17: "Which ward ends?" ends one status in the same request; the line names both ("put Lamp ward on Ada,
+      // ending Mist ward on Bram").
+      const all = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      const endedFor = all.filter((e) => e.before !== null && e.after?.ended_for != null);
+      const touched = all.filter((e) => !endedFor.includes(e));
+      const ending = endedFor.length > 0 ? `, ending ${endedFor.map((e) => statusName(e)).join(', ')}` : '';
       const stacked = touched.find((e) => e.before !== null && typeof e.after?.stacks === 'number');
       const words = touched.map((e) => statusName(e));
       const what = words.length > 1 ? words.join(', ') : (words[0] ?? statusName());
       if (main.type === 'rest.pushOn') return by(`pushed on without rest: ${what}`);
       if (stacked && touched.length === 1) return by(`put ${what} on again (×${String(stacked.after!.stacks)})`);
       if (touched.length === 1 && touched[0]!.before !== null && 'level' in (touched[0]!.after ?? {})) return by(`stepped up ${what}`);
-      return by(`put ${what}`);
+      return by(`put ${what}${ending}`);
     }
     case 'status.remove':
       return by(`removed ${statusName(main, 'from')}`);
@@ -1780,8 +1790,23 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         : by('wrote a note');
     case 'note.edit':
       return by('edited a note');
-    case 'character.setHp':
-      return by(`set ${possessive(character())} HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})`);
+    case 'character.setHp': {
+      // The log keeps only what changed: a blow the bonus hit points took whole changes no HP (pp-32).
+      const hp = 'hp_current' in after ? `HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})` : '';
+      const bonus = 'bonus_hp' in after ? `bonus HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
+      // The split (page 66, R7): when the bonus took a blow, the line ends with what each took, as the toast's second line.
+      const fromBonus = Number(before.bonus_hp ?? 0) - Number(after.bonus_hp ?? 0);
+      const fromHp = 'hp_current' in after && typeof before.hp_current === 'number' && typeof after.hp_current === 'number' ? before.hp_current - after.hp_current : 0;
+      const split = 'bonus_hp' in after && fromBonus > 0 && fromHp >= 0 ? `: ${fromBonus} from bonus HP, ${fromHp} from HP` : '';
+      return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}${split}`);
+    }
+    case 'character.grantBonusHp': {
+      // pp-32: a grant replaces what was left. The source's name shows when it changed (the log keeps only that).
+      const source = after.bonus_hp_source && typeof after.bonus_hp_source === 'object' ? (after.bonus_hp_source as Record<string, unknown>).name : undefined;
+      const from = typeof source === 'string' && source !== '' ? ` from ${source}` : '';
+      const was = typeof before.bonus_hp === 'number' ? ` (was ${before.bonus_hp})` : '';
+      return by(`gave ${character()} ${String(after.bonus_hp ?? before.bonus_hp ?? '')} bonus HP${from}${was}`.replace(/  +/g, ' '));
+    }
     case 'character.prepare': {
       const count = Array.isArray(after.prepared) ? after.prepared.length : 0;
       return by(`prepared ${count === 1 ? '1 spell' : `${count} spells`} for ${character()}`);

@@ -99,6 +99,16 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     expect(popup.textContent).not.toMatch(/Longbow rule|referee/);
   });
 
+  // Purpose (pp-11): a weapon rule's bar refuses a weapon the class's own list names, and the pop-up names the rule and
+  // its note under the title.
+  it("a blocked Wield by a weapon rule's bar names the rule and its note, though the class's list names the weapon", async () => {
+    const reedBows = { id: 'fen-rules', kind: 'rulesSet', name: 'Fen rules', weaponRules: [{ category: 'Reed-bow', classCategories: ['lettered'], bars: { classCategories: ['lettered'] }, note: 'Too loud for the lettered.' }] };
+    wardenWorld({ mode: 'list', ids: ['marsh-bow'] }, { more: [reedBows], bow: { weaponTags: ['Reed-bow', 'Missile'] }, warden: { weaponProficiencyCategory: 'lettered' } });
+    const popup = await wieldTheBow();
+    expect([...popup.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['The Reed-bow rule bars lettered classes. Too loud for the lettered.']);
+    expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
+  });
+
   it('an item that is off keeps its own pop-up through Wield on At hand: "Can\'t wield the …" and why', async () => {
     const powder = { id: 'fen-powder', kind: 'option', name: 'Powder age', default: 'none', choices: [{ id: 'none', name: 'No guns' }, { id: 'wheel', name: 'Wheel guns' }] };
     const bowEntry = { id: 'marsh-bow', kind: 'item', name: 'Marsh bow', category: 'weapon', slot: 'hand', weaponTags: ['Missile'], weapon: { damage: '1d6' }, option: 'fen-powder=wheel' };

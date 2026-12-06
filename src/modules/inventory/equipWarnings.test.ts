@@ -6,8 +6,8 @@ const leatherOnly = { types: ['leather'], shields: false };
 const plate = { id: 'plate', name: 'Plate', slot: 'armour', armourType: 'plate' };
 const chosen = { id: 'odd-mail', slot: 'armour', armourType: 'chosen' };
 const shield = { id: 'reed-shield', name: 'Reed shield', slot: 'shield', material: ['wood'] };
-const greatsword = { id: 'greatsword', name: 'Greatsword', slot: 'hand', hands: 2, weaponTags: ['Melee'] };
-const dagger = { id: 'dagger', name: 'Dagger', slot: 'hand', hands: 1, weaponTags: ['Melee', 'Missile'] };
+const greatsword = { id: 'greatsword', name: 'Greatsword', category: 'weapon', slot: 'hand', hands: 2, weaponTags: ['Melee'] };
+const dagger = { id: 'dagger', name: 'Dagger', category: 'weapon', slot: 'hand', hands: 1, weaponTags: ['Melee', 'Missile'] };
 
 describe('allows()', () => {
   it('armour: by type, "any", and "chosen" passes (the GM picks the base)', () => {
@@ -93,7 +93,7 @@ describe('equipBlocks() (A10, ruled 2026-10-25: against the class rules is block
   it("armour, a shield or a weapon the class can't use is blocked, with the reason and the rule's note", () => {
     expect(equipBlocks(warden, plate)).toEqual(["Lantern Warden can't use Plate. Leather only."]);
     expect(equipBlocks(warden, shield)).toHaveLength(1);
-    expect(equipBlocks(warden, { id: 'spear', name: 'Spear', slot: 'hand', weaponTags: ['Melee'] })).toEqual(["Lantern Warden can't use Spear."]);
+    expect(equipBlocks(warden, { id: 'spear', name: 'Spear', category: 'weapon', slot: 'hand', weaponTags: ['Melee'] })).toEqual(["Lantern Warden can't use Spear."]);
   });
 
   it('what the class allows, what its option might allow, non-weapons and classless characters are not blocked', () => {
@@ -143,8 +143,8 @@ describe('gear that stops casting (B25, ruled 2026-10-25)', () => {
 // can't wield a large weapon its class allows; the class's own limit still speaks first; a kindred without one doesn't block.
 describe("equipBlocks(): the kindred's weapon limit (cs-6)", () => {
   const knight = { name: 'Reed Knight', weaponsAllowed: { mode: 'any' } };
-  const greatPike = { id: 'great-pike', name: 'Great pike', slot: 'hand', hands: 2, weaponTags: ['Melee', 'large'] };
-  const shortPike = { id: 'short-pike', name: 'Short pike', slot: 'hand', weaponTags: ['Melee', 'small'] };
+  const greatPike = { id: 'great-pike', name: 'Great pike', category: 'weapon', slot: 'hand', hands: 2, weaponTags: ['Melee', 'large'] };
+  const shortPike = { id: 'short-pike', name: 'Short pike', category: 'weapon', slot: 'hand', weaponTags: ['Melee', 'small'] };
   const mireKin = { name: 'Mire-kin', weaponsAllowed: { mode: 'tags', allowTags: ['small', 'medium'], note: 'Small: no large weapons.' } };
 
   it("a Small kindred can't wield a large weapon its class allows; a small one is fine", () => {
@@ -166,7 +166,7 @@ describe("equipBlocks(): the kindred's weapon limit (cs-6)", () => {
 // though the written reason (equipBlocks) keeps it.
 describe("equipBlocksApart(): the rule as the title, the pack's note under it, nothing else (tfw-4)", () => {
   const warden = { name: 'Bryn', class: { name: 'Lantern Warden', armourAllowed: { types: ['leather'], shields: false, note: 'Leather only.' }, weaponsAllowed: { mode: 'list', ids: ['dagger'] } } };
-  const spear = { id: 'spear', name: 'Spear', slot: 'hand', weaponTags: ['Melee'] };
+  const spear = { id: 'spear', name: 'Spear', category: 'weapon', slot: 'hand', weaponTags: ['Melee'] };
 
   it('a rule without a note is the title alone, with nothing under it', () => {
     expect(equipBlocksApart(warden, spear)).toEqual([{ rule: "Lantern Warden can't use Spear", note: '', why: '' }]);
@@ -175,13 +175,13 @@ describe("equipBlocksApart(): the rule as the title, the pack's note under it, n
   it("a rule with a note keeps the note apart; a kindred's rule too", () => {
     expect(equipBlocksApart(warden, plate)).toEqual([{ rule: "Lantern Warden can't use Plate", note: 'Leather only.', why: '' }]);
     const mireKin = { name: 'Mire-kin', weaponsAllowed: { mode: 'tags', allowTags: ['small'], note: 'Small: no large weapons.' } };
-    const pike = { id: 'great-pike', name: 'Great pike', slot: 'hand', weaponTags: ['Melee', 'large'] };
+    const pike = { id: 'great-pike', name: 'Great pike', category: 'weapon', slot: 'hand', weaponTags: ['Melee', 'large'] };
     expect(equipBlocksApart({ class: { name: 'Reed Knight', weaponsAllowed: { mode: 'any' } }, race: mireKin }, pike)).toEqual([{ rule: "Mire-kin can't use Great pike", note: 'Small: no large weapons.', why: '' }]);
   });
 
   it("a weapon rule's verdict is kept apart from the class's note, out of the title and the note", () => {
     const rules = [{ category: 'Thunder-tube', classCategories: ['martial'], note: 'The marsh referee decides for chaplains.' }];
-    const tube = { id: 'reed-thunder-tube', name: 'Reed thunder-tube', slot: 'hand', weaponTags: ['Thunder-tube', 'Missile'] };
+    const tube = { id: 'reed-thunder-tube', name: 'Reed thunder-tube', category: 'weapon', slot: 'hand', weaponTags: ['Thunder-tube', 'Missile'] };
     const knight = { name: 'Bog knight', weaponProficiencyCategory: 'gentle', weaponsAllowed: { mode: 'list', ids: ['eel-knife'], note: 'No missile weapons.' } };
     const [block] = equipBlocksApart({ class: knight }, tube, rules);
     expect(block).toMatchObject({ rule: "Bog knight can't use Reed thunder-tube", note: 'No missile weapons.' });

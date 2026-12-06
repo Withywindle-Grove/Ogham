@@ -158,6 +158,20 @@ describe('findLatestChange: the look-up alone (ub-4)', () => {
     expect(await findAs(gm, 'inventory.add')).toEqual({ kind: 'nothing' });
   });
 
+  // Purpose: asked for one row's change, the look-up finds this person's newest change of that kind to that row, not a
+  // later one of the same kind to another row (review of #651, finding 4: the HP box's Undo undid another character's).
+  it("the change found on one row: not a later one to another row", async () => {
+    world.tables.inventory_lines.push({ ...rope(), id: 'line-lamp', name: 'Hooded lamp' });
+    await as(sam, addSome, 5);
+    const onRope = world.tables.events.find((e) => e.type === 'inventory.add' && e.target_id === ROPE);
+    world.signInAs(sam.id);
+    await runCommand(registry, world.db, sam, addSome, { campaignId: campaign, lineId: 'line-lamp', qty: 7 });
+    expect(await findAs(sam, 'inventory.add')).not.toEqual({ kind: 'found', eventId: onRope?.id });
+    world.signInAs(sam.id);
+    expect(await findLatestChange(world.db, campaign, 'inventory.add', sam.id, { table: 'inventory_lines', id: ROPE })).toEqual({ kind: 'found', eventId: onRope?.id });
+    expect(await findLatestChange(world.db, campaign, 'inventory.add', sam.id, { table: 'inventory_lines', id: 'line-none' })).toEqual({ kind: 'nothing' });
+  });
+
   // Purpose: a failed read is told apart from an empty one.
   it('could not check: the read failed', async () => {
     await as(sam, addSome, 5);

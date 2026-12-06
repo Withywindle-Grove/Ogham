@@ -146,15 +146,12 @@ export async function latestChange(db: Db, campaignId: string, type: string, use
  */
 export type LatestChange = { kind: 'found'; eventId: string } | { kind: 'nothing' } | { kind: 'couldNotCheck'; message: string };
 
-export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string): Promise<LatestChange> {
-  const { data, error } = await db
-    .from('events')
-    .select('id')
-    .eq('campaign_id', campaignId)
-    .eq('type', type)
-    .eq('actor_user_id', userId)
-    .order('seq', { ascending: false })
-    .limit(1);
+export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on?: { table: string; id: string }): Promise<LatestChange> {
+  // `on`: only a change to that one row (a character's HP box undoes its own character's change, not the newest of
+  // the kind this person made to anyone; review of #651, finding 4).
+  let query = db.from('events').select('id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
+  if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
+  const { data, error } = await query.order('seq', { ascending: false }).limit(1);
   if (error) return { kind: 'couldNotCheck', message: error.message };
   const newest = data?.[0];
   return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };

@@ -58,6 +58,7 @@ import type { Line } from '../modules/library/describe.ts';
 import { usePlayerView } from './playerView.ts';
 import { factsOf, RevealPopup } from './RevealPopup.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
+import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
 /**
  * The sheet's own state (which pop-up is open, what's typed). It lives with the item's row, not the sheet, so it
@@ -161,8 +162,11 @@ interface ItemSheetProps {
   /** The setting rules' entry the line came from, if it's still there. */
   entry: ResolvedEntry | null;
   chargeRules: ChargeRules;
-  /** The GM's hidden charge total for this line, if any. */
-  secret: { total: number | null; spent: boolean } | null;
+  /**
+   * The GM's hidden charge total for this line, if any; and the value an unidentified line whose entry is gone keeps
+   * for the GM alone (pp-21).
+   */
+  secret: { total: number | null; spent: boolean; value?: unknown } | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -258,6 +262,9 @@ export function ItemSheet(props: ItemSheetProps) {
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
   const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
+  // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
+  const links = useLinkDetails(db, campaign.id);
+  const linksHome = entry?.packId ?? line.sourcePackId;
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
@@ -265,10 +272,14 @@ export function ItemSheet(props: ItemSheetProps) {
   const gm = gmHere;
   const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => key in entry.data && !(key in line.details)) : [];
   const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true }).lines : []);
-  const hiddenLines = gm ? hiddenOf(unrevealed) : [];
+  // pp-29: an unidentified line's copy carries no value (pp-3), so the GM's lines show the entry's ("Value: 40 herons"),
+  // as a hidden field not yet told; with the entry gone, the value the line keeps for the GM alone (pp-21).
+  const valueKept = gmTruth && unidentified && !('value' in line.details) && !unrevealed.includes('value') ? (entry ? entry.data.value : secret?.value) : undefined;
+  const valueLines = valueKept != null ? describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: { value: valueKept } }, () => undefined, { gm: true }).lines : [];
+  const hiddenLines = gm ? [...hiddenOf(unrevealed), ...valueLines] : [];
   const facts = gmTruth ? factsOf(line, entry, secret) : [];
   // The GM's line shrinks to what is still hidden (K22g 1 to 3): the facts, then any other hidden field (his notes).
-  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key)))], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
+  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key))), ...valueLines], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
   // "Reveal…" above the player's own rows (M3g), on every item with a fact still hidden (k22-8; pg32-4: none, no row);
   // "Edit what players see…" under it while the item is unidentified (pick 1). Both the GM's alone.
   const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
@@ -370,7 +381,9 @@ export function ItemSheet(props: ItemSheetProps) {
           {atHand.describe && (
             <>
               {[...shown.notes, ...lineNotes].map((note) => (
-                <p key={note}>{note}</p>
+                <p key={note}>
+                  <LinkedNote text={note} home={linksHome} links={links} />
+                </p>
               ))}
               {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
               {source && <p className="auth__meta">{source}</p>}
@@ -414,7 +427,9 @@ export function ItemSheet(props: ItemSheetProps) {
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {traits && <p className="pack__traits">{traits}</p>}
         {[...lookLines, ...shown.notes, ...lineNotes].map((note) => (
-          <p key={note}>{note}</p>
+          <p key={note}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
         ))}
         {notice && (
           <p>

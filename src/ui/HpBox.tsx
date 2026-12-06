@@ -3,7 +3,9 @@
 // 8 px apart) together at the right, then the segmented bar. Each square applies at once; the screen folds the taps
 // and shows the toast. With no hit points yet the figure reads "—, tap to set" and the squares don't draw. The
 // squares always draw for a character the viewer can't change: their tap says who may (never a greyed button).
-import { HpBar } from './parts.tsx';
+// Bonus hit points held (pp-33; page 66, 66-C1): the bar's bonus band under it; the figure never counts them.
+import { BONUS_PIPS_MOST, bonusWords } from '../modules/characters/hp.ts';
+import { HpBar, HpBonusBand } from './parts.tsx';
 import './HpBox.css';
 
 export function HpBox({
@@ -13,7 +15,10 @@ export function HpBox({
   figureLabel,
   onFigure,
   onStep,
+  bonus,
 }: {
+  /** Bonus hit points held: how many, and the band's muted words ("Bark hide, until you rest"). None: no band. */
+  bonus?: { amount: number; source: string } | null;
   /** The hit points shown (null: none set yet). */
   hp: number | null;
   max: number | null;
@@ -47,6 +52,7 @@ export function HpBox({
       </div>
       <HpBar fills={fills} />
       {hp !== null && max !== null && hp > max && <span className="hp__over">over max</span>}
+      {hp !== null && bonus && bonus.amount > 0 && <HpBonusBand amount={bonus.amount} words={bonusWords(bonus.amount)} source={bonus.source} most={BONUS_PIPS_MOST} />}
     </div>
   );
 }

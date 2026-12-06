@@ -97,7 +97,6 @@ const NO_LOG_UNDO_TEST_YET: Record<string, string> = {
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,
   'time.downtime': WAITING,
-  'town.askFor': WAITING,
 };
 
 // The app's source (for each command's export names) and these database tests, as text.

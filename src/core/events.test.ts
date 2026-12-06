@@ -63,6 +63,22 @@ describe('log lines in plain words', () => {
     );
   });
 
+  // Purpose (pp-32): HP and bonus HP changed in one write read as one line; a blow the bonus took whole names only the
+  // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced. A blow the bonus
+  // took ends with the split, as the toast's second line says it (pp-33, page 66 R7; a comma, never a middle dot).
+  it('bonus hit points: the HP write with the bonus left, and a grant', () => {
+    expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: 3 }, after: { hp_current: 6, bonus_hp: null } }))).toBe(
+      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3): 3 from bonus HP, 2 from HP.',
+    );
+    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4): 2 from bonus HP, 0 from HP.');
+    // An Undo's write that raises the bonus again is no blow: no split.
+    expect(say(event('character.setHp', { before: { bonus_hp: 2 }, after: { bonus_hp: 4 } }))).toBe('Priya set Wren’s bonus HP to 4 (was 2).');
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }, after: { bonus_hp: 4, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' }, bonus_hp_until_rest: true } }))).toBe(
+      'Priya gave Wren 4 bonus HP from Reed luck.',
+    );
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 1 }, after: { bonus_hp: 5 } }))).toBe('Priya gave Wren 5 bonus HP (was 1).');
+  });
+
   // Purpose (eq-8): a form switch names the form, and the gear the switch took off in the same change (the request's
   // inventory events), by name when the log kept it, else by count; clearing the switch reads "the first form".
   it('a form switch names the form and what came off with it', () => {
@@ -136,6 +152,13 @@ describe('log lines in plain words', () => {
     );
     expect(say(event('event.undo', { before: { approval: 'approved' }, after: { approval: 'pending' }, revertsEventId: 'event-y' }))).toBe(
       "Priya undid a change to Wren’s approval.",
+    );
+    // pp-32: undoing a grant names the bonus HP, and undoing a blow it took names both figures.
+    expect(say(event('event.undo', { before: { bonus_hp: 5, bonus_hp_source: { name: 'Lantern blessing' } }, after: { bonus_hp: 3, bonus_hp_source: { name: 'Reed luck' } }, revertsEventId: 'event-z' }))).toBe(
+      "Priya undid a change to Wren’s bonus HP.",
+    );
+    expect(say(event('event.undo', { before: { hp_current: 7, bonus_hp: 1 }, after: { hp_current: 8, bonus_hp: 4 }, revertsEventId: 'event-w' }))).toBe(
+      "Priya undid a change to Wren’s HP and bonus HP (back to 8).",
     );
     expect(say(event('event.undo', { targetTable: 'campaigns', before: { name: 'B' }, after: { name: 'A' }, revertsEventId: 'event-z' }))).toBe(
       'Priya undid a change to the campaign.',
@@ -568,6 +591,29 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(sayS(event('status.step', { ...on('status-ash'), before: { level: 0 }, after: { level: 1 } }))).toBe('Priya changed the level of Reeling on Ash.');
   });
 
+  // Purpose (pp-17, #631): "Which ward ends?" ends one status and puts another on in one request; the log keeps one
+  // line naming both.
+  it('a capped effect put on in place of another is one line naming both', () => {
+    const requestId = 'request-cap';
+    expect(
+      sayS(
+        event('status.add', { ...on('status-new'), requestId, before: null, after: { name: 'Lamp ward', actor_id: 'actor-ash' } }),
+        event('status.add', { ...on('status-wren'), requestId, before: { ended_at: null, ended_for: null }, after: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' } }),
+      ),
+    ).toBe('Priya put Lamp ward on Ash, ending Weary on Wren.');
+  });
+
+  // Purpose (pp-17, #631): its Undo, one request reverting both, names the ward put on, whichever change comes first.
+  it("the Undo of a capped effect put on in place of another names the new one, in either order", () => {
+    const undoNew = () => event('event.undo', { ...on('status-new'), requestId: 'request-undo-cap', before: { undone: false }, after: { undone: true, name: 'Lamp ward', actor_id: 'actor-ash' }, revertsEventId: 'event-a' });
+    const undoEnd = () => event('event.undo', { ...on('status-wren'), requestId: 'request-undo-cap', before: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' }, after: { ended_at: null, end_reason: null, ended_for: null }, revertsEventId: 'event-b' });
+    // The log reads every status of the campaign for its names, the undone one included.
+    const named: LogNames = { ...withStatuses, statuses: new Map([...withStatuses.statuses!, ['status-new', { who: 'Ash', name: 'Lamp ward' }]]) };
+    const say2 = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, named);
+    expect(say2(undoNew(), undoEnd())).toBe('Priya undid putting on Lamp ward on Ash.');
+    expect(say2(undoEnd(), undoNew())).toBe('Priya undid putting on Lamp ward on Ash.');
+  });
+
   it("the GM's time-left stepper names the status with its character, on the status or on its secret timer", () => {
     expect(sayS(event('status.setTime', { ...on('status-wren'), before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
     expect(sayS(event('status.setTime', { ...on('status-wren'), targetTable: 'status_secrets', before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
@@ -603,6 +649,15 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(
       sayS(
         rest('rest-wren', { rested_at: 1200, chosen_at: null, period_from: 1200 }),
+        rest('rest-ash', { pushed_on_at: 1200, period_from: 1200 }, { chosen_at: null }),
+        event('rest.applied', { ...on('status-ash'), requestId: turn, before: { stacks: 1 }, after: { stacks: 2 } }),
+      ),
+    ).toBe('Rest, rested: Wren, pushed on: Ash (Reeling ×2)');
+    // pp-32: the rest ending Wren's until-rest bonus hit points is an actors event in the same request; the line is the same.
+    expect(
+      sayS(
+        rest('rest-wren', { rested_at: 1200, chosen_at: null, period_from: 1200 }),
+        event('rest.applied', { targetTable: 'actors', targetId: 'actor-wren', requestId: turn, before: { bonus_hp: 3, bonus_hp_until_rest: true }, after: { bonus_hp: null, bonus_hp_until_rest: false } }),
         rest('rest-ash', { pushed_on_at: 1200, period_from: 1200 }, { chosen_at: null }),
         event('rest.applied', { ...on('status-ash'), requestId: turn, before: { stacks: 1 }, after: { stacks: 2 } }),
       ),

@@ -2646,7 +2646,7 @@ export function createFakeDb(): FakeWorld {
           const said = service.startsWith('place:') ? stored : (stored ?? stockDefault(whole.availability, null));
           decided = said === 'in' || said === 'out' ? said : null;
           // The price said is the entry's readable value, in priceText's words (private.stock_price_for).
-          if (decided === 'in') price = priceWords(visiblePart(whole).value);
+          if (decided === 'in') price = stockPriceOf(campaign, whole);
         }
       }
       const answer = decided === 'in' && price ? { kind: 'buy', result: 'inStock', price, note: '' } : decided === 'out' ? { kind: 'buy', result: 'notHere', price: '', note: '' } : null;
@@ -2655,7 +2655,7 @@ export function createFakeDb(): FakeWorld {
       // prompt's own fields as sent with the server's price: the entry's (waiting or not), '' with no thing named.
       const winner = item ? winningItem(campaign, item) : undefined;
       const stored: Row = Object.fromEntries(Object.entries(asked).filter(([key]) => ['serviceId', 'shop', 'itemId', 'item'].includes(key)));
-      stored.price = winner ? priceWords(visiblePart(wholeEntry(winner)).value) : '';
+      stored.price = winner ? stockPriceOf(campaign, wholeEntry(winner)) : '';
       try {
         return groupRpcs.send_request!({ campaign, actor, kind: 'buy', body: words, cost_text: '', prompt: stored }, tag);
       } finally {
@@ -2915,6 +2915,24 @@ export function createFakeDb(): FakeWorld {
           .map(([coin, amount]) => `${String(amount)} ${coin}`)
           .join(' ')
       : '';
+  // Like private.starts_unidentified (k22): a curse or a negative magic bonus, else the item's own startsUnidentified,
+  // else its category marked unidentified in a rules set of the campaign.
+  const startsUnidentifiedIn = (campaign: unknown, whole: Row): boolean => {
+    if (whole.cursed === true) return true;
+    if ([whole.weapon, whole.armour].some((b) => b !== null && typeof b === 'object' && typeof (b as Row).magicBonus === 'number' && Number((b as Row).magicBonus) < 0)) return true;
+    if (typeof whole.startsUnidentified === 'boolean') return whole.startsUnidentified;
+    return tables.campaign_packs
+      .filter((cp) => cp.campaign_id === campaign)
+      .some((cp) =>
+        tables.library_entries.some((e) => {
+          const cats = e.pack_id === cp.pack_id && e.kind === 'rulesSet' ? (e.data as Row | null)?.itemCategories : null;
+          return Array.isArray(cats) && (cats as Row[]).some((c) => c?.id === whole.category && c.unidentified === true);
+        }),
+      );
+  };
+  // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
+  // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
+  const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentifiedIn(campaign, whole) ? '' : priceWords(visiblePart(whole).value));
   // A group's town (M5b step 6e): its current visit's place in the newest expedition, when marked Safe or Hostile.
   function townPlaceOf(campaign: unknown, group: number): Row | undefined {
     const newest = tables.expeditions
@@ -3072,7 +3090,8 @@ export function createFakeDb(): FakeWorld {
   const statusRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     add_status: (args, tag) => {
       const done = requestTargets('character_statuses', tag);
-      if (done.length > 0) return { data: tables.character_statuses.filter((st) => done.includes(st.id)).map((st) => ({ ...st })), error: null };
+      // pp-26 (20261206010000): a repeat returns what the first call put on, not the status it ended.
+      if (done.length > 0) return { data: tables.character_statuses.filter((st) => done.includes(st.id) && st.id !== args.end_status).map((st) => ({ ...st })), error: null };
       const actors = Array.isArray(args.actors) ? args.actors : [];
       const name = String(args.status_name ?? '').trim();
       if (actors.length === 0) return plain('Who has it?');
@@ -3085,11 +3104,28 @@ export function createFakeDb(): FakeWorld {
       const condition = typeof args.condition_id === 'string' && args.condition_id.trim() ? args.condition_id.trim() : null;
       const levels = Array.isArray(args.levels) ? (args.levels as Row[]).map((l) => ({ id: String(l.id ?? l.name), name: String(l.name ?? '').trim() })) : null;
       const now = clockNow(args.campaign);
+      // pp-26: the caster (a character of this campaign), the length's figures (only with a timer; a secret length's
+      // in the GM's table) and a running status ended in the same request, after the new one is on.
+      const caster = typeof args.caster === 'string' ? args.caster : null;
+      if (caster && !tables.actors.some((a) => a.id === caster && a.campaign_id === args.campaign)) return plain('Whose is it? Pick a character in this campaign.');
+      const figuresIn = args.length_figures as Row | null | undefined;
+      const figureKeys = ['level', 'spellLevel', 'roll'];
+      if (figuresIn !== null && figuresIn !== undefined) {
+        const bad = typeof figuresIn !== 'object' || Array.isArray(figuresIn) || Object.entries(figuresIn).some(([k, v]) => !figureKeys.includes(k) || typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 9999);
+        if (bad) return plain("The length's figures are whole numbers from 1 to 9999.");
+      }
+      const figures = figuresIn && Object.keys(figuresIn).length > 0 ? figuresIn : null;
+      if (figures && timer === null) return plain('Only a timed status keeps the figures of its length.');
+      const ending = typeof args.end_status === 'string' ? tables.character_statuses.find((st) => st.id === args.end_status && st.campaign_id === args.campaign) : undefined;
+      if (typeof args.end_status === 'string' && !ending) return refused("You don't have permission to do that.");
+      if (ending && (ending.undone || ending.ended_at !== null)) return plain('That status has already ended.');
       const touched: Row[] = [];
       for (const who of actors) {
         if (!mayPlayActor(args.campaign, who)) return refused("You don't have permission to do that.");
         const found = tables.character_statuses.find(
-          (st) => st.actor_id === who && st.ended_at === null && !st.undone && (condition ? st.condition_id === condition : st.condition_id === null && String(st.name).toLowerCase() === name.toLowerCase()),
+          (st) =>
+            st.actor_id === who && st.ended_at === null && !st.undone && st !== ending &&
+            (condition ? st.condition_id === condition : st.condition_id === null && String(st.name).toLowerCase() === name.toLowerCase()),
         );
         if (found) {
           if (found.stacking && Number(found.stacks) < 99) changeRow('character_statuses', found, { stacks: Number(found.stacks) + 1 }, tag);
@@ -3101,13 +3137,15 @@ export function createFakeDb(): FakeWorld {
           id: newId('status'), campaign_id: args.campaign, actor_id: who, name, condition_id: condition, icon: args.icon ?? null, stacks: 1, stacking: args.stacking === true,
           levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !hidden ? now + timer : null,
           total_seconds: hidden ? null : timer, unit: timer !== null && !hidden ? (args.timer_unit ?? null) : null, secret: hidden, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
+          caster_id: caster, length_figures: hidden ? null : figures, ended_for: null,
           undone: false, version: 1, created_at: new Date().toISOString(),
         };
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
-        if (hidden) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, version: 1 });
+        if (hidden) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
         touched.push(row);
       }
+      if (ending) changeRow('character_statuses', ending, { ended_at: now, end_reason: 'removed', ended_for: touched[0]?.id ?? null }, tag);
       return { data: touched.map((st) => ({ ...st })), error: null };
     },
     remove_status: (args, tag) => {
@@ -3329,6 +3367,9 @@ export function createFakeDb(): FakeWorld {
       if (told.includes('name')) {
         if (!entry) return raised("Its setting rules are gone, so its name can't be told.");
         Object.assign(patch, { name: entry.name, identified: true });
+        // pp-3 (…_pp1_value_off_face.sql): the value comes with the name, unless the pack keeps it GM-only.
+        const gmOnly = Array.isArray(whole?.gmOnly) ? (whole.gmOnly as unknown[]) : [];
+        if (whole && whole.value != null && !gmOnly.includes('value')) data.value = whole.value;
       }
       if (told.includes('bonus') && whole) {
         if ('bonus' in whole) data.bonus = whole.bonus;

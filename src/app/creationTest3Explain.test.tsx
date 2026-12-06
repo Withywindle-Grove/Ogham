@@ -158,7 +158,8 @@ describe('every pack-list value opens its entry (ct3-11)', () => {
     // Purpose: the omen on the sheet is a button that opens the list's entry, with the pack and page.
     withWarden();
     const user = await openSheet();
-    await user.click(screen.getByRole('button', { name: 'Heron at dawn: open its entry' }));
+    // The value in Details (its chip in Traits' Picked group, #691, opens the same entry).
+    await user.click(screen.getAllByRole('button', { name: 'Heron at dawn: open its entry' })[0]!);
     const entry = within(await screen.findByRole('dialog', { name: 'Heron at dawn' }));
     expect(entry.getByText('Patient; waits out any ambush.')).toBeTruthy();
     expect(entry.getByText('Birth omens')).toBeTruthy();

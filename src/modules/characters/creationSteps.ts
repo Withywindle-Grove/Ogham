@@ -10,6 +10,7 @@ import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } 
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
+import { castingTypeOf } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -361,6 +362,8 @@ export function classHeadings(
   label: Label,
   races: readonly CreationEntry[] = [],
   raceWord = 'race',
+  /** The setting's spell lists: a minor-only caster's casting type is its list's (pp-13). */
+  lists: readonly { packEntryId: string; data: Record<string, unknown> }[] = [],
 ): EntryHeading[] {
   const languageName = languageNamer(rulesSets);
   const d = klass.data;
@@ -382,7 +385,7 @@ export function classHeadings(
   if (kinds.disadvantage.length > 0) out.push({ label: 'Disadvantages', bullets: bulletsOf(kinds.disadvantage) });
   if (isRecord(d.spellcasting)) {
     const s = d.spellcasting;
-    add('Spellcasting', [text(s.castingType) || text(s.type), typeof s.fromLevel === 'number' ? `from level ${s.fromLevel}` : '', typeof s.maxSpellLevel === 'number' ? `up to spell level ${s.maxSpellLevel}` : ''].filter(Boolean).join(', '));
+    add('Spellcasting', [castingTypeOf(d, lists) || text(s.type), typeof s.fromLevel === 'number' ? `from level ${s.fromLevel}` : '', typeof s.maxSpellLevel === 'number' ? `up to spell level ${s.maxSpellLevel}` : ''].filter(Boolean).join(', '));
   }
   add('Languages', Array.isArray(d.languages) ? d.languages.map((l) => languageName(String(l))).join(', ') : text(d.languages));
   const byRace = [...races]

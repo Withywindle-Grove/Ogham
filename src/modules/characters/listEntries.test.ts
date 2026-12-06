@@ -73,6 +73,20 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(raceEntry(ctx, 'mud-giant')).toBeNull();
   });
 
+  it('the kindred’s own entry carries the Counts line for the bonuses on the kindred itself (#627 ⚑2, ruled A)', () => {
+    // Purpose: bonuses that sit on the kindred, not on any of its traits, are said on the kindred's own entry, for a
+    // character (with a level); with none, or opened in creation (no level), there is no Counts line.
+    const bonused: EntryContext = {
+      ...ctx,
+      level: 3,
+      all: ctx.all.map((e) => (e.kind === 'race' ? { ...e, data: { ...e.data, acBonus: { value: 1, when: 'in the dark' }, xpBonus: 10, retainerLoyaltyBonus: 1 } } : e)),
+    };
+    const counts = raceEntry(bonused, 'stone-kin')!.headings.filter((h) => h.label === 'Counts');
+    expect(counts).toEqual([{ label: 'Counts', text: expect.stringMatching(/^\+1 to armour class, in the dark only.*\+10% to experience \(in your Experience bonus\)\. \+1 to your retainers’ loyalty\.$/) }]);
+    expect(raceEntry({ ...ctx, level: 3 }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
+    expect(raceEntry({ ...bonused, level: undefined }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
+  });
+
   it('the kindred and the calling carry their description, so the sheet and the review show it too', () => {
     // Purpose: wherever the class or kindred entry opens, its book paragraphs come with it (ruled 2026-11-07).
     const described: EntryContext = {
