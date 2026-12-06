@@ -30,9 +30,12 @@ const MAGIC_CORE = [
 ];
 
 export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: { gm: string; campaign: string; carrier: string; state: string }) {
+  // As the app stores them: a library row's id is the database's own, never the pack's `meta.id` (which `requires`
+  // and cross-pack keys name). Equal ids once hid a bug (retro of the creation loop, finding 1; layoutSetting.test.ts).
+  const row = (metaId: string) => `pack-${metaId}`;
   const attach = (id: string, name: string, meta: Record<string, unknown>, choices: Record<string, string>, priority: number) => {
-    world.tables.packs.push({ id, owner_user_id: gm, campaign_id: null, name, version: '0.1', kind: 'setting', format_version: 3, source: '', notes: '', extra_meta: { id, ...meta }, updated_at: '2026-12-03T09:00:00Z' });
-    world.tables.campaign_packs.push({ id: `link-${id}`, campaign_id: campaign, pack_id: id, option_choices: choices, overrides: {}, priority });
+    world.tables.packs.push({ id: row(id), owner_user_id: gm, campaign_id: null, name, version: '0.1', kind: 'setting', format_version: 3, source: '', notes: '', extra_meta: { id, ...meta }, updated_at: '2026-12-03T09:00:00Z' });
+    world.tables.campaign_packs.push({ id: `link-${id}`, campaign_id: campaign, pack_id: row(id), option_choices: choices, overrides: {}, priority });
   };
   const off = state === 'off';
   const setUp = state === 'setup';
@@ -40,7 +43,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   let rows = 0;
   // The rows' ids keep the file's order: the app reads entries by id.
   const entry = (pack: string, kind: string, id: string, data: Record<string, unknown>) =>
-    world.tables.library_entries.push({ id: `${pack}-${String((rows += 1)).padStart(4, '0')}`, pack_id: pack, kind, pack_entry_id: id, name: String(data.name ?? id), data: { id, name: id, ...data } });
+    world.tables.library_entries.push({ id: `${pack}-${String((rows += 1)).padStart(4, '0')}`, pack_id: row(pack), kind, pack_entry_id: id, name: String(data.name ?? id), data: { id, name: id, ...data } });
   const many = (pack: string, kind: string, count: number, part: string) => {
     for (let n = 1; n <= count; n += 1) entry(pack, kind, `${part}-${kind.toLowerCase()}-${n}`, { part });
   };
@@ -142,13 +145,13 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
     entry(REED, 'class', 'causeway-warden', { name: 'Warden of the Long Drowned Causeway beyond the Salt Road and the Abbey', group: 'allowed-classes', source: 'p. 4' });
     entry(REED, 'class', 'heron-caller', { name: 'Heron caller', group: 'allowed-classes', source: 'p. 9' });
   }
-  world.tables.inventory_lines.push({ id: 'line-basic-item', campaign_id: campaign, actor_id: carrier, location_id: null, name: 'Reed punt', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: BASIC, source_entry_id: 'things-item-1', version: 1 });
+  world.tables.inventory_lines.push({ id: 'line-basic-item', campaign_id: campaign, actor_id: carrier, location_id: null, name: 'Reed punt', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: row(BASIC), source_entry_id: 'things-item-1', version: 1 });
   // 62-4's line counts every attached pack ("Count every pack", ruled 4 December): with none, the page's other packs'
   // classes are switched off by an option nobody has, so no pack allows a class. They stay in the stack, so Advanced's
   // list still leaves its Lantern Warden to them ("0 of 11").
   if (none) {
-    for (const row of world.tables.library_entries) {
-      if (row.kind === 'class' && row.pack_id !== ADVANCED && row.pack_id !== MARSH) row.data = { ...(row.data as Record<string, unknown>), onlyWithOption: 'layout-no-classes' };
+    for (const line of world.tables.library_entries) {
+      if (line.kind === 'class' && line.pack_id !== row(ADVANCED) && line.pack_id !== row(MARSH)) line.data = { ...(line.data as Record<string, unknown>), onlyWithOption: 'layout-no-classes' };
     }
   }
 }
