@@ -2001,6 +2001,16 @@ body:has(.creation-step__bar--app) .top-row {
 
 /* `.book-line`, `.book-line--sub` and `.book-subhead` live in bookFaces.css, shared with the Scene's pop-ups (P10). */
 
+/* A trait entry's Powers (mg-12; frames 68-E1, 68-E2): the label on its own line, then one line a power, under it. */
+.trait-powers {
+  flex-basis: 100%;
+}
+
+.trait-powers__line {
+  display: block;
+  margin: 0 0 var(--space-1);
+}
+
 .book-list {
   margin: 0 0 var(--space-2);
   padding-inline-start: var(--space-4);

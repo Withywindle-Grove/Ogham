@@ -96,6 +96,12 @@ describe('Light another and the burnout toast (D29)', () => {
     expect(burnoutWords(lamp, options.filter((o) => o.line.id === 'lamp'), { left: 0, name: 'Fen oil' }).action).toBeNull();
   });
 
+  it("a spell's light (MG6, F-2 \"B\") ended: the toast keeps its name, with Light another where the pack has a light", () => {
+    const spark = light({ name: 'Spark of the Fen', lineId: null, spellId: 'spark-of-the-fen', typeId: 'fen-glow', consumed: false });
+    expect(burnoutWords(spark, options, { left: 0, name: null })).toEqual({ text: 'Spark of the Fen ended', action: 'light', actionLabel: 'Light another' });
+    expect(burnoutWords(spark, [], { left: 0, name: null })).toEqual({ text: 'Spark of the Fen ended', action: null, actionLabel: null });
+  });
+
   it('a lamp that burnt out earlier stays out of what can be lit (its line remembers), and is offered as Refill and light only with fuel', () => {
     const lines = [
       line('lamp', 'Reed lamp', 1, { lightTypeId: 'reed-lamp' }, { needsFuel: true }),
@@ -137,6 +143,13 @@ describe('a light now', () => {
     expect(lightOfWords('Ash', 'Rushlight')).toBe("Ash’s rushlight");
     expect(lightOfWords('Wren of the Wardens', 'Reed lamp')).toBe("Wren of the Wardens’ reed lamp");
   });
+
+  // Purpose (sitting C, M5): a spell's light keeps the spell's own capitals in the party's light lines ("Wren's Spark
+  // of the Fen"); an item's light stays in lower case.
+  it("keeps a spell's light in its own capitals", () => {
+    expect(lightOfWords('Wren', 'Spark of the Fen', true)).toBe('Wren’s Spark of the Fen');
+    expect(lightOfWords('Wren', 'Rushlight', false)).toBe('Wren’s rushlight');
+  });
 });
 
 describe('who may light (03: the GM, or the player for their own carrier)', () => {
@@ -166,6 +179,14 @@ describe("At hand's light block (page 35)", () => {
 
   it('lit: Put out, standing for its line', () => {
     expect(lightBlock(light({}), TURN, lightOptions([rush], types, units), [rush], noFuel)).toEqual({ kind: 'lit', lineId: 'rush' });
+  });
+
+  it("a spell's light (MG6, 68-F2): lit, it stands for no line; ended, \"Ended\", Light another only with a light to light", () => {
+    const spark = { name: 'Spark of the Fen', lineId: null, spellId: 'spark-of-the-fen', typeId: 'fen-glow', consumed: false };
+    expect(lightBlock(light(spark), TURN, lightOptions([rush], types, units), [rush], noFuel)).toEqual({ kind: 'lit', lineId: null });
+    const ended = light({ ...spark, litAt: null, outAt: TURN });
+    expect(lightBlock(ended, 2 * TURN, lightOptions([rush], types, units), [rush], noFuel)).toMatchObject({ kind: 'burnt', lineId: null, name: 'Spark of the Fen', words: 'Ended', refill: false, another: true });
+    expect(lightBlock(ended, 2 * TURN, [], [], noFuel)).toMatchObject({ kind: 'burnt', words: 'Ended', another: false });
   });
 
   it('one light gives Light and its line; several give Light… and no line', () => {
