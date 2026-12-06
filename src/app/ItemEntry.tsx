@@ -7,6 +7,7 @@ import type { Line } from '../modules/library/describe.ts';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
 import { weaponLine } from '../modules/characters/weaponSkills.ts';
 import { EntryPanel } from '../ui/creation.tsx';
+import type { EntryContent } from '../ui/entryHasMore.ts';
 import { priceText } from './AddItem.tsx';
 import { Lines } from './RulesBrowser.tsx';
 
@@ -44,6 +45,12 @@ export function itemEntryParts(item: ItemLike, { damageRule = null, cost }: { da
   return { paragraphs, lines, source: text(d.source) };
 }
 
+/** What the item's entry holds, for its row's ⓘ (cef-9): its paragraphs, and its lines and source as the part after. */
+export function itemEntryContent(item: ItemLike, opts: { damageRule?: DamageRule | null; cost?: string } = {}): EntryContent {
+  const parts = itemEntryParts(item, opts);
+  return { headings: [], description: parts.paragraphs, part: parts.lines.length > 0 || !!parts.source };
+}
+
 /** The item's entry as a sheet (or beside the list), Pick at its foot (the EntryPanel's); `extra` after the source. */
 export function ItemEntry({
   item,
@@ -73,12 +80,15 @@ export function ItemEntry({
       name={item.name}
       description={parts.paragraphs}
       headings={[]}
+      // Only when there is something to draw: the entry says "nothing more" exactly when its row shows no ⓘ (cef-9).
       extra={
-        <>
-          {parts.lines.length > 0 && <Lines lines={parts.lines} kv />}
-          {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
-          {extra}
-        </>
+        parts.lines.length > 0 || parts.source || extra ? (
+          <>
+            {parts.lines.length > 0 && <Lines lines={parts.lines} kv />}
+            {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
+            {extra}
+          </>
+        ) : undefined
       }
       picked={picked}
       pickedLabel={pickedLabel}

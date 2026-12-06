@@ -213,11 +213,13 @@ export function TraitListStep({
   const takesMark = (takes: number) => (takes > 1 ? { pickedLabel: takesLabel(takes), pickedSpoken: takesSpoken(takes) } : {});
   // The pop-up says "Pick <name>, picked" at one take too, so its spoken form is the same at every count (#671 review).
   const panelMark = (takes: number) => (takes > 0 ? { pickedLabel: takesLabel(takes), pickedSpoken: takesSpoken(takes) } : {});
+  // A list entry's headings, for its pop-up and its row's ⓘ (cef-9).
+  const entryHeadings = (entry: TraitEntry) => traitHeadings(list, entry, itemName, entry.spellRoll ? rollPlan(entry)?.what : undefined);
   const entryPanel = open ? (
     <EntryPanel
       name={open.name}
       meta={open.source || list.source || undefined}
-      headings={traitHeadings(list, open, itemName, open.spellRoll ? rollPlan(open)?.what : undefined).map((h) => withPowers(open, h))}
+      headings={entryHeadings(open).map((h) => withPowers(open, h))}
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
       onPick={() => {
@@ -293,6 +295,7 @@ export function TraitListStep({
                 picked={rolled?.roll === r.n}
                 onPick={() => tapSpell(r.n, r.spell.id)}
                 onOpen={() => setOpened(opened === `spell:${r.spell.id}` ? null : `spell:${r.spell.id}`)}
+                entry={((book) => ({ headings: book.headings, lead: book.rules ?? undefined }))(spellBookEntry(r.spell, [pickedEntry.spellRoll?.listId ?? ''], 1))}
               />
             ))}
           </>
@@ -333,6 +336,7 @@ export function TraitListStep({
                 {...takesMark(takes)}
                 onPick={() => tap(entry.id)}
                 onOpen={() => setOpened(opened === entry.id ? null : entry.id)}
+                entry={{ headings: entryHeadings(entry) }}
               />
               {pickedEntry?.id === entry.id && rollGroup}
             </Fragment>

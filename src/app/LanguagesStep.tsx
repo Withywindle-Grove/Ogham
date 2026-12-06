@@ -118,6 +118,7 @@ export function LanguagesStep({
         picked={picks.chosen.includes(o.id)}
         onPick={() => apply(tapLanguage(plan, picks, o.id))}
         onOpen={() => setOpened(opened === `list:${o.id}` ? null : `list:${o.id}`)}
+        entry={{ headings: languageHeadings(o, plan.die) }}
       />
     );
   };
@@ -199,6 +200,7 @@ export function LanguagesStep({
             given
             onPick={() => toast({ text: givenWords(g.from) })}
             onOpen={() => setOpened(opened === `given:${g.name}` ? null : `given:${g.name}`)}
+            entry={{ headings: languageHeadings(g) }}
           />
         ))}
       </PickGroup>
