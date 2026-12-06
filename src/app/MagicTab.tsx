@@ -7,6 +7,7 @@ import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/charac
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
 import { ListRow, RowList, SpellLevel, type ReadySpellRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -150,12 +151,13 @@ export function MagicTab({
   const facts = spellFacts(setting, figures, character);
   // The first spells open (fsr-1): Prepare's row counts the slots a choice could fill, as Prepare's foot does (fsr-9).
   const atOnce = firstSpellsOpen(play);
+  const source = prepareSource(setting, figures, character);
   const prepareLine = (() => {
     if (!atOnce) return FOR_NEXT_REST;
-    const source = prepareSource(setting, figures, character);
-    return readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { wholeList: source.wholeList })));
+    return readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { wholeList: source.wholeList, cantrips: source.cantrips?.group ?? null })));
   })();
-  const levels = magicTabLevels(play, slots, facts.packSpells);
+  // The cantrip group first (MG2; mg-2, mg-10): always ready lists the book's, at will; prepared, the chosen ones.
+  const levels = magicTabLevels(play, slots, facts.packSpells, source.cantrips);
   const choiceOf = (row: MagicTabRow) => facts.choiceOf(row.spell, row.level, row.inPack);
   const headingsOf = (row: MagicTabRow) => facts.headingsOf(choiceOf(row));
   const keyOf = (row: MagicTabRow) => `${row.level}:${row.spell}`;
@@ -208,6 +210,8 @@ export function MagicTab({
                   level={l.level}
                   title={facts.levelTitle(l.level)}
                   slots={l.slots}
+                  atWill={l.group === 'always'}
+                  fold={MAGIC_FOLD}
                   spells={l.rows.map(readyRow)}
                   onOpen={setOpen}
                   onCast={(key) => {

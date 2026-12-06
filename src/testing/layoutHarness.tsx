@@ -529,6 +529,30 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     Object.assign(wrenRow, { spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'long-lantern', 'heron-hush', 'frog-song'] });
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }, { spell: 'long-lantern', level: 2 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
   }
+  // The cantrip group (the magic loop, MG2; page 68), only with ?magic=1&glimmers=…: the list calls level 0 "Glimmers"
+  // and the class's `known` block says how they are ready. always: three in the book, at will (68-A1 to A3); prepared:
+  // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a
+  // 44-letter name (68-D1); none: at will, none in the book (68-D2); prepared-none: 3 a day, none in the book (68-D3).
+  const glimmersFlag = new URLSearchParams(window.location.search).get('glimmers');
+  if (magicFlag === '1' && glimmersFlag) {
+    const prepared = glimmersFlag.startsWith('prepared');
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> };
+    warden.spellcasting.known = { listLevel: 0, count: 3, memorise: prepared ? 3 : 'all' };
+    const twelve = ['Spark of the Fen', 'Reed whistle', 'Mote of moss', 'Hush of the heron', 'Fen-fire wink', 'Knot of the net', 'Dew drop', 'The small green spark of the Lantern Wardens', 'Eel slip', 'Owl ear', 'Rush light', 'Mud mend'];
+    const glimmerId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+    for (const name of twelve) spell(glimmerId(name), name, { range: 'touch', duration: 'instant' });
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[]; levelNames?: Record<string, unknown> };
+    lore.levels.unshift({ level: 0, spells: twelve.map(glimmerId) });
+    lore.levelNames = { ...lore.levelNames, '0': { one: 'glimmer', many: 'glimmers' } };
+    const inBook = glimmersFlag === 'twelve' ? twelve : glimmersFlag.endsWith('none') ? [] : twelve.slice(0, 3);
+    wrenRow.spell_book = [...inBook.map(glimmerId), ...(wrenRow.spell_book as string[])];
+    const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
+    if (glimmersFlag === 'prepared') {
+      const at0 = (name: string) => ({ spell: glimmerId(name), level: 0 });
+      row.prepared = [at0('Spark of the Fen'), at0('Spark of the Fen'), at0('Mote of moss'), ...(row.prepared as unknown[])] as typeof row.prepared;
+      row.spells_cast = { [`0:${glimmerId('Mote of moss')}`]: 1 };
+    }
+  }
 }
 
 // The Pack tab (M4): coin mode from River Rules' rules set, Wren's items, and the Party stash (invented).

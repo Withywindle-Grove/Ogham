@@ -14,9 +14,10 @@ import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, Stepper } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
+import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
 import { possessive } from '../core/nameWords.ts';
@@ -92,7 +93,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   // from the whole list, and a prayer caster's rest is folded (mp-1).
   const inBook = new Set(spellBookOf(character.spellBook));
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine' };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, choicesInPlay(setting)) };
 }
 
 /**
@@ -156,11 +157,14 @@ export function PrepareScreen({
   const saved = useRef<PreparedSpell[] | null>(play.chosen);
   const newest = useRef(0);
   const slots = slotsOf(figures.filled);
-  const { facts, swapped, candidates, emptyBook, wholeList } = prepareSource(setting, figures, character);
+  const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
+  // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
+  const group = cantrips?.group.ready === 'prepared' ? cantrips.group : null;
+  const glimmers = group ? { level: group.level, size: group.size } : null;
   // The first spells open (fsr-1): a choice is ready at once, and the words say so.
   const atOnce = firstSpellsOpen(play);
   const state = { prepared: play.prepared, chosen };
-  const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList });
+  const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList, cantrips: group });
   const choiceOf = (spell: string, level: number, inPack = true) => facts.choiceOf(spell, level, inPack);
   const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => {
     const name = choiceOf(spell, level, inPack).name;
@@ -185,16 +189,17 @@ export function PrepareScreen({
   async function save(next: PreparedSpell[] | null) {
     const mine = ++newest.current;
     setChosen(next);
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots });
+    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
     if (!result.ok) return backToSaved(mine, result.message);
     saved.current = next;
     onChanged();
   }
 
   function more(step: PrepareStep, l: PrepareLevel) {
-    if (l.full) return blocked.explain(`${facts.levelTitle(l.level)} is full`, fullLevelWhy(who, l));
-    const next = chooseOneMore(nextReady(state), step.spell, l.level, slots);
-    if (!next) return blocked.explain(`${facts.levelTitle(l.level)} is full`, preparedProblem([...nextReady(state), { spell: step.spell, level: l.level }], slots) ?? fullLevelWhy(who, l));
+    const full = l.group ? fullGroup(who, l, facts.levelTitle(l.level), (n) => facts.countOf(l.level, n)) : { title: `${facts.levelTitle(l.level)} is full`, why: fullLevelWhy(who, l) };
+    if (l.full) return blocked.explain(full.title, full.why);
+    const next = chooseOneMore(nextReady(state), step.spell, l.level, slots, glimmers);
+    if (!next) return blocked.explain(full.title, preparedProblem([...nextReady(state), { spell: step.spell, level: l.level }], slots, glimmers) ?? full.why);
     void save(next);
   }
 
@@ -228,6 +233,7 @@ export function PrepareScreen({
       nameOf={nameOf}
       lineOf={(spell, level, inPack) => facts.lineOf(choiceOf(spell, level, inPack))}
       levelTitle={facts.levelTitle}
+      manyOf={facts.manyOf}
       emptyBook={emptyBook}
       firstSpellsOpen={atOnce}
       onMore={more}
@@ -267,6 +273,7 @@ export function PrepareSheet({
   nameOf,
   lineOf,
   levelTitle,
+  manyOf = (level) => `level ${level} spells`,
   emptyBook,
   firstSpellsOpen: open = false,
   onMore,
@@ -285,6 +292,8 @@ export function PrepareSheet({
   lineOf: (spell: string, level: number, inPack: boolean) => string;
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   levelTitle: (level: number) => string;
+  /** A level's word for several of its spells, mid-sentence ("glimmers"; "level 0 spells"): the cantrip group's empty line. */
+  manyOf?: (level: number) => string;
   /**
    * A book caster with nothing in the book: frame 06's note, alone while nothing is chosen; a spell still chosen keeps
    * its level under the note.
@@ -353,7 +362,7 @@ export function PrepareSheet({
             return (
               <section key={l.level} className="spell-level" aria-label={levelTitle(l.level)}>
                 <h3 className="spell-level__title">{levelLine(l, levelTitle(l.level))}</h3>
-                {l.steps.length === 0 && <p className="prepare__none">{nothingToChoose(l.level)}</p>}
+                {l.steps.length === 0 && <p className="prepare__none">{l.group ? nothingInBook(manyOf(l.level)) : nothingToChoose(l.level)}</p>}
                 {shownSteps.length > 0 && <RowList>{shownSteps.map((s) => stepRow(s, l))}</RowList>}
                 {folded.length > 0 && (
                   // The + square, as frame 06 draws the fold (fix 1; pl-1 as amended 2026-11-18), not creation's chevron.

@@ -90,6 +90,8 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   const { group, book } = cantrips;
   if (group.ready === 'prepared') {
     const chosen = spellLevels.find((l) => l.level === group.level);
+    // Nothing chosen: no empty group, as a spell level with nothing ready is not shown (MG2).
+    if (!chosen) return spellLevels;
     return [{ level: group.level, slots: group.size, rows: chosen?.rows ?? [], group: 'prepared' }, ...spellLevels.filter((l) => l !== chosen)];
   }
   // Always ready: each book spell once, Cast offered, never crossed out (mg-10; uses a day are MG3's).

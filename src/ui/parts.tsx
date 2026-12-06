@@ -1544,6 +1544,8 @@ export function SpellLevel({
   level,
   title = `Level ${level}`,
   slots,
+  atWill = false,
+  fold,
   spells,
   onOpen,
   onCast,
@@ -1553,13 +1555,20 @@ export function SpellLevel({
   title?: string;
   /** The caster's spells a day at this level; 0 says only the level (a spell ready where the slots give none, level 0 too). */
   slots: number;
+  /** An always-ready cantrip group (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
+  atWill?: boolean;
+  /** Rows shown before the rest fold behind "N more" (the sheet's fold, `MAGIC_FOLD`; 68-D1); none: never folds. */
+  fold?: number;
   spells: readonly ReadySpellRow[];
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
 }) {
-  const ordered = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
+  const [unfolded, setUnfolded] = useState(false);
+  const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
+  const folded = fold !== undefined && !unfolded && all.length > fold;
+  const ordered = folded ? all.slice(0, fold) : all;
   // Level 0 is "Level 0" like any other unless the list names it: the app writes no game's word (hard rule 2; lv-1).
-  const heading = slots > 0 ? `${title}, ${slots} a day` : title;
+  const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
       <h3 className="spell-level__title">{heading}</h3>
@@ -1591,6 +1600,12 @@ export function SpellLevel({
           );
         })}
       </RowList>
+      {folded && (
+        // The sheet's fold (MagicBlock; critique 3 "A"): a small secondary button opening the rest in place.
+        <button type="button" className="button-secondary button-secondary--small spell-level__fold" onClick={() => setUnfolded(true)}>
+          {`${all.length - ordered.length} more`}
+        </button>
+      )}
     </section>
   );
 }
