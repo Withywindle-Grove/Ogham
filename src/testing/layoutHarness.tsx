@@ -1843,6 +1843,8 @@ if (p1Page && p1Head) {
 //                ?as=player, HM4: Wren's Pack and the item's sheet read "Lantern of the Drowned").
 //   &sf8=1|sent  with wreck (sf-8, page 44, TR1 and TR2): also a Bronze ring, one thing with its own words, and a
 //                Crate of lamp oil ×8, a count; `sent`: the ring sent to Wren (TR1's sent piece).
+//   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
+//                iron nails ×999.
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
@@ -2049,6 +2051,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
       wreckData.hoards.push({ name: 'Bronze ring', text: 'A plain band of old bronze, on a hook by the cabin door.' }, { name: 'Crate', text: 'Eight flasks of lamp oil, dry.' });
       wreckData.treasure.push({ text: 'Bronze ring', hoard: 'Bronze ring' }, { text: 'Lamp oil', qty: 8, hoard: 'Crate' });
+    }
+    // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
+    // Give…, of iron nails ×999. Invented.
+    if (new URLSearchParams(window.location.search).get('fx2') === 'messy') {
+      const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
+      const name = 'Strongbox of the Drowned Wardens of Saltwick';
+      wreckData.hoards.push({ name, text: 'A keg of iron nails, rusted to one lump, and a ledger nobody can read.' });
+      wreckData.treasure.push({ text: 'Iron nail', qty: 999, hoard: name });
     }
     // &details (spec scene-pack, piece B, #205; page 44, DT1, DT2): pieces that name creatures and a thing, a creature
     // no piece shows, Old Harl who lives here on the Ferryman's block (`own`: a block of his own), the book's text.
