@@ -290,7 +290,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       // A file that was not a .zip: the maps whose picture is not kept with the pack are named in the panel, in place of
       // the toast (fxl-9). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a
       // read of those that can't be made says nothing rather than warn of pictures the pack may already have.
-      const kept = updated ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      // A pack that names no map asks nothing of the pictures kept.
+      const hasMaps = preview.pack.entries.some((entry) => entry.kind === 'map');
+      const kept = updated && hasMaps ? await loadKeptPictures(db, saved.id) : new Set<string>();
       const leftBehind = kept ? picturesLeftBehind(preview.pack, kept, false) : [];
       if (leftBehind.length > 0) {
         setImported({ saved, name, updated, file: fileName, pack: preview.pack, found: [], missing: [], leftBehind });
