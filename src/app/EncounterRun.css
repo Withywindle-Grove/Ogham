@@ -11,3 +11,107 @@
   margin: var(--space-2) 0 0;
   font-weight: var(--weight-bold);
 }
+
+/* The question and its answers: one block, pinned at the sheet's foot on a phone (below). */
+.encounter-run__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* Distance (EN3b; 65-4, 65-12 B): the Average stepper, the unit after it, Next at the right; the quiet line under the
+   row. The stepper's own wrapper gives way so its line can take the row's whole width under it. */
+.encounter-run__distance {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'stepper unit next'
+    'line line line';
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.encounter-run__distance .average-stepper {
+  display: contents;
+}
+
+.encounter-run__distance .typed-stepper {
+  grid-area: stepper;
+}
+
+.encounter-run__distance .average-stepper__line {
+  grid-area: line;
+}
+
+.encounter-run__distance .average-stepper__line:empty {
+  display: none;
+}
+
+.encounter-run__unit {
+  grid-area: unit;
+}
+
+.encounter-run__next {
+  grid-area: next;
+  justify-self: end;
+}
+
+/* The Modifier lines (enc-7, SB-6; 65-6): words only, value then who, a hair rule between. */
+.encounter-run__modifiers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.encounter-run__modifiers li {
+  padding-block: var(--space-1);
+  border-bottom: var(--line-hair) dotted var(--rule);
+}
+
+.encounter-run__modifiers li:last-child {
+  border-bottom: 0;
+}
+
+/* The phone (65-12): the question and the answers pinned at the sheet's foot, the words scrolling above them. More than
+   six reaction rows are not pinned. */
+@media (max-width: 699px) {
+  /* The foot carries the sheet's bottom padding itself, so pinned it still clears the screen's edge. */
+  .dialog--sheet:has(> .encounter-run) {
+    padding-bottom: 0;
+  }
+
+  .encounter-run__foot {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--space-2) calc(var(--pad) + env(safe-area-inset-bottom));
+    border-top: var(--line-hair) solid var(--rule);
+    background: var(--popup);
+  }
+
+  .encounter-run__foot--loose {
+    position: static;
+    border-top: 0;
+  }
+}
+
+/* A phone too short for the Actions sheet (667 high): the Modifier lines scroll with the words; only the rows stay pinned. */
+@media (max-width: 699px) and (max-height: 719px) {
+  .encounter-run__foot--actions:not(.encounter-run__foot--loose) {
+    display: contents;
+  }
+
+  .encounter-run__foot--actions:not(.encounter-run__foot--loose) .button-row--reaction {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border-top: var(--line-hair) solid var(--rule);
+    background: var(--popup);
+  }
+
+  .encounter-run__foot--actions:not(.encounter-run__foot--loose) .gm-line {
+    margin: 0;
+    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+  }
+}

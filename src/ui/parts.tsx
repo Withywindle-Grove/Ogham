@@ -152,9 +152,11 @@ export function ButtonRow<T extends string>({
   sides = false,
   tick = false,
   answers = false,
+  reaction = false,
 }: {
   label: string;
-  options: { value: T; label: string }[];
+  /** `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). */
+  options: { value: T; label: string; range?: string; meaning?: string | null }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -169,8 +171,30 @@ export function ButtonRow<T extends string>({
    * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
    */
   answers?: boolean;
+  /**
+   * Variant **reaction rows** (with `answers`; the encounter's Actions sheet, EN3b; page 65, 65-6, 65-12 D): always the
+   * vertical list, each answer two lines of words, the row's range at its left, its result in bold and its meaning
+   * under it, each row 52 px or more.
+   */
+  reaction?: boolean;
 }) {
-  const [listRef, list] = useAnswerList(answers, options.map((o) => o.label).join('\u0000'));
+  const [listRef, measuredList] = useAnswerList(answers && !reaction, options.map((o) => o.label).join('\u0000'));
+  const list = measuredList || reaction;
+  if (answers && reaction) {
+    return (
+      <div className="button-row button-row--answers button-row--list button-row--reaction" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
+            <span className="button-row__range">{o.range}</span>
+            <span className="button-row__words">
+              <span className="button-row__result">{o.label}</span>
+              {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   if (answers) {
     return (
       <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label} style={{ '--answers': options.length } as CSSProperties}>

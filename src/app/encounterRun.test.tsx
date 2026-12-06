@@ -8,7 +8,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { EncounterStep } from '../modules/expedition/encounterSequence.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { EncounterRun } from './EncounterRun.tsx';
+import { DISTANCE_AT_ZERO, DISTANCE_AVERAGE_LINE, EncounterRun, type EncounterRunProps } from './EncounterRun.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -38,11 +38,11 @@ const DISTANCE: EncounterStep = { id: 'fen-distance', kind: 'distance', heading:
 const INITIATIVE: EncounterStep = { id: 'fen-initiative', kind: 'initiative', heading: 'Who goes first', text: 'Each side rolls; the higher acts first.', source: 'Fen Rules, p. 42' };
 const OTHER: EncounterStep = { id: 'fen-omens', kind: 'other', heading: 'Omens', text: 'Look to the reeds for a sign.', source: null };
 
-function run(steps: EncounterStep[], otherName = 'Lurkers') {
+function run(steps: EncounterStep[], otherName = 'Lurkers', party: EncounterRunProps['party'] = null) {
   const onEnd = vi.fn();
   render(
     <ToastHost>
-      <EncounterRun db={world.db} user={user} campaignId={campaign} encounterId="waiting-1" run={1} steps={steps} otherName={otherName} onEnd={onEnd} />
+      <EncounterRun db={world.db} user={user} campaignId={campaign} encounterId="waiting-1" run={1} steps={steps} otherName={otherName} onEnd={onEnd} party={party} />
     </ToastHost>,
   );
   return { onEnd, user: userEvent.setup() };
@@ -67,11 +67,11 @@ describe('The encounter run', () => {
   });
 
   // Purpose: a run by taps: Surprise's answer logs its line and opens the next sheet; Initiative's likewise; a step the
-  // app has no sheet for yet (Distance until EN3b) is its words and a plain Next that logs nothing; the last answer ends the run.
+  // app has no sheet for (a kind it doesn't know) is its words and a plain Next that logs nothing; the last answer ends the run.
   it('logs Surprise and Initiative by taps, and Next on a step of words logs nothing', async () => {
-    const { onEnd, user: tap } = run([SURPRISE, DISTANCE, INITIATIVE]);
+    const { onEnd, user: tap } = run([SURPRISE, OTHER, INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: 'An encounter, 2 of 3: How far' });
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 3: Omens' });
     expect(answers().map((a) => [a.kind, a.answer, a.other_name, a.run])).toEqual([['surprise', 'others', 'Lurkers', 1]]);
     expect(lines().map((e) => e.type)).toEqual(['encounter.surprise']);
     await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
@@ -188,3 +188,221 @@ describe('The encounter run', () => {
     expect(within(sheet()).queryByText(/From your setting/)).toBeNull();
   });
 });
+
+const ROWS = [
+  { range: '2–4', result: 'Hostile', meaning: 'Attacks, or drives the party off' },
+  { range: '5–7', result: 'Wary', meaning: 'Keeps its distance; may talk' },
+  { range: '8–10', result: 'Neutral', meaning: 'Waits to see what the party does' },
+  { range: '11–13', result: 'Curious', meaning: 'Comes closer; will trade words' },
+  { range: '14–16', result: 'Friendly', meaning: 'Offers help or company' },
+];
+const ACTIONS: EncounterStep = {
+  id: 'fen-actions', kind: 'actions', heading: 'Actions', text: 'The side that won acts first.', source: 'Fen Rules, p. 42',
+  reaction: { table: { id: 'fen-reaction', name: 'Reaction' }, rows: ROWS }, modifierColumn: 'parley',
+};
+const row = (charm: number) => ({ 'abilityModifiers.CHARM': { parley: charm } });
+const PARTY = { characters: [{ id: 'wren', name: 'Wren', filled: row(1) }, { id: 'ash', name: 'Ash', filled: row(2) }, { id: 'moss', name: 'Moss', filled: row(2) }], caller: 'wren' };
+const field = () => within(sheet()).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement;
+const distanceAnswers = () => answers().filter((a) => a.kind === 'distance').map((a) => [a.distance, a.unit, a.undone]);
+
+describe('Distance (EN3b)', () => {
+  // Purpose (65-4 A): Distance opens at the roll's average with its quiet line; two taps on + step by the multiplier;
+  // Next, the sheet's one accent, logs the number and the unit and opens the next sheet.
+  it('opens at the average, steps by the multiplier and logs the number with Next', async () => {
+    const { user: tap } = run([DISTANCE, INITIATIVE]);
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+    expect(within(sheet()).getByText('How far apart?')).toBeTruthy();
+    expect(within(sheet()).getByText('feet')).toBeTruthy();
+    expect([...sheet().querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Next']);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
+    expect(field().value).toBe('65');
+    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    expect(distanceAnswers()).toEqual([[65, 'feet', false]]);
+    expect(lines().map((e) => e.type)).toEqual(['encounter.distance']);
+  });
+
+  // Purpose: Enter in the field does what Next does: logs the number shown.
+  it('logs the number on Enter', async () => {
+    const { user: tap } = run([DISTANCE, INITIATIVE]);
+    await tap.click(field());
+    await tap.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    expect(distanceAnswers()).toEqual([[45, 'feet', false]]);
+  });
+
+  // Purpose: Next on an emptied field is the ✕: nothing logged, the next sheet.
+  it('logs nothing for Next on an emptied field', async () => {
+    const { user: tap } = run([DISTANCE, INITIATIVE]);
+    await tap.clear(field());
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    expect(answers()).toEqual([]);
+  });
+
+  // Purpose: a distance of 0 and of 999 log as typed; the minus at 0 stays tappable and says why, the number unchanged.
+  it('takes 0 and 999, and the minus at 0 says why', async () => {
+    const { user: tap } = run([DISTANCE, INITIATIVE]);
+    await tap.clear(field());
+    await tap.type(field(), '0');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Lower Distance in feet' }));
+    expect(within(sheet()).getByText(DISTANCE_AT_ZERO)).toBeTruthy();
+    expect(field().value).toBe('0');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to How far' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 1 of 2: How far' });
+    await tap.clear(field());
+    await tap.type(field(), '999');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'An encounter, 2 of 2: Who goes first' });
+    expect(distanceAnswers()).toEqual([[0, 'feet', true], [999, 'feet', false]]);
+  });
+
+  // Purpose: a step below 0 from a small number stops at 0, never under it.
+  it('stops the minus at 0', async () => {
+    const { user: tap } = run([DISTANCE]);
+    await tap.clear(field());
+    await tap.type(field(), '5');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Lower Distance in feet' }));
+    expect(field().value).toBe('0');
+  });
+
+  // Purpose: a pack with no roll the app reads opens the field empty, steps of 1, with no quiet line.
+  it('opens empty with steps of 1 when the pack has no roll', async () => {
+    const { user: tap } = run([{ ...DISTANCE, distance: { unit: 'yards', average: null, step: 1 } }]);
+    const box = within(sheet()).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement;
+    expect(box.value).toBe('');
+    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in yards' }));
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in yards' }));
+    expect(box.value).toBe('2');
+  });
+
+  // Purpose: a number that isn't whole is refused with the command's words, and the sheet stays open.
+  it('keeps the sheet open with the reason for a number that is not whole', async () => {
+    const { user: tap } = run([DISTANCE, INITIATIVE]);
+    await tap.clear(field());
+    await tap.type(field(), '4.5');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('The distance is a whole number, 0 or more.')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'An encounter, 1 of 2: How far' })).toBeTruthy();
+    expect(answers()).toEqual([]);
+  });
+});
+
+describe('Actions (EN3b)', () => {
+  // Purpose (65-6 A): the pack's words, "The reaction", the Modifier lines, one row a reaction with its range, result
+  // and meaning, none with the accent; a row's tap logs the reaction and ends the run.
+  it('shows the Modifier lines and the five rows, and a row logs the reaction', async () => {
+    const { onEnd, user: tap } = run([ACTIONS], 'Lurkers', PARTY);
+    expect(within(sheet()).getByText('The reaction')).toBeTruthy();
+    const mods = within(sheet()).getByRole('list', { name: 'Reaction modifiers' });
+    expect(within(mods).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['+1, Wren (the caller)', '+2, Ash, Moss (the party’s highest)']);
+    const group = within(sheet()).getByRole('group', { name: 'The reaction' });
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      '2–4, Hostile, Attacks, or drives the party off', '5–7, Wary, Keeps its distance; may talk', '8–10, Neutral, Waits to see what the party does',
+      '11–13, Curious, Comes closer; will trade words', '14–16, Friendly, Offers help or company',
+    ]);
+    expect(sheet().querySelector('.button-primary')).toBeNull();
+    expect(within(sheet()).getByText('Only you see the reaction.')).toBeTruthy();
+    await tap.click(within(group).getByRole('button', { name: /Neutral/ }));
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(answers().map((a) => [a.kind, a.answer, a.other_name])).toEqual([['reaction', 'Neutral', 'Lurkers']]);
+  });
+
+  // Purpose (SB-6): the Modifier lines are information only: neither is a button, and a tap on one logs nothing.
+  it('makes the Modifier lines words only: a tap logs nothing', async () => {
+    const { onEnd, user: tap } = run([ACTIONS], 'Lurkers', PARTY);
+    const mods = within(sheet()).getByRole('list', { name: 'Reaction modifiers' });
+    expect(within(mods).queryAllByRole('button')).toEqual([]);
+    for (const li of within(mods).getAllByRole('listitem')) await tap.click(li);
+    expect(world.tables.events).toEqual([]);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  // Purpose (65-6 B): one line when the caller is the party's highest; "— · No caller" with none.
+  it('gives one line for a caller who is the highest, and No caller with none', () => {
+    run([ACTIONS], 'Lurkers', { characters: PARTY.characters.slice(0, 2), caller: 'ash' });
+    expect(within(sheet()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['+2, Ash (the caller, and the party’s highest)']);
+    cleanup();
+    run([ACTIONS], 'Lurkers', { characters: PARTY.characters, caller: null });
+    expect(within(sheet()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['—, No caller', '+2, Ash, Moss (the party’s highest)']);
+  });
+
+  // Purpose (SB-6): with no column named by the pack, no Modifier lines; the rows and the words still show. With the
+  // party not yet read, the lines wait and the rows do not.
+  it('shows no Modifier lines with no column, or before the party is read, and the rows still', () => {
+    run([{ ...ACTIONS, modifierColumn: null }], 'Lurkers', PARTY);
+    expect(within(sheet()).queryByRole('list', { name: 'Reaction modifiers' })).toBeNull();
+    expect(within(sheet()).getAllByRole('button', { name: /^\d/ })).toHaveLength(5);
+    expect(within(sheet()).getByText('The side that won acts first.')).toBeTruthy();
+    cleanup();
+    run([ACTIONS], 'Lurkers', null);
+    expect(within(sheet()).queryByRole('list', { name: 'Reaction modifiers' })).toBeNull();
+    expect(within(sheet()).getAllByRole('button', { name: /^\d/ })).toHaveLength(5);
+  });
+
+  // Purpose: a three-row table gives three rows.
+  it('gives as many rows as the table has', () => {
+    run([{ ...ACTIONS, reaction: { table: { id: 't', name: 'Reaction' }, rows: ROWS.filter((_, i) => i % 2 === 0) } }]);
+    expect(within(within(sheet()).getByRole('group', { name: 'The reaction' })).getAllByRole('button')).toHaveLength(3);
+  });
+
+  // Purpose: with no table, the step's words and one plain Done, which logs nothing.
+  it('shows the words and Done with no table', async () => {
+    const { onEnd, user: tap } = run([{ ...ACTIONS, reaction: null }]);
+    expect(within(sheet()).getByText('The side that won acts first.')).toBeTruthy();
+    expect(within(sheet()).queryByText('The reaction')).toBeNull();
+    const done = within(sheet()).getByRole('button', { name: 'Done' });
+    expect(done.className).toBe('button-secondary');
+    await tap.click(done);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(world.tables.events).toEqual([]);
+  });
+});
+
+describe('The end of a run (EN3b)', () => {
+  // Purpose (SB-3): after a full run one toast, the last answer's line less the brackets, with Undo; its Undo reverses
+  // that answer as the log's Undo does.
+  it('shows the last answer in a toast with Undo after a full run', async () => {
+    const { onEnd, user: tap } = run([SURPRISE, DISTANCE, INITIATIVE, ACTIONS], 'Lurkers', PARTY);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
+    await screen.findByRole('dialog', { name: /2 of 4/ });
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: /3 of 4/ });
+    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
+    await screen.findByRole('dialog', { name: /4 of 4/ });
+    await tap.click(within(sheet()).getByRole('button', { name: /Neutral/ }));
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('The reaction was Neutral.')).toBeTruthy();
+    expect(lines().map((e) => e.type)).toEqual(['encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction']);
+    await tap.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(answers().find((a) => a.kind === 'reaction')!.undone).toBe(true));
+    expect(answers().filter((a) => a.undone)).toHaveLength(1);
+  });
+
+  // Purpose: a run that ends early (Escape) shows the toast for the last answer logged, the brackets taken off.
+  it('shows the last answer on Escape', async () => {
+    const { user: tap } = run([SURPRISE, INITIATIVE]);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
+    await screen.findByRole('dialog', { name: /2 of 2/ });
+    await tap.keyboard('{Escape}');
+    expect(await screen.findByText('The other side was surprised.')).toBeTruthy();
+  });
+
+  // Purpose (SB-3): a run of skips shows no toast.
+  it('shows no toast after a run of skips', async () => {
+    const { onEnd, user: tap } = run([SURPRISE, DISTANCE]);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await screen.findByRole('dialog', { name: /2 of 2/ });
+    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByRole('status')?.textContent ?? '').toBe('');
+  });
+});
+

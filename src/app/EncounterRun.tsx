@@ -10,18 +10,31 @@
 //     row of answers (the vertical list where a name doesn't fit). No answer has the accent.
 //   * Surprise ("Who is surprised?" Party · <name> · Both · Neither) and Initiative ("Who won?" Party · <name> · Tie):
 //     a tap logs the answer and opens the next sheet; a refusal leaves the sheet open with the reason.
-//   * Any other step (a kind the app doesn't know; Distance and Actions until EN3b builds their sheets) is its words and
-//     one plain Next, which logs nothing.
+//   * Distance (EN3b; 65-4, 65-12 B): "How far apart?", the Average stepper opening at the roll's average and stepping by
+//     its multiplier, the unit after it, the quiet line until touched, and Next, the sheet's one accent, logging the
+//     number shown (Enter too); Next on an emptied field is the ✕; the minus at 0 says why under the field.
+//   * Actions (EN3b; 65-6, 65-12 D): "The reaction", the two Modifier lines (shown only, SB-6: neither is a button and
+//     nothing applies them), then the reaction rows, one a row of the pack's table; a row logs the reaction. With no
+//     table, the words and one plain Done.
+//   * Any other step (a kind the app doesn't know) is its words and one plain Next, which logs nothing.
+//   * On a phone the question and the answers are pinned at the sheet's foot and the words scroll above them; up to six
+//     reaction rows are pinned, more scroll with the words; on a phone too short for Actions the Modifier lines scroll.
+//   * The end of a run: one toast for the last answer logged, in its line's words less the brackets, with Undo; none when
+//     nothing was logged (SB-3).
 //   * Back undoes the line of the step it returns to with the built Undo (no new command); to a skipped step it undoes
 //     nothing. Escape, a swipe down or a tap outside end the run, the answers so far kept.
-import { useEffect, useRef, useState } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { encounterAnswerLine } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { answerInitiative, answerSurprise, type InitiativeAnswer, type SurpriseAnswer } from '../modules/expedition/encounterSteps.ts';
-import type { EncounterStep } from '../modules/expedition/encounterSequence.ts';
+import { answerDistance, answerInitiative, answerReaction, answerSurprise, type EncounterAnswer, type InitiativeAnswer, type SurpriseAnswer } from '../modules/expedition/encounterSteps.ts';
+import type { DistanceNumbers, EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
+import { reactionModifierLines, type ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
 import { blocksOfRead } from '../modules/expedition/placeRules.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { useAverageField, AverageStepper } from '../ui/creation.tsx';
+import { GmLine } from '../ui/GmLine.tsx';
 import { ButtonRow, SourceLine } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -45,7 +58,25 @@ export interface EncounterRunProps {
   onEnd: () => void;
   /** An answer was logged or undone, for the caller to read the card again. */
   onChanged?: () => void;
+  /**
+   * The party for the Actions sheet's Modifier lines (SB-6): its characters with their filled values and the caller
+   * (the campaign's `caller` setting; in a split party, the encounter's group). Null or left out while not yet read:
+   * the lines wait, the rows do not.
+   */
+  party?: { characters: readonly ReactionCharacter[]; caller: string | null } | null;
 }
+
+/** Up to this many reaction rows are pinned at a phone's sheet foot; more scroll with the words (enc-14, 65-12). */
+export const PINNED_ROWS = 6;
+
+/** The quiet line under the distance while it is the average (enc-23, 65-4). */
+export const DISTANCE_AVERAGE_LINE = 'The average of the roll. Set it to what was rolled.';
+
+/** What the minus at 0 says (06, Stepper: a step at the limit stays tappable and says why). */
+export const DISTANCE_AT_ZERO = "The distance can't go under 0.";
+
+/** The run's closing toast (SB-3): an answer's line less the other side's name in brackets ("The reaction was Neutral."). */
+export const closingWords = (line: string): string => line.replace(/ \([^()]*\)\.$/, '.');
 
 /** The words of the source line under the pack's words (06, the book format): "From your setting: Fen Rules, p. 41". */
 export const sourceWords = (source: string): string => `From your setting: ${source}`;
@@ -56,14 +87,17 @@ export const sourceWords = (source: string): string => `From your setting: ${sou
  */
 export const counterWords = (n: number, of: number): string => `An encounter, ${n} of ${of}`;
 
-/** The command a step's answer runs, by kind; none for a step of words. */
-const COMMAND_OF = { surprise: answerSurprise.name, initiative: answerInitiative.name } as const;
+/** One answer logged in this run: the command that logged it (for Back and the toast's Undo) and its line's words. */
+interface Logged {
+  command: string;
+  line: string;
+}
 
-export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged }: EncounterRunProps) {
+export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null }: EncounterRunProps) {
   const show = useToast();
   const [at, setAt] = useState(0);
-  // Which steps of this run logged an answer, by their place in the run, with the command that logged it (for Back).
-  const [logged, setLogged] = useState<ReadonlyMap<number, string>>(new Map());
+  // Which steps of this run logged an answer, by their place in the run (for Back and the closing toast).
+  const [logged, setLogged] = useState<ReadonlyMap<number, Logged>>(new Map());
   const busy = useRef(false);
   const step = steps[at];
 
@@ -72,30 +106,54 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   }, [steps.length, onEnd]);
   if (!step) return null;
 
-  const next = () => (at + 1 < steps.length ? setAt(at + 1) : onEnd());
+  /** The run ends: the toast for the last answer still standing in it, with Undo; none when nothing was logged (SB-3). */
+  function end(now: ReadonlyMap<number, Logged> = logged) {
+    const last = [...now.keys()].sort((a, b) => b - a)[0];
+    const kept = last === undefined ? undefined : now.get(last);
+    if (kept) {
+      show({
+        text: closingWords(kept.line),
+        onUndo: () =>
+          void undoLatest(registry, db, user, campaignId, kept.command).then((result) => {
+            const notUndone = whyNotUndone(result);
+            onChanged?.();
+            if (notUndone) show({ text: notUndone, error: true });
+          }),
+      });
+    }
+    onEnd();
+  }
 
-  async function answer(kind: 'surprise' | 'initiative', value: string) {
+  const next = (now: ReadonlyMap<number, Logged> = logged) => (at + 1 < steps.length ? setAt(at + 1) : end(now));
+
+  /** Runs one step's command; logged, the next sheet; refused, the sheet stays with the reason. */
+  async function answer(command: string, call: () => Promise<CommandResult<EncounterAnswer>>) {
     if (busy.current) return;
     busy.current = true;
-    const base = { campaignId, encounterId, run, otherName };
-    const result =
-      kind === 'surprise'
-        ? await runCommand(registry, db, user, answerSurprise, { ...base, answer: value as SurpriseAnswer })
-        : await runCommand(registry, db, user, answerInitiative, { ...base, answer: value as InitiativeAnswer });
+    const result = await call();
     busy.current = false;
     if (!result.ok) {
       show({ text: result.message, error: true });
       return;
     }
-    setLogged((was) => new Map(was).set(at, COMMAND_OF[kind]));
+    const a = result.value;
+    const line = encounterAnswerLine(command, { answer: a.answer, other_name: a.otherName, distance: a.distance, unit: a.unit }) ?? '';
+    const now = new Map(logged).set(at, { command, line });
+    setLogged(now);
     onChanged?.();
-    next();
+    next(now);
   }
+
+  const base = { campaignId, encounterId, run, otherName };
+  const surprise = (value: SurpriseAnswer) => void answer(answerSurprise.name, () => runCommand(registry, db, user, answerSurprise, { ...base, answer: value }));
+  const initiative = (value: InitiativeAnswer) => void answer(answerInitiative.name, () => runCommand(registry, db, user, answerInitiative, { ...base, answer: value }));
+  const distance = (value: number, unit: string) => void answer(answerDistance.name, () => runCommand(registry, db, user, answerDistance, { ...base, distance: value, unit }));
+  const reaction = (result: string) => void answer(answerReaction.name, () => runCommand(registry, db, user, answerReaction, { ...base, result }));
 
   async function back() {
     if (busy.current || at === 0) return;
     const to = at - 1;
-    const command = logged.get(to);
+    const command = logged.get(to)?.command;
     if (!command) return setAt(to);
     busy.current = true;
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, command));
@@ -121,15 +179,15 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
         wide
         label={step.heading || 'An encounter'}
         over={counterWords(at + 1, steps.length)}
-        onClose={next}
-        onLeave={onEnd}
+        onClose={() => next()}
+        onLeave={() => end()}
         {...(before ? { onBack: () => void back(), backTo: before.heading || 'An encounter' } : {})}
       >
         <div className="encounter-run">
           {step.text !== null && <RuleText blocks={blocksOfRead(step.text)} />}
           {step.source && <SourceLine>{sourceWords(step.source)}</SourceLine>}
           {step.kind === 'surprise' ? (
-            <>
+            <div className="encounter-run__foot">
               <p className="encounter-run__question">Who is surprised?</p>
               <ButtonRow<SurpriseAnswer>
                 answers
@@ -141,11 +199,11 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
                   { value: 'neither', label: 'Neither' },
                 ]}
                 value={null}
-                onChange={(v) => void answer('surprise', v)}
+                onChange={surprise}
               />
-            </>
+            </div>
           ) : step.kind === 'initiative' ? (
-            <>
+            <div className="encounter-run__foot">
               <p className="encounter-run__question">Who won?</p>
               <ButtonRow<InitiativeAnswer>
                 answers
@@ -156,18 +214,104 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
                   { value: 'tie', label: 'Tie' },
                 ]}
                 value={null}
-                onChange={(v) => void answer('initiative', v)}
+                onChange={initiative}
               />
-            </>
+            </div>
+          ) : step.kind === 'distance' ? (
+            <DistanceAnswer key={at} numbers={step.distance} onNext={(value) => (value === null ? next() : distance(value, step.distance.unit))} />
+          ) : step.kind === 'actions' && step.reaction ? (
+            <ReactionAnswer rows={step.reaction.rows} column={step.modifierColumn} party={party} onPick={reaction} />
           ) : (
-            <div className="dialog__actions">
-              <button type="button" className="button-secondary" onClick={next}>
-                Next
-              </button>
+            <div className="encounter-run__foot">
+              <div className="dialog__actions">
+                <button type="button" className="button-secondary" onClick={() => next()}>
+                  {step.kind === 'actions' ? 'Done' : 'Next'}
+                </button>
+              </div>
             </div>
           )}
         </div>
       </Dialog>
     </SheetScope.Provider>
+  );
+}
+
+/**
+ * Distance (enc-23; 65-4, 65-12 B): the Average stepper opening at the roll's average (empty with no roll the app
+ * reads), stepping by its multiplier, the unit after it, and Next, the sheet's one accent. Enter is Next. `onNext` gets
+ * the number to log, or null for an emptied field (Next is then the ✕: nothing logged). A number that isn't whole goes
+ * to the command, whose refusal says why.
+ */
+function DistanceAnswer({ numbers, onNext }: { numbers: DistanceNumbers; onNext: (value: number | null) => void }) {
+  const field = useAverageField({ average: numbers.average ?? 0, step: numbers.step, text: numbers.average === null ? '' : String(numbers.average) });
+  const [atZero, setAtZero] = useState(false);
+  const step = (by: 1 | -1) => {
+    const now = field.value ?? numbers.average ?? 0;
+    if (by < 0 && now <= 0) return setAtZero(true);
+    setAtZero(false);
+    field.onChange(String(Math.max(0, now + by * numbers.step)));
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = field.text.trim();
+    onNext(text === '' ? null : Number(text));
+  };
+  const quiet = atZero ? DISTANCE_AT_ZERO : field.touched || numbers.average === null ? '' : DISTANCE_AVERAGE_LINE;
+  return (
+    <form className="encounter-run__foot" onSubmit={submit}>
+      <p className="encounter-run__question">How far apart?</p>
+      <div className="encounter-run__distance">
+        <AverageStepper
+          id="encounter-distance"
+          label={`Distance in ${numbers.unit}`}
+          text={field.text}
+          touched={field.touched}
+          caption={atZero ? DISTANCE_AT_ZERO : ''}
+          untouchedLine={quiet}
+          onChange={(text) => {
+            setAtZero(false);
+            field.onChange(text);
+          }}
+          onStep={step}
+          wide
+        />
+        <span className="encounter-run__unit">{numbers.unit}</span>
+        <button type="submit" className="button-primary encounter-run__next">
+          Next
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Actions (enc-7, enc-14; SB-6; 65-6, 65-12 D): "The reaction", the Modifier lines (shown only: words, never a button;
+ * the GM applies one by hand, or none), the reaction rows (a row logs its result), and the GM's line that only they see
+ * the reaction. With no column named, no Modifier lines; with the party not yet read, they wait.
+ */
+function ReactionAnswer({ rows, column, party, onPick }: { rows: readonly ReactionRow[]; column: string | null; party: EncounterRunProps['party']; onPick: (result: string) => void }) {
+  const lines = column && party ? reactionModifierLines(party.characters, party.caller, column) : [];
+  return (
+    <div className={`encounter-run__foot encounter-run__foot--actions${rows.length > PINNED_ROWS ? ' encounter-run__foot--loose' : ''}`}>
+      <p className="encounter-run__question">The reaction</p>
+      {lines.length > 0 && (
+        <ul className="encounter-run__modifiers" aria-label="Reaction modifiers">
+          {lines.map((l) => (
+            <li key={l.who}>
+              <strong>{l.value}</strong>, {l.who}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ButtonRow
+        answers
+        reaction
+        label="The reaction"
+        options={rows.map((r, i) => ({ value: String(i), label: r.result, range: r.range, meaning: r.meaning }))}
+        value={null}
+        onChange={(i) => onPick(rows[Number(i)]!.result)}
+      />
+      <GmLine>Only you see the reaction.</GmLine>
+    </div>
   );
 }
