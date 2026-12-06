@@ -8,12 +8,12 @@
 //   a reed spear in hand; an eel knife pinned to At hand (not in hand, so it shows Wield); a storm lantern lit with
 //   4 of 6 turns left and three flasks of lamp oil (so its line reads "Lit, 4 turns left. 3 refills left" and Refill
 //   shows); four statuses, the first with no end (dashed).
-//   A small rules set above the fixture's carries `rolls` (pf-20): saves at or over, a check against a score at or under,
-//   so the Saves and Scores headings carry their lines (sv-3).
+//   A small rules set above the fixture's carries `rolls` (pf-20): saves at or over, a check at or under, so the Saves and Scores headings carry their lines (sv-3).
 // `timed`: timed statuses (pp-16; layoutTimedStatuses.ts); `saves*`, `acbylevel`, `traits`: bonuses, AC by level, picked
-// traits counted (pp-24, pp-8, pp-14; layoutSaveBonuses.ts). All invented (hard rule 2). Made first; lit by light_light.
+// traits counted (pp-24, pp-8, pp-14; layoutSaveBonuses.ts); `wards`: pp-17's cap (layoutCapWards.ts). All invented (hard rule 2). Made first; lit by light_light.
 import type { FakeWorld } from './fakeDb.ts';
 import { addTimedStatuses, TIMED_CONDITIONS } from './layoutTimedStatuses.ts';
+import { addWards, WARD_ABILITY, WARD_CONDITIONS } from './layoutCapWards.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 import { AC_BY_LEVEL_HEAD, addTraitPicks, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits',
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'wards',
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -131,8 +131,8 @@ export async function addP1Character(
           ...(fromClass
             ? { skills: { names: { EAR: P1_LONG_CLASS_SKILL, WL: 'Work locks' }, die: 'd6', byLevel: [{ level: 1, EAR: 1, WL: 1 }], points: { atStart: 2, perLevel: 1, base: 1, best: 4, name: 'Expertise' } } }
             : {}),
-          // For `rolls`, two abilities with a roll (plf-8; layoutP1Rolls.ts).
-          ...(head === 'rolls' && Array.isArray(data.abilities) ? { abilities: [...(data.abilities as unknown[]), ...ROLL_CLASS_ABILITIES] } : {}),
+          // For `rolls`, two abilities with a roll (plf-8; layoutP1Rolls.ts); for `wards`, the Lantern wards, capped (pp-17).
+          ...(Array.isArray(data.abilities) && (head === 'rolls' || head === 'wards') ? { abilities: [...(data.abilities as unknown[]), ...(head === 'rolls' ? ROLL_CLASS_ABILITIES : [WARD_ABILITY])] } : {}),
           // A long level title for the screen's messy data (dec-13 C11), at level 3.
           ...(head === 'bare' && Array.isArray(data.levelTitles) ? { levelTitles: [...(data.levelTitles as string[]).slice(0, 2), 'Warden of the Long Causeway and the Seven Drowned Cairns'] } : {}),
         };
@@ -207,7 +207,7 @@ export async function addP1Character(
     { id: 'heartened', name: 'Heartened by the long beacon song', icon: 'star', tone: 'boon', notes: 'A song keeps the dark at bay.' },
     { id: 'soaked', name: 'Soaked', icon: 'snowflake', tone: 'harm', notes: 'Wet through.' },
     { id: 'watchful', name: 'Watchful', icon: 'eye-half', tone: 'neutral', notes: 'Hard to surprise.' },
-    ...(head === 'timed' ? TIMED_CONDITIONS : []),
+    ...(head === 'timed' ? TIMED_CONDITIONS : head === 'wards' ? WARD_CONDITIONS : []),
   ];
   for (const c of conditions) entry('pack-p1-lantern', 'condition', c);
   // For `spells` (Player sitting piece 2; frame M4g): the Warden's spells, invented, and the slots filled at level up.
@@ -381,7 +381,7 @@ export async function addP1Character(
       started_at: 0, ends_at: null, total_seconds: null, unit: null, secret: false, ended_at: null, end_reason: null, undone: false, version: 1,
       created_at: `2026-11-15T09:10:0${world.tables.character_statuses.length % 10}Z`, ...extra,
     });
-  if (head === 'timed') return (addTimedStatuses(status), brannoch);
+  if (head === 'timed' || head === 'wards') return (head === 'timed' ? addTimedStatuses(status) : addWards(world, campaign, brannoch, status), brannoch);
   status('status-p1-blessed', 'lantern-blessed', 'Lantern-blessed', {});
   status('status-p1-chilled', 'chilled', 'Chilled', { ends_at: 5 * TURN, total_seconds: 6 * TURN, unit: 'turn' });
   if (head !== 'two') {

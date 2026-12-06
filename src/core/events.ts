@@ -1217,14 +1217,19 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Statuses and rest (M5 step 9): put on, removed, stepped, ended by the clock; Rest this turn, Push on, rested.
     case 'status.add':
     case 'rest.pushOn': {
-      const touched = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      // pp-17: "Which ward ends?" ends one status in the same request; the line names both ("put Lamp ward on Ada,
+      // ending Mist ward on Bram").
+      const all = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      const endedFor = all.filter((e) => e.before !== null && e.after?.ended_for != null);
+      const touched = all.filter((e) => !endedFor.includes(e));
+      const ending = endedFor.length > 0 ? `, ending ${endedFor.map((e) => statusName(e)).join(', ')}` : '';
       const stacked = touched.find((e) => e.before !== null && typeof e.after?.stacks === 'number');
       const words = touched.map((e) => statusName(e));
       const what = words.length > 1 ? words.join(', ') : (words[0] ?? statusName());
       if (main.type === 'rest.pushOn') return by(`pushed on without rest: ${what}`);
       if (stacked && touched.length === 1) return by(`put ${what} on again (×${String(stacked.after!.stacks)})`);
       if (touched.length === 1 && touched[0]!.before !== null && 'level' in (touched[0]!.after ?? {})) return by(`stepped up ${what}`);
-      return by(`put ${what}`);
+      return by(`put ${what}${ending}`);
     }
     case 'status.remove':
       return by(`removed ${statusName(main, 'from')}`);

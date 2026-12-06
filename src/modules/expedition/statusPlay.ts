@@ -153,14 +153,19 @@ export async function loadStatuses(db: Db, campaignId: string): Promise<Characte
 
 /**
  * pp-16 (64-C3): of these statuses, those the clock ended (`end_reason` "timer", not undone) and those still on in the
- * database. A status removed, stepped off, rested off or undone is in neither. Null on error.
+ * database; pp-17: and those a capped effect put on in their place ended ("Which ward ends?": `ended_for` set, not
+ * undone). A status removed, stepped off, rested off or undone is in none. Null on error.
  */
-export async function loadClockEnds(db: Db, ids: readonly string[]): Promise<{ ended: Set<string>; on: Set<string> } | null> {
-  const { data, error } = await db.from('character_statuses').select('id, ended_at, end_reason, undone').in('id', [...ids]);
+export async function loadClockEnds(db: Db, ids: readonly string[]): Promise<{ ended: Set<string>; on: Set<string>; replaced: Set<string> } | null> {
+  const { data, error } = await db.from('character_statuses').select('id, ended_at, end_reason, ended_for, undone').in('id', [...ids]);
   if (error) return null;
   const rows = (data ?? []) as Record<string, unknown>[];
   const idsWhere = (keep: (r: Record<string, unknown>) => boolean) => new Set(rows.filter((r) => r.undone !== true && keep(r)).map((r) => String(r.id)));
-  return { ended: idsWhere((r) => r.ended_at !== null && r.end_reason === 'timer'), on: idsWhere((r) => r.ended_at === null) };
+  return {
+    ended: idsWhere((r) => r.ended_at !== null && r.end_reason === 'timer'),
+    on: idsWhere((r) => r.ended_at === null),
+    replaced: idsWhere((r) => r.ended_at !== null && r.end_reason === 'removed' && typeof r.ended_for === 'string'),
+  };
 }
 
 /**

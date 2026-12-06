@@ -588,6 +588,18 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(sayS(event('status.step', { ...on('status-ash'), before: { level: 0 }, after: { level: 1 } }))).toBe('Priya changed the level of Reeling on Ash.');
   });
 
+  // Purpose (pp-17, #631): "Which ward ends?" ends one status and puts another on in one request; the log keeps one
+  // line naming both.
+  it('a capped effect put on in place of another is one line naming both', () => {
+    const requestId = 'request-cap';
+    expect(
+      sayS(
+        event('status.add', { ...on('status-new'), requestId, before: null, after: { name: 'Lamp ward', actor_id: 'actor-ash' } }),
+        event('status.add', { ...on('status-wren'), requestId, before: { ended_at: null, ended_for: null }, after: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' } }),
+      ),
+    ).toBe('Priya put Lamp ward on Ash, ending Weary on Wren.');
+  });
+
   it("the GM's time-left stepper names the status with its character, on the status or on its secret timer", () => {
     expect(sayS(event('status.setTime', { ...on('status-wren'), before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
     expect(sayS(event('status.setTime', { ...on('status-wren'), targetTable: 'status_secrets', before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
