@@ -172,6 +172,42 @@ describe('trait lists on the creation step shell (cr-17)', () => {
     expect(traitPickLine(lists[1]!)).toBeNull();
   });
 
+  // mg-12 (#664): the entry's powers, after Rules and before the gear, one line a power in the pack's order, its uses in
+  // words; the spell a power casts kept by id for the step's link. An entry without powers has no Powers heading.
+  it("an entry's powers make a Powers heading after Rules, one line a power", () => {
+    const [list] = traitListsOf([
+      {
+        kind: 'traitList',
+        packEntryId: 'fen-bloodlines',
+        name: 'Bloodline',
+        data: {
+          entries: [
+            {
+              id: 'frost',
+              name: 'Frost-touched',
+              notes: 'Your breath can freeze.',
+              items: [{ itemId: 'fur', qty: 1 }],
+              abilities: [
+                { name: 'Frost breath', uses: { count: 1, per: 'day' } },
+                { name: 'Glimmer of ice', uses: { count: 2, per: 'rest' }, spellId: 'spark' },
+                { name: 'Cold blood' },
+              ],
+            },
+            { id: 'heron', name: 'Heron-kin', notes: 'Wades.' },
+          ],
+        },
+      },
+    ]);
+    const [frost, heron] = list!.entries;
+    expect(traitHeadings(list!, frost!, () => 'Fur cloak').map((h) => h.label)).toEqual(['Rules', 'Powers', 'Starts with']);
+    expect(traitHeadings(list!, frost!, () => undefined).find((h) => h.label === 'Powers')!.powers).toEqual([
+      { words: 'Frost breath, 1 use a day' },
+      { words: 'Glimmer of ice, 2 uses each rest', spellId: 'spark' },
+      { words: 'Cold blood' },
+    ]);
+    expect(traitHeadings(list!, heron!, () => undefined).map((h) => h.label)).toEqual(['Rules']);
+  });
+
   it('a list field keeps the id; Other… keeps "Name — note"; both read back', () => {
     const [omen] = traitSteps([field('omen', { from: 'fen-omens' })], lists, {});
     expect(omen!.keeps).toBe('id');

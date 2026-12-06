@@ -12,6 +12,7 @@ import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
 import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
+import { usesWords } from './traitChips.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
 export function gearWords(line: KitItem, itemName: (itemId: string) => string | undefined): string {
@@ -367,17 +368,41 @@ export function genericTraitHelp(list: TraitList): string {
   return `${name}: ${how}. Tap a name to read what it gives before you choose. If you're unsure, ${unsure}, or ask your GM.`;
 }
 
+/** One line of an entry's Powers heading (mg-12): the power's name and its uses in words; the spell it casts, by id. */
+export interface TraitPowerLine {
+  /** "Frost breath, 1 use a day" (the sheet's `usesWords`); the name alone without uses. */
+  words: string;
+  spellId?: string;
+}
+
+/** A heading of a trait entry's pop-up; the Powers heading carries its lines in `powers` (its `text` is empty). */
+export interface TraitHeading {
+  label: string;
+  text: string;
+  powers?: TraitPowerLine[];
+}
+
+/** The powers an entry grants (07 `entries[].abilities`, G-213), one line each, in the pack's order (mg-12). */
+const powerLines = (entry: TraitEntry): TraitPowerLine[] =>
+  (entry.abilities ?? []).map((a) => {
+    const uses = a.uses ? usesWords(a.uses.count, a.uses.per) : '';
+    return { words: uses ? `${a.name}, ${uses}` : a.name, ...(a.spellId ? { spellId: a.spellId } : {}) };
+  });
+
 /**
- * The entry pop-up's headings: the roll range, the full notes, the gear it grants (by the setting's item names), and
- * the spell it rolls, in `spellWord` (the roll's own word for one spell, lv-1: "glimmer"), else the fallback words.
+ * The entry pop-up's headings: the roll range, the full notes, the powers it grants (mg-12: listed even where the notes
+ * say them, for their uses and the spell they cast), the gear it grants (by the setting's item names), and the spell it
+ * rolls, in `spellWord` (the roll's own word for one spell, lv-1: "glimmer"), else the fallback words.
  */
-export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (itemId: string) => string | undefined, spellWord?: string): { label: string; text: string }[] {
+export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (itemId: string) => string | undefined, spellWord?: string): TraitHeading[] {
   const range = list.die ? traitRange(entry) : '';
   const gear = entry.items.map((i) => gearWords(i, itemName)).join(', ');
+  const powers = powerLines(entry);
   return [
     ...(range ? [{ label: 'Roll', text: `${range} on ${list.die}` }] : []),
     ...(entry.blurb && entry.blurb !== entry.notes ? [{ label: 'In short', text: entry.blurb }] : []),
     ...(entry.notes ? [{ label: 'Rules', text: entry.notes }] : []),
+    ...(powers.length > 0 ? [{ label: 'Powers', text: '', powers }] : []),
     ...(gear ? [{ label: 'Starts with', text: `${gear}, added to your pack when picked` }] : []),
     ...((entry.money ?? 0) > 0 ? [{ label: 'Money', text: `Adds ${entry.money} to your starting money` }] : entry.moneyDice ? [{ label: 'Money', text: `Roll ${entry.moneyDice} at the table: your GM adds it to your starting money` }] : []),
     ...(entry.spellRoll ? [{ label: 'Spell', text: `One ${spellWord ?? levelWord(null, entry.spellRoll.level, 'aSpell')}, rolled at the table when you pick it` }] : []),

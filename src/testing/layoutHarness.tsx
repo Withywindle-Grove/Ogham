@@ -1282,10 +1282,28 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     ['tables', 'table'], ['items', 'item'], ['lightTypes', 'lightType'], ['startingKits', 'startingKit'], ['traitLists', 'traitList'], ['hooks', 'hook'], ['patrons', 'patron'],
   ];
   const addRules = (extras.harnessRulesSet ?? {}) as Record<string, unknown>;
+  // With &powers=1 (mg-12, #664; frames 68-E1, 68-E2): the causeway mason grants two powers, one casting Glimmer, and
+  // its Rules say them, so the Background step's entry shows Powers after Rules. Only with the flag.
+  const withPowers = new URLSearchParams(window.location.search).get('powers') === '1';
+  const stoneKinWithPowers = (found: Record<string, unknown>): Record<string, unknown> => ({
+    ...found,
+    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e) =>
+      e.id !== 'causeway-mason'
+        ? e
+        : {
+            ...e,
+            notes: 'Stone listens to you. Once a day you can set a stone so firmly no tide shifts it, and you know one glimmer, cast once a day.',
+            abilities: [
+              { name: 'Set stone', note: 'A stone set so firmly no tide shifts it.', uses: { count: 1, per: 'day' } },
+              { name: 'Mason’s glimmer', note: 'One glimmer.', uses: { count: 1, per: 'day' }, spellId: 'glimmer' },
+            ],
+          },
+    ),
+  });
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found;
+        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   world.tables.campaign_packs.push({
