@@ -149,13 +149,28 @@ export function spellListOf(
   return new Map(levels.flatMap((l) => (typeof l.level === 'number' && Array.isArray(l.spells) ? [[l.level, l.spells.map((id) => spellIdNow(spells, String(id)))] as const] : [])));
 }
 
-/** Why a set of prepared spells doesn't fit the slots, or null when it does. */
-export function preparedProblem(prepared: PreparedSpell[], slots: number[]): string | null {
-  for (const [i, room] of slots.entries()) {
-    const used = prepared.filter((p) => p.level === i + 1).length;
-    if (used > room) return `Level ${i + 1} has ${room === 1 ? '1 slot' : `${room} slots`}; take ${used - room === 1 ? 'one' : used - room} off first.`;
+/** A prepared cantrip group's room (`cantripGroupOf`): its list level and its places a day. */
+export interface GroupRoom {
+  level: number;
+  size: number;
+}
+
+/**
+ * Why a set of prepared spells doesn't fit the slots, or null when it does. `group`, a prepared cantrip group's room
+ * (SB-3), takes its level up to its size; it is not a slot (SB-7), and its level is its own, whatever the slots say.
+ */
+export function preparedProblem(prepared: PreparedSpell[], slots: number[], group: GroupRoom | null = null): string | null {
+  const off = (n: number) => (n === 1 ? 'one' : n);
+  if (group) {
+    const used = prepared.filter((p) => p.level === group.level).length;
+    if (used > group.size) return `Level ${group.level} takes ${group.size} a day; take ${off(used - group.size)} off first.`;
   }
-  const beyond = prepared.find((p) => p.level < 1 || p.level > slots.length);
+  for (const [i, room] of slots.entries()) {
+    if (group && group.level === i + 1) continue;
+    const used = prepared.filter((p) => p.level === i + 1).length;
+    if (used > room) return `Level ${i + 1} has ${room === 1 ? '1 slot' : `${room} slots`}; take ${off(used - room)} off first.`;
+  }
+  const beyond = prepared.find((p) => p.level !== group?.level && (p.level < 1 || p.level > slots.length));
   return beyond ? `There are no level ${beyond.level} slots yet.` : null;
 }
 

@@ -10,7 +10,8 @@
 //   restRows          the GM's rest prompt: who is listed and what a tick does (piece D)
 //   refillUses        the uses a rest or the new day gives back, by `uses.per` (piece D)
 import { afterRest, castKey, nextReady, readySpells } from './magicState.ts';
-import { livePins, preparedProblem, type CharacterPlay, type Pin, type PreparedSpell } from './playState.ts';
+import type { CantripGroup } from './firstSpells.ts';
+import { livePins, preparedProblem, type CharacterPlay, type GroupRoom, type Pin, type PreparedSpell } from './playState.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Magic tab (piece B; mm-1, mp-20)
@@ -44,6 +45,17 @@ export interface MagicTabLevel {
   /** The character's slots at this level (`slotsOf`); 0 when the progression gives none (a spell ready there all the same). */
   slots: number;
   rows: MagicTabRow[];
+  /**
+   * Set on the cantrip group (MG1; mg-2), and only there: 'always', every book spell at its level, cast at will (the
+   * screen heads it with the level's word and "at will"); 'prepared', the chosen ones, `slots` its places a day.
+   */
+  group?: CantripGroup['ready'];
+}
+
+/** The cantrip group the Magic tab shows (`cantripGroupOf`), and the book's spells at its list level, in the book's order. */
+export interface TabCantrips {
+  group: CantripGroup;
+  book: readonly string[];
 }
 
 /**
@@ -52,14 +64,17 @@ export interface MagicTabLevel {
  * (a question in the status file). Nothing ready is an empty list. `packSpells`, when given, marks a spell the pack no
  * longer has (it stays listed by its id).
  */
-export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, slots: readonly number[], packSpells?: ReadonlySet<string>): MagicTabLevel[] {
+export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, slots: readonly number[], packSpells?: ReadonlySet<string>, cantrips?: TabCantrips | null): MagicTabLevel[] {
   const levels = new Map<number, MagicTabRow[]>();
+  const inPack = (spell: string) => (packSpells ? packSpells.has(spell) : true);
   for (const r of readySpells(play)) {
+    // An always-ready group lists the book, never the ready list (MG1): a glimmer stored as ready is not shown twice.
+    if (cantrips?.group.ready === 'always' && r.level === cantrips.group.level) continue;
     const left = r.times - r.cast;
     const row: MagicTabRow = {
       spell: r.spell,
       level: r.level,
-      inPack: packSpells ? packSpells.has(r.spell) : true,
+      inPack: inPack(r.spell),
       times: r.times,
       cast: r.cast,
       left,
@@ -69,7 +84,17 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
     };
     levels.set(r.level, [...(levels.get(r.level) ?? []), row]);
   }
-  return [...levels].sort(([a], [b]) => a - b).map(([level, rows]) => ({ level, slots: slots[level - 1] ?? 0, rows }));
+  const spellLevels = [...levels].sort(([a], [b]) => a - b).map(([level, rows]) => ({ level, slots: slots[level - 1] ?? 0, rows }));
+  if (!cantrips) return spellLevels;
+  // The cantrip group first, before the spell levels (mg-2).
+  const { group, book } = cantrips;
+  if (group.ready === 'prepared') {
+    const chosen = spellLevels.find((l) => l.level === group.level);
+    return [{ level: group.level, slots: group.size, rows: chosen?.rows ?? [], group: 'prepared' }, ...spellLevels.filter((l) => l !== chosen)];
+  }
+  // Always ready: each book spell once, Cast offered, never crossed out (mg-10; uses a day are MG3's).
+  const rows = [...new Set(book)].map((spell): MagicTabRow => ({ spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false }));
+  return rows.length > 0 ? [{ level: group.level, slots: 0, rows, group: 'always' }, ...spellLevels] : spellLevels;
 }
 
 /**
@@ -164,6 +189,8 @@ export interface PrepareLevel {
   steps: PrepareStep[];
   /** How many steppers are under the fold (the rest, for a caster choosing from the whole list); 0 for a spell book. */
   folded: number;
+  /** Set on a prepared cantrip group (MG1; mg-2), listed first: `slots` is its places a day ("Glimmers, 3 a day. 2 chosen"). */
+  group?: true;
 }
 
 export interface PrepareView {
@@ -209,16 +236,16 @@ export function prepareView(
    * `wholeList`: the candidates are the whole class list (a caster who chooses from it, mp-1: "chosen first, the rest
    * folded"), not a spell book. The caller knows which, as it chose the candidates (`spellListOf`, or the book).
    */
-  { wholeList = false }: { wholeList?: boolean } = {},
+  /** `cantrips`: the class's cantrip group (`cantripGroupOf`); a prepared one is chosen in its own group, first (MG1). */
+  { wholeList = false, cantrips = null }: { wholeList?: boolean; cantrips?: CantripGroup | null } = {},
 ): PrepareView {
+  const room: GroupRoom | null = cantrips?.ready === 'prepared' ? { level: cantrips.level, size: cantrips.size } : null;
   const chosenList = nextReady(play);
   const chosenForRest = countSpells(chosenList);
   const readyToday = countSpells(play.prepared);
   const inPack = (spell: string) => (packSpells ? packSpells.has(spell) : true);
   const levels: PrepareLevel[] = [];
-  slots.forEach((n, i) => {
-    if (n <= 0) return;
-    const level = i + 1;
+  const addLevel = (level: number, n: number, group: boolean) => {
     const here = chosenForRest.filter((c) => c.level === level);
     const chosen = here.reduce((sum, c) => sum + c.count, 0);
     const full = chosen >= n;
@@ -230,7 +257,12 @@ export function prepareView(
       const count = here.find((c) => c.spell === spell)?.count ?? 0;
       return { spell, inPack: inPack(spell), count, mayAdd: !full, mayRemove: count > 0, ...(wholeList && count === 0 ? { folded: true as const } : {}) };
     });
-    levels.push({ level, slots: n, chosen, empty: Math.max(0, n - chosen), full, steps, folded: steps.filter((st) => st.folded).length });
+    levels.push({ level, slots: n, chosen, empty: Math.max(0, n - chosen), full, steps, folded: steps.filter((st) => st.folded).length, ...(group ? { group: true as const } : {}) });
+  };
+  // The prepared cantrip group first (mg-2); its level is its own, never a slot level too (SB-7).
+  if (room) addLevel(room.level, room.size, true);
+  slots.forEach((n, i) => {
+    if (n > 0 && i + 1 !== room?.level) addLevel(i + 1, n, false);
   });
   const would = countSpells(play.prepared);
   return {
@@ -241,8 +273,8 @@ export function prepareView(
     chosenIsNew: play.chosen !== null,
     readyToday,
     chosenDiffers: !sameCounts(chosenForRest, readyToday),
-    sameAsYesterday: { offers: play.prepared.length > 0, would, fits: preparedProblem(play.prepared, [...slots]) === null },
-    beyond: chosenForRest.filter((c) => !(slots[c.level - 1] && slots[c.level - 1]! > 0)),
+    sameAsYesterday: { offers: play.prepared.length > 0, would, fits: preparedProblem(play.prepared, [...slots], room) === null },
+    beyond: chosenForRest.filter((c) => c.level !== room?.level && !(slots[c.level - 1] && slots[c.level - 1]! > 0)),
   };
 }
 
@@ -251,9 +283,9 @@ export function prepareView(
  * level is full (the screen's pop-up), or has no slots. Decided by `preparedProblem`, the one home of "does it fit",
  * so it also refuses while the list already holds a spell beyond the slots (messy data the command would refuse too).
  */
-export function chooseOneMore(chosen: readonly PreparedSpell[], spell: string, level: number, slots: readonly number[]): PreparedSpell[] | null {
+export function chooseOneMore(chosen: readonly PreparedSpell[], spell: string, level: number, slots: readonly number[], glimmers: GroupRoom | null = null): PreparedSpell[] | null {
   const next = [...chosen, { spell, level }];
-  return preparedProblem(next, [...slots]) === null ? next : null;
+  return preparedProblem(next, [...slots], glimmers) === null ? next : null;
 }
 
 /** One fewer of a spell at a level (the stepper's −): the last one chosen goes; nought stays nought. */
