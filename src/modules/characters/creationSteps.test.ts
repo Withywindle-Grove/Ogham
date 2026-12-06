@@ -394,4 +394,23 @@ describe("a method's row says which classes it leaves out (dec-10 B, cs-6)", () 
     const many = ['A', 'B', 'C'].map((n) => entry({ id: n, name: n, creationMethods: ['rolled'] }));
     expect(methodLeavesOut(method, many)).toBe('3 classes then need the GM’s special approval');
   });
+
+  // Purpose (fxb-3, FX7): a class the method hides (marked creationMethodsOnly) is neither named nor counted on the
+  // method's row; the unmarked ones it leaves out keep the line; only marked ones give no line.
+  it('leaves out the classes the method hides', () => {
+    const marked = (e: Entry) => entry({ ...e, creationMethodsOnly: true });
+    const markedChaplain = marked({ id: 'marsh-chaplain', name: 'Marsh Chaplain', creationMethods: ['rolled'] });
+    expect(methodLeavesOut(method, [open, markedChaplain, cantor])).toBe('The Fen Cantor then needs the GM’s special approval');
+    expect(methodLeavesOut(method, [open, markedChaplain])).toBeNull();
+    // Two marked and three unmarked: the three are counted.
+    const unmarked = ['A', 'B', 'C'].map((n) => entry({ id: n, name: n, creationMethods: ['rolled'] }));
+    const twoMarked = ['D', 'E'].map((n) => marked({ id: n, name: n, creationMethods: ['rolled'] }));
+    expect(methodLeavesOut(method, [...twoMarked, ...unmarked])).toBe('3 classes then need the GM’s special approval');
+    // Two same-named classes, one marked (sn-1): the unmarked one is still named.
+    expect(methodLeavesOut(method, [markedChaplain, { ...chaplain, packEntryId: 'marsh-chaplain-2' }])).toBe('The Marsh Chaplain then needs the GM’s special approval');
+    // A pack of no classes: no line.
+    expect(methodLeavesOut(method, [])).toBeNull();
+    // A marked class the method offers is no part of the line either.
+    expect(methodLeavesOut(method, [marked({ id: 'reed-witch', name: 'Reed Witch', creationMethods: ['rolled', 'point-buy'] })])).toBeNull();
+  });
 });

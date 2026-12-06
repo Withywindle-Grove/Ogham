@@ -227,6 +227,19 @@ export function classesFor<T extends CreationEntry>(
 }
 
 /**
+ * Whether a method hides a class at creation (fxb-1 to fxb-5; spec fixes-loop, FX7): the class is marked
+ * `creationMethodsOnly: true` (nothing else counts as the mark), its `creationMethods` lists at least one id, and that
+ * list leaves the method out. A hidden class is not offered at all under that method: no row, open or folded, no entry,
+ * no line on the method's row, no Open classes chip. No method hides nothing. A class left out and not marked is not
+ * hidden: it is offered with the GM's special approval (ca-3, cs-6; `whyNotOpen`).
+ */
+export function methodHides(klass: CreationEntry, method: CreationMethod | null): boolean {
+  if (!method || klass.data.creationMethodsOnly !== true) return false;
+  const methods = klass.data.creationMethods;
+  return Array.isArray(methods) && methods.length > 0 && !methods.includes(method.id);
+}
+
+/**
  * The highest level a class can reach (B21, ruled 2026-10-25: a fixed starting level is capped at it): the class's
  * maxLevel, and the race's limit for it (classLimits.ts), whichever is lower; null when neither says.
  */
