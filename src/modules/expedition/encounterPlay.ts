@@ -7,16 +7,41 @@
 //   * The GM's alone: players never receive waiting encounters (row-level security).
 //   * A night hit's "Which watch?" waits for camp (m5b-4): `watch` stays empty until then.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
+import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
+import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
+
+/**
+ * One piece a card from a place was made for (EN2, encounter.meet): the place's piece by its id, or the pack's stat
+ * block or person by theirs, with a count: a whole number from 1 to 999, or a dice count as the book writes it ("1d4",
+ * sitting C, C2 "A"), which the GM rolls. The card's Detail rows read it (EN5).
+ */
+export interface MeetPiece {
+  piece?: string;
+  statBlockId?: string;
+  npcId?: string;
+  count?: number | string;
+}
+
+/** A dice count `encounter.meet` keeps, as public.meet_encounter reads it: "1d4", "d6", "2d6+1" (at most 12 characters). */
+export const MEET_DICE_COUNT = /^[0-9]{0,2}d[0-9]{1,3}([+-][0-9]{1,3})?$/i;
 
 export interface WaitingEncounter {
   id: string;
   campaignId: string;
   expeditionId: string | null;
-  checkResultId: string;
+  /** The hit it came from; null for a card made at a place (EN2: exactly one of the two sources is set). */
+  checkResultId: string | null;
+  /** The place it was met at (EN2); null (or left out) for a hit's card. */
+  placeId?: string | null;
+  /** The pieces picked at that place; empty for a hit's card. */
+  pieces?: MeetPiece[];
+  /** The group that meets them in a split party, for a place's card; null otherwise. */
+  groupNumber?: number | null;
   watch: string | null;
   state: 'waiting' | 'started' | 'dismissed';
   createdAt: string;
@@ -29,6 +54,17 @@ export interface EncounterCard {
   hit: CheckResult;
 }
 
+/** A waiting card made at a place (EN5, `encounter.meet`): no hit behind it; the place's name as the GM's card reads it. */
+export interface MetCard {
+  encounter: WaitingEncounter;
+  hit: null;
+  /** "4. The Customs Shed" (the place's key and name); null when the place can't be read. */
+  placeName: string | null;
+}
+
+/** Either card in "Waiting for you": a hit's, or one made at a place. */
+export type WaitingCard = EncounterCard | MetCard;
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function toWaitingEncounter(row: Record<string, unknown>): WaitingEncounter {
@@ -36,7 +72,10 @@ export function toWaitingEncounter(row: Record<string, unknown>): WaitingEncount
     id: String(row.id),
     campaignId: String(row.campaign_id),
     expeditionId: typeof row.expedition_id === 'string' ? row.expedition_id : null,
-    checkResultId: String(row.check_result_id),
+    checkResultId: typeof row.check_result_id === 'string' ? row.check_result_id : null,
+    placeId: typeof row.place_id === 'string' ? row.place_id : null,
+    pieces: Array.isArray(row.pieces) ? (row.pieces.filter(isRecord) as MeetPiece[]) : [],
+    groupNumber: typeof row.group_number === 'number' ? row.group_number : null,
     watch: typeof row.watch === 'string' && row.watch.trim() ? row.watch : null,
     state: row.state === 'started' ? 'started' : row.state === 'dismissed' ? 'dismissed' : 'waiting',
     createdAt: String(row.created_at ?? ''),
@@ -58,7 +97,8 @@ export async function loadWaitingEncounters(db: Db, campaignId: string, expediti
     .eq('undone', false)
     .order('created_at', { ascending: false });
   if (error) return null;
-  const waiting = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter);
+  // A card made at a place has no hit (EN2); the place's card is shown by EN5, so this list keeps the hits' cards.
+  const waiting = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter).filter((w): w is WaitingEncounter & { checkResultId: string } => w.checkResultId !== null);
   if (waiting.length === 0) return [];
   const hits = await db
     .from('check_results')
@@ -74,6 +114,27 @@ export async function loadWaitingEncounters(db: Db, campaignId: string, expediti
     const hit = byId.get(encounter.checkResultId);
     return hit ? [{ encounter, hit }] : [];
   });
+}
+
+/**
+ * The cards made at a place (EN5) waiting on this expedition, newest first, with each place's name (its key in front,
+ * "4. The Customs Shed"). Null if unreadable; a player reads none (row-level security).
+ */
+export async function loadMetEncounters(db: Db, campaignId: string, expeditionId: string): Promise<MetCard[] | null> {
+  const { data, error } = await db
+    .from('waiting_encounters')
+    .select('*')
+    .eq('campaign_id', campaignId)
+    .eq('expedition_id', expeditionId)
+    .eq('state', 'waiting')
+    .eq('undone', false)
+    .order('created_at', { ascending: false });
+  if (error) return null;
+  const met = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter).filter((w): w is WaitingEncounter & { placeId: string } => w.checkResultId === null && typeof w.placeId === 'string');
+  if (met.length === 0) return [];
+  const places = await db.from('places').select('id, name, pack_key').in('id', [...new Set(met.map((w) => w.placeId))]);
+  const names = new Map(((places.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), keyedName(typeof r.pack_key === 'string' ? r.pack_key : null, String(r.name ?? ''))]));
+  return met.map((encounter) => ({ encounter, hit: null, placeName: names.get(encounter.placeId) || null }));
 }
 
 /** "Encounter waiting · Wandering check · Abbey › Mortal: Pilgrims · 1d6", or "· no row yet" before the table pick. */
@@ -152,4 +213,17 @@ export const setEncounterWatch = defineCommand({
   run: (db, _user, input) => rpcRow(db.rpc('set_encounter_watch', { encounter: input.encounter.id, watch: input.watch, seen_version: input.encounter.version })),
 });
 
-export const ENCOUNTER_COMMANDS = [queueEncounter, startEncounter, dismissEncounter, setEncounterWatch] as const;
+/**
+ * A waiting encounter made at a place (EN2, enc-19): for the pieces picked there (one, or all of them), with no check
+ * behind it. In a split party `group` is the group that meets them. Logged Verbose, the GM's line (SB-5); Undo takes
+ * the card away.
+ */
+export const meetEncounter = defineCommand({
+  name: 'encounter.meet',
+  log: 'verbose',
+  target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input) => rpcRow(db.rpc('meet_encounter', { place: input.placeId, pieces: input.pieces as unknown as Json, party_group: input.group ?? undefined })),
+});
+
+export const ENCOUNTER_COMMANDS = [queueEncounter, startEncounter, dismissEncounter, setEncounterWatch, meetEncounter, ...ENCOUNTER_STEP_COMMANDS] as const;

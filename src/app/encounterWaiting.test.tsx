@@ -147,12 +147,14 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(card.getByRole('button', { name: 'Change…, Shallow things' })).toBeTruthy();
     for (const gone of ['Start', 'View', 'Dismiss']) expect(card.queryByRole('button', { name: gone })).toBeNull();
     expect(document.querySelector('.waiting-encounter__link')).toBeNull();
-    // The answers on one row, with their icons; Done the page's one accent (fl-2; on the place page Move on and Next
-    // turn go plain while a card waits).
+    // The answers on one row, with their icons. The row names a creature, so Start encounter stands over them with the
+    // page's one accent while no answer stands, and Done is plain (EN4, enc-18; fl-2: on the place page Move on and
+    // Next turn go plain while a card waits).
     const answers = [...document.querySelectorAll('.waiting-encounter .stacked-group > button')];
     expect(answers.map((b) => b.textContent)).toEqual(['Reveal…', 'Message…', 'Done']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
-    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-primary stacked-button');
+    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary stacked-button');
+    expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
 
     await user.click(card.getByRole('button', { name: 'Done' }));
@@ -186,11 +188,11 @@ describe('Encounter waiting (M5b step 2)', () => {
       expect(world.tables.check_reveals).toHaveLength(0);
       expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
       expect(pop.getByRole('button', { name: 'Show players' }).className).toContain('button-primary');
-      // The X sends nothing, and Done is the accent again.
+      // The X sends nothing, and the card's accent is back (Start encounter's while no answer stands, EN4).
       await user.click(pop.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'An encounter: Reveal to players' })).toBeNull());
       expect(world.tables.check_reveals).toHaveLength(0);
-      expect(card().getByRole('button', { name: 'Done' }).className).toContain('button-primary');
+      expect(card().getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     });
 
     // Purpose (EN6 B, C; EN1 C; sf-7a's hidden data): "Show players" sends only the words in the box, cut by the GM,
@@ -215,7 +217,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       expect(revealed.textContent).toBe('Revealed');
       expect(answers()).toEqual(['Revealed', 'Message…', 'Done']);
       expect(card().getByText('Players see: “Grey shapes in the reeds”')).toBeTruthy();
-      expect(card().getByRole('button', { name: 'Done' }).className).toContain('button-primary');
+      expect(card().getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
 
       await user.click(await toastUndo('Shown to the players.'));
       await waitFor(() => expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true }));
@@ -342,7 +344,7 @@ describe('Encounter waiting (M5b step 2)', () => {
 
   // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too): in a town during an expedition
   // the waiting card's first action holds the one accent, Move on is plain, and Next turn is never it.
-  it('in a town, on the place page, the waiting card\'s Done holds the accent and Next turn is never the accent', async () => {
+  it('in a town, on the place page, the waiting card holds the accent and Next turn is never the accent', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
@@ -356,7 +358,9 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(document.querySelector('.place-page')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('button-primary');
     expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary');
-    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-primary stacked-button');
+    // The card's row names a creature: its first action is Start encounter, the accent while no answer stands (EN4).
+    expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
+    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary stacked-button');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
   });
 

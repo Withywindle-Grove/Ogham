@@ -112,7 +112,7 @@ function placeRefsOf(place: AtHandPlace, read: AtHandRead): string[] {
  * pack entry, found in `first` (a place's own pack) before the campaign's order; a named character's block is looked
  * for the same way. `lineOf` gives null for a kind with no row or an entry with no name but its id.
  */
-function bookReader(read: AtHandRead, first: string | null) {
+export function bookReader(read: AtHandRead, first: string | null) {
   const order = read.packs.map((p) => p.packId);
   const packs = first ? [first, ...order.filter((p) => p !== first)] : order;
   const rank = (p: string) => (packs.indexOf(p) < 0 ? packs.length : packs.indexOf(p));
@@ -231,7 +231,7 @@ export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string |
  * The card's lines, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
  * the log moves, with the reader of a link's book entry (`linkDetail`). Null while the first read runs or when it fails: the pieces are then drawn as before.
  */
-export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[], place: AtHandPlace | null): (CardLines & { linkDetail: (link: LinkMark, home: string | null) => BookDetail | null }) | null {
+export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[], place: AtHandPlace | null): (CardLines & { linkDetail: (link: LinkMark, home: string | null) => BookDetail | null; read: AtHandRead }) | null {
   const userId = useLogUserId();
   const version = useLogVersion();
   const [read, setRead] = useState<AtHandRead | null>(null);
@@ -247,5 +247,6 @@ export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[
   }, [db, userId, campaignId, version]);
   // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
   const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
-  return useMemo(() => (read && details ? { ...cardLinesAtHand(pieces, place, read), linkDetail: details } : null), [read, details, pieces, place]);
+  // `read` too: who the party can meet there is read from the same entries (EN5, placeMeet.ts).
+  return useMemo(() => (read && details ? { ...cardLinesAtHand(pieces, place, read), linkDetail: details, read } : null), [read, details, pieces, place]);
 }

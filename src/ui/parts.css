@@ -139,6 +139,64 @@
   gap: var(--space-2);
 }
 
+/* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
+   doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
+.button-row--answers {
+  display: grid;
+  /* One equal column per answer, the count not read from a custom property (WebKit on a phone, review of #647). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.button-row--answers > button {
+  min-width: 0;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.button-row--answers.button-row--list {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.button-row--answers.button-row--list > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The reaction rows (EN3b; page 65, 65-6, 65-12 D): the range at the left, the result in bold, its meaning under it. */
+.button-row--reaction > button {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-block-size: calc(var(--tap) + var(--space-2));
+  padding: var(--space-1) var(--space-3);
+  text-align: start;
+}
+
+.button-row__range,
+.button-row__meaning {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.button-row__range {
+  white-space: nowrap;
+}
+
+.button-row__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.button-row__result {
+  font-weight: var(--weight-bold);
+}
+
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -2084,6 +2142,12 @@ details[open] > summary > .disclosure::before {
    stretch every one across the screen. Two classes, so it wins wherever App.css loads. */
 .button-primary.stacked-button {
   width: auto;
+}
+
+/* Variant wide (EN4; page 65, 65-1, 65-11 A): the row's whole width, on a row of its own (Start encounter). */
+.stacked-button--wide,
+.button-primary.stacked-button--wide {
+  inline-size: 100%;
 }
 
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */

@@ -8,26 +8,46 @@
 // a tap taking them back, and a line quotes what the players see (EN1 C).
 // "Who is awake…" stays where a camp's night hit asks which watch. Built from the scene card's parts, the detail row,
 // the stacked buttons and the roll's pop-up.
+// The encounter loop (EN4; page 65, 65-1, 65-7, 65-11 A and B, approved 2026-12-05): where a Detail row names a
+// creature, "Start encounter" (the Stacked button's wide variant, the hunting horn) on a row of its own between the
+// picked line and the three buttons opens the run of sheets; once an answer stands, the results line in its place with
+// "Again" at its end (the small secondary). One accent: Start encounter while no answer stands, then Done. EN5's cards
+// made at a place (EncounterMetCard.tsx) follow the hits' cards.
 import { useState } from 'react';
 import { shownWords } from '../core/storedWords.ts';
-import { cardWords, rowOfHit, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { cardWords, rowOfHit, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import type { BookDetail } from './BookDetail.tsx';
+import { CardLoop, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import type { StatBlockShown } from '../modules/library/statBlockLayout.ts';
-import { BookDetailRow, countedName, type BookDetail } from './BookDetail.tsx';
+import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
 import { useWaitingAccentItem, useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
+export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
 export interface StatBlockRef {
   name: string;
   description: string | null;
   /** The whole block laid out as its pack says (pf-13), with its source line (December 5c); absent in older callers. */
   full?: { shown: StatBlockShown; source: string | null };
+  /** The pack's `shortName` for it (G-293), the other side's name on the encounter's answers; absent or null with none. */
+  shortName?: string | null;
+}
+
+/**
+ * The encounter loop on a card (EN4): the results line (null while no answer stands), Start encounter and Again. The
+ * caller gives it only where the card can meet the party (`encounterPiecesOf` names someone).
+ */
+export interface EncounterCardLoop {
+  results: string | null;
+  onStart: () => void;
+  onAgain: () => void;
 }
 
 /** The encounters waiting (EncounterWaitingSource's props). */
@@ -39,8 +59,12 @@ export interface EncounterWaitingProps {
   statBlock: (id: string) => StatBlockRef | null;
   /** A row's one-line description in the roll's pop-up (its note, or its stat block's). */
   describe?: (row: TableRow) => string | null;
+  /** The cards made at a place (EN5), newest first, drawn after the hits' cards; null when they couldn't be read. */
+  met?: readonly MetCard[] | null;
+  /** A place's card's Detail rows: each piece met (EN5; `metCardParts`). */
+  metDetails?: (card: MetCard) => BookDetail[];
   /** Done (⚑ 2): the card closes. */
-  onDone: (card: EncounterCard) => void;
+  onDone: (card: WaitingCard) => void;
   /** "Change…" (sf-4, sf-5): another row tapped in the table's pop-up; the caller records it (check.setRoll). */
   onChange?: (card: EncounterCard, tap: TableTap) => void;
   /**
@@ -54,7 +78,7 @@ export interface EncounterWaitingProps {
   /** A tap on the pressed "Revealed" (EN1 C): the reveal is taken back (A1's check.takeBackWords). */
   onTakeBack?: (card: EncounterCard) => void;
   /** "Message…": the row's words into a new message (absent where messages can't be sent). */
-  onMessage?: (card: EncounterCard, words: string) => void;
+  onMessage?: (card: WaitingCard, words: string) => void;
   /** A card with no row picked yet: the way to its tables, where the caller has one for this hit. */
   rollFor?: (card: EncounterCard) => (() => void) | null;
   /** The check's own words for a hit (its `onHit.note`), where the caller knows them: the body of a card with no row. */
@@ -69,6 +93,8 @@ export interface EncounterWaitingProps {
   accent?: boolean;
   /** Items that stand before the cards, in the same source (the hit just rolled, S8b): their order kept. */
   lead?: readonly WaitingSourceItem[];
+  /** The encounter loop for a card (EN4): Start encounter, the results line and Again; null or absent where it has none. */
+  loopFor?: (card: WaitingCard) => EncounterCardLoop | null;
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
@@ -109,6 +135,7 @@ function EncounterOneCard({
   onRoll,
   onDone,
   note,
+  loop,
 }: {
   card: EncounterCard;
   tables: ReadonlyMap<string, ReadTable>;
@@ -128,6 +155,8 @@ function EncounterOneCard({
   onDone: () => void;
   /** The check's own words for its hit, which stand in for a row not picked (as the hit's card had them). */
   note: string | null;
+  /** Start encounter, the results line and Again (EN4); null where the card has none. */
+  loop: EncounterCardLoop | null;
 }) {
   const [asking, setAsking] = useState(false);
   const { hit } = card;
@@ -138,6 +167,8 @@ function EncounterOneCard({
   // What the list names in its place isn't said again in the row's own "Not in your packs" line.
   const inList = new Set(blocks.flatMap((b) => (b.missing !== undefined ? [b.missing] : [])));
   const missingElse = (found?.row.missing ?? []).filter((ref) => !inList.has(ref));
+  // One rule for the accent (enc-18): Start encounter has it while no answer stands; then Done.
+  const starting = loop !== null && loop.results === null;
   return (
     <section className="scene-card waiting-encounter" aria-label={cardWords(card)}>
       <h3 className="waiting-encounter__title">An encounter</h3>
@@ -166,6 +197,7 @@ function EncounterOneCard({
           </div>
         )
       )}
+      {loop && <CardLoop loop={loop} accent={accent} />}
       {watches.length > 0 && (
         <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
           Who is awake…
@@ -186,7 +218,7 @@ function EncounterOneCard({
           onReveal && <StackedButton icon="eye" label="Reveal…" aria-haspopup="dialog" onClick={onReveal} />
         )}
         {onMessage && <StackedButton icon="messages" label="Message…" aria-haspopup="dialog" onClick={() => onMessage(words ?? hit.name)} />}
-        <StackedButton icon="check-mark" label="Done" variant={accent ? 'primary' : 'secondary'} onClick={onDone} />
+        <StackedButton icon="check-mark" label="Done" variant={accent && !starting ? 'primary' : 'secondary'} onClick={onDone} />
       </StackedGroup>
       {asking && watches.length > 0 && (
         <Dialog label="Who is awake?" onClose={() => setAsking(false)}>
@@ -239,6 +271,9 @@ export function EncounterWaitingSource({
   onWatch,
   accent = false,
   lead = [],
+  loopFor,
+  met = [],
+  metDetails = () => [],
 }: EncounterWaitingProps) {
   const [changing, setChanging] = useState<EncounterCard | null>(null);
   // "Reveal to players" open for a card, with the words its box starts from; a send that failed keeps the GM's words
@@ -275,6 +310,27 @@ export function EncounterWaitingSource({
           onRoll={rollFor?.(card) ?? null}
           onDone={() => onDone(card)}
           note={noteFor?.(card) ?? null}
+          loop={loopFor?.(card) ?? null}
+        />
+      ),
+    };
+  }), ...(met ?? []).map((card, n): WaitingSourceItem => {
+    const id = `encounter:${card.encounter.id}`;
+    const details = metDetails(card);
+    return {
+      id,
+      kind: 'encounter',
+      title: `An encounter: ${metWords(details) || card.placeName || 'at a place'}`,
+      actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
+      onAction: (action) => (action === 'done' ? onDone(card) : undefined),
+      card: (
+        <MetEncounterCard
+          card={card}
+          details={details}
+          accent={accent && revealing === null && (accentItem === undefined ? n + (cards ?? []).length === 0 : accentItem === id)}
+          loop={loopFor?.(card) ?? null}
+          onMessage={onMessage ? (words) => onMessage(card, words) : undefined}
+          onDone={() => onDone(card)}
         />
       ),
     };
@@ -342,49 +398,3 @@ export const watchChipWords = (watch: string): string => {
   const parts = /^(\S+) watch(?:(?::| ·)( .*))?$/.exec(watch);
   return parts ? `${parts[1]!}${parts[2] ? `:${parts[2]}` : ''}` : watch;
 };
-
-/** A creature in the card's details: its stat block and count, or (`missing`) the link the packs don't have. */
-export type CreatureLine = (StatBlockRef & { count: string | null; missing?: undefined }) | { missing: string; count: string | null };
-
-/**
- * The stat blocks a row names, as the card's details list them: the row's own `statBlockId` first (its count is the
- * row's, shown as "How many"), then each creature of `statBlockIds` with its own count (pf-2). A listed creature the
- * packs don't have keeps its place, as its link (shown "Not in your packs: <link>", December 5c, frame 3).
- */
-export function creatureLines(row: TableRow, statBlock: (id: string) => StatBlockRef | null): CreatureLine[] {
-  const own = row.statBlockId ? statBlock(row.statBlockId) : null;
-  const listed = (row.creatures ?? []).flatMap((c): CreatureLine[] => {
-    const block = c.statBlockId ? statBlock(c.statBlockId) : null;
-    return block ? [{ ...block, count: c.count }] : c.statBlockId ? [] : [{ missing: c.ref, count: c.count }];
-  });
-  return [...(own ? [{ ...own, count: null }] : []), ...listed];
-}
-
-/** A creature's detail row (sf-6a): its stat block in full, or, from an older caller with none, its description. */
-export const creatureDetail = (block: StatBlockRef & { count: string | null }): BookDetail => ({
-  name: block.name,
-  count: block.count,
-  shown: block.full?.shown ?? { notes: block.description ? [block.description] : [], descriptor: null, groups: [], abilities: [], rest: [], line: [] },
-  source: block.full?.source ?? null,
-});
-
-/**
- * The creatures a row names, in the card's details (sf-6a; page 44, EN1 B): each one a detail row, its tap the one
- * pop-up; one the packs don't have says so in its place, by name. Nothing when there are none.
- */
-export function CreatureRows({ blocks }: { blocks: CreatureLine[] }) {
-  if (blocks.length === 0) return null;
-  return (
-    <ul className="book-detail__list" aria-label="Stat blocks">
-      {blocks.map((block, i) => (
-        <li key={i}>
-          {block.missing !== undefined ? (
-            <span className="book-detail__missing">{countedName(missingWords([block.missing]), block.count)}</span>
-          ) : (
-            <BookDetailRow detail={creatureDetail(block)} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 66, a trait’s bonus hit points (the entry’s button, the ask for the roll, the band on the hit points box, the split after damage, the GM taking them). approved 2026-12-06</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), light and dark.
+     --text-save-line is 06's ruled 12 px for the at-times line (Save row; not built yet). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2); font-weight:600; }
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-save-line:12px; --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-36:36px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --sheet-side-column:320px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px; --device-pc-w:1440px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --light-glow:#B97F1C; --book-label:#B5482C; --bar-track:#E6E4DE; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --light-glow:#E6BA66; --book-label:#C9875A; --bar-track:#2A251E; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); }
+  .bar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .t { text-align:center; font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  /* the Player screen at a sideways tablet: the play column, and the sheet beside (06, Layouts) */
+  .two { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--sheet-side-column) + var(--space-8) * 3); height:calc(100% - var(--tap) - var(--space-3) - var(--tap) - var(--space-4)); }
+  .pc .two { grid-template-columns:minmax(0,1fr) calc(var(--sheet-side-column) + var(--space-8) * 4); }
+  .play { padding:var(--space-4) var(--space-5); overflow:hidden; }
+  .side { padding:var(--space-4); border-left:var(--line-hair) solid var(--rule); background:var(--surface); overflow:hidden; }
+  .one { padding:var(--space-3) var(--space-4); }
+  .tabs { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-around; min-height:calc(var(--tap) + var(--space-4)); border-top:var(--line-hair) solid var(--rule); background:var(--surface); align-items:center; font-size:var(--text-14); color:var(--muted); }
+  .tabs b { color:var(--ink); }
+  .head { display:flex; align-items:flex-start; gap:var(--space-3); flex-wrap:wrap; }
+  .portrait { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--bar-track); border:var(--line-hair) solid var(--rule); flex:none; }
+  .who { min-width:0; }
+  .who .nm { font-family:var(--font-heading); font-size:var(--text-30); font-weight:var(--weight-heading); line-height:1.1; overflow-wrap:anywhere; }
+  .who .sub { font-size:var(--text-14); color:var(--muted); }
+  .rings { display:flex; gap:var(--space-2); flex-wrap:wrap; margin-left:auto; }
+  .hsec { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); margin:var(--space-4) 0 var(--space-2); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  /* the Status ring (06): 52 px, 5 px stroke; tile 72 × 88; beside: words at its right */
+  .ring { display:inline-flex; flex-direction:column; align-items:center; width:72px; min-height:88px; text-align:center; font-size:var(--text-14); line-height:1.2; }
+  .ring.beside { flex-direction:row; width:auto; min-height:var(--tap); gap:var(--space-2); text-align:left; max-width:calc(var(--sheet-side-column) - var(--space-8)); }
+  .ring .w b { display:block; overflow-wrap:anywhere; }
+  .ring .w span { color:var(--muted); }
+  .ring svg { flex:none; }
+  .ring svg .trk { stroke:var(--rule); }
+  .ring svg text { font-family:var(--font-body); font-weight:var(--weight-bold); }
+  /* the HP box, as built: the figure and its squares */
+  .hp { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); }
+  .hp .lbl { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .hp .fig { font-size:var(--text-48); font-weight:var(--weight-bold); line-height:1; }
+  .hp .sq { width:56px; height:56px; border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-24); background:var(--sheet); }
+  .hpbar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--bar-track); margin-top:var(--space-2); }
+  .hpbar i { display:block; height:100%; width:80%; border-radius:var(--radius-pill); background:var(--ink); }
+  .item { display:flex; align-items:center; justify-content:space-between; min-height:var(--tap); border-bottom:var(--line-hair) solid var(--rule); font-size:var(--text-20); }
+  .item .s { font-size:var(--text-14); color:var(--muted); }
+  /* Stat tiles and Save tiles (06): the label in plain words, muted; the figure; the at-times line at 12 px */
+  .tiles { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:var(--space-1); }
+  .tile { background:var(--sheet); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:var(--space-1); text-align:center; min-height:var(--tap); display:flex; flex-direction:column; align-items:center; }
+  .tile .l { font-size:var(--text-14); color:var(--muted); overflow-wrap:break-word; hyphens:none; }
+  .tile .f { font-size:var(--text-24); font-weight:var(--weight-bold); line-height:1.1; }
+  .tile .at { font-size:var(--text-save-line); line-height:1.25; }
+  .tile .at b { color:var(--ink); font-weight:normal; }
+  .tile .at span { color:var(--muted); }
+  .acrow { display:flex; gap:var(--space-2); }
+  .acrow .tile { flex:1; }
+  .acrow .tile .f { font-size:var(--text-36); }
+  /* the Traits section (06, cs-7): trait chips grouped by source */
+  .tg { font-size:var(--text-14); color:var(--muted); margin:var(--space-2) 0 var(--space-1); }
+  .chips { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+  .chip { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius-sheet); background:var(--sheet); box-sizing:border-box; overflow-wrap:anywhere; max-width:100%; }
+  .chip .q { color:var(--muted); }
+  .pip { display:inline-block; width:var(--space-2); height:var(--space-2); border-radius:var(--radius-pill); background:var(--ink); margin-left:var(--space-1); }
+  .pip.o { background:transparent; border:var(--line-hair) solid var(--ink); box-sizing:border-box; }
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--ink); flex:none; font-size:var(--text-20); }
+  /* the pop-up in the book's format (Player tab pop-ups, tfb-1): title, lines with the label colour, Got it */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:calc(var(--tap) * 2); transform:translateX(-50%); width:min(calc(100% - var(--space-4) * 2), var(--device-cut-w)); box-sizing:border-box; background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) auto var(--tap); align-items:center; gap:var(--space-2); }
+  .pop .hd b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); overflow-wrap:anywhere; }
+  .pop .hd .big { font-size:var(--text-36); font-weight:var(--weight-bold); }
+  .pop p { margin:0 0 var(--space-2); }
+  .ln { margin:0 0 var(--space-1); }
+  .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .rows { margin:0 0 var(--space-2); padding:0; list-style:none; }
+  .rows li { display:flex; justify-content:space-between; gap:var(--space-3); min-height:var(--space-6); align-items:center; border-bottom:var(--line-hair) solid var(--rule); }
+  .rows li.at { color:var(--muted); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; max-height:calc(100% - var(--space-8)); overflow:hidden; }
+  .new { border-left:var(--line-selected) solid var(--info); padding-left:var(--space-3); }
+  /* the toast (06, Toast): above the tab bar */
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--tap) + var(--space-4) + var(--space-3)); width:min(calc(100% - var(--space-4) * 2), calc(var(--device-cut-w) - var(--space-5) * 2)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; z-index:6; }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  /* a figure stepper (06, Stepper, figure variant) */
+  .stepper { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .stepper .v { min-width:var(--space-8); text-align:center; font-size:var(--text-24); font-weight:var(--weight-bold); }
+  .ph .hp { flex-wrap:wrap; }
+  .ph .hp .lbl { flex-basis:100%; }
+  .hp .fig { white-space:nowrap; }
+  .grey { filter:grayscale(1); }
+  /* a pick in a pop-up you act in (the Light pick, “Which light?”, page 35): one full-width row a choice, each acting at once */
+  .pick { display:flex; flex-direction:column; gap:var(--space-2); margin:0 0 var(--space-2); }
+  .pick .btn { width:100%; justify-content:flex-start; text-align:left; white-space:normal; flex-direction:column; align-items:flex-start; gap:0; padding:var(--space-2) var(--space-3); }
+  .pick .btn span { font-weight:normal; color:var(--muted); font-size:var(--text-14); }
+  /* ---- page 66's own ---- */
+  /* The HP box and the HP bar as built (src/ui/HpBox.css, parts.css): the bar's own sizes are not tokens there either
+     (12 px tall, a 2 px corner, 4 px at the narrowest; the small bar's 6 px pips); --tap-hp and --circle are the app's. */
+  :root { --tap-hp:56px; --hp-seg-h:12px; --hp-seg-min:4px; --hp-seg-r:2px; --hp-seg-small:6px; --circle:96px; }
+  .hpbox { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-3); margin-top:var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--surface); box-sizing:border-box; }
+  .hpbox .lbl { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); font-variant:small-caps; text-transform:lowercase; color:var(--muted); line-height:1.1; }
+  .hpbox .row { display:flex; align-items:center; gap:var(--space-2); }
+  .hpbox .fig { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:baseline; column-gap:var(--space-2); min-width:0; min-height:var(--tap-hp); }
+  .hpbox .n { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-48); line-height:1; }
+  .hpbox .of { color:var(--muted); }
+  .hpbox .steps { display:flex; flex:none; gap:var(--space-2); }
+  .hpbox .sq { width:var(--tap-hp); height:var(--tap-hp); border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-24); background:var(--sheet); box-sizing:border-box; }
+  .hpbar { display:flex; gap:var(--space-1); width:100%; height:auto; background:none; margin-top:0; border-radius:0; }
+  .hpbar .seg { flex:1 1 0; min-width:var(--hp-seg-min); height:var(--hp-seg-h); border:var(--line-control) solid var(--control); border-radius:var(--hp-seg-r); overflow:hidden; background:var(--sheet); box-sizing:border-box; }
+  .hpbar .seg i { display:block; height:100%; border-radius:0; background:var(--ink); }
+  .hpbar.small { justify-content:center; gap:calc(var(--space-1) / 2); width:auto; }
+  .hpbar.small .seg { flex:0 0 var(--hp-seg-small); min-width:var(--hp-seg-small); height:var(--space-2); border-radius:0; }
+  .hpbar.small.whole .seg { flex-basis:calc(var(--space-6) + var(--space-5)); }
+  /* the bonus band (new; a variant of the HP bar, never a second bar): its words first, then its pips, then where it
+     comes from and when it ends. Told from the bar by its words and its place under it; the boon tone is the third sign. */
+  .band { display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--space-2); row-gap:var(--space-1); }
+  .band b { white-space:nowrap; }
+  .band .pips { display:flex; gap:var(--space-1); flex:0 1 auto; min-width:0; }
+  .band .bp { flex:0 1 var(--space-3); width:var(--space-3); min-width:var(--hp-seg-min); height:var(--hp-seg-h); border:var(--line-control) solid var(--info); border-radius:var(--hp-seg-r); overflow:hidden; background:var(--sheet); box-sizing:border-box; }
+  .band .bp i { display:block; height:100%; background:var(--info); }
+  .band .bp.whole { flex-basis:calc(var(--space-3) * 12 + var(--space-1) * 11); width:calc(var(--space-3) * 12 + var(--space-1) * 11); }
+  .band .src { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; color:var(--muted); font-size:var(--text-14); }
+  /* the party circle (06, S12), drawn short: the portrait, the name, the hit points and the small bar */
+  .circles { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .circle { display:flex; flex-direction:column; align-items:center; gap:var(--space-1); width:calc(var(--circle) + var(--space-2)); padding:var(--space-2) var(--space-1); min-height:var(--tap); text-align:center; font-size:var(--text-14); line-height:1.2; box-sizing:border-box; }
+  .circle .por { width:var(--circle); height:var(--circle); border-radius:var(--radius-pill); background:var(--bar-track); border:var(--line-hair) solid var(--rule); box-sizing:border-box; }
+  .circle .nm { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .circle .chp { display:flex; flex-direction:column; align-items:center; gap:calc(var(--space-1) / 2); }
+  .circle .now { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .circle .cb { font-weight:var(--weight-bold); white-space:nowrap; }
+  .circle .none { color:var(--muted); }
+  /* a pop-up you act in (tfb-1): the book's red heading, its own buttons, no Got it */
+  .pop.act .hd b { color:var(--book-label); }
+  .take { margin:var(--space-2) 0 var(--space-3); }
+  .ask { display:flex; flex-direction:column; align-items:flex-start; gap:var(--space-2); margin:var(--space-3) 0; }
+  .ask p { margin:0; }
+  .ph .pop .ef { flex-wrap:wrap; }
+  /* the Hit points pop-up, variant fit (06, HP box): the number box, Set and Cancel under it, one column */
+  .fit { display:flex; flex-direction:column; align-items:stretch; gap:var(--space-2); width:calc(var(--tap) * 5); margin:var(--space-2) auto 0; }
+  .fit .numbox { min-height:var(--tap-hp); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); display:flex; align-items:center; padding:0 var(--space-3); font-size:var(--text-24); font-weight:var(--weight-bold); box-sizing:border-box; }
+  .fit .ef { margin-top:0; }
+  .fit p { margin:0; }
+  .pop.narrow { width:min(calc(100% - var(--space-4) * 2), calc(var(--tap) * 5 + var(--space-4) * 2)); }
+  .ph .pop.narrow { width:auto; }
+  /* the toast with a second line (the split) */
+  .toast .tw { display:flex; flex-direction:column; min-width:0; }
+  /* the GM's view as the player (page 32): the way back and the view band */
+  .bar.gm { grid-template-columns:auto minmax(0,1fr) var(--tap); gap:var(--space-2); }
+  .bar .back { width:auto; padding:0 var(--space-2); color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .vband { display:flex; flex-wrap:wrap; column-gap:var(--space-3); padding:var(--space-2) var(--space-4); background:var(--selected); border-bottom:var(--line-hair) solid var(--rule); font-size:var(--text-14); }
+  .vband b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stlab { font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 0; }
+  .stlab + .hpbox { margin-top:var(--space-1); }
+  .greyed { filter:grayscale(1); }
+  .ph .who .nm { font-size:var(--text-24); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only. "Fen Rules" stands for the setting. Kindreds, classes, traits, conditions
+// and dice are made up for this page.
+const TONE = { boon:'var(--info)', harm:'var(--danger)', light:'var(--light-glow)', neutral:'var(--ink)' };
+const ringSvg = (frac, tone, sym, size = 52, sw = 5) => {
+  const r = (size - sw) / 2, c = 2 * Math.PI * r, col = TONE[tone];
+  const arc = frac == null ? '' : `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${c*frac} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/>`;
+  return `<svg width="${size}" height="${size}" aria-hidden="true"><circle class="trk" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke-width="${sw}" ${frac == null ? `stroke-dasharray="4 4"` : ''}/>${arc}<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="${col}" font-size="${size/2.6}">${sym}</text></svg>`;
+};
+const ring = (name, left, frac, tone, sym, beside = true) => `<span class="ring${beside ? ' beside' : ''}" role="button" aria-label="${name}, ${left}: open it">${ringSvg(frac, tone, sym)}<span class="w"><b>${name}</b><span>${left}</span></span></span>`;
+const bar = (t) => `<div class="bar"><span class="ico" role="button" aria-label="Menu">☰</span><span class="t">${t}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const tabs = `<div class="tabs" role="tablist"><b>Player</b><span>Pack</span><span>Spells</span><span>Party</span><span>Log</span></div>`;
+const head = (rings, name = 'Bram Underhollow') => `<div class="head"><span class="portrait"></span><div class="who"><div class="nm">${name}</div><div class="sub">Stone kin Lantern Warden, level 5</div></div><div class="rings">${rings}</div></div>`;
+const atHand = `<div class="hsec">At hand</div><div class="item"><span>Reed spear <span class="s">1d6</span></span></div><div class="item"><span>Storm lantern <span class="s">Lit, 4 turns left</span></span></div>`;
+const tile = (l, f, at = '', heard = '') => `<span class="tile" role="button" aria-label="${l} ${f}${at ? ', ' + (heard || at.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')) : ''}: where it comes from"><span class="l">${l}</span><span class="f">${f}</span>${at ? `<span class="at">${at}</span>` : ''}</span>`;
+const at = (n, w) => `<b>${n}</b>&nbsp;<span>vs ${w}</span>`;
+const saves = () => `<div class="hsec">Saves</div><div class="tiles">${tile('Doom', 12, at(10, 'rot'), '10 vs marsh-rot fever')}${tile('Wands', 13)}${tile('Stone', 11)}${tile('Breath', 14, at(13, 'smoke'), '13 vs the smoke of burning peat')}${tile('Spells', 15)}</div>`;
+const acRow = `<div class="acrow">${tile('Armour class', 15, '<span>16 in the dark</span>')}${tile('Attack', '+3')}</div>`;
+const chip = (name, extra = '') => `<span class="chip" role="button" aria-label="${name.replace(/<[^>]+>/g, '')}${extra.replace(/<[^>]+>/g, '')}: open its entry"><span>${name}${extra ? `<span class="q">${extra}</span>` : ''}</span></span>`;
+const LONGT = 'Kin of the Long Halls beneath the Drowned Causeway';
+const traits = () => `<div class="hsec">Traits</div>
+  <div class="tg">Kindred: Stone kin</div><div class="chips">${chip('Dark sight')}${chip('Stone-sure')}${chip(LONGT)}</div>
+  <div class="tg">Class: Lantern Warden</div><div class="chips">${chip('Lantern ward<span class="pip"></span><span class="pip o"></span>')}${chip('Unarmoured grace')}${chip('Far glow', ', lv 7')}</div>
+  <div class="tg">Picked: Hedge gifts</div><div class="chips">${chip('Bark hide')}</div>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const X = `<span class="i44" role="button" aria-label="Close">✕</span>`;
+const pop = (title, body) => `<div class="scrim"></div><div class="pop" role="dialog" aria-label="${title}"><div class="hd"><b>${title}</b><span></span>${X}</div>${body}<div class="ef"><span class="btn" role="button">Got it</span></div></div>`;
+const popAct = (title, body, cls = '') => `<div class="scrim"></div><div class="pop act ${cls}" role="dialog" aria-label="${title}"><div class="hd"><b>${title}</b><span></span>${X}</div>${body}</div>`;
+const toast = (w, w2 = '') => `<div class="toast" role="status"><span class="tw"><span>${w}</span>${w2 ? `<span>${w2}</span>` : ''}</span><span class="u" role="button">Undo</span></div>`;
+
+// ---- the HP bar by the built rule (hpSegments, src/modules/characters/play.ts): one segment a point up to 12,
+// one per 5 above, and past 20 segments one whole bar filled to the share left ----
+const segs = (now, max) => {
+  if (Math.ceil(max / 5) > 20) return { whole: true, fills: [now / max] };
+  const per = max > 12 ? 5 : 1, count = Math.ceil(max / per);
+  return { whole: false, fills: Array.from({ length: count }, (_, i) => Math.max(0, Math.min(1, (now - i * per) / Math.min(per, max - i * per)))) };
+};
+const hpBar = (now, max, small = false) => { const s = segs(now, max); return `<span class="hpbar${s.whole ? ' whole' : ''}${small ? ' small' : ''}" aria-hidden="true">${s.fills.map((f) => `<span class="seg"><i style="width:${Math.round(f * 100)}%"></i></span>`).join('')}</span>`; };
+// the band's pips: one a point up to 12; above 12, one block as long as twelve pips, so the band never grows as it
+// drains (the bar's count by fives needs a most to count against, and a bonus has none)
+const pips = (n) => n > 12 ? `<span class="pips" aria-hidden="true"><span class="bp whole"><i></i></span></span>` : `<span class="pips" aria-hidden="true">${'<span class="bp"><i></i></span>'.repeat(n)}</span>`;
+// 06's ruled words: "+{N} bonus". The source and its end after it are the designer's reading (R5).
+const band = (n, src = 'Bark hide', ends = 'until you rest') => n ? `<div class="band" role="img" aria-label="${n} bonus hit points from ${src}, ${ends}"><b>+${n} bonus</b>${pips(n)}<span class="src">${src}, ${ends}</span></div>` : '';
+const hpBox = (now, max, bonus = 0, src = 'Bark hide') => `<div class="hpbox" role="group" aria-label="Hit points"><span class="lbl">hit points</span><div class="row"><span class="fig" role="button" aria-label="Hit points ${now} of ${max}${bonus ? `, and ${bonus} bonus` : ''}. Type a value"><span class="n">${now}</span><span class="of">of ${max}</span></span><span class="steps"><span class="sq" role="button" aria-label="Take 1 damage">−</span><span class="sq" role="button" aria-label="Heal 1">+</span></span></div>${hpBar(now, max)}${band(bonus, src)}</div>`;
+const circle = (name, now, max, bonus = 0, show = true) => `<span class="circle" role="button" aria-label="${name}${show ? `, ${now} of ${max} hit points${bonus ? `, and ${bonus} bonus` : ''}` : ''}: open"><span class="por"></span><span class="nm">${name}</span>${show ? `<span class="chp"><span><b class="now">${now}</b> of ${max}</span>${hpBar(now, max, true)}${bonus ? `<span class="cb">+${bonus} bonus</span>` : ''}</span>` : ''}</span>`;
+const circles = `<div class="circles">${circle('Bram', 22, 27, 4)}${circle('Ada', 9, 9)}${circle('Cole', 999, 999, 999)}</div>`;
+
+// ---- the screens ----
+const R1 = ring('Lamp-dazzle', 'until you rest', 1, 'harm', 'L');
+const side = `${acRow}${saves()}${traits()}`;
+const gmBar = `<div class="bar gm"><span class="ico back" role="link" aria-label="Back to Players">‹ Players</span><span class="t">Bram Underhollow</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const vband = `<div class="vband" role="status"><b>Tom’s view of Bram Underhollow</b><span>What you do here is logged as yours.</span></div>`;
+const player = (hp, extra = '', gm = false) => `${gm ? gmBar + vband : bar('Bram Underhollow')}<div class="two"><div class="play">${head(R1)}${hp}${atHand}</div><div class="side">${side}</div></div>${tabs}${extra}`;
+const phone = (hp, extra = '', gm = false) => `${gm ? gmBar + vband : bar('Bram Underhollow')}<div class="one">${head('', 'Bram Underhollow')}${hp}${atHand}</div>${tabs}${extra}`;
+const sheetPh = (extra = '') => `${bar('Sheet')}<div class="one">${acRow}${saves()}${traits()}</div>${tabs}${extra}`;
+
+// ---- 66-A: the trait's entry with its button (pp-28, "When it is offered") ----
+const entry = pop('Bark hide', `<p>Your skin toughens like old bark when you rest among trees.</p>
+  <p class="ln"><span class="lb">Counts</span>+1 to armour class. Bonus hit points at your level (5): 2d4, until you rest.</p>
+  <div class="take"><span class="btn" role="button">Take bonus hit points</span></div>
+  <p class="ln"><span class="lb">From</span>Picked: Hedge gifts</p>`);
+const fA1 = dev('tab', '66-A1-entry-take-tablet', player(hpBox(22, 27), entry));
+const fA2 = dev('ph', '66-A2-entry-take-375', sheetPh(entry));
+
+// ---- 66-B: the ask for the roll (pp-28, "Who rolls") ----
+// The split's and the ask's words in one place, so a change of words is one line.
+const ask = (v, left = 0) => popAct('Take bonus hit points', `<p>Bark hide’s bonus hit points, at your level (5). They last until you rest.</p>
+  ${left ? `<p><b>You have +${left} bonus left.</b> This roll takes its place: it is not added.</p>` : ''}
+  <div class="ask"><p><b>Roll 2d4</b>, then set what you rolled.</p>
+  <div class="stepper"><span class="btn" role="button" aria-label="One less">−</span><span class="v" aria-label="Your roll: ${v}">${v}</span><span class="btn" role="button" aria-label="One more">+</span></div>
+  <p class="small">2d4 rolls 2 to 8.</p></div>
+  <div class="ef"><span class="btn" role="button">Back</span><span class="btn pri" role="button">Take ${v} bonus hit points</span></div>`);
+const fB1 = dev('tab', '66-B1-ask-roll-tablet', player(hpBox(22, 27), ask(4)));
+const fB2 = dev('tab', '66-B2-ask-replaces-tablet', player(hpBox(22, 27, 2), ask(7, 2)));
+const fB3 = dev('ph', '66-B3-ask-replaces-375', phone(hpBox(22, 27, 2), ask(7, 2)));
+
+// ---- 66-C: the HP box with its band ----
+const st = (w) => `<p class="stlab">${w}</p>`;
+const fC1 = dev('tab', '66-C1-band-4-tablet', player(hpBox(22, 27, 4), toast('Took 4 bonus hit points from Bark hide')));
+const statesTab = `${bar('The hit points box and its band')}<div class="two" style="height:calc(100% - var(--tap) - var(--space-3))"><div class="play">${st('No bonus hit points: the box as built, no band and no gap for one')}${hpBox(22, 27)}${st('4 bonus hit points')}${hpBox(22, 27, 4)}${st('999, with a 48-letter trait name')}${hpBox(999, 999, 999, LONGT)}</div><div class="side">${st('12 bonus hit points: twelve pips, the most; above 12 the pips are one block of that length (as 999 beside)')}${hpBox(31, 40, 12)}<div class="hsec">What the others see</div><p class="small">The party circle, where a player may see the others’ hit points: the words under the small bar, no pips. Ada has none. With hit points hidden from the others, the band is hidden with them.</p>${circles}</div></div>`;
+const fC2 = dev('tab', '66-C2-band-states-tablet', statesTab);
+const fC3 = dev('pc', '66-C3-band-4-pc', player(hpBox(22, 27, 4)));
+const fC4 = dev('ph', '66-C4-band-4-375', phone(hpBox(22, 27, 4), toast('Took 4 bonus hit points from Bark hide')));
+const fC5 = dev('ph', '66-C5-band-states-375', `<div class="one">${st('No bonus hit points: the box as built')}${hpBox(22, 27)}${st('4 bonus hit points')}${hpBox(22, 27, 4)}${st('999, with a 48-letter trait name')}${hpBox(999, 999, 999, LONGT)}</div>`);
+const fC6 = dev('ph', '66-C6-band-grey-375', `<div class="one">${st('What the others see, at 375')}${circles}<div class="greyed">${st('The same in grey, and the box')}${circles}${hpBox(22, 27, 4)}</div></div>`);
+
+// ---- 66-D: the split after damage (pp-28, "Damage"; 06's ruled words) ----
+const split = (b, h) => `${b} from bonus HP · ${h} from HP`;
+const fD1 = dev('tab', '66-D1-split-crosses-tablet', player(hpBox(20, 27), toast('Took 6 damage, 20 of 27', split(4, 2))));
+const fD2 = dev('tab', '66-D2-split-within-tablet', player(hpBox(22, 27, 1), toast('Took 3 damage, 22 of 27', split(3, 0))));
+const fD3 = dev('ph', '66-D3-split-crosses-375', phone(hpBox(20, 27), toast('Took 6 damage, 20 of 27', split(4, 2))));
+const hpPop = popAct('Hit points', `<div class="fit"><span class="numbox" role="textbox" aria-label="Hit points">20</span><div class="ef"><span class="btn pri" role="button">Set</span><span class="btn" role="button">Cancel</span></div><p class="small">+4 bonus stays as it is.</p></div>`, 'narrow');
+const fD4 = dev('tab', '66-D4-typed-leaves-bonus-tablet', player(hpBox(22, 27, 4), hpPop));
+
+// ---- 66-E: the GM takes them for a character (pp-28, "Who") ----
+const fE1 = dev('tab', '66-E1-gm-takes-tablet', player(hpBox(22, 27), entry, true));
+const fE2 = dev('ph', '66-E2-gm-takes-375', phone(hpBox(22, 27), ask(4), true));
+
+document.getElementById('out').innerHTML = `
+<h1>Page 66: a trait’s bonus hit points (the player and pack loop, pp-33)</h1>
+<p class="note"><b>Approved 2026-12-06: the tablet and PC frames by Francis (“66 approved”; he picked no critique finding, so none is applied, A and B below are confirmed and R1 to R8 are taken as drawn); the phone frames by Claude, the same day, after the audit (its last row, below; no fix).</b> Drawn 2026-12-05 for ticket #637 (PPhp2), as pp-33 of <code>docs/specs/player-pack-loop.md</code> asks: nothing a person sees of a trait’s bonus hit points is built before this page is approved. Five drawings: A the trait’s entry with its button; B the ask for the roll; C the hit points box with its band; D the split after damage; E the GM taking them for a character. Tablet landscape first (Francis’s), the PC where it differs (66-C3 only), then the phone (Claude’s). Drawn in page 64’s format from 06’s component rows and the built parts’ own styles (the HP box, the HP bar and its segment rule), not from pictures of the built app: the play column is its head, hit points and At hand.</p>
+
+<h1>Ruled so far (what this page starts from)</h1>
+<table class="sc">
+<tr><th>Part</th><th>In force</th><th>Home</th></tr>
+<tr><td>Who may</td><td>The player for their own character, the GM for anyone (a hireling: the employer); logged, with Undo. “Add bonus HP…” by hand in the character’s ⋯ is M6’s, not this page’s.</td><td>03 (2026-10-29); pp-28, pp-32</td></tr>
+<tr><td>What is kept</td><td>One amount, its source and an optional end. Damage takes it first; it ends on its timer, at the rest (until rest) or at 0, with no toast. Public like HP.</td><td>04; pp-32</td></tr>
+<tr><td>The band</td><td>The HP bar shows bonus hit points as a separate band after it, a named variant of the HP bar, never a second bar.</td><td>05; 06 (HP bar); pp-33</td></tr>
+<tr><td>The words</td><td>The band: “+{N} bonus”. The split: “{N} from bonus HP · {N} from HP”. A change of words is Francis’s, on this page.</td><td>06 (2026-10-29); pp-33</td></tr>
+<tr><td>Page 14’s states frame</td><td>Its band (“4 bonus hit points” over four pips) was never approved, and its words are not 06’s. This page starts from 06’s words, not from that frame.</td><td>december/14, P5</td></tr>
+<tr><td>The HP bar</td><td>Segmented: one segment a point up to 12, one per 5 above, part-filled; past 20 segments one whole bar. Beside “N of M”, never alone. Small in the party circle.</td><td>06 (HP bar)</td></tr>
+<tr><td>The HP box</td><td>“hit points”, the figure at 48 (its tap opens the Hit points pop-up to type a value), − and + as 56 px squares 8 px apart, then the bar. Taps within two seconds fold into one change with one Undo toast (“Took 3 damage, 5 of 8”). Someone who may not change it still sees the squares; a tap says who may.</td><td>06 (HP box, 2026-11-08)</td></tr>
+<tr><td>The trait’s entry</td><td>The book’s format, ending with Got it. The Counts line after what the trait does: “Bonus hit points at your level (5): 2d4, until you rest”. The button comes after it: one plain block, “Take bonus hit points”, only on a trait that grants them.</td><td>64-A3, A6 (approved 2026-12-05); pp-28</td></tr>
+<tr><td>The ask</td><td>The dice named for the character’s level; whoever takes them sets the roll with the figure stepper (− and + at 44 px, 8 px apart, a step at the limit says why, never greyed), as + Status asks a caster’s level. A worked-out figure is not asked.</td><td>64-C4; 06 (Stepper); pp-28</td></tr>
+<tr><td>Voice</td><td>No middle dot in the app’s words (rule 11, 2026-11-07, later than the split’s words; a test fails on it). See finding 1.</td><td>06 (Words and voice)</td></tr>
+</table>
+
+<h1>To confirm on this page</h1>
+<table class="sc">
+<tr><th></th><th>What</th><th>Where it is drawn</th></tr>
+<tr><td><b>A</b></td><td><b>Francis confirms: they are taken at any time, from the trait’s entry.</b> The setting’s rule says how many and how long, never how often, so the table says when, not the app. The app never offers them by itself, at a rest or at an expedition’s start.</td><td>66-A1</td></tr>
+<tr><td><b>B</b></td><td><b>Francis confirms: a new roll replaces what is left; it is never added.</b> The ask says so before the roll is set, and Undo puts back what was there.</td><td>66-B2</td></tr>
+<tr><td>R1</td><td>Reading (pp-33): the hit points box’s − taps are damage, and damage takes the bonus first. + heals hit points and never refills the bonus (pp-32).</td><td>66-D1, D2</td></tr>
+<tr><td>R2</td><td>Reading (pp-33): a figure typed in the Hit points pop-up sets hit points and leaves the bonus as it is.</td><td>66-D4</td></tr>
+<tr><td>R3</td><td>Reading (pp-33): the GM takes them for a character from the trait’s entry, on the GM’s view of that character’s screen. Nothing differs but the view’s own top (page 32).</td><td>66-E1</td></tr>
+<tr><td>R4</td><td>Reading (pp-33): the others see the band wherever they see the HP bar. On the small bar (the party circle; the card after an expedition ends) it is its words alone, “+4 bonus”.</td><td>66-C2, C6</td></tr>
+<tr><td>R5</td><td>Reading (new here): the band’s look. Its words first, “+4 bonus” (06); then its pips in the boon tone, one a point up to 12 and, above 12, one block as long as twelve pips, so the band never grows as it drains (the bar’s count by fives needs a most, and a bonus has none); then, muted, what gave them and when they end, “Bark hide, until you rest”.</td><td>66-C1, C2</td></tr>
+<tr><td>R6</td><td>Reading (new here): the ask opens at the middle of what the dice can roll (5 for 2d4), the likeliest roll, so the fewest taps.</td><td>66-B1</td></tr>
+<tr><td>R7</td><td>Reading (new here): with no damage pad in this loop, the split is the second line of the hit points Undo toast, and of the log’s line. Taking them has its own toast, “Took 4 bonus hit points from Bark hide”, with Undo.</td><td>66-C1, D1</td></tr>
+<tr><td>R8</td><td>Reading (new here, words only): someone who may not change the character still sees the button; its tap opens the blocked pop-up, “Only Bram’s player and the GM can take Bram’s bonus hit points.”, as the HP box’s squares do.</td><td>Not drawn</td></tr>
+</table>
+
+<h1>A. The trait’s entry, with its button</h1>
+${frame('66-A1', '<b>Tablet, Bark hide’s entry, opened from its chip.</b> After the Counts line, one plain button, “Take bonus hit points”. It is there at any time (to confirm, A): no count of uses, no “once a rest”. A trait that grants none has no button. Got it stays the entry’s way out; nothing here is the accent. Behind it the hit points box has no band yet.', pair(fA1))}
+${frame('66-A2', '<b>Phone, 375 (Claude’s).</b> The entry as the sheet from the foot of the full sheet; the button under the Counts line, 44 px tall, about 12 px from the line above and the line under.', pair(fA2))}
+
+<h1>B. The ask for the roll</h1>
+${frame('66-B1', '<b>Tablet, the button tapped.</b> A pop-up you act in (the book’s red heading, its own buttons, no Got it). It names the dice for the character’s level, “Roll 2d4”, and the figure stepper takes the roll: it opens at 5 (R6) and is drawn here stepped to the 4 rolled. The line under it says what the dice can roll; − at 2 or + at 8 says “2d4 rolls 2 to 8.” in a toast and changes nothing. The accent button names the result. Back returns to the entry; ✕ closes both; neither changes anything. A trait whose figure is worked out, not rolled, skips this: its button takes them at once, with the toast of 66-C1.', pair(fB1))}
+${frame('66-B2', '<b>Tablet, the same with 2 left from an earlier roll (to confirm, B).</b> One more line, before the dice: “You have +2 bonus left. This roll takes its place: it is not added.” No second question: Undo on the toast puts the 2 back. A roll lower than what is left still replaces it; Back keeps what is there.', pair(fB2))}
+${frame('66-B3', '<b>Phone, 375.</b> The same ask as the sheet from the foot, with the line about what is left. Back and the accent on one row; the accent’s words fit at 375 with a three-figure roll.', pair(fB3))}
+
+<h1>C. The hit points box with its band</h1>
+${frame('66-C1', '<b>Tablet, just after taking 4.</b> Under the bar, the band: “+4 bonus”, four pips, and what gave them and when they end. The figure stays “22 of 27”: the bonus is never added into it. The toast says what was taken, with Undo. The band is no tap of its own (the trait’s chip opens the entry). When they end, at the rest or at 0, the band goes with no toast.', pair(fC1))}
+${frame('66-C2', '<b>Tablet, the states side by side</b> (not a screen: the parts in question only). None: the box exactly as built. 4. 999 with a 48-letter name: one block as long as twelve pips, the name on its own line under it. Right: 12, the most pips there are, and what the others see in the party circle.', pair(fC2))}
+${frame('66-C3', '<b>PC (1440).</b> Both columns are wider, so the bar’s segments stretch and the band’s pips do not: they keep their size and stay at the row’s start. Nothing else on this page differs on a PC.', pair(fC3))}
+${frame('66-C4, C5', '<b>Phone, 375.</b> The band under the bar; the source takes its own line when the row is full. The states: none, 4, and 999 with the long name wrapping inside the box.', pair(fC4) + gap + pair(fC5))}
+${frame('66-C6', '<b>Phone, 375: the others’ view, and the band in grey.</b> Top, in colour. Below, the same and the box in grey: the band is told from the bar by its words (“+4 bonus”) and its place (its own row under the bar); the boon tone is a third sign, not the only one. The measured contrast is in the self-review.', pair(fC6))}
+
+<h1>D. The split after damage</h1>
+${frame('66-D1', '<b>Tablet, six taps on − from 22 of 27 with +4 (R1).</b> The bonus goes first, then hit points: 20 of 27 and no band. The Undo toast keeps its built first line and gains the split as its second (R7), in 06’s ruled words; it updates as the taps fold, and one Undo puts both figures back. The log’s line says the same.', pair(fD1))}
+${frame('66-D2', '<b>Tablet, three taps instead.</b> All of it comes off the bonus: +1 left, hit points unchanged. The ruled words give “3 from bonus HP · 0 from HP” (finding 2 proposes a shorter line here).', pair(fD2))}
+${frame('66-D3', '<b>Phone, 375.</b> The crossing case, where the toast is longest: two lines and Undo.', pair(fD3))}
+${frame('66-D4', '<b>Tablet, a figure typed (R2).</b> The Hit points pop-up as built (the fitted form: the number, Set and Cancel), with one line more while a bonus is held: “+4 bonus stays as it is.” Typing sets hit points only. Drawn from 06’s description of the pop-up, not from a picture of it.', pair(fD4))}
+
+<h1>E. The GM takes them for a character</h1>
+${frame('66-E1', '<b>Tablet, the GM’s view of Bram’s screen (page 32), the same entry.</b> The view’s own top (the way back, “‹ Players”, and the view band) is all that differs: the button, the ask, the band and the toasts are the player’s, word for word. The log says who did it. The view band is drawn in words only, without its eye.', pair(fE1))}
+${frame('66-E2', '<b>Phone, 375.</b> The ask in the GM’s view.', pair(fE2))}
+
+<h1>Critique (impeccable critique, a condensed port read and followed by hand by the drawer after opening the pictures: no detector or script of the skill ran, and it is not an independent read)</h1>
+<p class="note"><b>Score, for reading: 30 of 40</b> (status 3, language 3, control 4, consistency 3, error prevention 3, recognition 3, flexibility 2, minimalism 3, recovery 3, help 3). Walked as: a player hit in a fight, on a phone, glancing at what is left; a player new to the trait who does not know the app keeps the bonus; the GM taking them for a player who is away; someone using a screen reader (labels only, see Not checked). What works: the bonus never enters “22 of 27”; the band says what, from what and until when without a tap; nothing is asked twice, and both toasts carry Undo. The findings alone carry bare numbers, from 1; Francis picks them by number. The two things to confirm are A and B, and the readings R1 to R8, at the top.</p>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed (the command that would do it)</th><th>The drawer’s lean</th></tr>
+<tr><td>1</td><td><b>The split’s middle dot breaks the app’s own voice rule</b> (66-D1, D2, D3). “4 from bonus HP · 2 from HP” was ruled on 2026-10-29; rule 11, “no middle dot”, is later (2026-11-07) and a test fails on “ · ”.</td><td>“4 from bonus HP, 2 from HP” (clarify). One string; the three pictures are redrawn.</td><td><b>Take it.</b> As drawn it cannot pass the app’s checks.</td></tr>
+<tr><td>2</td><td><b>“0 from HP”</b> (66-D2). When the bonus takes all of it, the ruled words give “3 from bonus HP · 0 from HP” under “Took 3 damage, 22 of 27”, where hit points did not move.</td><td>When nothing reaches hit points, the second line reads “All from bonus HP, +1 bonus left” (clarify).</td><td><b>Take it.</b> It says what the player needs next: what is left.</td></tr>
+<tr><td>3</td><td><b>Three names for one thing</b>: “bonus hit points” (the button, the Counts line, the toast), “+4 bonus” (the band), “bonus HP” (the split). Voice rule 7 asks one name.</td><td>Keep 06’s two short forms where room is short (the band, the toast’s second line) and “bonus hit points” wherever a sentence says it. No change drawn (clarify).</td><td>Leave as drawn: the short forms are 06’s and keep the toast to two lines at 375.</td></tr>
+<tr><td>4</td><td><b>A roll of many dice is many taps</b> (66-B1). From the middle, 2d4 is three taps at most; a roll of eight dice would be dozens.</td><td>The figure also takes typing (06’s typed stepper in place of the figure stepper), − and + kept (adapt). A change to what pp-28 rules, and a little more to build.</td><td>Leave as ruled, unless a setting’s trait rolls more than three or four dice.</td></tr>
+<tr><td>5</td><td><b>Four steps to take them</b> (66-A1, B1): the chip, the button, the roll, the accent. The entry is two levels from the box where the result shows.</td><td>None drawn. A shorter road (a row on the hit points box) is a new place for the action, against pp-28’s “from the trait’s entry” (distill).</td><td>Leave: it is done once a rest or so, and the entry is where the rule is read.</td></tr>
+<tr><td>6</td><td><b>The band’s third piece</b> (66-C1, C4, C5): “Bark hide, until you rest” is one more thing on the row a player glances at in a fight, and with a long name it takes two lines more at 375.</td><td>Drop it from the band and keep it in the entry and in what a screen reader hears; or keep only “until you rest” (quieter).</td><td>Keep as drawn: “when do I lose these?” is answered without a tap, which is pp-28’s point.</td></tr>
+<tr><td>7</td><td><b>A second colour on the hit points box</b> (66-C1, C6). The pips take the boon tone; in grey, on dark, they sit close to the bar’s own tone (1.84 to 1 against it).</td><td>Ink pips, told by words and place alone (quieter); or as drawn.</td><td>Keep the boon tone: it means what a boon’s Status ring means, and the words and the place carry it without the colour. Francis judges from 66-C6.</td></tr>
+</table>
+
+<h1>Self-review, and the phone audit (impeccable audit and Hallmark’s rules, both read and applied by hand; the contrast is measured on the pictures; overflow and targets are measured in the page as it is rendered, by the drawer’s own script, in WebKit)</h1>
+<table class="sc">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the band (amount, source, end), a toast for the taking and for each burst of damage. Match: the setting’s trait name; 06’s words. Control: Back, ✕, Undo on both toasts; nothing is taken until the accent. Consistency: built parts only (the entry, the Stepper’s figure variant, the HP box, the HP bar, the Toast, the Hit points pop-up, the party circle, the view band); one new variant, the HP bar’s band. Error prevention: the dice’s range under the stepper, the line about what a new roll replaces. Recognition: the dice named, never remembered. Flexibility: 2, finding 4. Minimalism: one button on the entry, one row on the box, one line on the toast. Recovery: a step at the limit says why; Undo. Help: the entry itself.</td></tr>
+<tr><td>Every state</td><td>Drawn: none held (the box as built), 4, 12, 999; taking for the first time and with some left; damage crossing into hit points and staying inside the bonus; a typed figure; the GM’s view; the others’ view, one of them with none. In words only: a worked-out figure taken with no ask (66-B1); a step at the limit (66-B1); a trait that grants none (66-A1); someone who may not change the character (R8); hit points hidden from the others (66-C2); the band going at a rest or at 0 with no toast (66-C1); + never refilling the bonus (R1); − at 0 hit points with a bonus held still takes the bonus. Not drawn: loading, error and offline (as built for the entry and the HP box; nothing new is asked of them here); the toast with a 48-letter trait name (it wraps to a third line).</td></tr>
+<tr><td>Contrast, measured on the pictures (light / dark); each matches the figure worked out from the tokens</td><td>The band’s words on the box 15.82 / 14.63. Its source, muted at 14 px, 6.31 / 7.63. A pip on the box 6.24 / 7.98 (a graphic: 3 to 1 needed). The bar on the box 15.82 / 14.63. Worked out only: a pip on its own empty part 7.05 / 7.88; the ask’s red heading on the pop-up 5.35 / 5.26 (24 px); ink on the pop-up 17.89 / 13.01; muted at 14 px on the pop-up 7.13 / 6.79; the accent’s words 10.43 / 6.42; the toast’s words 17.11 / 15.87; the view band’s words 14.78 / 11.45; the way back, “‹ Players”, 9.22 / 5.92; a control’s edge on the box 3.32 / 3.87.</td></tr>
+<tr><td>Colour alone (the greyscale strip, 66-C6)</td><td>The band is told from the bar three ways: its words (“+4 bonus”), its place (its own row under the bar, never joined to it) and its pips’ fixed width against the bar’s stretched segments. The tone is extra. A pip against the bar, in colour: 2.54 / 1.83; in grey: 2.40 / 1.84 (measured: #555555 against #171717 in light, #AEAEAE against #EAEAEA in dark). So by tone alone the dark band is weak; it does not rest on tone. In the party circle there are no pips at all, only the words.</td></tr>
+<tr><td>44 px, 8 px between (measured in the page, every frame; with a pop-up open, the pop-up’s own targets only)</td><td>No target under 44 px and no two targets closer than 8 px (the save tiles are one set, 4 px apart as built, t44-1). The button on the entry 44 px tall, about 12 px from the line above and the line under; the stepper’s − and + 44 px, 8 px from the figure; the box’s squares 56 px, 8 px apart; Back and the accent 8 px apart; Undo 44 px.</td></tr>
+<tr><td>375 px (measured in the page)</td><td>Nothing runs past the screen’s edge or a pop-up’s in any phone frame. The accent stays on Back’s row, one line, with a three-figure roll (“Take 120 bonus hit points”, 222 px). The band’s source wraps to its own lines inside the box (66-C5). The split’s toast is two lines and Undo (66-D3).</td></tr>
+<tr><td>Messy data</td><td>999 of 999 with +999 bonus from a 48-letter trait name; 12 (the most pips); 0 from HP (66-D2); a remainder of 1; a long character name in the view band is cut with “…” as page 32 rules (not drawn long here).</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>Nothing greyed: a step at the limit says why. No confirm: replacing what is left is said in the ask and undone from the toast. One accent a screen: the ask’s “Take 4 bonus hit points”, the Hit points pop-up’s Set; none on the entry.</td></tr>
+<tr><td>Phone frames (Claude’s): the audit</td><td>66-A2, B3, C4, C5, C6, D3, E2. Accessibility: contrast as above; every target named (“Take 1 damage”, “Heal 1”, “One less”, “One more”, “Your roll: 7”, the band heard as “4 bonus hit points from Bark hide, until you rest”, the figure as “Hit points 22 of 27, and 4 bonus. Type a value”); focus rings not drawn. Theming: tokens only, light and dark both rendered; the bar’s own sizes are the built ones, named at the top of the stylesheet. Responsive: no overflow, targets as measured. Performance: not a thing a drawing has. <b>Result: no fault found that blocks; two notes.</b> (a) The band with a long source takes two lines more of the box at 375 (66-C5): accepted, finding 6. (b) The ask’s sheet covers the hit points box at 375 (66-B3), so what is held is read in the ask’s own line, which is why that line is there. Hallmark, as an app screen (its Floor only): tokens throughout; no button label wraps at 375; contrast held; no card in a card. Kept against its Floor because 06 rules them: the box’s label in small capitals (page 38, fix 9), and the split’s middle dot until finding 1 is ruled. <b>The phone frames are Claude’s to approve, by the driver:</b> approved 2026-12-06, after the audit in the last row.</td></tr>
+<tr><td>Phone audit before approval (2026-12-06, a second pass by another worker)</td><td>impeccable audit and Hallmark’s Floor, read and applied by hand on the seven phone pictures (66-A2, B3, C4, C5, C6, D3, E2), both modes, at full size. <b>No fault that breaks a rule on the phone alone; nothing redrawn.</b> (1) The split’s middle dot (66-D3) breaks 06’s voice rule 11 and Hallmark’s Floor 10, but the same words are on 66-D1 and D2, approved as drawn, with finding 1 not picked: left for the driver to raise, not changed on the phone alone. (2) The box’s label in small capitals (all but A2) against Hallmark’s Floor 9: kept, 06 rules it. (3) Contrast re-measured on 66-C4: the band’s source 6.31 / 7.63, the toast 17.11 / 15.87, as above. (4) Targets read off the pictures: the entry’s button and Got it 44 px; the stepper’s − and + 44 px with the figure between; the box’s squares 56 px, 8 px apart; Back and the accent 9 px apart; nothing past the edge. (5) The toast in 66-C4 wraps the trait’s name to a second line; Undo stays on one line: no rule broken. (6) In 66-C6, dark and grey, a pip sits at 1.84 to 1 against the bar; the band is told by words and place, so colour is not alone. (7) Two sizes in the stylesheet are not tokens (the party circle’s 72 px, the box’s 56 px squares): the built parts’ own sizes, as on the tablet frames. Not checked: no browser ran in this pass (overflow and targets from the pictures, not re-measured in the page); focus rings, a screen reader, Larger text.</td></tr>
+<tr><td>Pictures opened</td><td>All 34, after the last render: the phone frames at full size in both modes; the tablet and PC frames at half or two thirds size in both modes, and 66-A1, B2, C1, C2, C3, D1, D4 and E1 at full size in one mode at an earlier render.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; keyboard focus; Chromium (the pictures are WebKit’s). The frames beside pictures of the built screens: the Hit points pop-up (66-D4) and the party circle are drawn from 06 and the parts’ styles; the entry is drawn as page 64 draws it, with an ink heading and without its Pin star; the view band without its eye, and the GM’s tablet view with the tabs at the foot where page 32 has the rail; ☰, ⋯, ✕, − and + stand in for the app’s icons. The card after an expedition ends also shows the HP bar and is not drawn. How the band behaves once M6 moves hit points to their own table (pp-32).</td></tr>
+<tr><td>What it costs to build</td><td>As pp-33 lists for PPhp2. Beyond it, from this page: the toast’s second line (the burst’s words gain the split); the line in the Hit points pop-up; the small bar’s words in the party circle and on the card after an expedition ends. Finding 4’s fix, if picked, is extra.</td></tr>
+</table>
+
+`;
+</script>
+</body>
+</html>
