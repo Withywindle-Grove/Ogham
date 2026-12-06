@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { argChars, changedPaths, chunkPaths, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -31,6 +31,15 @@ describe('the quick check compares a ticket branch with its integration branch',
     expect(defaultBase('bog-loop-664-lantern-two', remotes)).toBe('origin/bog-loop-664-lantern');
   });
 
+  // A spec branch whose name starts with another spec's name (`bog-loop-2` beside `bog-loop`) was cut from main, so it
+  // shares no work with that branch that main lacks: it compares with origin/main (review of #710, finding 10).
+  it('skips a prefix branch the current branch was not cut from', () => {
+    const cutFrom = (name) => name === 'origin/bog-loop-664-lantern';
+    expect(defaultBase('bog-loop-2', remotes, () => false)).toBe('origin/main');
+    expect(defaultBase('bog-loop-664-lantern-two', remotes, cutFrom)).toBe('origin/bog-loop-664-lantern');
+    expect(defaultBase('bog-loop-664-lantern-two', remotes, (name) => name === 'origin/bog-loop')).toBe('origin/bog-loop');
+  });
+
   // Any other branch, the integration branch itself, and a detached HEAD compare with origin/main.
   it('takes origin/main otherwise', () => {
     expect(defaultBase('bog-loop', remotes)).toBe('origin/main');
@@ -53,6 +62,20 @@ describe('the quick check keeps each command line short enough for Windows', () 
     expect(chunkPaths(['src/a.ts', 'src/b.ts', 'src/c.ts'], 18)).toEqual([['src/a.ts', 'src/b.ts'], ['src/c.ts']]);
     expect(chunkPaths(['src/a-very-long-name.ts', 'src/b.ts'], 10)).toEqual([['src/a-very-long-name.ts'], ['src/b.ts']]);
     expect(chunkPaths([], 10)).toEqual([]);
+  });
+});
+
+describe('the quick check counts its fixed arguments in the limit', () => {
+  // The related tests' command line also carries the reporters and the exclude list: their paths get only what is left
+  // of the limit, so the whole line stays within it (review of #710, finding 4).
+  it('leaves the paths the limit minus the fixed arguments and their spaces', () => {
+    expect(pathChars(6000, [])).toBe(6000);
+    expect(pathChars(6000, ['vitest', 'related'])).toBe(6000 - 'vitest related'.length - 1);
+  });
+
+  // Fixed arguments as long as the limit leave room for one path a part, never none.
+  it('leaves at least one character', () => {
+    expect(pathChars(10, ['a-very-long-reporter-flag'])).toBe(1);
   });
 });
 

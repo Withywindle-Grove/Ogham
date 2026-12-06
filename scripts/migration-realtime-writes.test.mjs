@@ -6,6 +6,8 @@
 // - A table outside the publication, and a comment that names a publication table, are not refused.
 // - A line `-- realtime-ok: <reason>` allows the next one flagged statement after it, and only one; a marker with no
 //   reason allows nothing and is a problem itself.
+// - A direct write to the seen stamps is one flagged statement, so one marker allows it (review of #710, finding 2).
+// - Dropping or altering the bump function, and a policy that reads seen_rev, are not refused (review of #710, finding 8).
 // - Only new migrations are checked: newer than the newest on origin/main and on no remote branch (a pushed one may
 //   be applied to the test project, and an applied migration is never edited).
 // - With no origin/main (a fresh CI checkout of a pull request), the check passes with a note.
@@ -59,6 +61,29 @@ describe('the statements it flags', () => {
     ]);
   });
 
+  it('counts a direct write to the seen stamps once', () => {
+    const sql = [
+      'update public.campaign_rules_revs set seen_rev = seen_rev + 1;',
+      'insert into public.campaign_rules_revs (campaign_id, seen_rev) values (c, 1)',
+      '  on conflict (campaign_id) do update set seen_rev = excluded.seen_rev;',
+    ].join('\n');
+    expect(realtimeWrites(sql, TABLES)).toEqual([
+      { line: 1, what: 'a bump of the seen stamps (every device fetches its pack cache again)' },
+      { line: 2, what: 'a bump of the seen stamps (every device fetches its pack cache again)' },
+    ]);
+  });
+
+  it('leaves the bump function being dropped or altered, and a policy that reads seen_rev, alone', () => {
+    const sql = [
+      'drop function if exists private.bump_seen_revs(uuid[]);',
+      'drop function private.bump_seen_revs(uuid[]);',
+      'alter function private.bump_seen_revs(uuid[]) owner to postgres;',
+      'revoke execute on function private.bump_seen_revs(uuid[]) from public;',
+      'create policy lantern_seen on public.campaign_rules_revs for select using (seen_rev = 0);',
+    ].join('\n');
+    expect(realtimeWrites(sql, TABLES)).toEqual([]);
+  });
+
   it('leaves a function body, another table, a trigger and a comment alone', () => {
     const sql = [
       'create function public.tidy_lantern() returns void language plpgsql as $body$',
@@ -87,6 +112,11 @@ describe('the marker', () => {
     expect(fileProblems(file, sql, TABLES)).toEqual([
       `${file}:3: update on public.messages, a table in the realtime publication, when the migration runs. On the main project every listening device gets each changed row. Leave it out, or add "-- realtime-ok: <why it is safe>" on a line above it.`,
     ]);
+  });
+
+  it('one marker allows a direct write to the seen stamps', () => {
+    const sql = '-- realtime-ok: a new campaign table, no device holds it yet\nupdate public.campaign_rules_revs set seen_rev = seen_rev + 1;';
+    expect(fileProblems(file, sql, TABLES)).toEqual([]);
   });
 
   it('a marker with no reason allows nothing, and says so', () => {

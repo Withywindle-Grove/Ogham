@@ -3,9 +3,11 @@
 // that bumps the seen stamps makes every device fetch its pack cache again. On the main project, #619's push did both
 // (a mass update of public.events and a seen-stamp bump) and slowed the app for everyone.
 // It refuses, in a new migration, a statement that runs at migration time (top level or inside a `do` block, not a
-// function body) and either updates or deletes from a table in the publication, or bumps the seen stamps
-// (private.bump_seen_revs, or a write to campaign_rules_revs or seen_rev). A line `-- realtime-ok: <reason>` allows the
-// next one such statement after it: the reason says why it is safe (few rows, a quiet hour, the devices must refetch).
+// function body) and either updates or deletes from a table in the publication, or bumps the seen stamps (a call of
+// private.bump_seen_revs, or a write to campaign_rules_revs); each statement is flagged once. A line
+// `-- realtime-ok: <reason>` allows the next one such statement after it: the reason says why it is safe (few rows, a
+// quiet hour, the devices must refetch). Not covered (docs/testing.md, Backups): a function the migration defines and
+// then calls at the top level, and a mass insert into a publication table.
 // "New" is a migration file on disk newer than the newest migration on origin/main and on no remote branch yet: a
 // pushed file may be applied to the test project, and an applied migration is never edited (CLAUDE.md, Database
 // changes). The publication's tables are read from every migration on disk (`alter publication supabase_realtime`).
@@ -73,13 +75,25 @@ export function realtimeWrites(text, tables) {
     const table = match[2].toLowerCase();
     if (!tables.has(table)) continue;
     const verb = match[1].toLowerCase().startsWith('update') ? 'update' : 'delete';
-    found.push({ line: lineOf(live, match.index), what: `${verb} on public.${table}, a table in the realtime publication` });
+    found.push({ index: match.index, what: `${verb} on public.${table}, a table in the realtime publication` });
   }
-  const bump = /\b(?<!function\s+(?:private\.)?)bump_seen_revs\s*\(|\b(?:update|insert\s+into)\s+(?:public\.)?campaign_rules_revs\b|\bseen_rev\s*=/gi;
+  // A call of the bump function (not its name after `function`: create, drop, alter, grant), or a write to the stamps'
+  // table. A bare `seen_rev =` is not one: a policy reads it, and a write to the table is caught by its name.
+  const bump = /\b(?<!function\s+(?:if\s+exists\s+)?(?:private\.)?)bump_seen_revs\s*\(|\b(?:update|insert\s+into)\s+(?:public\.)?campaign_rules_revs\b/gi;
   for (const match of live.matchAll(bump)) {
-    found.push({ line: lineOf(live, match.index), what: 'a bump of the seen stamps (every device fetches its pack cache again)' });
+    found.push({ index: match.index, what: 'a bump of the seen stamps (every device fetches its pack cache again)' });
   }
-  return found.sort((a, b) => a.line - b.line);
+  // One flag per statement, the first in it, so one marker allows one statement (review of #710, finding 2).
+  const statements = new Set();
+  return found
+    .sort((a, b) => a.index - b.index)
+    .filter(({ index }) => {
+      const statement = live.lastIndexOf(';', index);
+      if (statements.has(statement)) return false;
+      statements.add(statement);
+      return true;
+    })
+    .map(({ index, what }) => ({ line: lineOf(live, index), what }));
 }
 
 /** The markers in one migration's text: { line, reason } each, the reason trimmed (empty when none). */

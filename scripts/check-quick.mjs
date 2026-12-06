@@ -13,7 +13,8 @@
 // "Changed" is against OGHAM_QUICK_BASE when it is set; else, on a ticket or fix branch (`<spec-name>-<suffix>`), the
 // integration branch it was cut from; else origin/main. Against origin/main a ticket branch carried every other
 // ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The paths go to each command in
-// parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters, default 6000).
+// parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters, default 6000, the fixed arguments
+// counted in).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,16 +59,39 @@ export function argChars(value) {
 /**
  * The base to compare with when OGHAM_QUICK_BASE is not set. A ticket or fix branch is named `<spec-name>-<suffix>`
  * (`bog-loop-664-lantern`, `bog-loop-review-fixes`): its base is the longest `origin/<prefix>` of its name, cut at a
- * hyphen, that is in `remotes` (as `origin/<name>`). Any other branch, and a detached HEAD, takes origin/main.
+ * hyphen, that is in `remotes` (as `origin/<name>`) and that `cutFrom(name)` says the branch was cut from. Without
+ * that, a spec branch `bog-loop-2` took `origin/bog-loop` (review of #710, finding 10). Any other branch, and a
+ * detached HEAD, takes origin/main.
  */
-export function defaultBase(branch, remotes) {
+export function defaultBase(branch, remotes, cutFrom = () => true) {
   const have = new Set(remotes);
   const parts = branch.split('-');
   for (let count = parts.length - 1; count > 0; count--) {
     const name = `origin/${parts.slice(0, count).join('-')}`;
-    if (name !== 'origin/main' && have.has(name)) return name;
+    if (name !== 'origin/main' && have.has(name) && cutFrom(name)) return name;
   }
   return 'origin/main';
+}
+
+/**
+ * Whether HEAD was cut from `ref`: they share a commit that origin/main does not hold. A branch cut from main shares
+ * only main's commits with another spec's branch.
+ */
+function sharesWorkBeyondMain(ref) {
+  try {
+    const fork = gitLines(['merge-base', 'HEAD', ref]).trim();
+    return gitLines(['rev-list', '--count', `origin/main..${fork}`]).trim() !== '0';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The characters left for paths on a command line that also carries `fixed` arguments: `limit` minus those arguments
+ * and the space after each, and at least 1 (chunkPaths then puts one path in each part).
+ */
+export function pathChars(limit, fixed) {
+  return Math.max(limit - fixed.reduce((sum, arg) => sum + arg.length + 1, 0), 1);
 }
 
 /** `paths` in parts, in order, each at most `limit` characters with a space after each path (a longer path alone). */
@@ -193,7 +217,7 @@ function timedStep(name, command, args, secs) {
 async function main() {
   const started = Date.now();
   const remotes = gitLines(['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']).split('\n').filter(Boolean);
-  const base = process.env.OGHAM_QUICK_BASE ?? defaultBase(gitLines(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), remotes);
+  const base = process.env.OGHAM_QUICK_BASE ?? defaultBase(gitLines(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), remotes, sharesWorkBeyondMain);
   console.log(`check:quick: the files changed against ${base}`);
   const paths = changedPaths([
     gitLines(['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`]),
@@ -214,17 +238,20 @@ async function main() {
   console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
   const limit = argChars(process.env.OGHAM_QUICK_ARG_CHARS);
-  const inParts = (name, list) => {
-    const parts = chunkPaths(list, limit);
+  const inParts = (name, list, chars) => {
+    const parts = chunkPaths(list, chars);
     return parts.map((part, index) => ({ part, name: parts.length > 1 ? `${name}, part ${index + 1} of ${parts.length}` : name }));
   };
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
-  for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint)) {
-    if (!step(name, 'npx', ['eslint', '--no-warn-ignored', ...part])) fail('lint');
+  const lintArgs = ['eslint', '--no-warn-ignored'];
+  for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint, pathChars(limit, lintArgs))) {
+    if (!step(name, 'npx', [...lintArgs, ...part])) fail('lint');
   }
   const direct = directTests(paths, [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)]);
-  for (const { part, name } of inParts(`tests that import a changed file, or changed (${direct.length} files, no time limit)`, direct)) {
-    if (!step(name, 'npx', ['vitest', 'run', '--maxWorkers=1', ...part])) fail('the tests that import a changed file');
+  const directArgs = ['vitest', 'run', '--maxWorkers=1'];
+  const directName = `tests that import a changed file, or changed (${direct.length} files, no time limit)`;
+  for (const { part, name } of inParts(directName, direct, pathChars(limit, directArgs))) {
+    if (!step(name, 'npx', [...directArgs, ...part])) fail('the tests that import a changed file');
   }
   let tests = 'passed';
   let missed = null;
@@ -241,7 +268,7 @@ async function main() {
     const excluded = direct.map((path) => `**/${path}`);
     const skip = excluded.join(' ').length > limit / 2 ? [] : excluded.flatMap((pattern) => ['--exclude', pattern]);
     const fixed = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...reporters.map((r) => `--reporter=${r}`), ...skip];
-    const parts = inParts(`the other tests related to ${related.length} changed files`, related);
+    const parts = inParts(`the other tests related to ${related.length} changed files`, related, pathChars(limit, fixed));
     const testsStarted = Date.now();
     for (const [index, { part, name }] of parts.entries()) {
       const left = budget - Math.floor((Date.now() - testsStarted) / 1000);
