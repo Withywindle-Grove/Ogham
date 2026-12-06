@@ -326,6 +326,27 @@
   cursor: pointer;
 }
 
+/* Close, variant "step back" (enc-22; page 65, 65-4 to 65-6, 65-12 B to D): a quiet "‹ Back" at the head's left of a
+   pop-up that is one step of a run, in the muted small size, with no border; still a 44 px target. */
+.dialog__back--step {
+  gap: var(--space-1);
+  min-width: var(--tap);
+  padding-inline: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.dialog__back--step > span {
+  font-size: var(--text-24);
+}
+
+/* A head a swipe down leaves by (`onLeave`): the finger's drag is the pop-up's, never the page's scroll. */
+.dialog__head--swipe {
+  touch-action: none;
+}
+
 .dialog__title--bar {
   flex: 1;
   min-width: 0;

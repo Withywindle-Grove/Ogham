@@ -10,7 +10,7 @@ Every picture in `m4b/`, `m6/` and `superseded/` has one row here, and every row
 | [m4b/player_screen_redesign_phone_and_ipad.png](m4b/player_screen_redesign_phone_and_ipad.png) | `../rulings/m4b-retest-design-rulings.md` (Player screen) | both | current |
 | [m4b/player_screen_spells_skills_sections.png](m4b/player_screen_spells_skills_sections.png) | `../rulings/m4b-retest-design-rulings.md` (Player screen: Spells, Abilities, Skills) | both | current |
 | [m4b/starting_kit_show_all_expanded.png](m4b/starting_kit_show_all_expanded.png) | `../rulings/m4b-retest-design-rulings.md` (starting kits) | both | current |
-| [m6/m6-fight-screens.html](m6/m6-fight-screens.html) | `../rulings/m6-gate-alignment-2026-11-01.md` (the fight screens with the M5 gate applied, then reviewed screen by screen: `../rulings/m6-fight-screens-review-2026-11-01.md`); approved 2026-11-01, light only | light | current |
+| [m6/m6-fight-screens.html](m6/m6-fight-screens.html) | `../rulings/m6-gate-alignment-2026-11-01.md` (the fight screens with the M5 gate applied, then reviewed screen by screen: `../rulings/m6-fight-screens-review-2026-11-01.md`); approved 2026-11-01, light only; its Encounter panel's layout replaced by page 65 (`december/65-encounter-loop-sitting-a.html`, enc-11; the encounter loop, EN3a) | light | current |
 | [m6/m6_2_round_nudges_light_dark.png](m6/m6_2_round_nudges_light_dark.png) | `../rulings/m6-rulings.md` M6-2a | both | current |
 | [m6/m6_3_big_hp_bars_and_amount_inputs.png](m6/m6_3_big_hp_bars_and_amount_inputs.png) | `../rulings/m6-rulings.md` M6-3 | both | current |
 | [m6/m6_4_add_foes_browse_tables.png](m6/m6_4_add_foes_browse_tables.png) | `../rulings/m6-rulings.md` M6-4 | both | current |

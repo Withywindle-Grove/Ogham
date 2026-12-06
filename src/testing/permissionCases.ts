@@ -86,7 +86,8 @@ import {
 import { addReminder, editReminder, recordCheck, recordCheckAgain, recordCheckNow, revealCheck, setCheckRoll, showCheckWords, takeBackCheckWords, type CheckResult, type CheckReveal, type Reminder, type ReminderFields } from '../modules/expedition/reminderPlay.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { dismissEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
+import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
+import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -930,6 +931,47 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, encounter: await w.freshWaitingEncounter(campaignId) };
   }, true),
   rule("a player can't dismiss a waiting encounter", 'playerA', dismissEncounter, async (w) => ({ campaignId: w.campaignId, encounter: await w.freshWaitingEncounter(w.campaignId) }), false),
+  // The encounter loop (EN2; 03: the GM's commands, an encounter's lines). A card made at a place, the four steps and
+  // a due check dismissed are the GM's; a player and an outsider are refused.
+  rule('the GM can make a waiting encounter at a place', 'gm', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, true),
+  rule("a player can't make a waiting encounter at a place", 'playerA', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, false),
+  rule("an outsider can't make a waiting encounter at a place", 'outsider', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, false),
+  rule('the GM can answer who was surprised', 'gm', answerSurprise, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'others' as const };
+  }, true),
+  rule("a player can't answer who was surprised", 'playerA', answerSurprise, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule("an outsider can't answer who was surprised", 'outsider', answerSurprise, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule('the GM can answer how far apart', 'gm', answerDistance, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' };
+  }, true),
+  rule("a player can't answer how far apart", 'playerB', answerDistance, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' }), false),
+  rule("an outsider can't answer how far apart", 'outsider', answerDistance, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' }), false),
+  rule('the GM can answer who won initiative', 'gm', answerInitiative, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'tie' as const };
+  }, true),
+  rule("a player can't answer who won initiative", 'playerA', answerInitiative, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule("an outsider can't answer who won initiative", 'outsider', answerInitiative, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule('the GM can log the reaction', 'gm', answerReaction, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' };
+  }, true),
+  rule("a player can't log the reaction", 'playerB', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
+  rule("an outsider can't log the reaction", 'outsider', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
+  rule('the GM can dismiss a due encounter check', 'gm', dismissCheck, async (w) => ({ campaignId: await w.freshCampaign(false), checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), true),
+  rule("a player can't dismiss a due encounter check", 'playerA', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),
+  rule("an outsider can't dismiss a due encounter check", 'outsider', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),
   // Lights (M5 step 7; 03 "Light / douse a light source": the GM, or the player for their own carrier).
   rule("a player can light their own character's light", 'playerA', lightLight, async (w) => ({ character: w.wren, light: null, option: glowMoss((await w.freshLine('wren')).id) }), true),
   rule("a player can't light someone else's character's light", 'playerB', lightLight, async (w) => ({ character: w.wren, light: null, option: glowMoss((await w.freshLine('wren')).id) }), false),

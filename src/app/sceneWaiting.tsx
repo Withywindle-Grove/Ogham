@@ -13,6 +13,7 @@
 // screen until 5t), a source draws all its cards where it stands, as before.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { RunAskProvider } from './runAsk.tsx';
 import { openAfterAnswer, waitingItems, waitingView, type WaitingAction, type WaitingItem, type WaitingKind, type WaitingMark, type WaitingSources, type WaitingView } from '../modules/expedition/waitingModel.ts';
 
 /** One thing a source has waiting: the model's input, its kind, its whole card, and what its answers do. */
@@ -62,6 +63,8 @@ interface Shared {
 }
 
 const WaitingContext = createContext<Shared | null>(null);
+
+
 
 /**
  * Who holds the screen's one accent on Scene (one accent a screen; page 11, page 12 W1; the #785 review; st-2 on
@@ -215,7 +218,11 @@ export function SceneWaitingProvider({ children }: { children: ReactNode }) {
     () => ({ items, view, open: setOpenId, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, setAccentHeld, paused, setPaused }),
     [items, view, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, paused, setPaused],
   );
-  return <WaitingContext.Provider value={shared}>{children}</WaitingContext.Provider>;
+  return (
+    <WaitingContext.Provider value={shared}>
+      <RunAskProvider>{children}</RunAskProvider>
+    </WaitingContext.Provider>
+  );
 }
 
 function sameItems(a: Registered[] | undefined, b: Registered[]): boolean {

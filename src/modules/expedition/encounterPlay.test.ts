@@ -5,7 +5,7 @@
 //   Start finds the hit's row again on its table by its range (for its note, count and stat block); none when the
 //   table or the row is gone.
 import { describe, expect, it } from 'vitest';
-import { cardWords, hitQueuesEncounter, rowOfHit, type EncounterCard } from './encounterPlay.ts';
+import { cardWords, hitQueuesEncounter, rowOfHit, toWaitingEncounter, type EncounterCard } from './encounterPlay.ts';
 import type { CheckResult } from './reminderPlay.ts';
 import { readTable, type ReadTable } from './tables.ts';
 
@@ -66,5 +66,15 @@ describe('the card and Start', () => {
     expect(rowOfHit(hit({ tableId: 'deeps' }), tables)).toBeNull();
     expect(rowOfHit(hit({ roll: '9–12' }), tables)).toBeNull();
     expect(rowOfHit(hit({ roll: null }), tables)).toBeNull();
+  });
+});
+
+describe('a card made at a place (EN2)', () => {
+  // Purpose: a card with no hit reads its check result as none (never the word "null", which would break the read of
+  // the hits' cards), with its place, its pieces and its group.
+  it('reads no hit, the place, the pieces and the group', () => {
+    const read = toWaitingEncounter({ id: 'w2', campaign_id: 'c', expedition_id: 'x', check_result_id: null, place_id: 'p', pieces: [{ piece: 'piece-1', count: 3 }, 'junk'], group_number: 2, state: 'waiting', version: 1 });
+    expect(read).toMatchObject({ checkResultId: null, placeId: 'p', pieces: [{ piece: 'piece-1', count: 3 }], groupNumber: 2 });
+    expect(toWaitingEncounter({ id: 'w1', campaign_id: 'c', check_result_id: 'hit-1' })).toMatchObject({ checkResultId: 'hit-1', placeId: null, pieces: [], groupNumber: null });
   });
 });

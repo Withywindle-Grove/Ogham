@@ -21,7 +21,9 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog, useLogChanged } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { LogView } from './LogView.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneWaitingProvider, useWaitingPanel } from './sceneWaiting.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
@@ -85,7 +87,7 @@ async function table({ rollOnTable = false, checkName = 'Encounters in the harbo
   if (session.error) throw new Error(session.error.message);
   const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' });
   if (started.error) throw new Error(started.error.message);
-  return { gm, campaign, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
+  return { gm, sam, campaign, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
 }
 
 /** The panel, hosted as the GM's place page hosts it. */
@@ -102,6 +104,31 @@ function scene(t: Awaited<ReturnType<typeof table>>, withPanel = true) {
         <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
         {withPanel && <Page />}
       </SceneWaitingProvider>
+    </ToastHost>,
+  );
+}
+
+/** The GM's log beside the strip, as the top row's Log opens it (it tells the screens behind when an Undo changed something). */
+function GmLog({ t }: { t: Awaited<ReturnType<typeof table>> }) {
+  const changed = useLogChanged();
+  return (
+    <section aria-label="The log">
+      <LogView db={world.db} user={t.user} campaignId={t.campaign} onChanged={changed} />
+    </section>
+  );
+}
+
+/** The GM's strip and panel with the GM's log open beside them, inside the campaign's log provider. */
+function sceneWithLog(t: Awaited<ReturnType<typeof table>>) {
+  render(
+    <ToastHost>
+      <CampaignLog db={world.db} user={t.user} campaignId={t.campaign}>
+        <SceneWaitingProvider>
+          <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+          <Page />
+          <GmLog t={t} />
+        </SceneWaitingProvider>
+      </CampaignLog>
     </ToastHost>,
   );
 }
@@ -313,9 +340,10 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull();
   });
 
-  // Purpose (sf-4; page 44, EN1 A and F): a due roll on its table has "Roll…", the accent, and "Dismiss" beside it;
-  // "Dismiss" takes the card away at once with nothing recorded, and the toast's Undo brings it back.
-  it('a due check: Dismiss takes it away and Undo brings it back', async () => {
+  // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll…", the accent, and "Dismiss"
+  // beside it; "Dismiss" takes the card away at once, records no result (a dismissal is never a hit or a miss) but
+  // runs check.dismiss under the check's shown name, and the toast's Undo reverses that dismissal and brings the line back.
+  it('a due check: Dismiss takes it away, logs check.dismiss, and Undo reverses it and brings it back', async () => {
     const t = await table({ rollOnTable: true });
     scene(t);
     const user = userEvent.setup();
@@ -328,9 +356,77 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(dismiss);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Roll, Encounters in the harbour' })).toBeNull());
     expect(world.tables.events.some((e) => e.type === 'check.record' || e.type === 'check.setRoll')).toBe(false);
+    await waitFor(() => expect(world.tables.check_dismissals).toHaveLength(1));
+    expect(world.tables.check_dismissals[0]).toMatchObject({ name: 'Encounters in the harbour', undone: false });
+    expect(world.tables.events.filter((e) => e.type === 'check.dismiss')).toHaveLength(1);
     const toast = (await screen.findByText('Encounter check dismissed.')).closest('.toast') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     expect(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).toBeTruthy();
+    expect(world.tables.check_dismissals[0]!.undone).toBe(true);
+    const made = world.tables.events.find((e) => e.type === 'check.dismiss')!;
+    expect(world.tables.events.some((e) => e.reverts_event_id === made.id)).toBe(true);
+    // One line back, not two (the toast's Undo and the reload after it are one return).
+    expect(panel().getAllByRole('button', { name: 'Roll, Encounters in the harbour' })).toHaveLength(1);
+  });
+
+  // Purpose (EN6, 65-9 C): the GM's log has the dismissal's line, by the check's shown name and marked "Only you"
+  // (the closed eye and its words); Undo from that line is the same Undo, and on this device it puts the line back.
+  it("a dismissal's log line: marked Only you, and its Undo returns the card line on this device", async () => {
+    const t = await table({ rollOnTable: true });
+    sceneWithLog(t);
+    const user = userEvent.setup();
+    await nextTurn(user, 2);
+    await user.click(await panel().findByRole('button', { name: 'Dismiss, Encounters in the harbour' }));
+    const log = within(screen.getByRole('region', { name: 'The log' }));
+    const line = await log.findByText('You dismissed an encounter check (Encounters in the harbour).');
+    const entry = line.closest('li') as HTMLElement;
+    const mark = within(entry).getByText('Only you');
+    // The closed eye before the words (the GM's line part's eye), never colour alone.
+    expect(mark.closest('.gm-mark')!.querySelector('path')!.getAttribute('d')).toBe('M2.5 8c2.6 4.4 5.8 6.4 9.5 6.4s6.9-2 9.5-6.4');
+    await user.click(line);
+    await user.click(within(entry).getByRole('button', { name: 'Undo: You dismissed an encounter check (Encounters in the harbour).' }));
+    expect(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).toBeTruthy();
+    expect(world.tables.check_dismissals[0]!.undone).toBe(true);
+    expect(await within(entry).findByText(/, undone/)).toBeTruthy();
+  });
+
+  // Purpose (SB-2): on another device (one that did not dismiss it), Undo from the log reads undone and no card line
+  // is rebuilt, since the card lives on the device that dismissed it.
+  it('on another device the log reads undone and no card line is rebuilt', async () => {
+    const t = await table({ rollOnTable: true });
+    scene(t);
+    const user = userEvent.setup();
+    await nextTurn(user, 2);
+    await user.click(await panel().findByRole('button', { name: 'Dismiss, Encounters in the harbour' }));
+    await waitFor(() => expect(world.tables.check_dismissals).toHaveLength(1));
+    cleanup();
+    sceneWithLog(t);
+    const log = within(screen.getByRole('region', { name: 'The log' }));
+    const line = await log.findByText('You dismissed an encounter check (Encounters in the harbour).');
+    const entry = line.closest('li') as HTMLElement;
+    await user.click(line);
+    await user.click(within(entry).getByRole('button', { name: /^Undo: You dismissed/ }));
+    expect(await within(entry).findByText(/, undone/)).toBeTruthy();
+    expect(world.tables.check_dismissals[0]!.undone).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Roll, Encounters in the harbour' })).toBeNull();
+  });
+
+  // Purpose (EN6; hidden means hidden): a player's log shows no dismissal.
+  it("a player's log shows no dismissal", async () => {
+    const t = await table({ rollOnTable: true });
+    scene(t);
+    const user = userEvent.setup();
+    await nextTurn(user, 2);
+    await user.click(await panel().findByRole('button', { name: 'Dismiss, Encounters in the harbour' }));
+    await waitFor(() => expect(world.tables.check_dismissals).toHaveLength(1));
+    cleanup();
+    const sam = t.sam;
+    world.signInAs(sam);
+    render(<LogView db={world.db} user={{ id: sam, roles: { [t.campaign]: 'player' } } as CurrentUser} campaignId={t.campaign} />);
+    // The player's log has loaded (the GM's public lines read), and none is the dismissal.
+    await screen.findAllByRole('listitem');
+    expect(screen.queryByText(/dismissed an encounter check/)).toBeNull();
+    expect(screen.queryByText('Only you')).toBeNull();
   });
 
   // Purpose (sf-4, sf-5; page 44, EN1 B, EN2 B; #111's finding 1 and review): on the one card, "Change…" opens the
