@@ -537,18 +537,24 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a
   // 44-letter name (68-D1); none: at will, none in the book (68-D2); prepared-none: 3 a day, none in the book (68-D3);
   // uses: at will with 3 uses a day, Reed whistle cast once (MG3, 68-A4).
+  // A cast that starts a light (MG6; 68-F1 to 68-F3): light, Spark of the Fen names the light type "fen-glow" (6 turns),
+  // at will, with a rushlight lit, so Cast lights the spell's light (68-F1); lightlong, the same with the 44-letter
+  // glimmer (68-F3); lightended and lightlongended, the spell's light already ended, the rushlights still in the pack
+  // (68-F2, 68-F3).
   const glimmersFlag = new URLSearchParams(window.location.search).get('glimmers');
   if (magicFlag === '1' && glimmersFlag) {
     const prepared = glimmersFlag.startsWith('prepared');
+    const castLight = glimmersFlag.startsWith('light');
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> };
     warden.spellcasting.known = { listLevel: 0, count: 3, memorise: prepared ? 3 : 'all', ...(glimmersFlag === 'uses' ? { usesPerDay: 3 } : {}) };
     const twelve = ['Spark of the Fen', 'Reed whistle', 'Mote of moss', 'Hush of the heron', 'Fen-fire wink', 'Knot of the net', 'Dew drop', 'The small green spark of the Lantern Wardens', 'Eel slip', 'Owl ear', 'Rush light', 'Mud mend'];
     const glimmerId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-    for (const name of twelve) spell(glimmerId(name), name, { range: 'touch', duration: 'instant' });
+    const lightGlimmer = glimmersFlag.startsWith('lightlong') ? twelve[7]! : 'Spark of the Fen';
+    for (const name of twelve) spell(glimmerId(name), name, { range: 'touch', duration: 'instant', ...(castLight && name === lightGlimmer ? { lightTypeId: 'fen-glow', notes: 'A small green light on the tip of a finger.' } : {}) });
     const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[]; levelNames?: Record<string, unknown> };
     lore.levels.unshift({ level: 0, spells: twelve.map(glimmerId) });
     lore.levelNames = { ...lore.levelNames, '0': { one: 'glimmer', many: 'glimmers' } };
-    const inBook = glimmersFlag === 'twelve' ? twelve : glimmersFlag.endsWith('none') ? [] : twelve.slice(0, 3);
+    const inBook = glimmersFlag === 'twelve' ? twelve : glimmersFlag.endsWith('none') ? [] : glimmersFlag.startsWith('lightlong') ? [lightGlimmer, ...twelve.slice(1, 3)] : twelve.slice(0, 3);
     wrenRow.spell_book = [...inBook.map(glimmerId), ...(wrenRow.spell_book as string[])];
     const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
     if (glimmersFlag === 'prepared') {
@@ -557,6 +563,17 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       row.spells_cast = { [`0:${glimmerId('Mote of moss')}`]: 1 };
     }
     if (glimmersFlag === 'uses') row.spells_cast = { [`0:${glimmerId('Reed whistle')}`]: 1 };
+    if (castLight) {
+      world.tables.library_entries.push({ id: 'entry-fen-glow', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', radius: '20 ft', warnAt: 1 } });
+      const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
+      const ended = glimmersFlag.endsWith('ended');
+      // Lit: a rushlight burning (Cast puts it out, its time kept). Ended: the spell's light, as the clock leaves it.
+      world.tables.character_lights.push({
+        id: 'light-wren', actor_id: wren, campaign_id: campaign, line_id: ended ? null : 'line-rushlights', type_id: ended ? 'fen-glow' : 'rushlight', name: ended ? lightGlimmer : 'Rushlight',
+        lit_at: ended ? null : now, burn_seconds: 3600, full_seconds: 3600, warn_seconds: 600, left_seconds: null, consumed: !ended, fuel_item: null, keep_lit: false,
+        out_at: ended ? now : null, spell_id: ended ? glimmerId(lightGlimmer) : null, before_cast: null, version: 1,
+      });
+    }
   }
 }
 

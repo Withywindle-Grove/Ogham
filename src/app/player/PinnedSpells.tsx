@@ -5,6 +5,7 @@ import type { Db } from '../../core/supabase.ts';
 import { firstSpellsOpen } from '../../modules/characters/magicState.ts';
 import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characters/magicView.ts';
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
+import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
 import type { CampaignSetting } from '../campaignSetting.ts';
@@ -21,6 +22,8 @@ export interface PinnedSpellsInput {
   character: MyCharacter;
   play: CharacterPlay;
   onChanged: () => void;
+  /** The campaign's time units, for the length of a light a cast starts (MG6); null or missing: a cast lights nothing. */
+  lightUnits?: TimeUnits | null;
 }
 
 /**
@@ -64,11 +67,12 @@ export function PinnedSpells({
   play,
   onChanged,
   blocks,
+  lightUnits = null,
 }: PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> }) {
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
-  const castNow = useCast({ db, user, character, play, onChanged });
   const facts = spellFacts(setting, figures, character);
+  const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
 
@@ -125,5 +129,31 @@ export function PinnedSpells({
       )}
       {blocked.sheet}
     </>
+  );
+}
+
+/**
+ * The entry of the spell whose cast lit the light (the magic loop, MG6; SB-9; frame 68-F1), opened by the light's name
+ * At hand: the Magic tab's own spell sheet, read at the spell's level in the caster's book, with Got it (Cast stays
+ * on the Magic tab and the pinned spells).
+ */
+export function LightSpellSheet({ db, user, input, spell, onClose }: { db: Db; user: CurrentUser; input: PinnedSpellsInput; spell: string; onClose: () => void }) {
+  const { setting, figures, character, play, onChanged } = input;
+  const facts = spellFacts(setting, figures, character);
+  const source = prepareSource(setting, figures, character);
+  const level = [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? 0;
+  return (
+    <SpellSheet
+      db={db}
+      user={user}
+      character={character}
+      play={play}
+      facts={facts}
+      choice={facts.choiceOf(spell, level, facts.packSpells.has(spell))}
+      spell={spell}
+      onCast={null}
+      onClose={onClose}
+      onChanged={onChanged}
+    />
   );
 }

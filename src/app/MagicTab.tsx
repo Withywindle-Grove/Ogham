@@ -11,6 +11,8 @@ import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
 import { ListRow, RowList, SpellLevel, type ReadySpellRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
+import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { prepareSource, PrepareScreen, slotsToFill } from './PrepareScreen.tsx';
@@ -44,7 +46,22 @@ export const castToastText = (name: string, closesFirstSpells: boolean) =>
  * (`castToastText`) with Undo, which gives it back. Shared by the tab's rows and sheet and the pinned spell's block At
  * hand (Player sitting piece 2), so the two places agree.
  */
-export function useCast({ db, user, character, play, onChanged }: { db: Db; user: CurrentUser; character: MyCharacter; play: CharacterPlay; onChanged: () => void }) {
+export function useCast({
+  db,
+  user,
+  character,
+  play,
+  onChanged,
+  lightOf,
+}: {
+  db: Db;
+  user: CurrentUser;
+  character: MyCharacter;
+  play: CharacterPlay;
+  onChanged: () => void;
+  /** The light a cast of the spell starts (MG6, SB-8: `spellFacts`' `lightOf`), or null; left out, a cast lights nothing. */
+  lightOf?: ((spell: string) => CastLight | null) | undefined;
+}) {
   const toast = useToast();
   async function uncast(spell: string, level: number, name: string, usesPerDay: number | null) {
     const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name, usesPerDay });
@@ -55,7 +72,9 @@ export function useCast({ db, user, character, play, onChanged }: { db: Db; user
   return async function cast(spell: string, level: number, name: string, usesPerDay: number | null = null) {
     // The cast that closes the first spells says so, once (fsr-8): read before it, as the screen last read the play row.
     const closes = firstSpellsOpen(play);
-    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay });
+    // A spell that brings light lights the caster's light with the cast (MG6); its Undo gives the light before back.
+    const light = lightOf?.(spell) ?? null;
+    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay, light });
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
     toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name, usesPerDay) });
@@ -134,6 +153,7 @@ export function MagicTab({
   figures,
   play,
   onChanged,
+  lightUnits = null,
 }: {
   db: Db;
   user: CurrentUser;
@@ -142,6 +162,8 @@ export function MagicTab({
   figures: Figures;
   play: CharacterPlay;
   onChanged: () => void;
+  /** The campaign's time units, for the length of a light a cast starts (MG6); null: a cast lights nothing. */
+  lightUnits?: TimeUnits | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -165,7 +187,7 @@ export function MagicTab({
   const rows = levels.flatMap((l) => l.rows);
   const shown = open ? rows.find((r) => keyOf(r) === open) : undefined;
 
-  const castSpellNow = useCast({ db, user, character, play, onChanged });
+  const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   function cast(row: MagicTabRow) {
     setOpen(null);
     // An always-ready glimmer's uses a day go with the cast (MG3, SB-5): the database can't read the pack.

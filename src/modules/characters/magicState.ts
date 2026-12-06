@@ -152,15 +152,30 @@ type CastInput = {
    * at will.
    */
   usesPerDay?: number | null;
+  /**
+   * The light the cast starts (the magic loop, MG6; SB-8): its light type, how long it burns (null: until put out) and
+   * when it warns, worked out from the pack (`spellLight`), since the database cannot read it. Lit under the spell's
+   * name with no item line; the light lit before is put out with its time kept. Left out: the cast lights nothing.
+   * Only a cast passes it: the Undo gives the light before back by itself, while the light is still the spell's.
+   */
+  light?: { typeId: string; seconds: number | null; warnSeconds: number | null } | null;
 };
 
-/** The cast_spell call's arguments: the uses a day only when given. */
+/** The cast_spell call's arguments: the uses a day and the light only when given (the light only with a cast). */
 const castArgs = (input: CastInput, change: 1 | -1) => ({
   actor: input.character.id,
   spell: input.spell,
   spell_level: input.level,
   change,
   ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
+  ...(change === 1 && input.light
+    ? {
+        light_type: input.light.typeId,
+        light_name: input.name ?? input.spell,
+        ...(input.light.seconds !== null ? { burn_seconds: input.light.seconds } : {}),
+        ...(input.light.warnSeconds !== null ? { warn_seconds: input.light.warnSeconds } : {}),
+      }
+    : {}),
 });
 
 /** The database's refusal in the spell's own name ("Every casting of Mire lamp is spent."). */

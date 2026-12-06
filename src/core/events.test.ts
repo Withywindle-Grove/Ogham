@@ -116,6 +116,14 @@ describe('log lines in plain words', () => {
     expect(sayS(event('character.castSpell', { ...play, before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }))).toBe('Priya cast Mire lamp for Wren.');
     expect(say(event('character.castSpell', { ...play, before: { spells_cast: { '2:fog-ring': 1 } }, after: { spells_cast: { '2:fog-ring': 2 } } }))).toBe('Priya cast a level 2 spell for Wren.');
     expect(sayS(event('character.uncastSpell', { ...play, before: { spells_cast: { '1:mire-lamp': 1 } }, after: { spells_cast: {} } }))).toBe('Priya took back a cast of Mire lamp for Wren.');
+    // A cast that lights the caster's light (MG6) changes the light in the same request: the line still names the
+    // spell and the caster, from the play row, not the light.
+    const lit = (type: string, castBefore: Record<string, number>, castAfter: Record<string, number>) => [
+      event(type, { ...play, requestId: 'req-light', before: { spells_cast: castBefore }, after: { spells_cast: castAfter } }),
+      event(type, { targetTable: 'character_lights', targetId: 'light-wren', requestId: 'req-light', before: { name: 'Rushlight', line_id: 'line-1' }, after: { name: 'Spark of the Fen', line_id: null } }),
+    ];
+    expect(sayS(...lit('character.castSpell', {}, { '1:mire-lamp': 1 }))).toBe('Priya cast Mire lamp for Wren.');
+    expect(sayS(...lit('character.uncastSpell', { '1:mire-lamp': 1 }, {}))).toBe('Priya took back a cast of Mire lamp for Wren.');
     expect(sayS(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [{ kind: 'spell', key: 'mire-lamp' }] } }))).toBe('Priya pinned Mire lamp to At hand for Wren.');
     // An ability or a trait is pinned to the Player tab's list, not At hand (euf-2, euf-3), and its key is its name.
     expect(say(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [{ kind: 'trait', key: 'Night eyes' }] } }))).toBe('Priya pinned Night eyes for Wren.');

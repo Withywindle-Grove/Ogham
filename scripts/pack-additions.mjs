@@ -290,6 +290,37 @@ function oldSpellFormNotes(at, spells) {
   return ['add', 'replace'].filter((key) => spells[key] !== undefined).map((key) => `${at}.${key} is not read: write a patron.`);
 }
 
+/** A field written once, or keyed by class id (07: any spell field may be): its values. */
+const perClass = (value, single) => (isObject(value) && !single(value) ? Object.values(value) : [value]);
+/** A duration's own shape ({ value | formula | roll, unit }), not a block keyed by class. */
+const isDurationShape = (value) => ['value', 'formula', 'roll', 'unit', 'text'].some((key) => key in value);
+/** A duration that times a light: a value or a formula (a roll or words can't, SB-8). */
+const timesALight = (duration) => isObject(duration) && (typeof duration.value === 'number' || isText(duration.formula));
+/** A light type's own length: a number, a formula or "permanent" (07 lightTypes). */
+const lightTypeLasts = (type) => (isWhole(type.duration) && type.duration > 0) || type.duration === 'permanent' || (isObject(type.duration) && isText(type.duration.formula));
+
+/**
+ * A spell's `lightTypeId` (MG6, SB-8): a cast lights the caster's light of that type, timed by the spell's duration,
+ * else the light type's. Noted: a light type the pack doesn't have (an overlay may name a required pack's), and a
+ * spell whose duration is dice or words (or none) when its light type has no duration either.
+ */
+function spellLightNotes(file) {
+  const types = new Map(entriesOf(file, 'lightTypes').filter((t) => isText(t.id)).map((t) => [t.id, t]));
+  const lenient = hasRequires(file);
+  const notes = [];
+  for (const spell of entriesOf(file, 'spells').filter((s) => s.lightTypeId !== undefined && s.lightTypeId !== null)) {
+    const where = `spells: "${label(spell)}"`;
+    const ids = [...new Set(perClass(spell.lightTypeId, () => false).filter(isText))];
+    for (const id of ids.filter((id) => !types.has(id) && !lenient)) notes.push(`${where}: lightTypeId "${id}" isn't a light type in this pack, so a cast lights nothing.`);
+    const durations = perClass(spell.duration, isDurationShape);
+    if (durations.every(timesALight)) continue;
+    for (const id of ids.filter((id) => types.has(id) && !lightTypeLasts(types.get(id)))) {
+      notes.push(`${where}: its duration can't time the light (dice or words) and light type "${id}" has no duration, so the light burns until put out.`);
+    }
+  }
+  return notes;
+}
+
 /** The spell lists a pack names: its `spellLists` ids and every key of its spells' `lists`. */
 function spellListIds(file) {
   const ids = idsOf(file, 'spellLists');
@@ -799,7 +830,7 @@ function rulesSetNotes(file) {
 /** The format notes for the 2026-11-01 additions: a list of plain lines, empty when all is as 07 says. Never throws. */
 export function additionNotes(file) {
   if (!isObject(file)) return [];
-  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
+  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
 }
 
 /** How many of each addition a pack holds, for the checker's summary (only parts that are there). */

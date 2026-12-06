@@ -238,11 +238,52 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(oldForm({ roll: { listId: 'reed-songs', level: 0 } })).toEqual([]);
   });
 
-  // Purpose: both warnings are notes, never errors, so pack:check still ends with exit code 0 when a pack has them.
+  // Purpose (MG6, SB-8): a spell's lightTypeId lights the caster's light, so the checker notes one that names no light
+  // type in the pack (the cast would light nothing), whether written as a string or keyed by class; a pack that needs
+  // another pack (meta.requires) may name that pack's, as other ids may; a light type the pack has raises no note.
+  it("notes a spell's lightTypeId that names no light type, and not one that does", () => {
+    const lightNotes = (spell, requires = false) => {
+      const pack = good();
+      if (!requires) delete pack.meta.requires;
+      pack.lightTypes = [{ id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn' }];
+      pack.spells = [{ id: 'spark-of-the-fen', name: 'Spark of the Fen', lists: { 'reed-songs': 0 }, ...spell }];
+      return additionNotes(pack).filter((n) => /lightTypeId|time the light/.test(n));
+    };
+    expect(lightNotes({ lightTypeId: 'will-o-wisp' })).toEqual(['spells: "spark-of-the-fen": lightTypeId "will-o-wisp" isn\'t a light type in this pack, so a cast lights nothing.']);
+    expect(lightNotes({ lightTypeId: { 'reed-singer': 'fen-glow', 'eel-witch': 'marsh-candle' } })).toEqual(['spells: "spark-of-the-fen": lightTypeId "marsh-candle" isn\'t a light type in this pack, so a cast lights nothing.']);
+    expect(lightNotes({ lightTypeId: 'fen-glow' })).toEqual([]);
+    expect(lightNotes({ lightTypeId: 'will-o-wisp' }, true)).toEqual([]);
+  });
+
+  // Purpose (MG6, SB-8): a light spell's length is its own duration where that is a value or a formula, else its light
+  // type's; the checker notes a spell whose duration is dice or words (or missing) when the light type has none either,
+  // since the light then burns until put out; a value, a formula, or a light type with a duration raise no note.
+  it("notes a light spell whose duration can't time the light and whose light type has none", () => {
+    const timeNotes = (duration, typeDuration) => {
+      const pack = good();
+      pack.lightTypes = [{ id: 'fen-glow', name: 'Fen glow', unit: 'turn', ...(typeDuration === undefined ? {} : { duration: typeDuration }) }];
+      pack.spells = [{ id: 'spark-of-the-fen', name: 'Spark of the Fen', lists: { 'reed-songs': 0 }, lightTypeId: 'fen-glow', ...(duration === undefined ? {} : { duration }) }];
+      return additionNotes(pack).filter((n) => /time the light/.test(n));
+    };
+    expect(timeNotes({ roll: '1d6', unit: 'turn' })).toEqual([
+      'spells: "spark-of-the-fen": its duration can\'t time the light (dice or words) and light type "fen-glow" has no duration, so the light burns until put out.',
+    ]);
+    expect(timeNotes('Instant')).toHaveLength(1);
+    expect(timeNotes(undefined)).toHaveLength(1);
+    expect(timeNotes('Instant', 6)).toEqual([]);
+    expect(timeNotes('Instant', 'permanent')).toEqual([]);
+    expect(timeNotes({ value: 2, unit: 'turn' })).toEqual([]);
+    expect(timeNotes({ formula: '2 + level', unit: 'turn' })).toEqual([]);
+  });
+
+  // Purpose: both warnings are notes, never errors, so pack:check still ends with exit code 0 when a pack has them; so
+  // is a light spell's note (MG6).
   it('keeps the exit code at 0 with both warnings', () => {
     const pack = good();
     delete pack.classes[0].spellcasting.known.memorise;
     pack.traitLists[0].entries[0].spells = { add: ['eel-call'] };
+    pack.lightTypes = [{ id: 'fen-glow', name: 'Fen glow', unit: 'turn' }];
+    pack.spells[0].lightTypeId = 'fen-glow';
     const dir = mkdtempSync(join(tmpdir(), 'pack-magic-notes-'));
     try {
       const path = join(dir, 'fen-notes.pack.json');
@@ -250,6 +291,7 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       const result = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), path], { cwd: CHECKOUT, encoding: 'utf8' });
       expect(result.stdout).toContain('say whether these are always ready or prepared');
       expect(result.stdout).toContain('spells.add is not read: write a patron.');
+      expect(result.stdout).toContain("can't time the light");
       expect(result.status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

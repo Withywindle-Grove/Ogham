@@ -961,6 +961,7 @@ export type Database = {
       character_lights: {
         Row: {
           actor_id: string
+          before_cast: Json | null
           burn_seconds: number | null
           campaign_id: string
           consumed: boolean
@@ -974,6 +975,7 @@ export type Database = {
           lit_at: number | null
           name: string
           out_at: number | null
+          spell_id: string | null
           type_id: string | null
           updated_at: string
           version: number
@@ -981,6 +983,7 @@ export type Database = {
         }
         Insert: {
           actor_id: string
+          before_cast?: Json | null
           burn_seconds?: number | null
           campaign_id: string
           consumed?: boolean
@@ -994,6 +997,7 @@ export type Database = {
           lit_at?: number | null
           name?: string
           out_at?: number | null
+          spell_id?: string | null
           type_id?: string | null
           updated_at?: string
           version?: number
@@ -1001,6 +1005,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string
+          before_cast?: Json | null
           burn_seconds?: number | null
           campaign_id?: string
           consumed?: boolean
@@ -1014,6 +1019,7 @@ export type Database = {
           lit_at?: number | null
           name?: string
           out_at?: number | null
+          spell_id?: string | null
           type_id?: string | null
           updated_at?: string
           version?: number
@@ -5513,10 +5519,14 @@ export type Database = {
       cast_spell: {
         Args: {
           actor: string
+          burn_seconds?: number
           change: number
+          light_name?: string
+          light_type?: string
           spell: string
           spell_level: number
           uses_per_day?: number
+          warn_seconds?: number
         }
         Returns: Json
       }
