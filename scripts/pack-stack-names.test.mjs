@@ -103,6 +103,19 @@ describe("a patch's list member in the required pack (ZS-T1)", () => {
     // An append, a plain path and a malformed bracket aren't this check's.
     expect(listMemberNotes(stack(patch({ usableBy: { append: 'reed-warden' }, hitDie: 'd8', 'abilities[rank=1].note': 'x' })))).toEqual([]);
   });
+
+  // Purpose: a remove naming a member the list lacks (by id, name or value), or a list the entry lacks, is named too:
+  // the app doesn't make that change (cl-3, #607); one whose members are all there passes.
+  it("names a remove's member that matches nothing", () => {
+    const patch = (change) => ({ patches: [{ byOption: 'fen-rules:reroll-low-hp=on', match: { kind: 'class', ids: ['fen-warden'] }, change }] });
+    expect(listMemberNotes(stack(patch({ abilities: { remove: ['read-script', 'Wade'] } })))).toEqual([]);
+    expect(listMemberNotes(stack(patch({ abilities: { remove: ['read-script', 'Swim'] } })))).toEqual([
+      'Invented mire notes: patches #1: change "abilities": class "fen-warden" in Invented fen rules: "abilities" has no member "Swim", so the patch changes nothing there (ZS-T1).',
+    ]);
+    expect(listMemberNotes(stack(patch({ perks: { remove: 'bane' } })))).toEqual([
+      'Invented mire notes: patches #1: change "perks": class "fen-warden" in Invented fen rules: no list "perks", so the patch changes nothing there (ZS-T1).',
+    ]);
+  });
 });
 
 describe('pack:check --stack prints the checks', () => {
