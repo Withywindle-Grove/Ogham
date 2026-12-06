@@ -12,7 +12,9 @@
 //      inside the three lines they read. Proved after a full run and after Again, with the first run's reaction
 //      standing; Undo's lines follow the line they undo.
 //   4. A split party: the open lines go to the encounter's group alone (a hit's group from its key; a place's from the
-//      GM), and the other group's players read none.
+//      GM), and the other group's players read none. A place's card met with the group left out while both groups
+//      stand at the place names no group, and its lines go to group 1 alone (what the database does today; F1).
+//      Undo of an open step's line goes to the same group as the line it undoes.
 //   5. Undo of a step is a reversing event and marks its record undone; Again's answers leave the first run's lines.
 //   6. check.dismiss: the GM's line with the check's shown name ("Encounter check" when it has none); a player reads
 //      nothing of it and is refused; Undo reverses it.
@@ -296,6 +298,34 @@ describe('a split party (fm-1): the encounter’s group alone reads its lines', 
     await ok(as(world.gm, answerInitiative, { campaignId: t.campaignId, encounterId: card.id, run: 1, otherName: 'Old Harl', answer: 'tie' as const }));
     expect((await encounterLines(world.playerA, t)).map((l) => l.type)).toEqual(['encounter.initiative']);
     expect((await encounterLines(world.playerB, t)).map((l) => l.type)).toEqual(OPEN_LINES);
+  });
+
+  it("a place's card met with the group left out, both groups standing at the place: today the card names no group and its lines go to group 1 alone", async () => {
+    // Right after the split, both groups stand at the Reed Jetty.
+    const standing = (await loadGroupPlaces(asDb(world.gm), t.campaignId, t.expeditionId))!;
+    expect(standing.get(1)?.placeId).toBe(t.placeId);
+    expect(standing.get(mossGroup)?.placeId).toBe(t.placeId);
+    const card = await ok(meet(world.gm, t, [{ piece: t.lurkers }]));
+    expect(card.groupNumber).toBeNull();
+    await ok(as(world.gm, answerSurprise, { campaignId: t.campaignId, encounterId: card.id, run: 1, otherName: 'Lurkers', answer: 'neither' as const }));
+    const line = must(await world.admin.from('events').select('audience, group_number').eq('campaign_id', t.campaignId).eq('type', 'encounter.surprise').order('seq', { ascending: false }).limit(1).single());
+    expect(line).toEqual({ audience: 'group', group_number: 1 });
+    expect((await encounterLines(world.playerA, t)).map((l) => l.type)).toEqual(['encounter.initiative', 'encounter.surprise']);
+    expect((await encounterLines(world.playerB, t)).map((l) => l.type)).toEqual(OPEN_LINES);
+  });
+
+  it("Undo of an open step's line goes to the same group as the line it undoes", async () => {
+    const card = await ok(meet(world.gm, t, [{ piece: t.harl }], mossGroup));
+    await ok(as(world.gm, answerDistance, { campaignId: t.campaignId, encounterId: card.id, run: 1, otherName: 'Old Harl', distance: 30, unit: 'feet' }));
+    const answered = await latestEvent(t, 'encounter.distance');
+    await ok(undo(world.gm, t, answered));
+    const original = must(await world.admin.from('events').select('audience, group_number, group_user_ids').eq('id', answered).single());
+    const reversal = must(await world.admin.from('events').select('audience, group_number, group_user_ids').eq('reverts_event_id', answered).single());
+    expect(original).toMatchObject({ audience: 'group', group_number: mossGroup });
+    expect(reversal).toEqual(original);
+    // Moss's player reads the undo line; the party's player reads neither line.
+    expect((await encounterLines(world.playerB, t)).filter((l) => l.reverts_event_id !== null)).toHaveLength(1);
+    expect((await encounterLines(world.playerA, t)).filter((l) => l.type === 'encounter.distance' || l.reverts_event_id !== null)).toEqual([]);
   });
 });
 
