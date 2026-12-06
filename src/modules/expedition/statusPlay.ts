@@ -177,6 +177,13 @@ export function statusesEndedWords(names: readonly string[], characterName: stri
   return `${names.length} statuses ended: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`;
 }
 
+/** pp-17: the names of every character and hireling this reader sees in the campaign, by id ("on whom"). Null on error. */
+export async function loadActorNames(db: Db, campaignId: string): Promise<Map<string, string> | null> {
+  const { data, error } = await db.from('actors').select('id, name').eq('campaign_id', campaignId);
+  if (error) return null;
+  return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), String(r.name ?? '')]));
+}
+
 /** The campaign's secret timers, by status id: the GM's only (a player's device gets none). Null on error. */
 export async function loadStatusSecrets(db: Db, campaignId: string): Promise<Map<string, StatusSecret> | null> {
   const { data, error } = await db.from('status_secrets').select('*').eq('campaign_id', campaignId);

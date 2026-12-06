@@ -898,7 +898,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       if (main.targetTable === 'reminders' && after.undone === true) return by('undid making a reminder');
       if (main.targetTable === 'check_results' && after.undone === true) return by('undid a check result');
       // A status put on, undone (M5 step 9): marked undone, never removed.
-      if (main.targetTable === 'character_statuses' && after.undone === true) return by(`undid putting on ${statusName()}`);
+      // pp-17: "Which ward ends?" undone is one request bringing one back and undoing the other: the line names the one
+      // put on, whichever change leads.
+      const putOn = main.targetTable === 'character_statuses' ? entry.events.find((e) => e.targetTable === 'character_statuses' && e.after?.undone === true) : undefined;
+      if (putOn) return by(`undid putting on ${statusName(putOn)}`);
       if (main.targetTable !== 'actors') {
         const what =
           main.targetTable === 'campaigns'

@@ -600,6 +600,17 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     ).toBe('Priya put Lamp ward on Ash, ending Weary on Wren.');
   });
 
+  // Purpose (pp-17, #631): its Undo, one request reverting both, names the ward put on, whichever change comes first.
+  it("the Undo of a capped effect put on in place of another names the new one, in either order", () => {
+    const undoNew = () => event('event.undo', { ...on('status-new'), requestId: 'request-undo-cap', before: { undone: false }, after: { undone: true, name: 'Lamp ward', actor_id: 'actor-ash' }, revertsEventId: 'event-a' });
+    const undoEnd = () => event('event.undo', { ...on('status-wren'), requestId: 'request-undo-cap', before: { ended_at: 600, end_reason: 'removed', ended_for: 'status-new' }, after: { ended_at: null, end_reason: null, ended_for: null }, revertsEventId: 'event-b' });
+    // The log reads every status of the campaign for its names, the undone one included.
+    const named: LogNames = { ...withStatuses, statuses: new Map([...withStatuses.statuses!, ['status-new', { who: 'Ash', name: 'Lamp ward' }]]) };
+    const say2 = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, named);
+    expect(say2(undoNew(), undoEnd())).toBe('Priya undid putting on Lamp ward on Ash.');
+    expect(say2(undoEnd(), undoNew())).toBe('Priya undid putting on Lamp ward on Ash.');
+  });
+
   it("the GM's time-left stepper names the status with its character, on the status or on its secret timer", () => {
     expect(sayS(event('status.setTime', { ...on('status-wren'), before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');
     expect(sayS(event('status.setTime', { ...on('status-wren'), targetTable: 'status_secrets', before: { ends_at: 1800 }, after: { ends_at: 2400 } }))).toBe('Priya changed the time left of Weary on Wren.');

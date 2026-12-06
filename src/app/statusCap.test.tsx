@@ -168,6 +168,22 @@ describe('the cap that asks first (pp-17)', () => {
     expect(new Set(events.map((e) => e.request_id)).size).toBe(1);
   });
 
+  // Purpose: a ward on someone outside the party read (a hireling) is named in the ask's rows, never "someone".
+  it('names a wearer who is not a player character in play', async () => {
+    const t = table();
+    Object.assign(world.tables.actors.find((a) => a.id === t.cole)!, { kind: 'hireling' });
+    ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
+    ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
+    marching(t);
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ada Fenwright');
+    await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
+    await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Which ward ends?' });
+    expect(within(ask).getByText(`Lamp ward on ${COLE}`)).toBeTruthy();
+    expect(within(ask).queryByText(/on someone/)).toBeNull();
+  });
+
   it('closing the pop-up changes nothing', async () => {
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');

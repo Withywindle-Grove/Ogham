@@ -37,6 +37,7 @@ import {
   lengthSentence,
   lengthWords,
   loadClockEnds,
+  loadActorNames,
   loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
@@ -65,7 +66,7 @@ import {
 } from '../modules/expedition/statusPlay.ts';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
-import { BookPopUpScope, Dialog } from '../ui/Dialog.tsx';
+import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -93,22 +94,23 @@ export interface StatusBook {
    * the sheet's line); read only when the setting has a cap at all. Absent: no cap counts.
    */
   casters?: Caster[];
-  /** pp-17: the names of the characters in play, for the sheet's "on whom" (read with `casters`). */
+  /** pp-17: the names of the campaign's characters and hirelings, for "on whom" (read with `casters`). */
   names?: ReadonlyMap<string, string>;
 }
 
 /** pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. */
 async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEntry[] | undefined): Promise<Pick<StatusBook, 'casters' | 'names'>> {
   if (!anyCaps(all)) return {};
-  const party = await loadParty(db, campaignId);
+  const [party, actors] = await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
   // Unread, the caps count nothing on this device until the next read (the add still goes on, uncounted).
   if (!party) return {};
+  // A ward may be on anyone the reader sees, a hireling too: their names from every actor read, the party's as a fallback.
   return {
     casters: party.flatMap((c) => {
       const caps = capsOfClass(entryByRef(all, 'class', c.classRef)?.data ?? null, c.level);
       return caps.length > 0 ? [{ id: c.ref.id, name: c.name, caps }] : [];
     }),
-    names: new Map(party.map((c) => [c.ref.id, c.name])),
+    names: new Map([...party.map((c) => [c.ref.id, c.name] as const), ...(actors ?? [])]),
   };
 }
 
@@ -1294,26 +1296,29 @@ function CapAskSheet({
     }
   };
   return (
-    <Dialog label={capAskTitle(ask.cap.ability)} onClose={onClose}>
-      <div className="cap-ask">
-        <p>{`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}</p>
-        <ul className="cap-ask__rows" aria-label={`Running ${ask.cap.ability}, the oldest first`}>
-          {ask.running.map((s, i) => {
-            const time = statusTime(s, book.secrets, book.now, book.units, viewer);
-            const left = time.words ?? time.ends.replace(/\.$/, '');
-            const on = `${shownName(s)} on ${book.names?.get(s.actorId) ?? 'someone'}`;
-            return (
-              <li key={s.id}>
-                <button type="button" className="button-secondary cap-ask__row" aria-label={`End ${on}${i === 0 ? ', the oldest' : ''}, ${left}`} onClick={() => void end(s)}>
-                  <span className="cap-ask__name">{on}</span>
-                  <span className="cap-ask__sub">{i === 0 ? `The oldest. ${left}` : left}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="auth__meta cap-ask__foot">{`Close this and nothing changes: ${newName} does not go on.`}</p>
-      </div>
-    </Dialog>
+    // 64-D3: on a phone the sheet from the foot, wherever it opens (the Scene's card, where the GM asks, included).
+    <SheetScope.Provider value>
+      <Dialog label={capAskTitle(ask.cap.ability)} onClose={onClose}>
+        <div className="cap-ask">
+          <p>{`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}</p>
+          <ul className="cap-ask__rows" aria-label={`Running ${ask.cap.ability}, the oldest first`}>
+            {ask.running.map((s, i) => {
+              const time = statusTime(s, book.secrets, book.now, book.units, viewer);
+              const left = time.words ?? time.ends.replace(/\.$/, '');
+              const on = `${shownName(s)} on ${book.names?.get(s.actorId) ?? 'someone'}`;
+              return (
+                <li key={s.id}>
+                  <button type="button" className="button-secondary cap-ask__row" aria-label={`End ${on}${i === 0 ? ', the oldest' : ''}, ${left}`} onClick={() => void end(s)}>
+                    <span className="cap-ask__name">{on}</span>
+                    <span className="cap-ask__sub">{i === 0 ? `The oldest. ${left}` : left}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="auth__meta cap-ask__foot">{`Close this and nothing changes: ${newName} does not go on.`}</p>
+        </div>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

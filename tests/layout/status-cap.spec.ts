@@ -6,7 +6,7 @@
 // dark:
 //   1. 64-D1 / D3: the GM's + Status for Lamp ward asks "Whose?" (no frame; pictured for sitting C, pp-27), then "Which
 //      ward ends?" (the GM's view; pictured for sitting C): the oldest first and named so; each row 44 px or more and
-//      8 px apart, full width; the 37-letter name inside its row; no accent and no Got it. A row ends that one and
+//      8 px apart, full width; the 37-letter name inside its row; no accent and no Got it; at 375 the sheet from the foot. A row ends that one and
 //      puts the new one on: one toast with no Undo, inside the screen.
 //   2. 64-D2: the ward's sheet on the player's Player tab says "Yours: 2 of 2 running (on …)." and its Source names the
 //      ability.
@@ -76,6 +76,13 @@ for (const size of SIZES) {
         const ask = page.getByRole('dialog', { name: 'Which ward ends?' });
         await expect(ask).toBeVisible();
         await expect(ask.getByText('The oldest. 2 turns left')).toBeVisible();
+        // 64-D3: on a phone, the sheet from the foot, the screen's width.
+        if (size.name === 'phone') {
+          await expect(ask).toHaveClass(/dialog--sheet/);
+          // Once it has come up (the sheet's 200 ms rise).
+          await expect.poll(async () => { const b = (await ask.boundingBox())!; return Math.round(b.y + b.height); }).toBe(size.height);
+          expect((await ask.boundingBox())!.width).toBeGreaterThanOrEqual(size.width - 1);
+        }
         const rows = ask.locator('.cap-ask__row');
         await expect(rows).toHaveCount(2);
         await expect(rows.nth(0)).toHaveAccessibleName('End Mist ward on Brannoch Fenward, the oldest, 2 turns left');

@@ -392,6 +392,7 @@
   align-items: flex-start;
   inline-size: 100%;
   min-block-size: var(--tap);
+  padding-block: var(--space-2);
   text-align: start;
   overflow-wrap: anywhere;
 }
