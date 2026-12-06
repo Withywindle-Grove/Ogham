@@ -2,7 +2,7 @@
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
-import { blocksOfRead } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 
@@ -37,10 +37,13 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const fact = (label: string) => headings.find((h) => h.label === label)?.text ?? '';
     return [fact('Duration'), fact('Range')].filter(Boolean).join(', ');
   };
-  /** The opened spell in the book's format (mm-12): its whole description as blocks (notes, else blurb) and its page. */
+  /**
+   * The opened spell in the book's format (mm-12): its whole description as blocks (notes, else blurb) and its page. A
+   * table its notes name by id draws there from the tables this setting holds, the spell's own pack's first (pp-9).
+   */
   const describe = (choice: Choice) => {
     const { text, source } = spellDescription(choice, keys);
-    return { blocks: blocksOfRead(text), source };
+    return { blocks: blocksOfRead(text, tablesOf(setting.all, choice.entry?.packId ?? null)), source };
   };
   /** Its roll for the pinned spell's block, a rolled duration ("d6+2", "turns"), or null (Player sitting piece 2). */
   const rollOf = (choice: Choice) => spellRollOf(choice, keys);

@@ -762,7 +762,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly string[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
+function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -1003,8 +1003,11 @@ export function EntryPanel({
    * block, each on its own line, by `RuleText`; plain words read as before.
    */
   lead?: EntryLead;
-  /** The book's descriptive paragraphs after the blurb (a class's or kindred's `description`), as plain text. */
-  description?: readonly string[];
+  /**
+   * The book's descriptive paragraphs after the blurb (a class's or kindred's `description`), as plain text; an item's
+   * notes may carry their links (pp-10, ItemEntry).
+   */
+  description?: readonly ReactNode[];
   headings: EntrySection[];
   /** Rows after the headings (a spell book's spells), each opening its own entry. */
   list?: EntryListRow[];

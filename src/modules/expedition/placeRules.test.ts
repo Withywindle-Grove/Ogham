@@ -29,6 +29,7 @@ import {
   readPlaceRules,
   rollsItsTable,
   switchOf,
+  tablesOf,
   ruleButtonFromRead,
   ruleButtonOf,
   ruleBlocks,
@@ -391,5 +392,43 @@ describe('a switch set before a rename (#315 part c)', () => {
     const chain = [house, yard];
     expect(oldIdsOf(chain, yard)).toEqual([]);
     expect(placeRulesOf(chain, [sw('the-old-mill', 'falling-in', 'eye', false)]).map((r) => r.open)).toEqual([true]);
+  });
+});
+
+// A table a text names by id, drawn from the tables a setting holds (#623, pp-9). Invented tables only.
+describe('a table named by id (pp-9)', () => {
+  const table = (id: string, name: string, data: Record<string, unknown>, packId = 'fen') => ({ kind: 'table', packEntryId: id, name, data, packId });
+  const drawn = (entries: (ReturnType<typeof table> & { optionOff?: string })[], home: string | null = null) => blocksOfRead({ blocks: [{ kind: 'tableRef', tableId: 'mire' }] }, tablesOf(entries, home));
+
+  // Purpose: a matrix draws one column per column it names, under the die, each row's results in order.
+  it('draws a matrix under its columns', () => {
+    const matrix = table('mire', 'Mire by depth', { die: 'd6', columns: ['Shallow', 'Deep'], rows: [{ min: 1, max: 3, results: ['Leeches', 'Eels'] }, { min: 4, max: 6, results: ['Reeds', 'A drowned bell'] }] });
+    expect(drawn([matrix])).toEqual([{ kind: 'table', title: 'Mire by depth', columns: ['d6', 'Shallow', 'Deep'], rows: [['1–3', 'Leeches', 'Eels'], ['4–6', 'Reeds', 'A drowned bell']], byRoll: true }]);
+  });
+
+  // Purpose: a composite die's rows keep their "3/7" keys; a lookup with no die keeps its keys and is not kept whole
+  // (a key may be long words); a row of cells reads each under its header, as the one row reader gives it.
+  it('draws a composite die, a lookup and a row of cells as the row reader reads them', () => {
+    const composite = table('mire', 'Mire pairs', { die: 'd4/d6', rows: [{ key: '1/2', result: 'A heron' }] });
+    expect(drawn([composite])).toEqual([{ kind: 'table', title: 'Mire pairs', columns: ['d4/d6', ''], rows: [['1/2', 'A heron']], byRoll: true }]);
+    const lookup = table('mire', 'Mire crossings', { rows: [{ key: 'Footbridge', value: 'Slow but dry' }] });
+    expect(drawn([lookup])).toEqual([{ kind: 'table', title: 'Mire crossings', columns: ['', ''], rows: [['Footbridge', 'Slow but dry']] }]);
+    const cells = table('mire', 'Mire names', { die: 'd4', columns: ['First', 'Second'], rows: [{ min: 1, max: 4, cells: ['Reed', 'water'] }] });
+    expect(drawn([cells])).toEqual([{ kind: 'table', title: 'Mire names', columns: ['d4', ''], rows: [['1–4', 'First: Reed, Second: water']], byRoll: true }]);
+  });
+
+  // Purpose: the text's own pack's table comes first; one an option switches off draws nothing; none found, nothing;
+  // without a lookup a table by id adds nothing, as before; a box with no title left empty is left out.
+  it('reads the home pack first, and draws nothing for a table switched off, missing, or with no lookup', () => {
+    const plain = { die: 'd4', rows: [{ min: 1, max: 4, result: 'Mud' }] };
+    const other = table('mire', 'Other mire', plain, 'zine');
+    const own = table('mire', 'Own mire', plain, 'fen');
+    expect(drawn([other, own], 'fen')[0]).toMatchObject({ title: 'Own mire' });
+    expect(drawn([other, own], null)[0]).toMatchObject({ title: 'Other mire' });
+    expect(drawn([{ ...own, optionOff: 'no-mud' }])).toEqual([]);
+    expect(drawn([])).toEqual([]);
+    expect(blocksOfRead({ blocks: [{ kind: 'tableRef', tableId: 'mire' }] })).toEqual([]);
+    expect(blocksOfRead({ blocks: [{ kind: 'box', title: null, blocks: [{ kind: 'tableRef', tableId: 'mire' }] }] }, tablesOf([]))).toEqual([]);
+    expect(blocksOfRead({ blocks: [{ kind: 'box', title: 'Mud', blocks: [{ kind: 'tableRef', tableId: 'mire' }] }] }, tablesOf([]))).toEqual([{ kind: 'box', title: 'Mud', blocks: [] }]);
   });
 });

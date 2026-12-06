@@ -6,7 +6,7 @@ import { percent } from './percent.ts';
 import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
 import { workOut } from './formula.ts';
 import type { PackEntry } from './packFile.ts';
-import { isRuleTextBlocks, readRuleText, ruleTextWords } from './ruleText.ts';
+import { isRuleTextBlocks, readRuleText, ruleTextWords, type RuleTextBlocks } from './ruleText.ts';
 import { isSituational, pursuitWithoutParts, situationalWords } from './situational.ts';
 import { availabilityEntryLines } from '../requests/shopStock.ts';
 
@@ -15,6 +15,12 @@ export interface Line {
   value?: string;
   /** Nested parts (abilities, rows of a table, levels…). */
   lines?: Line[];
+  /**
+   * Rule text in blocks on this line, to set out block by block where the line is drawn (pp-9): an entry's `notes` (a
+   * spell's) and a row's `note` (a class ability's, tfb-5), after `rest` (the row's other words, '' for none). Any
+   * other text in blocks is its plain words alone (pf-18a). `value` still holds every word, for a reader of words.
+   */
+  text?: { rest: string; blocks: RuleTextBlocks };
 }
 
 export interface Described {
@@ -94,6 +100,12 @@ const isEmpty = (value: unknown) =>
   (isRecord(value) && Object.keys(value).length === 0) ||
   // Rule text in blocks with nothing to read (no blocks): no line, not a blank one.
   (isRuleTextBlocks(value) && readRuleText(value).value === null);
+/** A value that is rule text in blocks with something to read (pf-18), as read; null for anything else. */
+const blocksOf = (value: unknown): RuleTextBlocks | null => {
+  if (!isRuleTextBlocks(value)) return null;
+  const read = readRuleText(value).value;
+  return read !== null && typeof read !== 'string' ? read : null;
+};
 const plural = (unit: string, amount: unknown) => (amount === 1 ? unit : unit.endsWith('s') ? unit : `${unit}s`);
 
 /** What the describing needs: other entries' names, and the level formulas are worked out at (if any). */
@@ -206,9 +218,21 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
   const rest = Object.entries(row).filter(([key, value]) => !used.includes(key) && !isEmpty(value));
   const texts = rest.map(([key, value]) => [key, inline(value, ctx)] as const);
   if (texts.every(([, text]) => text !== null)) {
-    const labelled = texts.filter(([key]) => !PLAIN.has(key)).map(([key, text]) => `${labelOf(key)} ${text}`).join(', ');
-    const plain = texts.filter(([key]) => PLAIN.has(key)).map(([, text]) => text).join(' ');
-    return { label, value: [labelled, plain].filter(Boolean).join('. ') || undefined };
+    const words = (parts: typeof texts) => {
+      const labelled = parts.filter(([key]) => !PLAIN.has(key)).map(([key, text]) => `${labelOf(key)} ${text}`).join(', ');
+      const plain = parts.filter(([key]) => PLAIN.has(key)).map(([, text]) => text).join(' ');
+      return [labelled, plain].filter(Boolean).join('. ');
+    };
+    // An ability's note in blocks (tfb-5) is set out where the row is drawn (pp-9), after the row's other words; any
+    // other text in blocks stays its plain words (pf-18a).
+    const inBlocks = rest.flatMap(([key, value]) => {
+      const blocks = key === 'note' ? blocksOf(value) : null;
+      return blocks ? [[key, blocks] as const] : [];
+    });
+    const value = words(texts) || undefined;
+    if (inBlocks.length === 0) return { label, value };
+    const others = texts.filter(([key]) => !inBlocks.some(([k]) => k === key));
+    return { label, value, text: { rest: words(others), blocks: { blocks: inBlocks.flatMap(([, b]) => b.blocks) } } };
   }
   return { label, lines: linesOf(Object.fromEntries(rest), ctx, depth, hidden, gm) };
 }
@@ -235,8 +259,11 @@ export function describeEntry(
         ? { ...data, pursuit: pursuitWithoutParts(data.pursuit) }
         : data;
   const lines = linesOf(shown, ctx, 0, hidden, gm);
+  // Notes in blocks (pf-18; a spell's, pp-9) are a line set out block by block, its ids never read as names.
+  const noteBlocks = blocksOf(data.notes);
+  if (noteBlocks) lines.push({ label: 'Notes', value: ruleTextWords(noteBlocks), text: { rest: '', blocks: noteBlocks } });
   // Notes that differ by class ({ "lantern-warden": "…" }) can't be one paragraph; they show as lines.
-  if (isRecord(data.notes) && !isEmpty(data.notes)) lines.push(lineOf('Notes', Object.fromEntries(Object.entries(data.notes).map(([k, v]) => [nameOf(k) ?? k, v])), ctx, 0, hidden, gm));
+  else if (isRecord(data.notes) && !isEmpty(data.notes)) lines.push(lineOf('Notes', Object.fromEntries(Object.entries(data.notes).map(([k, v]) => [nameOf(k) ?? k, v])), ctx, 0, hidden, gm));
   return { notes, lines };
 }
 
