@@ -1857,7 +1857,7 @@ if (p1Page && p1Head) {
 //   &fx1=1       with details=1 (fixes loop FX1, #655; page 67, 67-3, 67-4, 67-10, 67-11 B): in the crate's place a
 //                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
 //                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
-//                `notes` (fxl-7); both shown.
+//                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -2056,7 +2056,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const details = new URLSearchParams(window.location.search).get('details');
     if (details) {
       const messy = details === 'messy';
-      const fx1 = new URLSearchParams(window.location.search).get('fx1') === '1';
+      const fx1Flag = new URLSearchParams(window.location.search).get('fx1');
+      const fx1 = fx1Flag === '1' || fx1Flag === 'messy';
+      const fx1Messy = fx1Flag === 'messy';
       const longFerry = 'Ferryman of the Nine Drowned Tides and the Long Sedge Causeway';
       Object.assign(spots[1]!, {
         contents: [
@@ -2076,7 +2078,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         treasure.find((t) => t.hoard === 'Bronze ring')!.itemId = 'reed-bronze-ring';
       } else if (fx1) {
         (spots[1] as unknown as { hoards: unknown[] }).hoards.push({ name: 'Crate', text: 'Six flasks of marsh-fire, stoppered with wax.' });
-        treasure.push({ text: 'Lamp oil.', qty: 12, itemId: 'reed-lamp-oil' }, { text: 'Flask of marsh-fire', qty: 6, hoard: 'Crate', itemId: 'reed-marsh-fire' });
+        treasure.push({ text: 'Lamp oil.', qty: fx1Messy ? 999 : 12, itemId: 'reed-lamp-oil' }, { text: 'Flask of marsh-fire', qty: 6, hoard: 'Crate', itemId: 'reed-marsh-fire' });
       } else treasure.push({ text: 'Eight flasks of lamp oil, dry, in a crate.', itemId: 'reed-lamp-oil' });
       const level = (l: string, a: string, hp: string, attacks: string, speed: string, morale: string) => ({ fields: { Level: l, Armour: a, Attacks: attacks, Speed: speed, Morale: morale }, hp, hpAverage: 3 });
       for (const [kind, id, name, data] of [
@@ -2086,7 +2088,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['statBlock', 'reed-old-harl-stats', 'Old Harl', level('2', '8', '2d6', 'Boat hook (+1, 1d6)', '40', '9')],
         ['item', 'reed-lamp-oil', 'Lamp oil', { description: 'One flask fills a lantern once. Thrown and lit, it burns where it lands.' }],
         ['item', 'reed-bronze-ring', 'Bronze ring', { description: 'A plain band of old bronze.' }],
-        ['item', 'reed-marsh-fire', 'Flask of marsh-fire', { weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] }, notes: 'Thrown and lit, it bursts where it lands and burns for two rounds.' }],
+        [
+          'item',
+          'reed-marsh-fire',
+          fx1Messy ? 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' : 'Flask of marsh-fire',
+          {
+            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] },
+            notes: fx1Messy
+              ? 'Thrown and lit, it bursts where it lands and burns for two rounds; water does not put it out, and anyone standing in the burning ground at the start of their turn takes the damage again until they leave it or the fire dies.'
+              : 'Thrown and lit, it bursts where it lands and burns for two rounds.',
+          },
+        ],
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });

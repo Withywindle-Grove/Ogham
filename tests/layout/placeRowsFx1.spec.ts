@@ -10,6 +10,7 @@
 //   67-3 A. The marsh-fire's row reads its name and count, then "Damage 1d8" and "Range 10 / 30 / 50 ft", then the
 //        first words of its notes, each line under the last.
 //   67-13. In grey, a hidden piece is still told from a shown one by its eye: each eye says which it is.
+//   Messy (`fx1=messy`): ×999 alone on its row, a long weapon name and long notes, at 375 px with Larger text too.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -21,10 +22,11 @@ const SIZES = [
   { name: 'phone', frame: '67-11B', width: 375, height: 812 },
 ] as const;
 
-async function open(page: Page, scheme: 'light' | 'dark') {
+async function open(page: Page, scheme: 'light' | 'dark', fx1 = '1', larger = false) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
-  await page.goto('/layout.html?as=gm&placePage=wreck&session=running&details=1&fx1=1');
+  if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+  await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&details=1&fx1=${fx1}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.getByRole('button', { name: 'Mud crab: read it' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -101,4 +103,24 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByText(/Only you see/)).toHaveCount(0);
     await shot(page, '67-13', 1180, scheme);
   });
+}
+
+// Purpose: messy data at 375 px, with Larger text too: "×999" alone on its row and a long weapon name with long notes
+// wrap inside the card, whole, with nothing cut or scrolling sideways.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const larger of [false, true]) {
+    test(`messy rows stay whole (375 px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await open(page, scheme, 'messy', larger);
+      const oil = page.getByRole('button', { name: 'Lamp oil, 999: read it' });
+      await expect(oil).toContainText('×999');
+      const fire = page.getByRole('button', { name: 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick: read it' });
+      await expect(fire).toContainText('Range 10 / 30 / 50 ft');
+      await expect(fire.locator('.book-detail__rule')).toContainText('until they leave it or the fire dies.');
+      await fire.scrollIntoViewIfNeeded();
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await shot(page, `messy${larger ? '-larger' : ''}`, 375, scheme);
+    });
+  }
 }
