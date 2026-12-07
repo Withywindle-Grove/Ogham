@@ -12,6 +12,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 
 | File | Holds |
 |---|---|
+| `docs/00-start-here.md` | the map of `docs/`: each folder, what it holds, live or history |
 | `docs/01-product-brief.md` | vision, principles, R1 scope |
 | `docs/02-architecture.md` | stack, the five foundations (must follow), allowed dependencies |
 | `docs/03-roles-permissions.md` | who can do what |
@@ -20,7 +21,8 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/06-screens-and-design.md` ▲ | layouts, tokens, components, words and voice, tap budgets |
 | `docs/07-content-packs.md` ▲ | pack format and IP rules |
 | `docs/08-roadmap.md` | milestones, timeline, the scope-check format |
-| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag, here and in `docs/09-new/` |
+| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag, here, in `docs/09-new/` and in the archives |
+| `docs/09a-decisions-archive.md` ▲, `docs/09b-decisions-archive.md` ▲ | history: the log before 2026-10-22, and from 2026-10-22 to 2026-11-26 |
 | `docs/10-open-questions.md` | things still to decide (⚑) |
 | `docs/11-modelling-gaps.md` | rules and data shapes the app or the pack format cannot yet express |
 | `docs/12-coding-standards.md` | the judgement rules a reviewer checks code against; the automated checks |
@@ -29,7 +31,13 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/design/r1/` | the R1 design of record (see its `README.md`); where it and the written docs differ, the docs win |
 | `docs/design/rulings/` | one file per sitting of rulings; `process-loop-2026-11-27.md` is the build loop |
 | `docs/design/mockups/` | approved mockups (`index.md`) |
-| `docs/specs/` | one spec per loop (from 2026-11-27); `docs/plans/` holds the plans of earlier work |
+| `docs/design/notes/` | history: the design agent's working notes; the rulings and specs win |
+| `docs/intents/` | what Francis wants, in his words; a loop starts from one |
+| `docs/specs/` | one spec per loop (from 2026-11-27) |
+| `docs/plans/` | history: the plans of earlier work (none new from 2026-11-28) |
+| `docs/gates/` | history: closed gate lists |
+| `docs/health/`, `docs/reviews/` | project review reports; review reports |
+| `docs/archive/` | history: old pieces nothing live cites (`README.md`) |
 | `docs/agents/` | where tickets live (`issue-tracker.md`) and where the domain lives (`domain.md`) |
 | `docs/generated/` | command and visibility references; never edited by hand |
 | `REVIEW.md` | what a review checks, and what counts as Important |

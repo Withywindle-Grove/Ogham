@@ -4,18 +4,9 @@ Claude Code doesn't need this page: it starts from `CLAUDE.md`. This one page is
 
 ## Who does what
 
-Diagram: [design-and-build loop](archive/design-and-build-loop.md).
-
-| Who | Where | Does |
-|---|---|---|
-| Francis | everywhere | Owner, GM and product designer. Makes every ruling; writes no code. |
-| Driver | Claude Code, `claude --agent driver` (Opus, medium; advisor Fable) | The one session Francis talks to (from 2026-11-17, rvw-3). Orders the work, briefs and starts short-lived workers, looks at pictures, merges. A fresh one each morning. |
-| Design agent | Claude Code, `claude --agent designer` (Fable, medium) | Short design sittings that end in a ruling file; mockups, paper dry runs, build plans; updates the specs itself. Never builds. |
-| Builder | Claude Code, `claude --agent builder` (Opus, medium; advisor Fable) | Builds each step from its plan, tests, migrates, opens the pull request and reports in its text. |
-| Project Review | Claude Code, `claude --agent project-review` (Fable, high) | Reviews how we build, the architecture as built and the pack pipeline (advice only) for cost, quality and rework, after each gate and on demand. Reports to Francis; fixes small technical things on his yes. |
-| Helpers | Claude Code subagents (`.claude/agents/`) | Reviewer (Opus, read-only), tester, docs sync, pack tools (Sonnet), scout (Haiku). |
-
-**The loop (from 2026-10-30):** the design agent writes rulings (`docs/design/rulings/`) and a plan (`docs/plans/<milestone>-<step>.md`) → the builder builds from the plan and reports in the pull request's text (with scope checks and ⚑ lists; the files in `docs/status/` are history since 2026-11-17) → the reviewer comments on the pull request → Francis rules and approves → gate. Both roles read and write the same repo files; nothing is copied by hand. (The diagram still shows the older loop through the claude.ai Project.)
+- Roles and models: `.claude/README.md` (Roles and models).
+- The loop, from an intent to a merged pull request: `CLAUDE.md` (The build loop), and `.claude/README.md` for its steps.
+- Francis is the owner, GM and product designer: he makes every ruling and writes no code.
 
 ## Where things are
 
@@ -23,10 +14,35 @@ Diagram: [design-and-build loop](archive/design-and-build-loop.md).
 - **Current rules:** the specs, `docs/01`–`08`, `10`, `11`. **Why:** `docs/09` (by `[topic]`), then `docs/design/rulings/`. **Pictures:** `docs/design/r1/` and `docs/design/mockups/index.md`.
 - **Plan:** `docs/08`. There's also a readable roadmap in Claude Docs ("Nemeton roadmap"), kept in step with 08. Milestone dates are on Google Calendar.
 - **Private:** `packs/` on the PC (packs, build scripts, design notes, the name map and denylist) and Drive `Grimoire/` (Design, Test Files, build zips). Nothing private ever goes into the repo. The repo names packs only by neutral ID: `classic-advanced`, `fae-woodland`, `fae-woodland-region`, `conv-fae-woodland-to-classic`, `valley-town-adventure`, `monster-overlay`, `slot-test-homebrew`, `zine-compendium` (a compendium of optional rules, spells and town material that leans on a base setting), `zine-collection` (the same compendium rebuilt from all its issues on the rebuilt setting, beside the old one), `raiding-keep` (an island keep adventure rebuilt from its whole book on the rebuilt setting, beside the old `island-keep-adventure`), `byzantine-dungeon` (a dungeon adventure in several volumes), `deathcaster-class` (a supplement adding a single class); private folders and files carry the source's slug (the pack creation skill, [Intake](../.claude/skills/pack-creation/SKILL.md#1-intake)), and the private map from ID to folder is `packs/README.md`.
-- **Design agent working files:** `docs/design/notes/` (dry runs, session records), `docs/plans/` and `docs/design/mockups/`. Private drafts that hold pack content stay in `packs/_design/`.
+- **Design agent working files:** `docs/design/notes/` (dry runs, session records) and `docs/design/mockups/`. Private drafts that hold pack content stay in `packs/_design/`.
+
+## The map of `docs/`
+
+Live: what is true now, kept current. History: read only, never a rule.
+
+| Folder or file | Holds | Live or history |
+|---|---|---|
+| `01` to `08`, `10`, `11`, `12` | The specs (the index is in the root `CLAUDE.md`) | Live |
+| `09-decisions-log.md` | Standing rulings, and the log from 2026-11-27, newest first | Live |
+| `09-new/` | New `09` lines that wait for the fold | Live |
+| `09a-decisions-archive.md`, `09b-decisions-archive.md` | The log before 2026-10-22, and from 2026-10-22 to 2026-11-26 | History |
+| `testing.md`, `pack-checker.md`, `table-test-1.md` | Testing rules and the live gate list; the pack checker's checks; the first table test | Live |
+| `agents/` | Where tickets and the domain live | Live |
+| `generated/` | Command and visibility references, made by `npm run docs:gen` | Live |
+| `intents/` | What Francis wants, in his words: the start of a loop | Live |
+| `specs/` | One spec per loop | Live |
+| `design/r1/`, `design/mockups/`, `design/built/` | The R1 design of record; approved mockups; pictures of built screens | Live |
+| `design/rulings/` | One file per sitting of rulings | Live (a ruling is never rewritten) |
+| `design/notes/` | The design agent's working notes | History (the rulings and specs win) |
+| `reviews/`, `health/` | Review reports; project review reports | Live |
+| `diagrams/` | The command flow and the fight flow | Live |
+| `gates/` | Closed gate lists | History |
+| `plans/` | Plans of the work before the build loop (none new from 2026-11-28) | History |
+| `testing/` | Per-branch test lists (not used from 2026-11-17) | History |
+| `archive/` | Old pieces nothing live cites (its `README.md`) | History |
 
 ## How the docs stay healthy
 
 - Every rule an agent must obey is either in `CLAUDE.md` (universal rules) or in a folder's `CLAUDE.md` (local rules), or it's enforced by a hook or CI check.
-- The decisions most likely to be re-proposed are listed in CLAUDE.md under "Settled", and the code carries comments pointing to their `09` line.
+- The decisions most likely to be re-proposed are in `docs/09-decisions-log.md` (Standing rulings), and the code carries comments pointing to their `09` line.
 - At most once per gate, 3 questions from a private docs exam go into the fresh-session review (the full exam runs only after a major restructure, or after 2 misses): a fresh agent has to answer from the docs alone. If it misses, the doc that caused the miss gets fixed.
