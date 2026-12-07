@@ -2889,11 +2889,31 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &send=offline  the send fails as it does when the connection drops: the device reads offline, the send errors.
 //                  The device stays offline for the page's life, so Try again never succeeds in this world.
 //   &slow=1        every answer from the database waits 600 ms, past the 300 ms before creation's loading state shows
+//   &reads=…       the campaign store's read functions (scene_for_players, player_tab_for_players, pack_for_players;
+//                  page 71, perf P8) from the first: `none` gets no answer, `offline` too with the device offline (for
+//                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
+//                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
+//                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
 // With none of them, the database itself, untouched.
+const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
   const slow = params.get('slow') === '1';
+  const reads = params.get('reads');
+  if (reads) {
+    const w = window as unknown as { harnessReads?: string };
+    w.harnessReads = reads === 'live' ? undefined : reads;
+    if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
+      const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
+      if (mode === 'hold') return new Promise(() => undefined);
+      if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+      if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
+      return rpc(name, args);
+    };
+  }
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

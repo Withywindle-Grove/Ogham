@@ -18,6 +18,7 @@ import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
 import { PlayerScreen } from './PlayerScreen.tsx';
+import { CampaignGone } from './player/PlayerStates.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
 import { PhotoError, shrinkImage } from './image.ts';
@@ -2663,6 +2664,10 @@ export function PlayerCampaign({
       {screen}
     </CampaignMenuProvider>
   );
+
+  // Refused (no longer in the campaign, ⚑ 6): the emptied screen, on every tab and the list alike (pst-5, pst-11; page
+  // 71, E2 and P6), with nothing that named the campaign or a character (perf P8).
+  if (onStore && fromStore.status === 'refused') return <CampaignGone onGo={onBack} />;
 
   // A sent-back character, or a draft not sent yet, opens on its review (B18; ruled 2026-10-26).
   const sentBack = current.find((c) => c.id === reviewing && (c.approval === 'rejected' || c.approval === 'draft'));

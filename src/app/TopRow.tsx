@@ -10,6 +10,7 @@ import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
 import { ShellDrawer, ShellMenuItems } from './shellMenu.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
 
@@ -26,6 +27,9 @@ export function BelowTopRowProvider({ below, children }: { below: ReactNode; chi
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
 
+/** The "Catching up…" pill's sentence, tapped (pst-6). */
+export const CATCHING_UP_SAY = 'Showing the last values read. Fresh ones are on the way.';
+
 export function TopRow({
   back,
   backShort,
@@ -39,6 +43,8 @@ export function TopRow({
   standard = false,
   named = false,
   children,
+  catchingUp,
+  bare = false,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -79,6 +85,17 @@ export function TopRow({
   named?: boolean;
   /** The screen's own ⋯ options, shown first. */
   children?: ReactNode;
+  /**
+   * The campaign store's "Catching up…" pill (pst-3, pst-12; page 71, C1, C2, P3, P3t), shown while `catchingUp` is
+   * given: before the icons on a tablet, with its sentence as a pop-up under it while `open`; in the title's place on a
+   * phone, where the screen puts the sentence in its page's flow (`CatchingUpSay`).
+   */
+  catchingUp?: { open: boolean; onToggle: () => void };
+  /**
+   * Variant **"Bare"** (pst-5; page 71, E2, P6): a screen that can no longer be read names nothing: no way back, no
+   * title, no Log, Messages or Reference; only ⋯, with the app's menu.
+   */
+  bare?: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -141,6 +158,21 @@ export function TopRow({
     };
   }, []);
 
+  if (bare) {
+    return (
+      <div ref={row} className="top-row top-row--standard">
+        <span />
+        <span />
+        <div className="top-row__end">
+          <MoreSheet label={menuLabel}>
+            <ShellMenuItems />
+          </MoreSheet>
+        </div>
+      </div>
+    );
+  }
+
+  const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
   if (standard) {
     const own = children ? <MenuItems>{children}</MenuItems> : null;
     const moved = inMore && (messagesRow || reference.item) ? (
@@ -168,7 +200,9 @@ export function TopRow({
             </button>
           )}
         </div>
-        {shownTitle ? (
+        {phone && pill ? (
+          <span className="top-row__pill-title">{pill}</span>
+        ) : shownTitle ? (
           <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
             {shownTitle}
           </span>
@@ -176,6 +210,16 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
+          {!phone && pill && (
+            <span className="top-row__pill">
+              {pill}
+              {catchingUp.open && (
+                <span className="catching-up-say" role="status">
+                  {CATCHING_UP_SAY}
+                </span>
+              )}
+            </span>
+          )}
           {actions}
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}

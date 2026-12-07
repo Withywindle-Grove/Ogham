@@ -177,14 +177,15 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
   });
 
   // Purpose 4.
-  it("shows the Pack's error on a refused read, and opens it with the next answer", async () => {
+  it('empties the screen on a refused read (pst-5, P8), and opens the Pack with the next answer', async () => {
     const user = await openAsSam();
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     let refusing = true;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'pack_for_players' && refusing ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     await user.click(tabButton(/^Pack\b/));
-    expect(await screen.findByText('Couldn’t open the pack. Check your connection and try again.')).toBeTruthy();
+    expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See your campaigns' })).toBeTruthy();
     refusing = false;
     // A change ticks the campaign: the store reads again, and the Pack opens.
     await gmGives({ crown: 1 });

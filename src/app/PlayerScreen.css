@@ -563,3 +563,45 @@
   text-align: center;
 }
 
+
+/* The campaign store's states (page 71, perf P8). The Error line "The server didn't answer." with Try again beside it,
+   at the top of a tab (pst-4, D1); where the line leaves no room, Try again goes under it at the left (a phone, P4).
+   The line itself is the built Error line (.form-error), no sign (pst-7). */
+.player-state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.player-state-line > .form-error {
+  flex: 1 1 calc(var(--tap) * 6);
+  margin: 0;
+}
+
+/* The pill's sentence on a phone (pst-12, P3t): the page's first line, in its flow, so it covers no row. */
+.catching-up-say--flow {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--space-1) solid var(--info);
+  background: var(--info-1);
+  color: var(--ink);
+  font-size: var(--text-14);
+}
+
+/* The emptied screen (pst-5; E2, P6): one line and one secondary button, centred under a nameless bar. */
+.player-gone {
+  max-width: calc(var(--space-8) * 7);
+  margin: var(--space-8) auto 0;
+  padding: 0 var(--pad);
+  text-align: center;
+}
+
+.player-gone__line {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-20);
+}
+
+.player-gone__line:focus {
+  outline: none;
+}

@@ -17,6 +17,9 @@
 //   - Ticks are heard only while a screen of the store is shown; a screen shown again shows its last content at once
 //     and reads again.
 //   - Sign-out, or another person signing in, clears the stores (clearCampaignStores, from App.tsx).
+//   - A read out for a second while the screen shows its last content marks the slice catching up (pst-3, P8), until
+//     an answer, no answer or a refusal ends it. A signal of its own, beside the snapshot, so the screens' slices stay
+//     the same object while they wait; a read that follows at once (one more after ticks) carries the second on.
 //
 // No disk copy in this loop (pa-3): one can be added under `answer` later with no change to a screen. The React hook is
 // src/app/useCampaignStore.ts (core never imports React).
@@ -41,9 +44,13 @@ export interface ScreenState<T> {
 /** How long the first of a burst of ticks waits for the others before the screens read (ms): from that first tick, never pushed back. */
 export const TICK_SETTLE = 150;
 
+/** How long a read with last content on screen is out before the screen says it is catching up (ms; pst-3, ⚑ 12). */
+export const CATCHING_UP_AFTER = 1000;
+
 const UNREAD: ScreenState<never> = Object.freeze({ status: 'unread', value: null, failed: false });
 
 interface Slice {
+  screen: string;
   reader: StoreReader<unknown>;
   state: ScreenState<unknown>;
   listeners: Set<() => void>;
@@ -56,10 +63,21 @@ interface Slice {
   again: number | null;
   /** Ticks went unheard (nothing listened): read again when it is next shown. */
   stale: boolean;
+  /** A read with last content on screen has been out for CATCHING_UP_AFTER (pst-3). */
+  catchingUp: boolean;
+  /** The second counting towards `catchingUp`, from the read's start; null: none counting. */
+  slowTimer: ReturnType<typeof setTimeout> | null;
+  /** When the newest read got no answer (ms since the epoch; 0: none), each one a new time. */
+  noAnswerAt: number;
 }
 
 export class CampaignStore {
   private readonly slices = new Map<string, Slice>();
+  /**
+   * Told when a screen starts or stops catching up, or a read of it gets no answer, by screen (kept apart from the
+   * slices: watching shows nothing).
+   */
+  private readonly waiters = new Map<string, Set<() => void>>();
   private shown = 0;
   private stopListening: (() => void) | null = null;
   /** Raised by a clear: an answer to a read sent before it is dropped. */
@@ -95,6 +113,34 @@ export class CampaignStore {
     return (this.slices.get(screen)?.state ?? UNREAD) as ScreenState<T>;
   }
 
+  /** Whether the screen's read has been out for a second while it shows its last content (pst-3). */
+  catchingUp(screen: string): boolean {
+    return this.slices.get(screen)?.catchingUp ?? false;
+  }
+
+  /**
+   * When the screen's newest read got no answer (ms since the epoch; 0: none). Each no answer is a new time, a second
+   * in a row too, which the snapshot does not show: a screen can tell one that came after the device was back online
+   * from one that came while it was offline.
+   */
+  noAnswerAt(screen: string): number {
+    return this.slices.get(screen)?.noAnswerAt ?? 0;
+  }
+
+  /**
+   * `listener` is told each time the screen starts or stops catching up, or a read of it gets no answer. It does not
+   * show the screen (no read). Gives back the function that stops it.
+   */
+  watchReads(screen: string, listener: () => void): () => void {
+    let waiters = this.waiters.get(screen);
+    if (!waiters) {
+      waiters = new Set();
+      this.waiters.set(screen, waiters);
+    }
+    waiters.add(listener);
+    return () => void waiters.delete(listener);
+  }
+
   /** Reads the screen again (a Try again). */
   refresh(screen: string): void {
     const slice = this.slices.get(screen);
@@ -109,6 +155,7 @@ export class CampaignStore {
       slice.reading = false;
       slice.again = null;
       slice.tick = -1;
+      this.caughtUp(slice);
       this.set(slice, UNREAD);
     }
   }
@@ -116,7 +163,7 @@ export class CampaignStore {
   private slice(screen: string, reader: StoreReader<unknown>): Slice {
     let slice = this.slices.get(screen);
     if (!slice) {
-      slice = { reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, stale: false };
+      slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0 };
       this.slices.set(screen, slice);
     }
     return slice;
@@ -138,7 +185,31 @@ export class CampaignStore {
     this.read(slice, wake);
   }
 
+  /** The read just sent: with last content on screen, a second starts counting, unless one already counts (pst-3). */
+  private waiting(slice: Slice) {
+    if (slice.state.status !== 'read' || slice.slowTimer !== null || slice.catchingUp) return;
+    slice.slowTimer = setTimeout(() => {
+      slice.slowTimer = null;
+      slice.catchingUp = true;
+      this.tellWaiters(slice);
+    }, CATCHING_UP_AFTER);
+  }
+
+  /** No read out any more: the second stops, and a screen that was catching up is not any more. */
+  private caughtUp(slice: Slice) {
+    if (slice.slowTimer !== null) clearTimeout(slice.slowTimer);
+    slice.slowTimer = null;
+    if (!slice.catchingUp) return;
+    slice.catchingUp = false;
+    this.tellWaiters(slice);
+  }
+
+  private tellWaiters(slice: Slice) {
+    for (const waiter of [...(this.waiters.get(slice.screen) ?? [])]) waiter();
+  }
+
   private read(slice: Slice, wake: boolean) {
+    this.waiting(slice);
     slice.reading = true;
     slice.wakeRead = wake;
     slice.again = null;
@@ -158,14 +229,20 @@ export class CampaignStore {
           slice.tick = -1;
           this.set(slice, { status: 'refused', value: null, failed: false });
         } else if (answer === null) {
+          slice.noAnswerAt = Date.now();
           if (!slice.state.failed) this.set(slice, { ...slice.state, failed: true });
+          this.tellWaiters(slice);
         } else {
           slice.tick = answer.tick;
           this.set(slice, { status: 'read', value: answer.value, failed: false });
         }
         const again = slice.again;
         slice.again = null;
+        // No answer or a refusal ends the wait (the Error line or the emptied screen takes over); a read that follows
+        // an answer at once carries its second on; with none, it ends.
+        if (answer === null || answer === 'refused') this.caughtUp(slice);
         if (again !== null && slice.listeners.size > 0) this.request(slice, again);
+        if (!slice.reading) this.caughtUp(slice);
       });
   }
 

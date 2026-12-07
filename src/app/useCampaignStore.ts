@@ -29,6 +29,33 @@ export function useCampaignStore<T>(db: Db, userId: string | null, campaignId: s
   return { ...state, retry: store ? retry : noRetry };
 }
 
+const notCatchingUp = () => false;
+
+/**
+ * Whether the slice `screen` of this person's store has had a read out for a second while it shows its last content:
+ * the "Catching up…" pill's signal (pst-3, P8). Watching it reads nothing; with `userId` null, never.
+ */
+export function useCatchingUp(db: Db, userId: string | null, campaignId: string, screen: string): boolean {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback((told: () => void) => (store ? store.watchReads(screen, told) : () => undefined), [store, screen]);
+  const snapshot = useCallback(() => (store ? store.catchingUp(screen) : false), [store, screen]);
+  return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : notCatchingUp, store ? snapshot : notCatchingUp);
+}
+
+const neverUnanswered = () => 0;
+
+/**
+ * When the slice `screen`'s newest read got no answer (ms since the epoch; 0: none), each one a new time: so a screen
+ * can tell a read that failed while the device was offline from one after it came back (pst-4, P8). Watching it reads
+ * nothing; with `userId` null, 0.
+ */
+export function useNoAnswerAt(db: Db, userId: string | null, campaignId: string, screen: string): number {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback((told: () => void) => (store ? store.watchReads(screen, told) : () => undefined), [store, screen]);
+  const snapshot = useCallback(() => (store ? store.noAnswerAt(screen) : 0), [store, screen]);
+  return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : neverUnanswered, store ? snapshot : neverUnanswered);
+}
+
 /**
  * The players' Scene (public.scene_for_players) from the store of `userId`: the signed-in player, reading their own
  * Scene (perf P2). Null: not on the store (the GM, the GM's view as a player, ⚑ 17), and nothing is read.

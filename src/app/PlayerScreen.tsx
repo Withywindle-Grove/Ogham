@@ -45,18 +45,18 @@ import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { CharacterSheet, type SheetPins, type StoredSheet } from './CharacterSheet.tsx';
-import { BookType } from '../ui/creation.tsx';
+import { BookType, useOnline } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { playerFigures } from './player/playerFigures.ts';
-import { PlayerStateLine } from './player/PlayerStates.tsx';
+import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -175,6 +175,53 @@ export function PlayerScreen({
   const packRetry = fromPack.retry;
   // Refused, or no answer before the first (either read): the Pack's error, as its own read's.
   const packFailed = onPack && (fromPack.status === 'refused' || (fromPack.failed && !packTab) || fromStore.status === 'refused' || (fromStore.failed && !shared));
+  // Page 71's states of the store's reads, on a player's own three tabs (perf P8; pst-3 to pst-7, pst-10 to pst-12).
+  // Refused (pst-5): the campaign can no longer be read, so the screen empties; every read function refuses only
+  // someone outside the campaign (⚑ 6), so it is the campaign that is gone (frames E2, P6). The host shows the same when
+  // the Scene's read is refused; here, the Player tab's or the Pack's.
+  const gone = onStore && (fromStore.status === 'refused' || (onTab && fromTab.status === 'refused') || (onPack && fromPack.status === 'refused'));
+  // No answer, online (pst-4): the Error line at the top, over the last content or alone; offline, each tab's own words
+  // as built ("Check your connection", D3). A read that failed while the device was offline does not count once it is
+  // back: only one that got no answer after it came back online, so the line never flashes while the wake's read is out.
+  const online = useOnline();
+  const unanswered = onStore && !gone && (fromStore.failed || (onTab && fromTab.failed) || (onPack && fromPack.failed));
+  const sceneNoAnswerAt = useNoAnswerAt(db, onStore ? user.id : null, campaign.id, 'scene_for_players');
+  const tabNoAnswerAt = useNoAnswerAt(db, onTab ? user.id : null, campaign.id, 'player_tab_for_players');
+  const packNoAnswerAt = useNoAnswerAt(db, onPack ? user.id : null, campaign.id, 'pack_for_players');
+  const [backOnlineAt, setBackOnlineAt] = useState(0);
+  useEffect(() => {
+    const back = () => setBackOnlineAt(Date.now());
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, []);
+  const newestNoAnswer = Math.max(fromStore.failed ? sceneNoAnswerAt : 0, onTab && fromTab.failed ? tabNoAnswerAt : 0, onPack && fromPack.failed ? packNoAnswerAt : 0);
+  const noAnswer = unanswered && online && newestNoAnswer > backOnlineAt;
+  // A read out for a second over the last content (pst-3): the "Catching up…" pill, which gives way to the Error line.
+  const sceneSlow = useCatchingUp(db, onStore ? user.id : null, campaign.id, 'scene_for_players');
+  const tabSlow = useCatchingUp(db, onTab ? user.id : null, campaign.id, 'player_tab_for_players');
+  const packSlow = useCatchingUp(db, onPack ? user.id : null, campaign.id, 'pack_for_players');
+  const catchingUp = onStore && !gone && !unanswered && (sceneSlow || (onTab && tabSlow) || (onPack && packSlow));
+  // Its sentence (pst-6), open from a tap on the pill until any tap closes it, or the fresh data is in.
+  const [sayOpen, setSayOpen] = useState(false);
+  const sayShown = catchingUp && sayOpen;
+  // Closed once the fresh data is in (set while rendering, React's way to adjust state to what changed).
+  if (!catchingUp && sayOpen) setSayOpen(false);
+  useEffect(() => {
+    if (!sayShown) return;
+    const close = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.offline-pill')) return;
+      setSayOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [sayShown]);
+  const pill = catchingUp ? { open: sayOpen, onToggle: () => setSayOpen((open) => !open) } : undefined;
+  // Try again on the Error line: the store's reads that are shown, again; what is on the screen stays.
+  const retryReads = () => {
+    storeRetry();
+    if (onTab) tabRetry();
+    if (onPack) packRetry();
+  };
   // The top row's heading (P3b): emptied with the rest when the read is refused (⚑ 18).
   const heading = !onStore ? undefined : fromStore.status === 'refused' ? { name: '', sigilAssetId: null } : (storeValue?.heading ?? null);
   // What is new for the character (K19b, K18c): the screen's one read, its own player's only; none in the GM's view (#158 ⚑ 4).
@@ -437,13 +484,18 @@ export function PlayerScreen({
     // On the stash's screen (K11, PK4): the bar reads "Party stash"; on a tablet its way back returns to the pack (a
     // phone keeps ≡, and the Pack tab returns to it).
     if (tab === 'pack' && stashOpen) {
-      return <TopRow {...(phone ? { campaign: { db, campaign, heading }, onBack } : { back: `${possessive(character.name)} pack`, onBack: () => setStashOpen(false) })} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard />;
+      return <TopRow {...(phone ? { campaign: { db, campaign, heading }, onBack } : { back: `${possessive(character.name)} pack`, onBack: () => setStashOpen(false) })} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
     }
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard />;
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
   const hpShown = useShownHp(character);
+
+  // pst-5, pst-11: nothing that named the campaign stays (the title, the head and its avatar, the tabs).
+  // Silent here: the host shows it, and moves the focus, when the Scene's read (read with the same tick) is refused too,
+  // so the line is announced once (pst-11).
+  if (gone) return <CampaignGone onGo={onBack} announce={false} />;
 
   if (companyOpen) {
     return (
@@ -506,6 +558,12 @@ export function PlayerScreen({
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
   const top = topRow(wide && current === 'player' ? nameKindredTitle(character.name, figures.shownRace, title) : character.name);
+  // No answer (pst-4): the Error line tops a tab that shows its last content; a Scene or a Pack with nothing read yet
+  // shows the line alone (D2), and the Player tab's own first-open error says the same words (C11, online).
+  const noContent = (tab === 'scene' && !storeValue) || (tab === 'pack' && !(packTab && shared));
+  const lineAlone = noAnswer && current !== 'player' && current !== 'magic' && noContent;
+  const lineOnTop = noAnswer && !lineAlone && !(current === 'player' && !opened);
+  const noAnswerLine = <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: retryReads }} />;
 
   // The right column's list, Abilities and traits (row P3; page 28): the pinned ones first, in the player's order, then
   // the unpinned traits with uses. Nothing pinned joins At hand any more (euf-3).
@@ -590,6 +648,9 @@ export function PlayerScreen({
             : 'player__pane'
         }
       >
+        {/* The pill's sentence on a phone, the page's first line (pst-12); on a tablet it opens under the pill. */}
+        {phone && sayShown && <CatchingUpSay />}
+        {(lineOnTop || lineAlone) && noAnswerLine}
         <RetiredBanner db={db} user={user} campaign={campaign} />
         {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair). */}
         {current === 'player' && view?.flag}
@@ -600,7 +661,8 @@ export function PlayerScreen({
           <>
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11). */}
           {opening && <PlayerStateLine state={{ kind: 'opening' }} />}
-          {failed && <PlayerStateLine state={{ kind: 'failed', onTryAgain: tryAgain }} />}
+          {/* The store's read got no answer, online: page 71's words (pst-4); offline, or a read outside the store, as built. */}
+          {failed && <PlayerStateLine state={{ kind: noAnswer && settingRead !== 'failed' ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />}
           {/* Every part stays mounted, so its read runs, and hidden until the first open. */}
           <div className="player__opened" hidden={!opened}>
           {/* In one column the find card stands above the head, even with a long name (l4-4, 51-1 A). */}
@@ -685,7 +747,7 @@ export function PlayerScreen({
             {!wide && tabCard}
             <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />
           </>
-        ) : tab === 'scene' ? (
+        ) : lineAlone ? null : tab === 'scene' ? (
           // The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request, a
           // message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with Rest
           // under it (their own group's after a split), then the place; then its few recent log lines.

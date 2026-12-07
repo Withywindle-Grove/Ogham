@@ -225,7 +225,8 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     // Every play read fails while the connection is down, until Try again.
     rules.playFails = 99;
     const { user } = await brannoch();
-    expect(await screen.findByText('Couldn’t open this character. Check your connection and try again.')).toBeTruthy();
+    // The play state is the store's read: online, page 71's words (pst-4, P8).
+    expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
     rules.playFails = 0;
     await user.click(screen.getByRole('button', { name: 'Try again' }));

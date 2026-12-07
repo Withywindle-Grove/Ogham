@@ -3,7 +3,7 @@
 // only carries the tick channel, and read functions the test answers by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from './supabase.ts';
-import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
+import { CATCHING_UP_AFTER, campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -260,6 +260,152 @@ describe('the campaign store (seam 2)', () => {
     expect(campaignStore(db, 'sam', 'camp-1')).toBe(sam);
     stopKit();
     stopSam();
+  });
+
+  describe('catching up after 1 s (pst-3, P8)', () => {
+    it('says a screen is catching up only once a read with last content has been out for 1 s, and not after its answer', async () => {
+      // Purpose: a quick read shows nothing; a read still out after 1 s marks the screen catching up, until it answers.
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      let told = 0;
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      const stopWatch = store.watchReads('scene', () => (told += 1));
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      ticks.tick(2);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER - 1);
+      expect(store.catchingUp('scene')).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(store.catchingUp('scene')).toBe(true);
+      expect(told).toBe(1);
+      await read.answer(1, { value: 'the cove', tick: 2 });
+      expect(store.catchingUp('scene')).toBe(false);
+      expect(told).toBe(2);
+      stopWatch();
+      stop();
+    });
+
+    it('never says so for the first read, with nothing yet to show', async () => {
+      // Purpose: the first open has its own Opening…; the pill is only for last content shown while fresh data comes.
+      const { db } = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER * 3);
+      expect(store.catchingUp('scene')).toBe(false);
+      stop();
+    });
+
+    it('does not say so for a read that answers within the second', async () => {
+      // Purpose: nothing shows for the first second (pst-3), so quick reads stay silent.
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      ticks.tick(2);
+      vi.advanceTimersByTime(500);
+      await read.answer(1, { value: 'the cove', tick: 2 });
+      vi.advanceTimersByTime(CATCHING_UP_AFTER * 2);
+      expect(store.catchingUp('scene')).toBe(false);
+      stop();
+    });
+
+    it('counts the second from the first read when one more read follows it at once', async () => {
+      // Purpose: a tick during a read makes one more read; the wait runs on across both, so the pill does not blink.
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      ticks.tick(2);
+      vi.advanceTimersByTime(600);
+      ticks.tick(3);
+      await read.answer(1, { value: 'the cove', tick: 2 });
+      expect(read.calls).toHaveLength(3);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER - 600 - TICK_SETTLE);
+      expect(store.catchingUp('scene')).toBe(true);
+      await read.answer(2, { value: 'the reeds', tick: 3 });
+      expect(store.catchingUp('scene')).toBe(false);
+      stop();
+    });
+
+    it('gives way to no answer and to a refusal', async () => {
+      // Purpose: a read that ends without an answer, or refused, is no longer catching up (the Error line or the
+      // emptied screen takes over).
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      ticks.tick(2);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER);
+      expect(store.catchingUp('scene')).toBe(true);
+      await read.answer(1, null);
+      expect(store.catchingUp('scene')).toBe(false);
+      store.refresh('scene');
+      vi.advanceTimersByTime(CATCHING_UP_AFTER);
+      expect(store.catchingUp('scene')).toBe(true);
+      await read.answer(2, 'refused');
+      expect(store.catchingUp('scene')).toBe(false);
+      stop();
+    });
+
+    it('leaves the snapshot alone while it waits, so the screens do not draw again for it', async () => {
+      // Purpose: the wait is its own signal; the screen's slice stays the same object until its content changes.
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      const before = store.snapshot('scene');
+      ticks.tick(2);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER);
+      expect(store.snapshot('scene')).toBe(before);
+      stop();
+    });
+
+    it('gives each read with no answer its own time, a second one in a row too, and tells the watchers', async () => {
+      // Purpose: a screen can tell a no answer that came after the device was back online from one before (pst-4).
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: 1000 });
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      let told = 0;
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      const stopWatch = store.watchReads('scene', () => (told += 1));
+      expect(store.noAnswerAt('scene')).toBe(0);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      store.refresh('scene');
+      await read.answer(1, null);
+      const first = store.noAnswerAt('scene');
+      expect(first).toBeGreaterThan(0);
+      expect(told).toBe(1);
+      const snapshot = store.snapshot('scene');
+      vi.advanceTimersByTime(5000);
+      store.refresh('scene');
+      await read.answer(2, null);
+      expect(store.noAnswerAt('scene')).toBeGreaterThan(first);
+      expect(told).toBe(2);
+      // The slice itself is unchanged: still the last content, marked failed.
+      expect(store.snapshot('scene')).toBe(snapshot);
+      stopWatch();
+      stop();
+    });
+
+    it('a clear forgets the wait', async () => {
+      // Purpose: sign-out leaves no pill behind.
+      const ticks = tickingDb();
+      const read = handRead<string>();
+      const store = storeOn(ticks.db);
+      const stop = store.subscribe('scene', read.reader, () => undefined);
+      await read.answer(0, { value: 'the jetty', tick: 1 });
+      ticks.tick(2);
+      vi.advanceTimersByTime(CATCHING_UP_AFTER);
+      store.clear();
+      expect(store.catchingUp('scene')).toBe(false);
+      stop();
+    });
   });
 
   it('keeps one store per campaign and person', () => {

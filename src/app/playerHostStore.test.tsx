@@ -164,7 +164,8 @@ describe("the Player screen's host and the status book on the campaign store (P3
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Eel Weirs/ }));
-    expect(await screen.findByText('Couldn’t open this character. Check your connection and try again.')).toBeTruthy();
+    // Online, the store's read that got no answer says so in page 71's words (pst-4, P8).
+    expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
     expect(screen.queryByText(/Couldn.t load your characters/)).toBeNull();
     failing = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));

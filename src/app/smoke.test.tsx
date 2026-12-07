@@ -5819,7 +5819,7 @@ describe('the Pack tab (M4 step 4)', () => {
   // Purpose: when the pack can't be read again while the stash's screen is open (a reload that fails), the screen goes
   // back to the pack, so the bar never reads "Party stash" over something that isn't the stash (automatic review of #66,
   // nit 2, picked by Francis 2026-11-26).
-  it('a failed read while the stash is open goes back to the pack: the bar no longer reads "Party stash" (K11)', async () => {
+  it('a refused read while the stash is open empties the screen: the bar no longer reads "Party stash" (K11, pst-5)', async () => {
     const { line } = packWorld('coin');
     line(null, 'Silver ewer', { weight_coin: 30 });
     const user = openApp();
@@ -5834,8 +5834,9 @@ describe('the Pack tab (M4 step 4)', () => {
     try {
       // Coming back to the app reads everything again.
       window.dispatchEvent(new Event('focus'));
-      expect(await screen.findByText('Couldn’t open the pack. Check your connection and try again.')).toBeTruthy();
-      await waitFor(() => expect(document.querySelector('.top-row__title')?.textContent).toBe('Wren’s pack'));
+      // A refused read empties the screen (pst-5, P8): its bar names nothing.
+      expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
+      expect(document.querySelector('.top-row__title')).toBeNull();
       expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
     } finally {
       vi.restoreAllMocks();

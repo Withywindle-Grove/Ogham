@@ -144,17 +144,18 @@ describe('the Player tab on the campaign store (P4)', () => {
   });
 
   // Purpose 4.
-  it('shows the one error with Try again on a refused read, and Try again opens the tab', async () => {
+  it('empties the screen on a refused read (pst-5, P8), and the next answer opens the tab', async () => {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     let refusing = true;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'player_tab_for_players' && refusing ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
-    const user = await open(sam);
-    const said = 'Couldn’t open this character. Check your connection and try again.';
+    await open(sam);
+    const said = 'You can no longer see this.';
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
     refusing = false;
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    // Coming back to the app reads the store again.
+    window.dispatchEvent(new Event('focus'));
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText(said)).toBeNull());
   });
