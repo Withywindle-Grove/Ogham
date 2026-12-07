@@ -197,4 +197,26 @@ describe("the Player screen's host and the status book on the campaign store (P3
     const sheet = await screen.findByRole('dialog', { name: 'Mist ward' });
     expect(await within(sheet).findByText(/1 of 2 running/)).toBeTruthy();
   });
+
+  // Purpose 6: back on the campaign after the campaigns list, the page never opens on what the store held from before
+  // (it changed meanwhile): it says it is opening until the store's next answer, then shows the character as it is now.
+  it('waits for the next answer when it opens again, never showing what the store held from before', async () => {
+    const user = await open();
+    expect(within(screen.getByRole('region', { name: 'Vitals' })).queryByRole('button', { name: /^Hit points 7\./ })).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: /The Eel Weirs/ })[0]!);
+    const back = await screen.findByRole('button', { name: /The Eel Weirs/ });
+    // Meanwhile Wren's hit points change, while nothing of the campaign is shown (no tick is heard).
+    world.tables.actors.find((a) => a.id === wren)!.hp_current = 7;
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === 'scene_for_players' ? held.then(() => rpc(name, args)) : rpc(name, args)) as never);
+    await user.click(back);
+    expect(await screen.findByText('Opening…')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
+    release();
+    const vitals = await screen.findByRole('region', { name: 'Vitals' });
+    await waitFor(() => expect(within(vitals).getByRole('button', { name: /^Hit points 7\./ })).toBeTruthy());
+  });
 });

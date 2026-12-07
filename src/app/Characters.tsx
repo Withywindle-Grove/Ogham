@@ -2463,7 +2463,12 @@ export function PlayerCampaign({
   // character and his view as a player are hosted elsewhere and keep their own reads (⚑ 17).
   const onStore = !isGm(user, campaign.id);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
-  const shared = onStore ? (fromStore.value?.shared ?? null) : null;
+  // The store keeps a slice's last content while nothing shows it (making a character, the campaigns list) and reads
+  // again when it is next shown: an answer already there when this page opens is from before, so the page waits for
+  // the next one ("Opening…", as its own read did) rather than open on characters that may have changed.
+  const [openedOn] = useState(() => fromStore.value);
+  const fresh = fromStore.value !== openedOn || openedOn === null;
+  const shared = onStore && fresh ? (fromStore.value?.shared ?? null) : null;
   const storeTime = onStore ? (fromStore.value?.time ?? null) : null;
   const storeRetry = fromStore.retry;
   const host = shared?.host ?? null;
