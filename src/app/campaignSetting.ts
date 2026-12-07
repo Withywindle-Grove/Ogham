@@ -15,7 +15,7 @@ import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, 
 import { gateOf, groupsWithRequired, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, packChoiceKey, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
-import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
+import { applyPatches, deltaAt, patchesInPlay, patchMatches, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { withClassReach } from '../modules/library/raceReach.ts';
 import { withRaceOptions } from '../modules/library/raceOptions.ts';
@@ -182,7 +182,11 @@ export function campaignEntriesInPlay<T extends CampaignEntry>(entries: readonly
   // An entry kept, marked removed (#316), is no longer the pack's: offered nowhere (review of supplement-import, finding 4).
   const current = entries.filter((e) => !e.removed);
   const choices = choicesInPlay({ all: current, packs });
-  return current.filter((e) => e.kind === 'option' || optionSpecOn(entryOptionSpec(e.data), choices));
+  // An entry an attached pack's patch removes under the choices made (of-13, `option: null`) isn't in play either (G6).
+  const removing = patchesInPlay(readPatches(current, stackOrder([...packs])), choices).filter((p) => p.removes);
+  return current.filter(
+    (e) => e.kind === 'option' || (optionSpecOn(entryOptionSpec(e.data), choices) && (e.kind === 'patch' || !removing.some((p) => patchMatches(p, e)))),
+  );
 }
 
 /**

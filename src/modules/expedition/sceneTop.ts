@@ -430,6 +430,16 @@ export function placeMethodOf(place: Pick<PackPlace, 'type' | 'hex'> | null | un
 }
 
 /**
+ * The quiet line under the Depart sheet's method when a pack's place gave it (FX2-13, fx2-24; page 72, 72-G1, P5):
+ * "Point to point is The Drowned Steps’ own way in, from the adventure." The pack is named by its kind (the adventure,
+ * the setting), else by its own name. The sheet shows no line for a method the GM picked by hand, or one the app chose.
+ */
+export function departSourceLine(method: string, place: Pick<PackPlace, 'name' | 'packKind' | 'packName'>): string {
+  const from = place.packKind === 'adventure' ? 'the adventure' : place.packKind === 'setting' ? 'the setting' : place.packName;
+  return `${method} is ${possessive(place.name)} own way in, from ${from}.`;
+}
+
+/**
  * The method the Depart sheet shows (p2p-5; page 24, DP1): the pick, which the picked place fills in
  * (`placeMethodOf`) and the GM's tap sets, shown as soon as it is made (before Where? too: the review of #1037);
  * with no pick, unset (null) until a place is picked, then today's start (`departSheetModeOf`: fno-1's town way, else

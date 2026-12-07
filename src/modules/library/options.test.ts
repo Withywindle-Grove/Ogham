@@ -174,3 +174,35 @@ describe('entryOptionOn', () => {
     expect(entryOptionOn({ option: 'unknown-rule' }, choices)).toBe(false);
   });
 });
+
+// G7 (fixes loop 2, FX2-2): what the options reader keeps and leaves out, the same shapes the pack checker names
+// (scripts/pack-format.test.mjs, "an option the app would leave out").
+describe('every option a pack gives (G7)', () => {
+  const option = (id: string, data: Record<string, unknown>) => ({ kind: 'option' as const, packEntryId: id, name: id, data: { id, name: id, ...data } });
+
+  // Purpose: an option run by hand (`manual`), one with a single choice, and one whose ids are numbers all reach the
+  // campaign's options list, in the pack's order.
+  it('keeps every option that has a choice with an id, run by hand or not', () => {
+    const read = readOptions([
+      option('fen-fog', { manual: true, choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }),
+      option('lone-lamp', { choices: [{ id: 'lit' }] }),
+      option('bog-depths', { choices: [{ id: 1, name: 'Shallow' }, { id: 2, name: 'Deep' }] }),
+    ]);
+    expect(read.map((o) => [o.id, o.choices.map((c) => c.id), o.manual === true])).toEqual([
+      ['fen-fog', ['on', 'off'], true],
+      ['lone-lamp', ['lit'], false],
+      ['bog-depths', ['1', '2'], false],
+    ]);
+  });
+
+  // Purpose: an option with no choice that has an id is left out, and a choice with no id is left out of its option;
+  // these are exactly the shapes pack:check names, so none goes missing in silence.
+  it('leaves out an option with no choices and a choice with no id', () => {
+    const read = readOptions([
+      option('two-lanterns', { manual: true, notes: 'Run by hand.' }),
+      option('reed-oaths', { choices: [{ name: 'Sworn' }, { id: '', name: 'Unsworn' }] }),
+      option('mire-tolls', { choices: [{ id: 'paid', name: 'Paid' }, { name: 'Waived' }] }),
+    ]);
+    expect(read.map((o) => [o.id, o.choices.map((c) => c.id)])).toEqual([['mire-tolls', ['paid']]]);
+  });
+});

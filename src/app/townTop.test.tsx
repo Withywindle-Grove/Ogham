@@ -48,7 +48,7 @@ afterEach(() => {
 const MORNING = 6 * 3600;
 
 /** A GM, one player's character, invented rules: a market town by parts of the day (one, or `parts`), and cellars by the turn. */
-function table({ parts = 1, mode = 'adventure' }: { parts?: number; mode?: 'adventure' | 'downtime' } = {}) {
+function table({ parts = 1, mode = 'adventure', more = [] }: { parts?: number; mode?: 'adventure' | 'downtime'; more?: string[] } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -68,6 +68,7 @@ function table({ parts = 1, mode = 'adventure' }: { parts?: number; mode?: 'adve
         modes: [
           { id: 'quay', name: 'Market town', step: { value: parts, unit: 'partOfDay' }, procedure: [], checks: [] },
           { id: 'cellars', name: 'Under the quay', step: { value: 1, unit: 'turn' }, procedure: [], checks: [] },
+          ...more.map((name, i) => ({ id: `more-${i}`, name, step: { value: 1, unit: 'hour' }, procedure: [], checks: [] })),
         ],
       },
     },
@@ -246,7 +247,7 @@ describe('the Depart sheet (S5, T6; p2p-5, page 24, DP1)', () => {
     expect(sheet.queryByRole('group', { name: 'Exploring how?' })).toBeNull();
     expect(sheet.getByRole('button', { name: 'Where?: Pick a Location' }).textContent).toBe('Pick a Location');
     const how = sheet.getByRole('group', { name: 'Exploration method' });
-    expect(how.className).toContain('button-row--switch');
+    expect(how.className).toContain('button-row--grid');
     expect(within(how).getAllByRole('button').map((b) => b.textContent)).toEqual(['Market town', 'Under the quay', 'Point to point']);
     expect(chosen(within(how))).toEqual([]);
     expect(sheet.queryByRole('button', { name: /^(Dawn|Noon|Dusk)$/ })).toBeNull();
@@ -345,6 +346,41 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
       'Show The Shingle Beach',
       'Other… a place that isn’t listed',
     ]);
+  });
+
+  // Purpose (FX2-13, fx2-24; 72-G1, P5): the methods are one grid of equal buttons, whatever their count (3, 4 or 5;
+  // the layout check measures the two columns), each a plain button with the chosen one pressed.
+  it.each([[3, []], [4, ['By boat']], [5, ['By boat', 'Day by day']]] as const)('lays %i methods out as one grid', async (_count, more) => {
+    const { gm } = table({ more: [...more] });
+    const user = await openGm(gm);
+    const how = (await openDepart(user)).getByRole('group', { name: 'Exploration method' });
+    expect(how.className).toContain('button-row--grid');
+    expect(how.className).not.toContain('button-row--switch');
+    expect(within(how).getAllByRole('button').map((b) => b.textContent)).toEqual(['Market town', 'Under the quay', ...more, 'Point to point']);
+  });
+
+  // Purpose (FX2-13; 72-G1): a method a pack's place gave has one quiet line under the grid saying where it came from;
+  // a method the GM taps by hand, or a typed place's start, has none.
+  it('says where a method a pack gave came from, and nothing for a pick by hand', async () => {
+    const { gm, campaign } = table();
+    withLocations(campaign, gm);
+    const user = await openGm(gm);
+    const sheet = await openDepart(user);
+    const line = () => document.querySelector('.depart-sheet__source')?.textContent ?? null;
+    expect(line()).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
+    await sheet.findByRole('button', { name: 'Where?: The Anchorage, The Drowned Harbour' });
+    expect(line()).toBe('Point to point is The Anchorage’s own way in, from the adventure.');
+    const how = within(sheet.getByRole('group', { name: 'Exploration method' }));
+    await user.click(how.getByRole('button', { name: 'Under the quay' }));
+    expect(line()).toBeNull();
+    // Tapping the place's own way back by hand is still a pick by hand.
+    await user.click(how.getByRole('button', { name: 'Point to point' }));
+    expect(line()).toBeNull();
+    // A typed place gives no method of its own: no line.
+    await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
+    expect(line()).toBeNull();
   });
 
   // Purpose (B7): a picked Location fills in Where? (its name, its Area under it) and the method from the place (Point
