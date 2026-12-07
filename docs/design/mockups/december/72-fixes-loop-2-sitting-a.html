@@ -141,6 +141,8 @@
   .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; text-align:left; }
   .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
   .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  /* on a phone a wide book table takes 4 px cell padding, so six columns fit the sheet's 343 px */
+  .ph .bk th, .ph .bk td { padding:var(--space-1); }
   .bk tr.me td { font-weight:var(--weight-bold); }
   .dots { display:inline-flex; gap:var(--space-1); vertical-align:middle; }
   .dots i { width:var(--space-3); height:var(--space-3); border-radius:var(--radius-pill); border:var(--line-control) solid var(--ink); box-sizing:border-box; }
@@ -234,8 +236,8 @@ const toast = (w, undo = true) => `<div class="toasthost"><div class="toast" rol
 // ---- shells ----
 const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
 const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${IC[k]}</span>`).join('')}</div>`;
-const top = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
-const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${top(title, o.back)}<div class="page">${inner}${o.over || ''}</div>${o.toast || ''}</div></div>`;
+const topRow = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${topRow(title, o.back)}<div class="page">${inner}${o.over || ''}</div>${o.toast || ''}</div></div>`;
 const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}${o.over || ''}</div>${o.toast || ''}<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div></div>`;
 const crop = (shot, inner, w) => (m) => `<div class="crop ${m}" data-shot="${shot}-${m}" style="width:${w}">${inner}</div>`;
 
@@ -275,7 +277,7 @@ const burdenPop = (names) => `<div class="hd"><h2>Encumbrance</h2><span class="x
   <p class="src">From your setting's rules: Fen Almanac, p. 41.</p>`;
 const APP = ['Unburdened', 'Light load', 'Burdened', 'Overloaded'];
 const PACK = ['Fleet', 'Laden', 'Weighed down', 'Staggering'];
-const A2 = (m) => `<div class="dev tab ${m}" data-shot="72-A2-encumbrance-pop-tablet-${m}">${rail('Player')}<div class="main">${top('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${burdenPop(APP)}</div></div>`;
+const A2 = (m) => `<div class="dev tab ${m}" data-shot="72-A2-encumbrance-pop-tablet-${m}">${rail('Player')}<div class="main">${topRow('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${burdenPop(APP)}</div></div>`;
 const A2b = crop('72-A2b-pack-names', `<div class="pop alone" style="width:calc(var(--space-8) * 7)">${burdenPop(PACK).replace('412 coins of weight.', '412 coins of weight.').replace('Weighed down</td>', 'Weighed down</td>')}</div>`, 'calc(var(--space-8) * 7 + var(--space-6))');
 
 // ---- B. pop-ups ----
@@ -307,7 +309,7 @@ const drown = `<div class="hd"><h2>Holding your breath</h2><span class="x" role=
   <table class="bk"><caption>Breath under water</caption><thead><tr><th>Doing</th><th>Rounds</th></tr></thead><tbody><tr><td>Resting</td><td>Grit ×2</td></tr><tr><td>Swimming</td><td>Grit</td></tr><tr><td>Fighting</td><td>Half Grit</td></tr><tr><td>Weighed down</td><td>Half Grit</td></tr></tbody></table>
   <div class="sh">Drowning</div><p>Each round after, a save against Breath; a failed save, 1d6 damage.</p><p>Brought out and turned over, a drowned wader may breathe again.</p></div>
   <div class="ef">${btn('Got it')}</div>`;
-const B3 = (m) => `<div class="dev tab ${m}" data-shot="72-B3-fitted-pop-tablet-${m}">${rail('Scene')}<div class="main">${top('The Drowned Steps')}<div class="page"><p class="sub">The page behind is scrolled down: the pop-up keeps to the screen all the same.</p>${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(12)}</div></div><div class="scrim"></div><div class="pop fit" style="width:var(--popup-width-max);height:calc(100% - var(--space-5) * 2)">${drown}</div></div>`;
+const B3 = (m) => `<div class="dev tab ${m}" data-shot="72-B3-fitted-pop-tablet-${m}">${rail('Scene')}<div class="main">${topRow('The Drowned Steps')}<div class="page"><p class="sub">The page behind is scrolled down: the pop-up keeps to the screen all the same.</p>${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(12)}</div></div><div class="scrim"></div><div class="pop fit" style="width:var(--popup-width-max);height:calc(100% - var(--space-5) * 2)">${drown}</div></div>`;
 
 // B4: the item pop-up, a weapon (item 16): the book's fields, every quality written out (fx2-7), cost and weight; rolls and actions as built
 const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand', on: true })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
@@ -321,7 +323,7 @@ const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.st
   <p class="src">From your setting's rules: Fen Almanac, p. 58.</p>
   <div class="ef"><span class="grow">${btn('Roll to hit')}${btn('Roll damage')}</span>${btn('Fire one, 11 left after', { pri: true })}</div>
   <div class="ef">${btn('Give to…')}${btn('Put in…')}${btn('Drop')}</div>`;
-const B4 = (m) => `<div class="dev tab ${m}" data-shot="72-B4-item-weapon-tablet-${m}">${rail('Pack')}<div class="main">${top('Wren’s pack')}<div class="page"></div></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
+const B4 = (m) => `<div class="dev tab ${m}" data-shot="72-B4-item-weapon-tablet-${m}">${rail('Pack')}<div class="main">${topRow('Wren’s pack')}<div class="page"></div></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
 
 // B5: armour, gear and treasure, each with the fields that fit it (fx2-6)
 const coat = `<div class="hd"><h2>Reed-plate coat</h2><span class="x" role="button" aria-label="Close">✕</span></div>
@@ -355,7 +357,7 @@ const classPop = (on, foot) => `<div class="hd"><h2>Lantern Warden</h2><span cla
   <div class="tabs" role="tablist"><span role="tab" class="${on === 'About' ? 'on' : ''}" aria-selected="${on === 'About'}">About</span><span role="tab" class="${on === 'Tables' ? 'on' : ''}" aria-selected="${on === 'Tables'}">Tables (3)</span></div>
   ${on === 'About' ? classAbout : classTables}
   <p class="src">From your setting's rules: Fen Almanac, p. 18.</p><div class="ef">${foot}</div>`;
-const B6 = (m) => `<div class="dev tab ${m}" data-shot="72-B6-class-tables-tablet-${m}">${rail('Player')}<div class="main">${top('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
+const B6 = (m) => `<div class="dev tab ${m}" data-shot="72-B6-class-tables-tablet-${m}">${rail('Player')}<div class="main">${topRow('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
 const B7 = crop('72-B7-class-about-creation', `<div class="pop alone" style="width:var(--popup-width-max)">${classPop('About', btn('Pick', { pri: true }))}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
 
 // ---- C. Prepare: the full list (item 15) ----
@@ -397,19 +399,19 @@ const sessHead = (n) => `<div style="display:flex;align-items:center;gap:var(--s
 const sessPop = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Session number</h2><span class="x" role="button" aria-label="Close">✕</span></div>
   <div style="display:flex;gap:var(--space-2);align-items:center"><div class="field" style="width:calc(var(--space-8) * 2);font-size:var(--text-24);font-weight:var(--weight-bold)">2</div>${btn('Set', { pri: true })}${btn('Cancel')}</div>
   <p class="sub" style="margin:var(--space-2) 0 0;font-family:var(--font-body)">The next session will be 3.</p>`;
-const G2 = (m) => `<div class="dev tab ${m}" data-shot="72-G2-session-number-tablet-${m}">${rail('Scene', RAIL_G)}<div class="main">${top('Scene', '‹ The Reed Marches')}<div class="page">${sessHead(4)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(6)}</div></div></div><div class="scrim"></div><div class="pop" style="width:auto;font-family:var(--font-body)">${sessPop}</div></div>`;
+const G2 = (m) => `<div class="dev tab ${m}" data-shot="72-G2-session-number-tablet-${m}">${rail('Scene', RAIL_G)}<div class="main">${topRow('Scene', '‹ The Reed Marches')}<div class="page">${sessHead(4)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(6)}</div></div></div><div class="scrim"></div><div class="pop" style="width:auto;font-family:var(--font-body)">${sessPop}</div></div>`;
 const G3 = tabDev('72-G3-session-number-set-tablet', 'Scene', 'Scene', `${sessHead(2)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line</span></div>'.repeat(6)}</div>`, { rail: RAIL_G, toast: toast('Session 4 is now Session 2.') });
 
 // ---- H. the pack import (items 10, 10a): the screen at its top; one card for the import, in progress and done ----
 const libRows = `${['Fen Almanac · setting rules', 'Reed Marches homebrew · your own', 'The Lantern Cellar · adventure'].map((n) => `<div class="row"><span class="w"><b>${n.split(' · ')[0]}</b><small>${n.split(' · ')[1]}</small></span>${btn('Browse')}</div>`).join('')}`;
-const libTop = `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4)">${btn('Import a file…', { pri: true })}${btn('Make a pack')}</div>`;
+const libTop = (pri = true) => `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4)">${btn('Import a file…', { pri })}${btn('Make a pack')}</div>`;
 const importing = `<div class="result" role="status"><div class="h">Importing The Sunken Mill…</div><p class="sub" style="margin:var(--space-1) 0 0">Saving its maps: 3 of 5.</p><div class="prog"><i style="width:60%"></i></div></div>`;
 const imported = `<div class="result" role="status"><div class="h"><span class="tick">✓</span>The Sunken Mill is in your library.</div>
   <p style="margin:var(--space-1) 0 var(--space-2)">An adventure: 14 places, 22 people and creatures, 9 tables and 5 maps.</p>
   <div class="fold" role="button" aria-expanded="false">${IC.chev}<span>3 things the pack didn't say clearly</span></div>
-  <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it')}</div></div>`;
-const H1 = tabDev('72-H1-importing-tablet', 'Library', 'Library', `${libTop}${importing}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
-const H2 = tabDev('72-H2-imported-tablet', 'Library', 'Library', `${libTop}${imported}<div class="row" style="background:var(--selected)"><span class="w"><b>The Sunken Mill</b><small>adventure · new</small></span>${btn('Browse')}</div>${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
+  <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it', { pri: true })}</div></div>`;
+const H1 = tabDev('72-H1-importing-tablet', 'Library', 'Library', `${libTop()}${importing}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
+const H2 = tabDev('72-H2-imported-tablet', 'Library', 'Library', `${libTop(false)}${imported}<div class="row" style="background:var(--selected)"><span class="w"><b>The Sunken Mill</b><small>adventure · new</small></span>${btn('Browse')}</div>${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
 const importedOpen = imported.replace('aria-expanded="false">' + IC.chev, 'aria-expanded="true">' + IC.chevd).replace('<div style="display:flex;gap:var(--space-2);justify-content:flex-end">', `<ul style="margin:0 0 var(--space-2);padding-left:var(--space-5)"><li>The Mill-race names a map that isn't in the file. It has no map until you add one.</li><li>Old Gristle's stat line names a weapon the pack doesn't have. It shows as words only.</li><li>Two tables share the name "Mill sounds". Both are kept.</li></ul><div style="display:flex;gap:var(--space-2);justify-content:flex-end">`);
 const H3 = crop('72-H3-imported-notes-open', importedOpen, 'calc(var(--space-8) * 11)');
 
@@ -420,7 +422,7 @@ const P3 = (m) => `<div class="dev ph ${m}" data-shot="72-P3-class-tables-375-${
 const P4 = phoneDev('72-P4-marching-order-375', 'Scene', 'The Drowned Steps', mo);
 const P5 = (m) => `<div class="dev ph ${m}" data-shot="72-P5-depart-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Downtime</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span class="on">Scene</span><span>Players</span><span>Rules</span></div><div class="scrim"></div><div class="pop" style="font-family:var(--font-body)">${departA}</div></div>`;
 const P6 = phoneDev('72-P6-prepare-375', 'Player', 'Prepare', prepare({ none: true }));
-const P7 = phoneDev('72-P7-imported-375', 'Library', 'Library', `${libTop}${imported}${libRows}`, { tabs: ['Library'] });
+const P7 = phoneDev('72-P7-imported-375', 'Library', 'Library', `${libTop(false)}${imported}${libRows}`, { tabs: ['Library'] });
 
 // ---- greyscale ----
 const GS = (m) => `<div class="${m}" data-shot="72-GS-greyscale-${m}" style="display:inline-block;background:var(--page);padding:var(--space-4);border-radius:var(--radius-sheet)"><div class="grey" style="display:flex;flex-direction:column;gap:var(--space-3);width:calc(var(--space-8) * 7)">
@@ -475,7 +477,7 @@ ${frame('72-H3', '<b>The fold opened.</b> One plain sentence each: what is wrong
 
 <h1>P. Phone, 375 by 812 (Claude’s to approve, after Home Two’s audit)</h1>
 ${frame('72-P1', '<b>The Player tab</b>, one column: Details, Scores in rows of three, the five Saves in rows of three, Movement and Encumbrance stacked. Messy: a save of 999, Overloaded at 999 of 800 coins.', pair(P1))}
-${frame('72-P2, P3', '<b>P2</b> the weapon pop-up as a sheet from the foot, at most 90% high: its head and foot stay, the words scroll (item 11). <b>P3</b> the class’s Tables tab: the six-column table must fit 343 px.', quad(P2, P3))}
+${frame('72-P2, P3', '<b>P2</b> the weapon pop-up as a sheet from the foot, at most 90% high: its head and foot stay, the words scroll (item 11). <b>P3</b> the class’s Tables tab: the six-column table fits the sheet’s 343 px with 4 px cell padding (measured).', quad(P2, P3))}
 ${frame('72-P4, P5', '<b>P4</b> the marching order two cards a row, a 45-letter name whole. <b>P5</b> Depart, option A: the 2 by 2 grid holds at 375 px.', quad(P4, P5))}
 ${frame('72-P6, P7', '<b>P6</b> Prepare, nothing prepared yet (0 of 3). <b>P7</b> the import’s card on the phone.', quad(P6, P7))}
 
@@ -487,14 +489,14 @@ ${frame('72-GS', '<b>No distinction rests on colour alone:</b> the tab on is bol
 <tr><th>Check</th><th>What I found</th></tr>
 <tr><td>Contrast (measured from the tokens)</td><td id="contrast">computed below</td></tr>
 <tr><td>44 px targets, 8 px apart</td><td>Every button, row, tab and the notice is 44 px or more; − and + on Prepare are 44 px and 8 px apart; the HP buttons 56 px. Move up and Move down are 44 px squares, 8 px apart. Links in Details sit in 44 px rows.</td></tr>
-<tr><td>375 px</td><td>P1 to P7. Not measured in a browser: whether the Tables tab’s six columns fit 343 px (P3); if not, the table scrolls sideways inside itself, or the saves table splits.</td></tr>
+<tr><td>375 px</td><td>P1 to P7, measured in Chromium (7 Dec): no element passes a phone's right edge. P3's six-column saves table first ran 4 px over the sheet's 343 px; on a phone a book table's cells take 4 px padding, and all three tables now fit 343 px with no sideways scroll.</td></tr>
 <tr><td>Messy data</td><td>A 45-letter name (D1, P4, E2), 0 and 999 (D1, E2, P1), a save of 999 (P1), Overloaded past the limit (P1), nothing prepared (P6).</td></tr>
 <tr><td>Every state</td><td>Importing and imported (H1, H2); no notice (A3); several notices (A3b); a class with no table (no tab, said in B6); an item kind with fewer fields (B5). Not drawn: the import failing (as built), offline (as built), the session number refused.</td></tr>
 <tr><td>Heuristics</td><td>Status: the import card, the toasts. Match: “Background”, the level names. Control: Undo on the torch and the session number. Consistency: Move up and down as icons where the foot already uses icons; the class tabs in Segmented’s look. Minimal: Hit dice gone from Details (they stay in the class’s pop-up). Not checked: Help (no new help).</td></tr>
-<tr><td>Hard rule 10, one accent</td><td>No confirm; no disabled button. One accent a screen: Fire one (B4), Pick (B7), Depart (G1), Set (G2), Done (E2), Import a file… or Browse it (H2: two accents on one screen, see note).</td></tr>
+<tr><td>Hard rule 10, one accent</td><td>No confirm; no disabled button. One accent a screen: Fire one (B4), Pick (B7), Depart (G1), Set (G2), Done (E2), Import a file… (H1), Browse it (H2: Import a file… steps down to secondary while the result card shows).</td></tr>
 <tr><td>Not drawn</td><td>The PC (no difference). Motion of the jump to the top. A real screen reader. Any word of a real pack.</td></tr>
 </table>
-<p class="note"><b>A fault I found in my own drawing:</b> H2 shows two accent buttons, Import a file… and Browse it. In the build, while the result card shows, Import a file… should step down to secondary. Left as drawn for Home Two’s critique to judge.</p>
+
 
 <h1>Left open (⚑, for the driver to ask)</h1>
 <div class="note"><ol>
