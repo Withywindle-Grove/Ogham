@@ -461,6 +461,7 @@ export function PartyGroups({
                       }}
                       onChanged={() => setVersion((v) => v + 1)}
                       player={player}
+                      storeUser={storeUser}
                     />
                   ) : null
               : undefined
@@ -622,7 +623,7 @@ export function PartyGroups({
                     group={cardGroup(n)}
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
-                    {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} />}
+                    {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
                     <PlayersWhereTo read={ways} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
@@ -723,7 +724,7 @@ export function PartyGroups({
                 </div>
               ))}
               {/* What we know (S4-4): the places shown and the maps revealed to this player, on this expedition. */}
-              {expedition && !gm && <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} />}
+              {expedition && !gm && <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />}
               {!day && groupActions}
             </>
           )}

@@ -158,6 +158,26 @@ export function readTimeLines({ name, rounds, error }) {
   return lines;
 }
 
+/**
+ * The stop rule's second measure (pa-5, #733): a player's Scene's first open, per device, against about 10. Reported
+ * only: the gate holds it once the players' Scene is a moved screen (MOVED_SCREENS); until then the driver reads it.
+ */
+export function sceneOpenLine(result) {
+  const scenes = result.devices.filter(({ screen }) => screen === 'players-scene');
+  if (!scenes.length) return null;
+  const counts = scenes.map(({ id }) => [id, result.phases.open.devices[id].count]);
+  const most = Math.max(...counts.map(([, count]) => count));
+  const note = most > TARGETS.sceneFirstOpen ? ` (over about ${TARGETS.sceneFirstOpen})` : '';
+  return `A player's Scene, first open (the stop rule, pa-5; about ${TARGETS.sceneFirstOpen} per device; reported, not gated): ${counts.map(([id, count]) => `${id} ${count}`).join(', ')}; the most ${most}${note}.`;
+}
+
+/** One device's reads by name, most first: "events ×9, campaigns ×4". */
+const readsWords = (reads) =>
+  Object.entries(reads)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => `${name} ×${count}`)
+    .join(', ') || 'none';
+
 const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
 const slow = (s) => (s ? `${s.ms} ms (${s.device ? `${s.device}, ` : ''}${s.name})` : 'none');
 
@@ -173,11 +193,16 @@ export function formatReport(result, moved = MOVED_SCREENS) {
   lines.push(`Slowest request: first open ${slow(open.slowest)}; Next turn ${slow(turn.slowest)}; move an item ${slow(move.slowest)}.`);
   lines.push(`Every device quiet after: first open ${open.quietMs} ms; Next turn ${turn.quietMs} ms; move an item ${move.quietMs} ms.`);
   lines.push('');
-  lines.push('Reads by device, on Next turn:');
-  for (const { id } of result.devices) {
-    const reads = Object.entries(turn.devices[id].reads).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    lines.push(`- ${id}: ${reads.map(([name, count]) => `${name} ×${count}`).join(', ') || 'none'}`);
+  const sceneLine = sceneOpenLine(result);
+  if (sceneLine) {
+    lines.push(sceneLine);
+    lines.push('');
+    lines.push('Reads by device, on the first open (the players’ Scene):');
+    for (const { id, screen } of result.devices) if (screen === 'players-scene') lines.push(`- ${id}: ${readsWords(open.devices[id].reads)}`);
+    lines.push('');
   }
+  lines.push('Reads by device, on Next turn:');
+  for (const { id } of result.devices) lines.push(`- ${id}: ${readsWords(turn.devices[id].reads)}`);
   lines.push('');
   lines.push('Answer sizes (largest per read; a note over 200 KB; not gated, ⚑ 11):');
   for (const s of result.sizes) lines.push(`- ${s.name}: ${kb(s.bytes)}${s.over ? ' (over 200 KB)' : ''}`);

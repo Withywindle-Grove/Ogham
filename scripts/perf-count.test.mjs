@@ -176,6 +176,21 @@ describe('the report', () => {
     expect(text).toContain('Gate: passes (screens moved: none).');
   });
 
+  // Purpose (the stop rule's second measure, pa-5, #733): the report says a player's Scene's first open per device
+  // against about 10, with the most of them and a note over it, and lists what each players' Scene read on that open,
+  // so the driver can read the stop rule off it; it never changes the gate's verdict.
+  it("says the players' Scene's first open against about 10, with its reads, and the gate ignores it", () => {
+    const r = result({ open: 14, turn: 2, move: 2 });
+    r.phases.open.devices['scene-1'].reads = { 'rpc scene_for_players': 1, events: 9, campaigns: 4 };
+    const text = formatReport(r, []);
+    expect(text).toContain("A player's Scene, first open (the stop rule, pa-5; about 10 per device; reported, not gated): scene-1 14; the most 14 (over about 10).");
+    expect(text).toContain('Reads by device, on the first open (the players’ Scene):\n- scene-1: events ×9, campaigns ×4, rpc scene_for_players ×1');
+    expect(text).toContain('Gate: passes (screens moved: none).');
+    const under = formatReport(result({ open: 9, turn: 2, move: 2 }), []);
+    expect(under).toContain('scene-1 9; the most 9.');
+    expect(under).not.toContain('(over about 10)');
+  });
+
   // Purpose: when the read function was timed, the report carries its time; it never changes the gate's verdict.
   it("carries the read function's time, and the gate ignores it", () => {
     const r = result({ open: 2, turn: 2, move: 2 });

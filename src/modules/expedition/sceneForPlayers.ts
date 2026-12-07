@@ -13,11 +13,16 @@
 // Perf P3b (#727) adds the readers every tab of a player mounts (`shared`, sent as the time part is) and the top row's
 // heading (`heading`: the campaign's name and its sigil's id; the sigil's file stays outside, ⚑ 14). The stash toast
 // reads only the log and stays outside (pa-9).
+//
+// Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
+// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
+// known places already in the answer; the revealed maps' files stay outside).
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
 import { readPlay, type CharacterPlay } from '../characters/playState.ts';
 import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
+import { toRequest, type Request } from '../requests/requests.ts';
 import { charactersInPlayOf, toMessage, type Character, type Message } from '../messages/messages.ts';
 import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
 import { readWaysOn, type WayOn } from '../library/waysOn.ts';
@@ -25,15 +30,16 @@ import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
 import type { Lit } from './light.ts';
 import { readPartyLights, toCharacterLight, type CharacterLight } from './lightPlay.ts';
-import { readMarchers, type Marcher } from './marchingPlay.ts';
+import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readScenePlaces, type ScenePlace } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, type SceneState } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
 import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts';
 import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
+import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
 import type { TownSwitches } from './townSwitches.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
@@ -51,6 +57,10 @@ export interface PlayersScene {
   towns: Map<number, SceneTown>;
   /** scene_town_here: the groups in a town shown to them. */
   townsHere: Set<number>;
+  /** scene_town_pieces: the pieces shown of the places in town (perf P3c; their pictures are read outside, ⚑ 14). */
+  townPieces: SceneTownPiece[];
+  /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
+  shown: ShownPlaces;
   /** place_rules_for_players. */
   rules: PlayersRule[];
   /** place_card_for_players. */
@@ -85,6 +95,10 @@ export interface PlayersShared {
   lights: CharacterLight[];
   /** loadFindsRead's reads besides the log, for one character. */
   finds: (characterId: string) => FindsStored;
+  /** loadRequests (perf P3c): the newest 200, newest first; each reader picks its own as its read filtered them. */
+  requests: Request[];
+  /** loadMarchingOrders (perf P3c): each group's marching order, by group. */
+  marchingOrders: MarchingOrder[];
 }
 
 /** The time part's player path (perf P3a): each as its own read gives it (named for that read). */
@@ -169,6 +183,8 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
     lights: rows('character_lights').map(toCharacterLight),
     carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
+    requests: rows('requests').map(toRequest),
+    marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
   };
 }
 
@@ -186,6 +202,8 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     places: readScenePlaces(rows('scene_pieces'), new Map(), rows('known_places_campaign') as { piece_id: unknown; place_id: unknown }[]),
     towns: readSceneTowns(rows('scene_town')),
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
+    townPieces: readSceneTownPieces(rows('scene_town_pieces')),
+    shown: readShownPlaces(rows('known_places_campaign')),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),

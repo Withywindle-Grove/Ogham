@@ -12,7 +12,7 @@
 //     both, for everyone (the log's live updates reload it).
 // The entrant's Undo is in the toast (6 seconds); after that only the GM changes it (the sheet, logged as a correction).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -41,6 +41,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { choicesInPlay, loadCampaignSetting } from './campaignSetting.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import './WeatherCard.css';
 
 export type WeatherView =
@@ -374,7 +375,9 @@ export function useWeatherFold(view: WeatherView): { folded: boolean; fold: () =
 /**
  * The same prompt as a notice in the Player tab's notices box (row C1, tfn-2; page M1, frame M1e): due, with the box
  * for what the dice showed and Enter roll inside the notice (Francis, 2026-11-20), or the season not set yet. Null
- * otherwise, and always for the GM. Entering here closes the card on Scene too, for everyone.
+ * otherwise, and always for the GM. Entering here closes the card on Scene too, for everyone. A player's own Player tab
+ * reads the scene and the weather from the campaign store (perf P3c, #733), as the Scene's card does (P3a); the GM's
+ * view as the player keeps its own read (⚑ 17).
  */
 /** The weather roll typed in the notices box, for the weather due when it was typed (`due`). */
 export type HeldRoll = { due: string; text: string };
@@ -386,8 +389,14 @@ export function useWeatherNotice(
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
 ): { key: string; title: ReactNode; action?: ReactNode; act?: boolean } | null {
-  const { view, reload } = useWeather(db, user, campaignId);
-  const { enter } = useWeatherActions(db, user, reload);
+  const onStore = !isGm(user, campaignId);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
+  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (fromStore.value?.time ?? null) : undefined);
+  const storeRetry = fromStore.retry;
+  const { enter } = useWeatherActions(db, user, () => {
+    reload();
+    if (onStore) storeRetry();
+  });
   // In the GM's view as the player, the player's notice (pg32-3); his roll entered there is logged as his.
   const gm = useSeesAsGm(user, campaignId);
   if (view.kind === 'waiting' && !gm) return { key: 'weather', title: 'Weather: no season set yet.' };

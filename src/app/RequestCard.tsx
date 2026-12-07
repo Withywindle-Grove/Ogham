@@ -12,7 +12,7 @@
 //   the pack's chance, recorded as the GM's secret check (GM-only until Downtime; never in the request); then Yes
 //   (the cost comes off the group's budget, one Undo puts both back) or No, with a note.
 import { useEffect, useId, useRef, useState } from 'react';
-import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -54,6 +54,7 @@ import { TableRoll } from './EncounterTables.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { useSticky } from './stickyState.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { GmBuyCard, GmSellCard, GmStayCard, GmTownActivityCard, PricedAnswerCard, waitsForReply, type TradeView } from './TownRequestCards.tsx';
 import { replyRequest, undoBuy, readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
 import { loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
@@ -72,8 +73,17 @@ import { possessive } from '../core/nameWords.ts';
 export function PlayerRequests({ db, user, campaign, setting = null, player = user.id }: { db: Db; user: CurrentUser; campaign: OpenCampaign; setting?: CampaignSetting | null; player?: string }) {
   const logVersion = useLogVersion();
   const show = useToast();
-  const [requests, setRequests] = useState<Request[] | null>(null);
+  const [ownRequests, setRequests] = useState<Request[] | null>(null);
   const [version, setVersion] = useState(0);
+  // A player's own Scene reads the requests from the campaign store (perf P3c, #733): the first 50 of its newest, as
+  // the read below takes them; the GM's view as the player keeps its own read (⚑ 17).
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const stored = fromStore.value ? (fromStore.value.shared?.requests.slice(0, 50) ?? []) : fromStore.status === 'refused' || fromStore.failed ? [] : null;
+  const requests = onStore ? stored : ownRequests;
+  // After this device's own change, read again at once (the store's read, or the own read).
+  const storeRetry = fromStore.retry;
+  const reread = () => (onStore ? storeRetry() : setVersion((v) => v + 1));
   // Answers this device has read ("Got it"); kept while the app is open.
   const [seen, setSeen] = useSticky<string[]>(`${user.id}:${campaign.id}:requests:seen`, []);
   // In the GM's view as the player, the player's own answers and Cancel open a pop-up instead (pg32-5, pg32-6).
@@ -83,16 +93,17 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   const spendSheet = useSpendSheet(db, user);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadRequests(db, campaign.id).then((found) => current && setRequests(found ?? []));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, logVersion, version, onStore]);
 
   async function run<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O | null> {
     const result = await runCommand(registry, db, user, command, input);
-    setVersion((v) => v + 1);
+    reread();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return null;
@@ -141,7 +152,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
         const undone = await run(undoBuy, { request });
         if (!undone) return;
         setSeen((s) => s.filter((id) => id !== request.id));
-        setVersion((v) => v + 1);
+        reread();
       };
       return show(
         purchaseToast({
@@ -154,7 +165,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
           onSpend: (spend) =>
             buyer &&
             purse &&
-            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => setVersion((v) => v + 1) }),
+            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
           onUndo: () => void undoPurchase(),
         }),
       );
@@ -165,7 +176,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
       const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, replyRequest.name));
       if (notUndone) show({ text: notUndone, error: true });
       else setSeen((s) => s.filter((id) => id !== request.id));
-      setVersion((v) => v + 1);
+      reread();
     };
     show({ text: words, onUndo: () => void undoReply() });
   }
