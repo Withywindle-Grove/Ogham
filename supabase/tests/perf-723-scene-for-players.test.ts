@@ -46,7 +46,7 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 }
 
 // The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group. The chapel's own
-// piece is read by scene_town_pieces, a part of SceneTime's (P3a), not of this answer.
+// piece is read by scene_town_pieces, a part of this answer since P3c (#733).
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'The harbour chart'] as const;
 const TOWN = ['Stalls under a leaning clock tower.', 'A small chapel'] as const;
 const CHAPEL_PIECE = 'Candles in green glass.';
@@ -95,6 +95,8 @@ const PARTS = [
   'campaign_ways_on',
   // P3a (#726): the place's check, a part of the time part's; the jetty's check sends it a real row here.
   'encounter_check_for_players',
+  // P3c (#733): the town's shown pieces (Places you know); the chapel's piece sends it a real row here.
+  'scene_town_pieces',
 ] as const;
 
 interface Answer {

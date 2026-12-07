@@ -511,8 +511,16 @@ export interface ShownPlaces {
 export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<ShownPlaces | null> {
   const { data, error } = await db.rpc('known_places_campaign', readsAs(campaignId, asPlayer));
   if (error) return null;
+  return readShownPlaces(data ?? []);
+}
+
+/**
+ * The rows of public.known_places_campaign (its own read, or the part of the players' Scene read, perf P3c) as What we
+ * know lists them: this expedition's places and the earlier ones, each with its pieces in the order shown. Pure.
+ */
+export function readShownPlaces(rows: readonly Record<string, unknown>[]): ShownPlaces {
   const lists = { current: new Map<string, ShownPlace>(), earlier: new Map<string, ShownPlace>() };
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const into = row.current === true ? lists.current : lists.earlier;
     const id = String(row.place_id);
     const place = into.get(id) ?? { placeId: id, name: text(row.place_name), pieces: [] };

@@ -5369,7 +5369,8 @@ export function createFakeDb(): FakeWorld {
     if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
     const args: Row = reader === null ? { campaign } : { campaign, as_player: reader };
     const parts: Row = {};
-    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'revealed_words']) {
+    // Perf P3c (…_perf_733_player_reader_parts.sql): the town's shown pieces beside the town.
+    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'revealed_words']) {
       const { data, error } = (await db.rpc(part, part === 'revealed_words' ? { campaign } : args)) as Result;
       if (error) return { data: null, error };
       parts[part] = data ?? [];
@@ -5440,6 +5441,17 @@ export function createFakeDb(): FakeWorld {
         parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
         parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
         parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
+        // Perf P3c (…_perf_733_player_reader_parts.sql): the requests (the newest 200) and the marching orders.
+        parts.requests = await read(
+          db
+            .from('requests')
+            .select('id, campaign_id, expedition_id, group_number, requester_id, actor_id, kind, direction, text, cost_text, prompt, entry, status, answer_kind, answer, answered_at, reply, created_at, version')
+            .eq('campaign_id', id)
+            .eq('undone', false)
+            .order('created_at', { ascending: false })
+            .limit(200),
+        );
+        parts.marching_orders = await read(db.from('marching_orders').select('*').eq('campaign_id', id).order('group_number'));
       } catch (error) {
         return { data: null, error: error as Result['error'] };
       }

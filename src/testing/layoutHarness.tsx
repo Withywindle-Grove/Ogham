@@ -2735,9 +2735,10 @@ if (playersTownFlag !== null) {
   const fail = query.get('fail');
   if (fail === 'list' || fail === 'sheet') {
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    // `sheet`: only the reads made while a sheet is open fail.
+    // `sheet`: only the reads made while a sheet is open fail. The read that fails is the town's own on a player's
+    // Scene since perf P3c (#733): its pictures (the pieces come in the campaign store's one read).
     (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+      name === 'scene_town_pictures' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
 }
 
