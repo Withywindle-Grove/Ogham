@@ -368,16 +368,22 @@ describe('darkness on the player\'s screen (DG7)', () => {
   it('no light in the group: "No light" with its one-tap light, and the page never darkens; lighting one ends it', async () => {
     const t = table();
     const user = await delving(t);
-    // On the Player tab "No light" is a notice in the notices box (row C1, tfn-2): open the box first.
-    await user.click(await screen.findByRole('button', { name: /^\d+ notices?, open them$/ }));
-    const reminder = within(await screen.findByRole('dialog', { name: 'Notices' }));
-    expect(reminder.getByText('No light')).toBeTruthy();
+    // On the Player tab "No light" is the notices box's one notice (row C1, tfn-2), and the box does its action in one
+    // tap (fx2-9, B14; 72-A1, A3): "No light, Light a rushlight", lit with the toast and its Undo as built.
+    const box = await screen.findByRole('button', { name: 'No light. Light a rushlight, 4 left' });
+    expect(box.textContent).toBe('No light, Light a rushlight');
     // No dim and no layer over the screen (R3 audit 8).
     expect(document.documentElement.dataset.darkness).toBeUndefined();
     expect(document.querySelector('.darkness')).toBeNull();
-    await user.click(reminder.getByRole('button', { name: 'Light a rushlight (4 left)' }));
+    await user.click(box);
+    expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull();
     expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('No light')).toBeNull());
+    // The box stays, quiet: "No notices" in the same place (72-A3, B15).
+    expect(await screen.findByRole('button', { name: 'No notices, nothing new' })).toBeTruthy();
+    expect(screen.queryByText('No light')).toBeNull();
+    // The toast's Undo puts the light out again, and the box says "No light" once more.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'No light. Light a rushlight, 4 left' })).toBeTruthy();
   });
 
   // SC-g6-2 (ruled B, 2026-11-03): on the players' table view, each tile of a group with no light reads "◑ No light"
@@ -400,9 +406,8 @@ describe('darkness on the player\'s screen (DG7)', () => {
   // d5-20 (ruled 2026-11-20): "No light" no longer shows on the Pack tab; it stays in the Player tab's notices box.
   it('"No light" no longer shows on the Pack tab, and still shows in the Player tab\'s notices box', async () => {
     const user = await delving(table());
-    await user.click(await screen.findByRole('button', { name: /^\d+ notices?, open them$/ }));
-    expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('No light')).toBeTruthy();
-    await user.keyboard('{Escape}');
+    // The box says the notice itself (fx2-9).
+    expect((await screen.findByRole('button', { name: /^No light\. Light a rushlight/ })).textContent).toContain('No light');
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
     await screen.findByText('Rushlights');
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
@@ -416,7 +421,7 @@ describe('darkness on the player\'s screen (DG7)', () => {
     world.tables.character_play.push({ actor_id: t.wren, campaign_id: t.campaign, prepared: [{ spell: 'glimmer', level: 1 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
     const user = await delving(t);
     // The dark is read: the Player tab's box has the notice.
-    await screen.findByRole('button', { name: /^[1-9]\d* notices?, open them$/ });
+    await screen.findByRole('button', { name: /^No light\. Light a rushlight/ });
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
     await screen.findByRole('heading', { name: 'Spells' });
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
@@ -425,9 +430,8 @@ describe('darkness on the player\'s screen (DG7)', () => {
 
   // A character with dark sight gets the same reminder, and no grey layer either.
   it('a character with dark sight sees the reminder and no grey', async () => {
-    const user = await delving(table(), 'marsh-folk');
-    await user.click(await screen.findByRole('button', { name: /^\d+ notices?, open them$/ }));
-    expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('No light')).toBeTruthy();
+    await delving(table(), 'marsh-folk');
+    expect((await screen.findByRole('button', { name: /^No light\. Light a rushlight/ })).textContent).toContain('No light');
     expect(document.querySelector('.darkness')).toBeNull();
     expect(document.documentElement.dataset.darkness).toBeUndefined();
   });

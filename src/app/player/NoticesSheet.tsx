@@ -16,6 +16,13 @@ export type Notice = {
   body?: ReactNode;
   action?: ReactNode;
   act?: boolean;
+  /**
+   * The notice's one action as the box does it (fx2-9; page 72, frame 72-A1): its words on the box ("Light a torch"),
+   * heard with its count ("Light a torch, 3 left"), and what one tap runs. Only a notice whose action is one tap has it.
+   */
+  quick?: { words: string; heard: string; run: () => void };
+  /** The notice's plain words for the box, when its title is drawn with more than words (a die's picture). */
+  said?: string;
 };
 
 /**

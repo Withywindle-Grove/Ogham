@@ -160,15 +160,15 @@ describe('"To finish" is off the Player tab’s columns: it is a notice in the n
     expect(await screen.findByRole('region', { name: 'To finish' })).toBeTruthy();
   });
 
-  it('on a tablet held sideways the box reads "1 notice" and its sheet shows "To finish" with its step', async () => {
+  it('on a tablet held sideways the box reads "To finish" (its one notice, fx2-9 B4) and its sheet shows "To finish" with its step', async () => {
     // Purpose: beside, "To finish" leaves the right column for the notices box (row C1, tfn-2; frame M1e), its steps as rows.
     windowOf(1024);
     fenWorld({ toFinish: true });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await openPlayer(user);
-    const box = await screen.findByRole('button', { name: '1 notice, open them' });
-    expect(box.textContent).toBe('1 notice');
+    const box = await screen.findByRole('button', { name: /, open it$/ });
+    expect(box.textContent).toBe('To finish');
     expect(screen.queryByRole('region', { name: 'To finish' })).toBeNull();
     await user.click(box);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));

@@ -2133,7 +2133,9 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
   const sheet = target.closest('.dialog');
   const scroller = sheet ?? document.scrollingElement;
   if (!scroller) return;
-  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop : 0) + strip.offsetHeight;
+  // In a pop-up the strip sticks under its head, which stays in view too (FX2-7).
+  const head = sheet?.querySelector<HTMLElement>(':scope > .dialog__head')?.offsetHeight ?? 0;
+  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop + head : 0) + strip.offsetHeight;
   scroller.scrollTop += target.getBoundingClientRect().top - stuckBottom;
 }
 

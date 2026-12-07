@@ -24,7 +24,8 @@ function rule(selector: string, media = ''): string {
 describe('a sheet on a tablet (T2)', () => {
   it('keeps its foot clear of the home indicator and fits the screen', () => {
     const tablet = rule('.dialog--sheet', '@media (min-width: 700px)');
-    expect(tablet).toContain('padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom))');
+    // Its bottom padding (FX2-7: through `--dialog-pad-end`, so its foot that stays in view fills it too).
+    expect(tablet).toContain('--dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom))');
     expect(tablet).toContain('env(safe-area-inset-bottom)');
     expect(tablet).toMatch(/max-height: calc\(100dvh/);
   });
@@ -34,5 +35,38 @@ describe('a table sheet on a tablet (T4)', () => {
   it('takes the screen’s width up to the page’s, one rule for every table sheet', () => {
     const table = rule('.dialog--table', '@media (min-width: 700px)');
     expect(table).toContain('width: min(1024px, 100%)');
+  });
+});
+
+// Pop-ups fit the screen (FX2-7, #748; frame 72-B3). The real-browser check is tests/layout/popupsFit.spec.ts; these
+// keep the rules it rests on from being dropped by a later edit.
+describe('pop-ups fit the screen (FX2-7)', () => {
+  const safe = 'env(safe-area-inset-top) - env(safe-area-inset-bottom)';
+
+  it('a card is never taller than the screen less its margins and the safe areas (B20)', () => {
+    expect(rule('.dialog')).toContain(`max-height: calc(100dvh - 2 * var(--gutter) - ${safe})`);
+  });
+
+  it('a picture is the screen’s height less its margins and the safe areas (B20)', () => {
+    expect(rule('.dialog--picture')).toContain(`height: calc(100dvh - 2 * var(--gutter) - ${safe})`);
+  });
+
+  it('a centred card keeps clear of the notch and the home bar (B20)', () => {
+    const backdrop = rule('.dialog__backdrop');
+    expect(backdrop).toContain('env(safe-area-inset-top)');
+    expect(backdrop).toContain('env(safe-area-inset-bottom)');
+  });
+
+  it("the phone's sheet from the foot is at most 90% high, as built", () => {
+    expect(css).toMatch(/\.dialog--sheet,\n\s+\.dialog--sheet\.dialog--wide \{[^}]*max-height: 90dvh;/);
+  });
+
+  it('the head and the foot stay in view while the words scroll, on the card’s own colour', () => {
+    const at = css.indexOf('.dialog:not(.dialog--preview) > .dialog__head {');
+    const head = css.slice(at, css.indexOf('}', at));
+    expect(head).toContain('position: sticky');
+    expect(head).toContain('background: var(--dialog-ground)');
+    expect(rule('.dialog')).toContain('padding: var(--pad) var(--pad) var(--dialog-pad-end)');
+    expect(css).toMatch(/> :last-child > \.dialog__actions:last-child \{[^}]*position: sticky;[^}]*bottom: calc\(0px - var\(--dialog-pad-end\)\)/);
   });
 });
