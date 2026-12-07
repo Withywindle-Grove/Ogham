@@ -238,7 +238,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
 
   // Purpose 4, when the clock can't be read (#718, item 1): a length on the clock whose clock read fails takes nothing and
   // says so, rather than keeping bonus hit points with no end; a length the app can't read is still taken with no end.
-  it.fails('with the clock unread, a length on the clock takes nothing and says so; a length it cannot read is still taken', async () => {
+  it('with the clock unread, a length on the clock takes nothing and says so; a length it cannot read is still taken', async () => {
     const timed = { name: 'Bark sense', note: 'You feel the trees close by.', grantsTempHp: { formula: 'level', duration: '6 turns' } };
     const { reed } = fenWorld({ trait: timed });
     const from = world.db.from.bind(world.db);
@@ -246,7 +246,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
     const { user, entry } = await openTrait('Bark sense');
     await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    expect(await screen.findByText('Couldn’t read the campaign’s clock. Nothing was taken. Try again.')).toBeTruthy();
+    expect(await screen.findByText("Couldn't read the campaign's clock. Nothing was taken. Try again.")).toBeTruthy();
     expect(actor(reed).bonus_hp ?? 0).toBe(0);
     expect(screen.queryByText(/^Took /)).toBeNull();
   });
