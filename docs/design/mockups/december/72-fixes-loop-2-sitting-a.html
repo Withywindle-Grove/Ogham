@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 72, fixes loop 2, sitting A (the Player tab, its pop-ups, Prepare, the marching order, the GM's Depart and session number, the pack import). Drawn 2026-12-07, not approved</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }
+  @font-face { font-family:"Alegreya Sans SC"; src:url(fonts/AlegreyaSansSC-Bold.ttf) format("truetype"); font-weight:700; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. --book-label's dark value is cef-11's
+     rose (ruled 2026-12-06, not built). */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px; --text-label:var(--text-20);
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-book-text:"Bitter", Georgia, serif; --font-book-descriptor:"Alegreya Sans SC", "Atkinson Hyperlegible", sans-serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700; --weight-book-label:400; --weight-book-descriptor:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --popup-width-max:720px;
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --info-1:#E2E7E8; --book-label:#B5482C; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --info-1:#212424; --book-label:#E9877C; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:wrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* devices */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  /* a crop of the tablet at its real size, for a part alone */
+  .crop { position:relative; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-4); }
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); color:var(--ink); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toprow .r { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; position:relative; }
+  .pbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar .t { text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph .page { padding:var(--space-3) var(--gutter); }
+  .tabbar { display:grid; grid-template-columns:repeat(3,1fr); min-height:var(--tab-bar); border-top:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .tabbar span { display:flex; align-items:center; justify-content:center; font-size:var(--text-14); color:var(--muted); }
+  .tabbar span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-hair) * 3) 0 var(--accent); }
+
+  /* buttons as plain blocks */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; font-family:var(--font-body); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-24); padding:0; }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 var(--line-hair) var(--selected-edge); }
+
+  /* the Player tab, trimmed */
+  .pl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-5); }
+  .ph .pl { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .who { display:flex; gap:var(--space-3); align-items:center; }
+  .av { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); }
+  .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hprow { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); }
+  .hprow .k { white-space:nowrap; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .hprow .v { font-weight:var(--weight-bold); font-size:var(--text-30); line-height:var(--line-heading); flex:1; white-space:nowrap; }
+  .bar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); margin:var(--space-2) 0 var(--space-2); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ink); border-radius:var(--radius-pill); }
+  h3.sec { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-label); margin:var(--space-3) 0 var(--space-1); font-variant:all-small-caps; letter-spacing:.04em; }
+  /* Details, tightened (item 1): each line its own 44 px row with no gap between rows, the line under it 14 px */
+  .det { margin:0; }
+  .det .dl { display:grid; grid-template-columns:calc(var(--space-8) * 2) minmax(0,1fr); gap:var(--space-2); align-items:baseline; min-height:var(--tap); padding:var(--space-1) 0; box-sizing:border-box; border-bottom:var(--line-hair) dotted var(--rule); font-family:var(--font-book-text); }
+  .det .dl .lb { color:var(--book-label); }
+  .det .dl .v small { display:block; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); line-height:var(--line-heading); }
+  .ph .det .dl { grid-template-columns:calc(var(--space-8) + var(--space-6)) minmax(0,1fr); }
+  .lk { color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
+  /* tiles */
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:var(--space-2); }
+  .tiles.five { grid-template-columns:repeat(5, minmax(0,1fr)); }
+  .ph .tiles { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .tile { border:var(--line-hair) solid var(--control); border-radius:var(--radius); text-align:center; padding:var(--space-1) var(--space-1) var(--space-2); min-height:var(--space-8); box-sizing:border-box; }
+  .tile .n { font-size:var(--text-14); color:var(--muted); }
+  .tile .v { font-size:var(--text-24); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .tile .m { font-size:var(--text-14); color:var(--muted); line-height:var(--line-heading); }
+  .tile .m.new { color:var(--ink); }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  .ph .two { grid-template-columns:minmax(0,1fr); }
+  .loadbar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin:var(--space-1) 0; position:relative; }
+  .loadbar i { display:block; height:100%; background:var(--ink); }
+  .tier { color:var(--accent); text-decoration:underline; font-weight:var(--weight-bold); }
+  /* the notice, as one button (item 20) */
+  .notice { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--warning); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); margin-bottom:var(--space-3); box-sizing:border-box; }
+  .notice .w { color:var(--warning); }
+  .notice .a { margin-left:auto; color:var(--ink); }
+
+  /* pop-ups (Dialog; the book format of cef-1 to cef-11) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5); z-index:8; font-family:var(--font-book-text); }
+  .pop.alone { position:relative; left:auto; top:auto; transform:none; }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow:hidden; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-3) var(--space-4); }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { margin:0; padding-top:calc((var(--tap) - var(--text-24) * var(--line-heading)) / 2); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; font-weight:var(--weight-book-name); color:var(--book-label); }
+  .pop .hd .acts { display:flex; gap:var(--space-2); }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .ln { margin:0 0 var(--space-2); }
+  .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
+  .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); color:var(--ink); }
+  .dark .pop .sh { color:var(--muted); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
+  .pop li + li { margin-top:var(--space-1); }
+  .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); }
+  .pop .ef { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+  .pop .ef .grow { margin-right:auto; display:flex; gap:var(--space-2); }
+  .pop .desc { font-style:italic; }
+  .pop .figs { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-5); }
+  /* the fitted pop-up (item 11): its head and foot stay, its body scrolls inside, the whole card inside the screen */
+  .pop.fit { display:flex; flex-direction:column; max-height:calc(100% - var(--space-5) * 2); }
+  .pop.fit .body { overflow:hidden; flex:1; min-height:0; position:relative; padding-right:var(--space-3); }
+  .pop.fit .body::after { content:""; position:absolute; top:0; right:0; width:var(--space-1); height:40%; border-radius:var(--radius-pill); background:var(--control); }
+  .pop.fit .ef { border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); }
+  /* tabs in a pop-up (item 19): the Segmented control's look, one row */
+  .tabs { display:flex; gap:0; border-bottom:var(--line-hair) solid var(--rule); margin:0 0 var(--space-3); font-family:var(--font-body); }
+  .tabs span { min-height:var(--tap); padding:0 var(--space-4); display:inline-flex; align-items:center; color:var(--muted); }
+  .tabs span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-selected) * -1) 0 var(--accent); }
+  /* a book table (ds-8) */
+  .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
+  .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; text-align:left; }
+  .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
+  .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  .bk tr.me td { font-weight:var(--weight-bold); }
+  .dots { display:inline-flex; gap:var(--space-1); vertical-align:middle; }
+  .dots i { width:var(--space-3); height:var(--space-3); border-radius:var(--radius-pill); border:var(--line-control) solid var(--ink); box-sizing:border-box; }
+  .dots i.f { background:var(--ink); }
+
+  /* rows */
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .row .w { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .row .w small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .count { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .count b { min-width:var(--space-5); text-align:center; }
+  .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
+
+  /* the marching order (item 21): names wrap, a long one a step smaller */
+  .mo { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-3); }
+  .ph .mo { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .mc { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-2); display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--space-1); background:var(--sheet); }
+  .mc .disc { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-24); }
+  .mc .mn { font-weight:var(--weight-bold); font-size:var(--text-20); line-height:var(--line-heading); overflow-wrap:anywhere; hyphens:manual; }
+  .mc .mn.long { font-size:var(--text-16); }
+  .mc .hpl { font-size:var(--text-14); }
+  .mc .bar { width:100%; margin:0; }
+  .mc .lt { font-size:var(--text-14); color:var(--muted); }
+
+  /* the bonus band (pp-33) */
+  .band { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  .band b { color:var(--ink); }
+  .pips { display:inline-flex; gap:var(--space-1); }
+  .pips i { width:var(--space-2); height:var(--space-2); border-radius:var(--radius-pill); background:var(--info); }
+  .band .src { color:var(--muted); }
+
+  /* the end card's rows (EndCard) */
+  .card { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); }
+  .card h4 { margin:0 0 var(--space-2); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+
+  /* choice buttons (Depart, item 9) */
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .grid2 .btn { white-space:normal; text-align:center; }
+  .radio { display:grid; grid-template-columns:var(--tap) minmax(0,1fr); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .radio .o { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); box-sizing:border-box; justify-self:center; }
+  .radio .o.on { border:calc(var(--space-1) + var(--line-control)) solid var(--accent); }
+  .radio small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .field { display:flex; align-items:center; min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); background:var(--sheet); box-sizing:border-box; }
+  .lbl { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); display:block; }
+
+  /* the library (item 10) */
+  .result { border:var(--line-control) solid var(--control); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-4); }
+  .result .h { display:flex; align-items:center; gap:var(--space-2); font-weight:var(--weight-bold); font-size:var(--text-20); }
+  .tick { color:var(--info); font-weight:var(--weight-bold); }
+  .fold { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); color:var(--ink); }
+  .prog { height:var(--space-1); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin-top:var(--space-2); }
+  .prog i { display:block; height:100%; background:var(--info); }
+
+  /* the toast (as built, ink back) */
+  .toasthost { position:absolute; left:var(--gutter); right:var(--gutter); bottom:var(--space-3); display:flex; justify-content:center; z-index:9; }
+  .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
+  .toast { display:flex; align-items:center; gap:var(--space-3); min-height:calc(var(--tap) + var(--space-4)); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
+  .ph .toast { width:100%; }
+  .toast .undo { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
+  .grey { filter:grayscale(1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons; a
+// weight is in coins. No pack's names, words, tables or numbers.
+const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens'; // 45 letters
+const svg = (p, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const IC = {
+  up: svg(`<path d="M6 15l6-6 6 6" ${S}/>`, 24), down: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 24),
+  star: svg(`<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>`, 24),
+  more: svg(`<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>`, 24),
+  chev: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 20), chevd: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 20),
+  warn: svg(`<path d="M12 4l9 16H3z" ${S}/><path d="M12 10v4M12 17v.5" ${S}/>`, 20),
+  flame: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 20),
+  undo: svg(`<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" ${S}/>`, 20),
+  crown: svg(`<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" ${S}/>`, 24), fire: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 24),
+  sack: svg(`<path d="M8 5h8l-2 3c4 2 6 6 6 9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3c0-3 2-7 6-9z" ${S}/>`, 24),
+  menu: svg(`<path d="M4 7h16M4 12h16M4 17h16" ${S}/>`, 24),
+};
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.sq ? ' sq' : ''}${o.hp ? ' hp' : ''}${o.on ? ' on' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}>${w}</span>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const quad = (a, b) => `<div class="pair"><div><p>Light</p>${a('light')}</div><div><p>Dark</p>${a('dark')}</div><div><p>Light</p>${b('light')}</div><div><p>Dark</p>${b('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const toast = (w, undo = true) => `<div class="toasthost"><div class="toast" role="status"><span>${w}</span>${undo ? '<span class="undo" role="button">Undo</span>' : ''}</div></div>`;
+
+// ---- shells ----
+const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
+const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${IC[k]}</span>`).join('')}</div>`;
+const top = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${top(title, o.back)}<div class="page">${inner}${o.over || ''}</div>${o.toast || ''}</div></div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}${o.over || ''}</div>${o.toast || ''}<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div></div>`;
+const crop = (shot, inner, w) => (m) => `<div class="crop ${m}" data-shot="${shot}-${m}" style="width:${w}">${inner}</div>`;
+
+// ---- A. the Player tab ----
+const details = `<h3 class="sec">Details</h3><div class="det">
+  <div class="dl"><span class="lb">Kindred</span><span class="v"><span class="lk">Bog folk</span><small>Wade where others sink.</small></span></div>
+  <div class="dl"><span class="lb">Class</span><span class="v"><span class="lk">Lantern Warden</span><small>Keeps the light against the dark.</small></span></div>
+  <div class="dl"><span class="lb">Background</span><span class="v"><span class="lk">Reed cutter</span><small>Knows the flats.</small></span></div>
+  <div class="dl"><span class="lb">Alignment</span><span class="v">Steady</span></div>
+  <div class="dl"><span class="lb">Hair</span><span class="v">Reed-brown, braided</span></div>
+  <div class="dl"><span class="lb">Eyes</span><span class="v">Grey</span></div>
+  <div class="dl"><span class="lb">Manner</span><span class="v">Speaks only when asked</span></div></div>`;
+const scores = `<h3 class="sec">Scores</h3><div class="tiles">${[['Brawn', 13, '+1'], ['Nimble', 9, '0'], ['Grit', 15, '+1'], ['Lore', 8, '−1'], ['Sense', 12, '0'], ['Charm', 16, '+2']].map(([n, v, m]) => `<div class="tile"><div class="n">${n}</div><div class="v">${v}</div><div class="m">${m}</div></div>`).join('')}</div>`;
+// item 3: the save's modifier under its number (fx2: the line names what is counted in)
+const saves = (o = {}) => `<h3 class="sec">Saves</h3><div class="tiles five">${[['Venom', 11, ''], ['Wands', 12, ''], ['Breath', 14, ''], ['Stone', 13, ''], ['Spells', o.big ? 999 : 10, '+4 kindred']].map(([n, v, m]) => `<div class="tile"><div class="n">${n}</div><div class="v">${v}</div>${m ? `<div class="m new">${m}</div>` : '<div class="m">&nbsp;</div>'}</div>`).join('')}</div>`;
+// items 5, 6a, 6b: Movement, then the burden under its own heading, the level's name the pack's or the app's
+const move = (level = 'Burdened', coins = '412 of 600 coins', fill = 69) => `<div class="two"><div><h3 class="sec">Movement</h3><div class="tile" style="text-align:left;padding:var(--space-2) var(--space-3)"><div class="v">60 feet</div><div class="m">a turn; 20 feet a round</div></div></div>
+  <div><h3 class="sec">Encumbrance</h3><div class="tile" style="text-align:left;padding:var(--space-2) var(--space-3)"><span class="tier" role="button">${level}</span><div class="loadbar"><i style="width:${fill}%"></i></div><div class="m">${coins}</div></div></div></div>`;
+const notice1 = `<div class="notice" role="button" aria-label="No light. Light a torch, 3 left"><span class="w">${IC.warn}</span><span class="w">No light</span><span class="a">Light a torch</span></div>`;
+const notice2 = `<div class="notice" role="button" aria-label="2 notices"><span class="w">${IC.warn}</span><span>2 notices</span><span class="a">${IC.chev}</span></div>`;
+const playerTab = (o = {}) => `<div class="pl"><div>
+  <div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Lantern Warden level 3, Bog folk</div></div></div>
+  <div class="hprow"><span class="k">Hit points</span><span class="v">19 of 22</span>${btn('−', { hp: true, label: 'Take 1 damage' })}${btn('+', { hp: true, label: 'Heal 1' })}</div>
+  <div class="bar"><i style="width:86%"></i></div>
+  ${details}
+  </div><div>${o.notice === 2 ? notice2 : o.notice === 0 ? '' : notice1}${scores}${saves(o)}${move(o.level, o.coins, o.fill)}</div></div>`;
+
+const A1 = tabDev('72-A1-player-tab-tablet', 'Player', 'Wren', playerTab());
+const A3 = tabDev('72-A3-notice-tapped-tablet', 'Player', 'Wren', playerTab({ notice: 0 }), { toast: toast('Wren lit a torch. 2 left.') });
+
+// A2: the burden pop-up, the level names (6b) and its title (⚑ new 1)
+const burdenPop = (names) => `<div class="hd"><h2>Encumbrance</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p class="ln"><span class="lb">Carrying</span>412 coins of weight.</p>
+  <table class="bk"><caption>Encumbrance by weight</caption><thead><tr><th>Level</th><th>Up to</th><th>Speed</th></tr></thead><tbody>
+  ${[[names[0], '200 coins', '120 feet'], [names[1], '400 coins', '90 feet'], [names[2], '600 coins', '60 feet', 1], [names[3], '800 coins', '30 feet']].map(([a, b, c, me]) => `<tr class="${me ? 'me' : ''}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
+  <p class="ln"><span class="lb">The limit</span>Grit 15 adds nothing; a mule would.</p>
+  <p class="src">From your setting's rules: Fen Almanac, p. 41.</p>`;
+const APP = ['Unburdened', 'Light load', 'Burdened', 'Overloaded'];
+const PACK = ['Fleet', 'Laden', 'Weighed down', 'Staggering'];
+const A2 = (m) => `<div class="dev tab ${m}" data-shot="72-A2-encumbrance-pop-tablet-${m}">${rail('Player')}<div class="main">${top('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${burdenPop(APP)}</div></div>`;
+const A2b = crop('72-A2b-pack-names', `<div class="pop alone" style="width:calc(var(--space-8) * 7)">${burdenPop(PACK).replace('412 coins of weight.', '412 coins of weight.').replace('Weighed down</td>', 'Weighed down</td>')}</div>`, 'calc(var(--space-8) * 7 + var(--space-6))');
+
+// ---- B. pop-ups ----
+// B1: a pinned ability's foot, Move up and Move down as icons (item 4), the star in the player's own view (item 8)
+const pinPop = `<div class="hd"><h2>Lamp-eye</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pinned to At hand', on: true })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
+  <p>Sees in the dark as far as a lantern throws its light, in shades of grey.</p>
+  <p class="ln"><span class="lb">From</span>Bog folk</p>
+  <p class="src">From your setting's rules: Fen Almanac, p. 12.</p>
+  <div class="ef"><span class="grow">${btn(IC.up, { sq: true, label: 'Move Lamp-eye up' })}${btn(IC.down, { sq: true, label: 'Move Lamp-eye down' })}</span>${btn('Got it')}</div>`;
+const B1 = crop('72-B1-pinned-moves', `<div class="pop alone" style="width:calc(var(--space-8) * 8)">${pinPop}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
+
+// B2: an ability in book format (item 7a; cef-1, cef-10); no roll control (7b is parked)
+const quell = `<div class="hd"><h2>Quell the drowned</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand' })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
+  <p>The warden raises the lantern and names the drowned. Restless dead within the light's throw must answer.</p>
+  <div class="sh">How it is done</div>
+  <ul><li>Once a turn, as the warden's action.</li><li>Only the dead in the lantern's light are touched.</li><li>The weakest answer first.</li></ul>
+  <div class="sh">What answers</div>
+  <table class="bk"><caption>Quelling</caption><thead><tr><th>Roll</th><th>The dead</th></tr></thead><tbody>
+  <tr><td>3 or less</td><td>Nothing answers.</td></tr><tr><td>4 to 8</td><td>The weakest falter and draw back.</td></tr><tr><td>9 to 11</td><td>The weakest sink back into the water.</td></tr><tr><td>12</td><td>All within the light sink back.</td></tr></tbody></table>
+  <p class="ln"><span class="lb">Uses</span>3 a day <span class="dots" aria-label="1 left"><i class="f"></i><i></i><i></i></span> 1 left</p>
+  <p class="src">From your setting's rules: Fen Almanac, p. 22.</p>
+  <div class="ef">${btn('Got it')}</div>`;
+const B2 = crop('72-B2-ability-book-format', `<div class="pop alone" style="width:var(--popup-width-max)">${quell}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
+
+// B3: a long pop-up fits the screen (item 11): the card inside the screen whatever the page's scroll, its body scrolls inside
+const drown = `<div class="hd"><h2>Holding your breath</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <div class="body"><p>A wader under water holds their breath for as many rounds as their Grit, then must come up or start to drown.</p>
+  <div class="sh">Modifiers</div>
+  <table class="bk"><caption>Breath under water</caption><thead><tr><th>Doing</th><th>Rounds</th></tr></thead><tbody><tr><td>Resting</td><td>Grit ×2</td></tr><tr><td>Swimming</td><td>Grit</td></tr><tr><td>Fighting</td><td>Half Grit</td></tr><tr><td>Weighed down</td><td>Half Grit</td></tr></tbody></table>
+  <div class="sh">Drowning</div><p>Each round after, a save against Breath; a failed save, 1d6 damage.</p><p>Brought out and turned over, a drowned wader may breathe again.</p></div>
+  <div class="ef">${btn('Got it')}</div>`;
+const B3 = (m) => `<div class="dev tab ${m}" data-shot="72-B3-fitted-pop-tablet-${m}">${rail('Scene')}<div class="main">${top('The Drowned Steps')}<div class="page"><p class="sub">The page behind is scrolled down: the pop-up keeps to the screen all the same.</p>${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(12)}</div></div><div class="scrim"></div><div class="pop fit" style="width:var(--popup-width-max);height:calc(100% - var(--space-5) * 2)">${drown}</div></div>`;
+
+// B4: the item pop-up, a weapon (item 16): the book's fields, every quality written out (fx2-7), cost and weight; rolls and actions as built
+const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand', on: true })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
+  <p class="desc">A cord of twisted reed and a leather cup; a fen child's first weapon, and a poacher's last.</p>
+  <p class="ln"><span class="lb">Weapon</span>Reed sling</p>
+  <p class="ln"><span class="lb">Damage</span>1d4</p>
+  <div class="sh">Qualities</div>
+  <p class="ln"><span class="lb">Missile</span>Thrown or shot: short to 40 feet, +1 to hit; medium to 80 feet; long to 160 feet, −1 to hit. Uses sling stones.</p>
+  <p class="ln"><span class="lb">Blunt</span>Strikes without an edge: may be used by those who shed no blood.</p>
+  <div class="figs"><p class="ln"><span class="lb">Cost</span>2 herons</p><p class="ln"><span class="lb">Weight</span>20 coins</p></div>
+  <p class="src">From your setting's rules: Fen Almanac, p. 58.</p>
+  <div class="ef"><span class="grow">${btn('Roll to hit')}${btn('Roll damage')}</span>${btn('Fire one, 11 left after', { pri: true })}</div>
+  <div class="ef">${btn('Give to…')}${btn('Put in…')}${btn('Drop')}</div>`;
+const B4 = (m) => `<div class="dev tab ${m}" data-shot="72-B4-item-weapon-tablet-${m}">${rail('Pack')}<div class="main">${top('Wren’s pack')}<div class="page"></div></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
+
+// B5: armour, gear and treasure, each with the fields that fit it (fx2-6)
+const coat = `<div class="hd"><h2>Reed-plate coat</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p class="desc">Bundled reeds lacquered hard and laced in rows.</p>
+  <p class="ln"><span class="lb">Armour</span>Light</p><p class="ln"><span class="lb">Armour class</span>13</p>
+  <div class="sh">Qualities</div><p class="ln"><span class="lb">Floats</span>Worn in water, it keeps its wearer up.</p>
+  <div class="figs"><p class="ln"><span class="lb">Cost</span>30 herons</p><p class="ln"><span class="lb">Weight</span>150 coins</p></div>
+  <div class="ef">${btn('Take off')}${btn('Drop')}</div>`;
+const lantern = `<div class="hd"><h2>Storm lantern</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p class="desc">Shuttered on three sides; it keeps its flame in fen wind.</p>
+  <p class="ln"><span class="lb">Gear</span>Light</p><p class="ln"><span class="lb">Burns</span>4 turns a refill of oil</p>
+  <div class="figs"><p class="ln"><span class="lb">Cost</span>10 herons</p><p class="ln"><span class="lb">Weight</span>30 coins</p></div>
+  <div class="ef">${btn('Light it')}${btn('Drop')}</div>`;
+const brooch = `<div class="hd"><h2>Silver heron brooch</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <p class="desc">A heron in flight, its eye a chip of green glass.</p>
+  <p class="ln"><span class="lb">Treasure</span>Jewellery</p>
+  <div class="figs"><p class="ln"><span class="lb">Value</span>40 herons</p><p class="ln"><span class="lb">Weight</span>1 coin</p></div>
+  <div class="ef">${btn('Give to…')}${btn('Drop')}</div>`;
+const B5 = crop('72-B5-item-kinds', `<div style="display:flex;gap:var(--space-4);align-items:flex-start">${[coat, lantern, brooch].map((h) => `<div class="pop alone" style="width:calc(var(--space-8) * 5 + var(--space-5))">${h}</div>`).join('')}</div>`, 'calc(var(--space-8) * 17 + var(--space-6) * 2)');
+
+// B6: the class's pop-up from Details (item 19): two tabs, About and Tables; the tables tab
+const classAbout = `<p>Lantern Wardens keep the light the fen-dead fear. They walk first, and they walk last.</p>
+  <p class="ln"><span class="lb">Hit dice</span>d6 each level</p><p class="ln"><span class="lb">Armour</span>Light only</p><p class="ln"><span class="lb">Weapons</span>Any blunt weapon</p>
+  <div class="sh">Abilities</div><p class="ln"><span class="lb">Quell the drowned</span>Restless dead in the lantern's light must answer.</p><p class="ln"><span class="lb">Steady flame</span>Their light never gutters in wind.</p>`;
+const classTables = `<table class="bk"><caption>Advancement</caption><thead><tr><th>Level</th><th>Experience</th><th>Hit dice</th></tr></thead><tbody>
+  <tr><td>1</td><td>0</td><td>1d6</td></tr><tr><td>2</td><td>1,800</td><td>2d6</td></tr><tr class="me"><td>3</td><td>3,600</td><td>3d6</td></tr><tr><td>4</td><td>7,200</td><td>4d6</td></tr></tbody></table>
+  <table class="bk"><caption>Saves by level</caption><thead><tr><th>Level</th><th>Venom</th><th>Wands</th><th>Breath</th><th>Stone</th><th>Spells</th></tr></thead><tbody>
+  <tr><td>1 to 4</td><td>11</td><td>12</td><td>14</td><td>13</td><td>14</td></tr><tr><td>5 to 8</td><td>9</td><td>10</td><td>12</td><td>11</td><td>12</td></tr></tbody></table>
+  <table class="bk"><caption>Quelling</caption><thead><tr><th>Level</th><th>Uses a day</th></tr></thead><tbody><tr><td>1 to 2</td><td>2</td></tr><tr class="me"><td>3 to 5</td><td>3</td></tr></tbody></table>`;
+const classPop = (on, foot) => `<div class="hd"><h2>Lantern Warden</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <div class="tabs" role="tablist"><span role="tab" class="${on === 'About' ? 'on' : ''}" aria-selected="${on === 'About'}">About</span><span role="tab" class="${on === 'Tables' ? 'on' : ''}" aria-selected="${on === 'Tables'}">Tables (3)</span></div>
+  ${on === 'About' ? classAbout : classTables}
+  <p class="src">From your setting's rules: Fen Almanac, p. 18.</p><div class="ef">${foot}</div>`;
+const B6 = (m) => `<div class="dev tab ${m}" data-shot="72-B6-class-tables-tablet-${m}">${rail('Player')}<div class="main">${top('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
+const B7 = crop('72-B7-class-about-creation', `<div class="pop alone" style="width:var(--popup-width-max)">${classPop('About', btn('Pick', { pri: true }))}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
+
+// ---- C. Prepare: the full list (item 15) ----
+const SP = [['Still water', 1], ['Reed-speech', 0], ['Mist cloak', 1], ['Mud grip', 0], ['Lantern ward', 0], ['Call the heron', 0], ['Dry tinder', 0], ['Drown-sight', 0, 'From your patron']];
+const prepare = (o = {}) => `<h3 class="sec">Level 1</h3><p class="sub" style="margin:0 0 var(--space-2)">${o.none ? '0' : '2'} of 3 prepared</p>
+  ${(o.none ? SP.map(([n, , x]) => [n, 0, x]) : SP).map(([n, c, x]) => `<div class="row"><span class="w">${n}${x ? `<small>${x}</small>` : ''}</span><span class="count">${btn('−', { sq: true, label: `One fewer ${n}` })}<b>${c}</b>${btn('+', { sq: true, label: `One more ${n}` })}</span></div>`).join('')}`;
+const C1 = tabDev('72-C1-prepare-full-list-tablet', 'Player', 'Prepare', `<div style="max-width:calc(var(--space-8) * 10)">${prepare()}</div>`);
+
+// ---- D. the marching order: whole names (item 21) ----
+const mcard = (ini, name, hp, of, lt) => `<div class="mc" role="button" aria-label="${name}"><span class="disc">${ini}</span><span class="mn${name.length > 14 ? ' long' : ''}">${name}</span><span class="hpl">${hp} of ${of}</span><div class="bar"><i style="width:${Math.round(hp / of * 100)}%"></i></div><span class="lt">${lt}</span></div>`;
+const mo = `<h3 class="sec">Marching order</h3><div class="mo">${mcard('W', 'Wren', 19, 22, 'Torch, 4 turns')}${mcard('B', LONG, 0, 999, 'No light')}${mcard('T', 'Tam Siltwater', 7, 9, 'Lantern')}${mcard('O', 'Old Mother Heronfoot', 12, 12, 'No light')}</div>`;
+const D1 = tabDev('72-D1-marching-order-tablet', 'Scene', 'The Drowned Steps', mo);
+
+// ---- E. the bonus band's time left (#715) and the end card's +N (#716) ----
+const bandTile = `<div class="hprow" style="margin-top:0"><span class="k">Hit points</span><span class="v">19 of 22</span></div><div class="bar"><i style="width:86%"></i></div>
+  <div class="band"><b>+4 bonus</b><span class="pips"><i></i><i></i><i></i><i></i></span><span class="src">Bark hide, 6 turns left</span></div>
+  <div class="band" style="margin-top:var(--space-2)"><b>+1 bonus</b><span class="pips"><i></i></span><span class="src">Bark hide, 1 turn left</span></div>
+  <div class="band" style="margin-top:var(--space-2)"><b>+3 bonus</b><span class="pips"><i></i><i></i><i></i></span><span class="src">Oath of the reeds, 2 days left</span></div>`;
+const E1 = crop('72-E1-band-time-left', bandTile, 'calc(var(--space-8) * 7)');
+const endCard = `<div class="card"><h4>Expedition ended</h4><p style="margin:0 0 var(--space-2)">Took 3 hours. Full rest.</p>
+  ${[['Wren', 6, 8, '+4 bonus'], [LONG, 3, 999, '+999 bonus'], ['Tam Siltwater', 9, 9, '']].map(([n, h, of, b]) => `<div class="row"><span class="w"><b>${n}</b><small>${h} of ${of}${b ? ` <b style="color:var(--ink)">${b}</b>` : ''}</small><span class="bar" style="display:block"><i style="width:${Math.round(h / of * 100)}%"></i></span></span>${btn('Heal')}</div>`).join('')}
+  <div style="display:flex;justify-content:flex-end;margin-top:var(--space-2)">${btn('Done', { pri: true })}</div></div>`;
+const E2 = crop('72-E2-end-card-bonus', endCard, 'calc(var(--space-8) * 8)');
+
+// ---- G. the GM: Depart's method (item 9) and the session number (item 12) ----
+const RAIL_G = [['fire', 'Scene'], ['crown', 'Players'], ['sack', 'Rules']];
+const M = [['Turn by turn', 'In a dungeon or a ruin: 10-minute turns.'], ['Day by day', 'Over open country: a day at a time.'], ['Point to point', 'From place to place on a known road.'], ['By boat', 'Down the channels: the current sets the pace.']];
+const departA = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Depart</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <span class="lbl">Where?</span><div class="field">The Drowned Steps ${IC.chevd}</div>
+  <span class="lbl">Exploration method</span><div class="grid2">${M.map(([n], i) => btn(n, { on: i === 3 })).join('')}</div>
+  <div class="ef">${btn('Depart', { pri: true })}</div>`;
+const departB = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Depart</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <span class="lbl">Where?</span><div class="field">The Drowned Steps ${IC.chevd}</div>
+  <span class="lbl" id="em">Exploration method</span><div role="radiogroup" aria-labelledby="em">${M.map(([n, s], i) => `<div class="radio" role="radio" aria-checked="${i === 3}"><span class="o${i === 3 ? ' on' : ''}"></span><span>${n}<small>${s}</small></span></div>`).join('')}</div>
+  <div class="ef">${btn('Depart', { pri: true })}</div>`;
+const G1 = crop('72-G1-depart-A', `<div class="pop alone" style="width:calc(var(--space-8) * 8);font-family:var(--font-body)">${departA}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
+const G1b = crop('72-G1b-depart-B', `<div class="pop alone" style="width:calc(var(--space-8) * 8);font-family:var(--font-body)">${departB}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
+const sessHead = (n) => `<div style="display:flex;align-items:center;gap:var(--space-2)"><span class="btn" role="button" aria-label="Session ${n}. Change the number" style="border-color:transparent;padding:0 var(--space-2);font-family:var(--font-heading);font-size:var(--text-20)">Session ${n}</span><span class="sub">Day 14 of Thaw · No light</span></div><div class="nm" style="font-size:var(--text-24)">The Drowned Steps</div>`;
+const sessPop = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Session number</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+  <div style="display:flex;gap:var(--space-2);align-items:center"><div class="field" style="width:calc(var(--space-8) * 2);font-size:var(--text-24);font-weight:var(--weight-bold)">2</div>${btn('Set', { pri: true })}${btn('Cancel')}</div>
+  <p class="sub" style="margin:var(--space-2) 0 0;font-family:var(--font-body)">The next session will be 3.</p>`;
+const G2 = (m) => `<div class="dev tab ${m}" data-shot="72-G2-session-number-tablet-${m}">${rail('Scene', RAIL_G)}<div class="main">${top('Scene', '‹ The Reed Marches')}<div class="page">${sessHead(4)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(6)}</div></div></div><div class="scrim"></div><div class="pop" style="width:auto;font-family:var(--font-body)">${sessPop}</div></div>`;
+const G3 = tabDev('72-G3-session-number-set-tablet', 'Scene', 'Scene', `${sessHead(2)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line</span></div>'.repeat(6)}</div>`, { rail: RAIL_G, toast: toast('Session 4 is now Session 2.') });
+
+// ---- H. the pack import (items 10, 10a): the screen at its top; one card for the import, in progress and done ----
+const libRows = `${['Fen Almanac · setting rules', 'Reed Marches homebrew · your own', 'The Lantern Cellar · adventure'].map((n) => `<div class="row"><span class="w"><b>${n.split(' · ')[0]}</b><small>${n.split(' · ')[1]}</small></span>${btn('Browse')}</div>`).join('')}`;
+const libTop = `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4)">${btn('Import a file…', { pri: true })}${btn('Make a pack')}</div>`;
+const importing = `<div class="result" role="status"><div class="h">Importing The Sunken Mill…</div><p class="sub" style="margin:var(--space-1) 0 0">Saving its maps: 3 of 5.</p><div class="prog"><i style="width:60%"></i></div></div>`;
+const imported = `<div class="result" role="status"><div class="h"><span class="tick">✓</span>The Sunken Mill is in your library.</div>
+  <p style="margin:var(--space-1) 0 var(--space-2)">An adventure: 14 places, 22 people and creatures, 9 tables and 5 maps.</p>
+  <div class="fold" role="button" aria-expanded="false">${IC.chev}<span>3 things the pack didn't say clearly</span></div>
+  <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it')}</div></div>`;
+const H1 = tabDev('72-H1-importing-tablet', 'Library', 'Library', `${libTop}${importing}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
+const H2 = tabDev('72-H2-imported-tablet', 'Library', 'Library', `${libTop}${imported}<div class="row" style="background:var(--selected)"><span class="w"><b>The Sunken Mill</b><small>adventure · new</small></span>${btn('Browse')}</div>${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
+const importedOpen = imported.replace('aria-expanded="false">' + IC.chev, 'aria-expanded="true">' + IC.chevd).replace('<div style="display:flex;gap:var(--space-2);justify-content:flex-end">', `<ul style="margin:0 0 var(--space-2);padding-left:var(--space-5)"><li>The Mill-race names a map that isn't in the file. It has no map until you add one.</li><li>Old Gristle's stat line names a weapon the pack doesn't have. It shows as words only.</li><li>Two tables share the name "Mill sounds". Both are kept.</li></ul><div style="display:flex;gap:var(--space-2);justify-content:flex-end">`);
+const H3 = crop('72-H3-imported-notes-open', importedOpen, 'calc(var(--space-8) * 11)');
+
+// ---- P. the phone ----
+const P1 = phoneDev('72-P1-player-tab-375', 'Player', 'Wren', playerTab({ big: true, level: 'Overloaded', coins: '999 of 800 coins', fill: 100 }));
+const P2 = (m) => `<div class="dev ph ${m}" data-shot="72-P2-item-weapon-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Wren’s pack</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span>Player</span><span>Scene</span><span class="on">Pack</span></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
+const P3 = (m) => `<div class="dev ph ${m}" data-shot="72-P3-class-tables-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Wren</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span class="on">Player</span><span>Scene</span><span>Pack</span></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
+const P4 = phoneDev('72-P4-marching-order-375', 'Scene', 'The Drowned Steps', mo);
+const P5 = (m) => `<div class="dev ph ${m}" data-shot="72-P5-depart-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Downtime</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span class="on">Scene</span><span>Players</span><span>Rules</span></div><div class="scrim"></div><div class="pop" style="font-family:var(--font-body)">${departA}</div></div>`;
+const P6 = phoneDev('72-P6-prepare-375', 'Player', 'Prepare', prepare({ none: true }));
+const P7 = phoneDev('72-P7-imported-375', 'Library', 'Library', `${libTop}${imported}${libRows}`, { tabs: ['Library'] });
+
+// ---- greyscale ----
+const GS = (m) => `<div class="${m}" data-shot="72-GS-greyscale-${m}" style="display:inline-block;background:var(--page);padding:var(--space-4);border-radius:var(--radius-sheet)"><div class="grey" style="display:flex;flex-direction:column;gap:var(--space-3);width:calc(var(--space-8) * 7)">
+  <div class="tabs" style="font-family:var(--font-body)"><span class="on">About</span><span>Tables (3)</span></div>
+  <div class="band"><b>+4 bonus</b><span class="pips"><i></i><i></i><i></i><i></i></span><span class="src">Bark hide, 6 turns left</span></div>
+  ${notice1}<div class="grid2">${M.map(([n], i) => btn(n, { on: i === 3 })).join('')}</div>${btn(IC.star, { sq: true, on: true, label: 'Pinned' })}</div></div>`;
+
+document.getElementById('out').innerHTML = `
+<h1>Page 72: fixes loop 2, sitting A</h1>
+<div class="note">
+<p><b>Not approved.</b> Drawn 2026-12-07 for <code>../../rulings/fixes-loop-2-a-2026-12-07.md</code> (fx2-1 to fx2-14) and the intent <code>../../../intents/fixes-loop-2-2026-12-07.md</code>. Tablet landscape first (Francis approves it); the PC does not differ (the pop-ups stop at 720 px, the Player tab keeps its two columns); the phone frames (P) are Claude's to approve after Home Two's audit. The critique and the audit are not on this page yet: Home Two runs them.</p>
+<p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons; the setting book is "Fen Almanac". Hard rule 10: no confirm, no disabled button; every change keeps its toast and Undo.</p>
+<p><b>Items with no frame:</b> 5 (burden missing) is a reading fault, drawn here only as the tile it brings back (A1); 8 (the star in the player's own view) is the GM's view's star, as built, drawn in B1; 10a (jump to the top) is H1 and H2's place on the screen; G3, G6, G7, G59 and G71 are data and logic only. Item 2 is drawn in A1: "Background".</p>
+</div>
+
+<h1>A. The Player tab (tablet landscape)</h1>
+${frame('72-A1', '<b>Items 1, 2, 3, 5, 6a, 20.</b> Details: no Hit dice; each line one 44 px row, the gap between rows gone (the dotted rule parts them); "Background" in the singular (item 2). Saves: the modifier under the number, as Scores have theirs ("+4 kindred", item 3: what is counted in, ⚑ new 2). Movement, and beside it the burden under its own heading, "Encumbrance" (item 6a, ⚑ new 1), its level’s name the tap that opens the table (6b). The notice at the top is the notice itself, "No light" and its one action, "Light a torch" (item 20, fx2-9).', pair(A1))}
+${frame('72-A2', '<b>Item 6b.</b> The burden’s pop-up: the levels have names, so the table’s Level column no longer repeats Up to. With no names in the pack, the app’s words (fx2-8; the words are ⚑ new 3): Unburdened, Light load, Burdened, Overloaded. The character’s row bold, as built.', pair(A2))}
+${frame('72-A2b', '<b>Item 6b, the pack’s own names</b> where it gives them (invented: Fleet, Laden, Weighed down, Staggering).', pair(A2b))}
+${frame('72-A3', '<b>Item 20, tapped.</b> One tap lit the torch: the notice goes, the toast says it with the count, and Undo. With two notices or more the button reads "2 notices" and opens the Notices sheet as built (drawn in the greyscale strip and below).', pair(A3))}
+${frame('72-A3b', '<b>Item 20, several.</b> The count, then the sheet as built.', pair(crop('72-A3b-two-notices', notice2, 'calc(var(--space-8) * 7)')))}
+
+<h1>B. Pop-ups</h1>
+${frame('72-B1', '<b>Item 4.</b> A pinned entry’s Move up and Move down: two 44 px icon buttons at the foot’s start (named for a screen reader “Move Lamp-eye up”), Got it at its end. <b>Item 8:</b> the star at the head, in the player’s own view as in the GM’s.', pair(B1))}
+${frame('72-B2', '<b>Item 7a.</b> An ability in book format (cef-1, cef-10): the name in red, its sub-headings, a list, a book table, the uses with their dots. No roll control: 7b is parked (fx2-13).', pair(B2))}
+${frame('72-B3', '<b>Item 11.</b> A pop-up always fits the screen: on a tablet or PC it is centred in the screen, whatever the page behind has scrolled to, never taller than the screen less 24 px top and bottom; a long one keeps its name and its foot in view and its words scroll inside it. On a phone the sheet rises from the foot, at most 90% high, the same way (P2).', pair(B3))}
+${frame('72-B4', '<b>Item 16, a weapon.</b> No raw field. The description first (italic, the pack’s words), then Weapon, Damage, every quality written out in full (fx2-7: no tap to read one), Cost and Weight; the source. The rolls and the actions as built, under it. The star is the pin, as built.', pair(B4))}
+${frame('72-B5', '<b>Item 16, the other kinds</b> (fx2-6): armour (Armour, Armour class, its qualities), gear (Gear, what it does), treasure (Value in place of Cost). Each shows only the fields it has: no empty label.', pair(B5))}
+${frame('72-B6', '<b>Item 19, from Details.</b> Tapping the class’s name opens its pop-up with two tabs, About and Tables. Tables shows the class’s tables in book format, the character’s own row bold. Which tables: ⚑ new 4. The tab is not drawn when there is no table.', pair(B6))}
+${frame('72-B7', '<b>Item 19, in creation.</b> The same pop-up, About first, the foot Pick (the accent), as the creation entry format draws it. The kindred’s pop-up takes the same two tabs.', pair(B7))}
+
+<h1>C. Prepare (item 15)</h1>
+${frame('72-C1', '<b>Item 15.</b> The full list, every spell its own row with − and + (44 px each), the patron’s spell marked under its name; no “N more at level 1” row. This replaces Prepare’s folded row in its approved frame (fx2-14).', pair(C1))}
+
+<h1>D. The marching order (item 21)</h1>
+${frame('72-D1', '<b>Item 21.</b> Names wrap and show whole. A name over 14 letters steps down from 20 to 16 px; it still wraps as long as it needs. The messy card: a 45-letter name, 0 of 999.', pair(D1))}
+
+<h1>E. Two follow-ups (#715, #716)</h1>
+${frame('72-E1', '<b>#715.</b> A bonus a clock ends says its time left in the band’s muted words: “Bark hide, 6 turns left”; “1 turn left”; in days where the clock reads days. A rest-ended one keeps “until you rest”.', pair(E1))}
+${frame('72-E2', '<b>#716.</b> The end card’s row a character: “6 of 8 +4 bonus” (the small bar’s words, as the party circle has them). A messy row: 999.', pair(E2))}
+
+<h1>G. The GM</h1>
+${frame('72-G1 (A)', '<b>Item 9, option A.</b> The four methods as a 2 by 2 grid of equal buttons: never one left alone on a row. Five or six methods make three rows. ⚑ new 5.', pair(G1))}
+${frame('72-G1b (B)', '<b>Item 9, option B.</b> A list, one method a row, each with its one line from the pack: longer, but it says what each one is.', pair(G1b))}
+${frame('72-G2', '<b>Item 12.</b> “Session 4” in the header is a button: it opens a small pop-up, the number in a box, Set and Cancel (as the hit points’ pop-up). The line under says what follows.', pair(G2))}
+${frame('72-G3', '<b>Item 12, set.</b> The header reads “Session 2”, the toast says the change, with Undo; the log has the line. The next session started is 3. Whether a number can repeat an earlier one: ⚑ new 6.', pair(G3))}
+
+<h1>H. The pack import (items 10, 10a)</h1>
+${frame('72-H1', '<b>Importing.</b> The screen moves to its top as the import starts (10a): one card under Import a file, saying what it is doing, with a bar. Nothing else on the screen moves.', pair(H1))}
+${frame('72-H2', '<b>Imported.</b> The same card says what came in, in one line of counts; what the pack did not say clearly is folded under one line, not a list of field names (gap list 70’s “reads like a bug list”); the new pack’s row is marked under it. Browse it is the accent. Missing pictures keep their own panel, as built (fxl-9, fxl-11, fxl-12). Which import screens looked like bugs: ⚑ new 7.', pair(H2))}
+${frame('72-H3', '<b>The fold opened.</b> One plain sentence each: what is wrong and what it means at the table. No field name.', pair(H3))}
+
+<h1>P. Phone, 375 by 812 (Claude’s to approve, after Home Two’s audit)</h1>
+${frame('72-P1', '<b>The Player tab</b>, one column: Details, Scores in rows of three, the five Saves in rows of three, Movement and Encumbrance stacked. Messy: a save of 999, Overloaded at 999 of 800 coins.', pair(P1))}
+${frame('72-P2, P3', '<b>P2</b> the weapon pop-up as a sheet from the foot, at most 90% high: its head and foot stay, the words scroll (item 11). <b>P3</b> the class’s Tables tab: the six-column table must fit 343 px.', quad(P2, P3))}
+${frame('72-P4, P5', '<b>P4</b> the marching order two cards a row, a 45-letter name whole. <b>P5</b> Depart, option A: the 2 by 2 grid holds at 375 px.', quad(P4, P5))}
+${frame('72-P6, P7', '<b>P6</b> Prepare, nothing prepared yet (0 of 3). <b>P7</b> the import’s card on the phone.', quad(P6, P7))}
+
+<h1>GS. Colour alone (greyscale)</h1>
+${frame('72-GS', '<b>No distinction rests on colour alone:</b> the tab on is bold with a bar under it; the bonus band has its words; the notice has its sign and its words; the chosen method and the star are filled and edged. The strip, grey, for Francis to judge.', pair(GS))}
+
+<h1>Self-review (the drawer’s; not the critique)</h1>
+<table class="sc">
+<tr><th>Check</th><th>What I found</th></tr>
+<tr><td>Contrast (measured from the tokens)</td><td id="contrast">computed below</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>Every button, row, tab and the notice is 44 px or more; − and + on Prepare are 44 px and 8 px apart; the HP buttons 56 px. Move up and Move down are 44 px squares, 8 px apart. Links in Details sit in 44 px rows.</td></tr>
+<tr><td>375 px</td><td>P1 to P7. Not measured in a browser: whether the Tables tab’s six columns fit 343 px (P3); if not, the table scrolls sideways inside itself, or the saves table splits.</td></tr>
+<tr><td>Messy data</td><td>A 45-letter name (D1, P4, E2), 0 and 999 (D1, E2, P1), a save of 999 (P1), Overloaded past the limit (P1), nothing prepared (P6).</td></tr>
+<tr><td>Every state</td><td>Importing and imported (H1, H2); no notice (A3); several notices (A3b); a class with no table (no tab, said in B6); an item kind with fewer fields (B5). Not drawn: the import failing (as built), offline (as built), the session number refused.</td></tr>
+<tr><td>Heuristics</td><td>Status: the import card, the toasts. Match: “Background”, the level names. Control: Undo on the torch and the session number. Consistency: Move up and down as icons where the foot already uses icons; the class tabs in Segmented’s look. Minimal: Hit dice gone from Details (they stay in the class’s pop-up). Not checked: Help (no new help).</td></tr>
+<tr><td>Hard rule 10, one accent</td><td>No confirm; no disabled button. One accent a screen: Fire one (B4), Pick (B7), Depart (G1), Set (G2), Done (E2), Import a file… or Browse it (H2: two accents on one screen, see note).</td></tr>
+<tr><td>Not drawn</td><td>The PC (no difference). Motion of the jump to the top. A real screen reader. Any word of a real pack.</td></tr>
+</table>
+<p class="note"><b>A fault I found in my own drawing:</b> H2 shows two accent buttons, Import a file… and Browse it. In the build, while the result card shows, Import a file… should step down to secondary. Left as drawn for Home Two’s critique to judge.</p>
+
+<h1>Left open (⚑, for the driver to ask)</h1>
+<div class="note"><ol>
+<li>${F} The burden’s heading word (A1, A2). A: “Encumbrance”, the tile and the pop-up both (Francis’s word) · B: “Burden”, as built · C: the pack’s own word, else “Encumbrance”.</li>
+<li>${F} The line under a save (A1). A: what is counted in, named (“+4 kindred”) · B: the signed figure alone (“+4”) · C: only a bonus that holds at times, as built.</li>
+<li>${F} The app’s level words when the pack gives none (A2). A: Unburdened, Light load, Burdened, Overloaded (more levels: “Level 5”) · B: the speed as the name (“90 feet”) · C: the pack must name them (pack checker warns).</li>
+<li>${F} Which tables a class shows (B6). A: the pack lists them on the class (a new field, as places have) and the app adds the class’s own advancement and saves · B: the pack’s list only · C: the class’s own data only.</li>
+<li>${F} Depart’s method (G1). A: the 2 by 2 grid · B: the list with one line each.</li>
+<li>${F} A session number that repeats an earlier one (G3). A: allowed, the log keeps both · B: refused with its reason.</li>
+<li>${F} Which import screens looked like bugs (H2). A: redo the whole result as H1 to H3 · B: only the notes · C: Francis shows a picture first.</li>
+</ol></div>
+`;
+const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
+const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+const TK = { light: { page: '#FAFAF7', popup: '#FFFFFF', sheet: '#FFFFFF', ink: '#191714', muted: '#5E574C', label: '#B5482C', warning: '#7A4A00', info: '#2F5D7C', accent: '#6E2A1F', band: '#EFEFEF' }, dark: { page: '#12100D', popup: '#28231D', sheet: '#1E1A16', ink: '#F1EADC', muted: '#B5AA96', label: '#E9877C', warning: '#F2D46B', info: '#8DB4D0', accent: '#C9875A', band: '#36312A' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = TK[m]; return `<b>${m}:</b> book label on the pop-up ${cr(t.label, t.popup)}:1; ink on a table band ${cr(t.ink, t.band)}:1; muted on the page ${cr(t.muted, t.page)}:1; the notice’s warning words on the sheet ${cr(t.warning, t.sheet)}:1; the bonus pips (info) on the page ${cr(t.info, t.page)}:1; the tab’s accent bar on the pop-up ${cr(t.accent, t.popup)}:1.`; }).join('<br>');
+</script>
+</body>
+</html>
