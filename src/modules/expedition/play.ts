@@ -13,6 +13,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
+import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
@@ -354,6 +355,8 @@ export interface WentCharacter {
   raceRef: string | null;
   hpCurrent: number | null;
   hpMax: number | null;
+  /** The stored bonus hit points (#716: the end card's "+4 bonus", read with `bonusHpNow`). */
+  bonusHp: BonusHpColumns;
 }
 
 /**
@@ -378,7 +381,7 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
   if (ids.length === 0) return [];
   const { data, error } = await db
     .from('actors')
-    .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max')
+    .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
   const rows = (data ?? []) as Record<string, unknown>[];
@@ -395,6 +398,12 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
         raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
         hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
         hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
+        bonusHp: {
+          bonus_hp: typeof r.bonus_hp === 'number' ? r.bonus_hp : null,
+          bonus_hp_source: r.bonus_hp_source ?? null,
+          bonus_hp_until_rest: r.bonus_hp_until_rest === true,
+          bonus_hp_ends_at: typeof r.bonus_hp_ends_at === 'number' ? r.bonus_hp_ends_at : null,
+        },
       },
     ];
   });

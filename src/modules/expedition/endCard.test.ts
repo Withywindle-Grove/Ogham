@@ -11,6 +11,8 @@
 //   6. Who the rest left out is computed from the rest prompt's rows and marks (an ✕), in the prompt's order.
 //   7. Nothing in this module imports a component (the screen reads it; it draws nothing).
 //   8. The rest's line is "Full rest." as a label, then fullRestWords' own sentence.
+//   9. A character with bonus hit points now has "+4 bonus" on their row (#716, FX2-13); none, 0, or a bonus whose
+//      clock has run out gives no line; "+999 bonus" for the messy case.
 import { describe, expect, it } from 'vitest';
 import { hpSegments } from '../characters/play.ts';
 import { fullRestWords } from '../characters/nightRest.ts';
@@ -24,8 +26,8 @@ describe("the end card's rows", () => {
   it('gives a row a character, with the hit points, the bar and who is hurt', () => {
     const card = endCardRows([went('wren', 'Wren', 4, 9), went('ash', 'Ash', 7, 7)]);
     expect(card.rows).toEqual([
-      { id: 'wren', name: 'Wren', hpLine: '4 of 9', hp: { now: 4, max: 9 }, fills: hpSegments(4, 9).fills, hurt: true },
-      { id: 'ash', name: 'Ash', hpLine: '7 of 7', hp: { now: 7, max: 7 }, fills: hpSegments(7, 7).fills, hurt: false },
+      { id: 'wren', name: 'Wren', hpLine: '4 of 9', hp: { now: 4, max: 9 }, fills: hpSegments(4, 9).fills, hurt: true, bonus: null },
+      { id: 'ash', name: 'Ash', hpLine: '7 of 7', hp: { now: 7, max: 7 }, fills: hpSegments(7, 7).fills, hurt: false, bonus: null },
     ]);
     expect(card.everyoneFull).toBe(false);
   });
@@ -50,6 +52,27 @@ describe("the end card's rows", () => {
     // A maximum with no current number reads full, as today's panel shows it (current ?? maximum).
     const full = endCardRows([went('wren', 'Wren', null, 8)]).rows[0]!;
     expect(full).toMatchObject({ hpLine: '8 of 8', hurt: false, fills: hpSegments(8, 8).fills });
+  });
+});
+
+// Purpose (#716, FX2-13; 72-E2): a character with bonus hit points now shows "+4 bonus" under the hit points; one
+// with none, or a bonus whose clock has ended, shows nothing.
+describe("the end card's bonus hit points", () => {
+  const bonus = (amount: number | null, endsAt: number | null = null) => ({ bonus_hp: amount, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: endsAt === null, bonus_hp_ends_at: endsAt });
+  it('says the bonus held now, and nothing without one', () => {
+    const card = endCardRows(
+      [
+        { ...went('wren', 'Wren', 6, 8), bonusHp: bonus(4) },
+        { ...went('bram', 'Bram', 3, 999), bonusHp: bonus(999) },
+        { ...went('tam', 'Tam', 9, 9), bonusHp: bonus(null) },
+        { ...went('moss', 'Moss', 2, 9), bonusHp: bonus(0) },
+        { ...went('fen', 'Fen', 2, 9), bonusHp: bonus(3, 100) },
+        { ...went('ash', 'Ash', 2, 9), bonusHp: bonus(5, 500) },
+        went('reed', 'Reed', 2, 9),
+      ],
+      200,
+    );
+    expect(card.rows.map((r) => r.bonus)).toEqual(['+4 bonus', '+999 bonus', null, null, null, '+5 bonus', null]);
   });
 });
 
