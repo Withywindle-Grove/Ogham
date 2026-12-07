@@ -59,7 +59,7 @@ describe("the burden from a lower pack's rules set", () => {
   });
 
   // Purpose: the burden still shows when a higher pack's rules set shares the lower one's id and says only its armour (the cause of item 5).
-  it.fails('reads the four coin levels when a higher rules set of the same id gives only an armour key', () => {
+  it('reads the four coin levels when a higher rules set of the same id gives only an armour key', () => {
     const setting = stack(() => 'rules');
     expect(setting.encumbrance.mode).toBe('coin');
     expect(setting.encumbrance.coin?.tiers.map((t) => t.max)).toEqual([400, 600, 800, 1600]);

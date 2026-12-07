@@ -9,6 +9,7 @@ import { ruleGroupPicksOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.ts';
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
+import { nameLevels } from '../modules/inventory/burdenWords.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { gateOf, groupsWithRequired, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
@@ -266,7 +267,16 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const sets = bottomUp.flatMap((pack) =>
     resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e)).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
   );
-  const sections = sets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
+  // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
+  // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
+  // pack's section fills in only what it says, as the load method offered it (loadMethod.ts). Without it a higher
+  // rules set of the same id giving only an armour key hid the lower pack's coin levels, and the tile read no load.
+  const burdenSets = bottomUp.flatMap((pack) =>
+    entries
+      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !keptOut(e))
+      .map((e) => ({ pack, rules: resolveRules(inPlayOf({ ...e, alsoIn: [], preferred: false }).data, { ...choices, ...ownChoices(pack) }) })),
+  );
+  const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
   const calendarPack = stackOrder(packs).find((pack) => resolved.some((e) => e.kind === 'calendar' && e.packId === pack.packId));
   const calendar = calendarPack ? (resolved.find((e) => e.kind === 'calendar' && e.packId === calendarPack.packId)?.data ?? null) : null;
@@ -280,7 +290,11 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     ruleGroups,
     rulesSets: sets.map((s) => s.rules),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
-    encumbrance: combineEncumbrance(giving.map((s) => s.section)),
+    // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
+    encumbrance: nameLevels(
+      combineEncumbrance(giving.map((s) => s.section)),
+      giving.map((s) => ({ pack: s.pack.name, section: s.section })),
+    ),
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
     charges: readChargeRules(sets.map((s) => s.rules)),
     itemCategories: new Map(

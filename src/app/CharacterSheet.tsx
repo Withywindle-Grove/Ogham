@@ -51,6 +51,7 @@ import {
 } from "../modules/characters/sheetChanges.ts";
 import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
+import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
 import { PrimeXpTable } from "../ui/creation.tsx";
 import { primeXpBands } from "../modules/characters/creationSteps.ts";
 import { Portrait } from "./Portrait.tsx";
@@ -1942,55 +1943,75 @@ function SheetView({
   );
   // Movement (A2): two cards side by side, the speeds (a tap for the rest) and the load tier with its bar.
   const showLoad = !!load && load.mode !== "none" && !!setting?.encumbrance;
+  // With the load, each card has its own heading (fx2-15, B19; frame 72-A1): "Movement" over the speed, the burden's
+  // heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike.
+  // A speed card that opens how it's worked out.
+  const speedCard = speeds.length > 0 && (
+    <button
+      type="button"
+      className="sheet__card sheet__card--tap"
+      aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
+      onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
+    >
+      <b className="sheet__card-figure">
+        {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
+          ? `${speeds[0]!.value} ${movement.unit}`
+          : speeds[0]!.value}
+      </b>
+      <span className="auth__meta">
+        {hosted
+          ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
+            // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
+            [
+              speeds[0]!.label,
+              ...speeds
+                .filter((r) => r.key === "movement.combat")
+                .map(
+                  (r) =>
+                    `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
+                ),
+            ].join(", ")
+          : [
+              speeds[0]!.label,
+              ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
+            ].join(", ")}
+      </span>
+    </button>
+  );
+  const loadCard = showLoad && (
+    <div className="sheet__card">
+      <LoadSummary
+        load={load!}
+        rules={setting!.encumbrance!}
+        from={setting!.encumbranceFrom ?? []}
+        // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
+        speedOnce={!!hosted && speeds.length > 0}
+        // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
+        levelsPopUp
+      />
+    </div>
+  );
+  // With the load, each card has its own heading over it (fx2-15, B19; frame 72-A1): "Movement" over the speed, the
+  // burden's heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike;
+  // each heading and its card a column, so a narrow full sheet stacks them in pairs.
   const movementBlock = (speeds.length > 0 || showLoad) && (
-    <SheetSection key="movement" label="Movement">
-      <div className="sheet__pair">
-        {speeds.length > 0 && (
-          <button
-            type="button"
-            className="sheet__card sheet__card--tap"
-            aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
-            onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
-          >
-            <b className="sheet__card-figure">
-              {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
-                ? `${speeds[0]!.value} ${movement.unit}`
-                : speeds[0]!.value}
-            </b>
-            <span className="auth__meta">
-              {hosted
-                ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
-                  // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
-                  [
-                    speeds[0]!.label,
-                    ...speeds
-                      .filter((r) => r.key === "movement.combat")
-                      .map(
-                        (r) =>
-                          `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
-                      ),
-                  ].join(", ")
-                : [
-                    speeds[0]!.label,
-                    ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
-                  ].join(", ")}
-            </span>
-          </button>
-        )}
-        {showLoad && (
-          <div className="sheet__card">
-            <LoadSummary
-              load={load!}
-              rules={setting!.encumbrance!}
-              from={setting!.encumbranceFrom ?? []}
-              // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
-              speedOnce={!!hosted && speeds.length > 0}
-              // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
-              levelsPopUp
-            />
+    <SheetSection key="movement" label="Movement" headingsInside={showLoad}>
+      {showLoad ? (
+        <div className="sheet__pair">
+          {speedCard && (
+            <div className="sheet__pair-col">
+              <h2 className="sheet__label">Movement</h2>
+              {speedCard}
+            </div>
+          )}
+          <div className="sheet__pair-col">
+            <h2 className="sheet__label">{setting!.encumbrance!.heading ?? BURDEN_HEADING}</h2>
+            {loadCard}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="sheet__pair">{speedCard}</div>
+      )}
     </SheetSection>
   );
   const languageNames =

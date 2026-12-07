@@ -93,7 +93,7 @@ describe("the full sheet's Pack load (sr-9)", () => {
   it('shows a bar per band, each with its count and speed, and names the slower one "sets your speed"', () => {
     const { container } = render(<PackLoad state={stateOf(wrensPack(), banded, 'slot')} rules={banded} from={[]} tinyCategories={new Set(['herb'])} />);
     expect(screen.getByRole('heading', { name: 'Pack load' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Speed 35' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Speed 35\./ })).toBeTruthy();
     const bands = container.querySelector('.pack__bands')!;
     expect(within(bands as HTMLElement).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Equipped 1 of 4 slots, speed 50',
@@ -154,7 +154,7 @@ describe("the full sheet's Pack load (sr-9)", () => {
   // Purpose: coin mode keeps its one bar and coins line; no band bars.
   it('keeps coin mode to one bar with its coins line', () => {
     const { container } = render(<PackLoad state={stateOf([line('Iron pot', { weightCoin: 50 })], coinRules, 'coin')} rules={coinRules} from={[]} tinyCategories={NONE} />);
-    expect(screen.getByRole('button', { name: 'Light, speed 45' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Light, speed 45,/ })).toBeTruthy();
     expect(screen.getByText('50 of 1,300 coins')).toBeTruthy();
     expect(container.querySelector('.pack__bar')).not.toBeNull();
     expect(container.querySelector('.pack__bands')).toBeNull();
