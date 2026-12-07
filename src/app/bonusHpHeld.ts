@@ -57,5 +57,8 @@ export function bonusEndOf(duration: string, units: TimeUnits | null, now: numbe
   return seconds && seconds > 0 ? { atClock: now + seconds } : null;
 }
 
+/** Whether a duration is a length on the clock as the app reads one ("6 turns"), which needs the clock to give its end. */
+export const lengthOnClock = (duration: string): boolean => /^(\d+)\s+([a-z]+)$/i.test(duration.trim());
+
 /** Whether a duration is a rest's length (no clock is needed to keep it). */
 export const endsAtRest = (duration: string): boolean => bonusEndOf(duration, null, null) === 'rest';

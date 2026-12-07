@@ -78,11 +78,14 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const join = (...parts: string[]) => parts.filter(Boolean).join(', ');
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** What a Counts line is worked out for (pp-14): the level, and a save's name as the setting's rules sets give it. */
-export const countsContext = (rulesSets: readonly Record<string, unknown>[], level: number): CountsContext => ({
-  level,
-  saveName: (key) => savesOf({ [`saves.${key}`]: '' }, rulesSets)[0]?.name ?? key,
-});
+/**
+ * What a Counts line is worked out for (pp-14): the level, and a save's name as the setting's rules sets give it, found
+ * by its key or id; its tile named by the word the tile shows, the save's short word (#718).
+ */
+export const countsContext = (rulesSets: readonly Record<string, unknown>[], level: number): CountsContext => {
+  const saveOf = (key: string) => savesOf({ [`saves.${key}`]: '' }, rulesSets)[0];
+  return { level, saveName: (key) => saveOf(key)?.name ?? key, saveTile: (key) => saveOf(key)?.short ?? key };
+};
 
 /**
  * A picked entry's headings with its Counts line (pp-14, #627) after what it does: after its Rules line when its words
