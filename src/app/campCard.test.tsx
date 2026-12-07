@@ -12,6 +12,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { whyNoCamp, type CampRow } from '../modules/expedition/campPlay.ts';
+import { loadCasters } from '../modules/expedition/campPlay.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -271,6 +272,55 @@ describe('the Watches step by watch (fl-3)', () => {
   it("doesn't ask how many watches when the pack gives the night's watches", () => {
     step([], () => undefined);
     expect(screen.queryByRole('group', { name: 'How many watches tonight?' })).toBeNull();
+  });
+});
+
+// A class with minor spells only is no caster at camp (#717; ⚑ #625 B, sitting C of #651, 6 Dec): neither the
+// "Casters on watch" line nor Split evenly's last-watch rule counts it. Through the real path: the setting's classes,
+// campInfo, loadCasters (a stand-in actors table), then the Watches step. Invented classes.
+describe('the Watches step and a class with minor spells only (#717)', () => {
+  const five = ['Ash', 'Bram', 'Fern', 'Moss', 'Reed'].map((name) => ({ id: name.toLowerCase(), name, ownerUserId: 'sam' }));
+  const classes = [
+    // A full caster: its own list and spell slots.
+    { kind: 'class', packEntryId: 'lantern-warden', data: { id: 'lantern-warden', name: 'Lantern Warden', spellcasting: { listId: 'warden-spells' }, progression: [{ level: 1, spellSlots: [1] }] } },
+    // Minor spells only: `known` from another list, no list of its own, no slots.
+    { kind: 'class', packEntryId: 'reed-whisperer', data: { id: 'reed-whisperer', name: 'Reed Whisperer', spellcasting: { known: { listId: 'reed-charms', byLevel: [2] } }, progression: [{ level: 1 }] } },
+  ];
+  const fourWatches = { watchMinutes: 120, minutes: 480, watches: 4, startsAt: 18 * 60, dayMinutes: 1440 };
+  async function step(classOf: Record<string, string>, watches: string[][], order: string[], onSet: (next: string[][] | 'full') => void = () => undefined) {
+    const info = campInfo({ setting: { ...setting, rulesSets: [nightRules], all: [...setting.all, ...classes] } as unknown as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
+    const rows = Object.entries(classOf).map(([id, classRef]) => ({ id, classes: [{ classRef }] }));
+    const db = { from: () => ({ select: () => ({ in: async () => ({ data: rows, error: null }) }) }) } as unknown as Db;
+    const casters = await loadCasters(db, five.map((m) => m.id), info.casterClasses);
+    return render(<WatchesStep info={{ ...info, night: fourWatches }} members={five} mine={five} watches={watches} casters={casters} order={order} onSet={onSet} />);
+  }
+
+  // Purpose: a minor-only caster alone on watch makes no "Casters on watch" line, and Split evenly leaves them on the
+  // last watch when the marching order puts them there.
+  it('a minor-only caster alone: no casters line, and Split evenly may put them on the last watch', async () => {
+    const onSet = vi.fn();
+    await step({ fern: 'reed-whisperer' }, [['ash'], ['fern']], ['reed', 'ash', 'moss', 'bram', 'fern'], onSet);
+    expect(screen.queryByText(/^Casters on watch/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Split evenly' }));
+    expect(onSet).toHaveBeenCalledWith([['reed', 'ash'], ['moss'], ['bram'], ['fern']]);
+  });
+
+  // Purpose: with a full caster on watch too, the line names only the full caster, and Split evenly keeps the full
+  // caster off the last watch while the minor-only caster may take it.
+  it('a minor-only caster with a full caster: the line names the full caster only, who alone is kept off the last watch', async () => {
+    const onSet = vi.fn();
+    await step({ fern: 'reed-whisperer', bram: 'lantern-warden' }, [['bram'], ['fern']], ['reed', 'ash', 'moss', 'fern', 'bram'], onSet);
+    expect(screen.getByText('Casters on watch: Bram')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Split evenly' }));
+    expect(onSet).toHaveBeenCalledWith([['reed', 'ash'], ['moss'], ['bram'], ['fern']]);
+  });
+
+  // Purpose: with no full caster on watch (the party's full caster is off watch), a minor-only caster on watch makes
+  // no "Casters on watch" line.
+  it('no full caster on watch: a minor-only caster on watch makes no casters line', async () => {
+    await step({ fern: 'reed-whisperer', bram: 'lantern-warden' }, [['ash'], ['fern']], ['reed', 'ash', 'moss', 'bram', 'fern']);
+    expect(screen.getByText('Not on watch: Bram, Moss, Reed')).toBeTruthy();
+    expect(screen.queryByText(/^Casters on watch/)).toBeNull();
   });
 });
 
