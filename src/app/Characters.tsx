@@ -1365,6 +1365,7 @@ function CreateCharacterSteps({
         <FirstSpellsStep
           key="spells"
           plan={spellPlan}
+          tables={setting.all}
           picks={cleanPicks(spellPlan, spellPicks)}
           onPicks={setSpellPicks}
           title={spellsTitle(setting.rulesSets, spellPlan)}
@@ -1613,6 +1614,7 @@ function CreateCharacterSteps({
         <TraitListStep
           key={step}
           list={trait.list}
+          tables={setting.all}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
           powerSpell={(spellId) => powerSpell(spellId, setting.all)}

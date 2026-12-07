@@ -30,6 +30,7 @@ import type { SetIconName } from './iconSet.ts';
 import { useToast } from './ToastHost.tsx';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import type { TableOf } from '../modules/expedition/placeRules.ts';
 import { RuleText } from './RuleText.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
 import './creation.css';
@@ -806,7 +807,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
+function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -817,7 +818,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
-      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} className="rule-text--book" />}
+      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} className="rule-text--book" />}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
           {paragraph}
@@ -1014,6 +1015,7 @@ export function EntryPanel({
   action,
   backIcon,
   headAction,
+  tableOf,
 }: {
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
@@ -1078,6 +1080,12 @@ export function EntryPanel({
   closed?: { why: string; note: string; onAsk?: () => void };
   /** A part after the headings (a kit's rolled picks, each with its own Change: `RolledPicks`). */
   extra?: ReactNode;
+  /**
+   * The tables the viewer's setting holds (`tablesOf`), so a table the lead's blocks name by id (`tableRef`) draws where
+   * it stands, as in the other entry readers (ruling C on ⚑ #623, #706; pp-9); without it, or for a table the setting
+   * lacks (a GM-only one on a player's device), nothing.
+   */
+  tableOf?: TableOf;
 }) {
   // Inside creation's book type the entry reads as the book prints it (dec-10 S3; cs-4); elsewhere, as before.
   const book = useContext(BookTypeScope);
@@ -1133,7 +1141,7 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} />
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} />
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
@@ -1163,7 +1171,7 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
           {paragraph}

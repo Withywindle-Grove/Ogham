@@ -152,6 +152,28 @@ describe("a trait's powers at the pick step (mg-12)", () => {
     expect(within(spell).queryByText('A blue spark.')).toBeNull();
   });
 
+  // Ruling C on ⚑ #623 (#706): the spell a power casts draws a table its notes name (`tableRef`), titled, from the
+  // tables the player's setting holds; a GM-only table, which the player's setting never holds, draws nothing.
+  it("the power's spell entry draws a table its notes name; a GM-only table draws nothing", async () => {
+    powersWorld();
+    const spark = world.tables.library_entries.find((e) => e.pack_entry_id === 'spark-of-the-fen')!;
+    spark.data = { ...(spark.data as Record<string, unknown>), notes: { blocks: [{ p: 'A cold blue spark leaps from the fingertip.' }, { tableRef: 'spark-colours' }, { tableRef: 'gm-sparks' }] } };
+    const table = (id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'table', pack_entry_id: id, name, data: { id, name, ...data } });
+    table('spark-colours', 'Spark colours', { gmOnly: false, die: 'd4', rows: [{ min: 1, max: 4, result: 'Pale blue' }] });
+    table('gm-sparks', 'Hidden sparks', { die: 'd4', rows: [{ min: 1, max: 4, result: 'A secret ember' }] });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toBloodline(user);
+    await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Frost-touched' })).getByRole('link', { name: 'Spark of the Fen' }));
+    const spell = within(await screen.findByRole('dialog', { name: 'Spark of the Fen' }));
+    expect(spell.getByRole('table', { name: /Spark colours/ })).toBeTruthy();
+    expect(spell.getByText('Pale blue')).toBeTruthy();
+    expect(spell.queryByText(/Hidden sparks/)).toBeNull();
+    expect(spell.queryByText('A secret ember')).toBeNull();
+  });
+
   // Review finding 9 (68-E1): a power whose spell the setting lacks keeps its own words, with no link and no words of
   // the build's own after them.
   it('a power whose spell the setting lacks shows its words alone', async () => {

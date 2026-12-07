@@ -42,6 +42,7 @@ import {
 import { BookTapTable, CreationStep, EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
 
 type Group = 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey;
@@ -64,6 +65,7 @@ export function FirstSpellsStep({
   onSave,
   onLater,
   onReturn,
+  tables,
 }: {
   plan: FirstSpellsPlan;
   /** The picks, kept by the caller so Back keeps them. */
@@ -86,6 +88,11 @@ export function FirstSpellsStep({
    * moves on (the step waits for Next).
    */
   onReturn?: () => void;
+  /**
+   * The setting's entries, so a table a spell's notes name by id (`tableRef`) draws in its entry, from the spell's own
+   * pack first (ruling C on ⚑ #623, #706; pp-9). Left out, such a table draws nothing.
+   */
+  tables?: Parameters<typeof tablesOf>[0];
 }) {
   const id = useId();
   const toast = useToast();
@@ -185,6 +192,7 @@ export function FirstSpellsStep({
       headings={spellBook?.headings ?? []}
       // The spell's text read as the Magic tab reads it (#675): notes in blocks drawn by RuleText, words as a paragraph.
       lead={spellBook?.rules ?? undefined}
+      tableOf={tables && shownSpell ? tablesOf(tables, shownSpell.entry?.packId ?? null) : undefined}
       source={spellBook?.source ?? ''}
       list={asBook ? openRow.spells.map((s) => ({ key: s.id, name: s.name, line: s.blurb, facts: s.line, onOpen: () => setOpened({ group: 'roll', key: openRow.key, spell: s.id }) })) : undefined}
       // A spell opened from its book reads only: the pick is the book's.

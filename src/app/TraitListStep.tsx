@@ -38,6 +38,7 @@ import {
 import { rollTyped, spellRollHeading, spellRollProblem, type RolledSpell, type SpellRollPlan } from '../modules/characters/traitSpellRoll.ts';
 import { CreationStep, EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold, type EntrySection } from '../ui/creation.tsx';
 import { LinkInText } from '../ui/LinkInText.tsx';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 
@@ -56,6 +57,7 @@ export function TraitListStep({
   onSave,
   onLater,
   onBack,
+  tables,
 }: {
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
@@ -84,6 +86,11 @@ export function TraitListStep({
    */
   onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
   onBack: () => void;
+  /**
+   * The setting's entries, so a table a spell's notes name by id (`tableRef`) draws in the spell's entry (a power's
+   * spell, a rolled spell), from the spell's own pack first (ruling C on ⚑ #623, #706; pp-9). Left out, nothing.
+   */
+  tables?: Parameters<typeof tablesOf>[0];
 }) {
   const toast = useToast();
   const [picks, setLocal] = useState<TraitPick[]>([...chosen]);
@@ -153,6 +160,7 @@ export function TraitListStep({
         meta={openCast.line}
         headings={castSpell!.headings}
         lead={castSpell!.rules ?? undefined}
+        tableOf={tables ? tablesOf(tables, openCast.entry?.packId ?? null) : undefined}
         source={castSpell!.source}
         backTo={castFrom.name}
         onClose={() => setOpened(castFrom.id)}
@@ -201,6 +209,7 @@ export function TraitListStep({
       // The book format (dec-10 S3, E2), as on the First spells step.
       headings={rollSpell!.headings}
       lead={rollSpell!.rules ?? undefined}
+      tableOf={tables ? tablesOf(tables, openRollRow.spell.entry?.packId ?? null) : undefined}
       source={rollSpell!.source}
       picked={rolled?.roll === openRollRow.n}
       onPick={() => {
