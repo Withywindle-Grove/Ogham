@@ -2590,7 +2590,11 @@ function SheetView({
     ...(found.rolled ? { rolled: found.rolled } : {}),
     open: () => setEntry(found),
   });
-  const playerDetailRows = detailFieldRows.map((r): DetailRow => {
+  // The Player tab's Details has no hit dice line (fx2-4, item 1; B9): a field that shows the filled hit dice is left
+  // out, found by its `fill` alone, so a GM's own hit dice field typed by hand keeps its line. The full sheet's
+  // "Details and backstory" keeps it.
+  const fillsHitDice = (key: string) => fieldDefs.find((f) => f.key === key)?.fill?.split(".")[0] === "hitDice";
+  const playerDetailRows = detailFieldRows.filter((r) => !fillsHitDice(r.key)).map((r): DetailRow => {
     const value = commas(r.value);
     const field = fieldDefs.find((f) => f.key === r.key);
     const entries =

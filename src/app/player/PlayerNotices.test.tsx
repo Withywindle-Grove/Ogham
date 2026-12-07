@@ -27,7 +27,8 @@ import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { finishSteps } from '../FinishCreation.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
-import { noLightNotice, noticesWords, orderNotices, PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
+import { lightQuickWords } from '../../modules/expedition/darkness.ts';
+import { noLightNotice, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
 
 const offline = vi.hoisted(() => ({ asOf: null as string | null }));
 vi.mock('../campaignSetting.ts', async () => {
@@ -83,6 +84,77 @@ describe("the notices box's words and order", () => {
     render(<>{lit.action}</>);
     expect(screen.getByRole('button', { name: 'Light a rushlight (4 left)' }).className).toBe('button-primary');
     expect(noLightNotice({ option: null, words: null, lightIt: () => undefined })).toEqual({ key: 'no-light', sign: 'warning', title: 'No light', body: 'Nothing to light in your pack.' });
+  });
+});
+
+// FX2-4 (#745; fx2-9, B4, B14; page 72, frames 72-A1, A3, A3b, P1, approved 2026-12-07). Seam 1, the box's choice.
+describe("the notices box's choice (fx2-9)", () => {
+  const torch = { words: 'Light a torch', heard: 'Light a torch, 3 left', run: () => undefined };
+
+  it('with no notice, says "No notices", and is heard saying there is nothing new', () => {
+    expect(noticesBoxOf([])).toEqual({ kind: 'none', words: 'No notices', heard: 'No notices, nothing new' });
+  });
+
+  it('with one notice that has an action, says the notice and its action, "No light, Light a torch", and is heard with the count', () => {
+    const box = noticesBoxOf([note('no-light', { title: 'No light', quick: torch })]);
+    expect(box).toMatchObject({ kind: 'do', words: 'No light', action: 'Light a torch', heard: 'No light. Light a torch, 3 left' });
+    expect(box.kind === 'do' && box.run).toBe(torch.run);
+  });
+
+  it("with one notice that has no action, says the notice's own words, and a tap opens the sheet (B4)", () => {
+    expect(noticesBoxOf([note('weather', { title: 'Weather: no season set yet.' })])).toEqual({
+      kind: 'say',
+      words: 'Weather: no season set yet.',
+      heard: 'Weather: no season set yet., open it',
+    });
+    // A notice drawn with a picture in its title says its plain words, where it gives them; else the count, as built.
+    expect(noticesBoxOf([note('w', { title: <b>Weather due</b>, said: 'Weather due: roll d6' })])).toMatchObject({ kind: 'say', words: 'Weather due: roll d6' });
+    expect(noticesBoxOf([note('w', { title: <b>Weather due</b> })])).toMatchObject({ kind: 'say', words: '1 notice' });
+  });
+
+  it('with two or more, says the count, and a tap opens the sheet, even when one of them has an action', () => {
+    expect(noticesBoxOf([note('a', { quick: torch }), note('b')])).toEqual({ kind: 'count', words: '2 notices', heard: '2 notices, open them' });
+  });
+
+  it('"No light" with something to light carries the one-tap light the box does; with nothing to light, none', () => {
+    const lightIt = vi.fn();
+    const lit = noLightNotice({ option: { id: 'torch' } as never, words: 'Light a torch (3 left)', quick: { words: 'Light a torch', heard: 'Light a torch, 3 left' }, lightIt });
+    expect(lit.quick).toMatchObject({ words: 'Light a torch', heard: 'Light a torch, 3 left' });
+    lit.quick!.run();
+    expect(lightIt).toHaveBeenCalledOnce();
+    expect(noLightNotice({ option: null, words: null, lightIt }).quick).toBeUndefined();
+  });
+
+  it("the light's words for the box: its name with its article, and the count heard", () => {
+    const option = { line: { name: 'Pine torch', qty: 3 }, type: { name: 'Torch' } } as never;
+    expect(lightQuickWords(option)).toEqual({ words: 'Light a torch', heard: 'Light a torch, 3 left' });
+    expect(lightQuickWords(null)).toBeNull();
+  });
+});
+
+describe('the box does what it says (fx2-9, B4, B14)', () => {
+  const user: CurrentUser = { id: 'person-1', roles: {} };
+
+  it('with one notice that has an action: one tap runs it, and no sheet opens', async () => {
+    const tap = userEvent.setup();
+    const run = vi.fn();
+    render(<PlayerNotices db={world.db} user={user} notices={[note('no-light', { title: 'No light', sign: 'warning', act: true, quick: { words: 'Light a torch', heard: 'Light a torch, 3 left', run } })]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" />);
+    const box = screen.getByRole('button', { name: 'No light. Light a torch, 3 left' });
+    expect(box.textContent).toBe('No light, Light a torch');
+    expect(box.className).toMatch(/notices-box--lit/);
+    expect(box.getAttribute('aria-haspopup')).toBeNull();
+    await tap.click(box);
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull();
+  });
+
+  it("with one notice that has no action: the box says its words, and a tap opens the sheet on it (B4)", async () => {
+    const tap = userEvent.setup();
+    render(<PlayerNotices db={world.db} user={user} notices={[note('a', { title: 'Weather: no season set yet.' })]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" />);
+    const box = screen.getByRole('button', { name: 'Weather: no season set yet., open it' });
+    expect(box.textContent).toBe('Weather: no season set yet.');
+    await tap.click(box);
+    expect(within(screen.getByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 });
 
@@ -154,7 +226,7 @@ describe('the box', () => {
       return <PlayerNotices key={turned ? 'upright' : 'sideways'} db={world.db} user={user} notices={[note('a')]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" held={held} />;
     }
     render(<Holder />);
-    await tap.click(screen.getByRole('button', { name: '1 notice, open them' }));
+    await tap.click(screen.getByRole('button', { name: 'Notice a, open it' }));
     expect(screen.getByRole('dialog', { name: 'Notices' })).toBeTruthy();
     act(() => turn());
     expect(within(screen.getByRole('dialog', { name: 'Notices' })).getByText('Notice a')).toBeTruthy();
@@ -201,9 +273,10 @@ async function brannoch({ another = false, whileOpening }: { another?: boolean; 
 describe('the box on the Player tab', () => {
   it('holds a change waiting for the GM, not the columns; Take back takes it out and the box goes quiet', async () => {
     const { user } = await brannoch();
-    const box = await screen.findByRole('button', { name: '1 notice, open them' });
-    // Not in the columns (tfn-1).
-    expect(screen.queryByText(/Waiting for your GM/)).toBeNull();
+    const box = await screen.findByRole('button', { name: /, open it$/ });
+    // Not in the columns (tfn-1): only the box says it, as its one notice (fx2-9, B4).
+    expect(screen.queryAllByText(/Waiting for your GM/).filter((el) => !el.closest('.notices-box'))).toEqual([]);
+    expect(box.textContent).toBe('Waiting for your GM: Muscle 15 → 16');
     await user.click(box);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
@@ -216,7 +289,7 @@ describe('the box on the Player tab', () => {
   it("never shows another player's changes", async () => {
     const { user } = await brannoch({ another: true });
     // Reed's waiting and refused changes would make three: the box counts Brannoch's one alone.
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     // One notice, so no "1 of" line and no Next to step to another's.
@@ -243,7 +316,7 @@ describe('the box on the Player tab', () => {
     const words = `Setting rules as of ${new Date(offline.asOf).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, offline`;
     const line = screen.getByText(words);
     expect(line.closest('.notices-box, [role="dialog"]')).toBeNull();
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.queryByText(words)).toBeNull();
   });

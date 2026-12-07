@@ -16,6 +16,30 @@ export function noticesWords(count: number): string {
 }
 
 /**
+ * What the box says and does (fx2-9, B4; page 72, frames 72-A1, A3, A3b, P1, approved 2026-12-07), one choice for
+ * the box's words, its spoken name and its tap: no notice, "No notices" (a tap opens "Nothing new."); one notice with a
+ * one-tap action, the notice and the action, "No light, Light a torch" (a comma where page 72 draws a middle dot: words rule 11 stands over the frames, as ruled for page 65 on 2026-12-05), heard with its count, and a tap runs it; one
+ * with none, the notice's own words, and a tap opens the sheet; two or more, the count, and a tap opens the sheet.
+ */
+export type NoticesBox =
+  | { kind: 'none'; words: string; heard: string }
+  | { kind: 'do'; words: string; action: string; heard: string; run: () => void }
+  | { kind: 'say'; words: string; heard: string }
+  | { kind: 'count'; words: string; heard: string };
+
+export function noticesBoxOf(notices: readonly Notice[]): NoticesBox {
+  if (notices.length === 0) return { kind: 'none', words: noticesWords(0), heard: 'No notices, nothing new' };
+  if (notices.length > 1) {
+    const words = noticesWords(notices.length);
+    return { kind: 'count', words, heard: `${words}, open them` };
+  }
+  const one = notices[0]!;
+  const words = typeof one.title === 'string' ? one.title : (one.said ?? noticesWords(1));
+  if (one.quick) return { kind: 'do', words, action: one.quick.words, heard: `${words}. ${one.quick.heard}`, run: one.quick.run };
+  return { kind: 'say', words, heard: `${words}, open it` };
+}
+
+/**
  * The order in the sheet (frame M1e): what asks for an act first, then the rest in the order given (the screen's, then
  * the sheet's oldest first, then the app's other sources). Stable: notices of one kind keep their order.
  */
@@ -32,6 +56,8 @@ export function noLightNotice(view: NoLightView): Notice {
         sign: 'warning',
         act: true,
         title: 'No light',
+        // The box's one tap (fx2-9): the same light, with its toast and Undo as built (useCharacterLight's lightIt).
+        ...(view.quick ? { quick: { ...view.quick, run: view.lightIt } } : {}),
         action: (
           <button type="button" className="button-primary" onClick={view.lightIt}>
             {words}
@@ -122,20 +148,27 @@ export function PlayerNotices({
   const weather = useWeatherNotice(db, user, campaignId, held && { roll: held.roll, onRoll: held.setRoll });
   const urgent = useUrgentNotices(characterId, campaignId);
   const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
-  const count = all.length;
+  const box = noticesBoxOf(all);
+  // The box keeps its place and its height whatever it says (B15): nothing under it moves when a notice comes or goes.
   return (
     <>
       <button
         type="button"
-        className={`notices-box${count > 0 ? ' notices-box--lit' : ''}${low ? ' notices-box--low' : ''}`}
-        aria-label={count === 0 ? 'No notices, nothing new' : `${noticesWords(count)}, open them`}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        className={`notices-box${all.length > 0 ? ' notices-box--lit' : ''}${low ? ' notices-box--low' : ''}`}
+        aria-label={box.heard}
+        {...(box.kind === 'do' ? {} : { 'aria-haspopup': 'dialog' as const })}
+        onClick={box.kind === 'do' ? box.run : () => setOpen(true)}
       >
         <span className="notices-box__patch" aria-hidden="true">
           <Icon name="trumpet-flag" size={low ? 24 : 28} />
         </span>
-        <span className="notices-box__words">{noticesWords(count)}</span>
+        <span className={`notices-box__words${box.kind === 'do' ? ' notices-box__words--warning' : ''}`}>{box.words}</span>
+        {box.kind === 'do' && (
+          <span className="notices-box__action">
+            <span className="notices-box__sep">, </span>
+            {box.action}
+          </span>
+        )}
       </button>
       {open && <NoticesSheet notices={all} onClose={close} />}
     </>

@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Icon } from "../../ui/icons.tsx";
 import type { DetailEntry, DetailRow, SheetDetails } from "../CharacterSheet.tsx";
 import { DetailsLedger } from "../SheetParts.tsx";
@@ -54,35 +54,22 @@ export function detailsItems(
 }
 
 /**
- * "Hornkin. Hill-folk who…": the entry's name as its tap, then its own short line (P3). The name is the quiet link
- * inside its sentence (plf-10; page 53, frame 53-3 B): underlined accent text, `.button-quiet--inline`, flowing with the
- * line so a long name wraps underlined on each line. Not a <button>: a browser lays a button out as one box, which
- * cannot wrap with the words around it. So it is a span with the button's role, reached with Tab, opened by a tap,
- * Enter or Space, and drawn with the app's own focus ring (finding 6).
+ * A line that opens an entry (fx2-4, item 1; page 72, frames 72-A1 and P1, approved 2026-12-07): the whole row is one
+ * button, at least 44 px high, named "Class: Lantern Warden. Open". It reads as the other lines do, the label then the
+ * words: the entry's name underlined in the accent, then its own short line ("Kindred Bog folk. Wade where others
+ * sink."). It replaces the quiet link inside the sentence (plf-10): the row is the tap, so the name needs no tap of its
+ * own and wraps with its words.
  */
-function EntryWords({ entry }: { entry: DetailEntry }) {
+function EntryLine({ label, entry }: { label: string; entry: DetailEntry }) {
   const line = entry.line.trim();
   const stop = /[.!?]$/.test(entry.name.trim()) ? " " : ". ";
-  // As a native button: Enter opens on its press, Space on its release, and a held key opens it once.
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    if (e.key === "Enter" && !e.repeat) entry.open();
-  };
-  const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key !== " ") return;
-    e.preventDefault();
-    entry.open();
-  };
   return (
-    <>
-      <span role="button" tabIndex={0} aria-label={`${entry.name}: open its entry`} onClick={entry.open} onKeyDown={onKeyDown} onKeyUp={onKeyUp}
-        className="button-quiet button-quiet--inline">
-        {entry.name}
-      </span>
+    <button type="button" className="book-line player-details__entry" aria-label={`${label}: ${entry.name}. Open`} onClick={entry.open}>
+      <span className="book-label">{label}</span>{" "}
+      <span className="player-details__name">{entry.name}</span>
       {entry.rolled ? `, ${entry.rolled}` : ""}
       {line ? `${stop}${line}` : ""}
-    </>
+    </button>
   );
 }
 
@@ -92,7 +79,7 @@ function EntryWords({ entry }: { entry: DetailEntry }) {
  * colour, then the words). Folded, the heading "Details" and its chevron alone, no lines (tfr-1); the whole heading row
  * is the tap, and it opens all of it in place, pushing what follows down; a tap on the heading folds it again. The tab
  * remembers on this device, for each character, whether it was left open (euf-1); folded by default. Frame P3 (pss-1,
- * pib-3): each entry's name is a tap to its entry, the backstory has its "Backstory" label, and with nothing written
+ * pib-3): a line with an entry is one button, the whole row (fx2-4; 72-A1), and opens it, the backstory has its "Backstory" label, and with nothing written
  * or chosen there is no Details part at all. The sheet hands the lines over as data (`SheetParts.details`); the full
  * sheet's own "Details and backstory" is as it was ("Nothing written yet.", psb-8).
  */
@@ -145,19 +132,22 @@ export function PlayerDetails({
           {items.length === 0 ? (
             <p className="auth__meta">Nothing written yet.</p>
           ) : (
-            items.map((item) => (
-              <p
-                key={item.key}
-                className={
-                  item.key === "backstory"
-                    ? "book-line player-details__story"
-                    : "book-line"
-                }
-              >
-                <span className="book-label">{item.label}</span>{" "}
-                {item.entry ? <EntryWords entry={item.entry} /> : item.value}
-              </p>
-            ))
+            items.map((item) =>
+              item.entry ? (
+                <EntryLine key={item.key} label={item.label} entry={item.entry} />
+              ) : (
+                <p
+                  key={item.key}
+                  className={
+                    item.key === "backstory"
+                      ? "book-line player-details__story"
+                      : "book-line"
+                  }
+                >
+                  <span className="book-label">{item.label}</span> {item.value}
+                </p>
+              ),
+            )
           )}
         </div>
       )}

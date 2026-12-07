@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -46,7 +46,13 @@ export function PlayerVitals({
   onAcSaved,
   hpShown,
   clockNow,
+  units = null,
+  underHp,
 }: {
+  /** The campaign's lengths of time, for the bonus band's time left (#715). */
+  units?: Readonly<Record<string, number>> | null;
+  /** What sits right under the hit points: on a phone, the notices box's place (72-P1, finding 17). */
+  underHp?: ReactNode;
   /** The campaign clock, from the screen's status book: bonus hit points past their end go at once (pp-33). */
   clockNow?: number | null;
   db: Db;
@@ -189,7 +195,8 @@ export function PlayerVitals({
 
   return (
     <section className="vitals" aria-label="Vitals">
-      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} {...(clockNow !== undefined ? { clockNow } : {})} />
+      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} units={units} {...(clockNow !== undefined ? { clockNow } : {})} />
+      {underHp}
       {(showAc || attackShown !== null) && (
         <StatRow>
           {showAc &&

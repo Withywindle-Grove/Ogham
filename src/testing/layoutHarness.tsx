@@ -1015,6 +1015,20 @@ world.tables.library_entries.push(
 );
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
+// &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
+// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented.
+if (new URLSearchParams(window.location.search).get('torch') === '1') {
+  world.tables.library_entries.push({
+    id: 'entry-causeway-torch',
+    pack_id: 'pack-causeway',
+    kind: 'lightType',
+    pack_entry_id: 'torch',
+    name: 'Torch',
+    data: { id: 'torch', name: 'Torch', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+  });
+  line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
+  Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+}
 /**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
  * GM's band offers Start session in Next turn's place, so the harness's adventures are mid-session, as at the table).

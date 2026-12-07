@@ -67,7 +67,7 @@ for (const scheme of SCHEMES) {
     test(`Muscle keeps "+2" while 16 waits, and its tile says nothing of it (${scheme})`, async ({ page }) => {
       await openPlayer(page, 'bare');
       // The change waits in the notices box (row C1).
-      await expect(page.getByRole('button', { name: '1 notice, open them' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /, open it$/ })).toBeVisible();
       const muscle = page.getByRole('region', { name: 'Scores' }).getByRole('button', { name: /^Muscle 15/ });
       await muscle.scrollIntoViewIfNeeded();
       await expect(muscle.locator('.stat-tile__caption')).toHaveText('+2');
