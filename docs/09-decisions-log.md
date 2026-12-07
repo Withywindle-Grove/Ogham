@@ -1,6 +1,6 @@
 # 09 — Decisions Log
 
-Format: `YYYY-MM-DD — [topic] Decision — Why`. Topics: `[core] [perm] [data] [ui] [words] [sheet] [items] [expedition] [fight] [xp] [hirelings] [packs] [adventure] [testing] [process] [ip]` (tags added 2026-10-28; search by tag to find the why). Newest first. Add a line whenever a ⚑ is ruled on, in `docs/09-new/<branch-name>.md` (its `README.md`), never at this file's end.
+Format: `YYYY-MM-DD — [topic] Decision — Why`. Topics: the closed list in `docs/CLAUDE.md` (search by tag to find the why; lines written before the list was closed keep their tags). Newest first, one heading per date. A line dated before 2026-11-27 is in `docs/09b-decisions-archive.md`. Add a line whenever a ⚑ is ruled on, in `docs/09-new/<branch-name>.md` (its `README.md`), never at this file's end.
 
 ## Standing rulings
 
@@ -8,7 +8,7 @@ The rulings still in force, in one place (superseded ones left out; the full his
 
 **Working and safety**
 - [process] A choice a build agent made where the rulings were silent, already built and harmless, counts as ruled unless Francis objects at the gate — 2026-10-31
-- [process] Working title Grimoire (renameable until M10); pack format id "tabletop-pack" is frozen — 2026-10-17
+- [process] The app is Tome (`01`, Name; earlier Nemeton, and Grimoire as the working title; renameable until M10); pack format id "tabletop-pack" is frozen — 2026-10-17, 2026-11-07
 - [process] Every change on a branch with a pull request; merge only when check, database and layout are green and Francis says yes; GitHub deploys to Vercel (previews on the test project, production only after every check passes) — 2026-10-20, 2026-10-21
 - [testing] Automated tests run against a separate test Supabase project and use invented content only; packs are private and never committed — 2026-10-19, 2026-10-21
 - [process] A backup before every migration to the main project; nightly backups with a practice restore arrive in Pre-test hardening — 2026-10-21, 2026-10-22
@@ -34,7 +34,7 @@ The rulings still in force, in one place (superseded ones left out; the full his
 - [sheet] New characters, including replacements after a death: start at level 1, the party's lowest, a fixed level, or a level the player proposes and the GM approves; the GM approves, sends back, or asks for a different level — 2026-10-22, 2026-10-25
 - [sheet] A player's first approved character becomes active; several characters per player, one active; switch freely in downtime, GM approval mid-adventure (confirmed 2026-10-22) — 2026-10-18, 2026-10-19
 - [data] Zero to many companies per campaign, a character in at most one; the GM assigns in R1 (votes in M8); a company with anyone in it can't be deleted — 2026-10-19, 2026-10-20
-- [ui] Layout follows the window's width (phone under 600px, tablet portrait to 1023px, landscape above); Folio look, light and dark; tabs Player · Events · Pack — 2026-10-17, 2026-10-20
+- [ui] Layout follows the window's width (phone under 600px, tablet portrait to 1023px, landscape above); Folio look, light and dark; the players' tabs are in `06` (Navigation) — 2026-10-17, 2026-10-20, 2026-11-05
 
 **Setting rules**
 - [packs] The library is account-level and private; imports and updates are saved in one step, updates after a preview of what's added, changed and removed — 2026-10-22
