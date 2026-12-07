@@ -1,0 +1,1 @@
+- 2026-12-07 — [packs] A pack picture is read past the storage cache (loadPackPicture, cacheNonce) — the hosted storage served the old file for up to about a minute after a save (proved on TEST, #769).

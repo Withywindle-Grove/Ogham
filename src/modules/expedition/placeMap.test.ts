@@ -136,7 +136,7 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
   // Purpose (#769): the storage keeps a pack picture's first read for a while after a save, so the read asks past that
   // cache by the picture's last save: an unchanged picture is asked for at the same address (the cache may serve it),
   // and a picture the pack's owner replaces reads back as the new one at once.
-  it.fails('a replaced pack picture reads back as the new one, past the storage cache', async () => {
+  it('a replaced pack picture reads back as the new one, past the storage cache', async () => {
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     const asked: (string | undefined)[] = [];
     const from = world.db.storage.from.bind(world.db.storage);

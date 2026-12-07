@@ -248,9 +248,16 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
   return { version: Number(data.version), mapAssetId: data.map_asset_id ? String(data.map_asset_id) : null };
 }
 
-/** The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. */
+/**
+ * The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. Read past the
+ * storage's cache by the picture's last save (#769: the hosted storage served the old file for up to about a minute
+ * after a save): an unchanged picture keeps its address, a replaced one gets a new one; with no stamp, a fresh one.
+ */
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
-  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path);
+  const [folder = '', name = ''] = path.split('/');
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
 }
 
