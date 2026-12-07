@@ -3,8 +3,10 @@
 // the main project. It builds an invented campaign (a GM and six players, hard rule 2), serves this copy of the app
 // pointed at that project, opens seven browsers (the GM and three players on the Scene, two on the Player tab, one on
 // the Pack tab), then counts every request each sends: on the first open, on the GM's Next turn and on one player's
-// "move an item" (giving it). It prints the report (scripts/perf-count.mjs), writes it and the raw records to
-// --out, removes the campaign and its people, and fails (exit 1) when the gate fails. Options: `--local` (read the
+// "move an item" (giving it). Then it times public.scene_for_players with the seven people calling at once (the stop
+// rule's measure, pa-5, #727, scripts/perf-read-time.mjs; reported, never gated). It prints the report
+// (scripts/perf-count.mjs), writes it and the raw records to --out, removes the campaign and its people, and fails
+// (exit 1) when the gate fails. Options: `--local` (read the
 // running local Supabase's address and keys from `npx supabase status`; otherwise the environment, or `.env.test`),
 // `--browser webkit` (Chromium by default), `--out <folder>` (test-results/perf/<time> by default).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs } from './perf-count.mjs';
+import { timeRead } from './perf-read-time.mjs';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
 
@@ -320,7 +323,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt }) {
 }
 
 /** The real steps; the tests give their own to check the order and that the campaign is always removed. */
-export const perfRunSteps = { buildWorld, tearDown, startApp, openDevices, drive };
+export const perfRunSteps = { buildWorld, tearDown, startApp, openDevices, drive, timeRead };
 
 /** When the drive stops: what each device shows, printed, with its picture saved under STOPPED_DIR. */
 async function describeStop(browsers, log) {
@@ -353,7 +356,9 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
           await describeStop(browsers, log);
           throw error;
         }
-        const result = resultOf(browsers.records, times);
+        // All quiet: the read function timed, seven callers at once (#727); never gated, so a failure is only said.
+        const read = await steps.timeRead(project, world).catch((error) => ({ name: 'scene_for_players', rounds: [], error: error?.message ?? String(error) }));
+        const result = { ...resultOf(browsers.records, times), read };
         const where = project.local ? 'a local Supabase' : 'the test project (times reported only, ruling B8)';
         const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}`;
         writeFileSync(join(out, 'report.md'), `${report}\n`);

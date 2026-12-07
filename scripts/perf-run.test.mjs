@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { timeCallers } from './perf-read-time.mjs';
 import { checkPerfProject, DEVICES, envFromStatus, firstLines, nameAsThemselves, PerfStop, readArgs, resultOf, run, STOPPED_DIR } from './perf-run.mjs';
 
 const LOCAL = { VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'pk', SUPABASE_SECRET_KEY: 'sk' };
@@ -115,7 +116,7 @@ describe('the phases of a run', () => {
 });
 
 /** Stand-in steps that note their order; `drive` gives records whose counts the test chooses. */
-function standIns(calls, { failDrive = false, snapshot } = {}) {
+function standIns(calls, { failDrive = false, snapshot, failTime = false } = {}) {
   const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 0])), setupAt: 10, turnAt: 20, moveAt: 30 };
   return {
     buildWorld: async () => (calls.push('build'), { people: [] }),
@@ -127,19 +128,68 @@ function standIns(calls, { failDrive = false, snapshot } = {}) {
       if (failDrive) throw new PerfStop('never went quiet');
       return times;
     },
+    timeRead: async () => {
+      calls.push('time the read');
+      if (failTime) throw new Error('no session');
+      return { name: 'scene_for_players', rounds: [[{ ms: 300 }], [{ ms: 120 }]] };
+    },
   };
 }
 
+describe("the read function's time (the stop rule, pa-5; #727)", () => {
+  // Purpose: each round sends every caller's read at once (none waits for another), and the rounds run one after another.
+  it('sends the seven calls of a round at once, round after round', async () => {
+    const events = [];
+    const call = async (caller) => {
+      events.push(`start ${caller}`);
+      await new Promise((r) => setTimeout(r, 5));
+      events.push(`end ${caller}`);
+      return null;
+    };
+    const rounds = await timeCallers(call, ['a', 'b', 'c'], 2);
+    expect(rounds).toHaveLength(2);
+    expect(rounds[0]).toHaveLength(3);
+    expect(events.slice(0, 3)).toEqual(['start a', 'start b', 'start c']);
+    expect(events.indexOf('start a', 3)).toBeGreaterThan(events.lastIndexOf('end c', 5));
+    for (const round of rounds) for (const timed of round) expect(timed.ms).toBeGreaterThanOrEqual(0);
+  });
+
+  // Purpose: a call that answers with an error, or throws, is kept as a failure with its words, not as a time.
+  it('keeps an error or a throw as a failed call', async () => {
+    const call = async (caller) => {
+      if (caller === 'b') return 'refused';
+      if (caller === 'c') throw new Error('connection reset');
+      return null;
+    };
+    const [round] = await timeCallers(call, ['a', 'b', 'c'], 1);
+    expect(round.map((t) => t.error ?? null)).toEqual([null, 'refused', 'connection reset']);
+  });
+});
+
 describe('a run', () => {
   // Purpose: a run builds, serves, opens, drives, then closes, stops serving and removes the campaign, and writes its
-  // report; with no screen moved the gate passes.
+  // report; with no screen moved the gate passes. After the drive, before the browsers close, the read function is
+  // timed with seven callers at once, and the report carries its time (#727).
   it('runs the steps in order and writes the report', async () => {
     const calls = [];
     const out = mkdtempSync(join(tmpdir(), 'perf-'));
     const done = await run({ argv: ['--out', out], env: LOCAL, log: () => undefined, steps: standIns(calls) });
-    expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'close', 'stop serving', 'tear down']);
+    expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'time the read', 'close', 'stop serving', 'tear down']);
     expect(done.fails).toEqual([]);
-    expect(readFileSync(join(out, 'report.md'), 'utf8')).toContain('Gate: passes (screens moved: none).');
+    const report = readFileSync(join(out, 'report.md'), 'utf8');
+    expect(report).toContain('Gate: passes (screens moved: none).');
+    expect(report).toContain('scene_for_players, seven callers at once: slowest 120 ms; the first round, cold, 300 ms.');
+  });
+
+  // Purpose: the read function's time is never gated, so a timing step that fails leaves the count, its report and its
+  // verdict standing, and the report says the time was not measured.
+  it('keeps the count when the timing step fails', async () => {
+    const calls = [];
+    const out = mkdtempSync(join(tmpdir(), 'perf-'));
+    const done = await run({ argv: ['--out', out], env: LOCAL, log: () => undefined, steps: standIns(calls, { failTime: true }) });
+    expect(done.fails).toEqual([]);
+    expect(calls.at(-1)).toBe('tear down');
+    expect(readFileSync(join(out, 'report.md'), 'utf8')).toContain('scene_for_players, seven callers at once: not measured (no session).');
   });
 
   // Purpose: a wrong project stops the run before anything is made.

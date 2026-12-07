@@ -1,5 +1,6 @@
 // The seven-device request counter's sums (ticket #722; spec performance-store, Seam 3 and What counts; pa-6): what
-// counts as a request, the tally of one tap per device and in all, the answer sizes, the 1 s thresholds and the gate.
+// counts as a request, the tally of one tap per device and in all, the answer sizes, the 1 s thresholds, the gate, and
+// the read function's time with seven callers at once (the stop rule, #727; reported only).
 // Pure: scripts/perf-run.mjs drives the seven browsers and records each request; this file only reads the records.
 // A record: { device, url, method, start, end, bytes } (start and end in ms on one clock).
 
@@ -132,6 +133,31 @@ export function thresholds(result) {
   ];
 }
 
+/** The read function's limit of the stop rule (pa-5, pa-6): about 200 ms as the slowest of seven callers at once. Reported only. */
+export const READ_LIMIT_MS = 200;
+
+/**
+ * The read function's time (#727; the stop rule, pa-5): `read` is { name, rounds }, each round the seven callers' calls
+ * sent at once, each { ms } or { ms, error }; `error` alone: the measure could not be taken. The headline is the slowest call of the rounds after the first (the first
+ * is cold: the connections are new), the first said apart; a failed call is said, never counted as a time. Reported
+ * only: the gate never reads it (time is never gated, ruling B7); the driver reads it against the stop rule.
+ */
+export function readTimeLines({ name, rounds, error }) {
+  if (error) return [`${name}, seven callers at once: not measured (${error}).`];
+  const timed = (round) => round.filter((call) => !call.error).map((call) => Math.round(call.ms));
+  const slowest = (round) => (timed(round).length ? Math.max(...timed(round)) : null);
+  const [cold, ...warm] = rounds.map(slowest);
+  const warmTimes = warm.filter((ms) => ms !== null);
+  const head = warmTimes.length ? `slowest ${Math.max(...warmTimes)} ms` : 'no round after the first';
+  const note = warmTimes.length && Math.max(...warmTimes) > READ_LIMIT_MS ? ` (over about ${READ_LIMIT_MS} ms: the stop rule, pa-5)` : '';
+  const coldWords = cold === null || cold === undefined ? 'the first round, cold, had no answer' : `the first round, cold, ${cold} ms`;
+  const lines = [`${name}, seven callers at once: ${head}${note}; ${coldWords}.`];
+  if (rounds.length > 1) lines.push(`Each round’s slowest: ${rounds.map((round) => slowest(round) ?? 'none').join(', ')} ms.`);
+  const failed = rounds.flat().filter((call) => call.error);
+  if (failed.length) lines.push(`${failed.length} call${failed.length === 1 ? '' : 's'} failed: ${[...new Set(failed.map((call) => call.error))].join('; ')}.`);
+  return lines;
+}
+
 const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
 const slow = (s) => (s ? `${s.ms} ms (${s.device ? `${s.device}, ` : ''}${s.name})` : 'none');
 
@@ -158,6 +184,11 @@ export function formatReport(result, moved = MOVED_SCREENS) {
   lines.push('');
   for (const line of thresholds(result)) lines.push(line);
   lines.push('');
+  if (result.read) {
+    lines.push('The read function’s time (the stop rule, pa-5; reported, not gated):');
+    for (const line of readTimeLines(result.read)) lines.push(line);
+    lines.push('');
+  }
   const fails = gate(result, moved);
   const which = moved.length ? moved.join(', ') : 'none';
   lines.push(fails.length ? `Gate: fails (screens moved: ${which}).` : `Gate: passes (screens moved: ${which}).`);
