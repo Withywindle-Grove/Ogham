@@ -118,6 +118,25 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
     expect(sheet.getByText('Reed lamp')).toBeTruthy();
   });
 
+  // #706 (CEF3; spec creation-entry-format, "Powers as the Advantages are"): the Powers list is the pick step's only; on
+  // the full sheet each power is still its own Abilities row, the same rows as before, and the sign's own entry there
+  // has no Powers list and no "In short".
+  it('the Powers list leaves the sheet as it was: each power its own Abilities row, none in the sign’s entry', async () => {
+    const { me } = heronWorld();
+    const user = await openPlayer(me);
+    await openFullSheetFromMenu(user);
+    const abilities = await screen.findByRole('region', { name: 'Abilities' });
+    const rowNames = within(abilities)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    for (const power of ['Still water', "Heron's patience"]) expect(rowNames.filter((n) => n!.startsWith(power))).toHaveLength(1);
+    expect(rowNames.filter((n) => n!.startsWith('Steady flame'))).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /Grey heron/ }));
+    const sign = await screen.findByRole('dialog', { name: 'Grey heron' });
+    expect(within(sign).queryByText('Powers')).toBeNull();
+    expect(within(sign).queryByText('In short')).toBeNull();
+  });
+
   it('a power with uses gets the Player screen’s Use row; one without uses gets none', async () => {
     const { me } = heronWorld();
     await openPlayer(me);

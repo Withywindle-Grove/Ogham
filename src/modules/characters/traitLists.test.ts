@@ -164,7 +164,6 @@ describe('trait lists on the creation step shell (cr-17)', () => {
     expect(eel.items).toEqual([{ itemId: 'eel-knife', qty: 1 }, { itemId: 'rope', qty: 2 }]);
     expect(traitHeadings(lists[0]!, eel, (id) => (id === 'eel-knife' ? 'Eel knife' : undefined))).toEqual([
       { label: 'Roll', text: '1–3 on d6' },
-      { label: 'In short', text: 'Knows the channels.' },
       { label: 'Rules', text: 'Starts with a knife.' },
       { label: 'Starts with', text: 'Eel knife, rope ×2, added to your pack when picked' },
     ]);
@@ -172,9 +171,22 @@ describe('trait lists on the creation step shell (cr-17)', () => {
     expect(traitPickLine(lists[1]!)).toBeNull();
   });
 
-  // mg-12 (#664): the entry's powers, after Rules and before the gear, one line a power in the pack's order, its uses in
-  // words; the spell a power casts kept by id for the step's link. An entry without powers has no Powers heading.
-  it("an entry's powers make a Powers heading after Rules, one line a power", () => {
+  // cef-4 (#706): a trait's entry has no "In short" line, even when its blurb differs from its notes: the row keeps it.
+  it('an entry whose blurb differs from its notes has no "In short" heading', () => {
+    const [list] = traitListsOf([{ kind: 'traitList', packEntryId: 'fen-bloodlines', name: 'Bloodline', data: { entries: [{ id: 'frost', name: 'Frost-touched', blurb: 'Pale skin, cold breath.', notes: 'Your breath can freeze.' }] } }]);
+    expect(traitHeadings(list!, list!.entries[0]!, () => undefined)).toEqual([{ label: 'Rules', text: 'Your breath can freeze.' }]);
+  });
+
+  // cef-4 (#706): an entry whose only content was its blurb now has no heading at all, so its row shows no ⓘ (cef-9).
+  it('an entry with only a blurb has no headings', () => {
+    const [list] = traitListsOf([{ kind: 'traitList', packEntryId: 'fen-signs', name: 'Sign', data: { entries: [{ id: 'owl', name: 'Owl at dusk', blurb: 'A watchful child.' }] } }]);
+    expect(traitHeadings(list!, list!.entries[0]!, () => undefined)).toEqual([]);
+  });
+
+  // mg-12 (#664), finding 6 (#706): the entry's powers, after Rules and before the gear, are one list section under
+  // "Powers", as the Advantages are: each power a bold lead-in (its name), then its uses in words closed by a full stop;
+  // the spell a power casts kept by id for the step's link. An entry without powers has no Powers section.
+  it("an entry's powers make one Powers list after Rules, a lead-in and its uses a power", () => {
     const [list] = traitListsOf([
       {
         kind: 'traitList',
@@ -185,6 +197,7 @@ describe('trait lists on the creation step shell (cr-17)', () => {
             {
               id: 'frost',
               name: 'Frost-touched',
+              blurb: 'Pale skin, cold breath.',
               notes: 'Your breath can freeze.',
               items: [{ itemId: 'fur', qty: 1 }],
               abilities: [
@@ -200,10 +213,17 @@ describe('trait lists on the creation step shell (cr-17)', () => {
     ]);
     const [frost, heron] = list!.entries;
     expect(traitHeadings(list!, frost!, () => 'Fur cloak').map((h) => h.label)).toEqual(['Rules', 'Powers', 'Starts with']);
-    expect(traitHeadings(list!, frost!, () => undefined).find((h) => h.label === 'Powers')!.powers).toEqual([
-      { words: 'Frost breath, 1 use a day' },
-      { words: 'Glimmer of ice, 2 uses each rest', spellId: 'spark' },
-      { words: 'Cold blood' },
+    const powers = traitHeadings(list!, frost!, () => undefined).filter((h) => h.label === 'Powers');
+    expect(powers).toEqual([
+      {
+        label: 'Powers',
+        text: '',
+        bullets: [
+          { name: 'Frost breath', effect: '1 use a day.' },
+          { name: 'Glimmer of ice', effect: '2 uses each rest.', spellId: 'spark' },
+          { name: 'Cold blood', effect: '' },
+        ],
+      },
     ]);
     expect(traitHeadings(list!, heron!, () => undefined).map((h) => h.label)).toEqual(['Rules']);
   });

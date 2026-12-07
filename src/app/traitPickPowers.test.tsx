@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // A trait's powers at the pick step (spec magic-loop, MG4, #664; mg-12; frames 68-E1 and 68-E2): the entry a pick row
-// opens lists the powers it grants under Powers, after Rules, before the player picks it. Rendered on the stand-in
-// database through guided creation. Invented content only (hard rule 2).
-//   Purpose: an entry with two powers lists both under Powers, in the pack's order, after Rules, each with its uses
-//   in words; "Casts <spell>" opens the spell's entry, and its way back returns to the trait's entry; a power with no
-//   spell has no link; an entry with no powers has no Powers heading; the pick row's blurb is unchanged.
+// opens lists the powers it grants under Powers, after Rules, before the player picks it; since #706 (CEF3, finding 6
+// of creation-entry-format sitting A; frame 70-A1) as the Advantages are, a sub-heading over bullets with bold lead-ins,
+// and with no "In short" (cef-4). Rendered on the stand-in database through guided creation. Invented content only
+// (hard rule 2).
+//   Purpose: an entry with two powers lists both under the Powers sub-heading, in the pack's order, each its name in
+//   bold closed by a full stop and its uses in words; "Casts <spell>" opens the spell's entry, and its way back returns
+//   to the trait's entry; a power with no spell has no link; an entry with no powers has no Powers heading; the entry
+//   has no "In short" line; the pick row's blurb is unchanged.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +64,7 @@ function powersWorld() {
         ],
       },
       { id: 'heron-kin', name: 'Heron-kin', min: 9, max: 10, blurb: 'Long legs, keen eyes.', notes: 'Wades where others sink.' },
+      { id: 'reed-born', name: 'Reed-born', min: 1, max: 6, blurb: 'Born among the reeds.' },
     ],
   });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
@@ -88,9 +92,17 @@ async function toBloodline(user: User) {
 /** The entry's labelled lines, in order, as the book format draws them. */
 const labels = (dialog: HTMLElement) => [...dialog.querySelectorAll('.book-label')].map((l) => l.textContent);
 
+/** The entry's sub-headings, in order (Advantages, Powers…). */
+const subheads = (dialog: HTMLElement) => [...dialog.querySelectorAll('.book-subhead')].map((l) => l.textContent);
+
+/** The Powers list's items, as read, and their bold lead-ins. */
+const powerItems = (dialog: HTMLElement) => [...dialog.querySelectorAll('.book-list li')].map((l) => l.textContent);
+const leadIns = (dialog: HTMLElement) => [...dialog.querySelectorAll('.book-list li > b')].map((b) => b.textContent);
+
 describe("a trait's powers at the pick step (mg-12)", () => {
-  // An entry with two powers lists both, in the pack's order, after Rules; the spell is a link, the other power none.
-  it('lists each power under Powers after Rules, with its uses in words and the spell it casts', async () => {
+  // An entry with two powers lists both under the Powers sub-heading, in the pack's order, as the Advantages are: a
+  // bold lead-in closed by a full stop, then its uses in words; the spell is a link, the other power none (frame 70-A1).
+  it('lists each power under Powers as a bold lead-in, its uses in words and the spell it casts', async () => {
     powersWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -100,9 +112,10 @@ describe("a trait's powers at the pick step (mg-12)", () => {
     expect(screen.queryByText(/Frost breath/)).toBeNull();
     await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Frost-touched' });
-    expect(labels(dialog)).toEqual(['Roll', 'In short', 'Rules', 'Powers']);
-    const lines = [...dialog.querySelectorAll('.trait-powers__line')].map((l) => l.textContent);
-    expect(lines).toEqual(['Frost breath, 1 use a day', 'Glimmer of ice, 1 use a day. Casts Spark of the Fen']);
+    expect(labels(dialog)).toEqual(['Roll', 'Rules']);
+    expect(subheads(dialog)).toEqual(['Powers']);
+    expect(leadIns(dialog)).toEqual(['Frost breath.', 'Glimmer of ice.']);
+    expect(powerItems(dialog)).toEqual(['Frost breath. 1 use a day.', 'Glimmer of ice. 1 use a day. Casts Spark of the Fen.']);
     const links = within(dialog).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual(['Spark of the Fen']);
   });
@@ -152,7 +165,7 @@ describe("a trait's powers at the pick step (mg-12)", () => {
     await toBloodline(user);
     await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Frost-touched' });
-    expect([...dialog.querySelectorAll('.trait-powers__line')].map((l) => l.textContent)).toEqual(['Glimmer of ice, 1 use a day']);
+    expect(powerItems(dialog)).toEqual(['Glimmer of ice. 1 use a day.']);
     expect(within(dialog).queryByRole('link')).toBeNull();
   });
 
@@ -165,5 +178,40 @@ describe("a trait's powers at the pick step (mg-12)", () => {
     await user.click(screen.getByRole('button', { name: /^9–10: Heron-kin/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Heron-kin' });
     expect(labels(dialog)).not.toContain('Powers');
+    expect(subheads(dialog)).not.toContain('Powers');
+  });
+
+  // cef-4 (#706): the entry gives only what the row does not, so the blurb the row shows is not repeated as "In short".
+  it('the entry has no "In short" line; the row keeps the blurb', async () => {
+    powersWorld();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toBloodline(user);
+    expect(screen.getByText('Pale skin, cold breath.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^7–8: Frost-touched/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Frost-touched' });
+    expect(within(dialog).queryByText('In short')).toBeNull();
+    expect(within(dialog).queryByText(/Pale skin, cold breath\./)).toBeNull();
+  });
+
+  // cef-4 meets cef-9 (#706; spec, Further Notes, "The cef-4 and cef-9 meeting"): on a list with no die, an entry whose
+  // only content was its blurb, once "In short" goes, says nothing beyond its row, so its row has no ⓘ and its name
+  // opens nothing; Pick picks. (On a rolled list its Roll line is still more, so the ⓘ stays.)
+  it('an entry with only a blurb has no ⓘ on its row, and Pick still picks it', async () => {
+    powersWorld();
+    const list = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-bloodlines')!;
+    const data = { ...(list.data as Record<string, unknown>) };
+    delete data.die;
+    list.data = data;
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toBloodline(user);
+    expect(screen.getByText('Born among the reeds.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Reed-born/ })).toBeNull();
+    // Its neighbour with rules keeps its ⓘ.
+    expect(screen.getByRole('button', { name: /^Heron-kin/ })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Pick Reed-born/ }));
+    expect(screen.getByRole('checkbox', { name: /Reed-born/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('dialog', { name: 'Reed-born' })).toBeNull();
   });
 });

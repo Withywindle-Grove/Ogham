@@ -771,7 +771,11 @@ export interface EntrySection {
   text?: string;
   /** The text is a warning (A4): drawn with the warning sign, bold in the warning colour. */
   warn?: boolean;
-  bullets?: { name: string; effect: string }[];
+  /**
+   * The list's items: a bold lead-in and its words; `after`, a part after the words (a trait's power's "Casts <spell>"
+   * with the spell as the Link in text: finding 6 of creation-entry-format sitting A, #706).
+   */
+  bullets?: { name: string; effect: string; after?: ReactNode }[];
   /**
    * In the book format, the bullets are a ladder of labelled lines under this one (a patron's garb and marks, a tier a
    * line; C3) rather than a list under a sub-heading.
@@ -846,6 +850,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
                   {b.effect ? ` ${b.effect}` : ''}
+                  {b.after}
                 </li>
               ))}
             </ul>
@@ -1170,6 +1175,7 @@ export function EntryPanel({
                       <li key={n}>
                         <b>{b.name}</b>
                         {b.effect ? ` — ${b.effect}` : ''}
+                        {b.after}
                       </li>
                     ))}
                   </ul>

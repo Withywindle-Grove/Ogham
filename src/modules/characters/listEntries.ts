@@ -156,7 +156,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
         name: entry.name,
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
-        headings: [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short' && !h.powers), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+        headings: [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => !h.bullets), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
         ...(rolledWords ? { rolled: rolledWords } : {}),
       },
     ];

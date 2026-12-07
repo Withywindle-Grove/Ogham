@@ -10,9 +10,10 @@
 // An entry with a spell roll (rc-2 `spells.roll`; bq3-18 A, 2026-11-04) opens the roll under its pick: "From <entry> ·
 // roll d12 for one cantrip", the list level's spells numbered for the die, tapped or typed in What you rolled; Next
 // asks for it while the level has spells. With N picks, the roll is the first picked entry's that has one.
-// An entry that grants powers (07 `abilities`, G-213) lists them under Powers, after Rules (mg-12; frames 68-E1, 68-E2):
-// one line a power, its uses in words, and "Casts <spell>" with the spell's name a Link in text to the spell's entry,
-// whose way back returns to the trait's entry.
+// An entry that grants powers (07 `abilities`, G-213) lists them under a Powers sub-heading, after Rules (mg-12; as the
+// Advantages are since #706, finding 6, frame 70-A1): a bullet a power, its name in bold closed by a full stop, its uses
+// in words, and "Casts <spell>." with the spell's name a Link in text to the spell's entry, whose way back returns to
+// the trait's entry. The entry has no "In short" (cef-4): the row keeps the blurb.
 import { Fragment, useState, type ReactNode } from 'react';
 import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
@@ -158,22 +159,23 @@ export function TraitListStep({
         asSheet
       />
     ) : null;
-  // The Powers heading's lines (mg-12; 68-E1): a power's spell is a link to its entry; one the setting lacks is left
-  // out, the power's own words alone (review finding 9: 68-E1 draws no words for it).
+  // The Powers list (mg-12; finding 6 of creation-entry-format sitting A, frame 70-A1): as the Advantages are, each
+  // power a bold lead-in and its uses, then "Casts <spell>." with the spell a Link in text to its entry; a spell the
+  // setting lacks is left out, the power's own words alone (review finding 9 of the magic loop: 68-E1 draws no words for it).
   const withPowers = (entry: TraitEntry, h: TraitHeading): EntrySection =>
-    h.powers
+    h.bullets
       ? {
           label: h.label,
-          content: (
-            <span className="trait-powers">
-              {h.powers.map((p, n) => {
-                const spell = p.spellId ? powerSpell(p.spellId) : null;
-                return (
-                  <span key={n} className="trait-powers__line">
-                    {p.words}
-                    {spell && (
+          bullets: h.bullets.map((p) => {
+            const spell = p.spellId ? powerSpell(p.spellId) : null;
+            return {
+              name: p.name,
+              effect: p.effect,
+              ...(spell
+                ? {
+                    after: (
                       <>
-                        {'. Casts '}
+                        {' Casts '}
                         <LinkInText
                           text={`[[spell:x|${spell.name.replace(/\]/g, '')}]]`}
                           canOpen={() => true}
@@ -182,13 +184,13 @@ export function TraitListStep({
                             setOpened(`cast:${p.spellId}`);
                           }}
                         />
+                        .
                       </>
-                    )}
-                  </span>
-                );
-              })}
-            </span>
-          ),
+                    ),
+                  }
+                : {}),
+            };
+          }),
         }
       : h;
   const rollSpell = openRollRow ? spellBookEntry(openRollRow.spell, [pickedEntry?.spellRoll?.listId ?? ''], 1) : null;
