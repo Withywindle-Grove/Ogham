@@ -158,10 +158,26 @@ export const removeCoin = defineCommand({
   },
 });
 
+/** A spend shown at once (perf P7a): the character whose purse it comes out of, and the coin. */
+export interface SpendChange {
+  actorId: string;
+  coins: Coins;
+}
+
+/** The key a character's coin is known by while a tap on it waits or goes back (perf P7a). */
+export const coinKey = (actorId: string): string => `coin:${actorId}`;
+
 export const spendCoin = defineCommand({
   name: 'purse.spend',
   target: (input: { from: PurseRef; coins: Coins; whatFor?: string; names?: CoinNames }) => input.from,
   allowed: owns,
+  // Shown at once (perf P7a): the coin out of the character's purse.
+  change: (input) => {
+    const { actorId, campaignId } = input.from;
+    if (actorId === null || !isAmount(input.coins)) return null;
+    const payload: SpendChange = { actorId, coins: input.coins };
+    return { campaignId, kind: 'purse.spend', values: [coinKey(actorId)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const whatFor = input.whatFor?.trim().slice(0, 500) ?? '';

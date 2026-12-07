@@ -494,9 +494,22 @@ async function splitLine(db: Db, line: { id: string; version?: number }, qty: nu
   return ok(data);
 }
 
+/** A move shown at once (perf P7a): the line, how many of how many, and where they go. */
+export interface MoveChange {
+  lineId: string;
+  qty: number;
+  of: number;
+  to: { actorId: string | null; locationId: string | null };
+  containerLineId: string | null;
+}
+
+/** The key a line (its count, its place) is known by while a tap on it waits or goes back (perf P7a). */
+export const lineKey = (lineId: string): string => `line:${lineId}`;
+
 /**
  * Move some or all of a line: into a container, onto another of your carriers, into the Party stash, or to
- * another character (giving). Moving part of a stack splits it: the moved part becomes a new line.
+ * another character (giving). Moving part of a stack splits it: the moved part becomes a new line. Shown at once
+ * (perf P7a): queued behind another tap, it sends the line's version taken at send time (`meta.seenVersion`).
  */
 export const moveItem = defineCommand({
   name: 'inventory.move',
@@ -505,7 +518,21 @@ export const moveItem = defineCommand({
     to: input.to,
   }),
   allowed: (user, target: { from: CarrierRef; to: CarrierRef }) => mayChangeCarrier(user, target.from) && mayReceive(user, target.from, target.to),
-  run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
+  // The target has no campaign at its top: the change names the line's.
+  change: (input) => {
+    if (!isWholeCount(input.qty) || input.qty > input.of) return null;
+    const payload: MoveChange = {
+      lineId: input.line.id,
+      qty: input.qty,
+      of: input.of,
+      to: { actorId: input.to.actorId, locationId: input.to.locationId },
+      containerLineId: input.containerLineId ?? null,
+    };
+    return { campaignId: input.line.carrier.campaignId, kind: 'inventory.move', values: [lineKey(input.line.id)], versioned: input.line.id, payload };
+  },
+  answered: (line: InventoryLine) => ({ key: line.id, version: line.version }),
+  run: async (db, _user, given, meta): Promise<CommandResult<InventoryLine>> => {
+    const input = meta?.seenVersion === undefined ? given : { ...given, line: { ...given.line, version: meta.seenVersion } };
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
     // A same-name stack where it lands takes it (Q2, sw-6): part of a stack is counted over, a whole line merged in
     // and removed, the log keeping its copy (sw-9). Nothing joined: moved as before.

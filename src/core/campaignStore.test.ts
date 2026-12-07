@@ -417,3 +417,124 @@ describe('the campaign store (seam 2)', () => {
     expect(campaignStore(db, 'kit', 'camp-1')).not.toBe(campaignStore(db, 'sam', 'camp-1'));
   });
 });
+
+describe('taps shown at once on the store (perf P7a, seam 2)', () => {
+  const minus = (n: number) => (value: unknown) => (value as number) - n;
+
+  it("shows a tap's change at once, and a read's answer never overwrites it while it waits", async () => {
+    // Purpose: the coin drops the moment the player taps, and a read already on its way does not put it back.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    const stop = store.subscribe('pack', read.reader, () => undefined);
+    await read.answer(0, { value: 20, tick: 1 });
+    store.predict('pack', minus(5));
+    expect(store.snapshot('pack').value).toBe(15);
+    store.refresh('pack');
+    await read.answer(1, { value: 30, tick: 2 });
+    expect(store.snapshot('pack').value).toBe(25);
+    stop();
+  });
+
+  it('keeps an agreed change over a read sent before the answer, and ends it with the first read sent after', async () => {
+    // Purpose: once saved, the value does not flip back while an older read lands; the next fresh read holds it.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    const stop = store.subscribe('pack', read.reader, () => undefined);
+    await read.answer(0, { value: 20, tick: 1 });
+    const held = store.predict('pack', minus(5));
+    store.refresh('pack'); // a read out before the answer, read before the spend landed
+    held.keep();
+    await read.answer(1, { value: 20, tick: 2 });
+    expect(store.snapshot('pack').value).toBe(15);
+    store.refresh('pack'); // the first read sent after the answer
+    await read.answer(2, { value: 15, tick: 3 });
+    expect(store.snapshot('pack').value).toBe(15);
+    store.refresh('pack');
+    await read.answer(3, { value: 15, tick: 4 });
+    expect(store.snapshot('pack').value).toBe(15);
+    stop();
+  });
+
+  it('puts the value back at once when a tap is dropped, and tells the screen', async () => {
+    // Purpose: a refused or unanswered tap shows the last value read again, with no wait.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    let told = 0;
+    const stop = store.subscribe('pack', read.reader, () => (told += 1));
+    await read.answer(0, { value: 20, tick: 1 });
+    const held = store.predict('pack', minus(5));
+    const before = told;
+    held.drop();
+    expect(store.snapshot('pack').value).toBe(20);
+    expect(told).toBe(before + 1);
+    stop();
+  });
+
+  it('gives the answer of the first read sent after a mark, not one already out', async () => {
+    // Purpose: a queued tap's version comes from a read that started after the tap before it answered.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    const mark = store.readsSent();
+    const after = store.afterRead('scene', { after: mark });
+    let got: unknown = 'waiting';
+    void after.then((answer) => (got = answer));
+    await read.answer(0, { value: 7, tick: 1 }); // sent before the mark
+    expect(got).toBe('waiting');
+    store.refresh('scene');
+    await read.answer(1, { value: 8, tick: 2 });
+    expect(got).toEqual({ seq: 2, answer: { value: 8, tick: 2 } });
+    stop();
+  });
+
+  it('reads on a tick the last answer covers while one waits for a read after a mark', async () => {
+    // Purpose: a read already out that held the tick does not leave a waiting tap with no read to wait for.
+    const ticks = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(ticks.db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 7, tick: 5 });
+    void store.afterRead('scene');
+    ticks.tick(5);
+    expect(read.calls).toHaveLength(2);
+    stop();
+  });
+
+  it('sends a read when asked, and ends the wait with a refusal as an answer', async () => {
+    // Purpose: pst-5's check reads the slice, and a refused read says the thing was taken away.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 7, tick: 1 });
+    const asked = store.afterRead('scene', { ask: true });
+    expect(read.calls).toHaveLength(2);
+    await read.answer(1, 'refused');
+    await expect(asked).resolves.toEqual({ seq: 2, answer: 'refused' });
+    stop();
+  });
+
+  it('ends every wait with null and drops every change on a clear, or a wait on an abort', async () => {
+    // Purpose: sign-out, or a tap's ten seconds running out, never leaves a wait hanging.
+    const { db } = tickingDb();
+    const read = handRead<number>();
+    const store = storeOn(db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 7, tick: 1 });
+    const stopped = new AbortController();
+    const aborted = store.afterRead('scene', { signal: stopped.signal });
+    stopped.abort();
+    await expect(aborted).resolves.toBeNull();
+    store.predict('scene', minus(1));
+    const waiting = store.afterRead('scene');
+    store.clear();
+    await expect(waiting).resolves.toBeNull();
+    expect(store.snapshot('scene')).toMatchObject({ status: 'unread', value: null });
+    await expect(store.afterRead('never-shown')).resolves.toBeNull();
+    stop();
+  });
+});

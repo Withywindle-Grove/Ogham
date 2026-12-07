@@ -29,6 +29,9 @@ const inGroupThen = (row: Record<string, unknown>, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
+/** What postgrest answers for a request whose signal was aborted before it went: nothing sent, nothing changed. */
+const ABORTED: Result = { data: null, error: { message: 'AbortError: This operation was aborted' } };
+
 /** The code every fake sign-in email "contains". */
 export const FAKE_EMAIL_CODE = '246810';
 
@@ -5673,13 +5676,20 @@ export function createFakeDb(): FakeWorld {
     },
     rpc: (name: string, args: Row) => {
       let tag: string | null = null;
+      let signal: AbortSignal | null = null;
       const call = {
         setHeader(_name: string, value: string) {
           tag = value;
           return call;
         },
+        /** As postgrest's: a call whose signal is aborted is never sent (taggedDb, a tap shown at once). */
+        abortSignal(given: AbortSignal) {
+          signal = given;
+          return call;
+        },
         then<A, B = never>(onDone?: (value: Result) => A, onFail?: (reason: unknown) => B) {
           const run = () => {
+            if (signal?.aborted) return ABORTED;
             const headers = new Headers(tag ? { 'x-grimoire-command': tag } : {});
             if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
             if (name === 'import_pack') return importPack(args);
@@ -5935,6 +5945,12 @@ class Query implements PromiseLike<Result> {
 
   private inserted: Row[] | null = null;
   private failure: Result['error'] = null;
+  /** Set by taggedDb for a tap shown at once: aborted, the request is never sent (postgrest's `.abortSignal`). */
+  private signal: AbortSignal | null = null;
+  abortSignal(signal: AbortSignal) {
+    this.signal = signal;
+    return this;
+  }
   /** The write fails with this database error (a duplicate key, say), changing nothing. */
   private failWith(error: NonNullable<Result['error']>) {
     this.failure = error;
@@ -6309,6 +6325,7 @@ class Query implements PromiseLike<Result> {
 
   /** Runs the query; a write is followed by an event for each changed row, like the database's trigger. */
   private run(): Result {
+    if (this.signal?.aborted) return ABORTED;
     if (this.failure) return { data: null, error: this.failure };
     const writing = this.inserted !== null || this.patch !== null || this.deleting;
     const before = writing ? snapshotLogged(this.tables) : null;
