@@ -28,7 +28,10 @@ export interface PackPlaces {
   before: PackEntry[];
 }
 
-/** A stored kind the app knows; any other reads as 'other', as the place's own card reads it (placePlay). */
+/**
+ * A stored kind the app knows; any other reads as 'other', as the place's own card reads it (placePlay). Safe only while
+ * the table's check and `PIECE_KINDS` hold the same list: the "did the GM edit this place?" test compares the kind.
+ */
 const pieceKind = (kind: string): PieceKind => PIECE_KINDS.find((known) => known === kind) ?? 'other';
 
 /**
