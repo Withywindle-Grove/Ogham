@@ -24,7 +24,7 @@ import type { EntrySection } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { bonusEndOf, endsAtRest, useBonusHpHeld } from './bonusHpHeld.ts';
+import { bonusEndOf, endsAtRest, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
 import { registry } from './services.ts';
 import { whoMayChange } from './whoMayChange.ts';
 import './BonusHpTake.css';
@@ -91,16 +91,24 @@ export function BonusHpTake({
   const { at, take } = can;
 
   /** How they end, from the grant's length: a rest's needs no clock; a length on it is read from the clock now. */
-  async function endsOf(duration: string): Promise<BonusHpEnd> {
+  async function endsOf(duration: string): Promise<BonusHpEnd | 'unread'> {
     if (!duration || endsAtRest(duration)) return bonusEndOf(duration, null, null);
+    // A length the app can't read ("until dawn") has no end to keep (#637); only a length on the clock needs the reads.
+    if (!lengthOnClock(duration)) return null;
     const [now, settings] = await Promise.all([loadClockNow(db, character.campaignId), loadCampaignSettings(db, character.campaignId)]);
-    return bonusEndOf(duration, campaignUnits(settings ?? null, rulesSets), now);
+    // Either read failing would keep the bonus with no end, or an end in the wrong units (#718).
+    if (now === null || settings === null) return 'unread';
+    return bonusEndOf(duration, campaignUnits(settings, rulesSets), now);
   }
 
   async function takeThem(amount: number) {
     if (busy) return;
     setBusy(true);
     const ends = await endsOf(at.duration);
+    if (ends === 'unread') {
+      setBusy(false);
+      return toast({ text: "Couldn't read the campaign's clock. Nothing was taken. Try again.", error: true });
+    }
     const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source: { id: sourceId, name: sourceName }, ends });
     if (!result.ok) {
       setBusy(false);

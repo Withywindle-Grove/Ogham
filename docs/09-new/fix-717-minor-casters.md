@@ -1,0 +1,1 @@
+- 2026-12-06 — [expedition] A character whose class has minor spells only (pp-13) is no caster at camp: the "Casters on watch" line leaves them out and Split evenly's last-watch rule ignores them; the line's words are unchanged; built in #717 (`campInfo`'s caster classes leave out `isMinorCaster`) — Francis, ⚑ #625 B at sitting C of #651 — GitHub issue #717

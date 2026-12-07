@@ -27,7 +27,7 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
   members: readonly CampMember[];
   mine: readonly CampMember[];
   watches: string[][];
-  /** Characters who cast (their class has spellcasting). */
+  /** Characters who cast (their class has spellcasting, minor spells only aside: #717). */
   casters: ReadonlySet<string>;
   /** The group's marching order, front to back (Split evenly follows it); anyone missing goes at the back, by name. */
   order?: readonly string[];

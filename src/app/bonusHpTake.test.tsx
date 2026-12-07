@@ -236,6 +236,33 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     expect(await screen.findByText('Took 3 bonus hit points from Bark sense')).toBeTruthy();
   });
 
+  // Purpose 4, when the clock can't be read (#718, item 1): a length on the clock whose clock read fails takes nothing and
+  // says so, rather than keeping bonus hit points with no end; a length the app can't read is still taken with no end.
+  // The clock fails only once the screen is open: on a player's own screen it comes in the campaign store's one first
+  // read, and a failed first read draws the Error line alone (pst-4), so the take's own clock read is the one that fails.
+  it('with the clock unread, a length on the clock takes nothing and says so; a length it cannot read is still taken', async () => {
+    const timed = { name: 'Bark sense', note: 'You feel the trees close by.', grantsTempHp: { formula: 'level', duration: '6 turns' } };
+    const { reed } = fenWorld({ trait: timed });
+    const { user, entry } = await openTrait('Bark sense');
+    const from = world.db.from.bind(world.db);
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    expect(await screen.findByText("Couldn't read the campaign's clock. Nothing was taken. Try again.")).toBeTruthy();
+    expect(actor(reed).bonus_hp ?? 0).toBe(0);
+    expect(screen.queryByText(/^Took /)).toBeNull();
+  });
+
+  it('with the clock unread, a length the app cannot read ("until dawn") is still taken with no end', async () => {
+    const { reed } = fenWorld({ trait: { ...BARK, grantsTempHp: { formula: 'level', duration: 'until dawn' } } });
+    const { user, entry } = await openTrait('Bark sense');
+    const from = world.db.from.bind(world.db);
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
+  });
+
   // Purpose 9.
   it('shows the button to someone who may not take them, and its tap says who may', async () => {
     fenWorld({ retired: true });

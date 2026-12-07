@@ -87,6 +87,21 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(raceEntry({ ...bonused, level: undefined }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
   });
 
+  it('a Counts line names a save’s tile by the word the tile shows (its short word), the save found by key or id (#718)', () => {
+    // Purpose: "shown on your … tile" names the tile by the save's short word, as the tile itself is labelled, not by the
+    // save's whole name, which a one-word tile doesn't show; the save itself keeps its whole name. A save the rules set
+    // lists by `id` is found the same way.
+    const saved: EntryContext = {
+      ...ctx,
+      level: 3,
+      rulesSets: [...rulesSets, { saveCategories: [{ key: 'doom', name: 'Doom ray or rot', short: 'Doom' }, { id: 'mire', name: 'Mire and murk' }] }],
+      all: ctx.all.map((e) => (e.kind === 'race' ? { ...e, data: { ...e.data, saveBonus: [{ bonus: 2, vs: 'rot', saves: ['doom'] }, { bonus: 1, vs: 'leeches', saves: ['mire'] }] } } : e)),
+    };
+    expect(raceEntry(saved, 'stone-kin')!.headings.filter((h) => h.label === 'Counts')).toEqual([
+      { label: 'Counts', text: '+2 to your Doom ray or rot save, vs rot only (shown on your Doom tile). +1 to your Mire and murk save, vs leeches only (shown on your Mire tile).' },
+    ]);
+  });
+
   it('the kindred and the calling carry their description, so the sheet and the review show it too', () => {
     // Purpose: wherever the class or kindred entry opens, its book paragraphs come with it (ruled 2026-11-07).
     const described: EntryContext = {
