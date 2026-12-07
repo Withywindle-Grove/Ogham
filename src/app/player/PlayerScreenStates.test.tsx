@@ -74,7 +74,20 @@ vi.mock('../../modules/expedition/sceneForPlayers.ts', async () => {
         rules.playFails -= 1;
         return null;
       }
+      // At hand's lines come in it too (perf P4, #728): the pack's read is held with it.
+      if (rules.packHold) await rules.packHold;
       return actual.readSceneForPlayers(...args);
+    },
+  };
+});
+// A player's sheet comes in the Player tab's one read (perf P4, #728): the sheet's read is held with it.
+vi.mock('../playerTabForPlayers.ts', async () => {
+  const actual = await vi.importActual<typeof import('../playerTabForPlayers.ts')>('../playerTabForPlayers.ts');
+  return {
+    ...actual,
+    readPlayerTabForPlayers: async (...args: Parameters<typeof actual.readPlayerTabForPlayers>) => {
+      if (rules.sheetHold) await rules.sheetHold;
+      return actual.readPlayerTabForPlayers(...args);
     },
   };
 });

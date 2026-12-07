@@ -27,7 +27,7 @@ import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitStep
 import { campaignChoices } from './weaponSetup.ts';
 import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
-import { PackScreen } from './PackScreen.tsx';
+import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedItemIds } from '../modules/expedition/activityPlay.ts';
@@ -44,7 +44,7 @@ import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
-import { CharacterSheet, type SheetPins } from './CharacterSheet.tsx';
+import { CharacterSheet, type SheetPins, type StoredSheet } from './CharacterSheet.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
@@ -56,7 +56,7 @@ import { PlayerStateLine } from './player/PlayerStates.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -152,6 +152,16 @@ export function PlayerScreen({
     if (!onStore) return undefined;
     return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members } : null;
   }, [onStore, shared, storeTime]);
+  // The Player tab's own parts (perf P4, #728): its character's sheet, the campaign's fields and companies, the sheet
+  // changes and the Carrying treasure switches, in one read beside the Scene's, while the Player tab (or Magic, whose
+  // casting status reads the sheet too) is shown. What the Scene's read holds (the play row, the lines, the carriers) is
+  // not read again.
+  const onTab = onStore && (tab === 'player' || tab === 'magic');
+  const fromTab = usePlayerTab(db, onTab ? user.id : null, campaign.id);
+  const playerTab = onTab ? fromTab.value : null;
+  const tabRetry = fromTab.retry;
+  // Refused, or no answer before the first: the tab's error with Try again (C11), as the Scene's read.
+  const tabFailed = onTab && (fromTab.status === 'refused' || (fromTab.failed && !playerTab));
   // The top row's heading (P3b): emptied with the rest when the read is refused (⚑ 18).
   const heading = !onStore ? undefined : fromStore.status === 'refused' ? { name: '', sigilAssetId: null } : (storeValue?.heading ?? null);
   // What is new for the character (K19b, K18c): the screen's one read, its own player's only; none in the GM's view (#158 ⚑ 4).
@@ -195,7 +205,9 @@ export function PlayerScreen({
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
   // What's ready and cast (the Magic tab) and which limited uses are spent (Traits).
   const [ownPlay, setPlay] = useState<CharacterPlay | null>(null);
-  const play = onStore ? (shared ? (shared.play.get(character.id) ?? readPlay(null)) : null) : ownPlay;
+  // One object per answer of the store (a character with no row reads as `readPlay(null)`), so the parts it feeds keep it.
+  const storePlay = useMemo(() => (shared ? (shared.play.get(character.id) ?? readPlay(null)) : null), [shared, character.id]);
+  const play = onStore ? storePlay : ownPlay;
   const [playVersion, setPlayVersion] = useState(0);
   // After a change of the play row here: read it again (on the store, the store reads again at once).
   const playChanged = useCallback(() => {
@@ -236,7 +248,7 @@ export function PlayerScreen({
   const [settingRead, setSettingRead] = useState<'reading' | 'failed' | 'read'>('reading');
   const [ownPlayFailed, setPlayFailed] = useState(false);
   // On the store: a refused read, or no answer before the first (C11's error with Try again).
-  const playFailed = onStore ? fromStore.status === 'refused' || (fromStore.failed && !shared) : ownPlayFailed;
+  const playFailed = onStore ? fromStore.status === 'refused' || (fromStore.failed && !shared) || (tab === 'player' && tabFailed) : ownPlayFailed;
   const [sheetPhase, setSheetPhase] = useState<'opening' | 'error' | 'ready'>('opening');
   const [packRead, setPackRead] = useState(false);
   const [opened, setOpened] = useState(false);
@@ -294,6 +306,7 @@ export function PlayerScreen({
     setSheetPhase('opening');
     setReadAgain((n) => n + 1);
     if (onStore) storeRetry();
+    if (onTab) tabRetry();
   };
   useEffect(() => {
     if (onStore) return;
@@ -328,7 +341,47 @@ export function PlayerScreen({
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
-  const storedCasting = useMemo(() => (storeLines === undefined ? undefined : storeLines && play ? { lines: storeLines, play } : null), [storeLines, play]);
+  // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits.
+  const storedCasting = useMemo(() => {
+    if (storeLines === undefined) return undefined;
+    if (!storeLines || !play) return null;
+    if (!onTab) return { lines: storeLines, play };
+    if (tabFailed) return { lines: storeLines, play, sheet: null };
+    return playerTab ? { lines: storeLines, play, sheet: playerTab.sheets.get(character.id) ?? null } : null;
+  }, [storeLines, play, onTab, tabFailed, playerTab, character.id]);
+  // The hosted sheet's reads from the store (P4): its own parts and the Scene's; a refused read is the sheet's error.
+  const storedSheet = useMemo((): StoredSheet | null | undefined => {
+    if (!onTab || tab !== 'player') return undefined;
+    const retry = () => {
+      tabRetry();
+      storeRetry();
+    };
+    if (tabFailed) return { sheet: null, fields: [], companies: [], changes: [], play: readPlay(null), lines: [], treasureSwitch: null, retry };
+    if (!playerTab || !shared || !storePlay) return null;
+    return {
+      sheet: playerTab.sheets.get(character.id) ?? null,
+      fields: playerTab.fields,
+      companies: playerTab.companies,
+      changes: playerTab.changes(character.id),
+      play: storePlay,
+      lines: shared.inventory?.lines ?? [],
+      treasureSwitch: playerTab.treasure.get(character.id) ?? null,
+      retry,
+    };
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry]);
+  // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches.
+  const storedPack = useMemo((): StoredPack | null | undefined => {
+    if (!onTab || tab !== 'player') return undefined;
+    if (tabFailed) return { lines: [], carriers: [], treasure: new Map(), equip: { play: readPlay(null), sheet: null }, retry: tabRetry, failed: true };
+    if (!playerTab || !shared || !storePlay) return null;
+    return {
+      lines: shared.inventory?.lines ?? [],
+      carriers: shared.carriers,
+      treasure: playerTab.treasure,
+      equip: { play: storePlay, sheet: playerTab.sheets.get(character.id) ?? null },
+      retry: storeRetry,
+    };
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, storeRetry, tabRetry]);
   const casting = useCastingStatus(db, user.id, character.campaignId, character.id, onStore ? 0 : logVersion, storedCasting);
 
   // The single top row: the campaign's sigil and name back to Your campaigns; the ⋯ holds the campaign's items
@@ -564,6 +617,7 @@ export function PlayerScreen({
               weaponRolls={weaponRollsOf}
               spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
               onRead={onPackRead}
+              stored={storedPack}
             />
             <div className="player__slot" ref={setLevelSlot} />
             <div className="player__slot" ref={setDetailsSlot} />
@@ -582,6 +636,7 @@ export function PlayerScreen({
               slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot }}
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
+              stored={storedSheet}
             />
           </TabPopUps>
           </div>

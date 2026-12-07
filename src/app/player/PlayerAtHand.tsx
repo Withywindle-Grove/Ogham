@@ -4,7 +4,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { OpenCampaign } from '../Campaigns.tsx';
 import type { WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
-import { PackScreen } from '../PackScreen.tsx';
+import { PackScreen, type StoredPack } from '../PackScreen.tsx';
 import { LightSpellSheet, PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSpells.tsx';
 
 /**
@@ -29,7 +29,10 @@ export function PlayerAtHand({
   extra = null,
   spells = null,
   onRead,
+  stored,
 }: {
+  /** The pack's reads from the campaign store (a player's own Player tab, perf P4); left out, it reads its own. */
+  stored?: StoredPack | null | undefined;
   /** Rows that join At hand after its items: the pinned traits (dec-13 C8). */
   extra?: ReactNode;
   /** The caster's setting, figures and play row, for the pinned spells' blocks; null for no spells to show. */
@@ -69,6 +72,7 @@ export function PlayerAtHand({
         extra={extra}
         first={spells && spellBlocks.length > 0 ? <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} /> : null}
         onRead={onRead}
+        {...(stored !== undefined ? { stored } : {})}
         />
       {spellOpen && spells && <LightSpellSheet db={db} user={user} input={spells} spell={spellOpen} onClose={() => setSpellOpen(null)} />}
     </>
