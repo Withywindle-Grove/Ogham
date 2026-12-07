@@ -217,3 +217,30 @@ describe('gates on several choices (of-12)', () => {
     expect(item(campaign({ 'fen-powder': 'flint' }), 'powder-horn').data.value).toEqual({ gp: 3 });
   });
 });
+
+// G6 (fixes loop 2, FX2-2): an invented supplement whose patch removes one of the base pack's entries (of-13,
+// `option: null`) under its own option's choice. The rules browser and the GM reference read the campaign's entries
+// through campaignEntriesInPlay, so the removed entry must be gone from that list while the choice is made.
+describe('an entry a supplement patch removes (G6)', () => {
+  const supplement: CampaignPack = { ...campaign().packs[0]!, id: 'link-2', packId: 'fixture-salt-supplement', name: 'Salt zine', shortName: 'Salt zine', kind: 'homebrew', priority: 2 };
+  const supplementEntries = [
+    { packId: 'fixture-salt-supplement', kind: 'option' as const, packEntryId: 'salt-marsh', name: 'Salt marsh', data: { id: 'salt-marsh', name: 'Salt marsh', default: 'on', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] } },
+    { packId: 'fixture-salt-supplement', kind: 'patch' as const, packEntryId: 'no-reed-staff', name: 'No reed staff', data: { id: 'no-reed-staff', byOption: 'salt-marsh=on', match: { kind: 'item', ids: ['reed-staff'] }, option: null } },
+  ];
+  const listed = (choice: 'on' | 'off') => campaignEntriesInPlay([...entries, ...supplementEntries], [campaign().packs[0]!, { ...supplement, optionChoices: { 'salt-marsh': choice } }]);
+
+  // Purpose: the rules browser (RulesBrowser.tsx builds its list with campaignEntriesInPlay) leaves out an entry an
+  // attached supplement's patch removes, and lists it again once the supplement's choice that removes it is off.
+  it("the rules browser's list leaves out the removed entry", () => {
+    expect(listed('on').some((e) => e.packEntryId === 'reed-staff')).toBe(false);
+    expect(listed('off').some((e) => e.packEntryId === 'reed-staff')).toBe(true);
+  });
+
+  // Purpose: the GM reference (GmReference.tsx, the same reader) leaves it out too, and keeps the base pack's other entries.
+  it("the GM reference's list leaves out the removed entry", () => {
+    const gm = listed('on');
+    expect(gm.some((e) => e.packEntryId === 'reed-staff')).toBe(false);
+    expect(gm.some((e) => e.packEntryId === 'lantern-warden')).toBe(true);
+    expect(gm.some((e) => e.packEntryId === 'salt-marsh')).toBe(true);
+  });
+});
