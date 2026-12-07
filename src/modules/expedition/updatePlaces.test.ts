@@ -5,12 +5,20 @@
 //     someone else is named and left;
 //   * a campaign the reader only plays in is named with its GM's name (the places are read by `loadMadePlaces`,
 //     tested in refreshPlaces.test.ts);
-//   * a read that fails gives null, so the preview says it couldn't load rather than leave the places out.
-import { beforeEach, describe, expect, it } from 'vitest';
+//   * a read that fails gives null, so the preview says it couldn't load rather than leave the places out;
+//   * Compare's parts are worked out when Compare opens, not for every kept place while the preview loads (#568, 5).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PackEntry } from '../library/packFile.ts';
+import { comparePlace } from './placeCompare.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
 import { loadOtherGmCampaigns, updatePlaces, type CampaignPackPlace } from './updatePlaces.ts';
+
+// The real compare, watched: the test counts when it runs.
+vi.mock('./placeCompare.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./placeCompare.ts')>();
+  return { ...real, comparePlace: vi.fn(real.comparePlace) };
+});
 
 const mill = (description: string, id = 'sunken-mill', name = 'The Sunken Mill'): PackPlaceEntry => ({
   packId: 'pack-fen',
@@ -53,8 +61,22 @@ describe('updatePlaces: the preview’s places', () => {
       ['Tam’s mill', 'Winter at Reedholm', 0],
       ['The Fen Lock', 'Winter at Reedholm', 1],
     ]);
-    expect(result.kept[0]!.compare.map((p) => p.label)).toEqual(['Name', 'What the players see']);
+    expect(result.kept[0]!.compare().map((p) => p.label)).toEqual(['Name', 'What the players see']);
     expect(result.others).toEqual([{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }]);
+  });
+
+  // Purpose (#568, item 5): the preview lists the kept places without comparing any; Compare works out one place's
+  // parts when it opens.
+  it('compares a kept place only when its Compare opens', () => {
+    const edited = { ...madeFrom(OLD[0]!, 'place-2', 'Winter at Reedholm'), name: 'Tam’s mill' };
+    const seen = madeFrom(OLD[1]!, 'place-3', 'Winter at Reedholm');
+    seen.pieces[0] = { ...seen.pieces[0]!, shown: true };
+    vi.mocked(comparePlace).mockClear();
+    const result = updatePlaces([edited, seen], OLD.map(asEntry), NEW.map(asEntry), []);
+    expect(result.kept).toHaveLength(2);
+    expect(comparePlace).not.toHaveBeenCalled();
+    expect(result.kept[1]!.compare().map((p) => p.label)).toEqual(['What the players see']);
+    expect(comparePlace).toHaveBeenCalledTimes(1);
   });
 
   it('gives empty lists when the campaigns made no place from the pack', () => {
