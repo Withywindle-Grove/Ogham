@@ -4,9 +4,9 @@
 // counter). Invented names only.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkPerfProject, DEVICES, envFromStatus, PerfStop, readArgs, resultOf, run } from './perf-run.mjs';
+import { checkPerfProject, DEVICES, envFromStatus, firstLines, nameAsThemselves, PerfStop, readArgs, resultOf, run, STOPPED_DIR } from './perf-run.mjs';
 
 const LOCAL = { VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'pk', SUPABASE_SECRET_KEY: 'sk' };
 
@@ -51,6 +51,45 @@ describe('the seven devices', () => {
   });
 });
 
+/** A stand-in database for one signed-in person: notes the profile update and answers with the named_at it is given. */
+function profileDb(namedAt, calls) {
+  return {
+    from: (table) => ({
+      update: (values) => ({
+        eq: (column, id) => ({
+          select: async (columns) => {
+            calls.push({ table, values, column, id, columns });
+            return { data: [{ named_at: namedAt }], error: null };
+          },
+        }),
+      }),
+    }),
+  };
+}
+
+describe('each person names themselves', () => {
+  // Purpose: each person saves their own name with their own session, so the app shows Your campaigns, not "What
+  // should we call you?" (the first CI run stopped there: a name set with the secret key never counts as chosen).
+  it('saves the name as the person and accepts a name that counts as chosen', async () => {
+    const calls = [];
+    await nameAsThemselves(profileDb('2026-12-07T00:00:00Z', calls), { id: 'u1', name: 'Sam' });
+    expect(calls).toEqual([{ table: 'profiles', values: { display_name: 'Sam' }, column: 'id', id: 'u1', columns: 'named_at' }]);
+  });
+
+  // Purpose: a name that still doesn't count as chosen stops the run before the browsers open, saying why.
+  it('stops when the name does not count as chosen', async () => {
+    await expect(nameAsThemselves(profileDb(null, []), { id: 'u1', name: 'Sam' })).rejects.toThrow(/What should we call you/);
+  });
+});
+
+describe('the first lines of a page', () => {
+  // Purpose: a stopped run prints a few lines of each page's text, blank lines left out.
+  it('keeps the first lines that have text', () => {
+    expect(firstLines('Your campaigns\n\n  Opening…  \nA\nB', 3)).toEqual(['Your campaigns', 'Opening…', 'A']);
+    expect(firstLines(undefined)).toEqual([]);
+  });
+});
+
 const rec = (device, path, start, end, method = 'GET') => ({ device, url: `http://127.0.0.1:54321/rest/v1/${path}`, method, start, end, bytes: 10 });
 
 describe('the phases of a run', () => {
@@ -76,13 +115,13 @@ describe('the phases of a run', () => {
 });
 
 /** Stand-in steps that note their order; `drive` gives records whose counts the test chooses. */
-function standIns(calls, { failDrive = false } = {}) {
+function standIns(calls, { failDrive = false, snapshot } = {}) {
   const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 0])), setupAt: 10, turnAt: 20, moveAt: 30 };
   return {
     buildWorld: async () => (calls.push('build'), { people: [] }),
     tearDown: async () => void calls.push('tear down'),
     startApp: async () => (calls.push('serve'), { url: 'http://localhost:5191/', stop: async () => void calls.push('stop serving') }),
-    openDevices: async () => (calls.push('open'), { records: [rec('scene-1', 'actors', 25, 26)], close: async () => void calls.push('close') }),
+    openDevices: async () => (calls.push('open'), { records: [rec('scene-1', 'actors', 25, 26)], snapshot, close: async () => void calls.push('close') }),
     drive: async () => {
       calls.push('drive');
       if (failDrive) throw new PerfStop('never went quiet');
@@ -116,5 +155,32 @@ describe('a run', () => {
     const out = mkdtempSync(join(tmpdir(), 'perf-'));
     await expect(run({ argv: ['--out', out], env: LOCAL, log: () => undefined, steps: standIns(calls, { failDrive: true }) })).rejects.toThrow('never went quiet');
     expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'close', 'stop serving', 'tear down']);
+  });
+
+  // Purpose: when the drive stops, the run prints what each device showed and saves their pictures in
+  // test-results/perf-count before the browsers close, then still fails and removes the campaign.
+  it('describes each device when the drive stops', async () => {
+    const calls = [];
+    const logged = [];
+    const out = mkdtempSync(join(tmpdir(), 'perf-'));
+    const snapshot = async (dir) => (calls.push(`snapshot ${dir}`), ['gm: http://localhost:5191/', '  What should we call you?']);
+    const steps = standIns(calls, { failDrive: true, snapshot });
+    await expect(run({ argv: ['--out', out], env: LOCAL, log: (line) => logged.push(line), steps })).rejects.toThrow('never went quiet');
+    expect(calls).toEqual(['build', 'serve', 'open', 'drive', `snapshot ${resolve(STOPPED_DIR)}`, 'close', 'stop serving', 'tear down']);
+    expect(logged.join('\n')).toContain('gm: http://localhost:5191/\n  What should we call you?');
+  });
+
+  // Purpose: a picture that can't be saved doesn't hide the reason the run stopped.
+  it('still fails with the drive error when the pictures cannot be saved', async () => {
+    const calls = [];
+    const out = mkdtempSync(join(tmpdir(), 'perf-'));
+    const snapshot = async () => {
+      throw new Error('disk full');
+    };
+    const logged = [];
+    const steps = standIns(calls, { failDrive: true, snapshot });
+    await expect(run({ argv: ['--out', out], env: LOCAL, log: (line) => logged.push(line), steps })).rejects.toThrow('never went quiet');
+    expect(logged.join('\n')).toContain("couldn't be saved: disk full");
+    expect(calls.at(-1)).toBe('tear down');
   });
 });

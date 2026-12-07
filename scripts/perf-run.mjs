@@ -108,7 +108,6 @@ async function buildWorld(project) {
       const email = `perf-${run}-${i}@grimoire.test`;
       const made = must(await admin.auth.admin.createUser({ email, password, email_confirm: true }), 'make a test person');
       world.people.push({ id: made.user.id, name, email });
-      must(await admin.from('profiles').update({ display_name: name, named_at: new Date().toISOString() }).eq('id', made.user.id), 'name a test person');
     }
     const [gm, ...players] = world.people;
     const campaign = must(await admin.from('campaigns').insert({ name: CAMPAIGN, created_by: gm.id }).select().single(), 'make the campaign');
@@ -132,6 +131,7 @@ async function buildWorld(project) {
     for (const person of world.people) {
       const db = createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false } });
       person.session = must(await db.auth.signInWithPassword({ email: person.email, password }), 'sign a test person in').session;
+      await nameAsThemselves(db, person);
     }
     return world;
   } catch (error) {
@@ -139,6 +139,28 @@ async function buildWorld(project) {
     throw error;
   }
 }
+
+/**
+ * A person saves their own name, signed in as themselves. The app's first-run screen "What should we call you?" stands
+ * in front of Your campaigns until the profile's name counts as chosen, and only its owner's own save marks it so (the
+ * database's mark_profile_named): a name set with the secret key leaves the question up (the first CI run, 2026-12-07).
+ */
+export async function nameAsThemselves(db, person) {
+  const saved = must(await db.from('profiles').update({ display_name: person.name }).eq('id', person.id).select('named_at'), `name ${person.name}`);
+  if (!saved?.[0]?.named_at) stop(`${person.name}'s name didn't count as chosen, so the app would ask "What should we call you?" before the campaign list.`);
+}
+
+/** The first lines of a page's visible text, blank lines left out, for a stopped run's report. */
+export function firstLines(text, count = 8) {
+  return String(text ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, count);
+}
+
+/** Where a stopped run leaves one picture per device (CI keeps the folder when the step fails, shard 1). */
+export const STOPPED_DIR = 'test-results/perf-count';
 
 /** Removes the campaign (with all its rows) and the seven people. */
 async function tearDown(world) {
@@ -209,7 +231,18 @@ async function openDevices(kind, project, world) {
       await new Promise((r) => setTimeout(r, 100));
     }
   };
-  return { devices, records, quiet, close: () => browser.close() };
+  /** For a stopped run: each device's address and the first lines of its visible text, and a picture of each in dir. */
+  const snapshot = async (dir) => {
+    mkdirSync(dir, { recursive: true });
+    const lines = [];
+    for (const { id, page } of devices) {
+      const text = await page.locator('body').innerText({ timeout: 5_000 }).catch(() => '(its text could not be read)');
+      await page.screenshot({ path: join(dir, `${id}.png`), fullPage: true }).catch(() => undefined);
+      lines.push(`${id}: ${page.url()}`, ...firstLines(text).map((line) => `  ${line}`));
+    }
+    return lines;
+  };
+  return { devices, records, quiet, snapshot, close: () => browser.close() };
 }
 
 const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
@@ -289,6 +322,18 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt }) {
 /** The real steps; the tests give their own to check the order and that the campaign is always removed. */
 export const perfRunSteps = { buildWorld, tearDown, startApp, openDevices, drive };
 
+/** When the drive stops: what each device shows, printed, with its picture saved under STOPPED_DIR. */
+async function describeStop(browsers, log) {
+  if (!browsers.snapshot) return;
+  const dir = resolve(STOPPED_DIR);
+  try {
+    const lines = await browsers.snapshot(dir);
+    log(`The run stopped. What each device showed (pictures in ${dir}):\n${lines.join('\n')}`);
+  } catch (error) {
+    log(`The run stopped, and the devices' pictures couldn't be saved: ${error?.message ?? error}`);
+  }
+}
+
 export async function run({ argv, env, log = console.log, steps = perfRunSteps }) {
   const args = readArgs(argv);
   // The project is checked before anything is made, served or opened.
@@ -301,7 +346,13 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
     try {
       const browsers = await steps.openDevices(args.browser, project, world);
       try {
-        const times = await steps.drive(browsers, app.url);
+        let times;
+        try {
+          times = await steps.drive(browsers, app.url);
+        } catch (error) {
+          await describeStop(browsers, log);
+          throw error;
+        }
         const result = resultOf(browsers.records, times);
         const where = project.local ? 'a local Supabase' : 'the test project (times reported only, ruling B8)';
         const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}`;
