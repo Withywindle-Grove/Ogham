@@ -23,6 +23,8 @@
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
 //   &skills=1   Wren is a level 3 Lantern Warden with two skills (the pop-up scene); off by default, so the
 //               gallery's pictures of Wren stay as they are
+//   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
+//               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list, `way` one way chosen,
@@ -2941,7 +2943,17 @@ const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
-if (encounterRun) {
+const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
+if (popupsFit) {
+  // Pop-ups fit the screen (FX2-7, #748; frame 72-B3): every form of the pop-up opened on a scrolled page.
+  const { PopupsFitLayoutPage } = await import('../gallery/PopupsFitSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <PopupsFitLayoutPage />
+    </StrictMode>,
+  );
+} else if (encounterRun) {
   // The encounter run alone (the encounter loop, EN3a; page 65): no screen opens it until EN4's Start encounter, so the
   // page opens it over a plain page, the GM signed in, on a waiting encounter of its own.
   const { EncounterRunLayoutPage, LAYOUT_RUN_ENCOUNTER } = await import('../gallery/EncounterRunSpecimens.tsx');

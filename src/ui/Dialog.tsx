@@ -193,6 +193,47 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
   }, [card]);
 }
 
+/**
+ * Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the part that scrolls (the card, or Side's
+ * body) holds more than it shows. Exported for the tests.
+ */
+export function overflows(card: HTMLElement): boolean {
+  const scroller = card.querySelector<HTMLElement>(':scope > .dialog__side-body') ?? card;
+  return scroller.scrollHeight > scroller.clientHeight + 1;
+}
+
+/**
+ * Pop-ups fit the screen (FX2-7): keeps the card's `--dialog-head-block` at its head's height (a strip that sticks in
+ * the card, the long table's, sticks under the head, which stays in view), and says whether its words are longer than
+ * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize and when its content changes.
+ */
+function useFit(card: RefObject<HTMLElement | null>): boolean {
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    let open = true;
+    const run = () => {
+      if (!open) return;
+      const head = el.querySelector<HTMLElement>(':scope > .dialog__head');
+      el.style.setProperty('--dialog-head-block', `${head?.offsetHeight ?? 0}px`);
+      setLong(overflows(el));
+    };
+    run();
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
+    size?.observe(el);
+    const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
+    content?.observe(el, { subtree: true, childList: true, characterData: true });
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    return () => {
+      open = false;
+      size?.disconnect();
+      content?.disconnect();
+    };
+  }, [card]);
+  return long;
+}
+
 /** Whether this pop-up is the newest one open (each opens into the body, so the last in the page is on top). */
 function onTop(card: HTMLElement | null): boolean {
   const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
@@ -323,6 +364,7 @@ export function Dialog({
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
   const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !side;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
@@ -465,7 +507,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
