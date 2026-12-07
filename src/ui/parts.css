@@ -139,6 +139,25 @@
   gap: var(--space-2);
 }
 
+/* Button row, variant "grid" (fx2-24; page 72, 72-G1, P5): two equal columns 8 px apart, the rows going on past four;
+   an odd last button alone at the left. A name wraps inside its button, never past it; the chosen one is bold as well
+   as washed and edged (the switch's mark, as built). */
+.button-row--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.button-row--grid > button {
+  min-width: 0;
+  min-height: var(--tap);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.button-row--grid > button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+}
+
 /* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
    doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
 .button-row--answers {
