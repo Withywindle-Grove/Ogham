@@ -594,11 +594,15 @@ const newRow = `<div class="row" style="background:var(--selected)"><span class=
 const libTop = (pri = true) => `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4);flex-wrap:wrap">${btn('Import a file…', { pri })}${btn('Make a pack')}</div>`;
 const importing = `<div class="result" role="status"><div class="h">Importing The Sunken Mill…</div><p class="sub" style="margin:var(--space-1) 0 0">Saving its maps: 3 of 5.</p><div class="prog"><i style="width:60%"></i></div></div>`;
 // finding 20: the icon set's tick, not a glyph
-const imported = (open) => `<div class="result" role="status"><div class="h"><span class="tick">${IC.check}</span>The Sunken Mill is in your library.</div>
+const imported = (open, o = {}) => `<div class="result" role="status"><div class="h"><span class="tick">${IC.check}</span>The Sunken Mill is in your library.</div>${o.top || ''}
   <p style="margin:var(--space-1) 0 var(--space-2)">An adventure: 14 places, 22 people and creatures, 9 tables and 5 maps.</p>
   <div class="fold" role="button" aria-expanded="${!!open}">${open ? IC.chevd : IC.chev}<span>3 things the pack didn’t say clearly</span></div>
   ${open ? `<ul style="margin:0 0 var(--space-2);padding-left:var(--space-5)"><li>The Mill-race names a map that isn’t in the file. Add it from the Mill-race’s page, with + Map.</li><li>Old Gristle’s stat line names a weapon the pack doesn’t have. Its damage shows as the pack wrote it; roll it at the table.</li><li>Two tables share the name “Mill sounds”. Both are kept; each says its page.</li></ul>` : ''}
-  <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it', { pri: true })}</div></div>`;
+  <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it', { pri: !o.top })}</div></div>`;
+// Added at sitting B (B3), for Francis's yes at sitting C: fxl-9's row and fxl-12's Undo, today's built look
+// (PicturesLeftBehindRow; ImportedPanel's foot: Undo at the left, Import the .zip… the accent), at the top of the card
+const leftBehindTop = `<div style="border-bottom:var(--line-hair) dotted var(--rule);padding:var(--space-2) 0;margin-bottom:var(--space-2)"><div style="display:flex;gap:var(--space-2);align-items:flex-start"><span style="color:var(--warning)">${IC.warn}</span><span><b>4 pictures did not come with this file.</b><br><span style="font-size:var(--text-14);color:var(--muted)">A .pack.json holds the pack’s words only. Its pictures are in the pack’s .zip: import that file to bring them.</span></span></div><div style="display:flex;gap:var(--space-2);justify-content:space-between;margin-top:var(--space-2)">${btn('Undo')}${btn('Import the .zip…', { pri: true })}</div></div>`;
+const H2b = (m) => `<div class="${m} blib" style="width:var(--device-tablet-w);max-width:100%;box-sizing:border-box;background:var(--page);color:var(--ink);padding:var(--space-4)">${imported(false, { top: leftBehindTop })}</div>`;
 
 // ---- pass 5: the whole built screen behind every tablet frame (Francis, 7 Dec: "A"). Drawn from the built pictures of
 // the pairs page; invented data. Only the parts a ruling changes differ, each named in its caption. ----
@@ -816,7 +820,7 @@ ${frame('72-G3', '<b>Item 12, set.</b> The head reads “Session 2.”; the toas
 
 <h1>H. The pack import, on the built Rules library (fx2-11, fx2-25)</h1>
 ${frame('72-H1', '<b>Importing; finding 5.</b> After Save to your library, the card stands where the built preview stood, at the top, the screen at its top (10a): what it is doing, with a bar. Import a file steps down while it runs; a second tap gets the toast drawn.', pair(H1))}
-${frame('72-H2', '<b>Imported.</b> In place of the built toast: the card says what came in; what the pack did not say clearly is folded; the new pack’s row is marked in the list; Browse it the one accent.', pair(H2))}
+${frame('72-H2', '<b>Imported.</b> In place of the built toast: the card says what came in; what the pack did not say clearly is folded; the new pack’s row is marked in the list; Browse it the one accent.', `${pair(H2)}<p class="cap"><b>Added at sitting B (B3), for Francis’s yes at sitting C.</b> The card alone, after an Update that left pictures behind. The “pictures did not come” row and the Undo keep today’s built look, at the top of the card: the warning sign, the line and where the pictures are; Undo at the left, as built. “Import the .zip…” is the one accent, so Browse it steps down. A first import has no Undo, as built; with no pictures left behind the card is as drawn above. No other frame is changed.</p>${pair(H2b)}`)}
 ${frame('72-H3', '<b>The fold opened; finding 4.</b> Each line says what is wrong and what to do about it.', pair(H3))}
 
 <h1>P. Phone, 375 by 812: approved by Claude, 7 Dec, after the impeccable audit (findings 1, 16 to 24)</h1>
