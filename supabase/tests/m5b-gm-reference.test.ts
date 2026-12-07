@@ -21,6 +21,13 @@ async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand
 
 const SECRET = 'The heron feast hides the smugglers';
 const OVERRIDE_SECRET = 'At high tide the crypt door opens';
+const OMEN = 'Three crows mean the bridge will fall';
+const OVERRIDE_OMEN = 'At high tide the crows lie';
+const LORE = 'The ferryman is the drowned abbot';
+const OVERRIDE_LORE = 'At high tide the abbot walks the causeway';
+const WEATHER = 'The fog hides the reavers';
+const OVERRIDE_WEATHER = 'At high tide the fog brings the reavers ashore';
+const LISTED_SECRETS = [OMEN, OVERRIDE_OMEN, LORE, OVERRIDE_LORE, WEATHER, OVERRIDE_WEATHER];
 const panel = (text: string) => [{ id: 'saints', title: "Saints' days", entries: [{ heading: 'Feast of the Heron', text }] }];
 
 let packId = '';
@@ -39,6 +46,27 @@ beforeAll(async () => {
           gmReference: panel(SECRET),
           byOption: { 'tides=on': { gmReference: panel(OVERRIDE_SECRET), initiative: { note: 'Tides first.' } } },
         },
+        // FX2-1 (G3, #742): sections the rules set's own gmOnly list names, one marked "gmOnly": true, and an override
+        // carrying each.
+        {
+          id: 'heron-lore',
+          name: 'Heron lore',
+          initiative: { note: 'Each side rolls.' },
+          gmOnly: ['lore', 'weather'],
+          lore: { text: LORE },
+          weather: { note: WEATHER },
+          omens: { gmOnly: true, text: OMEN },
+          gmReference: panel(SECRET),
+          byOption: {
+            'tides=on': {
+              initiative: { note: 'Tides first.' },
+              gmReference: panel(OVERRIDE_SECRET),
+              omens: { text: OVERRIDE_OMEN },
+              lore: { text: OVERRIDE_LORE },
+              weather: { note: OVERRIDE_WEATHER },
+            },
+          },
+        },
       ],
     }),
   );
@@ -54,7 +82,8 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-const rulesOf = async (person: Person) => ((await loadCampaignEntries(asDb(person), world.campaignId)) ?? []).find((e) => e.kind === 'rulesSet');
+const rulesOf = async (person: Person, id = 'heron-rules') =>
+  ((await loadCampaignEntries(asDb(person), world.campaignId)) ?? []).find((e) => e.kind === 'rulesSet' && e.packEntryId === id);
 
 describe('a rules set’s GM reference panels', () => {
   it('never reach a player’s device, in the rules set or in an optional rule’s override; the rest still does', async () => {
@@ -71,5 +100,28 @@ describe('a rules set’s GM reference panels', () => {
     const whole = await rulesOf(world.gm);
     expect(whole?.data.gmReference).toEqual(panel(SECRET));
     expect(whole?.data.byOption).toMatchObject({ 'tides=on': { gmReference: panel(OVERRIDE_SECRET) } });
+  });
+});
+
+describe('a rules set’s GM-only sections, named in its gmOnly list or marked (FX2-1, G3, #742)', () => {
+  // Purpose: a player of the campaign reads no GM reference, no GM-only section (marked, or named in the rules set's
+  // gmOnly list, weather included) and no optional rule's override carrying any of them, in the campaign's read or in
+  // the table itself; the rest of the rules set and of its override still reaches them.
+  it('never reach a player’s device, in the rules set or in an optional rule’s override', async () => {
+    const seen = await rulesOf(world.playerA, 'heron-lore');
+    expect(seen?.data).toMatchObject({ initiative: { note: 'Each side rolls.' } });
+    expect(seen?.data.byOption).toEqual({ 'tides=on': { initiative: { note: 'Tides first.' } } });
+    const read = JSON.stringify(seen);
+    const raw = JSON.stringify(must(await world.playerA.db.from('library_entries').select('data').eq('pack_id', packId)));
+    for (const secret of [SECRET, OVERRIDE_SECRET, ...LISTED_SECRETS]) {
+      expect(read).not.toContain(secret);
+      expect(raw).not.toContain(secret);
+    }
+  });
+
+  // Purpose: the GM still reads every section and override whole.
+  it('reach the GM whole', async () => {
+    const whole = JSON.stringify(await rulesOf(world.gm, 'heron-lore'));
+    for (const secret of [SECRET, OVERRIDE_SECRET, ...LISTED_SECRETS]) expect(whole).toContain(secret);
   });
 });

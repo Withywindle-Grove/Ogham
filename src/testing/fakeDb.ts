@@ -475,11 +475,15 @@ export function createFakeDb(): FakeWorld {
     const forPlayers = (seasons: unknown) =>
       Array.isArray(seasons) ? seasons.map((s) => (s && typeof s === 'object' ? Object.fromEntries(Object.entries(s as Row).filter(([k]) => k !== 'start' && k !== 'encounterSwap')) : s)) : seasons;
     const seasonsLeak = entry.kind === 'rulesSet' && JSON.stringify(forPlayers(data.specialSeasons)) !== JSON.stringify(data.specialSeasons);
+    const playersOverrides = entry.kind === 'rulesSet' ? overridesForPlayers(data, forPlayers) : null;
+    const overridesLeak = playersOverrides !== null && JSON.stringify(playersOverrides) !== JSON.stringify(data.byOption);
     const sections =
       entry.kind === 'rulesSet'
         ? Object.entries(data)
-            .filter(([key, value]) => ['monsters', 'magicItems', 'procedures'].includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
+            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
             .map(([key]) => key)
+            // An optional rule's override that carries a hidden section is kept apart whole; players get it without.
+            .concat(overridesLeak ? ['byOption'] : [])
         : // A patron's cult and stat block are the GM's (20261111130000_dec_1a_patrons.sql).
           entry.kind === 'patron'
           ? PATRON_GM_FIELDS.filter((key) => key in data)
@@ -506,6 +510,7 @@ export function createFakeDb(): FakeWorld {
       const magic = data.magicItems as Row | undefined;
       if (entry.kind === 'rulesSet' && magic && typeof magic.charges === 'object') visible.magicItems = { charges: magic.charges };
       if (seasonsLeak) visible.specialSeasons = forPlayers(data.specialSeasons);
+      if (overridesLeak) visible.byOption = playersOverrides;
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);
       tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
@@ -5556,6 +5561,36 @@ export function createFakeDb(): FakeWorld {
 }
 
 let createdOrder = 0;
+
+/** A rules set's sections players never read (07 GM-only sections; G-45 gmReference): private.overrides_for_players. */
+const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
+
+/**
+ * A rules set's optional rules' overrides as players read them (private.overrides_for_players, newest in
+ * …_fx2_742_gm_only_list_in_overrides.sql): each override loses the GM-only sections, those marked `"gmOnly": true` in
+ * the rules set or in the override, and those the rules set's own `gmOnly` list names (#742), keeping magicItems.charges
+ * and the players' special seasons. Null when the rules set has no overrides.
+ */
+function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) => unknown): Row | null {
+  const byOption = data.byOption;
+  if (!byOption || typeof byOption !== 'object' || Array.isArray(byOption)) return null;
+  const isMarked = (value: unknown) => value !== null && typeof value === 'object' && (value as Row).gmOnly === true;
+  const names = [
+    ...RULES_SET_SECRET_SECTIONS,
+    ...Object.entries(data).filter(([, value]) => isMarked(value)).map(([key]) => key),
+    ...(Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).map(String) : []),
+  ];
+  return Object.fromEntries(
+    Object.entries(byOption as Row).map(([spec, override]) => {
+      if (!override || typeof override !== 'object' || Array.isArray(override)) return [spec, override];
+      const out = Object.fromEntries(Object.entries(override as Row).filter(([key, value]) => !names.includes(key) && !isMarked(value)));
+      const charges = ((override as Row).magicItems as Row | undefined)?.charges;
+      if (charges && typeof charges === 'object' && !Array.isArray(charges)) out.magicItems = { charges };
+      if (Array.isArray(out.specialSeasons)) out.specialSeasons = seasonsForPlayers(out.specialSeasons);
+      return [spec, out];
+    }),
+  );
+}
 
 /**
  * The labels an entry hides one by one (`"fields.<label>"` in gmOnly, G-70; private.one_hidden_labels): only labels its
