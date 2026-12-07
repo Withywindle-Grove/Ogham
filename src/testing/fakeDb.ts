@@ -245,6 +245,16 @@ export function createFakeDb(): FakeWorld {
     check_reveals: [],
   };
   const files = new Map<string, Blob>();
+  // Like the hosted storage in front of `pack-files` (#769, proved on TEST): a download keeps the file it first served
+  // at its address (the path and any cacheNonce) and serves it again after the file is replaced (the hosted one, for up
+  // to about a minute). A pack's file lists with its last save's stamp (`updated_at`), new for each file saved.
+  const packReads = new Map<string, Blob>();
+  const savedStamps = new WeakMap<Blob, string>();
+  let saves = 0;
+  const savedAt = (blob: Blob | undefined) => {
+    if (blob && !savedStamps.has(blob)) savedStamps.set(blob, `save-${++saves}`);
+    return blob ? savedStamps.get(blob) : undefined;
+  };
 
   // Like the storage rules: the GM, or whoever uploaded a portrait, may write or remove its file;
   // members may read files they can see (portraits are visible to all members).
@@ -5459,12 +5469,16 @@ export function createFakeDb(): FakeWorld {
           const may = bucket === 'pack-files' && !!pack && (pack.owner_user_id === me() || tables.campaign_packs.some((cp) => cp.pack_id === folder && isGmOf(cp.campaign_id)));
           const prefix = `pack-files/${folder}/`;
           const names = may ? [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)) : [];
-          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name })), error: null };
+          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: savedAt(files.get(prefix + name)) })), error: null };
         },
-        async download(path: string) {
+        async download(path: string, options?: { cacheNonce?: string }) {
           const listed = await this.list(path.split('/')[0] ?? '');
           const blob = listed.data.some((file) => file.name === path.split('/')[1]) ? files.get(`pack-files/${path}`) : undefined;
-          return blob ? { data: blob, error: null } : { data: null, error: { message: 'Object not found' } };
+          if (!blob) return { data: null, error: { message: 'Object not found' } };
+          const address = `${path}?cacheNonce=${options?.cacheNonce ?? ''}`;
+          const served = packReads.get(address) ?? blob;
+          packReads.set(address, served);
+          return { data: served, error: null };
         },
         async upload(path: string, blob: Blob) {
           // The buckets take four types of picture (#441, #454).
