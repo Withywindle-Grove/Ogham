@@ -1,10 +1,10 @@
 // The burden's levels as a pop-up in the GM's character overview and creation's Gear step (d5-19, 2026-11-20; row C7
 // of plan test-feedback-2026-11-19; the pop-up is frame M2h of december/26, approved 2026-11-19 with fixes), in a real
 // browser on a phone (375 px) and a tablet held sideways (1180 px), in light and dark. Purposes, in plain words:
-//   1. In the GM's overview of Wren (itself a pop-up), a tap on the burden opens the "Burden" pop-up over it. The
+//   1. In the GM's overview of Wren (itself a pop-up), a tap on the burden opens the "Encumbrance" pop-up over it (fx2-15; was "Burden"). The
 //      pop-up keeps its own form, the Sheet in the book's format as on the Player tab, not the overview's card; the
 //      overview stays open and its load doesn't move; nothing opens in place; nothing runs past the screen, nothing is
-//      under 14 px, and it passes the accessibility check. Escape closes the Burden pop-up alone and focus is back on
+//      under 14 px, and it passes the accessibility check. Escape closes the Encumbrance pop-up alone and focus is back on
 //      the burden.
 //   2. In creation's Gear step (?gear=1, a kit taken), the same tap opens the same pop-up in the same form, and the
 //      step under it doesn't move; Escape closes it and focus is back on the burden.
@@ -55,12 +55,12 @@ async function toGear(page: Page) {
 
 /** The Burden pop-up in its own form: the Sheet, in the book's format (red heading, "Got it"), as on the Player tab. */
 async function expectBurden(page: Page) {
-  const dialog = page.getByRole('dialog', { name: 'Burden' });
+  const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveClass(/\bdialog--sheet\b/);
   await expect(dialog).toHaveClass(/\bdialog--book\b/);
   await expect(dialog.getByRole('button', { name: 'Got it' })).toBeVisible();
-  await expect(dialog.getByRole('region', { name: 'Burden by weight' })).toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
   await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
   await expect(page.locator('.pack__explain')).toHaveCount(0);
   return dialog;

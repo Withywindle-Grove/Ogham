@@ -2,8 +2,7 @@
 // screen row is pictured and checked against, so the screen is full as frame P1 of december/14 draws it. Only with
 // `?p1=1`, in its own campaign ("The Storm Lantern Road"), so no other page's pictures change. Sam plays it.
 //   Brannoch Fenward, a level 3 Lantern Warden of the bog folk on the invented fixture pack (Fen sample): six scores,
-//   five saves (the fixture's mire and four more, named by the rules set above, as frame P1 draws five), movement
-//   in paces under the name "Speed" (as P1 says it),
+//   five saves (the fixture's mire and four more, named by the rules set above, as frame P1 draws five), movement in paces under the name "Speed" (as P1 says it),
 //   armour class (a waxed coat over the unarmoured 10) and an attack; Steady flame, a trait with uses;
 //   a reed spear in hand; an eel knife pinned to At hand (not in hand, so it shows Wield); a storm lantern lit with
 //   4 of 6 turns left and three flasks of lamp oil (so its line reads "Lit, 4 turns left. 3 refills left" and Refill
@@ -16,6 +15,7 @@ import { addTimedStatuses, TIMED_CONDITIONS } from './layoutTimedStatuses.ts';
 import { addWards, WARD_ABILITY, WARD_CONDITIONS } from './layoutCapWards.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, PICKED_LONG_HEAD, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
+import { addBurden } from './layoutP1Burden.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong',
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999',
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -95,8 +95,7 @@ export async function addP1Character(
 ): Promise<string> {
   const campaign = world.addCampaign(P1_CAMPAIGN, gm);
   const fromClass = head === 'fromclass';
-  // The load tracked in coins (dec-13 C10), by the fixture's own tiers, so Movement shows its load card as P1 draws it.
-  // `armour`: the load by armour worn and treasure carried (pss-12), by invented armour rules below.
+  // The load tracked in coins (dec-13 C10), by the fixture's own tiers, so Movement shows its load card as P1 draws it. `armour`: the load by armour worn and treasure carried (pss-12), by invented armour rules below.
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: head === 'armour' ? 'armour' : 'coin' } } });
   // The fixture pack, as the ?full=1 page loads it.
   world.tables.packs.push({ id: 'pack-p1-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-15T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
@@ -315,6 +314,7 @@ export async function addP1Character(
   if (head === 'armour') line('line-p1-pearls', 'Pouch of river pearls', { category: 'gear', weight_coin: 120, item_data: { treasure: true } });
   // Over the most (dec-13 C10's messy data): 999 bundles of reeds, a coin's weight each.
   if (head === 'heavy') line('line-p1-reeds', 'Bundle of reeds', { weight_coin: 1, qty: 999, stack: 999 });
+  addBurden(world, { gm, campaign, head, entry, line }); // `burdennames`, `burdenown`, `burden999` (FX2-5; layoutP1Burden.ts).
   // At hand's stacked buttons (dec-13 C6; frames P1, P2): a bow with its quiver (Quiver beside Wield, its line naming
   // the arrows), an axe with a long name and its grip (Grip beside Wield), a wand with charges (Use). Invented.
   if (head === 'modes') {

@@ -5356,7 +5356,7 @@ describe('the Pack tab (M4 step 4)', () => {
     packWorld('coin');
     const user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Unhurried' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Unhurried,/ })).toBeTruthy();
     expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
     expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
 
@@ -5388,7 +5388,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     const banner = await screen.findByText('Wren is now Loaded');
     expect(banner.className).toBe('pack__banner pack__banner--warn');
-    expect(screen.getByRole('button', { name: 'Loaded' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Loaded,/ })).toBeTruthy();
   });
 
   it('Drop on a stack asks how many, from the whole stack; the item closes after and the toast offers Undo (B23, B24)', async () => {
@@ -5661,9 +5661,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByText('8 of 14 slots')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Laden' }));
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(within(burden).getByRole('region', { name: 'Burden by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden,/ }));
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
     // Each level is said once, in the table: its effect is not listed under it (fb-3, approved with this fix 2026-11-21).
     expect(burden.querySelectorAll('.book-line')).toHaveLength(0);
     expect(burden.textContent).not.toContain('Crawling');
@@ -5678,11 +5678,11 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Bedroll', { slots: 6 });
     const user = openApp();
     await openPack(user);
-    const tier = screen.getByRole('button', { name: 'Laden' });
+    const tier = screen.getByRole('button', { name: /^Encumbrance: Laden,/ });
     await user.click(tier);
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(burden).getByText('Laden: 8 of 14 slots.')).toBeTruthy();
-    const rows = within(within(burden).getByRole('region', { name: 'Burden by slots' })).getAllByRole('row').slice(1);
+    const rows = within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Light6 slots', 'Laden, yours10 slots', 'Straining14 slots']);
     // Each level is said once, in the table: no effect line under it, and the limit, already in the first line and the
     // table, is not said again (fb-3; approved from the built screen with this fix, 2026-11-21).
@@ -5690,7 +5690,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(within(burden).getByText('From your setting: Fen Rules')).toBeTruthy();
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Burden' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(document.activeElement).toBe(tier);
   });
 
@@ -5700,7 +5700,7 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Rope');
     let user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Move 70 ft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Pearls.*Treasure.*3 coins’ weight, counted/ })).toBeTruthy();
     // Open the first time on a device (ruled 2026-10-26).
     expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
