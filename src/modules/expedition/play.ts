@@ -394,20 +394,22 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
   const rows = (data ?? []) as Record<string, unknown>[];
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
-    if (!r) return [];
-    const first = Array.isArray(r.classes) ? (r.classes[0] as { classRef?: unknown } | undefined) : undefined;
-    return [
-      {
-        ref: toCharacterRef(r as Parameters<typeof toCharacterRef>[0]),
-        name: String(r.name ?? ''),
-        level: typeof r.level === 'number' ? r.level : 1,
-        classRef: typeof first?.classRef === 'string' ? first.classRef : null,
-        raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
-        hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
-        hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
-      },
-    ];
+    return r ? [wentCharacterOf(r)] : [];
   });
+}
+
+/** One character as `loadWhoWent` gives it, from its row (or the campaign store's party part, perf P3d, #738). Pure. */
+export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
+  const first = Array.isArray(r.classes) ? (r.classes[0] as { classRef?: unknown } | undefined) : undefined;
+  return {
+    ref: toCharacterRef(r as Parameters<typeof toCharacterRef>[0]),
+    name: String(r.name ?? ''),
+    level: typeof r.level === 'number' ? r.level : 1,
+    classRef: typeof first?.classRef === 'string' ? first.classRef : null,
+    raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
+    hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
+    hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
+  };
 }
 
 // Commands ---------------------------------------------------------------------------------------------------------

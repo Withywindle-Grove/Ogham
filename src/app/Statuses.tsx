@@ -21,7 +21,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { inUnit, toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
-import { campaignUnits, loadParty } from '../modules/expedition/play.ts';
+import { campaignUnits, loadParty, type WentCharacter } from '../modules/expedition/play.ts';
 import { anyCaps, capAsk, capAskTitle, capLine, capOn, capSource, castersFor, capsOfClass, runningUnder, runningWords, type CapAsk, type Caster } from '../modules/expedition/statusCaps.ts';
 import {
   addStatus,
@@ -98,10 +98,18 @@ export interface StatusBook {
   names?: ReadonlyMap<string, string>;
 }
 
-/** pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. */
-async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEntry[] | undefined): Promise<Pick<StatusBook, 'casters' | 'names'>> {
+/**
+ * pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. `stored`: the
+ * party and the names from the campaign store (perf P3d, #738), read there instead.
+ */
+async function loadCasters(
+  db: Db,
+  campaignId: string,
+  all: readonly ResolvedEntry[] | undefined,
+  stored?: { party: WentCharacter[]; names: ReadonlyMap<string, string> },
+): Promise<Pick<StatusBook, 'casters' | 'names'>> {
   if (!anyCaps(all)) return {};
-  const [party, actors] = await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
+  const [party, actors] = stored ? [stored.party, stored.names] : await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
   // Unread, the caps count nothing on this device until the next read (the add still goes on, uncounted).
   if (!party) return {};
   // A ward may be on anyone the reader sees, a hireling too: their names from every actor read, the party's as a fallback.
@@ -117,15 +125,15 @@ async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEnt
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
- * read is still out, so nothing is read yet); the campaign's settings and setting rules stay outside the store (pa-9)
- * and are read here as before.
+ * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the campaign's
+ * settings and setting rules stay outside the store (pa-9) and are read here as before.
  */
 export function useStatusBook(
   db: Db,
   user: CurrentUser,
   campaignId: string,
   refresh: number,
-  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null } } | null,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string> } | null,
 ): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
@@ -134,6 +142,8 @@ export function useStatusBook(
   const storedStatuses = stored?.statuses;
   const storedNow = stored ? (stored.scene.clock?.seconds ?? 0) : undefined;
   const storeUnread = stored === null;
+  const storedParty = stored?.party;
+  const storedNames = stored?.names;
   useEffect(() => {
     if (storeUnread) return;
     let current = true;
@@ -146,7 +156,7 @@ export function useStatusBook(
     ]).then(async ([statuses, secrets, now, settings, setting]) => {
       if (!current) return;
       if (!statuses || !secrets || now === null) return setBook('error');
-      const caps = await loadCasters(db, campaignId, setting?.all);
+      const caps = await loadCasters(db, campaignId, setting?.all, storedParty && storedNames ? { party: storedParty, names: storedNames } : undefined);
       if (!current) return;
       setBook({
         campaignId,
@@ -164,7 +174,7 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }

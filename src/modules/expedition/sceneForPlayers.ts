@@ -17,8 +17,14 @@
 // Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
 // town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
 // known places already in the answer; the revealed maps' files stay outside).
+//
+// Perf P3d (#738) adds the Player screen's host (`host`, in `shared`: the reader's own characters as their rows, their
+// alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
+// characters, as the core readers a module may not import do) and the status book's casters (`party` and `names`, in
+// `time`). The "From your GM" line's hand-overs are the log and stay outside (pa-9).
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
+import { fieldDefinitionsOf, type FieldDefinition } from '../characters/fields.ts';
 import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
 import { readPlay, type CharacterPlay } from '../characters/playState.ts';
 import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
@@ -35,7 +41,7 @@ import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type Shared
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
-import { readScene, type SceneState } from './play.ts';
+import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
 import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts';
 import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
@@ -99,6 +105,25 @@ export interface PlayersShared {
   requests: Request[];
   /** loadMarchingOrders (perf P3c): each group's marching order, by group. */
   marchingOrders: MarchingOrder[];
+  /** The Player screen's host (perf P3d): loadMyCharacters', loadFieldDefinitions' and loadCompanies' reads. */
+  host: PlayersHost;
+}
+
+/**
+ * The Player screen's host's reads (perf P3d, #738), as rows where the reader that turns them is a core file a module
+ * may not import (hard rule 6): src/app turns them, by the same pure readers the reads use.
+ */
+export interface PlayersHost {
+  /** loadMyCharacters' actors: the reader's own characters, every status, as read (myCharactersOf turns them). */
+  characters: Record<string, unknown>[];
+  /** loadMyCharacters' member row: the reader's active character, or null. */
+  activeId: string | null;
+  /** loadMyCharacters' alignments: those of the reader's own characters they may see, by character. */
+  alignments: Map<string, string>;
+  /** loadFieldDefinitions. */
+  fields: FieldDefinition[];
+  /** loadCompanies' rows (companiesOf turns them). */
+  companies: { id: string; name: string }[];
 }
 
 /** The time part's player path (perf P3a): each as its own read gives it (named for that read). */
@@ -137,6 +162,10 @@ export interface PlayersTime {
   revealed: RevealedWords[];
   /** loadPlayerCalls. */
   calls: { sends: CallSend[]; seen: Map<string, string> };
+  /** loadParty, as the status book's casters read it (perf P3d): the approved, active characters, oldest first. */
+  party: WentCharacter[];
+  /** loadActorNames, as the status book's casters read it (perf P3d): every actor the reader sees, by id. */
+  names: Map<string, string>;
 }
 
 type Rows = Record<string, unknown>[];
@@ -167,6 +196,8 @@ function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, 
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+    party: rows('party').map(wentCharacterOf),
+    names: new Map(rows('actor_names').map((r) => [String(r.id), String(r.name ?? '')])),
   };
 }
 
@@ -185,6 +216,13 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
+    host: {
+      characters: rows('my_characters'),
+      activeId: typeof rows('my_member')[0]?.active_actor_id === 'string' ? String(rows('my_member')[0]!.active_actor_id) : null,
+      alignments: new Map(rows('my_alignments').map((row) => [String(row.actor_id), String(row.alignment)])),
+      fields: fieldDefinitionsOf(rows('field_definitions') as unknown as Parameters<typeof fieldDefinitionsOf>[0]),
+      companies: rows('companies') as { id: string; name: string }[],
+    },
   };
 }
 
