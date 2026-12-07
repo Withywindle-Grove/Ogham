@@ -535,6 +535,26 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     Object.assign(wrenRow, { spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'long-lantern', 'heron-hush', 'frog-song'] });
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }, { spell: 'long-lantern', level: 2 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
   }
+  // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
+  // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
+  // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
+  // stepper). Invented names.
+  const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
+  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long')) {
+    (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+    const one = lore.levels.find((l) => l.level === 1)!;
+    const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
+    if (prepareListFlag === '999') {
+      for (let n = one.spells.length + 1; n <= 999; n += 1) spell(`fen-chant-${n}`, `Fen chant ${n}`, { range: '30 ft', duration: '1 turn' });
+      one.spells.push(...Array.from({ length: 999 - one.spells.length }, (_, i) => `fen-chant-${one.spells.length + i + 1}`));
+      row.chosen = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }];
+    } else {
+      spell('reed-crown', 'The reed crown of the drowned abbot that sings beneath the black water', { range: 'self', duration: '1 hour' });
+      one.spells.push('reed-crown');
+      row.chosen = [{ spell: 'reed-crown', level: 1 }];
+    }
+  }
   // The cantrip group (the magic loop, MG2; page 68), only with ?magic=1&glimmers=…: the list calls level 0 "Glimmers"
   // and the class's `known` block says how they are ready. always: three in the book, at will (68-A1 to A3); prepared:
   // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a

@@ -1545,6 +1545,11 @@ details[open] > summary > .disclosure::before {
   margin: var(--space-4) 0 0;
 }
 
+/* A spell chosen once or more: its name bold, in the book's bold (finding 12; page 72, 72-C1 and P6). */
+.prepare__chosen {
+  font-weight: var(--weight-book-name);
+}
+
 /* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
 .spell-level__fold {
   margin-top: var(--space-2);
