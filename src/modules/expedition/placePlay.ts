@@ -450,12 +450,33 @@ export async function loadScenePlaces(db: Db, campaignId: string, asPlayer?: str
     db.rpc('known_places_campaign', readsAs(campaignId, asPlayer)),
   ]);
   if (error) return null;
-  // The pictures are extra: when they can't be read the place still shows, without its picture.
-  const pictureOf = new Map((pictures.error ? [] : (pictures.data ?? [])).map((r) => [Number(r.group_number), String(r.asset_id)]));
-  // So is the place's id: a shown piece belongs to one place, so its id names the place (P4's card is matched by it).
-  const placeOfPiece = new Map((known.error ? [] : (known.data ?? [])).map((r) => [String(r.piece_id), String(r.place_id)]));
+  // The pictures are extra: when they can't be read the place still shows, without its picture. So is the place's id.
+  return readScenePlaces(data ?? [], pictures.error ? new Map() : readScenePictures(pictures.data ?? []), known.error ? [] : (known.data ?? []));
+}
+
+/**
+ * The scene's pictures (public.scene_pictures), by group: kept outside the campaign store (pa-9, ⚑ 14), so the players'
+ * Scene reads them on their own beside it (perf P2). Null when they can't be read.
+ */
+export async function loadScenePictures(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, string> | null> {
+  const { data, error } = await db.rpc('scene_pictures', readsAs(campaignId, asPlayer));
+  return error ? null : readScenePictures(data ?? []);
+}
+
+/** The rows of public.scene_pictures, by group. Pure. */
+function readScenePictures(rows: readonly { group_number: unknown; asset_id: unknown }[]): Map<number, string> {
+  return new Map(rows.map((r) => [Number(r.group_number), String(r.asset_id)]));
+}
+
+/**
+ * A player's view from the rows of public.scene_pieces, the scene's pictures by group and the rows of
+ * public.known_places_campaign (a shown piece belongs to one place, so its id names the place: P4's card is matched by
+ * it). Its own read, or the parts of the players' Scene read with the pictures read beside it (perf P2). Pure.
+ */
+export function readScenePlaces(pieces: readonly Record<string, unknown>[], pictureOf: ReadonlyMap<number, string>, known: readonly { piece_id: unknown; place_id: unknown }[]): Map<number, ScenePlace> {
+  const placeOfPiece = new Map(known.map((r) => [String(r.piece_id), String(r.place_id)]));
   const out = new Map<number, ScenePlace>();
-  for (const row of data ?? []) {
+  for (const row of pieces) {
     const group = Number(row.group_number);
     const place = out.get(group) ?? { group, name: text(row.place_name), pieces: [], pictureAssetId: pictureOf.get(group) ?? null, placeId: placeOfPiece.get(String(row.piece_id)) ?? null };
     out.set(group, place);
@@ -556,7 +577,12 @@ export async function loadKnownPlaces(db: Db, campaignId: string, limit = 5): Pr
 export async function loadMeeting(db: Db, campaignId: string): Promise<Map<number, number> | null> {
   const { data, error } = await db.rpc('groups_meeting', { campaign: campaignId });
   if (error) return null;
-  return new Map((data ?? []).map((r) => [Number(r.group_number), Number(r.meets)]));
+  return readMeeting(data ?? []);
+}
+
+/** The rows of public.groups_meeting (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readMeeting(rows: readonly { group_number: unknown; meets: unknown }[]): Map<number, number> {
+  return new Map(rows.map((r) => [Number(r.group_number), Number(r.meets)]));
 }
 
 /** Two groups are together (a player may Join them up) when they share a place. */
