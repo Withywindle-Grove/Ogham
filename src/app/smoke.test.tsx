@@ -1713,11 +1713,11 @@ describe('invites', () => {
   });
 
   // Prepare for a caster who chooses from the whole list, and a yesterday that no longer fits. Purposes, in plain words:
-  //   * the chosen spells come first and the rest are folded under "N more at level 1", their names in the summary (mp-1),
-  //     the fold carrying the + square (fix 1, 2026-11-18);
+  //   * the chosen spells come first, then every other spell of the list, each its own row with its stepper, and no
+  //     folded "N more at level 1" row (mp-1; fx2-14, FX2-12); the chosen one's name is bold (finding 12);
   //   * Same as yesterday when yesterday's set no longer fits the slots: a tap picks nothing and says why (the lead's
   //     answer 2), never a disabled button.
-  it('Prepare: the whole list folds the rest; Same as yesterday that no longer fits explains and picks nothing', async () => {
+  it('Prepare: the whole list shows every spell, the chosen first; Same as yesterday that no longer fits explains and picks nothing', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1743,13 +1743,11 @@ describe('invites', () => {
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
-    expect(one.getByRole('group', { name: 'Mending hands' })).toBeTruthy();
-    expect(one.getByText('2 more at level 1')).toBeTruthy();
-    expect(one.getByText('Candle ward, Still water')).toBeTruthy();
-    // The fold's mark is the + square frame 06 draws, not creation's chevron (Francis's fix 1, 2026-11-18).
-    const fold = one.getByText('2 more at level 1').closest('details')!;
-    expect(fold.querySelector('.creation-fold__square')).not.toBeNull();
-    expect(fold.querySelector('.creation-fold__mark')).toBeNull();
+    expect(one.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Mending hands', 'Candle ward', 'Still water']);
+    expect(one.queryByText(/more at level/)).toBeNull();
+    expect(prepare.getByRole('region', { name: 'Level 1' }).querySelector('details')).toBeNull();
+    expect(one.getByText('Mending hands').closest('.prepare__chosen')).not.toBeNull();
+    expect(one.getByText('Candle ward').closest('.prepare__chosen')).toBeNull();
 
     // Yesterday's set no longer fits (two ready, one slot): Pick stays tappable, explains and picks nothing.
     await user.click(prepare.getByRole('button', { name: 'Pick the same as yesterday' }));
