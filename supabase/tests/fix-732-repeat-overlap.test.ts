@@ -24,7 +24,7 @@ afterAll(async () => {
 const coinsOf = async (actorId: string) => must(await world.admin.from('purses').select('coins').eq('actor_id', actorId).single()).coins as Record<string, number>;
 
 describe('1. two overlapping copies of one request', () => {
-  it.fails('change the purse once and write one line', async () => {
+  it('change the purse once and write one line', async () => {
     must(await world.admin.from('purses').update({ coins: { heron: 50 } }).eq('actor_id', world.wrenId).select('id'));
     const purse = must(await world.admin.from('purses').select('id').eq('actor_id', world.wrenId).single()).id as string;
     const requestId = crypto.randomUUID();
