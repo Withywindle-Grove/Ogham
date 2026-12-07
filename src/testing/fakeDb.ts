@@ -5539,6 +5539,54 @@ export function createFakeDb(): FakeWorld {
     return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
   };
 
+  // Like public.log_names (perf P3e; …_perf_739_log_names.sql): the log's names in one read, each key the read
+  // loadLogNames made on its own before, as this fake answers that read (its read rules included). The gone item lines
+  // come a page at a time here (this fake's reads stop at 1,000 rows, as a table read does), all of them, oldest first.
+  const logNames = async ({ campaign }: Row): Promise<Result> => {
+    const id = String(campaign);
+    const read = async (query: PromiseLike<unknown>) => {
+      const { data, error } = (await query) as Result;
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    };
+    try {
+      const moves = (await db.rpc('party_moves', { campaign: id })) as Result;
+      if (moves.error) throw moves.error;
+      const gone: Row[] = [];
+      for (let from = 0; ; from += MAX_ROWS) {
+        const page = await read(db.from('events').select('target_id, before, seq').eq('campaign_id', id).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }).range(from, from + MAX_ROWS - 1));
+        gone.push(...page);
+        if (page.length < MAX_ROWS) break;
+      }
+      const parts: Row = {
+        members: await read(db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', id)),
+        actors: await read(db.from('actors').select('id, name').eq('campaign_id', id)),
+        companies: await read(db.from('companies').select('id, name').eq('campaign_id', id)),
+        field_definitions: await read(db.from('field_definitions').select('id, label').eq('campaign_id', id)),
+        campaign_packs: await read(db.from('campaign_packs').select('id, pack_name').eq('campaign_id', id)),
+        inventory_lines: await read(db.from('inventory_lines').select('id, name, category, item_data, stack, qty, actor_id, location_id, container_line_id').eq('campaign_id', id)),
+        locations: await read(db.from('locations').select('id, name, kind').eq('campaign_id', id)),
+        character_lights: await read(db.from('character_lights').select('id, actor_id, name').eq('campaign_id', id)),
+        character_statuses: await read(db.from('character_statuses').select('id, actor_id, name, levels, level').eq('campaign_id', id)),
+        character_rests: await read(db.from('character_rests').select('id, actor_id').eq('campaign_id', id)),
+        places: await read(db.from('places').select('id, name').eq('campaign_id', id)),
+        group_places: await read(db.from('group_places').select('id, place_id').eq('campaign_id', id)),
+        gm_messages: await read(db.from('gm_messages').select('id, body').eq('campaign_id', id)),
+        place_pieces: await read(db.from('place_pieces').select('id, body').eq('campaign_id', id)),
+        piece_shows: await read(db.from('piece_shows').select('id, piece_id, group_number').eq('campaign_id', id)),
+        safe_ends: await read(db.from('expeditions').select('id').eq('campaign_id', id).eq('ended_safe', true)),
+        sheet_changes: await read(db.from('sheet_changes').select('id, actor_id, label, to_value').eq('campaign_id', id)),
+        purses: await read(db.from('purses').select('id, actor_id').eq('campaign_id', id)),
+        party_moves: moves.data ?? [],
+        gone_lines: gone,
+        expedition_events: await read(db.from('events').select('reverts_event_id').eq('campaign_id', id).eq('target_table', 'expeditions')),
+      };
+      return { data: parts, error: null };
+    } catch (error) {
+      return { data: null, error: error as Result['error'] };
+    }
+  };
+
   const db = {
     auth: {
       onAuthStateChange(callback: (event: string, value: typeof session) => void) {
@@ -5612,6 +5660,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
             if (name === 'player_tab_for_players') return playerTabForPlayers(args);
+            if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);

@@ -110,6 +110,68 @@ describe('In a safe place? folds only into the End that stands', () => {
   });
 });
 
+describe("the log's names in one read (perf P3e, #739)", () => {
+  /** The world's database, counting each table read and each rpc it is asked for. */
+  function counted(db: ReturnType<typeof createFakeDb>['db']) {
+    const asked: string[] = [];
+    const wrapped = new Proxy(db, {
+      get(target, key, receiver) {
+        if (key === 'from') return (table: string) => (asked.push(`from ${table}`), target.from(table as never));
+        if (key === 'rpc') return (name: string, args: Record<string, unknown>) => (asked.push(`rpc ${name}`), target.rpc(name as never, args as never));
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    return { db: wrapped, asked };
+  }
+
+  // Purpose: the log names its lines with one request, the one read function, and no table read of its own.
+  it('sends one request', async () => {
+    const t = table();
+    t.world.signInAs(t.sam);
+    const { db, asked } = counted(t.world.db);
+    const names = await loadLogNames(db, t.campaign, t.sam);
+    expect(asked).toEqual(['rpc log_names']);
+    expect(names.characters.get(t.wren)).toBe('Wren');
+    expect(names.people.get(t.gm)).toBe('Priya');
+  });
+
+  // Purpose (hard rule 5): a name the player may not read (a place and its piece, the GM's alone) is in the GM's names
+  // and never in the player's, while the names both may read are in both.
+  it("gives the GM a hidden place's name and never the player", async () => {
+    const t = table();
+    t.world.tables.places.push({ id: 'place-vault', campaign_id: t.campaign, name: 'The Drowned Vault', players_name: '', undone: false });
+    t.world.tables.place_pieces.push({ id: 'piece-vault', campaign_id: t.campaign, place_id: 'place-vault', kind: 'description', body: 'Eels behind the grate.', undone: false });
+    t.world.signInAs(t.gm);
+    const gm = await loadLogNames(t.world.db, t.campaign, t.gm);
+    t.world.signInAs(t.sam);
+    const sam = await loadLogNames(t.world.db, t.campaign, t.sam);
+    expect(gm.placeNames?.get('place-vault')).toBe('The Drowned Vault');
+    expect(gm.pieces?.get('piece-vault')).toBe('Eels behind the grate.');
+    expect(sam.placeNames?.has('place-vault')).toBe(false);
+    expect(sam.pieces?.has('piece-vault')).toBe(false);
+    for (const names of [gm, sam]) {
+      expect(names.characters.get(t.wren)).toBe('Wren');
+      expect([...(names.gms ?? [])]).toEqual([t.gm]);
+    }
+  });
+
+  // Purpose: a read that fails names nothing, and the log still has its names object to draw with.
+  it('names nothing when the read fails', async () => {
+    const t = table();
+    t.world.signInAs(t.sam);
+    const failing = new Proxy(t.world.db, {
+      get(target, key, receiver) {
+        if (key === 'rpc') return async () => ({ data: null, error: { message: 'The server did not answer.' } });
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const names = await loadLogNames(failing, t.campaign, t.sam);
+    expect(names.me).toBe(t.sam);
+    expect(names.characters.size).toBe(0);
+    expect(names.people.size).toBe(0);
+  });
+});
+
 describe('gone item lines past the database’s 1,000-row read', () => {
   // Purpose: a long campaign with more than 1,000 "item left play" lines still names its newest gone items in the log;
   // the database sends at most 1,000 rows a read, so the read goes a page at a time (audit 2026-12-02, finding 6).

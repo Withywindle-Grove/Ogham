@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { timeCallers } from './perf-read-time.mjs';
+import { activity } from './perf-app.mjs';
 import { checkPerfProject, DEVICES, envFromStatus, firstLines, nameAsThemselves, PerfStop, readArgs, resultOf, run, STOPPED_DIR } from './perf-run.mjs';
 
 const LOCAL = { VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'pk', SUPABASE_SECRET_KEY: 'sk' };
@@ -92,6 +93,30 @@ describe('the first lines of a page', () => {
 });
 
 const rec = (device, path, start, end, method = 'GET') => ({ device, url: `http://127.0.0.1:54321/rest/v1/${path}`, method, start, end, bytes: 10 });
+
+describe('when a device is quiet (#739)', () => {
+  // Purpose: a device is quiet once it has nothing in flight and nothing began or ended for the quiet time, whatever
+  // another device is doing; all the devices are quiet only when each is. The Scene's clock starts at a quiet Player
+  // tab this way, so its landing reads never count as the Scene's.
+  it('tells one quiet device from a busy one, and all of them from each', () => {
+    let clock = 0;
+    const busy = activity(() => clock);
+    busy.began('scene-1');
+    busy.began('gm');
+    clock = 100;
+    busy.ended('scene-1');
+    expect(busy.quiet(1500, 'scene-1')).toBe(false); // ended only now
+    clock = 1600;
+    expect(busy.quiet(1500, 'scene-1')).toBe(true);
+    expect(busy.quiet(1500, 'gm')).toBe(false); // still in flight
+    expect(busy.quiet(1500)).toBe(false);
+    expect(busy.inFlight('gm')).toBe(1);
+    busy.ended('gm');
+    clock = 3100;
+    expect(busy.quiet(1500)).toBe(true);
+    expect(busy.inFlight()).toBe(0);
+  });
+});
 
 describe('the phases of a run', () => {
   // Purpose: each request falls in its phase; the GM's set-up between the first open and Next turn counts nowhere.

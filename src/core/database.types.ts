@@ -6608,6 +6608,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      log_names: {
+        Args: { campaign: string }
+        Returns: Json
+      }
       make_place_from_pack: {
         Args: {
           campaign: string
