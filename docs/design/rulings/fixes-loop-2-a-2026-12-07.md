@@ -1,8 +1,8 @@
 ---
 status: pending
-milestone: fixes loop 2, sitting A (fx2-1 to fx2-14), held 2026-12-07: the scope of the loop, Francis's answers as relayed by the driver; page 72 drawn, not approved
+milestone: fixes loop 2, sitting A (fx2-1 to fx2-25), held 2026-12-07: the scope of the loop (fx2-1 to fx2-14), then the drawing's questions D1 to D7 and five questions on item 19 (fx2-15 to fx2-25), Francis's answers as relayed by the driver; page 72 drawn, not approved
 absorbed-into: none yet. Written so far: `docs/intents/fixes-loop-2-2026-12-07.md` (the intent, accepted), `docs/09-new/fixes-loop-2-sitting-a.md` (the 09 lines), `docs/08-roadmap.md` (fixes loop 2 and the loops after it). To absorb once page 72 is approved: 05, 06 and 07, through the spec
-supersedes: none whole. fx2-14 replaces Prepare's folded "N more at level 1" row (06, Prepare; frame 06 of the first-spells page). fx2-1 closes the parking lot of `docs/intents/fixes-loop-2026-12-05.md` (the older fixes list) as far as the items it takes in
+supersedes: none whole. Within this file, fx2-17 replaces fx2-8's "else the app's words" (no app words). fx2-16 restates for item 3 the standing ruling that an always-on save bonus is counted in the number (`dec-save-bonus-in-number-2026-11-24.md`). fx2-14 replaces Prepare's folded "N more at level 1" row (06, Prepare; frame 06 of the first-spells page). fx2-1 closes the parking lot of `docs/intents/fixes-loop-2026-12-05.md` (the older fixes list) as far as the items it takes in
 ---
 
 # Fixes loop 2: sitting A, 7 December 2026
@@ -10,7 +10,7 @@ supersedes: none whole. fx2-14 replaces Prepare's folded "N more at level 1" row
 Written by the designer as a studio worker, from the driver's brief. Francis answered the driver one question at a time; his answers are on file as the driver relayed them, with his words quoted where he gave words.
 
 **Intent:** `docs/intents/fixes-loop-2-2026-12-07.md` (each item's number is the intent's).
-**Mockup:** `docs/design/mockups/december/72-fixes-loop-2-sitting-a.html` (page 72), drawn 2026-12-07. **Not approved:** Home Two's critique and phone audit come first, then Francis's look at the tablet frames.
+**Mockup:** `docs/design/mockups/december/72-fixes-loop-2-sitting-a.html` (page 72), drawn 2026-12-07. **Not approved:** Home Two's critique and phone audit come first, then Francis's look at the tablet frames. **Owed after fx2-15 to fx2-25:** A1, A2, A2b and P1 redrawn to fx2-15 to fx2-17; B6, B7 and P3 redrawn as pages with chevrons (fx2-21), in invented content; G1b and the ⚑ D list taken off the page.
 
 ## The rulings
 
@@ -31,19 +31,34 @@ Written by the designer as a studio worker, from the driver's brief. Francis ans
 | fx2-13 | **Parked:** 7b (a roll marked on an ability: the pack format) and G8 (a follow-up option under its parent) to a later loop; 7c (the sweep of the newest pack's abilities, traits and skills) runs after this loop, once the book format is merged | "A" | none |
 | fx2-14 | **Item 15:** Prepare lists every spell as its own row; the folded "N more at level 1" row goes | His words of 7 Dec: "the "7 more at level one" should go away and instead display the full list" | 72-C1, P6 |
 
-## Questions the drawing raises (for the driver to ask, one at a time)
+## The drawing's questions and item 19, ruled (fx2-15 to fx2-25)
 
-Each recommendation is first.
+Asked by the driver one at a time, 7 December; each answer is Francis's letter or his words as relayed. He showed a class's two-page spread from a book as the ideal for item 19; the picture stays in the chat, and nothing of it is written here.
 
-| # | Question | Options | Frames |
+| # | Ruling | Asked | Francis |
 |---|---|---|---|
-| ⚑ D1 | The burden's heading word | A: "Encumbrance", tile and pop-up (Francis's word) · B: "Burden", as built · C: the pack's own word, else "Encumbrance" | 72-A1, A2 |
-| ⚑ D2 | The line under a save (item 3) | A: what is counted in, named ("+4 kindred") · B: the signed figure alone ("+4") · C: only an at-times bonus, as built | 72-A1 |
-| ⚑ D3 | The app's level words when the pack gives none | A: Unburdened, Light load, Burdened, Overloaded (a fifth level and on: "Level 5") · B: the speed as the name · C: the pack must name them (the checker warns) | 72-A2 |
-| ⚑ D4 | Which tables a class or kindred shows | A: the pack lists them on the entry (a new field, as places have `tableIds`) and the app adds the class's own advancement and saves · B: the pack's list only · C: the class's own data only | 72-B6 |
-| ⚑ D5 | Depart's method box (item 9) | A: a 2 by 2 grid of equal buttons · B: a list, one method a row with its one line | 72-G1, G1b |
-| ⚑ D6 | A session number that repeats an earlier one | A: allowed, the log keeps both · B: refused, with its reason | 72-G3 |
-| ⚑ D7 | Which import screens looked like bugs (item 10) | A: redo the whole result as H1 to H3 · B: only the notes ("Good to know") · C: Francis shows a picture first | 72-H2 |
+| fx2-15 | **The burden's heading is the pack's own word**, else "Encumbrance": on the tile and as the pop-up's title | ⚑ D1 | "C" |
+| fx2-16 | **The line under a save stays as built:** a line only for a bonus that holds at times. A bonus that always holds is taken off the base and the tile shows the result, the number to roll (as ruled 2026-11-25). The save's pop-up shows the base and every modifier, each on its own line. If the tile today does not count an always-on bonus, that is the fault item 3 saw | ⚑ D2 | "C", and the rest in his words as relayed |
+| fx2-17 | **No app words for burden levels:** the pack names its levels, and the checker warns when it does not. Where the setting names none, the app takes the level words from another pack loaded in the campaign. Replaces fx2-8's "else the app's words" | ⚑ D3 | "C", and the other packs as relayed |
+| fx2-18 | **A class's info shows its tables: those the pack lists on the class, and the class's own** (advancement, saves). The ideal is the class's whole spread as the book prints it, in book format: its header block, its level table, its other tables, its rules text, and what comes after a given level | ⚑ D4 | "A", and the spread as relayed |
+| fx2-19 | **The pack keeps a second copy of the class's spread** (tables and text, as the book prints it), as the Scene's "For the GM" text is kept: rich text, or another format if better (the spec chooses) | 19 Q1 | as relayed |
+| fx2-20 | **The phone's layout of the class info is Claude's**, unless Francis says otherwise | 19 Q2 | as relayed |
+| fx2-21 | **The class info is split into pages:** a left and a right chevron at its sides turn to the previous and next page | 19 Q3 | as relayed, with his picture |
+| fx2-22 | **A cross-reference in it is a link** to that rule's entry in the reference | 19 Q4 | as relayed |
+| fx2-23 | **A new pack field holds a class's "after level N" text** | 19 Q5 | as relayed |
+| fx2-24 | **Depart's method is a 2 by 2 grid of equal buttons** | ⚑ D5 | "A" |
+| fx2-25 | **A session number may repeat an earlier one;** the log keeps both, each with its date. **The whole import result is redrawn** as H1 to H3 | ⚑ D6, ⚑ D7 | "A", "A" |
+
+**An action outside the app (fx2-17):** the Pack Creator adds level words (Unburdened, Light load, Burdened, Overloaded) to Francis's private homebrew pack. That is pack work, not a ticket.
+
+## Questions this pass raises (for the driver to ask, one at a time)
+
+| # | Question | Options, the recommendation first |
+|---|---|---|
+| ⚑ E1 | The tabs drawn in 72-B6 against the pages of fx2-21 | A: pages only; the first page is the spread's opening (its header block), so no tabs · B: an About page first (the app's short summary), then the spread's pages |
+| ⚑ E2 | A kindred's info | A: the same pages, from its own second copy where the pack has one, else as built · B: classes only in this loop |
+| ⚑ E3 | A class whose pack holds no second copy | A: as today, with the Tables tab (fx2-18's tables) · B: the info built from the class's fields as pages |
+| ⚑ E4 | Where a page breaks | A: where the book's page breaks (the pack marks it) · B: the app breaks to fit the screen, so a phone has more pages |
 
 ## Notes for the spec
 
@@ -52,9 +67,9 @@ Each recommendation is first.
 - Item 2 ("Background"): the label may be the pack list's own name (`traitList`'s `name`, "Backgrounds"); the spec says whether the app singularises it or the pack gives a label.
 - Item 3: if the "+4" on the Spells save's sheet is not counted in the tile's number, that is a fault before it is a line.
 - Item 11 is a rule for every pop-up and sheet (Dialog), with a layout check at 1180 by 820 and 375 by 812 with the page scrolled.
-- fx2-3 and ⚑ D4 may need a pack-format field (07) and a checker line.
-- 72-H2 draws two accent buttons; the build steps Import a file… down while the result card shows (the drawer's own finding).
+- fx2-18, fx2-19 and fx2-23 need pack-format fields (07), checker lines and the Pack Creator's skill: the spread's second copy, its page breaks (⚑ E4) and the after-level-N text. The second copy lives in private packs only (hard rule 2); tests and seeds use invented text.
+- fx2-17: the checker warns on a burden rule with unnamed levels; the app's search of other loaded packs needs an order (the stack's).
 
 ## Docs to update
 
-At absorption: 05 (burden; favourites; Prepare; the session; importing a pack), 06 (Details, Save tile, Load bar and its pop-up, Notices box, Dialog's sizing, the item's pop-up, the entry pop-up's tabs, Prepare, the marching order card, the HP bar's bonus band, the end card, Depart, the import's card), 07 (an item's qualities' words; burden level names; a class's or kindred's tables, if ⚑ D4 is A or B). Now: the intent, 08 and the 09 lines (done in this commit). Nothing in `docs/10-open-questions.md` was settled by these rulings.
+At absorption: 05 (burden; favourites; Prepare; the session; importing a pack), 06 (Details, Save tile, Load bar and its pop-up, Notices box, Dialog's sizing, the item's pop-up, the entry pop-up's tabs, Prepare, the marching order card, the HP bar's bonus band, the end card, Depart, the import's card), 07 (an item's qualities' words; burden level names; a class's tables, the spread's second copy and its after-level-N text), `docs/pack-checker.md` (unnamed burden levels; the new fields). Now: the intent, 08 and the 09 lines (done in this commit). Nothing in `docs/10-open-questions.md` was settled by these rulings.
