@@ -4,7 +4,7 @@ Claude Code doesn't need this page: it starts from `CLAUDE.md`. This one page is
 
 ## Who does what
 
-Diagram: [design-and-build loop](diagrams/design-and-build-loop.md).
+Diagram: [design-and-build loop](archive/design-and-build-loop.md).
 
 | Who | Where | Does |
 |---|---|---|
