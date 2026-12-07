@@ -29,7 +29,8 @@
 //      no log lines.
 //      The Pack's own read (`readPackFinds`) asks it so: as the GM on his own character, the mark, the log, the
 //      members and the purse are never asked for.
-//  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come.
+//  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come; on
+//      a player's own Pack, on the campaign store (perf P5), it reads none of its own: the Player screen's, already in.
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -511,8 +512,10 @@ describe('The local review of #158', () => {
     holding = true;
     asked.length = 0;
     await user.click(packTab);
-    await waitFor(() => expect(asked).toContain('finds_seen'));
-    release();
+    // On the campaign store (perf P5, #729) a player's own Pack reads what is new not at all: its card is the Player
+    // screen's one read of it, already in, so it shows with the store's lines and waits for no inventory read.
     expect(await screen.findByRole('heading', { name: 'New in your pack' })).toBeTruthy();
+    expect(asked).not.toContain('finds_seen');
+    release();
   });
 });

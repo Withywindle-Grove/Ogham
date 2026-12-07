@@ -5826,19 +5826,11 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await openStash(user);
     expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
-    const from = world.db.from.bind(world.db);
-    // The stash's place can't be read: the pack's read fails as a whole.
-    const failed = () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-    const failing = () => {
-      const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => failed().then(ok, bad), maybeSingle: failed, single: failed };
-      for (const step of ['eq', 'neq', 'in', 'order']) query[step] = () => query;
-      return query;
-    };
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table as never) as unknown as { select: (c: string) => unknown };
-      if (table === 'locations') query.select = failing;
-      return query;
-    }) as typeof world.db.from);
+    // The pack's read fails as a whole: on a player's own Pack, on the campaign store (perf P5, #729), its read is
+    // refused (a read with no answer keeps the last content, pst-4; a refused one empties it, pst-5).
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === 'pack_for_players' ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     try {
       // Coming back to the app reads everything again.
       window.dispatchEvent(new Event('focus'));

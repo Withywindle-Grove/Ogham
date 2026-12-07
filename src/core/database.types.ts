@@ -6764,6 +6764,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      pack_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
       party_moves: {
         Args: { campaign: string }
         Returns: {

@@ -433,7 +433,12 @@ describe('hidden means hidden, and coin weighs nothing', () => {
     expect((await coinRow()).textContent).toBe('7 crowns');
     expect(document.body.textContent).not.toMatch(/30 herons/);
     expect(asked.every((id) => id === moss)).toBe(true);
-    expect(asked).toContain(moss);
+    // On the campaign store (perf P5, #729) the Pack asks by no character: its one read of the coin carries every purse
+    // the read rule gives her, Moss's and never Wren's.
+    const { data } = await world.db.rpc('pack_for_players', { campaign });
+    const purses = (data as { parts: { purses: { actor_id: string | null }[] } }).parts.purses.map((p) => p.actor_id);
+    expect(purses).toContain(moss);
+    expect(purses).not.toContain(wren);
   });
 
   it('the database sends a player no other living character’s purse, whatever the Pack asks', async () => {
