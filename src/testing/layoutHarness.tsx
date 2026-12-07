@@ -1183,6 +1183,10 @@ if (townFlag === 'town' || townFlag === 'downtime') {
         modes: [
           { id: 'quay', name: 'Market town', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] },
           { id: 'cellars', name: 'Under the quay', step: { value: 1, unit: 'turn' }, procedure: [], checks: [] },
+          // Depart's grid at 4 and 5 methods (FX2-13, fx2-24; page 72, 72-G1, P5), only with ?methods=4|5.
+          ...['By boat', 'Day by day by the long causeway']
+            .slice(0, Math.max(0, Number(new URLSearchParams(window.location.search).get('methods') ?? 3) - 3))
+            .map((name, i) => ({ id: `quay-more-${i}`, name, step: { value: 1, unit: 'hour' }, procedure: [], checks: [] })),
         ],
       },
     },
@@ -2704,6 +2708,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
   }
+}
+
+// &endbonus=1 (FX2-13, #716; page 72, 72-E2): the end card's rows with bonus hit points that outlast a full rest (a
+// timed bonus, not until rest): Wren 3 of 999 with +999 (the long name and the messy case), Ash 6 of 8 with +4.
+if (new URLSearchParams(window.location.search).get('endbonus') === '1') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 3, hp_max: 999, bonus_hp: 999, bonus_hp_source: { name: 'Oath of the reeds' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+  Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8, bonus_hp: 4, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
 }
 
 // The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-3 to 54-6), only with ?playersTown=N (0 to 12): Reedmouth,

@@ -93,13 +93,13 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: Depart opens the Depart sheet, with Where?, the method as one switch (B7) and Start as its accent.
+      // Purpose: Depart opens the Depart sheet, with Where?, the method as a grid (fx2-24) and Start as its accent.
       test('the Depart sheet', async ({ page }) => {
         await openQuay(page, 'town');
         await page.getByRole('button', { name: 'Depart' }).click();
         const sheet = page.getByRole('dialog', { name: /Depart$/ });
         await expect(sheet).toBeVisible();
-        await expect(sheet.getByRole('group', { name: 'Exploration method' })).toHaveClass(/button-row--switch/);
+        await expect(sheet.getByRole('group', { name: 'Exploration method' })).toHaveClass(/button-row--grid/);
         await expect(sheet.getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
         await expect(sheet.getByRole('button', { name: 'Start' })).toHaveClass(/button-primary/);
         // The sheet's only accent is its Start (sa-1).

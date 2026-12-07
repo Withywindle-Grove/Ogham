@@ -18,6 +18,7 @@ import {
   departMethodOf,
   departModeOf,
   departSheetModeOf,
+  departSourceLine,
   partyInSettlement,
   placeMethodOf,
   partOfDayFact,
@@ -316,6 +317,16 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
   it('a Location gives Point to point; any other place gives none', () => {
     expect(placeMethodOf(anchorage)).toBe(POINT_TO_POINT_ID);
     for (const other of [hex, room, harbour, isle, null, undefined]) expect(placeMethodOf(other)).toBeNull();
+  });
+
+  // Purpose (FX2-13, 72-G1): the line under the method says the method is the place's own way in and which kind of
+  // pack gave it; a name keeps its own "The" (words rule 13) and takes the mark alone after a final s.
+  it('says where a method a pack gave came from', () => {
+    const steps = place('steps', 'The Drowned Steps', 'location', 'harbour');
+    expect(departSourceLine('Point to point', steps)).toBe('Point to point is The Drowned Steps’ own way in, from the adventure.');
+    expect(departSourceLine('Point to point', anchorage)).toBe('Point to point is The Anchorage’s own way in, from the adventure.');
+    expect(departSourceLine('By boat', { ...anchorage, packKind: 'setting', packName: 'Fen Almanac' })).toBe('By boat is The Anchorage’s own way in, from the setting.');
+    expect(departSourceLine('By boat', { ...anchorage, packKind: 'homebrew', packName: 'Fen Almanac' })).toBe('By boat is The Anchorage’s own way in, from Fen Almanac.');
   });
 
   // Purpose: the pick (the GM's tap, or the one the place filled in) shows at once, before Where? too; with none, the
