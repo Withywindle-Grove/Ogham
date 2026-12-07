@@ -341,14 +341,15 @@ export function PlayerScreen({
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
-  // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits.
+  // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits. On the Scene and
+  // the Pack it is the screen's character (from the store's host, P3d), which carries what the check reads (P3f).
   const storedCasting = useMemo(() => {
     if (storeLines === undefined) return undefined;
     if (!storeLines || !play) return null;
-    if (!onTab) return { lines: storeLines, play };
+    if (!onTab) return { lines: storeLines, play, sheet: character };
     if (tabFailed) return { lines: storeLines, play, sheet: null };
     return playerTab ? { lines: storeLines, play, sheet: playerTab.sheets.get(character.id) ?? null } : null;
-  }, [storeLines, play, onTab, tabFailed, playerTab, character.id]);
+  }, [storeLines, play, onTab, tabFailed, playerTab, character]);
   // The hosted sheet's reads from the store (P4): its own parts and the Scene's; a refused read is the sheet's error.
   const storedSheet = useMemo((): StoredSheet | null | undefined => {
     if (!onTab || tab !== 'player') return undefined;

@@ -9,11 +9,24 @@
 //      waiting Max HP change, and the player gets the answer's toast and the new Max HP.
 //   3. The GM's own screen never reads the Player tab's store (⚑ 17).
 //   4. A refused Player tab read is the screen's one error with Try again (C11, ⚑ 6), and Try again opens it.
+// Perf P3f (#759; the Scene's casting status and the log view's party):
+//   5. A player's Scene, opened from a quiet Player tab, sends no `actors`, `members`, `companies` or
+//      `character_alignments` request of its own: the casting status takes the character the screen already holds as
+//      its sheet, and the "Recently" lines read no party.
+//   6. The casting status shows and hides as before: with a coat on that stops the class's casting, its ring is on the
+//      Player tab, still after the Scene and the Pack; never on the Scene; and with a class the coat does not stop, none.
+//   7. With the screen's character (as the store's host gives it) as its sheet, the casting status is the same as with
+//      the sheet read on its own, and reads no `actors` or `character_alignments`.
+import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { loadMyCharacters } from '../core/myCharacters.ts';
+import { loadCharacterPlay } from '../modules/characters/playState.ts';
+import { loadInventory } from '../modules/inventory/inventory.ts';
+import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
 import { Root } from './App.tsx';
@@ -144,5 +157,98 @@ describe('the Player tab on the campaign store (P4)', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText(said)).toBeNull());
+  });
+});
+
+/** The tables the Scene's first open no longer reads on its own (P3f): the log view's party and the casting status's sheet. */
+const SCENE_OWN = ['actors', 'members', 'companies', 'character_alignments'];
+
+/**
+ * Each table read the app sends, by name, from now on. Not the stand-in database's own reads inside an rpc it answers
+ * (its `log_names` makes the 21 reads the real function makes in one request).
+ */
+function tableReads() {
+  const from = world.db.from.bind(world.db) as (table: string) => unknown;
+  const names: string[] = [];
+  vi.spyOn(world.db, 'from').mockImplementation(((t: string) => {
+    if (!(new Error().stack ?? '').includes('fakeDb.ts')) names.push(t);
+    return from(t);
+  }) as never);
+  return names;
+}
+
+/** Brannoch with spells, whose class's casting the coat he wears stops when `stopped` (an invented rule). */
+async function caster(stopped: boolean) {
+  world = createFakeDb();
+  gm = world.addPerson('priya@lantern.example', 'Priya');
+  sam = world.addPerson('sam@lantern.example', 'Sam');
+  brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'spells' });
+  const warden = world.tables.library_entries.find((e) => e.kind === 'class' && e.pack_entry_id === 'lantern-warden')!;
+  const data = warden.data as { spellcasting: Record<string, unknown> };
+  if (stopped) data.spellcasting = { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" };
+}
+
+const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
+const RING = "Can't kindle, while worn. Details";
+
+describe("the Scene's casting status and log on the campaign store (P3f)", () => {
+  // Purpose 5.
+  it('opens the Scene with no actors, members, companies or alignments request of its own', async () => {
+    const user = await open(sam);
+    await opened();
+    const names = tableReads();
+    await user.click(tabButton(/Scene/));
+    await act(async () => new Promise((done) => setTimeout(done, 500)));
+    expect(names.filter((t) => SCENE_OWN.includes(t))).toEqual([]);
+  });
+
+  // Purpose 6.
+  it('shows the casting ring on the Player tab, after the Scene and the Pack too, and never on the Scene', async () => {
+    await caster(true);
+    const user = await open(sam);
+    await opened();
+    expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
+    await user.click(tabButton(/Scene/));
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    expect(screen.queryByRole('button', { name: RING })).toBeNull();
+    await user.click(tabButton(/Pack/));
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    await user.click(tabButton(/Player/));
+    expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
+  });
+
+  // Purpose 6, the other half.
+  it('shows no casting ring when the coat does not stop the class', async () => {
+    await caster(false);
+    const user = await open(sam);
+    await opened();
+    await user.click(tabButton(/Scene/));
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    await user.click(tabButton(/Player/));
+    await opened();
+    expect(screen.queryByRole('button', { name: /while worn/ })).toBeNull();
+  });
+
+  // Purpose 7.
+  it("gives the same casting status from the screen's character as from the sheet read on its own", async () => {
+    await caster(true);
+    world.signInAs(sam);
+    const campaign = String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
+    const character = (await loadMyCharacters(world.db, campaign, sam))!.find((c) => c.id === brannoch)!;
+    const play = (await loadCharacterPlay(world.db, brannoch))!;
+    const lines = (await loadInventory(world.db, campaign))!.lines;
+    const seen: Record<string, CastingNow> = {};
+    function Probe({ name, sheet }: { name: string; sheet?: EquipSheet }) {
+      const stored = useMemo(() => ({ lines, play, ...(sheet ? { sheet } : {}) }), [sheet]);
+      seen[name] = useCastingStatus(world.db, sam, campaign, brannoch, 0, stored);
+      return null;
+    }
+    render(<Probe name="read" />);
+    await waitFor(() => expect(seen.read?.statusName).toBe("Can't kindle"));
+    const names = tableReads();
+    render(<Probe name="character" sheet={character} />);
+    await waitFor(() => expect(seen.character).toEqual(seen.read));
+    await act(async () => new Promise((done) => setTimeout(done, 100)));
+    expect(names.filter((t) => t === 'actors' || t === 'character_alignments')).toEqual([]);
   });
 });
