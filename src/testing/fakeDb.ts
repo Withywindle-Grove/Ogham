@@ -5369,10 +5369,58 @@ export function createFakeDb(): FakeWorld {
     if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
     const args: Row = reader === null ? { campaign } : { campaign, as_player: reader };
     const parts: Row = {};
-    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on']) {
-      const { data, error } = (await db.rpc(part, args)) as Result;
+    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'revealed_words']) {
+      const { data, error } = (await db.rpc(part, part === 'revealed_words' ? { campaign } : args)) as Result;
       if (error) return { data: null, error };
       parts[part] = data ?? [];
+    }
+    // Perf P3a (…_perf_726_scene_time_parts.sql): the time part's own reads, as this fake answers each (its read rules
+    // included), to someone reading as themselves only.
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return data;
+      };
+      try {
+        const id = String(campaign);
+        const open = (await read(db.from('expeditions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle())) as Row | null;
+        const latest = (await read(db.from('sessions').select('started_at, number').eq('campaign_id', id).eq('undone', false).order('started_at', { ascending: false }).limit(1))) as Row[];
+        const lastTrip = (await read(db.from('expeditions').select('mode').eq('campaign_id', id).eq('undone', false).order('created_at', { ascending: false }).limit(1))) as Row[];
+        parts.scene_time = {
+          clock: await read(db.from('campaign_clocks').select('*').eq('campaign_id', id).maybeSingle()),
+          session: await read(db.from('sessions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle()),
+          expedition: open,
+          latest_session: latest[0] ?? null,
+          last_expedition: lastTrip[0] ?? null,
+        };
+        const trip = open ? String(open.id) : '';
+        parts.reminders = await read(db.from('reminders').select('*').eq('campaign_id', id).eq('undone', false).order('created_at', { ascending: true }));
+        parts.character_lights = await read(db.from('character_lights').select('*').eq('campaign_id', id));
+        parts.actor_names = await read(db.from('actors').select('id, name').eq('campaign_id', id));
+        parts.party_group_members = await read(db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', id));
+        parts.marchers = await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, name, kind, owner_user_id, approval, status, level, hp_current, hp_max, classes, portrait_asset_id, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .in('kind', ['pc', 'hireling'])
+            .eq('approval', 'approved'),
+        );
+        parts.character_rests = await read(db.from('character_rests').select('*').eq('campaign_id', id));
+        const camps = (await read(db.from('camps').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false))) as Row[];
+        parts.camps = camps;
+        parts.camp_entries = camps.length ? await read(db.from('camp_entries').select('*').in('camp_id', camps.map((c) => String(c.id))).eq('undone', false).order('created_at')) : [];
+        parts.travel_groups = await read(db.from('travel_groups').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false));
+        parts.group_lost = await read(db.from('group_lost').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false).is('found_day', null));
+        parts.weather_rolls = await read(db.from('weather_rolls').select('*').eq('expedition_id', trip).eq('undone', false));
+        parts.carrier_loads = await read(db.from('carrier_loads').select('actor_id, tier').eq('campaign_id', id));
+        parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
+        parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
+        parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
     }
     const row = tables.campaigns.find((c) => c.id === campaign);
     return {

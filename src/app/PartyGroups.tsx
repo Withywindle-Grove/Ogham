@@ -43,7 +43,7 @@ import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, terrainOf, type TravelView } from './travelView.ts';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
-import { loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
+import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -63,7 +63,7 @@ import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhere
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
-import { withPictures, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
+import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
@@ -125,15 +125,15 @@ interface Loaded {
 /**
  * A player's own Scene on the campaign store (perf P2, #725): the parts the store holds (groups meeting, each group's
  * place and pieces, towns, towns here, rules) put where the page reads them, with the same gates as their own reads
- * (pieces, rules and towns here only during an expedition). The rest (the expedition, clock, groups, marchers, travel,
- * camps; the setting rules, outside the store) is still read here until P3a gives them parts. Null while the store's
- * first read is out; 'error' when it got no answer with nothing read, or was refused: the page's own "Couldn't load"
- * (the emptied state of page 71 is P8's).
+ * (pieces, rules and towns here only during an expedition). The expedition, clock, groups, marchers, travel and camps
+ * come from the store too (perf P3a: `loadPlaces` is given them); the setting rules and settings, the scene's pictures
+ * and the pack bands' inventory, outside it, are read there. Null while the store's first read is out; 'error' when it
+ * got no answer with nothing read, or was refused: the page's own "Couldn't load" (the emptied state of page 71 is P8's).
  */
 function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'refused', scene: PlayersScene | null, failed: boolean): Loaded | null | 'error' {
-  if (read === null || read === 'error') return read;
   if (status === 'refused') return 'error';
   if (!scene) return failed ? 'error' : null;
+  if (read === null || read === 'error') return read;
   const under = read.expedition !== null;
   return {
     ...read,
@@ -148,11 +148,13 @@ function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'r
 /**
  * The expedition under way, its groups' places, which groups share a place, and (the GM's) the places named before.
  * `gm` is false in the GM's view as the player (C15f), whose reads are the player's; `me` is whose characters are mine.
- * `onStore`: a player's own Scene, whose player parts the campaign store holds (perf P2; `withStore`): not read here.
+ * `stored`: a player's own Scene, whose player parts the campaign store holds (perf P2; `withStore`), and its time part's
+ * reads (perf P3a): none of them is read here.
  */
-async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, onStore: boolean) {
+async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, stored: PlayersTime | null) {
+  const onStore = stored !== null;
   const [scene, meeting, setting, settings] = await Promise.all([
-    loadScene(db, campaignId),
+    stored ? stored.scene : loadScene(db, campaignId),
     onStore ? Promise.resolve(new Map<number, number>()) : loadMeeting(db, campaignId),
     loadCampaignSetting(db, user.id, campaignId),
     loadCampaignSettings(db, campaignId),
@@ -174,8 +176,8 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
     // The scene's pictures stay outside the store (pa-9): extra, as loadScenePlaces reads them.
     expedition && onStore ? loadScenePictures(db, campaignId).then((found) => found ?? new Map<number, string>()) : Promise.resolve(new Map<number, string>()),
   ]);
-  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }) : null;
-  const camps = travel ? await loadCamps(db, campaignId, travel.expeditionId, travel.day) : new Map<number, { camp: CampRow; entries: CampEntry[] }>();
+  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }, stored ?? undefined) : null;
+  const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
     ? {
         expedition,
@@ -239,6 +241,8 @@ export function PartyGroups({
   const onStore = !isGm(user, campaign.id) && player === undefined;
   const storeUser = onStore ? user.id : null;
   const { status: storeStatus, value: stored, failed: storeFailed, retry: storeRetry } = usePlayersScene(db, storeUser, campaign.id);
+  // The time part's reads the store holds too (perf P3a): the page's own read below reads none of them.
+  const storeTime = onStore ? (stored?.time ?? null) : null;
   const [ownRead, setLoaded] = useState<Loaded | null | 'error'>(null);
   const loaded = useMemo(() => (onStore ? withStore(ownRead, storeStatus, stored, storeFailed) : ownRead), [onStore, ownRead, storeStatus, stored, storeFailed]);
   // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
@@ -267,10 +271,14 @@ export function PartyGroups({
   const mapsUnread = readAs !== undefined;
   const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread, storeUser);
 
+  // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
+  // log; until its first answer, nothing (`withStore` says loading, or the error).
+  const ownKey = onStore ? 0 : logVersion;
   useEffect(() => {
+    if (onStore && !storeTime) return;
     let current = true;
-    void Promise.all([loadGroupMembers(db, campaign.id), loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
-      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, onStore);
+    void Promise.all([storeTime ? storeTime.members : loadGroupMembers(db, campaign.id), storeTime ? storeTime.marchers : loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
+      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, storeTime);
       if (!current) return;
       const read = members && marchers && places ? { members, marchers, ...places } : null;
       setRefreshFailed(!read);
@@ -279,7 +287,7 @@ export function PartyGroups({
     return () => {
       current = false;
     };
-  }, [db, user, campaign.id, logVersion, version, gm, me, readAs, onStore]);
+  }, [db, user, campaign.id, ownKey, version, gm, me, readAs, onStore, storeTime]);
 
   // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, and in a
   // town between expeditions (piece E); while the read is still out it may: the strip keeps what waits out of sight

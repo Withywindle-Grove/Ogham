@@ -117,8 +117,8 @@ describe("the players' Scene on the campaign store (perf P2)", () => {
     expect(rpcs.count('scene_for_players') - before).toBeLessThanOrEqual(2);
   });
 
-  // Purpose: until P3a the page is read on two paths (the store's parts on the tick, the expedition on its own read),
-  // so an answer of the store from before the expedition ended never shows that place's pieces after it.
+  // Purpose: since P3a the page's expedition comes in the same answer as the place's pieces; an answer whose scene has no
+  // expedition under way never shows a place's pieces, even if the answer carries some.
   it('shows the store’s pieces only during the expedition the page reads', async () => {
     const t = await table();
     await t.showFirst();
@@ -128,8 +128,10 @@ describe("the players' Scene on the campaign store (perf P2)", () => {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === t.campaign)!;
     const tag = encodeEventTag({ type: 'expedition.end', level: 'simple', requestId: crypto.randomUUID() });
     await world.db.rpc('end_expedition', { expedition: String(trip.id), seen_version: Number(trip.version) }).setHeader('x-grimoire-command', tag);
+    const answer = before.data as { parts: { scene_time: Record<string, unknown> } };
+    const ended = { ...answer, parts: { ...answer.parts, scene_time: { ...answer.parts.scene_time, expedition: null } } };
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => (name === 'scene_for_players' ? Promise.resolve(before) : real(name, args))) as never);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => (name === 'scene_for_players' ? Promise.resolve({ data: ended, error: null }) : real(name, args))) as never);
     open(t, 'sam');
     expect(await screen.findByRole('heading', { name: 'Marching order' })).toBeTruthy();
     expect(screen.queryByText(PIECE)).toBeNull();

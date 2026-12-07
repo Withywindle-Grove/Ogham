@@ -31,13 +31,18 @@ function rememberGotIt(id: string): void {
   }
 }
 
-/** The words to show as cards (newest first; none for the GM or while loading) and "Got it". */
-export function useRevealedWords(db: Db, campaignId: string, on: boolean, reloadKey: number): { cards: RevealedWords[]; gotIt: (id: string) => void } {
-  const [read, setRead] = useState<{ campaignId: string; words: RevealedWords[] } | null>(null);
+/**
+ * The words to show as cards (newest first; none for the GM or while loading) and "Got it". `stored`: a player's own
+ * Scene on the campaign store (perf P3a) gives the words read there, and nothing is read here.
+ */
+export function useRevealedWords(db: Db, campaignId: string, on: boolean, reloadKey: number, stored?: RevealedWords[]): { cards: RevealedWords[]; gotIt: (id: string) => void } {
+  const [own, setRead] = useState<{ campaignId: string; words: RevealedWords[] } | null>(null);
   const [put, setPut] = useState<ReadonlySet<string>>(() => new Set(readRevealsGotIt()));
+  const onStore = stored !== undefined;
+  const read = useMemo(() => (stored ? { campaignId, words: stored } : own), [stored, campaignId, own]);
 
   useEffect(() => {
-    if (!on) return;
+    if (!on || onStore) return;
     let current = true;
     void loadRevealedWords(db, campaignId).then((words) => {
       if (current && words) setRead({ campaignId, words });
@@ -45,7 +50,7 @@ export function useRevealedWords(db: Db, campaignId: string, on: boolean, reload
     return () => {
       current = false;
     };
-  }, [db, on, campaignId, reloadKey]);
+  }, [db, on, onStore, campaignId, reloadKey]);
 
   const cards = useMemo(() => (on && read?.campaignId === campaignId ? read.words.filter((w) => !put.has(w.id)) : []), [on, read, campaignId, put]);
 

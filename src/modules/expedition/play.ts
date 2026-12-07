@@ -148,18 +148,28 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
     db.from('expeditions').select('mode').eq('campaign_id', campaignId).eq('undone', false).order('created_at', { ascending: false }).limit(1),
   ]);
   if (clock.error || session.error || expedition.error || campaign.error || latest.error || lastTrip.error) return null;
-  const campaignMode = (campaign.data as { mode?: string } | null)?.mode === 'adventure' ? 'adventure' : 'downtime';
-  const lastMode = (lastTrip.data?.[0] as { mode?: string } | undefined)?.mode ?? null;
-  const saidAt = (campaign.data as { season_not_now_at?: string | null } | null)?.season_not_now_at ?? null;
-  const latestRow = latest.data?.[0] as { started_at?: string; number?: number } | undefined;
-  const latestStart = latestRow?.started_at ?? null;
+  return readScene({ clock: clock.data, session: session.data, expedition: expedition.data, campaign: campaign.data, latest: latest.data?.[0] ?? null, lastTrip: lastTrip.data?.[0] ?? null });
+}
+
+/**
+ * The scene from its rows (each null when there is none): the clock, the running session and the expedition under way,
+ * the campaign's mode and "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
+ * Scene on the campaign store (perf P3a, public.scene_for_players) read the same rows through it.
+ */
+export function readScene(rows: { clock: unknown; session: unknown; expedition: unknown; campaign: unknown; latest: unknown; lastTrip: unknown }): SceneState {
+  const record = (value: unknown) => (isRecord(value) ? value : null);
+  const [clock, session, expedition, campaign, latest, lastTrip] = [rows.clock, rows.session, rows.expedition, rows.campaign, rows.latest, rows.lastTrip].map(record);
+  const campaignMode = campaign?.mode === 'adventure' ? 'adventure' : 'downtime';
+  const lastMode = typeof lastTrip?.mode === 'string' ? lastTrip.mode : null;
+  const saidAt = typeof campaign?.season_not_now_at === 'string' ? campaign.season_not_now_at : null;
+  const latestStart = typeof latest?.started_at === 'string' ? latest.started_at : null;
   return {
-    clock: clock.data ? toClock(clock.data as Record<string, unknown>) : null,
-    session: session.data ? toSession(session.data as Record<string, unknown>) : null,
-    expedition: expedition.data ? toExpedition(expedition.data as Record<string, unknown>) : null,
+    clock: clock ? toClock(clock) : null,
+    session: session ? toSession(session) : null,
+    expedition: expedition ? toExpedition(expedition) : null,
     seasonNotNow: seasonNotNowHolds(saidAt, latestStart),
     played: latestStart !== null,
-    lastSession: typeof latestRow?.number === 'number' ? latestRow.number : null,
+    lastSession: typeof latest?.number === 'number' ? latest.number : null,
     campaignMode,
     lastMode,
   };

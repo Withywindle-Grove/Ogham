@@ -5,15 +5,31 @@
 //
 // On the store: a player's own Scene. Not on it in this loop (⚑ 17): the GM's Scene and the GM's view as a player.
 // Outside the store, each on its own path (pa-9, ⚑ 14): the scene's pictures (scene_pictures), the shared map's file and
-// signed link, and the setting rules.
+// signed link, the setting rules and the campaign's setting columns (its settings).
+//
+// Perf P3a (#726) adds the time part's player path (`time`): the parts public.scene_for_players sends only to someone
+// reading as themselves (its table reads are the reader's own rows; the GM reading as a player gets none of them).
+import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
 import { readWaysOn, type WayOn } from '../library/waysOn.ts';
+import type { CampEntry } from './camp.ts';
+import { readCamps, type CampRow } from './campPlay.ts';
+import type { Lit } from './light.ts';
+import { readPartyLights, toCharacterLight } from './lightPlay.ts';
+import { readMarchers, type Marcher } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readMeeting, readScenePlaces, type ScenePlace } from './placePlay.ts';
-import { readPlayersRules, type PlayersRule } from './placeRules.ts';
+import { readLastShownPlaces, readMeeting, readScenePlaces, type ScenePlace } from './placePlay.ts';
+import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
+import { readScene, type SceneState } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
+import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts';
+import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
+import type { TownSwitches } from './townSwitches.ts';
+import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
+import { toWeatherRoll, type WeatherRoll } from './weatherPlay.ts';
 
 /** The players' Scene as the store holds it: each part as its own read gives it. */
 export interface PlayersScene {
@@ -37,16 +53,85 @@ export interface PlayersScene {
   maps: Map<number, PlayersMap>;
   /** campaign_ways_on. */
   ways: WayOn[];
+  /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
+  time: PlayersTime | null;
+}
+
+/** The time part's player path (perf P3a): each as its own read gives it (named for that read). */
+export interface PlayersTime {
+  /** loadScene: the clock, the running session, the expedition under way, the campaign's mode. */
+  scene: SceneState;
+  /** loadTownSwitches: the campaign's two town switches. */
+  switches: TownSwitches;
+  /** loadReminders. */
+  reminders: Reminder[];
+  /** loadPartyLights: the lit lights, named. */
+  lights: (Lit & { name: string; typeId: string | null })[];
+  /** loadGroupMembers. */
+  members: GroupOf;
+  /** loadMarchers. */
+  marchers: Marcher[];
+  /** loadRests. */
+  rests: CharacterRest[];
+  /** The expedition's camps, each with its entries (`openCamps` and `campsOn` pick from them). */
+  camps: { camp: CampRow; entries: CampEntry[] }[];
+  /** loadTravelGroups: the expedition's travel rows by group (a player's device gets no secret part). */
+  travel: Map<number, TravelGroup>;
+  /** loadLost: the groups lost and not yet found, by group. */
+  lost: Map<number, GroupLost>;
+  /** The expedition's weather, each step's (loadWeather picks one step's). */
+  weather: WeatherRoll[];
+  /** loadLoadTiers: each character's load tier, by actor id. */
+  loads: Map<string, string>;
+  /** loadStatuses: the statuses on now, oldest first. */
+  statuses: CharacterStatus[];
+  /** loadPlayersCheck. */
+  checks: PlayersCheck[];
+  /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
+  lastShown: Map<number, string>;
+  /** loadRevealedWords. */
+  revealed: RevealedWords[];
+  /** loadPlayerCalls. */
+  calls: { sends: CallSend[]; seen: Map<string, string> };
 }
 
 type Rows = Record<string, unknown>[];
 const rowsOf = (parts: Record<string, unknown>, name: string): Rows => (Array.isArray(parts[name]) ? (parts[name] as Rows) : []);
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const byGroup = <T>(rows: Rows, read: (row: Record<string, unknown>) => T) => new Map(rows.map((row) => [Number(row.group_number ?? 1), read(row)]));
+
+/** The time part's player path from the answer's parts, or null when it has none (perf P3a). Pure. */
+function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
+  const time = parts.scene_time;
+  if (!isObject(time)) return null;
+  const rows = (name: string) => rowsOf(parts, name);
+  return {
+    scene: readScene({ clock: time.clock, session: time.session, expedition: time.expedition, campaign, latest: time.latest_session, lastTrip: time.last_expedition }),
+    switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
+    reminders: rows('reminders').map(toReminder),
+    lights: readPartyLights(rows('character_lights').map(toCharacterLight), rows('actor_names') as { id: string; name: string }[]),
+    members: new Map(rows('party_group_members').map((m) => [String(m.actor_id), Number(m.group_number)])),
+    marchers: readMarchers(rows('marchers')),
+    rests: rows('character_rests').map(toCharacterRest),
+    camps: readCamps(rows('camps'), rows('camp_entries')),
+    travel: byGroup(rows('travel_groups'), (row) => toTravelGroup(row)),
+    lost: byGroup(rows('group_lost'), toGroupLost),
+    weather: rows('weather_rolls').map(toWeatherRoll),
+    loads: new Map(rows('carrier_loads').map((l) => [String(l.actor_id), String(l.tier)])),
+    statuses: rows('character_statuses').map(toCharacterStatus),
+    checks: readPlayersCheck(rows('encounter_check_for_players')),
+    lastShown: readLastShownPlaces(rows('known_places_campaign')),
+    revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
+    calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+  };
+}
 
 /** The answer of public.scene_for_players turned into the Scene's parts. Pure. */
-export function playersSceneOf(answer: { role?: unknown; parts?: unknown }): PlayersScene {
+export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }): PlayersScene {
   const parts = (answer.parts && typeof answer.parts === 'object' ? answer.parts : {}) as Record<string, unknown>;
   const rows = (name: string) => rowsOf(parts, name);
   return {
+    time: playersTimeOf(parts, isObject(answer.campaign) ? answer.campaign : {}),
     role: String(answer.role ?? ''),
     meeting: readMeeting(rows('groups_meeting') as { group_number: unknown; meets: unknown }[]),
     places: readScenePlaces(rows('scene_pieces'), new Map(), rows('known_places_campaign') as { piece_id: unknown; place_id: unknown }[]),
