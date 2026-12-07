@@ -6587,6 +6587,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      log_names: {
+        Args: { campaign: string }
+        Returns: Json
+      }
       lock_marching_order: {
         Args: { campaign: string; lock_it: boolean; seen_version?: number }
         Returns: {

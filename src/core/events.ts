@@ -218,88 +218,70 @@ export async function loadTargetLog(db: Db, campaignId: string, targetTable: str
   return groupEntries([...byId.values()].map(toLogEvent));
 }
 
-/** The most rows the database sends for one read (supabase/config.toml, max_rows). */
-const MAX_ROWS = 1000;
+/** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */
+type LogNameRows = {
+  members: { user_id: string; base_role: string; profiles: { display_name: string } | null }[];
+  actors: { id: string; name: string }[];
+  companies: { id: string; name: string }[];
+  field_definitions: { id: string; label: string }[];
+  campaign_packs: { id: string; pack_name: string }[];
+  inventory_lines: ItemLineNames[];
+  locations: { id: string; name: string; kind: string }[];
+  character_lights: { id: string; actor_id: string; name: string }[];
+  character_statuses: { id: string; actor_id: string; name?: unknown; levels?: unknown; level?: unknown }[];
+  character_rests: { id: string; actor_id: string }[];
+  places: { id: string; name: string }[];
+  group_places: { id: string; place_id: string | null }[];
+  gm_messages: { id: string; body: string }[];
+  place_pieces: { id: string; body: string }[];
+  piece_shows: { id: string; piece_id: string; group_number: number }[];
+  safe_ends: { id: string }[];
+  sheet_changes: { id: string; actor_id: string; label: string; to_value: number }[];
+  purses: { id: string; actor_id: string }[];
+  party_moves: { clock_event_id: string; turns: number; to_name: string | null; from_name: string | null }[];
+  gone_lines: { target_id: string | null; before: unknown }[];
+  expedition_events: { reverts_event_id: string | null }[];
+};
 
 /**
- * Every row a read matches, a page at a time (ordered by a unique column), or null if a page couldn't be read. The
- * same paging as the library's allRows (src/modules/library/allRows.ts), which core may not import (hard rule 6);
- * one page after another, as the log's reads are rarely more than one.
+ * Names of the people, characters, companies and fields the reader can see in this campaign: one read
+ * (public.log_names, perf P3e, #739), each table's rows under the reader's own read rules. A failed read leaves every
+ * name out (each table's read on its own used to leave out only its own).
  */
-async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += MAX_ROWS) {
-    const { data, error } = await page(from, from + MAX_ROWS - 1);
-    if (error || !data) return null;
-    rows.push(...data);
-    if (data.length < MAX_ROWS) return rows;
-  }
-}
-
-/** Names of the people, characters, companies and fields the reader can see in this campaign. */
 export async function loadLogNames(db: Db, campaignId: string, me: string): Promise<LogNames> {
-  const [members, actors, companies, fields, packs, items, places, lights, statuses, rests, placeNames, groupPlaces, messages, pieces, pieceShows, safeEnds, sheetChanges, purses, partyMoves, goneLines, expeditionEvents] = await Promise.all([
-    db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId),
-    db.from('actors').select('id, name').eq('campaign_id', campaignId),
-    db.from('companies').select('id, name').eq('campaign_id', campaignId),
-    db.from('field_definitions').select('id, label').eq('campaign_id', campaignId),
-    db.from('campaign_packs').select('id, pack_name').eq('campaign_id', campaignId),
-    db.from('inventory_lines').select('id, name, category, item_data, stack, qty, actor_id, location_id, container_line_id').eq('campaign_id', campaignId),
-    db.from('locations').select('id, name, kind').eq('campaign_id', campaignId),
-    db.from('character_lights').select('id, actor_id, name').eq('campaign_id', campaignId),
-    db.from('character_statuses').select('id, actor_id, name, levels, level').eq('campaign_id', campaignId),
-    db.from('character_rests').select('id, actor_id').eq('campaign_id', campaignId),
-    db.from('places').select('id, name').eq('campaign_id', campaignId),
-    db.from('group_places').select('id, place_id').eq('campaign_id', campaignId),
-    db.from('gm_messages').select('id, body').eq('campaign_id', campaignId),
-    db.from('place_pieces').select('id, body').eq('campaign_id', campaignId),
-    db.from('piece_shows').select('id, piece_id, group_number').eq('campaign_id', campaignId),
-    db.from('expeditions').select('id').eq('campaign_id', campaignId).eq('ended_safe', true),
-    db.from('sheet_changes').select('id, actor_id, label, to_value').eq('campaign_id', campaignId),
-    // December step 6b: only the purses the reader may read (the read rule decides), so a line names whose it is.
-    db.from('purses').select('id, actor_id').eq('campaign_id', campaignId),
-    db.rpc('party_moves', { campaign: campaignId }),
-    // The log's copies of item lines that are gone (used up, dropped, given out of the party), oldest first: earlier
-    // lines keep their names and kinds ("fired a reed arrow", not "used an item"; the #552 look-back). Read under the
-    // log's own rules, so a reader gets only copies already in their log.
-    // A page at a time: the database sends at most 1,000 rows a read, and a long campaign has more such lines.
-    readAllPages((from, to) =>
-      db.from('events').select('target_id, before, seq').eq('campaign_id', campaignId).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }).range(from, to),
-    ),
-    // The expeditions' changes the reader may see, for which were undone: an End that was undone isn't the one the
-    // GM answered In a safe place? for.
-    db.from('events').select('reverts_event_id').eq('campaign_id', campaignId).eq('target_table', 'expeditions'),
-  ]);
-  const characters = new Map((actors.data ?? []).map((a) => [a.id, a.name]));
-  const lines = itemLinesWithGone(items.data ?? [], goneLines ?? []);
+  const { data, error } = await db.rpc('log_names', { campaign: campaignId });
+  const read = (error || !data || typeof data !== 'object' ? {} : data) as Partial<LogNameRows>;
+  const rows = <K extends keyof LogNameRows>(key: K): LogNameRows[K] => (Array.isArray(read[key]) ? read[key] : []) as LogNameRows[K];
+  const characters = new Map(rows('actors').map((a) => [a.id, a.name]));
+  const lines = itemLinesWithGone(rows('inventory_lines'), rows('gone_lines'));
   return {
     me,
-    people: new Map((members.data ?? []).map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
-    gms: new Set((members.data ?? []).filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
+    people: new Map(rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
+    gms: new Set(rows('members').filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
     characters,
-    companies: new Map((companies.data ?? []).map((c) => [c.id, c.name])),
-    fields: new Map((fields.data ?? []).map((f) => [f.id, f.label])),
-    packs: new Map((packs.data ?? []).map((p) => [p.id, p.pack_name])),
+    companies: new Map(rows('companies').map((c) => [c.id, c.name])),
+    fields: new Map(rows('field_definitions').map((f) => [f.id, f.label])),
+    packs: new Map(rows('campaign_packs').map((p) => [p.id, p.pack_name])),
     items: new Map(lines.map((i) => [i.id, i.name])),
     itemKinds: new Map(
       lines.map((i) => [i.id, { category: String(i.category ?? ''), details: (i.item_data && typeof i.item_data === 'object' ? i.item_data : {}) as Record<string, unknown>, stack: Number(i.stack ?? 1), qty: Number(i.qty ?? 1) }]),
     ),
     itemPlaces: new Map(lines.map((i) => [i.id, { actor_id: i.actor_id, location_id: i.location_id, container_line_id: i.container_line_id }])),
-    places: new Map((places.data ?? []).map((l) => [l.id, l.name])),
-    stashIds: new Set((places.data ?? []).filter((l) => l.kind === 'stash').map((l) => l.id)),
-    lights: new Map((lights.data ?? []).map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
-    statuses: new Map((statuses.data ?? []).map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
-    rests: new Map((rests.data ?? []).map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
-    placeNames: new Map((placeNames.data ?? []).map((p) => [p.id, p.name])),
-    groupPlaces: new Map((groupPlaces.data ?? []).flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
-    messages: new Map((messages.data ?? []).map((m) => [m.id, m.body])),
-    pieces: new Map((pieces.data ?? []).map((p) => [p.id, p.body])),
-    pieceShows: new Map((pieceShows.data ?? []).map((sh) => [sh.id, { piece: sh.piece_id, group: sh.group_number }])),
-    safeEnds: new Set((safeEnds.data ?? []).map((x) => x.id)),
-    undoneExpeditionChanges: new Set((expeditionEvents.data ?? []).flatMap((e) => (e.reverts_event_id ? [e.reverts_event_id] : []))),
-    sheetChanges: new Map((sheetChanges.data ?? []).map((c) => [c.id, { actorId: c.actor_id, label: c.label, to: c.to_value }])),
-    purses: new Map((purses.data ?? []).map((p) => [p.id, { actorId: p.actor_id }])),
-    partyMoves: new Map((partyMoves.data ?? []).map((m) => [m.clock_event_id, { turns: m.turns, to: m.to_name || null, from: m.from_name || null }])),
+    places: new Map(rows('locations').map((l) => [l.id, l.name])),
+    stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
+    lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
+    statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
+    rests: new Map(rows('character_rests').map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
+    placeNames: new Map(rows('places').map((p) => [p.id, p.name])),
+    groupPlaces: new Map(rows('group_places').flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
+    messages: new Map(rows('gm_messages').map((m) => [m.id, m.body])),
+    pieces: new Map(rows('place_pieces').map((p) => [p.id, p.body])),
+    pieceShows: new Map(rows('piece_shows').map((sh) => [sh.id, { piece: sh.piece_id, group: sh.group_number }])),
+    safeEnds: new Set(rows('safe_ends').map((x) => x.id)),
+    undoneExpeditionChanges: new Set(rows('expedition_events').flatMap((e) => (e.reverts_event_id ? [e.reverts_event_id] : []))),
+    sheetChanges: new Map(rows('sheet_changes').map((c) => [c.id, { actorId: c.actor_id, label: c.label, to: c.to_value }])),
+    purses: new Map(rows('purses').map((p) => [p.id, { actorId: p.actor_id }])),
+    partyMoves: new Map(rows('party_moves').map((m) => [m.clock_event_id, { turns: m.turns, to: m.to_name || null, from: m.from_name || null }])),
   };
 }
 

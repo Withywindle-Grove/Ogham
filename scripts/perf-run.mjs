@@ -1,7 +1,7 @@
 // The seven-device request counter (ticket #722; spec performance-store, Seam 3; pa-6). Run with `npm run perf:count`
 // against a local Supabase (the numbers pa-6 gates) or the test project (times reported only, pa-7, ruling B8); never
-// the main project. It builds an invented campaign (a GM and six players, hard rule 2), serves this copy of the app
-// pointed at that project, opens seven browsers (the GM and three players on the Scene, two on the Player tab, one on
+// the main project. It builds an invented campaign (a GM and six players, hard rule 2), builds this copy of the app for
+// production pointed at that project and serves it (#739: what a player's device gets), opens seven browsers (the GM and three players on the Scene, two on the Player tab, one on
 // the Pack tab), then counts every request each sends: on the first open, on the GM's Next turn and on one player's
 // "move an item" (giving it). Then it times public.scene_for_players with the seven people calling at once (the stop
 // rule's measure, pa-5, #727, scripts/perf-read-time.mjs; reported, never gated). It prints the report
@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs } from './perf-count.mjs';
+import { activity, startApp as serveApp } from './perf-app.mjs';
 import { timeRead } from './perf-read-time.mjs';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -171,22 +172,6 @@ async function tearDown(world) {
   for (const person of world.people) await world.admin.auth.admin.deleteUser(person.id);
 }
 
-/** This copy of the app, served on this computer with only this project's address and publishable key. */
-async function startApp(project) {
-  const { createServer } = await import('vite');
-  // Set before the server starts: Vite lets these win over any .env file, so no other project reaches the app.
-  process.env.VITE_SUPABASE_URL = project.url;
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = project.key;
-  const server = await createServer({ server: { port: 5191, strictPort: false }, logLevel: 'warn', clearScreen: false });
-  await server.listen();
-  const url = server.resolvedUrls?.local[0];
-  if (!url || !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) {
-    await server.close();
-    stop(`The app was served at ${url ?? 'no address'}, not on this computer.`);
-  }
-  return { url, stop: () => server.close() };
-}
-
 /**
  * One browser and seven separate contexts (each its own storage, as seven devices), each signed in as its person and
  * recording every request it sends: { device, url, method, start, end, bytes }.
@@ -195,13 +180,13 @@ async function openDevices(kind, project, world) {
   const playwright = await import('@playwright/test');
   const browser = await playwright[kind].launch();
   const records = [];
-  let inFlight = 0;
-  let lastActivity = Date.now();
+  const busy = activity();
   const sessionKey = `sb-${new URL(project.url).hostname.split('.')[0]}-auth-token`;
   const devices = [];
   for (const device of DEVICES) {
     const person = device.player === null ? world.people[0] : world.people[device.player + 1];
-    const context = await browser.newContext({ viewport: VIEWPORT });
+    // No service worker: its precaching would hold the quiet open, and a player's first visit has none yet either.
+    const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' });
     await context.addInitScript(
       ([key, value]) => {
         if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, value);
@@ -211,26 +196,24 @@ async function openDevices(kind, project, world) {
     const started = new Map();
     context.on('request', (request) => {
       started.set(request, Date.now());
-      inFlight += 1;
-      lastActivity = Date.now();
+      busy.began(device.id);
     });
     const finish = async (request, failed) => {
       const end = Date.now();
       let bytes = 0;
       if (!failed) bytes = await request.sizes().then((s) => s.responseBodySize, () => 0);
       records.push({ device: device.id, url: request.url(), method: request.method(), start: started.get(request) ?? end, end, bytes });
-      inFlight -= 1;
-      lastActivity = Date.now();
+      busy.ended(device.id);
     };
     context.on('requestfinished', (request) => void finish(request, false));
     context.on('requestfailed', (request) => void finish(request, true));
     devices.push({ ...device, person, page: await context.newPage() });
   }
-  /** Waits until no device has a request in flight and none started for QUIET_MS. */
-  const quiet = async (what) => {
+  /** Waits until no device (or, given its id, that one device) has a request in flight and none started for QUIET_MS. */
+  const quiet = async (what, id) => {
     const limit = Date.now() + QUIET_LIMIT_MS;
-    while (inFlight > 0 || Date.now() - lastActivity < QUIET_MS) {
-      if (Date.now() > limit) stop(`The devices never went quiet after ${what} (${inFlight} requests still in flight after ${QUIET_LIMIT_MS / 1000} s).`);
+    while (!busy.quiet(QUIET_MS, id)) {
+      if (Date.now() > limit) stop(`${id ?? 'The devices'} never went quiet after ${what} (${busy.inFlight(id)} requests still in flight after ${QUIET_LIMIT_MS / 1000} s).`);
       await new Promise((r) => setTimeout(r, 100));
     }
   };
@@ -258,7 +241,9 @@ async function drive({ devices, quiet }, home) {
   await Promise.all(devices.map(({ page }) => page.getByRole('button', { name: CAMPAIGN }).first().waitFor({ timeout: 30_000 })));
   await quiet('the campaign list');
 
-  // The first open: from each device's own tap onto its screen (a player's Scene and Pack are a tap past the Player tab).
+  // The first open: from each device's own tap onto its screen. A player's Scene and Pack are a tap past the Player
+  // tab, where the campaign lands: that device's clock starts once the Player tab is quiet (#739), so none of the
+  // landing's reads count as the Scene's or the Pack's.
   const openAt = {};
   await Promise.all(
     devices.map(async ({ id, screen, page }) => {
@@ -266,6 +251,7 @@ async function drive({ devices, quiet }, home) {
       await page.getByRole('button', { name: CAMPAIGN }).first().click();
       if (screen === 'players-scene' || screen === 'pack-tab') {
         await nav(page, 'Scene').waitFor({ timeout: 30_000 });
+        await quiet('the Player tab opening', id);
         openAt[id] = Date.now();
         await nav(page, screen === 'pack-tab' ? 'Pack' : 'Scene').click();
       }
@@ -323,7 +309,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt }) {
 }
 
 /** The real steps; the tests give their own to check the order and that the campaign is always removed. */
-export const perfRunSteps = { buildWorld, tearDown, startApp, openDevices, drive, timeRead };
+export const perfRunSteps = { buildWorld, tearDown, startApp: (project) => serveApp(project, stop), openDevices, drive, timeRead };
 
 /** When the drive stops: what each device shows, printed, with its picture saved under STOPPED_DIR. */
 async function describeStop(browsers, log) {
