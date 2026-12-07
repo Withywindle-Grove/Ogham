@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: December first play (character creation "ready for 5 December" first; the CI lanes)
-absorbed-into: pending. 06's Toast row comes with the toast's own pull request; 05 and 06 for the twice-picked row and the closed patron's entry with their pull requests; 07's `meta.statBlockLayout` paragraph with the stat block's pull request (pf-13a); `docs/testing.md` (the CI lanes) with the capacity pull request; `.claude/README.md` (rv-1, here); docs/09-decisions-log.md (2026-11-13)
+absorbed-into: pending, except cq-1, which is superseded, not absorbed: closed by Francis as overtaken on 2026-12-07 (the PC's runners were retired on 2026-12-02), `process-ci-queue-overtaken-2026-12-07.md` (cqo-4). 06's Toast row comes with the toast's own pull request; 05 and 06 for the twice-picked row and the closed patron's entry with their pull requests; 07's `meta.statBlockLayout` paragraph with the stat block's pull request (pf-13a); `docs/testing.md` (the CI lanes) with the capacity pull request; `.claude/README.md` (rv-1, here); docs/09-decisions-log.md (2026-11-13)
 supersedes: nothing. cp-1 adds five fixes to the closed patron's entry of wk-1 (`dec-pack-and-rules-sweeps-2026-11-13.md`); the closed row itself stays as cw-8 approved it (`m5b-gate-creation-words-2026-11-06.md`)
 ---
 
