@@ -6587,10 +6587,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      log_names: {
-        Args: { campaign: string }
-        Returns: Json
-      }
       lock_marching_order: {
         Args: { campaign: string; lock_it: boolean; seen_version?: number }
         Returns: {
@@ -6611,6 +6607,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      log_names: {
+        Args: { campaign: string }
+        Returns: Json
       }
       make_place_from_pack: {
         Args: {
