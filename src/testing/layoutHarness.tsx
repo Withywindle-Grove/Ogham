@@ -2422,6 +2422,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
   }
+  // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
+  // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
+  if (new URLSearchParams(window.location.search).get('party') === 'names') {
+    const more = [
+      ['Bartholomew Reedwater-Finch of the Lower Fens', 19, 22],
+      ['Tam', 11, 11],
+      ['Old Mother Heronfoot', 0, 999],
+      ['Pell', 4, 9],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 9, hp_max: 12 });
+    // Wren, not placed, walks in a rank of her own at the rear.
+    world.tables.marching_orders.push({ id: 'marching-names', campaign_id: campaign, group_number: 1, rows: [[ash, ids[0]!], [ids[1]!, ids[2]!, ids[3]!]], presets: [], last_preset: null, locked: false, version: 1 });
+    status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
+    world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
   // &split=1 (P8; page 18, PL6): Ash goes off to a group of their own, so Sam's Wren is in the party's group alone and
   // the player's order reads "Your group. Ash is elsewhere."
   if (new URLSearchParams(window.location.search).get('split') === '1') {
