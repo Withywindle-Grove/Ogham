@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { readsChanged, sharedReadFetch } from './readFetch.ts';
+import { READS_AT_ONCE, readsChanged, sharedReadFetch } from './readFetch.ts';
 
 const REST = 'https://example.test/rest/v1/';
 
@@ -249,5 +249,110 @@ describe('sharedReadFetch: a read that fails for the server or the network is tr
     stop.abort();
     await expect(fetch(`${REST}actors?select=id`, { signal: stop.signal })).rejects.toThrow('Aborted');
     expect(base.urls).toHaveLength(1);
+  });
+});
+
+describe('sharedReadFetch: a device sends at most a set number of reads at once (ticket #724, pa-7)', () => {
+  const read = (i: number) => `${REST}actors?select=id&id=eq.${i}`;
+  const settle = () => new Promise<void>((done) => setTimeout(done, 0));
+
+  // The cap's number is one named constant, so the P0 baseline's choice is made in one place.
+  it('caps reads at READS_AT_ONCE by default', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, noWait);
+    for (let i = 0; i < READS_AT_ONCE + 3; i += 1) void fetch(read(i));
+    await settle();
+    expect(base.calls).toHaveLength(READS_AT_ONCE);
+  });
+
+  // Reads past the cap wait their turn, are sent in the order they were asked, and every one of them is answered.
+  it('holds reads past the cap, sends them in order as slots free, and answers them all', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 2 });
+    const answers = [0, 1, 2, 3, 4].map((i) => fetch(read(i)));
+    await settle();
+    expect(base.calls.map((c) => c.url)).toEqual([read(0), read(1)]);
+    for (let answered = 0; answered < 5; answered += 1) {
+      base.calls[answered]!.answer(json([{ id: answered }]));
+      await settle();
+    }
+    expect(base.calls.map((c) => c.url)).toEqual([0, 1, 2, 3, 4].map(read));
+    const bodies = await Promise.all(answers.map(async (a) => (await a).json()));
+    expect(bodies).toEqual([0, 1, 2, 3, 4].map((id) => [{ id }]));
+  });
+
+  // A read that fails, or could not be sent, frees its place, so the reads behind it are not stuck.
+  it('frees the place of a read that failed', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 1, tries: 1 });
+    const first = fetch(read(0));
+    const second = fetch(read(1));
+    await settle();
+    base.calls[0]!.fail(new TypeError('Failed to fetch'));
+    await expect(first).rejects.toThrow('Failed to fetch');
+    await settle();
+    expect(base.calls).toHaveLength(2);
+    base.calls[1]!.answer(json([]));
+    expect((await second).status).toBe(200);
+  });
+
+  // A read waiting for its turn that its caller stops leaves the queue: it is never sent and takes no place.
+  it('drops a waiting read that its caller stopped, and sends the next one in its place', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 1 });
+    const stop = new AbortController();
+    void fetch(read(0));
+    const stopped = fetch(read(1), { signal: stop.signal });
+    const third = fetch(read(2));
+    stop.abort();
+    await expect(stopped).rejects.toThrow('stopped');
+    base.calls[0]!.answer(json([]));
+    await settle();
+    expect(base.calls.map((c) => c.url)).toEqual([read(0), read(2)]);
+    base.calls[1]!.answer(json([]));
+    expect((await third).status).toBe(200);
+  });
+
+  // Equal reads in flight share one request, and so one place: the cap counts requests sent, not readers.
+  it('counts a shared read once', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 2 });
+    void fetch(read(0));
+    void fetch(read(0));
+    void fetch(read(1));
+    await settle();
+    expect(base.calls.map((c) => c.url)).toEqual([read(0), read(1)]);
+  });
+
+  // A tap's command, a write and a database function go out at once, never behind reads waiting their turn.
+  it('never holds a write or a database function behind reads', async () => {
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 1 });
+    void fetch(read(0));
+    void fetch(read(1));
+    void fetch(`${REST}rpc/run_command`, { method: 'POST', body: '{}' });
+    void fetch(`${REST}actors`, { method: 'PATCH', body: '{}' });
+    void fetch(`${REST}rpc/scene_pieces?campaign=eq.1`);
+    await settle();
+    expect(base.calls.map((c) => c.url)).toEqual([read(0), `${REST}rpc/run_command`, `${REST}actors`, `${REST}rpc/scene_pieces?campaign=eq.1`]);
+  });
+
+  // A read waiting while its next try waits frees its place, so a slow retry does not hold up other reads.
+  it('frees the place while a failed read waits for its next try', async () => {
+    let release: () => void = () => undefined;
+    const base = slowFetch();
+    const fetch = sharedReadFetch(base.fetch, { ...noWait, atOnce: 1, wait: () => new Promise<void>((done) => (release = done)) });
+    const first = fetch(read(0));
+    const second = fetch(read(1));
+    await settle();
+    base.calls[0]!.answer(json([], 503));
+    await settle();
+    expect(base.calls.map((c) => c.url)).toEqual([read(0), read(1)]);
+    base.calls[1]!.answer(json([]));
+    expect((await second).status).toBe(200);
+    release();
+    await settle();
+    base.calls[2]!.answer(json([]));
+    expect((await first).status).toBe(200);
   });
 });
