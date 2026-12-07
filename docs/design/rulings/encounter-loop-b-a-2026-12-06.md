@@ -1,7 +1,7 @@
 ---
 status: pending
-milestone: encounter loop B, sitting A (S1 and elb-1 to elb-5 ruled 2026-12-06; elb-6 to elb-13 ruled 2026-12-07, all A; G-113 confirmed out; every ⚑ ruled; the frames await Francis's approval): arriving at an Area's arrival place, the free trip back, the method from the Area's mode, locks and ways that open, what a person carries (G-254, G-251, G-173, G-177, G-290, G-277)
-absorbed-into: `docs/09-new/encounter-loop-b-sitting-a.md` (the lines of S1, ⚑ 1 to ⚑ 13 and G-113); `docs/design/mockups/index.md` (page 69, for sitting A, not approved). 03 to 07 and 11 wait for the end of the sitting
+milestone: encounter loop B, sitting A (S1 and elb-1 to elb-5 ruled 2026-12-06; elb-6 to elb-13 ruled 2026-12-07, all A; G-113 confirmed out; every ⚑ ruled; page 69 approved 2026-12-07, findings 1, 3 and 13 applied): arriving at an Area's arrival place, the free trip back, the method from the Area's mode, locks and ways that open, what a person carries (G-254, G-251, G-173, G-177, G-290, G-277)
+absorbed-into: `docs/09-new/encounter-loop-b-sitting-a.md` (the lines of S1, ⚑ 1 to ⚑ 13, G-113 and page 69's approval); `docs/design/mockups/index.md` (page 69, approved 2026-12-07). 03 to 07 and 11 wait for the end of the sitting
 supersedes: none
 ---
 
@@ -9,7 +9,7 @@ supersedes: none
 
 Prepared by the designer as a studio worker, from the driver's briefs. Francis's answers below reached the designer through the driver (6 Dec: S1, ⚑ 1 to ⚑ 5; 7 Dec: G-113, ⚑ 6 to ⚑ 13). **Every ⚑ is ruled**; each section keeps its options, costs and the designer's lean as they were put to him. The intent: `docs/intents/encounter-loop-b-2026-12-06.md`.
 
-**Mockup:** `docs/design/mockups/december/69-encounter-loop-b-sitting-a.html` (page 69: tablet first, then the PC, then the phone; the impeccable findings 1 to 15 under the drawings, for Francis to pick by number; the options not picked stay drawn, marked "Not chosen"). **No frame is approved**: a ruling in words is not an approval of a screen.
+**Mockup:** `docs/design/mockups/december/69-encounter-loop-b-sitting-a.html` (page 69: tablet first, then the PC, then the phone; the impeccable findings 1 to 15 under the drawings, for Francis to pick by number; the options not picked stay drawn, marked "Not chosen"). **Approved 2026-12-07**: the tablet-landscape and PC frames of the chosen options by Francis; the phone frames (69-9, 69-15, 69-19) by Claude after the impeccable audit. See "Page 69 approved" below.
 
 ## Ruled at the sitting (Francis, 6 Dec 2026)
 
@@ -36,7 +36,14 @@ Prepared by the designer as a studio worker, from the driver's briefs. Francis's
 | ⚑ 12 (elb-12) | A | At a crossing nothing jumps: no time passes, the lights and the rest count carry; only the step changes; one Undo puts the party and the method back |
 | ⚑ 13 (elb-13) | A | The GM may change the method by hand: "Exploration method…" in the band's ⋯, at once, with Undo; it holds until the next crossing |
 
-**Still Francis's:** the approval of every frame (tablet landscape, and the PC where it differs), and which of the critique's findings 1 to 15 to apply. Finding 2 is ruled with ⚑ 8; frame 69-13 C still draws the coin under "Carries" after the send and is not yet redrawn.
+## Page 69 approved (7 Dec 2026)
+
+| Who | What | Findings applied |
+|---|---|---|
+| Francis, through the driver | The tablet-landscape and PC frames of the chosen options (69-1 to 69-8, 69-10 to 69-14, 69-16 to 69-18); panels marked "Not chosen" are kept for the record only | **1**: under Depart's method, a quiet line "Set by <the Area>." where the Area's `mode` filled it in; it goes once the GM picks another method (69-1, 69-2 C, 69-16 A, B and D, 69-19 A). **3**: the toast after Yes reads "The strongroom door is open." (69-11 D), since a door got through without its key is not "unlocked" |
+| Claude, after the impeccable audit | The phone frames 69-9, 69-15, 69-19 | **13**: 8 px between the method switch's options (06, 44 px targets with 8 px between); measured by script in light and dark: 8 px gaps, 44 px options, no overflow at 375 px |
+
+Findings 2, 4 to 12, 14 and 15 are not picked, except that **finding 2 is ruled with ⚑ 8 A** (the coin leaves her list once given). **Not yet drawn:** 69-13 C's "after" still shows the sent coin under "Carries"; the ruling's words win over that panel until it is redrawn.
 
 ## Already ruled (cited, not reopened)
 
