@@ -59,6 +59,12 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - Each worker has its own file, branch and task. Before the driver starts one, it checks what is in flight.
 - Builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
 
+**In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
+- The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
+- No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
+- The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
+- Fixes loop 2 and the performance loop finish in the old driver session.
+
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
 - **Home One** (the PC session) is a fourth builder seat, one batch at a time, through its own builder subagent from the driver's brief (sent in full with `send_message`; it reports by the bridge). It runs the PC checks: audits, TEST runs, WebKit layout. Its prompt: `.claude/briefs/home-one.md`.
