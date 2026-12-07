@@ -145,18 +145,24 @@ describe("the Pack tab's one read (P5)", () => {
     expect(purseIds(a)).not.toContain(ashPurse);
     expect(purseIds(b)).toEqual(expect.arrayContaining([ashPurse, stashPurse]));
     expect(purseIds(b)).not.toContain(wrenPurse);
-    expect(JSON.stringify(a)).not.toContain(String(ASH_COIN.glint));
-    expect(JSON.stringify(b)).not.toContain(String(WREN_COIN.glint));
+    const coinsIn = (answer: Answer) => (answer.parts.purses as { coins: unknown }[]).map((p) => p.coins);
+    expect(coinsIn(a)).not.toContainEqual(ASH_COIN);
+    expect(coinsIn(b)).not.toContainEqual(WREN_COIN);
   });
 
   // Purpose (hard rule 5, the hidden charges): the total the GM keeps hidden on a player's item reaches no answer, the
   // item's own player's included; the read has no part for it at all.
   it("carries the GM's hidden charge total in nobody's answer", async () => {
+    // Every value in the answer, ids aside (a hex id could hold the figure's digits by chance).
+    const values = (answer: unknown): unknown[] =>
+      Array.isArray(answer) ? answer.flatMap(values) : answer && typeof answer === 'object' ? Object.entries(answer).flatMap(([key, v]) => (/(^|_)id$/.test(key) ? [] : values(v))) : [answer];
     for (const person of [world.playerA, world.playerB, world.gm]) {
       const answer = await packOf(person);
-      expect(JSON.stringify(answer)).not.toContain(String(HIDDEN_TOTAL));
+      expect(Object.keys(answer.parts).sort()).toEqual([...PARTS].sort());
+      expect(values(answer)).not.toContain(HIDDEN_TOTAL);
+      expect(values(answer).map(String)).not.toContain(String(HIDDEN_TOTAL));
     }
-    expect(JSON.stringify(await packOf(world.gm, world.playerA.id))).not.toContain(String(HIDDEN_TOTAL));
+    expect(values(await packOf(world.gm, world.playerA.id))).not.toContain(HIDDEN_TOTAL);
   });
 
   // Purpose: the time of the read with seven callers at once is printed (the stop rule is read from the request counter
