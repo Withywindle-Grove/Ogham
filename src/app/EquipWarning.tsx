@@ -15,7 +15,7 @@ import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characte
 import { lineInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
-import { loadCharacterPlay } from '../modules/characters/playState.ts';
+import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 export interface EquipCheck {
@@ -68,8 +68,9 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
 }
 
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
-export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string): Promise<EquipContext | null> {
-  const [setting, sheet, play] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCharacterSheet(db, actorId), loadCharacterPlay(db, actorId)]);
+export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay): Promise<EquipContext | null> {
+  // `storedPlay`: the play row from the campaign store (perf P3b), not read here.
+  const [setting, sheet, play] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCharacterSheet(db, actorId), storedPlay ?? loadCharacterPlay(db, actorId)]);
   if (!setting || !sheet) return null;
   const entry = (kind: string, id: string | null) => {
     const found = id ? entryByRef(setting.all, kind, id) : undefined;
@@ -231,12 +232,22 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
 /**
  * The armour, shields and other AC items the character wears, each with its pack `armour` block, for AC (ruled
  * 2026-10-29, B9 and the armour block: the armour's AC comes from the pack). Null until the Pack is read, or when it
- * can't be.
+ * can't be. `stored`: the campaign's lines from the campaign store (a player's own screen, perf P3b, #727; null until
+ * its first read), and nothing is read here.
  */
-export function useWornGear(db: Db, campaignId: string, actorId: string, refresh: unknown = 0, setting: Pick<CampaignSetting, 'patches' | 'all'> | null = null): WornGear[] | null {
-  const [lines, setLines] = useState<InventoryLine[] | null>(null);
+export function useWornGear(
+  db: Db,
+  campaignId: string,
+  actorId: string,
+  refresh: unknown = 0,
+  setting: Pick<CampaignSetting, 'patches' | 'all'> | null = null,
+  stored?: readonly InventoryLine[] | null,
+): WornGear[] | null {
+  const [ownLines, setLines] = useState<InventoryLine[] | null>(null);
+  const onStore = stored !== undefined;
+  const lines = useMemo(() => (onStore ? (stored?.filter((l) => l.actorId === actorId && l.equipped) ?? null) : ownLines), [onStore, stored, ownLines, actorId]);
   useEffect(() => {
-    if (!campaignId) return;
+    if (!campaignId || onStore) return;
     let live = true;
     void loadInventory(db, campaignId).then((inventory) => {
       if (!live || !inventory) return;
@@ -245,7 +256,7 @@ export function useWornGear(db: Db, campaignId: string, actorId: string, refresh
     return () => {
       live = false;
     };
-  }, [db, campaignId, actorId, refresh]);
+  }, [db, campaignId, actorId, refresh, onStore]);
   // Worked out from the lines read, so the setting arriving later re-reads nothing.
   return useMemo(() => lines && wornGearOf(lines, setting), [lines, setting]);
 }
@@ -253,18 +264,31 @@ export function useWornGear(db: Db, campaignId: string, actorId: string, refresh
 /** Why casting is stopped now (B25): the pack's name for it and the reasons; null while it's free (or loading). */
 export type CastingNow = { statusName: string; reasons: string[] } | null;
 
-/** The derived casting status of one character, reloaded with `refresh` (B25). */
-export function useCastingStatus(db: Db, userId: string, campaignId: string, actorId: string, refresh = 0): CastingNow {
+/**
+ * The derived casting status of one character, reloaded with `refresh` (B25). `stored`: the campaign's lines and the
+ * character's play row from the campaign store (a player's own screen, perf P3b, #727; null until its first read); the
+ * rest of the equip context (the setting rules, outside the store, and the sheet, P4's Player tab part) is read on its
+ * own path, again with each of the store's answers.
+ */
+export function useCastingStatus(
+  db: Db,
+  userId: string,
+  campaignId: string,
+  actorId: string,
+  refresh = 0,
+  stored?: { lines: readonly InventoryLine[]; play: CharacterPlay } | null,
+): CastingNow {
   const [status, setStatus] = useState<CastingNow>(null);
   useEffect(() => {
+    if (stored === null) return;
     let live = true;
-    void Promise.all([loadEquipContext(db, userId, campaignId, actorId), loadInventory(db, campaignId)]).then(([context, inventory]) => {
+    void Promise.all([loadEquipContext(db, userId, campaignId, actorId, stored?.play), stored ? { lines: stored.lines } : loadInventory(db, campaignId)]).then(([context, inventory]) => {
       if (live) setStatus(castingStatusOf(context, (inventory?.lines ?? []).filter((l) => l.actorId === actorId)));
     });
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, actorId, refresh]);
+  }, [db, userId, campaignId, actorId, refresh, stored]);
   return status;
 }
 

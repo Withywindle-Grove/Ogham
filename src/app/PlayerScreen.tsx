@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -8,7 +8,7 @@ import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
-import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useNavCollapsed } from '../ui/navCollapsed.ts';
@@ -37,8 +37,8 @@ import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
-import { useCharacterLight } from './LightSection.tsx';
-import { Darkness, useNoLight } from './Darkness.tsx';
+import { useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { noLightNotice } from './player/PlayerNotices.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
@@ -56,6 +56,7 @@ import { PlayerStateLine } from './player/PlayerStates.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -131,8 +132,31 @@ export function PlayerScreen({
     if (!view) noteTab(campaign.id, tab);
   }, [view, campaign.id, tab]);
   const phone = usePhone();
+  // A player's own screen reads what every tab shares from the campaign store (perf P3b, #727): the play row, the lines
+  // (carried, worn, the light's, the casting status's), the light and the dark, the statuses, what is new on the pack
+  // and the top row's heading; one read serves every tab. The GM's own character and his view as the player keep their
+  // own reads (⚑ 17). The setting rules, the campaign's settings and the log stay outside the store (pa-9).
+  const onStore = !view && !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const storeValue = onStore ? fromStore.value : null;
+  const shared = storeValue?.shared ?? null;
+  const storeTime = storeValue?.time ?? null;
+  const storeRetry = fromStore.retry;
+  // The campaign's lines from the store (null until its first read); undefined off the store, where each reads its own.
+  const storeLines = useMemo(() => (onStore ? (shared ? (shared.inventory?.lines ?? []) : null) : undefined), [onStore, shared]);
+  const storedLight = useMemo((): StoredLight | null | undefined => {
+    if (!onStore) return undefined;
+    return shared && storeTime ? { lights: shared.lights, now: storeTime.scene.clock?.seconds ?? 0, lines: shared.inventory?.lines ?? [], retry: storeRetry } : null;
+  }, [onStore, shared, storeTime, storeRetry]);
+  const storedDark = useMemo((): StoredDark | null | undefined => {
+    if (!onStore) return undefined;
+    return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members } : null;
+  }, [onStore, shared, storeTime]);
+  // The top row's heading (P3b): emptied with the rest when the read is refused (⚑ 18).
+  const heading = !onStore ? undefined : fromStore.status === 'refused' ? { name: '', sigilAssetId: null } : (storeValue?.heading ?? null);
   // What is new for the character (K19b, K18c): the screen's one read, its own player's only; none in the GM's view (#158 ⚑ 4).
-  const [finds, findsSeen] = usePackFinds(db, user, campaign.id, view ? null : character);
+  const storedFinds = useMemo(() => (!onStore ? undefined : shared && storeTime ? { shared, now: storeTime.scene.clock?.seconds ?? 0 } : null), [onStore, shared, storeTime]);
+  const [finds, findsSeen] = usePackFinds(db, user, campaign.id, view ? null : character, storedFinds);
   const packNew = finds ? findsCount(finds.entries) : 0;
   // The GM's sends to the party stash, told by a toast on any tab (K18e): a player's own screen only, never the GM's.
   useStashToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');
@@ -170,10 +194,20 @@ export function PlayerScreen({
   // A field whose option is off, or not for this class or kindred (cs-3), is hidden here too; its value stays saved (of-9).
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
   // What's ready and cast (the Magic tab) and which limited uses are spent (Traits).
-  const [play, setPlay] = useState<CharacterPlay | null>(null);
+  const [ownPlay, setPlay] = useState<CharacterPlay | null>(null);
+  const play = onStore ? (shared ? (shared.play.get(character.id) ?? readPlay(null)) : null) : ownPlay;
   const [playVersion, setPlayVersion] = useState(0);
+  // After a change of the play row here: read it again (on the store, the store reads again at once).
+  const playChanged = useCallback(() => {
+    setPlayVersion((v) => v + 1);
+    if (onStore) storeRetry();
+  }, [onStore, storeRetry]);
   // The pack items the character carries (M5b step 3: an activity's `requires.item`).
-  const [carried, setCarried] = useState<Set<string>>(new Set());
+  const [ownCarried, setCarried] = useState<Set<string>>(new Set());
+  const carried = useMemo(
+    () => (storeLines === undefined ? ownCarried : new Set((storeLines ?? []).flatMap((l) => (l.actorId === character.id && typeof l.sourceEntryId === 'string' ? [l.sourceEntryId] : [])))),
+    [storeLines, ownCarried, character.id],
+  );
   // An undo from the log (open over this screen) shows the saved hit points again.
   const logVersion = useLogVersion();
   // On a landscape tablet the Pack tab uses the right-hand column too (Add item opens there).
@@ -200,7 +234,9 @@ export function PlayerScreen({
   // open, the tab shows one "Opening…" and none of its parts, so nothing jumps under a finger as each arrives; after it,
   // a read again (a refresh, the way back to the tab) never blanks the screen.
   const [settingRead, setSettingRead] = useState<'reading' | 'failed' | 'read'>('reading');
-  const [playFailed, setPlayFailed] = useState(false);
+  const [ownPlayFailed, setPlayFailed] = useState(false);
+  // On the store: a refused read, or no answer before the first (C11's error with Try again).
+  const playFailed = onStore ? fromStore.status === 'refused' || (fromStore.failed && !shared) : ownPlayFailed;
   const [sheetPhase, setSheetPhase] = useState<'opening' | 'error' | 'ready'>('opening');
   const [packRead, setPackRead] = useState(false);
   const [opened, setOpened] = useState(false);
@@ -228,6 +264,7 @@ export function PlayerScreen({
   }, [db, user.id, campaign.id, readAgain]);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadCharacterPlay(db, character.id).then(
       (found) => {
@@ -240,7 +277,7 @@ export function PlayerScreen({
     return () => {
       current = false;
     };
-  }, [db, character.id, logVersion, playVersion, readAgain]);
+  }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
   const failed = !opened && (settingRead === 'failed' || playFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
@@ -256,16 +293,18 @@ export function PlayerScreen({
     setPackRead(false);
     setSheetPhase('opening');
     setReadAgain((n) => n + 1);
+    if (onStore) storeRetry();
   };
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadCarriedItemIds(db, character.id).then((found) => current && setCarried(found));
     return () => {
       current = false;
     };
-  }, [db, character.id, logVersion]);
+  }, [db, character.id, logVersion, onStore]);
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9); read again on the way back here.
-  const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting);
+  const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").
   const damageReason = setting ? (weaponDamageRule(setting.rulesSets, setting.all, choicesInPlay(setting))?.reason ?? null) : null;
   // The character's light (M5 step 7): read for the whole screen, so its burnout toast reaches the player on any tab.
@@ -276,19 +315,21 @@ export function PlayerScreen({
     setting,
     // A cast that starts a light (MG6) changes the light: read again when the play row does, as when the log moves.
     refresh: logVersion + playVersion,
+    stored: storedLight,
   });
 
   // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
   // own, in the prompt slot. Not shown on the Pack and Magic tabs (d5-20, ruled 2026-11-20).
-  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: logVersion });
+  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
-  const statuses = useStatusBook(db, user, campaign.id, logVersion);
+  const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
   // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
-  const casting = useCastingStatus(db, user.id, character.campaignId, character.id, logVersion);
+  const storedCasting = useMemo(() => (storeLines === undefined ? undefined : storeLines && play ? { lines: storeLines, play } : null), [storeLines, play]);
+  const casting = useCastingStatus(db, user.id, character.campaignId, character.id, onStore ? 0 : logVersion, storedCasting);
 
   // The single top row: the campaign's sigil and name back to Your campaigns; the ⋯ holds the campaign's items
   // (Your characters, Full character sheet, Company, Setting rules), the same on every screen in the campaign (N17).
@@ -305,9 +346,9 @@ export function PlayerScreen({
     // On the stash's screen (K11, PK4): the bar reads "Party stash"; on a tablet its way back returns to the pack (a
     // phone keeps ≡, and the Pack tab returns to it).
     if (tab === 'pack' && stashOpen) {
-      return <TopRow {...(phone ? { campaign: { db, campaign }, onBack } : { back: `${possessive(character.name)} pack`, onBack: () => setStashOpen(false) })} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard />;
+      return <TopRow {...(phone ? { campaign: { db, campaign, heading }, onBack } : { back: `${possessive(character.name)} pack`, onBack: () => setStashOpen(false) })} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard />;
     }
-    return <TopRow campaign={{ db, campaign }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard />;
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
@@ -383,7 +424,7 @@ export function PlayerScreen({
     character,
     figures,
     play,
-    onChanged: () => setPlayVersion((v) => v + 1),
+    onChanged: () => playChanged(),
     source: (from: 'class' | 'race') => (from === 'class' ? sourceOf('class', character.classRef) : sourceOf('race', character.raceRef)),
     more: traitPowers,
   };
@@ -393,7 +434,7 @@ export function PlayerScreen({
   const sheetPins: SheetPins | undefined = play
     ? {
         names: play.pins.filter((p) => p.kind === 'trait').map((p) => p.key),
-        star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} onChanged={() => setPlayVersion((v) => v + 1)} />,
+        star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} onChanged={() => playChanged()} />,
         moves: (name, names) => {
           const live = pinnedNames(play.pins, [...names, ...traitsWithUses(figures, character.level, traitPowers).map((a) => a.name)]);
           return (
@@ -401,7 +442,7 @@ export function PlayerScreen({
               name={name}
               live={live}
               onMove={(from, to) =>
-                void movePinTo(db, user, character, play.pins, live, from, to).then((result) => (result.ok ? setPlayVersion((v) => v + 1) : toastMove({ text: result.message, error: true })))
+                void movePinTo(db, user, character, play.pins, live, from, to).then((result) => (result.ok ? playChanged() : toastMove({ text: result.message, error: true })))
               }
             />
           );
@@ -507,7 +548,7 @@ export function PlayerScreen({
               {...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {})}
               onSaved={onHpChange}
               onMaxSaved={onDataChange}
-              onAcSaved={() => setPlayVersion((v) => v + 1)}
+              onAcSaved={() => playChanged()}
             />
             {!wide && <div className="player__slot" ref={setSavesSlot} />}
             <PlayerAtHand
@@ -521,7 +562,7 @@ export function PlayerScreen({
               weaponLine={weaponLine}
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
-              spells={play && setting ? { setting, figures, character, play, onChanged: () => setPlayVersion((v) => v + 1), lightUnits: lightView.units } : null}
+              spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
               onRead={onPackRead}
             />
             <div className="player__slot" ref={setLevelSlot} />
@@ -549,7 +590,7 @@ export function PlayerScreen({
           <>
             {/* In one column, the find card above the tab's own content (FD1c B). */}
             {!wide && tabCard}
-            <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => setPlayVersion((v) => v + 1)} lightUnits={lightView.units} />
+            <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />
           </>
         ) : tab === 'scene' ? (
           // The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request, a
@@ -567,7 +608,7 @@ export function PlayerScreen({
                 prompts: [
                   <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
                   <MessageCard key="message" />,
-                  <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={logVersion} />,
+                  <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                 ],
                 light: lightView,
                 body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} />,

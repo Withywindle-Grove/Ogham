@@ -330,13 +330,21 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
 
   // Purpose 8, when the clock can't be read (review of #651, finding 1): bonus hit points with an end on the clock are
   // drawn but take nothing, since they may have ended; a − tap takes from hit points and the bonus stays as stored.
+  // On a player's own screen the clock comes in the campaign store's one read and cannot fail alone (perf P3b; no answer
+  // keeps the last content, pst-4): the clock's own reads are the GM's view of the player's, as here.
   it('with the clock unread, draws a clock-ended bonus but takes nothing from it', async () => {
-    const { reed } = fenWorld({ held: { ...HELD_4, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 } });
+    const { campaign, reed } = fenWorld({ held: { ...HELD_4, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 } });
     const from = world.db.from.bind(world.db);
     const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
     // `from` is typed by the database's table names; this stand-in fails the clock's reads and passes every other one on.
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
-    const user = await openPlayer();
+    world.signInAs(world.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id as string);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await user.click(await screen.findByRole('button', { name: 'View Reed’s sheet' }));
+    await screen.findByRole('region', { name: 'Vitals' });
     expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
     await damage(user);
     expect(figure('8 of 9, and 4 bonus')).toBeTruthy();

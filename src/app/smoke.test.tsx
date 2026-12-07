@@ -1587,7 +1587,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1681,7 +1681,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
@@ -1738,7 +1738,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1785,7 +1785,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
@@ -1828,7 +1828,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Choose in Prepare. What you choose is ready at once.')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, Ready at once. 2 slots empty' }));
 
@@ -1898,7 +1898,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Nothing ready')).toBeTruthy();
     expect(screen.queryByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
@@ -1939,7 +1939,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
@@ -2009,7 +2009,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const zero = within(await screen.findByRole('region', { name: 'Level 0' }));
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
@@ -2059,7 +2059,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const glimmers = within(await screen.findByRole('region', { name: 'Glimmers' }));
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();

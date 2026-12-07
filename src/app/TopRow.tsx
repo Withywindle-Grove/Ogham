@@ -44,8 +44,11 @@ export function TopRow({
   back?: string;
   /** `back` on a phone, so it never truncates: "Campaigns" for "Your campaigns" (gate walk, Francis 2026-11-05). */
   backShort?: string;
-  /** Instead of `back`: the campaign whose sigil and name the back link shows. `version` reloads them after a rename. */
-  campaign?: { db: Db; campaign: OpenCampaign; version?: number };
+  /**
+   * Instead of `back`: the campaign whose sigil and name the back link shows. `version` reloads them after a rename.
+   * `heading`: they come from the campaign store (a player's own screen, perf P3b) and are not read here.
+   */
+  campaign?: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading };
   onBack: () => void;
   /** The ⋯ button's name for screen readers. */
   menuLabel?: string;
@@ -252,13 +255,23 @@ export function DrawerStart({ title, drawerTitle = title, onYourCampaigns, bare 
   );
 }
 
+/**
+ * The heading from the campaign store (perf P3b, #727; a player's own screen): the name and the sigil's id as read
+ * there; null until its first read (the campaign's name as opened shows, and nothing is read here).
+ */
+export type StoredHeading = { name: string; sigilAssetId: string | null } | null;
+
 // "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on
-// screen (the whole name stays in the text, for screen readers).
-function CampaignBack({ db, campaign, version = 0 }: { db: Db; campaign: OpenCampaign; version?: number }) {
+// screen (the whole name stays in the text, for screen readers). The sigil's picture is read by `Portrait`, outside
+// the store (⚑ 14).
+function CampaignBack({ db, campaign, version = 0, heading: stored }: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading }) {
   const logVersion = useLogVersion();
-  const [heading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
+  const onStore = stored !== undefined;
+  const [ownHeading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
+  const heading = onStore ? (stored ?? { name: campaign.name, sigilAssetId: null }) : ownHeading;
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     loadCampaignHeading(db, campaign.id).then(
       (found) => current && found && setHeading(found),
@@ -267,7 +280,7 @@ function CampaignBack({ db, campaign, version = 0 }: { db: Db; campaign: OpenCam
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, logVersion]);
+  }, [db, campaign.id, version, logVersion, onStore]);
 
   return (
     <>
