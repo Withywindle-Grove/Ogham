@@ -67,10 +67,16 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
   return rules.length > 0 ? rules : null;
 }
 
+/**
+ * What the equip checks read of a character's sheet: the sheet (`loadCharacterSheet`), or a character of a player's own
+ * screen (`MyCharacter`, from the campaign store's host, perf P3f), which carries the same six from the same row.
+ */
+export type EquipSheet = Pick<SheetCharacter, 'name' | 'level' | 'fields' | 'creation' | 'classRef' | 'raceRef'>;
+
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
-export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: SheetCharacter | null): Promise<EquipContext | null> {
-  // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4) from the campaign
-  // store, not read here.
+export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: EquipSheet | null): Promise<EquipContext | null> {
+  // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4; on a player's other
+  // tabs the screen's character, perf P3f) from the campaign store, not read here.
   const [setting, sheet, play] = await Promise.all([
     loadCampaignSetting(db, userId, campaignId),
     storedSheet !== undefined ? storedSheet : loadCharacterSheet(db, actorId),
@@ -272,8 +278,9 @@ export type CastingNow = { statusName: string; reasons: string[] } | null;
 /**
  * The derived casting status of one character, reloaded with `refresh` (B25). `stored`: the campaign's lines and the
  * character's play row from the campaign store (a player's own screen, perf P3b, #727; null until its first read), and
- * on the Player tab the sheet too (its own part, perf P4, #728); the rest of the equip context (the setting rules,
- * outside the store, and the sheet on the other tabs) is read on its own path, again with each of the store's answers.
+ * the sheet: on the Player tab its own part (perf P4, #728), on the other tabs the screen's character from the store's
+ * host (perf P3f, #759); the setting rules, outside the store, are read on their own path, again with each of the
+ * store's answers.
  */
 export function useCastingStatus(
   db: Db,
@@ -281,7 +288,7 @@ export function useCastingStatus(
   campaignId: string,
   actorId: string,
   refresh = 0,
-  stored?: { lines: readonly InventoryLine[]; play: CharacterPlay; sheet?: SheetCharacter | null } | null,
+  stored?: { lines: readonly InventoryLine[]; play: CharacterPlay; sheet?: EquipSheet | null } | null,
 ): CastingNow {
   const [status, setStatus] = useState<CastingNow>(null);
   useEffect(() => {
