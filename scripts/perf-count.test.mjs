@@ -1,0 +1,178 @@
+// Tests for the seven-device request counter (ticket #722, spec performance-store, Seam 3; pa-6): what counts as a
+// request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
+// database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
+import { describe, expect, it } from 'vitest';
+import { countedRead, formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+
+const BASE = 'http://127.0.0.1:54321';
+const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
+
+describe('what counts as a request (spec, What counts)', () => {
+  // Purpose: a database REST read or an rpc is a request, named by its table or its function.
+  it('counts REST reads and rpcs, named by table or function', () => {
+    expect(countedRead(`${BASE}/rest/v1/actors?select=*&campaign_id=eq.1`, 'GET')).toBe('actors');
+    expect(countedRead(`${BASE}/rest/v1/inventory_lines`, 'PATCH')).toBe('inventory_lines');
+    expect(countedRead(`${BASE}/rest/v1/rpc/scene_pieces`, 'POST')).toBe('rpc scene_pieces');
+  });
+
+  // Purpose: storage, auth, the Realtime socket, the app's own files and the browser's permission requests do not count.
+  it('leaves out storage, auth, Realtime, the app and preflights', () => {
+    expect(countedRead(`${BASE}/storage/v1/object/sign/campaign-files/a.png`, 'POST')).toBeNull();
+    expect(countedRead(`${BASE}/auth/v1/user`, 'GET')).toBeNull();
+    expect(countedRead(`ws://127.0.0.1:54321/realtime/v1/websocket?apikey=x`, 'GET')).toBeNull();
+    expect(countedRead('http://localhost:5190/src/app/App.tsx', 'GET')).toBeNull();
+    expect(countedRead(`${BASE}/rest/v1/actors`, 'OPTIONS')).toBeNull();
+    expect(countedRead('not a url', 'GET')).toBeNull();
+  });
+});
+
+describe('the tally of one tap', () => {
+  const records = [
+    rec('gm', '/rest/v1/rpc/next_turn', 1000, 1040, { method: 'POST' }),
+    rec('gm', '/rest/v1/actors', 1500, 1530),
+    rec('scene-1', '/rest/v1/actors', 1450, 1490),
+    rec('scene-1', '/rest/v1/actors', 1500, 2700),
+    rec('scene-1', '/storage/v1/object/x.png', 1500, 3900),
+    rec('pack-1', '/rest/v1/inventory_lines', 900, 950), // before the tap: not this tap's
+  ];
+
+  // Purpose: requests are counted per device and in all, from the tap on, with what each device read and how often.
+  it('counts per device and in all, from the tap on', () => {
+    const t = tally(records, { at: 1000, devices: ['gm', 'scene-1', 'pack-1'] });
+    expect(t.total).toBe(4);
+    expect(t.devices.gm.count).toBe(2);
+    expect(t.devices['scene-1'].count).toBe(2);
+    expect(t.devices['scene-1'].reads).toEqual({ actors: 2 });
+    expect(t.devices['pack-1'].count).toBe(0);
+  });
+
+  // Purpose: the slowest request and every device's time to quiet (its last request's end, after the tap) are found.
+  it('finds the slowest request and the time to quiet', () => {
+    const t = tally(records, { at: 1000, devices: ['gm', 'scene-1', 'pack-1'] });
+    expect(t.slowest).toEqual({ device: 'scene-1', name: 'actors', ms: 1200 });
+    expect(t.devices.gm.quietMs).toBe(530);
+    expect(t.devices['scene-1'].quietMs).toBe(1700);
+    expect(t.devices['pack-1'].quietMs).toBe(0);
+    expect(t.quietMs).toBe(1700);
+  });
+
+  // Purpose: a first open counts each device from its own tap (a player reaches the Scene through the Player tab,
+  // whose reads are not the Scene's).
+  it('counts each device from its own start when given one per device', () => {
+    const t = tally(records, { at: { gm: 1200, 'scene-1': 1460, 'pack-1': 0 }, devices: ['gm', 'scene-1', 'pack-1'] });
+    expect(t.devices.gm.count).toBe(1);
+    expect(t.devices['scene-1'].count).toBe(1);
+    expect(t.devices['pack-1'].count).toBe(1);
+    expect(t.devices['scene-1'].quietMs).toBe(1240);
+  });
+});
+
+describe('the time a tap takes to save', () => {
+  // Purpose: the tap's own write (its first request that is not a plain read, on the tapping device) gives the time
+  // the waiting tag measures; a tap that sent no write gives null.
+  it("is the tapping device's first write after the tap", () => {
+    const records = [
+      rec('gm', '/rest/v1/actors', 1000, 1010),
+      rec('scene-1', '/rest/v1/rpc/move_item', 1005, 1500, { method: 'POST' }),
+      rec('gm', '/rest/v1/rpc/next_turn', 1002, 1090, { method: 'POST' }),
+      rec('gm', '/rest/v1/rpc/scene_pieces', 1100, 1300, { method: 'POST' }),
+    ];
+    expect(tapMs(records, 'gm', 1000)).toBe(88);
+    expect(tapMs(records, 'pack-1', 1000)).toBeNull();
+  });
+});
+
+describe('answer sizes (⚑ 11: reported, not gated)', () => {
+  // Purpose: each read's largest answer is reported, largest first, and one over 200 KB carries a note.
+  it('reports the largest answer per read and notes one over 200 KB', () => {
+    const list = sizes([
+      rec('gm', '/rest/v1/actors', 0, 1, { bytes: 3000 }),
+      rec('scene-1', '/rest/v1/actors', 0, 1, { bytes: 5000 }),
+      rec('scene-1', '/rest/v1/rpc/scene_pieces', 0, 1, { bytes: 250 * 1024, method: 'POST' }),
+      rec('scene-1', '/storage/v1/object/x.png', 0, 1, { bytes: 900 * 1024 }),
+    ]);
+    expect(list).toEqual([
+      { name: 'rpc scene_pieces', bytes: 250 * 1024, over: true },
+      { name: 'actors', bytes: 5000, over: false },
+    ]);
+  });
+});
+
+// A run's result as the runner gives it: each phase's tally, keyed by device, with the device's screen.
+const DEVICES = [
+  { id: 'gm', screen: 'gm-scene' },
+  { id: 'scene-1', screen: 'players-scene' },
+  { id: 'pack-1', screen: 'pack-tab' },
+];
+const deviceTally = (count, quietMs = 100) => ({ count, reads: {}, slowest: null, quietMs });
+const result = ({ open = 5, turn = 3, move = 1, quiet = 100 } = {}) => ({
+  devices: DEVICES,
+  phases: {
+    open: { total: open * 3, slowest: null, quietMs: quiet, devices: { gm: deviceTally(open), 'scene-1': deviceTally(open), 'pack-1': deviceTally(open) } },
+    turn: { total: turn * 3, slowest: null, quietMs: quiet, devices: { gm: deviceTally(turn), 'scene-1': deviceTally(turn, quiet), 'pack-1': deviceTally(turn) } },
+    move: { total: move * 3, slowest: null, quietMs: quiet, devices: { gm: deviceTally(move), 'scene-1': deviceTally(move), 'pack-1': deviceTally(move) } },
+  },
+  sizes: [],
+  tapMs: { turn: 40, move: 1200 },
+});
+
+describe('the gate (pa-6: request counts only)', () => {
+  // Purpose: with no screen moved yet, the gate holds no target, so today's counts pass on main.
+  it('passes any count while no screen is moved', () => {
+    expect(gate(result({ open: 130, turn: 134, move: 44 }), [])).toEqual([]);
+    // Today no screen is on the store (P2 to P5 add theirs), so the gate's own default holds nothing either.
+    expect(MOVED_SCREENS).toEqual([]);
+    expect(gate(result({ open: 130, turn: 134, move: 44 }))).toEqual([]);
+  });
+
+  // Purpose: a moved screen over 2 requests on a tap fails the gate, naming the device, the tap and the count.
+  it('fails when a moved screen goes over 2 requests on a tap', () => {
+    expect(gate(result({ turn: 3, move: 1 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 3 requests on the turn tap, target 2 or fewer']);
+  });
+
+  // Purpose: a moved players' Scene over about 10 requests on its first open fails the gate.
+  it("fails when a moved players' Scene opens with more than 10 requests", () => {
+    expect(gate(result({ open: 11, turn: 2, move: 2 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 11 requests on the first open, target about 10']);
+  });
+
+  // Purpose: the 30 in all for seven devices holds only once all four screens of pa-6 are moved.
+  it('holds the 30 in all only once all four screens are moved', () => {
+    const big = result({ open: 2, turn: 2, move: 2 });
+    big.phases.turn.total = 31;
+    expect(gate(big, ['players-scene', 'player-tab', 'pack-tab'])).toEqual([]);
+    expect(gate(big, ['players-scene', 'player-tab', 'pack-tab', 'gm-scene'])).toEqual(['all seven devices: 31 requests on the turn tap, target under 30']);
+  });
+
+  // Purpose: time is reported, never gated (pa-6, ruling B7): a slow quiet alone passes.
+  it('never fails on time', () => {
+    expect(gate(result({ open: 2, turn: 2, move: 2, quiet: 9000 }), ['players-scene'])).toEqual([]);
+  });
+});
+
+describe('the 1 s thresholds (⚑ 12: reported; a move goes to Francis)', () => {
+  // Purpose: the report says on which devices the catching-up pill would show and whether the waiting tag would.
+  it('says where the pill and the tag would show', () => {
+    const lines = thresholds(result({ quiet: 1500 }));
+    expect(lines).toEqual([
+      'Catching-up pill (after 1 s): would show on 1 of 3 devices after the turn tap (scene-1), on 0 of 3 after the move tap.',
+      'Waiting tag (after 1 s): the turn tap was saved in 40 ms (would not show); the move tap was saved in 1200 ms (would show).',
+    ]);
+  });
+
+  // Purpose: a tap whose write the run never saw says so, rather than a made-up time.
+  it('says when no write was seen', () => {
+    const r = result();
+    r.tapMs.move = null;
+    expect(thresholds(r)[1]).toBe('Waiting tag (after 1 s): the turn tap was saved in 40 ms (would not show); the move tap sent no write the run saw.');
+  });
+});
+
+describe('the report', () => {
+  // Purpose: the report names every device with its screen and count per phase, the totals and the gate's verdict.
+  it('names each device, the totals and the verdict', () => {
+    const text = formatReport(result({ open: 5, turn: 3, move: 1 }), []);
+    expect(text).toContain('| gm | gm-scene | 5 | 3 | 1 |');
+    expect(text).toContain('| In all | | 15 | 9 | 3 |');
+    expect(text).toContain('Gate: passes (screens moved: none).');
+  });
+});
