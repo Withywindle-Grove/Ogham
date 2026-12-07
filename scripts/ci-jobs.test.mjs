@@ -592,7 +592,8 @@ describe('the workflow uses the plan', () => {
     expect(count).toBeGreaterThan(install);
     expect(shard.match(/npm run perf:count/g)).toHaveLength(1);
     expect(shard.match(/if: matrix\.shard == 1/g)).toHaveLength(2);
-    expect(shard).toContain("matrix.shard == 1 || needs.changes.outputs.database_all != 'false'");
+    expect(shard).toContain("\n    if: needs.changes.outputs.database_plan == 'run'\n");
+    expect(shard).toContain("shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}");
   });
 });
 
