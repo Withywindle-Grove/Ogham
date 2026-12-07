@@ -13,8 +13,9 @@
 //     its first request id: ⚑ 3 and ⚑ 8, sitting B), and one read of each slice it changed follows.
 //   - A queued versioned tap (a move of an inventory line) takes its seen version at send time: from the previous
 //     answer when that answer is of the same line, else from the first read sent after the previous answer (the
-//     driver's advisor, option (b): no guessed version, no added read, no migration).
-import { campaignStore } from './campaignStore.ts';
+//     driver's advisor, option (b): no guessed version, no added read, no migration). The previous answer is the last
+//     tap's that changed, or may have changed, the database: agreed, or no answer (whose own read follows it).
+import { campaignStore, type CampaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
 import type { CommandResult } from './commands.ts';
 import type { Db } from './supabase.ts';
@@ -83,8 +84,11 @@ class CommandQueue {
   private tail: Promise<void> = Promise.resolve();
   private pending = 0;
   private empties: (() => void)[] = [];
-  /** The latest command of the queue that answered: the reads sent by then, and the row and version it answered. */
-  last: { mark: number; version: { key: string; version: number } | null } | null = null;
+  /**
+   * The latest tap of the queue that changed, or may have changed, the database (agreed, or no answer): its store, the
+   * reads it had sent by then, and the row and version it answered. A refusal changed nothing and leaves it.
+   */
+  last: { store: CampaignStore; mark: number; version: { key: string; version: number } | null } | null = null;
   private waiting = new Map<string, number[]>();
   private went = new Map<string, WentBack>();
   private listeners = new Set<() => void>();
@@ -189,14 +193,12 @@ export function enqueueCommand<O>(job: QueuedCommand<O>): Promise<CommandResult<
   const shown = job.change !== null && mapping !== null ? { change: job.change, mapping } : null;
   if (!shown && !queueOf(job.db, job.campaignId, false)?.busy) return null;
   const queue = queueOf(job.db, job.campaignId, true);
-  return shown ? predicted(queue, job, shown.change, shown.mapping) : queue.add(() => plain(queue, job));
+  return shown ? predicted(queue, job, shown.change, shown.mapping) : queue.add(() => plain(job));
 }
 
-/** A command that shows nothing, run in its turn. */
-async function plain<O>(queue: CommandQueue, job: QueuedCommand<O>): Promise<CommandResult<O>> {
-  const result = await job.send(undefined, undefined);
-  queue.last = { mark: campaignStore(job.db, job.userId, job.campaignId).readsSent(), version: result.ok ? (job.answered?.(result.value) ?? null) : null };
-  return result;
+/** A command that shows nothing, run in its turn. It is no move's previous answer: it may write nothing, so no read need follow. */
+function plain<O>(job: QueuedCommand<O>): Promise<CommandResult<O>> {
+  return job.send(undefined, undefined);
 }
 
 /** The slices a change shows on; a mapping that fails shows it on none (the command still runs). */
@@ -228,14 +230,15 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
         controller.abort();
         for (const { held: h } of held) h.drop();
         queue.wentBack(change.values, { reason: 'no-answer', silent: false, message: NO_ANSWER });
+        // It may have landed: the mark is taken before the read that follows, so a move behind it waits for that read.
+        queue.last = { store, mark: store.readsSent(), version: null };
         // One read of each slice follows; the value waits for it (it shows the tap if the tap did land).
         void Promise.all(held.map(({ screen }) => store.afterRead(screen, { ask: true }))).then(stopWaiting);
-        queue.last = { mark: store.readsSent(), version: null };
         // No request id: the tap is never sent again under its first one.
         return { ok: false, reason: 'failed', message: NO_ANSWER };
       }
-      queue.last = { mark: store.readsSent(), version: result.ok ? (job.answered?.(result.value) ?? null) : null };
       if (result.ok) {
+        queue.last = { store, mark: store.readsSent(), version: job.answered?.(result.value) ?? null };
         for (const { held: h } of held) h.keep();
         stopWaiting();
         return result;
@@ -275,8 +278,9 @@ async function takenAway(
 function versionAtSend<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreChange, map: StoreMapping, signal: AbortSignal): number | undefined | Promise<number | undefined> {
   const where = change.versioned === undefined ? null : map.version(change);
   const last = queue.last;
-  if (!where || !last) return undefined;
   const store = campaignStore(job.db, job.userId, change.campaignId);
+  // A store cleared and made again since (sign-out, sign-in) counts its reads afresh: its marks are not the last's.
+  if (!where || !last || last.store !== store) return undefined;
   if (store.answeredSeq(where.screen) > last.mark) return undefined;
   if (last.version !== null && last.version.key === change.versioned) return last.version.version;
   return versionReadAfter(store, where, last.mark, signal);

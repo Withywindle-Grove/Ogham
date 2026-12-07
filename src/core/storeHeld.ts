@@ -85,10 +85,6 @@ export class Predictions {
 export class ReadWaits {
   private waits: { after: number; done: (read: ReadAnswer | null) => void }[] = [];
 
-  get any(): boolean {
-    return this.waits.length > 0;
-  }
-
   /** Resolves with the answer of the first read numbered above `after`; null if cleared or `signal` aborts first. */
   add(after: number, signal?: AbortSignal): Promise<ReadAnswer | null> {
     if (signal?.aborted) return Promise.resolve(null);

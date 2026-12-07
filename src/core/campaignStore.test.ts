@@ -491,8 +491,8 @@ describe('taps shown at once on the store (perf P7a, seam 2)', () => {
     stop();
   });
 
-  it('reads on a tick the last answer covers while one waits for a read after a mark', async () => {
-    // Purpose: a read already out that held the tick does not leave a waiting tap with no read to wait for.
+  it('adds no read while one waits for a read after a mark, on a tick the last answer covers', async () => {
+    // Purpose: option (b) adds no read: waiting for a read sends none of its own, so the request count stays as today.
     const ticks = tickingDb();
     const read = handRead<number>();
     const store = storeOn(ticks.db);
@@ -500,7 +500,7 @@ describe('taps shown at once on the store (perf P7a, seam 2)', () => {
     await read.answer(0, { value: 7, tick: 5 });
     void store.afterRead('scene');
     ticks.tick(5);
-    expect(read.calls).toHaveLength(2);
+    expect(read.calls).toHaveLength(1);
     stop();
   });
 

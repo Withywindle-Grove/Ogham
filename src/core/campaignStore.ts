@@ -134,8 +134,8 @@ export class CampaignStore {
   answeredSeq = (screen: string): number => this.slices.get(screen)?.answeredSeq ?? 0;
 
   /**
-   * The answer of the screen's first read sent after mark `after` (default: now); `ask`: send one. Null if cleared, never
-   * shown or aborted. While one waits, a tick the last answer covers still reads (a read after the mark is not skipped).
+   * The answer of the screen's first read sent after mark `after` (default: now); `ask`: send one (else none is added).
+   * Null if cleared, never shown or aborted.
    */
   afterRead(screen: string, options: { after?: number; ask?: boolean; signal?: AbortSignal } = {}): Promise<ReadAnswer | null> {
     const slice = this.slices.get(screen);
@@ -284,15 +284,14 @@ export class CampaignStore {
         // No answer or a refusal ends the wait (the Error line or the emptied screen takes over); a read that follows
         // an answer at once carries its second on; with none, it ends.
         if (answer === null || answer === 'refused') this.caughtUp(slice);
-        if (again !== null && slice.listeners.size > 0) this.request(slice, slice.afters.any ? Infinity : again);
+        if (again !== null && slice.listeners.size > 0) this.request(slice, again);
         if (!slice.reading) this.caughtUp(slice);
       });
   }
 
   /** Every shown screen wants a read: up to `tick` for the campaign's row; any for a person's row or a wake. */
   private changed(upTo: number, wake = false) {
-    // A slice that waits for a read sent after a mark (afterRead) reads even on a tick its last answer covers.
-    for (const slice of this.slices.values()) if (slice.listeners.size > 0) this.request(slice, slice.afters.any ? Infinity : upTo, wake);
+    for (const slice of this.slices.values()) if (slice.listeners.size > 0) this.request(slice, upTo, wake);
     for (const slice of this.slices.values()) if (slice.listeners.size === 0) slice.stale = true;
   }
 

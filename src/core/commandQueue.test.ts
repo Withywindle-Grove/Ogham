@@ -305,6 +305,58 @@ describe('runCommand with a tap shown at once (seam 2)', () => {
     d.stop();
   });
 
+  it("sends a take behind a refused take with its own copy's version, at once", async () => {
+    // Purpose: pst-1's retry after a refusal is not held waiting for a read: a refusal changed nothing.
+    const d = await device<Record<string, number>>('scene', { lamp: 3 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 2 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    await d.calls[0]!.answer({ data: null, error: { code: 'GR409', message: 'stale' } });
+    expect(d.calls.map((c) => c.args.seen)).toEqual([2, 3]);
+    d.stop();
+  });
+
+  it('sends a take behind a tap with no answer with the version of the read that follows it', async () => {
+    // Purpose: a tap that may have landed is followed by its own read, and the move behind it waits for that read.
+    const d = await device<Record<string, number>>('scene', { lamp: 3 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    const second = d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    vi.advanceTimersByTime(TAP_LIMIT);
+    await flush();
+    expect(d.read.calls).toHaveLength(2);
+    await d.read.answer(1, { value: { lamp: 4 }, tick: 2 });
+    expect(d.calls.map((c) => c.args.seen)).toEqual([3, 4]);
+    await d.calls[1]!.answer({ data: { id: 'lamp', version: 5 }, error: null });
+    await expect(second).resolves.toMatchObject({ ok: true });
+    d.stop();
+  });
+
+  it("sends a take after the store was cleared and made again with its own copy's version, at once", async () => {
+    // Purpose: after a sign-out and sign-in, a move never waits on the old store's count of reads.
+    const d = await device<Record<string, number>>('scene', { lamp: 3 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    await d.calls[0]!.answer({ data: { id: 'lamp-copy', version: 1 }, error: null });
+    d.stop();
+    clearCampaignStores(d.db, null);
+    const again = handRead<Record<string, number>>();
+    const stop = campaignStore(d.db, kit.id, CAMPAIGN).subscribe('scene', again.reader, () => undefined);
+    await again.answer(0, { value: { lamp: 4 }, tick: 3 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 4 });
+    expect(d.calls.map((c) => c.args.seen)).toEqual([3, 4]);
+    stop();
+  });
+
+  it('runs a command that declares a change as before while no mapping is registered', async () => {
+    // Purpose: what ships in P7a changes nothing a player sees: with no mapping, no prediction, no queue, no cancel signal.
+    const d = await device('pack', 20);
+    unregister();
+    void d.run(spend, { campaignId: CAMPAIGN, coins: 5 });
+    expect(d.calls).toHaveLength(1);
+    expect(d.calls[0]!.signal).toBeNull();
+    expect(d.store.snapshot('pack').value).toBe(20);
+    expect(waitingSince(d.db, CAMPAIGN, 'coin:kit')).toBeNull();
+    d.stop();
+  });
+
   it('gives a queued take no answer at ten seconds when the only read after the tick was sent before the answer', async () => {
     // Purpose: records the known gap (⚑ in pr-text): a tick whose read went out before the first answer leaves no read
     // sent after it, so the second take waits out its ten seconds (option (b) adds no read).
