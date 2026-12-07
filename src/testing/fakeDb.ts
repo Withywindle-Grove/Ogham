@@ -275,7 +275,9 @@ export function createFakeDb(): FakeWorld {
     return !!asset && (isGmOf(asset.campaign_id) || (asset.kind === 'portrait' && asset.uploaded_by === me()));
   };
   // Like the database's trigger (supabase/migrations/…_m2_events.sql): an event for every changed row.
-  const watchers = new Set<{ campaignId: string; onNew: () => void; me: string | null }>();
+  // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
+  // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
+  const watchers = new Set<{ campaignId: string; onNew: () => void; me: string | null; ticks: boolean }>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -463,7 +465,7 @@ export function createFakeDb(): FakeWorld {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
-      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
+      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -1186,7 +1188,7 @@ export function createFakeDb(): FakeWorld {
         before: null, after, fiat: false, reason: null, reverts_event_id: null, audience, owner_user_id: null, reveal_at: 'now', request_id: requestId, request_part: tag?.part ?? null, created_at: new Date().toISOString(),
       };
       tables.events.push(event);
-      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && mayRead(event, watcher.me)) queueMicrotask(watcher.onNew);
+      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(watcher.onNew);
     }
   };
   const repeated = (tag: Tag, id: unknown) => !!tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_id === id);
@@ -5357,6 +5359,34 @@ export function createFakeDb(): FakeWorld {
     return { data: next, error: null };
   }
 
+  // Like public.scene_for_players (perf P1; …_perf_723_scene_read_no_pictures.sql): the players' Scene in one read,
+  // each part exactly what this fake's own player function sends (no second copy of their rules), the scene's pictures
+  // left out (pa-9), and the refusal as one plain marker (⚑ 6). The fake keeps no tick table: its tick is the count of
+  // the campaign's log lines.
+  const sceneForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const args: Row = reader === null ? { campaign } : { campaign, as_player: reader };
+    const parts: Row = {};
+    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on']) {
+      const { data, error } = (await db.rpc(part, args)) as Result;
+      if (error) return { data: null, error };
+      parts[part] = data ?? [];
+    }
+    const row = tables.campaigns.find((c) => c.id === campaign);
+    return {
+      data: {
+        role: mine.base_role,
+        as_player: reader,
+        tick: tables.events.filter((e) => e.campaign_id === campaign).length,
+        campaign: { mode: row?.mode ?? null, adventure_mode: row?.adventure_mode ?? null, active_night: row?.active_night ?? false, out_day: row?.out_day ?? false, season_not_now_at: row?.season_not_now_at ?? null },
+        parts,
+      },
+      error: null,
+    };
+  };
+
   const db = {
     auth: {
       onAuthStateChange(callback: (event: string, value: typeof session) => void) {
@@ -5395,10 +5425,11 @@ export function createFakeDb(): FakeWorld {
       return new Query(tables, table, me, newInvite, log, splitHidden);
     },
     channel: () => {
-      const watcher = { campaignId: '', onNew: () => {}, me: me() };
+      const watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false };
       const channel = {
-        on(_kind: string, options: { filter?: string }, onNew: () => void) {
+        on(_kind: string, options: { filter?: string; table?: string }, onNew: () => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
+          watcher.ticks = options.table === 'campaign_ticks';
           watcher.onNew = onNew;
           return channel;
         },
@@ -5427,6 +5458,7 @@ export function createFakeDb(): FakeWorld {
             const headers = new Headers(tag ? { 'x-grimoire-command': tag } : {});
             if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
             if (name === 'import_pack') return importPack(args);
+            if (name === 'scene_for_players') return sceneForPlayers(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);

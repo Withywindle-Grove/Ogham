@@ -518,7 +518,12 @@ export function chainAfterRead(last: readonly ChainEntry[], read: { chain: Chain
 export async function loadPlayersRules(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersRule[] | null> {
   const { data, error } = await db.rpc('place_rules_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+  return readPlayersRules((data ?? []) as Record<string, unknown>[]);
+}
+
+/** The rows of public.place_rules_for_players (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readPlayersRules(rows: readonly Record<string, unknown>[]): PlayersRule[] {
+  return rows.map((r) => ({
     group: Number(r.group_number),
     placeName: String(r.place_name ?? ''),
     name: String(r.name ?? ''),

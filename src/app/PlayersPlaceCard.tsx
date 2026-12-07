@@ -16,7 +16,7 @@
 //     Scene, in place of today's place line.
 // Hidden means hidden: every word here comes from the players' reads (place_card_for_players, knowledge_for_players,
 // place_rules_for_players, known_places_campaign), which send only what this group was shown.
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { bookFormat, loadPlayersKnowledge, loadPlayersPlaceCards, numbered, sharedLine, type KnownPlace, type PlayersPlaceCard, type SharedKnowledge, type ShownPiece, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
@@ -26,6 +26,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
@@ -271,11 +272,27 @@ export function PlayersAreaCard({
   );
 }
 
+/** A player's cards and shared knowledge. */
+type CardsRead = { cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] };
+/** None: before the first read, and on a screen emptied by a refusal. */
+const NO_CARDS: CardsRead = Object.freeze({ cards: new Map<number, PlayersPlaceCard>(), knowledge: Object.freeze([]) as readonly SharedKnowledge[] });
+
 /**
- * A player's cards and shared knowledge, read now and again with every log line or group signal; a failed read keeps the
- * last good one (as the rules do, review of #726), so a network blip never empties the card. Nothing for the GM.
+ * A player's cards and shared knowledge; a failed read keeps the last good one (as the rules do, review of #726), so a
+ * network blip never empties the card. Nothing for the GM. With `storeUser` (a player's own Scene, perf P2) they come
+ * from the campaign store, read again on the campaign's tick; a refused read empties them. Without it (the GM's view as
+ * the player, `asPlayer`, ⚑ 17) they are read here, again with every log line or group signal.
  */
-export function usePlayersPlaceCards(db: Db, campaignId: string, player: boolean, asPlayer?: string): { cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] } {
+export function usePlayersPlaceCards(db: Db, campaignId: string, player: boolean, asPlayer?: string, storeUser: string | null = null): CardsRead {
+  const scene = usePlayersScene(db, player ? storeUser : null, campaignId);
+  const own = useCardsRead(db, campaignId, player && storeUser === null, asPlayer);
+  const stored = scene.value;
+  const fromStore = useMemo(() => (stored ? { cards: stored.cards, knowledge: stored.knowledge } : NO_CARDS), [stored]);
+  return storeUser === null ? own : fromStore;
+}
+
+/** The cards and knowledge read on their own, now and again with every log line or group signal. */
+function useCardsRead(db: Db, campaignId: string, player: boolean, asPlayer?: string): CardsRead {
   const logVersion = useLogVersion();
   const [read, setRead] = useState<{ cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] }>({ cards: new Map(), knowledge: [] });
   useEffect(() => {

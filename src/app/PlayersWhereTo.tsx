@@ -17,6 +17,7 @@ import { AreaRows, DestinationRow, TravelPopUp, WayLine, WhereTo } from '../ui/M
 import { SkeletonRows } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 
 /** The players' ways as last read well, and how the newest read went. */
 export interface WaysRead {
@@ -28,12 +29,24 @@ export interface WaysRead {
   retry: () => void;
 }
 
+/** Ways read for a screen emptied by a refusal: none. */
+const NO_WAYS: readonly WayOn[] = Object.freeze([]);
+
 /**
- * The reader's ways on, read when the Scene opens and again whenever the log moves (a piece shown, a move made), so the
- * list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and nothing is guessed). Reads
- * nothing when `enabled` is false (the GM, who has Move on).
+ * The reader's ways on, so the list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and
+ * nothing is guessed). Reads nothing when `enabled` is false (the GM, who has Move on). With `storeUser` (a player's
+ * own Scene, perf P2) they come from the campaign store, read again on the campaign's tick; a refused read empties
+ * them. Without it (the GM's view as a player, ⚑ 17) they are read here, again whenever the log moves.
  */
-export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean): WaysRead {
+export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean, storeUser: string | null = null): WaysRead {
+  const scene = usePlayersScene(db, enabled ? storeUser : null, campaignId);
+  const own = useWaysRead(db, campaignId, enabled && storeUser === null);
+  if (storeUser === null) return own;
+  return { ways: scene.status === 'refused' ? NO_WAYS : (scene.value?.ways ?? null), failed: scene.failed, retry: scene.retry };
+}
+
+/** The ways on read on their own, when the Scene opens and again whenever the log moves (a piece shown, a move made). */
+function useWaysRead(db: Db, campaignId: string, enabled: boolean): WaysRead {
   const logVersion = useLogVersion();
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<{ ways: readonly WayOn[] | null; failed: boolean }>({ ways: null, failed: false });
