@@ -73,14 +73,16 @@ export function PlayerHead({
   onOpenLog: () => void;
   /**
    * In one column (a phone, a portrait tablet), the place for the notices box, under the head's line (row C1; frames
-   * M1c, M1f); the rings then take their own row under the portrait. Beside, the box is the right column's.
+   * M1c, M1f); the rings then take their own row under the portrait. `null`: one column with the box elsewhere (a
+   * phone, where it sits under the hit points: 72-P1, finding 17). Beside (undefined), the box is the right column's.
    */
-  notices?: ReactNode;
+  notices?: ReactNode | null;
   /** The hit points the box shows (null: not set), for Down (pss-7). */
   hp: number | null;
   /** The HP at which the rules set marks a character Down (`downAtOf`); null: never Down. */
   downAt: number | null;
 }): ReactNode {
+  const column = notices !== undefined;
   const rings = (
     <CharacterStatuses
       db={db}
@@ -90,7 +92,7 @@ export function PlayerHead({
       onChanged={onStatusesChanged}
       rings
       inView={phone ? 3 : 4}
-      crowded={notices ? 'tile' : 'bare'}
+      crowded={column ? 'tile' : 'bare'}
       extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}
@@ -100,7 +102,7 @@ export function PlayerHead({
     <div className={fixed ? 'player-head player-head--fixed' : 'player-head'}>
       <PortraitTap db={db} user={user} character={character} onSaved={onPortraitSaved} size="head" />
       <div className="player-head__side">
-        {notices ? (
+        {column ? (
           // In one column, a tablet held upright (dec-14 row 3, frame 38-3; ruled 2026-11-24, 2 and 8) or a phone
           // (pss-14, frame 47-1, A1: p47-1): while the bar's title is cut the name leaves the bar and leads the head's
           // line, whole and wrapping, before "the" kindred and the title (PlayerScreen.css), so it shows once; the
@@ -123,9 +125,9 @@ export function PlayerHead({
             {line && <p className="player-head__line">{line}</p>}
           </>
         )}
-        {notices ?? rings}
+        {column ? notices : rings}
       </div>
-      {notices && <div className="player-head__rings">{rings}</div>}
+      {column && <div className="player-head__rings">{rings}</div>}
     </div>
   );
 }

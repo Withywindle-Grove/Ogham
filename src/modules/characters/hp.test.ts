@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   afterPlus,
+  bandSourceWords,
   bonusHpNow,
   bonusTakeOf,
   bonusWords,
@@ -172,5 +173,37 @@ describe('bonus hit points on the screen', () => {
   it("the taking's toast", () => {
     expect(tookBonusWords(4, 'Bark hide')).toBe('Took 4 bonus hit points from Bark hide');
     expect(tookBonusWords(1, 'Bark hide')).toBe('Took 1 bonus hit point from Bark hide');
+  });
+});
+
+// FX2-4 (#715; B8, ruled 2026-12-07; page 72, frame 72-E1, approved 2026-12-07). Seam 1, the band's words.
+describe("the bonus band's words for the time left (B8)", () => {
+  // Invented lengths: a turn of 10 minutes, an hour of 60.
+  const units = { minute: 60, turn: 600, hour: 3600, day: 86400 };
+  const bark = { source: { name: 'Bark hide' }, untilRest: false };
+
+  it('a bonus a clock ends reads in turns below one hour, rounded up: "6 turns left", "1 turn left"', () => {
+    expect(bandSourceWords(bark, 3300, units)).toBe('Bark hide, 6 turns left');
+    expect(bandSourceWords(bark, 3599, units)).toBe('Bark hide, 6 turns left');
+    expect(bandSourceWords(bark, 600, units)).toBe('Bark hide, 1 turn left');
+    expect(bandSourceWords(bark, 1, units)).toBe('Bark hide, 1 turn left');
+  });
+
+  it('from one hour up it reads in hours, rounded up: "1 hour left", "2 hours left"', () => {
+    expect(bandSourceWords(bark, 3600, units)).toBe('Bark hide, 1 hour left');
+    expect(bandSourceWords(bark, 3601, units)).toBe('Bark hide, 2 hours left');
+    expect(bandSourceWords(bark, 7200, units)).toBe('Bark hide, 2 hours left');
+  });
+
+  it('a bonus a rest ends keeps "until you rest", as built', () => {
+    expect(bandSourceWords({ ...bark, untilRest: true }, null, units)).toBe('Bark hide, until you rest');
+    expect(bandSourceWords({ ...bark, untilRest: true })).toBe('Bark hide, until you rest');
+  });
+
+  it('with the time left or the campaign\'s lengths not known, the source alone, as built; with no source, the time alone', () => {
+    expect(bandSourceWords(bark, null, units)).toBe('Bark hide');
+    expect(bandSourceWords(bark, 3300, null)).toBe('Bark hide');
+    expect(bandSourceWords(bark, 3300, { hour: 3600 })).toBe('Bark hide');
+    expect(bandSourceWords({ source: { name: '' }, untilRest: false }, 3300, units)).toBe('6 turns left');
   });
 });

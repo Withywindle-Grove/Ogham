@@ -48,3 +48,13 @@ export function lightButtonWords(option: Pick<LightOption, 'line' | 'type'> | nu
   if (!option) return null;
   return `Light ${withArticle(option.type.name || option.line.name)} (${option.line.qty} left)`;
 }
+
+/**
+ * The notices box's own words for the one-tap light (fx2-9; page 72, frame 72-A1, approved 2026-12-07): "Light a torch"
+ * on the box, and heard with the count, "Light a torch, 3 left"; null when there's nothing to light.
+ */
+export function lightQuickWords(option: Pick<LightOption, 'line' | 'type'> | null): { words: string; heard: string } | null {
+  if (!option) return null;
+  const words = `Light ${withArticle(option.type.name || option.line.name)}`;
+  return { words, heard: `${words}, ${option.line.qty} left` };
+}

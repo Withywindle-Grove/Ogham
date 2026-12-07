@@ -196,7 +196,7 @@ describe('the Player screen brought to frame P1', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     // Muscle 15 → 16 waits: the notices box says so (row C1).
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     const muscle = screen.getByRole('button', { name: /^Muscle 15/ });

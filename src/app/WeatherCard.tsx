@@ -371,7 +371,7 @@ export function useWeatherNotice(
   campaignId: string,
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
-): { key: string; title: ReactNode; action?: ReactNode; act?: boolean } | null {
+): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const { view, reload } = useWeather(db, user, campaignId);
   const { enter } = useWeatherActions(db, user, reload);
   // In the GM's view as the player, the player's notice (pg32-3); his roll entered there is logged as his.
@@ -384,6 +384,8 @@ export function useWeatherNotice(
   return {
     key: 'weather',
     act: true,
+    // The notices box's plain words when it holds this notice alone (fx2-9, B4): the title draws the die's picture.
+    said: label,
     title: view.die ? (
       <>
         Weather due: roll {die && <DieGlyph die={die} size={20} />}

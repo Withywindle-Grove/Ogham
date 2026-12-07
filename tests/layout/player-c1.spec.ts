@@ -135,7 +135,7 @@ for (const scheme of SCHEMES) {
       test(`a waiting change and a long title: the head and the box inside the screen (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await open(page, '/layout.html?as=player&p1=bare', /The Storm Lantern Road/);
-        await expect(page.locator('.notices-box')).toHaveText('1 notice');
+        await expect(page.locator('.notices-box')).toHaveText('Waiting for your GM: Muscle 15 → 16');
         for (const r of await page.locator('.player-head *, .notices-box').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))) expect(r).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/c1/head-${size.name}-${scheme}.png` });
