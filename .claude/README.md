@@ -34,7 +34,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
-| `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
+| `reviewer` | Fable, high (Francis, 7 Dec 2026) | Read-only review against `REVIEW.md`; each review comment names the model it ran on |
 | Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
 | `pack-reviewer` | Opus, high | The one pack reviewer, read-only, in a fresh session: reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings (`.claude/skills/pack-creation/roles/reviewer.md`) |
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
@@ -94,7 +94,7 @@ Where this section differs from the rules above or in `CLAUDE.md`, those rules w
 | 2 | Spec, a file in `docs/specs/` | `to-spec` | Opus, medium |
 | 3 | Tickets, GitHub issues, each sized for one fresh worker | `to-tickets` | Opus, medium |
 | 4 | Build: the driver orchestrates; a fresh `builder` per ticket | `implement-spec`, `tdd` | Opus, medium |
-| 5 | Review, once per spec | `code-review` (the project's copy) | Opus, high |
+| 5 | Review, once per spec | `code-review` (the project's copy) | Fable, high |
 | 6 | Retro, per spec | `retro`, `writing-for-agents` | Opus, high |
 | 7 | Every third loop: an architecture pass; it reports only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
 
@@ -176,7 +176,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 - Fresh session per topic; `/compact` before a long build step; point to files, never paste whole docs into prompts.
 - Read the spec section you need, not the file (specs are large); the scout fetches line ranges.
 - Subagents return summaries; never ask them to paste logs or files back.
-- Fable only as the advisor and through the `designer` and `project-review` agents (and loop step 7). A Fable session starts with the question and the files, not with history.
+- Fable only as the advisor, through the `designer`, `project-review` and `reviewer` agents, and in loop step 7. If Fable passes 35% of the week at the Thursday reset, the reviews of small pull requests go back to Opus, high; spec reviews stay on Fable. A Fable session starts with the question and the files, not with history.
 - Francis watches Settings → Usage weekly: Fable stays under 35% of the week; past that, the rest of the week's design runs on Opus. **This rule is off until 2026-12-01** (a larger plan for November); design sittings stay on Fable until then.
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
 - The CI review, triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, the review job goes quiet and the local review is the only review.
