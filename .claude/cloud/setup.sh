@@ -1,0 +1,41 @@
+#!/bin/bash
+# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v1.
+# Writes the user-level settings: the deny list and the guard hooks, each run
+# through a wrapper that allows the call when no Ogham checkout is found.
+set -e
+H="${HOME:-/root}"
+O="$(pwd)/Ogham"
+mkdir -p "$H/.claude"
+cat > "$H/.claude/ogham-guard.sh" <<EOF
+#!/bin/bash
+# Runs Ogham's scripts/\$1 when an Ogham checkout is found; else allows.
+s="\$1"; shift
+r="\$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -f "\$r/scripts/\$s" ] || r="$O"
+[ -f "\$r/scripts/\$s" ] || exit 0
+exec node "\$r/scripts/\$s" "\$@"
+EOF
+chmod +x "$H/.claude/ogham-guard.sh"
+G="$H/.claude/ogham-guard.sh"
+cat > "$H/.claude/settings.json" <<EOF
+{
+  "permissions": {
+    "deny": [
+      "Bash(npx supabase* db push*)", "Bash(supabase* db push*)",
+      "Bash(rm -rf*)",
+      "Bash(git push --force*)", "Bash(git push -f*)",
+      "Bash(git push * --force*)", "Bash(git push * -f*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-db-push.mjs" }] },
+      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "$G guard-migrations.mjs" }] },
+      { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G check-names.mjs --hook" }] },
+      { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G guard-tests.mjs" }] },
+      { "matcher": "Agent", "hooks": [{ "type": "command", "command": "$G guard-briefs.mjs" }] }
+    ]
+  }
+}
+EOF
+echo "ogham-guard: settings written for $O"
