@@ -1,8 +1,8 @@
 ---
-status: pending
+status: absorbed
 milestone: process (CI after the PC's runners were retired)
-absorbed-into: pending. cqo-1 needs no spec line: `docs/testing.md` (The GitHub check) and `docs/09-decisions-log.md` (2026-12-02) already say it; cqo-2 and cqo-3 wait for Francis
-supersedes: cq-1a in `process-ci-queue-2026-11-13.md` (cqo-1). cq-2 and cq-2a there stand until Francis rules cqo-2 and cqo-3
+absorbed-into: no spec line changes. cqo-1: `docs/testing.md` (The GitHub check) and docs/09-decisions-log.md (2026-12-02) already say it; cqo-2: `.claude/README.md` (Saving CI minutes) keeps cq-2 as it is; cqo-3: nothing held cq-2a; the 09 lines are in `docs/09-new/design-ci-queue-overtaken.md`
+supersedes: cq-1a (cqo-1) and cq-2a (cqo-3) in `process-ci-queue-2026-11-13.md`; cq-2 there stands (cqo-2)
 ---
 
 # The CI queue rulings, after the PC's runners went (2026-12-07)
@@ -12,8 +12,8 @@ supersedes: cq-1a in `process-ci-queue-2026-11-13.md` (cqo-1). cq-2 and cq-2a th
 | Id | Old row | Verdict | Whose |
 |---|---|---|---|
 | cqo-1 | cq-1a, one heavy job at a time (check and the layout shards in one queue) | **Closed: overtaken, not built on.** No job shares a queue across runs any more: check has a group of its own for each run, and so does each layout shard (`.github/workflows/check.yml`, the `concurrency` blocks of the check job and the layout shards). The queue protected the PC's memory; every job now runs on GitHub's machines. | Technical: cq-1a was the lead's call, and the 2 December line in 09 already names it superseded |
-| ⚑ cqo-2 | cq-2, small reviewed fixes merge as one batch | **Stands, Francis's to rule.** It is written in `.claude/README.md` (Saving CI minutes) and was restated on 27 November (`process-integration-branch-2026-11-27.md`, row 7). Recommendation: keep it. | Francis ("Yes batch") |
-| ⚑ cqo-3 | cq-2a, the repeat run after a merge is skipped when the tree is identical | **Stands on paper, not found built, Francis's to rule.** Recommendation: withdraw it. | Francis (with cq-2) |
+| cqo-2 | cq-2, small reviewed fixes merge as one batch | **Stands: kept.** It is written in `.claude/README.md` (Saving CI minutes) and was restated on 27 November (`process-integration-branch-2026-11-27.md`, row 7). | Francis, 2026-12-07: "keep" |
+| cqo-3 | cq-2a, the repeat run after a merge is skipped when the tree is identical | **Withdrawn.** It stood on paper and was not found built. | Francis, 2026-12-07: "withdraw" |
 
 ## Evidence
 
@@ -21,17 +21,14 @@ supersedes: cq-1a in `process-ci-queue-2026-11-13.md` (cqo-1). cq-2 and cq-2a th
 - **cq-2.** Nothing in CI depends on it: a merge batch is a way of working, not a workflow setting. No commit on `main` since 13 November names a merge batch, so it may never have been used (a search of commit messages only; not proof).
 - **cq-2a.** Neither `scripts/ci-jobs.mjs` nor `.github/workflows/check.yml` compares trees. A job's earlier pass is reused only when a label is added to the same commit (`scripts/ci-jobs.mjs`, the `reuse` plan). A merge to `main` runs check and database on everything changed since main's last green run (Francis, 19 November, "Yes, add it"; `docs/testing.md`, The GitHub check). The old row says the Builder had "already written" it; no commit on any branch fetched here holds it.
 
-## The two questions for Francis
+## Francis's two rulings (2026-12-07)
 
-**⚑ cqo-2. Keep the merge batch (cq-2)?**
-- Recommendation: **keep**. It is allowed, not required; it costs nothing to leave; a handful of small fixes outside a spec can still share one run.
-- Against: its reason was the PC's queue ("seven small pull requests cost seven slots"). On GitHub's machines runs go side by side, and a spec's tickets already share one pull request (ib-1). It may be a rule nobody uses.
-- If withdrawn: `.claude/README.md` loses its merge-batch line (Saving CI minutes).
+| Id | Question | Ruling | What changes |
+|---|---|---|---|
+| cqo-2 | Keep the merge batch (cq-2)? | **Kept.** Francis: "keep". It is allowed, not required, and a handful of small fixes outside a spec can still share one run. | Nothing: `.claude/README.md` (Saving CI minutes) keeps its line |
+| cqo-3 | Withdraw the identical-tree skip (cq-2a)? | **Withdrawn.** Francis: "withdraw". It was never built; main's run after a merge no longer waits behind a queue, and that run is the one check that catches two pull requests that each pass and break together. | Nothing to remove: no code and no spec line held it |
 
-**⚑ cqo-3. Withdraw the identical-tree skip (cq-2a)?**
-- Recommendation: **withdraw**. It was never built; main's run after a merge no longer waits behind a queue; and that run is the one check that catches two pull requests that each pass and break together. Building the skip now would cost a workflow change for a small saving.
-- Against: main's run after a merge still spends runner minutes on a tree already tested, when the pull request was level with `main`.
-- If kept: it becomes a ticket (a workflow change, no screen), not a line in a ruling.
+Weighed against: for cq-2, its reason was the PC's queue, and a spec's tickets already share one pull request (ib-1), so it may be a rule nobody uses. For cq-2a, main's run after a merge still spends runner minutes on a tree already tested, when the pull request was level with `main`.
 
 ## Honest notes
 
@@ -40,6 +37,6 @@ supersedes: cq-1a in `process-ci-queue-2026-11-13.md` (cqo-1). cq-2 and cq-2a th
 - Not checked: whether a merge batch was ever run (pull request titles could not be searched from this session).
 - `docs/testing.md` was not edited (held). It needs no change for cqo-1.
 
-Docs to update: none for cqo-1. After Francis rules: this file's header and the old file's header (`absorbed` or `superseded`), and `.claude/README.md` only if cq-2 is withdrawn.
+Docs to update: none in the specs. The old file's header is marked `absorbed`, and the header of `process-ci-by-day-2026-11-13.md` no longer says cq-1a and cq-2a stand.
 
 09 line: `docs/09-new/design-ci-queue-overtaken.md`.

@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (the CI lanes on Francis's PC)
-absorbed-into: pending, row by row (`process-ci-queue-overtaken-2026-12-07.md`). cq-1a: superseded there (cqo-1), the PC's runners were retired on 2026-12-02 (docs/09-decisions-log.md). cq-2: `.claude/README.md` (Saving CI minutes), standing until Francis rules cqo-2. cq-2a: nowhere, not built, waiting for Francis (cqo-3). docs/09-decisions-log.md (2026-11-13)
+absorbed-into: cq-2: `.claude/README.md` (Saving CI minutes), kept by Francis on 2026-12-07 (cqo-2). cq-1a and cq-2a are superseded, not absorbed: `process-ci-queue-overtaken-2026-12-07.md` (cqo-1, the PC's runners were retired on 2026-12-02; cqo-3, withdrawn by Francis, never built). docs/09-decisions-log.md (2026-11-13)
 supersedes: cq-1's words "every other job still runs side by side" in `dec-night-and-morning-2026-11-13.md` (cq-1a here); the rest of that file stands
 ---
 
