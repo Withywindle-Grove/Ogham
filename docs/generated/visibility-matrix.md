@@ -16,6 +16,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `campaign_pack_secrets` | the GM reads | — | the GM changes | — |
 | `campaign_packs` | members read | the GM attaches their own | the GM changes | the GM detaches |
 | `campaign_rules_revs` | members read | — | — | — |
+| `campaign_ticks` | members the campaign's, each person their own | — | — | — |
 | `campaigns` | members read | — | GM edits | — |
 | `camps` | the GM, and players for their own group | — | undone by the GM or the group's players | — |
 | `carrier_loads` | read like the character | — | — | — |
