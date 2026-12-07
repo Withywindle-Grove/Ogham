@@ -503,21 +503,16 @@ describe('a place with no encounters, for a player (G-27 piece B, dg-3; page 48,
 });
 
 describe('a new expedition (#883’s review)', () => {
-  // Purpose: what was shown on one expedition never names the next one's place or check, even when the reads fail on
-  // the new expedition (the last good read is kept only for the expedition it was read on).
+  // Purpose: what was shown on one expedition never names the next one's place or check. Since P3a a player's own
+  // Scene reads them in the same answer as the expedition (the campaign store), so the two can no longer fail apart: a
+  // read with no answer keeps the whole last answer (pst-4), and the next answer names the new expedition alone.
   it('forgets the last shown place and its check when the expedition changes', async () => {
     const { gm, sam, campaign, trip, moveTo, tag } = await table();
     await moveTo(JETTY, true);
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
-    // From now on the player's two reads fail.
     const real = world.db.rpc.bind(world.db);
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) => {
-      if (name !== 'known_places_campaign' && name !== 'encounter_check_for_players') return real(name as never, args as never);
-      const failed = Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-      return Object.assign(failed, { setHeader: () => failed });
-    }) as never);
     // The GM ends that expedition and starts another.
     world.signInAs(gm);
     const row = world.tables.expeditions.find((x) => x.id === trip)!;

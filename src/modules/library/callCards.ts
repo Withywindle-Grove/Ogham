@@ -93,14 +93,25 @@ export async function loadPlayerCalls(db: Db, campaignId: string, userId: string
   ]);
   if (sends.error || marks.error) return null;
   const actorIds = [...new Set(sends.data.map((s) => s.actor_id).filter((id): id is string => !!id))];
-  const names = new Map<string, string>();
+  let actors: { id: string; name: string }[] = [];
   if (actorIds.length > 0) {
-    const actors = await db.from('actors').select('id, name').in('id', actorIds);
-    if (actors.error) return null;
-    for (const a of actors.data) names.set(a.id, a.name);
+    const found = await db.from('actors').select('id, name').in('id', actorIds);
+    if (found.error) return null;
+    actors = found.data;
   }
+  return readPlayerCalls(sends.data, marks.data, actors);
+}
+
+type SendRow = { id: string; campaign_id: string; actor_id: string | null; player_user_id: string | null; body: string; pays: string | null; kind: string; created_at: string };
+
+/**
+ * A player's calls from their rows: the sends, their own marks, and the names of the actors the reader sees. Pure:
+ * `loadPlayerCalls` and the players' Scene on the campaign store (perf P3a, public.scene_for_players) share it.
+ */
+export function readPlayerCalls(sendRows: readonly SendRow[], markRows: readonly { send_id: string; seen_at: string }[], actors: readonly { id: string; name: string }[]): { sends: CallSend[]; seen: Map<string, string> } {
+  const names = new Map(actors.map((a) => [a.id, a.name]));
   return {
-    sends: sends.data.map((s) => ({
+    sends: sendRows.map((s) => ({
       id: s.id,
       campaignId: s.campaign_id,
       kind: s.kind === 'rumour' ? 'rumour' : 'hook',
@@ -111,7 +122,7 @@ export async function loadPlayerCalls(db: Db, campaignId: string, userId: string
       pays: s.pays ?? '',
       createdAt: s.created_at,
     })),
-    seen: new Map(marks.data.map((m) => [m.send_id, m.seen_at])),
+    seen: new Map(markRows.map((m) => [m.send_id, m.seen_at])),
   };
 }
 

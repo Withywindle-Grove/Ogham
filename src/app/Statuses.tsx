@@ -114,18 +114,33 @@ async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEnt
   };
 }
 
-/** The campaign's statuses as this person may see them (a player's device never gets secret timers). */
-export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, refresh: number): { book: StatusBook | null | 'error'; reload: () => void } {
+/**
+ * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
+ * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
+ * read is still out, so nothing is read yet); the campaign's settings and setting rules stay outside the store (pa-9)
+ * and are read here as before.
+ */
+export function useStatusBook(
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  refresh: number,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null } } | null,
+): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
   // The GM's view as the player reads no secret timers: it shows the player's statuses exactly (pg32-3).
   const gm = useSeesAsGm(user, campaignId);
+  const storedStatuses = stored?.statuses;
+  const storedNow = stored ? (stored.scene.clock?.seconds ?? 0) : undefined;
+  const storeUnread = stored === null;
   useEffect(() => {
+    if (storeUnread) return;
     let current = true;
     void Promise.all([
-      loadStatuses(db, campaignId),
+      storedStatuses ?? loadStatuses(db, campaignId),
       gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
-      loadClockNow(db, campaignId),
+      storedNow ?? loadClockNow(db, campaignId),
       loadCampaignSettings(db, campaignId),
       loadCampaignSetting(db, user.id, campaignId),
     ]).then(async ([statuses, secrets, now, settings, setting]) => {
@@ -149,7 +164,7 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }

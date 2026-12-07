@@ -93,6 +93,8 @@ const PARTS = [
   'knowledge_for_players',
   'map_for_players',
   'campaign_ways_on',
+  // P3a (#726): the place's check, a part of the time part's; the jetty's check sends it a real row here.
+  'encounter_check_for_players',
 ] as const;
 
 interface Answer {
@@ -172,7 +174,8 @@ describe("the players' Scene in one read (P1)", () => {
   it("gives each player, part by part, exactly today's reads, with their role and the tick", async () => {
     for (const player of [world.playerA, world.playerB]) {
       const answer = await sceneOf(player);
-      expect(Object.keys(answer.parts).sort()).toEqual([...PARTS].sort());
+      // P3a (#726) adds the time part's parts beside these (perf-726-scene-time-parts.test.ts checks them).
+      expect(Object.keys(answer.parts)).toEqual(expect.arrayContaining([...PARTS]));
       const today = await todaysReads(player);
       for (const name of PARTS) expect(answer.parts[name], name).toEqual(today[name]);
       expect(answer.role).toBe('player');
@@ -189,7 +192,9 @@ describe("the players' Scene in one read (P1)", () => {
   it("gives the GM, as each player, that player's parts", async () => {
     for (const player of [world.playerA, world.playerB]) {
       const asThem = await sceneOf(world.gm, player.id);
-      expect(asThem.parts).toEqual((await sceneOf(player)).parts);
+      // These parts; the time part's table reads are left out when a player is named (P3a, #726).
+      const own = (await sceneOf(player)).parts;
+      for (const name of PARTS) expect(asThem.parts[name], name).toEqual(own[name]);
       expect(asThem.role).toBe('gm');
       expect(asThem.as_player).toBe(player.id);
     }

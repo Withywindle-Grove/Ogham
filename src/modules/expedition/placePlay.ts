@@ -533,8 +533,16 @@ export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: str
 export async function loadLastShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, string> | null> {
   const { data, error } = await db.rpc('known_places_campaign', readsAs(campaignId, asPlayer));
   if (error) return null;
+  return readLastShownPlaces(data ?? []);
+}
+
+/**
+ * The last place shown to each group, from the rows of public.known_places_campaign. Pure: `loadLastShownPlaces` and
+ * the players' Scene on the campaign store (perf P3a, public.scene_for_players) share it.
+ */
+export function readLastShownPlaces(rows: readonly { current?: unknown; group_number?: unknown; visited_at?: unknown; place_name?: unknown }[]): Map<number, string> {
   const newest = new Map<number, { at: string; name: string }>();
-  for (const row of data ?? []) {
+  for (const row of rows) {
     if (row.current !== true) continue;
     const group = Number(row.group_number);
     const at = String(row.visited_at ?? '');
