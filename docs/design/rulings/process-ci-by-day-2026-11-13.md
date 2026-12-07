@@ -2,7 +2,7 @@
 status: absorbed
 milestone: December first play (the CI lanes on Francis's PC; the patron and garb fix)
 absorbed-into: `CLAUDE.md` (the merge rule, here); `docs/testing.md` and `.claude/README.md` (the CI lines) with the Builder's pull request for cq-3; docs/09-decisions-log.md (2026-11-13); docs/05-features.md (gs-5, the Patron step)
-supersedes: the note "Not yet ruled" at the foot of `process-ci-queue-2026-11-13.md` (both questions are settled here); cq-1a, cq-2 and cq-2a stand
+supersedes: the note "Not yet ruled" at the foot of `process-ci-queue-2026-11-13.md` (both questions are settled here); cq-2 stands; cq-1a and cq-2a stood until `process-ci-queue-overtaken-2026-12-07.md` superseded them (cqo-1, cqo-3)
 ---
 
 # Database tests by day, one full run each night (2026-11-13)
