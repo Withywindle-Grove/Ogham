@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, parseHpMax, type MyCharacter } from '../core/myCharacters.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
 import { loadSavedExpertise } from '../core/characterSheet.ts';
 import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
@@ -11,7 +11,7 @@ import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
 import { createCharacter, deleteCharacter, editCharacter, resubmitCharacter, sendCharacter } from '../modules/characters/commands.ts';
 import { speedMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { companiesOn, loadCompanies, type Company } from '../core/companies.ts';
+import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
 import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
@@ -77,6 +77,7 @@ import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
 import { Breakdown, ChoiceCard, StackedButton, Stepper } from '../ui/parts.tsx';
@@ -2429,6 +2430,9 @@ function CreateCharacterSteps({
   );
 }
 
+/** No characters (a refused store read), the same list each render. */
+const NO_CHARACTERS: MyCharacter[] = [];
+
 // A player's page for one campaign: the active character's Player screen, or (with none, or from
 // ⋯ → Your characters) the list of their characters: switch, make another, portraits, archived.
 export function PlayerCampaign({
@@ -2447,10 +2451,37 @@ export function PlayerCampaign({
   /** Opens on Your characters or Setting rules (an item of creation's ⋯, final draft 9). */
   opening?: 'list' | 'rules';
 }) {
-  const [characters, setCharacters] = useState<MyCharacter[] | null | 'error'>(null);
+  const [ownCharacters, setCharacters] = useState<MyCharacter[] | null | 'error'>(null);
   const [version, setVersion] = useState(0);
   // An undo from the log reloads this in place.
   const logVersion = useLogVersion();
+  // The host of a player's own screen, on every tab, reads the campaign store (perf P3d, #738): the player's characters
+  // (and so the Player screen's character and its vitals' hit points), the campaign's character fields and companies,
+  // and the cards' statuses; one read serves every tab. Outside, each on its own path (pa-9): the campaign's settings
+  // and the setting rules (read again with each answer of the store, not with the log) and the "From your GM" line's
+  // hand-overs (the log, read only while the list of characters shows). This page is a player's only: the GM's own
+  // character and his view as a player are hosted elsewhere and keep their own reads (⚑ 17).
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  // The store keeps a slice's last content while nothing shows it (making a character, the campaigns list) and reads
+  // again when it is next shown: an answer already there when this page opens is from before, so the page waits for
+  // the next one ("Opening…", as its own read did) rather than open on characters that may have changed.
+  const [openedOn] = useState(() => fromStore.value);
+  const fresh = fromStore.value !== openedOn || openedOn === null;
+  const shared = onStore && fresh ? (fromStore.value?.shared ?? null) : null;
+  const storeTime = onStore ? (fromStore.value?.time ?? null) : null;
+  const storeRetry = fromStore.retry;
+  const host = shared?.host ?? null;
+  // The store's rows turned once per answer, so the Player screen's character is the same object until the next one.
+  const storeCharacters = useMemo(() => (host ? myCharactersOf(host.characters as unknown as MyCharacterRow[], host.activeId, host.alignments) : null), [host]);
+  const storeCompanies = useMemo(() => (host ? companiesOf(host.companies) : null), [host]);
+  // No answer before the first: the host reads its own, as before the store, so the Player screen opens on its one
+  // error with Try again (C11), which reads the store again. Refused (no longer in the campaign, ⚑ 6): emptied, no
+  // characters, as its own read gave someone outside (pst-5's words are P8's).
+  const hostOnStore = onStore && !(fromStore.failed && !host);
+  const characters: MyCharacter[] | null | 'error' = hostOnStore ? (fromStore.status === 'refused' ? NO_CHARACTERS : storeCharacters) : ownCharacters;
+  // Each answer of the store reads again what stays outside it; off the store, each log version.
+  const readAgain: unknown = hostOnStore ? fromStore.value : logVersion;
   const [showList, setShowList] = useState(opening === 'list');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(opening === 'rules');
@@ -2460,6 +2491,7 @@ export function PlayerCampaign({
   const [givenAt, setGivenAt] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
+    if (hostOnStore) return;
     let current = true;
     loadMyCharacters(db, campaign.id, user.id).then(
       (found) => {
@@ -2473,7 +2505,19 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, user.id, version, logVersion]);
+  }, [db, campaign.id, user.id, version, logVersion, hostOnStore]);
+  // On the store, the hand-overs (the log, pa-9) are read only while the list of characters shows, the one place their
+  // line is drawn, and again when the characters there change.
+  const listShown = showList || (Array.isArray(characters) && !characters.some((c) => c.active && !c.archived));
+  const storeIds = Array.isArray(characters) ? characters.map((c) => c.id).join(',') : null;
+  useEffect(() => {
+    if (!hostOnStore || !listShown || storeIds === null) return;
+    let current = true;
+    void givenToMe(db, user.id, storeIds ? storeIds.split(',') : []).then((given) => current && setGivenAt(given));
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, hostOnStore, listShown, storeIds, version]);
   const fromGm = (id: string) => {
     const at = givenAt.get(id);
     return at ? <span className="auth__meta character-card__line">{fromGmWords(at)}</span> : null;
@@ -2481,13 +2525,15 @@ export function PlayerCampaign({
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [campaignFields, setFieldDefs] = useState<FieldDefinition[]>([]);
+  const [ownFields, setFieldDefs] = useState<FieldDefinition[]>([]);
+  const campaignFields = hostOnStore ? (host?.fields ?? []) : ownFields;
   // A field whose option is off isn't on the cards (of-9), nor one not for the character's class or kindred (cs-3).
   const [gates, setGates] = useState<{ fieldsOff?: ReadonlySet<string>; fieldsFor?: ReadonlyMap<string, FieldFor> } | null>(null);
   const fieldDefs = fieldsInPlay(campaignFields, gates?.fieldsOff);
   const offFor = (character: MyCharacter) => fieldsOffFor(gates, character);
   const fieldDefsFor = (character: MyCharacter) => fieldsInPlay(campaignFields, offFor(character));
-  const [companies, setCompanies] = useState<Company[]>([]);
+  const [ownCompanies, setCompanies] = useState<Company[]>([]);
+  const companies = hostOnStore ? (storeCompanies ?? []) : ownCompanies;
   // A sent-back character open full screen on its review (B18).
   const [reviewing, setReviewing] = useState<string | null>(null);
   // A character open on its sheet's form from Edit on its card (tfr-4).
@@ -2499,8 +2545,9 @@ export function PlayerCampaign({
   const [lists, setLists] = useState<TraitList[]>([]);
   const lookup = traitLookup(lists);
   const toast = useToast();
-  // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play).
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, logVersion + version);
+  // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play). On the store
+  // they come from it, and only while the list shows (null: nothing read); the Player screen reads its own book.
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, hostOnStore ? version : logVersion + version, hostOnStore ? (listShown ? storeTime : null) : undefined);
 
   useEffect(() => {
     let current = true;
@@ -2513,9 +2560,10 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion]);
+  }, [db, user.id, campaign.id, readAgain]);
 
   useEffect(() => {
+    if (hostOnStore) return;
     let current = true;
     loadFieldDefinitions(db, campaign.id).then(
       (found) => current && found && setFieldDefs(found),
@@ -2528,7 +2576,7 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, logVersion]);
+  }, [db, campaign.id, version, logVersion, hostOnStore]);
   const companyOf = (character: MyCharacter) => companies.find((c) => c.id === character.companyId)?.name ?? null;
 
   const onCard = (character: MyCharacter) => {
@@ -2539,6 +2587,8 @@ export function PlayerCampaign({
   const reload = (message?: string) => {
     setNotice(message ?? null);
     setVersion((v) => v + 1);
+    // On the store, a change made here reads the store again at once (as the Player screen's own changes do).
+    if (onStore) storeRetry();
   };
 
   const list = Array.isArray(characters) ? characters : [];

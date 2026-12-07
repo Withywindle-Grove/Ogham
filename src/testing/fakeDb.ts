@@ -5452,6 +5452,25 @@ export function createFakeDb(): FakeWorld {
             .limit(200),
         );
         parts.marching_orders = await read(db.from('marching_orders').select('*').eq('campaign_id', id).order('group_number'));
+        // Perf P3d (…_perf_738_host_parts.sql): the Player screen's host (the reader's own characters, their active one
+        // and alignments, the campaign's fields and companies) and the status book's casters (the characters in play).
+        const own = (await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .eq('kind', 'pc')
+            .eq('owner_user_id', String(me()))
+            .order('created_at'),
+        )) as Row[];
+        parts.my_characters = own;
+        parts.my_member = await read(db.from('members').select('active_actor_id').eq('campaign_id', id).eq('user_id', String(me())));
+        parts.my_alignments = own.length === 0 ? [] : await read(db.from('character_alignments').select('actor_id, alignment').in('actor_id', own.map((a) => String(a.id))));
+        parts.field_definitions = await read(db.from('field_definitions').select('id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list').eq('campaign_id', id).eq('applies_to', 'pc'));
+        parts.companies = await read(db.from('companies').select('id, name').eq('campaign_id', id));
+        parts.party = await read(
+          db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max').eq('campaign_id', id).eq('kind', 'pc').eq('approval', 'approved').eq('status', 'active').order('created_at'),
+        );
       } catch (error) {
         return { data: null, error: error as Result['error'] };
       }

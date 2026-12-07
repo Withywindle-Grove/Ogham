@@ -486,15 +486,18 @@ describe('The local review of #158', () => {
   it('starts the read of what is new beside the Pack’s own reads', async () => {
     await findsWorld();
     await send('Bronze ring');
-    // Hold the Pack's inventory read until the read of what is new has asked for the mark.
+    // Hold the Pack's inventory read until the read of what is new has asked for the mark. The hold starts at the Pack
+    // tab: the Player screen's host reads its characters from the campaign store (perf P3d), whose one read reads the
+    // lines too, so a hold from the start would keep the Player screen from opening.
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
+    let holding = false;
     const asked: string[] = [];
     const from = world.db.from.bind(world.db);
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
       asked.push(table);
       const query = from(table as never) as unknown as PromiseLike<unknown> & { then: PromiseLike<unknown>['then'] };
-      if (table !== 'inventory_lines') return query;
+      if (table !== 'inventory_lines' || !holding) return query;
       const then = query.then.bind(query);
       query.then = ((done: never, fail: never) => held.then(() => then(done, fail))) as never;
       return query;
@@ -504,7 +507,8 @@ describe('The local review of #158', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
     // Only what the Pack asks for: the Player screen's count (K19b) reads its mark from the campaign store (perf P3b),
-    // whose one read is held behind the inventory's, so it asks for no mark of its own meanwhile.
+    // whose one read is already in, so it asks for no mark of its own meanwhile.
+    holding = true;
     asked.length = 0;
     await user.click(packTab);
     await waitFor(() => expect(asked).toContain('finds_seen'));
