@@ -64,6 +64,20 @@ vi.mock('../../modules/characters/playState.ts', async () => {
     },
   };
 });
+// A player's play state comes in the campaign store's one read (perf P3b, #727): it fails with the play read.
+vi.mock('../../modules/expedition/sceneForPlayers.ts', async () => {
+  const actual = await vi.importActual<typeof import('../../modules/expedition/sceneForPlayers.ts')>('../../modules/expedition/sceneForPlayers.ts');
+  return {
+    ...actual,
+    readSceneForPlayers: async (...args: Parameters<typeof actual.readSceneForPlayers>) => {
+      if (rules.playFails > 0) {
+        rules.playFails -= 1;
+        return null;
+      }
+      return actual.readSceneForPlayers(...args);
+    },
+  };
+});
 vi.mock('../campaignSetting.ts', async () => {
   const actual = await vi.importActual<typeof import('../campaignSetting.ts')>('../campaignSetting.ts');
   return {

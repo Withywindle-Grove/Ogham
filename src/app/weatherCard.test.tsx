@@ -134,6 +134,9 @@ describe("the players' weather roll (M5b)", () => {
     await user.click(notices.getByRole('button', { name: 'Enter roll' }));
     await waitFor(() => expect(screen.queryByLabelText('Weather due: roll d6')).toBeNull());
     expect(weatherOf()).toMatchObject([{ result: 'Drizzle' }]);
+    // The Scene's store slice is open from the Player tab too (perf P3b): it reads the roll with the campaign's tick,
+    // after the tick's settle, not on the Scene's opening. The roll is in before the Scene opens once that read is.
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
     // It was in before this screen opened: folded, the Weather fact says it (S15; the icon by the date went with the
     // old head), and the fact opens it.

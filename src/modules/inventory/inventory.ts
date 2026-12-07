@@ -800,11 +800,33 @@ export async function loadInventory(db: Db, campaignId: string): Promise<{ lines
   // B15: only a line a truth was shown for carries the pointer (itemData.truthPiece); without one, nothing more is read.
   // No truths read (the read failed): every item as its plain self, never an error for the Pack.
   let shown: ItemTruth[] = [];
-  if (read.some((line) => typeof line.details.truthPiece === 'string')) {
+  if (pointsAtTruth(read)) {
     const truths = await db.rpc('item_truths', { campaign: campaignId });
-    shown = truths.error || !Array.isArray(truths.data) ? [] : truths.data.map((t) => ({ lineId: t.line_id, name: t.name, text: t.body }));
+    shown = truths.error || !Array.isArray(truths.data) ? [] : readTruths(truths.data);
   }
   return { lines: withTruths(read, shown), stashId: (stash.data as { id: string } | null)?.id ?? null };
+}
+
+/** Whether a line points at a truth (B15): only then are the truths read. */
+const pointsAtTruth = (lines: readonly InventoryLine[]) => lines.some((line) => typeof line.details.truthPiece === 'string');
+/** public.item_truths' rows as the lines take them. Pure. */
+const readTruths = (rows: readonly { line_id: unknown; name: unknown; body: unknown }[]): ItemTruth[] =>
+  rows.map((t) => ({ lineId: String(t.line_id), name: String(t.name ?? ''), text: String(t.body ?? '') }));
+
+/**
+ * The inventory as `loadInventory` gives it, from the rows of the campaign store's parts (perf P3b, #727): the lines,
+ * the campaign's stashes and the item truths (public.scene_for_players calls item_truths only when a line points at
+ * one, as `loadInventory` does). Null as `loadInventory`'s stash read refuses: more than one stash. Pure.
+ */
+export function inventoryOf(
+  lineRows: readonly Record<string, unknown>[],
+  stashRows: readonly { id?: unknown }[],
+  truthRows: readonly { line_id: unknown; name: unknown; body: unknown }[],
+): { lines: InventoryLine[]; stashId: string | null } | null {
+  if (stashRows.length > 1) return null;
+  const read = lineRows.map((row) => toLine(row as unknown as LineRow));
+  const stash = stashRows[0];
+  return { lines: withTruths(read, pointsAtTruth(read) ? readTruths(truthRows) : []), stashId: stash ? String(stash.id) : null };
 }
 
 /** A carrier with a name to show ("Ash", "Party stash"). */
@@ -817,9 +839,22 @@ export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCar
     db.from('locations').select('id, name').eq('campaign_id', campaignId).eq('kind', 'stash'),
   ]);
   if (actors.error || places.error) return null;
+  return carriersOf(campaignId, actors.data, places.data);
+}
+
+/**
+ * The carriers as `loadCarriers` gives them, from its two reads' rows, or from the campaign store's parts (perf P3b,
+ * #727: the campaign's characters by name and its stashes), picked as its read picks them. Pure.
+ */
+export function carriersOf(
+  campaignId: string,
+  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[],
+  places: readonly { id: string; name: string }[],
+): NamedCarrier[] {
+  const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...actors.data.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
-    ...places.data.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: l.name })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
+    ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: l.name })),
   ];
 }
 

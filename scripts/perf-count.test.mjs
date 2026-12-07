@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { countedRead, formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { countedRead, formatReport, gate, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -174,5 +174,53 @@ describe('the report', () => {
     expect(text).toContain('| gm | gm-scene | 5 | 3 | 1 |');
     expect(text).toContain('| In all | | 15 | 9 | 3 |');
     expect(text).toContain('Gate: passes (screens moved: none).');
+  });
+
+  // Purpose: when the read function was timed, the report carries its time; it never changes the gate's verdict.
+  it("carries the read function's time, and the gate ignores it", () => {
+    const r = result({ open: 2, turn: 2, move: 2 });
+    r.read = { name: 'scene_for_players', rounds: [ms(900, 900, 900, 900, 900, 900, 900), ms(400, 410, 420, 430, 440, 450, 460)] };
+    const text = formatReport(r, ['players-scene']);
+    expect(text).toContain('scene_for_players, seven callers at once: slowest 460 ms');
+    expect(text).toContain('Gate: passes (screens moved: players-scene).');
+  });
+});
+
+/** One round of seven calls, each its time in ms. */
+const ms = (...times) => times.map((t) => ({ ms: t }));
+
+describe("the read function's time (the stop rule, pa-5; #727)", () => {
+  // Purpose: the headline is the slowest of seven callers at once, from the rounds after the first (the first is cold
+  // and said apart), with each round's slowest listed, and a note when it passes about 200 ms.
+  it('names the slowest of the warm rounds, the cold round apart, and notes over 200 ms', () => {
+    const lines = readTimeLines({ name: 'scene_for_players', rounds: [ms(310, 90, 95, 80, 85, 99, 70), ms(60, 120, 70, 65, 72, 80, 90), ms(250, 60, 70, 65, 72, 80, 90)] });
+    expect(lines).toEqual([
+      'scene_for_players, seven callers at once: slowest 250 ms (over about 200 ms: the stop rule, pa-5); the first round, cold, 310 ms.',
+      'Each round’s slowest: 310, 120, 250 ms.',
+    ]);
+  });
+
+  // Purpose: under 200 ms the line carries no note.
+  it('carries no note under 200 ms', () => {
+    expect(readTimeLines({ name: 'scene_for_players', rounds: [ms(300), ms(120, 150), ms(199, 40)] })[0]).toBe(
+      'scene_for_players, seven callers at once: slowest 199 ms; the first round, cold, 300 ms.',
+    );
+  });
+
+  // Purpose: a call that failed is said, with its error, and never counted as a time.
+  it('says which calls failed, and times only the others', () => {
+    const lines = readTimeLines({ name: 'scene_for_players', rounds: [ms(100), [{ ms: 50 }, { ms: 5000, error: 'refused' }]] });
+    expect(lines[0]).toBe('scene_for_players, seven callers at once: slowest 50 ms; the first round, cold, 100 ms.');
+    expect(lines).toContain('1 call failed: refused.');
+  });
+
+  // Purpose: a measure that could not be taken at all says why, with no time.
+  it('says when the measure could not be taken', () => {
+    expect(readTimeLines({ name: 'scene_for_players', rounds: [], error: 'no session' })).toEqual(['scene_for_players, seven callers at once: not measured (no session).']);
+  });
+
+  // Purpose: with only one round there is no warm round, and the line says so rather than a made-up time.
+  it('says when there was no warm round', () => {
+    expect(readTimeLines({ name: 'scene_for_players', rounds: [ms(100)] })[0]).toBe('scene_for_players, seven callers at once: no round after the first; the first round, cold, 100 ms.');
   });
 });

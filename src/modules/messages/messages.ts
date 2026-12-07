@@ -130,6 +130,16 @@ export async function loadCharactersInPlay(db: Db, campaignId: string): Promise<
   return (data ?? []).filter((a) => a.owner_user_id).map((a) => ({ id: String(a.id), name: String(a.name), ownerUserId: String(a.owner_user_id) }));
 }
 
+/**
+ * The characters in play as `loadCharactersInPlay` gives them, picked with its filters from the campaign's characters
+ * by name (the campaign store's part, perf P3b, #727). Pure.
+ */
+export function charactersInPlayOf(actors: readonly Record<string, unknown>[]): Character[] {
+  return actors
+    .filter((a) => a.kind === 'pc' && a.approval === 'approved' && a.status === 'active' && a.owner_type === 'user' && a.owner_user_id)
+    .map((a) => ({ id: String(a.id), name: String(a.name), ownerUserId: String(a.owner_user_id) }));
+}
+
 /** A line for the list and the card: the text's first words, or the picture's name. Pure. */
 export function messageLine(message: Message, max = 80): string {
   const text = message.body.trim() || (message.attachment ? `📎 ${message.attachment.name}` : '');

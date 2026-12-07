@@ -225,11 +225,12 @@ describe("the players' Scene in one read (P1)", () => {
     expect(JSON.stringify(await sceneOf(world.playerA))).not.toContain(jettyPictureAsset);
   });
 
-  // Purpose (⚑ 15): the campaign's clock and expedition columns are in the answer; its name, settings and sigil are not.
-  it("carries the campaign's clock and expedition columns, not its setting ones", async () => {
+  // Purpose (⚑ 15): the campaign's clock and expedition columns are in the answer, and (P3b, #727: the top row's
+  // heading is in the store) its name and its sigil's id, a text; its settings are not, nor the sigil's file (⚑ 14).
+  it("carries the campaign's clock and expedition columns and its heading, not its setting ones", async () => {
     const answer = await sceneOf(world.playerA);
-    expect(Object.keys(answer.campaign).sort()).toEqual(['active_night', 'adventure_mode', 'mode', 'out_day', 'season_not_now_at']);
-    const row = must(await world.playerA.db.from('campaigns').select('mode, adventure_mode, active_night, out_day, season_not_now_at').eq('id', campaignId).single());
+    expect(Object.keys(answer.campaign).sort()).toEqual(['active_night', 'adventure_mode', 'mode', 'name', 'out_day', 'season_not_now_at', 'sigil_asset_id']);
+    const row = must(await world.playerA.db.from('campaigns').select('mode, adventure_mode, active_night, out_day, season_not_now_at, name, sigil_asset_id').eq('id', campaignId).single());
     expect(answer.campaign).toEqual(row);
   });
 

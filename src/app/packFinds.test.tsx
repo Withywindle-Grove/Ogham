@@ -503,8 +503,8 @@ describe('The local review of #158', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
-    // Only what the Pack asks for: the Player screen's own read of the count (K19b) asked before it opened.
-    await waitFor(() => expect(asked).toContain('finds_seen'));
+    // Only what the Pack asks for: the Player screen's count (K19b) reads its mark from the campaign store (perf P3b),
+    // whose one read is held behind the inventory's, so it asks for no mark of its own meanwhile.
     asked.length = 0;
     await user.click(packTab);
     await waitFor(() => expect(asked).toContain('finds_seen'));

@@ -269,6 +269,36 @@ export interface FindsRead {
   purseId: string | null;
 }
 
+const FIND_ACTOR_COLUMNS = 'id, campaign_id, owner_type, owner_user_id, approval, status';
+
+/** K20b's reads besides the log, as the campaign store's parts give them (perf P3b, #727). */
+export interface FindsStored {
+  /** The character's row as `loadFindsRead` reads it; null when the reader does not see it. */
+  actor: { id: string; campaign_id: string; owner_type: string; owner_user_id: string | null; approval: string; status: string } | null;
+  seenAt: string | null;
+  members: readonly { user_id: unknown; base_role: unknown }[];
+  purseId: string | null;
+}
+
+/** K20b's reads besides the log for one character, picked from the campaign store's parts as each read picks. Pure. */
+export function findsStoredOf(
+  characterId: string,
+  parts: { actors: readonly Record<string, unknown>[]; findsSeen: readonly Record<string, unknown>[]; members: readonly { user_id: unknown; base_role: unknown }[]; purses: readonly Record<string, unknown>[] },
+): FindsStored {
+  const row = parts.actors.find((a) => a.id === characterId);
+  const seen = parts.findsSeen.find((f) => f.actor_id === characterId);
+  const purse = parts.purses.filter((p) => p.actor_id === characterId);
+  return {
+    actor: row
+      ? { id: String(row.id), campaign_id: String(row.campaign_id), owner_type: String(row.owner_type), owner_user_id: textOf(row.owner_user_id), approval: String(row.approval), status: String(row.status) }
+      : null,
+    seenAt: textOf(seen?.seen_at),
+    members: parts.members,
+    // As the purse read's maybeSingle: one purse, or none.
+    purseId: purse.length === 1 ? textOf(purse[0]!.id) : null,
+  };
+}
+
 const FIND_EVENT_COLUMNS = 'id, seq, type, level, actor_user_id, target_table, target_id, before, after, fiat, reason, reverts_event_id, request_id, created_at';
 /** The database sends at most 1,000 rows a request: the lines come a page at a time, so the newest are never cut off. */
 const FIND_PAGE = 1000;
@@ -281,23 +311,27 @@ const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
  * the campaign's GMs and the character's purse. A purse's lines are asked for this character's own purse only (K21b's
  * hidden-data cell: another character's amounts are never asked for, the read rule aside). `may` is who the read is
  * for (`markFindsSeen.allowed`): when it says no, nothing past the character is read. Nothing new is read or allowed.
- * Null on error, or when `may` says no.
+ * Null on error, or when `may` says no. `stored`: its reads besides the log, as the campaign store holds them (perf
+ * P3b, #727); only the log's lines are then read (the log stays outside the store, pa-9).
  */
 export async function loadFindsRead(
   db: Db,
   campaignId: string,
   characterId: string,
   may: (character: CharacterRef) => boolean = () => true,
+  stored?: FindsStored,
 ): Promise<FindsRead | null> {
-  const actor = await db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status').eq('id', characterId).maybeSingle();
+  const actor = stored ? { data: stored.actor, error: null } : await db.from('actors').select(FIND_ACTOR_COLUMNS).eq('id', characterId).maybeSingle();
   if (actor.error || !actor.data) return null;
   const character = toCharacterRef(actor.data);
   if (!may(character)) return null;
-  const seenAt = await loadFindsSeen(db, characterId);
-  const [members, purse] = await Promise.all([
-    db.from('members').select('user_id, base_role').eq('campaign_id', campaignId),
-    db.from('purses').select('id').eq('campaign_id', campaignId).eq('actor_id', characterId).maybeSingle(),
-  ]);
+  const seenAt = stored ? stored.seenAt : await loadFindsSeen(db, characterId);
+  const [members, purse] = stored
+    ? [{ data: stored.members, error: null }, { data: stored.purseId === null ? null : { id: stored.purseId }, error: null }]
+    : await Promise.all([
+        db.from('members').select('user_id, base_role').eq('campaign_id', campaignId),
+        db.from('purses').select('id').eq('campaign_id', campaignId).eq('actor_id', characterId).maybeSingle(),
+      ]);
   if (members.error) return null;
   const purseId = purse.error ? null : textOf(purse.data?.id);
   // Two reads, a page at a time: the inventory's and the clock's lines, and the lines of this character's own purse.

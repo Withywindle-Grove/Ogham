@@ -5418,6 +5418,28 @@ export function createFakeDb(): FakeWorld {
         parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
         parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
         parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
+        // Perf P3b (…_perf_727_shared_reader_parts.sql): the readers every tab of a player mounts, as this fake answers
+        // each read (its read rules included).
+        parts.messages = await read(
+          db
+            .from('messages')
+            .select('id, campaign_id, actor_id, player_user_id, from_gm, sender_user_id, body, attachment_name, attachment_type, attachment_size, disappears, read_at, created_at')
+            .eq('campaign_id', id)
+            .eq('undone', false)
+            .order('created_at', { ascending: true })
+            .limit(500),
+        );
+        parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
+        parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
+        const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
+        parts.inventory_lines = lines;
+        parts.stashes = await read(db.from('locations').select('id, name').eq('campaign_id', id).eq('kind', 'stash'));
+        const truths = lines.some((l) => typeof (l.item_data as Row | null | undefined)?.truthPiece === 'string') ? ((await db.rpc('item_truths', { campaign: id })) as Result) : null;
+        if (truths?.error) throw truths.error;
+        parts.item_truths = truths?.data ?? [];
+        parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
+        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
+        parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
       } catch (error) {
         return { data: null, error: error as Result['error'] };
       }
@@ -5428,7 +5450,15 @@ export function createFakeDb(): FakeWorld {
         role: mine.base_role,
         as_player: reader,
         tick: tables.events.filter((e) => e.campaign_id === campaign).length,
-        campaign: { mode: row?.mode ?? null, adventure_mode: row?.adventure_mode ?? null, active_night: row?.active_night ?? false, out_day: row?.out_day ?? false, season_not_now_at: row?.season_not_now_at ?? null },
+        campaign: {
+          mode: row?.mode ?? null,
+          adventure_mode: row?.adventure_mode ?? null,
+          active_night: row?.active_night ?? false,
+          out_day: row?.out_day ?? false,
+          season_not_now_at: row?.season_not_now_at ?? null,
+          name: row?.name ?? '',
+          sigil_asset_id: row?.sigil_asset_id ?? null,
+        },
         parts,
       },
       error: null,

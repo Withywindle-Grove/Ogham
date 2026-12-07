@@ -9,14 +9,22 @@
 //
 // Perf P3a (#726) adds the time part's player path (`time`): the parts public.scene_for_players sends only to someone
 // reading as themselves (its table reads are the reader's own rows; the GM reading as a player gets none of them).
+//
+// Perf P3b (#727) adds the readers every tab of a player mounts (`shared`, sent as the time part is) and the top row's
+// heading (`heading`: the campaign's name and its sigil's id; the sigil's file stays outside, ⚑ 14). The stash toast
+// reads only the log and stays outside (pa-9).
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
+import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
+import { readPlay, type CharacterPlay } from '../characters/playState.ts';
+import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
+import { charactersInPlayOf, toMessage, type Character, type Message } from '../messages/messages.ts';
 import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
 import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
 import type { Lit } from './light.ts';
-import { readPartyLights, toCharacterLight } from './lightPlay.ts';
+import { readPartyLights, toCharacterLight, type CharacterLight } from './lightPlay.ts';
 import { readMarchers, type Marcher } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
@@ -55,6 +63,28 @@ export interface PlayersScene {
   ways: WayOn[];
   /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
   time: PlayersTime | null;
+  /** The readers every tab of a player mounts (perf P3b); null when the answer has none (as `time`). */
+  shared: PlayersShared | null;
+  /** The top row's heading (perf P3b): the campaign's name and its sigil's id. */
+  heading: { name: string; sigilAssetId: string | null };
+}
+
+/** The readers every tab of a player mounts (perf P3b, #727): each as its own read gives it (named for that read). */
+export interface PlayersShared {
+  /** loadMessages. */
+  messages: Message[];
+  /** loadCharactersInPlay. */
+  characters: Character[];
+  /** loadCharacterPlay, by character (a character with no row reads as `readPlay(null)`). */
+  play: Map<string, CharacterPlay>;
+  /** loadInventory; null as it is when its stash read refuses. */
+  inventory: { lines: InventoryLine[]; stashId: string | null } | null;
+  /** loadCarriers. */
+  carriers: NamedCarrier[];
+  /** loadLights: the campaign's lights (the time part's own read of them, unnamed: a character's light and the dark). */
+  lights: CharacterLight[];
+  /** loadFindsRead's reads besides the log, for one character. */
+  finds: (characterId: string) => FindsStored;
 }
 
 /** The time part's player path (perf P3a): each as its own read gives it (named for that read). */
@@ -126,12 +156,31 @@ function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, 
   };
 }
 
+/** The shared readers' parts from the answer, or null when it has none (perf P3b). Pure. */
+function playersSharedOf(parts: Record<string, unknown>, campaignId: string): PlayersShared | null {
+  if (!Array.isArray(parts.messages)) return null;
+  const rows = (name: string) => rowsOf(parts, name);
+  const actors = rows('actors');
+  return {
+    messages: rows('messages').map(toMessage),
+    characters: charactersInPlayOf(actors),
+    play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
+    inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
+    lights: rows('character_lights').map(toCharacterLight),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
+  };
+}
+
 /** The answer of public.scene_for_players turned into the Scene's parts. Pure. */
-export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }): PlayersScene {
+export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = ''): PlayersScene {
   const parts = (answer.parts && typeof answer.parts === 'object' ? answer.parts : {}) as Record<string, unknown>;
   const rows = (name: string) => rowsOf(parts, name);
+  const campaign = isObject(answer.campaign) ? answer.campaign : {};
   return {
-    time: playersTimeOf(parts, isObject(answer.campaign) ? answer.campaign : {}),
+    time: playersTimeOf(parts, campaign),
+    shared: playersSharedOf(parts, campaignId),
+    heading: { name: String(campaign.name ?? ''), sigilAssetId: typeof campaign.sigil_asset_id === 'string' ? campaign.sigil_asset_id : null },
     role: String(answer.role ?? ''),
     meeting: readMeeting(rows('groups_meeting') as { group_number: unknown; meets: unknown }[]),
     places: readScenePlaces(rows('scene_pieces'), new Map(), rows('known_places_campaign') as { piece_id: unknown; place_id: unknown }[]),
@@ -154,7 +203,7 @@ export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const answer = data as Record<string, unknown>;
   if (answer.refused === true) return 'refused';
-  return { value: playersSceneOf(answer), tick: Number(answer.tick ?? 0) };
+  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0) };
 }
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */
