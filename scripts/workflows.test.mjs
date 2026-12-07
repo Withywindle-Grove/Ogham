@@ -20,6 +20,25 @@ export function badOneLiners(text) {
   return bad
 }
 
+// The jobs whose own `if:` (at the job's level, with any lines it continues on) reads `matrix.`.
+export function jobIfsReadingMatrix(text) {
+  const bad = []
+  let job = null
+  let inIf = false
+  for (const line of text.split('\n')) {
+    const jobMatch = /^ {2}([\w-]+):\s*$/.exec(line)
+    if (jobMatch) {
+      job = jobMatch[1]
+      inIf = false
+      continue
+    }
+    if (/^ {4}if:/.test(line)) inIf = true
+    else if (/^ {0,4}\S/.test(line)) inIf = false
+    if (inIf && job && line.includes('matrix.') && !bad.includes(job)) bad.push(job)
+  }
+  return bad
+}
+
 describe('workflow files', () => {
   it('a one-line run command with ": " in it is caught', () => {
     expect(badOneLiners('    steps:\n      - run: echo "a: b"\n')).toEqual([2])
@@ -50,6 +69,18 @@ describe('workflow files', () => {
     expect(job).toContain("ss -Htan 'sport = :54322'")
     expect(job).toContain("grep -q 'address already in use'")
     expect(job).toContain('for attempt in 1 2 3')
+  })
+
+  // Purpose: a job-level `if:` that reads the matrix makes the whole workflow invalid, so GitHub starts no job at all
+  // (ticket #722: run 47730192091 failed with 0 jobs). The matrix exists only inside a job's steps.
+  it('a job-level if that reads the matrix is caught', () => {
+    const yml = "jobs:\n  a:\n    if: >-\n      x == 'run'\n      && matrix.shard == 1\n    steps:\n      - if: matrix.shard == 1\n"
+    expect(jobIfsReadingMatrix(yml)).toEqual(['a'])
+    expect(jobIfsReadingMatrix("jobs:\n  a:\n    if: x == 'run'\n    steps:\n      - if: matrix.shard == 1\n")).toEqual([])
+  })
+
+  it.each(files)('%s has no job-level if that reads the matrix', (f) => {
+    expect(jobIfsReadingMatrix(readFileSync(join(dir, f), 'utf8'))).toEqual([])
   })
 
   it('review.yml posts the plain-text result read from the execution file', () => {

@@ -339,10 +339,10 @@ jobs:
   # and database already passed for this commit (database_plan is run, skip or reuse).
   database-shard:
     needs: [pick, changes]
-    # Shard 1 also runs for screen-only changes (it holds the request counter); shards 2 and 3 skip them.
-    if: >-
-      needs.changes.outputs.database_plan == 'run'
-      && (matrix.shard == 1 || needs.changes.outputs.database_all != 'false')
+    # Shard 1 also runs for screen-only changes (it holds the request counter); shards 2 and 3 skip them. The matrix
+    # can't be read in a job-level if (GitHub then rejects the whole file and starts no job), so the shard list itself
+    # is chosen from the changes job's answer: [1] for screen-only changes, [1, 2, 3] otherwise.
+    if: needs.changes.outputs.database_plan == 'run'
     name: database shard ${{ matrix.shard }}/3
     # On GitHub's own machines (cq-4, Francis 2026-11-13: "built, with a [amount removed] limit to start"): each shard gets a fresh
     # machine, so the three run side by side.
@@ -352,7 +352,7 @@ jobs:
       # All three finish even when one fails, so one run shows every failing file.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}
     steps:
       # retro-3 (2026-11-27): on GitHub's fresh machines 6 of 196 shards failed to bind 54322 ("address already in
       # use") seconds after `supabase start` had pulled its images, though nothing listened there a moment before.
@@ -478,7 +478,7 @@ jobs:
             echo "::error::A database shard didn't pass ($SHARDS). Open the red 'database shard N/3' job for the failing test."
             exit 1
           fi
-          echo "All three database shards passed." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Every database shard that was due passed." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Layout checks in a real browser (WebKit) at phone and tablet widths, against the stand-in database.
   # Twelve shards (three from 2026-11-05, Francis: "let's try it"; twelve since 2026-12-04, when the slowest of six took 22
