@@ -90,6 +90,7 @@ export function PlayerHead({
       onChanged={onStatusesChanged}
       rings
       inView={phone ? 3 : 4}
+      crowded={notices ? 'tile' : 'bare'}
       extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}

@@ -27,6 +27,7 @@ import {
   TOWN_STEP_LABEL,
   lightFact,
   lightLeftWords,
+  lightRuleLines,
   lightSheetLines,
   regionOfChain,
   restEveryWords,
@@ -37,6 +38,7 @@ import {
   sessionStateOf,
   settingRule,
   weatherFact,
+  type LightTypeRule,
 } from './sceneTop.ts';
 
 describe('the session state (S9)', () => {
@@ -414,6 +416,40 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     ]);
     expect(lightSheetLines([{ group: 1, name: 'Group 1', dark: true, lights: [] }], 'turn')[0]!.label).toBe('No light.');
     expect(lightSheetLines([lit, { group: 2, name: 'Group 2', dark: false, lights: [] }], 'turn').map((l) => l.label)).toEqual(['Group 1: Ash’s torch.', 'Group 1: Glow-worm jar.', 'Group 2: Nothing lit.']);
+  });
+
+  // Purpose (pp-15, ⚑ 5 ruled A): the Light pop-up's rule is "The rule." a lit light type with `notes`, the words as the
+  // pack writes them; none in the dark, with nothing lit, for a type with no notes or one the setting doesn't hold; one
+  // line for two lights of one type; with two types each line is led by its type's name.
+  it('gives "The rule." a lit light type with notes, and none without', () => {
+    const types: Record<string, LightTypeRule> = {
+      torch: { name: 'Torch', notes: ' Lights a 30-foot circle. ', packId: 'pack-fen' },
+      lamp: { name: 'Reed lamp', notes: 'Lights a [[item:reed-oil|flask]]’s worth.', packId: 'pack-reed' },
+      bare: { name: 'Glow-worm jar', notes: '', packId: 'pack-fen' },
+      list: { name: 'Odd lamp', notes: ['Not words'], packId: 'pack-fen' },
+    };
+    const typeOf = (id: string) => types[id];
+    const group = (lights: { name: string; stepsLeft: number | null; typeId?: string | null }[], dark = false) => ({ group: 1, name: 'Group 1', dark, lights });
+    expect(lightRuleLines([group([{ name: 'Ash’s torch', stepsLeft: 4, typeId: 'torch' }, { name: 'Wren’s torch', stepsLeft: 2, typeId: 'torch' }])], typeOf)).toEqual([
+      { label: 'The rule.', text: 'Lights a 30-foot circle.', home: 'pack-fen' },
+    ]);
+    expect(lightRuleLines([group([{ name: 'Ash’s torch', stepsLeft: 4, typeId: 'torch' }, { name: 'Wren’s reed lamp', stepsLeft: 2, typeId: 'lamp' }])], typeOf)).toEqual([
+      { label: 'Torch: The rule.', text: 'Lights a 30-foot circle.', home: 'pack-fen' },
+      { label: 'Reed lamp: The rule.', text: 'Lights a [[item:reed-oil|flask]]’s worth.', home: 'pack-reed' },
+    ]);
+    // None: in the dark, nothing lit, no type, a type with no notes or notes that aren't words, a type not held.
+    expect(lightRuleLines([group([], true)], typeOf)).toEqual([]);
+    expect(lightRuleLines([group([])], typeOf)).toEqual([]);
+    const without = [
+      { name: 'Ash’s torch', stepsLeft: 4, typeId: null },
+      { name: 'Jar', stepsLeft: null, typeId: 'bare' },
+      { name: 'Odd', stepsLeft: 1, typeId: 'list' },
+      { name: 'Gone', stepsLeft: 1, typeId: 'unknown' },
+      { name: 'Old', stepsLeft: 1 },
+    ];
+    expect(lightRuleLines([group(without)], typeOf)).toEqual([]);
+    // A type with notes beside ones without is the only type: no name before its line.
+    expect(lightRuleLines([group([...without, { name: 'Ash’s torch', stepsLeft: 4, typeId: 'torch' }])], typeOf).map((l) => l.label)).toEqual(['The rule.']);
   });
 
   // Purpose (the audit of #86, Francis's pick 5): a group in the dark reads "No light." then "Nobody in the group has a

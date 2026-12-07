@@ -240,12 +240,12 @@ export const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** What an escape roll asks for, in words: "Save: breath" or "Check: climbing". */
 export const escapeRollWords = (prompt: EscapePrompt) => ('save' in prompt.roll ? `Save: ${prompt.roll.save}` : `Check: ${prompt.roll.check}`);
 
-/** The answer in the player's words. */
+/** The answer in the player's words; none for an In stock answer with no price (⚑ 9, "Drop": a cleaned left ask). */
 export function answerWords(request: Request): string {
   const a = request.answer;
   if (!a) return '';
   if (a.kind === 'escape') return a.out ? 'Out safely' : 'Lost below';
-  if (a.kind === 'buy') return a.result === 'notHere' ? 'Not here' : a.result === 'inStock' ? `In stock: ${a.price}` : a.price;
+  if (a.kind === 'buy') return a.result === 'notHere' ? 'Not here' : a.result === 'inStock' ? (a.price ? `In stock: ${a.price}` : '') : a.price;
   if (a.kind === 'offer') return `Offers ${a.price}`;
   if (a.kind === 'stay') return 'Staying';
   if (request.kind === 'lodging') return a.yes ? `Yes, you can stay${request.costText ? `, ${request.costText}` : ''}` : 'Not available';

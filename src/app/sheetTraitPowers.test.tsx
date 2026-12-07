@@ -6,7 +6,7 @@
 //   gets the Player screen's Use row and dots; one without uses has no dots and no Use row.
 //   A power's spell resolves into another attached pack's spells, and its row opens the power's text and the spell.
 //   A power with uses named like the class's own (Steady flame) stays with the class: it shows once.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -131,10 +131,17 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
     for (const power of ['Still water', "Heron's patience"]) expect(rowNames.filter((n) => n!.startsWith(power))).toHaveLength(1);
     expect(rowNames.filter((n) => n!.startsWith('Steady flame'))).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: /Grey heron/ }));
-    const sign = await screen.findByRole('dialog', { name: 'Grey heron' });
-    expect(within(sign).queryByText('Powers')).toBeNull();
-    expect(within(sign).queryByText('In short')).toBeNull();
+    // The sign opens from its Details value and from its chip in Traits (#691); neither entry lists Powers.
+    const opens = screen.getAllByRole('button', { name: 'Grey heron: open its entry' });
+    expect(opens).toHaveLength(2);
+    for (const at of [0, 1]) {
+      await user.click(screen.getAllByRole('button', { name: 'Grey heron: open its entry' })[at]!);
+      const sign = await screen.findByRole('dialog', { name: 'Grey heron' });
+      expect(within(sign).queryByText('Powers')).toBeNull();
+      expect(within(sign).queryByText('In short')).toBeNull();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Grey heron' })).toBeNull());
+    }
   });
 
   it('a power with uses gets the Player screen’s Use row; one without uses gets none', async () => {

@@ -1,7 +1,7 @@
 // Timed effects and the hour track (docs/05 "Exploration follow-ups", X-1 and X-3). Invented effects.
 import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
-import { endingOnJump, fill, readDuration, startEffect, startRolledEffect } from './effects.ts';
+import { durationFigures, endingOnJump, fill, readDuration, startEffect, startRolledEffect } from './effects.ts';
 import { hourTrack } from './hourTrack.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
@@ -14,6 +14,26 @@ describe('durations', () => {
     expect(readDuration({ formula: '1d4 + level', unit: 'round' }, units, 2)).toEqual({ kind: 'roll', dice: '1d4 + 2', unit: 'round' });
     expect(readDuration('concentration', units)).toEqual({ kind: 'concentration' });
     expect(readDuration({ value: 1, unit: 'aeon' }, units)).toBeNull();
+  });
+
+  // pp-16 (#629): a condition's duration also reads a roll, one rest, the spell's level and plain words.
+  it('reads a roll with its unit, one rest as "until rest", the spell\'s level in a formula, and words as words', () => {
+    expect(readDuration({ roll: '1d6', unit: 'turn' }, units)).toEqual({ kind: 'roll', dice: '1d6', unit: 'turn' });
+    expect(readDuration({ roll: 'level d4', unit: 'turns' }, units, 3)).toEqual({ kind: 'roll', dice: '3d4', unit: 'turn' });
+    expect(readDuration({ value: 1, unit: 'rest' }, units)).toEqual({ kind: 'untilRest' });
+    expect(readDuration({ value: 2, unit: 'rest' }, units)).toBeNull();
+    expect(readDuration({ formula: 'spellLevel + level', unit: 'day' }, units, 4, 2)).toEqual({ kind: 'timed', seconds: 6 * 24 * 3600 });
+    expect(readDuration('until the moon sets', units)).toEqual({ kind: 'words', text: 'until the moon sets' });
+    expect(readDuration({ formula: '0', unit: 'turn' }, units)).toBeNull();
+  });
+
+  it('names the figures a formula asks for: the level, then the spell\'s level; none for a number, a roll or words', () => {
+    expect(durationFigures({ formula: 'level', unit: 'day' })).toEqual(['level']);
+    expect(durationFigures({ formula: '1 + spellLevel', unit: 'turn' })).toEqual(['spellLevel']);
+    expect(durationFigures({ formula: 'spellLevel * level', unit: 'turn' })).toEqual(['level', 'spellLevel']);
+    expect(durationFigures({ value: 3, unit: 'turn' })).toEqual([]);
+    expect(durationFigures({ roll: '1d6', unit: 'turn' })).toEqual([]);
+    expect(durationFigures('until dawn')).toEqual([]);
   });
 
   it('starting one: a timer ends it; without one it names the caster; dice start once the roll is in', () => {

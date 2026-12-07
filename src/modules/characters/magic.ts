@@ -7,6 +7,7 @@ import { durationWords, forClass, spellChoice, spellIdNow, type SpellChoice, typ
 import type { PreparedSpell } from './playState.ts';
 import { levelNameOf, levelWord } from './levelNames.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { knownListId } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -88,7 +89,8 @@ export function magicOf(input: {
   const fromLevel = casting && typeof casting.fromLevel === 'number' ? casting.fromLevel : 1;
   const castsNow = !!casting && fromLevel <= level;
   const kindredGrants = !!race && isRecord(race.data.firstSpells);
-  const classList = casting ? ofKindByRef(lists, 'spellList', text(casting.listId)) : undefined;
+  // A minor-only caster (pp-13) casts from its `known.listId`: its known entries sit on that list's tab.
+  const classList = casting ? ofKindByRef(lists, 'spellList', text(casting.listId) || knownListId(casting)) : undefined;
   // A level's words, as the Magic tab heads it (lv-1, pf-22): the class's list's plural where it names the level.
   const perDay = slots.flatMap((count, i) => (count > 0 ? [{ level: i + 1, count, title: levelWord(levelNameOf(classList, i + 1), i + 1, 'title') }] : []));
   if (book.length === 0 && prepared.length === 0 && perDay.length === 0 && !castsNow && !kindredGrants) return null;

@@ -3,6 +3,7 @@
 // modifier". Pure: from the XP, the class's XP table, the class and the scores.
 import { percent } from '../library/percent.ts';
 import { primeXpBonus } from './creationSteps.ts';
+import type { XpBonusPart } from './bonuses.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -24,6 +25,12 @@ export interface Advancement {
   bonus: { value: string; reason: string } | null;
   /** The level title from the class ("Lamplighter"); empty without one. */
   title: string;
+  /**
+   * The whole Experience bonus (pp-23, ⚑ B-3 ruled A): the prime requisite's (`bonus`, when the class has one) and each
+   * kindred's or picked trait's `xpBonus` added in ("+15%"), with those parts named by their source ("Stone kin",
+   * "+10%"); null when there is neither.
+   */
+  experience: { value: string; parts: { source: string; value: string }[] } | null;
 }
 
 export function advancementOf(input: {
@@ -37,6 +44,8 @@ export function advancementOf(input: {
   shortName: (ability: string) => string;
   /** The filled title (the `title` fill). */
   title: unknown;
+  /** The kindred's and picked traits' experience bonuses (pp-23; bonuses.ts xpBonusesOf). */
+  xpBonuses?: readonly XpBonusPart[];
 }): Advancement {
   const xp = input.xp ?? 0;
   const rows = (Array.isArray(input.xpTable?.levels) ? input.xpTable.levels : []).filter(isRecord);
@@ -52,14 +61,23 @@ export function advancementOf(input: {
     next = xp >= nextXp ? `Enough for level ${input.level + 1}` : `${count(nextXp - xp)} to level ${input.level + 1}`;
   }
   let bonus: Advancement['bonus'] = null;
+  let prime = 0;
   const klass = input.klass;
   const raw = klass?.primeRequisites;
   // A list of abilities, or an object keyed by them (as primeXpBonus reads it).
   const primes = Array.isArray(raw) ? raw.map(String) : isRecord(raw) ? Object.keys(raw) : [];
   if (klass && primes.length > 0) {
     const value = primeXpBonus({ packEntryId: '', name: '', data: klass }, input.rulesSets, input.scores);
-    if (value !== null) bonus = { value: percent(signed(value)), reason: `prime ${primes.map((p) => `${input.shortName(p)} ${input.scores[p] ?? '?'}`).join(', ')}` };
+    if (value !== null) {
+      prime = value;
+      bonus = { value: percent(signed(value)), reason: `prime ${primes.map((p) => `${input.shortName(p)} ${input.scores[p] ?? '?'}`).join(', ')}` };
+    }
   }
+  // The kindred's and picked traits' bonuses added to it (pp-23), each a part named by its source.
+  const extra = (input.xpBonuses ?? []).filter((p) => Number.isInteger(p.value) && p.value !== 0);
+  const total = extra.reduce((sum, p) => sum + p.value, prime);
+  const experience: Advancement['experience'] =
+    bonus || extra.length > 0 ? { value: percent(signed(total)), parts: extra.map((p) => ({ source: p.source, value: percent(signed(p.value)) })) } : null;
   return {
     level: input.level,
     line: `Level ${input.level}, ${count(xp)} XP`,
@@ -67,5 +85,6 @@ export function advancementOf(input: {
     next,
     bonus,
     title: typeof input.title === 'string' ? input.title.trim() : '',
+    experience,
   };
 }

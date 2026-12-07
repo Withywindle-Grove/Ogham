@@ -21,9 +21,11 @@ import { BookTable, FoldedGroup } from '../ui/creation.tsx';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { SkeletonRows, StackedButton, StockToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { forSale, priceText } from './AddItem.tsx';
+import { forSale } from './AddItem.tsx';
+import { priceText } from '../modules/inventory/coinWords.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -37,6 +39,8 @@ interface Entry {
   packEntryId: string;
   name: string;
   data: Record<string, unknown>;
+  /** Its pack: a link in its notes naming no pack is looked for there (pp-10). */
+  packId?: string;
 }
 
 /** The stock as read: the list's name, its things (with their entries), the campaign's day and the day's answers. */
@@ -96,6 +100,8 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   const logVersion = useLogVersion();
   const [find, setFind] = useState('');
   const [reading, setReading] = useState<StockRead['things'][number] | null>(null);
+  // pp-10: an opened item's notes open what their links name.
+  const links = useLinkDetails(db, campaignId);
 
   useEffect(() => {
     let live = true;
@@ -212,7 +218,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       {opened && reading && (
         // The entry opened from the sheet keeps its own form (a pop-up, not placed in the sheet).
         <SheetScope.Provider value={false}>
-          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} onClose={() => setReading(null)} />
+          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </div>

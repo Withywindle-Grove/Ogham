@@ -12,6 +12,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronNotOpen, patronsFor, readPatron, patronLadder, patronRowLine, type PatronEntry, type PatronFitTo } from '../modules/characters/patrons.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookType, CreationLeave, CreationStep, EntryPanel, PickRow } from '../ui/creation.tsx';
+import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { GmException } from '../app/GmException.tsx';
 import { PatronLadderView } from '../app/SheetParts.tsx';
 import { SheetSection } from '../app/SheetSection.tsx';
@@ -72,10 +73,10 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <CreationLeave onLeave={none}>
           <CreationStep title="Patron" counter={{ at: 4, of: 10 }} why="Your patron sets or narrows your alignment." help={null} onBack={none} decideLater={{ onPick: none }} hint="No patron yet" onNext={none}>
             <div role="group" aria-label="Patrons">
-              <PickRow name={KEEPER.name} blurb={patronRowLine(KEEPER)} picked={false} onPick={none} onOpen={none} />
-              <PickRow name={HERON.name} blurb={patronRowLine(HERON)} picked={false} onPick={none} onOpen={none} />
+              <PickRow name={KEEPER.name} blurb={patronRowLine(KEEPER)} picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
+              <PickRow name={HERON.name} blurb={patronRowLine(HERON)} picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
               <ApprovalFold count={1} more>
-                <PickRow name="The mire mother" blurb="What the bog takes, it keeps." picked={false} onPick={none} onOpen={none} />
+                <PickRow name="The mire mother" blurb="What the bog takes, it keeps." picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
               </ApprovalFold>
             </div>
           </CreationStep>
@@ -89,7 +90,7 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name={`A closed patron's row (fix-patron-class-alignment): the class's hard alignment limit and the followers share no name (fit: ${CLOSED.fit}); the sign and "Not open to <class>", no Pick; a long class name`}>
         <BookType>
         <div role="group" aria-label="Patrons">
-          <PickRow name={CLOSED.label} blurb={patronRowLine(CLOSED.patron)} fit={[{ text: patronNotOpen(CHAPLAIN_WORD), warn: true }]} closed picked={false} onPick={none} onOpen={none} />
+          <PickRow name={CLOSED.label} blurb={patronRowLine(CLOSED.patron)} fit={[{ text: patronNotOpen(CHAPLAIN_WORD), warn: true }]} closed picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
         </div>
         </BookType>
       </Specimen>
@@ -111,8 +112,8 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <CreationLeave onLeave={none}>
           <CreationStep title="Patron" counter={{ at: 4, of: 10 }} why="Your patron sets or narrows your alignment." help={null} onBack={none} hint={patronClosedPickLine(CHAPLAIN_WORD, CLOSED.label, true)} stop onNext={none}>
             <div role="group" aria-label="Patrons">
-              <PickRow name={CLOSED.label} blurb={patronRowLine(CLOSED.patron)} fit={[{ text: patronNotOpen(CHAPLAIN_WORD), warn: true }]} picked onPick={none} onOpen={none} />
-              <PickRow name={KEEPER.name} blurb={patronRowLine(KEEPER)} picked={false} onPick={none} onOpen={none} />
+              <PickRow name={CLOSED.label} blurb={patronRowLine(CLOSED.patron)} fit={[{ text: patronNotOpen(CHAPLAIN_WORD), warn: true }]} picked onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
+              <PickRow name={KEEPER.name} blurb={patronRowLine(KEEPER)} picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
             </div>
           </CreationStep>
         </CreationLeave>
@@ -121,7 +122,7 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <BookType>
         <div role="group" aria-label="Patrons">
           <ApprovalFold count={1} more holdsPick>
-            <PickRow name={SOFTENED.label} blurb={patronRowLine(SOFTENED.patron)} fit={[{ text: SPECIAL_NOTE, warn: true }]} picked={false} onPick={none} onOpen={none} />
+            <PickRow name={SOFTENED.label} blurb={patronRowLine(SOFTENED.patron)} fit={[{ text: SPECIAL_NOTE, warn: true }]} picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
           </ApprovalFold>
         </div>
         </BookType>

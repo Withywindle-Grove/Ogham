@@ -3,6 +3,7 @@
 // Invented names only.
 import type { ReactElement, ReactNode } from 'react';
 import { ApprovalFold, CreationLoading, languageFoldLabel, PickRow, ReviewSections } from '../ui/creation.tsx';
+import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { RollRow } from '../ui/dice.tsx';
 import { WarningLine } from '../ui/parts.tsx';
@@ -15,15 +16,15 @@ export function CreationFinalDSpecimens({ Specimen }: { Specimen: SpecimenPart }
   return (
     <>
       <Specimen name="Given rows (D): what the kindred or class gives, marked Given with no button; a long name">
-        <PickRow name="Marsh light" blurb="A floating glow that follows you" picked given onPick={none} onOpen={none} />
-        <PickRow name="The whispering tongue of the drowned abbey's last lantern wardens" blurb="From Stone kin" picked given onPick={none} onOpen={none} />
+        <PickRow name="Marsh light" blurb="A floating glow that follows you" picked given onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
+        <PickRow name="The whispering tongue of the drowned abbey's last lantern wardens" blurb="From Stone kin" picked given onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
       </Specimen>
       <Specimen name="Languages (D; Design on #555): the die's Roll row, the open rows numbered in their lines, then one fold (opened here) holding a left-out number with why and a row needing approval, the sign on its own line">
         <RollRow die={6}>Roll d6, or choose.</RollRow>
-        <PickRow name="Heron-tongue" blurb="1. The courtly tongue of the heron lords" picked={false} onPick={none} onOpen={none} />
+        <PickRow name="Heron-tongue" blurb="1. The courtly tongue of the heron lords" picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
         <ApprovalFold count={2} label={languageFoldLabel(2, true, 1, 1)} holdsPick>
           <PickRow name="Old marsh" fit={[{ text: '4.' }, { text: 'Not open to Stone kin', warn: true }]} picked={false} closed onPick={none} />
-          <PickRow name="Croak" blurb="The croak-speech of the toad folk" fit={[{ text: "Needs the GM's special approval", warn: true }]} picked onPick={none} onOpen={none} />
+          <PickRow name="Croak" blurb="The croak-speech of the toad folk" fit={[{ text: "Needs the GM's special approval", warn: true }]} picked onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
         </ApprovalFold>
       </Specimen>
       <Specimen name="Gear past a limit (D, final draft 8): the sign and the limit under the coin, 999; the footer's kit count past creation.kits.pick">

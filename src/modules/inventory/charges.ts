@@ -182,8 +182,11 @@ export const revealSpent = defineCommand({
   },
 });
 
-/** The GM's hidden charge totals for the lines they can see (line id → total and spent). */
-export async function loadHiddenCharges(db: Db, campaignId: string): Promise<Map<string, { total: number | null; spent: boolean }>> {
-  const found = await db.from('inventory_line_secrets').select('id, charges_total, spent').eq('campaign_id', campaignId);
-  return new Map((found.data ?? []).map((row) => [row.id, { total: row.charges_total, spent: row.spent }]));
+/**
+ * The GM's hidden charge totals for the lines they can see (line id → total and spent), with the value an unidentified
+ * line whose entry is gone keeps for the GM alone (pp-21; `value`, absent when none).
+ */
+export async function loadHiddenCharges(db: Db, campaignId: string): Promise<Map<string, { total: number | null; spent: boolean; value?: unknown }>> {
+  const found = await db.from('inventory_line_secrets').select('id, charges_total, spent, value').eq('campaign_id', campaignId);
+  return new Map((found.data ?? []).map((row) => [row.id, { total: row.charges_total, spent: row.spent, ...(row.value != null ? { value: row.value } : {}) }]));
 }

@@ -8,6 +8,7 @@ import { bagFill, carriedLoad, fillWords, isTreasure, toLoadLine, wornArmour, ty
 import type { InventoryLine } from './inventory.ts';
 import type { TreasureSwitch } from './treasureSwitch.ts';
 import { isAmmunition, oneUpVerb, type UseVerb } from '../../core/useWords.ts';
+import { isWeaponCategory } from './equipWarnings.ts';
 // A name's "the" and possessive (words rule 13) live in core so the log writes them the same way.
 import { possessive, withThe } from '../../core/nameWords.ts';
 export { possessive, withThe };
@@ -205,7 +206,7 @@ export { oneUpVerb, USED_WORDS, type UseVerb } from '../../core/useWords.ts';
 /** A weapon (its `weapon` block, 07, or a weapon category): with nothing to count its At hand action is Attack. */
 export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
   !isAmmunition(line.category) &&
-  ((typeof line.details.weapon === 'object' && line.details.weapon !== null) || /(^|-)weapons?(-|$)/.test((line.category || '').toLowerCase()));
+  ((typeof line.details.weapon === 'object' && line.details.weapon !== null) || isWeaponCategory(line.category || ''));
 
 /**
  * What an At hand row's button does (Francis, 2026-11-07, on #552), in this order: Use a charge (a charged item), Light

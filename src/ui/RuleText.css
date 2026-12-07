@@ -80,6 +80,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A table drawn from a table entry (pp-9): its die and its ranges ("1–2", "d6") never break inside, so a long result
+   cannot squeeze them to a letter a line. */
+.rule-text__table--by-roll th:first-child,
+.rule-text__table--by-roll td:first-child {
+  white-space: nowrap;
+}
+
 .rule-text__table thead th {
   border-block-end: var(--line-selected) solid var(--ink);
 }

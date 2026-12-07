@@ -19,6 +19,7 @@ import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from ".
 import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
+import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import {
@@ -89,6 +90,7 @@ import {
 import { columnKinds } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
+  countsContext,
   fieldEntries,
   languageEntries,
   raceEntry,
@@ -123,6 +125,7 @@ import {
   type Skill,
   type WornGear,
 } from "../modules/characters/play.ts";
+import { saveWorking } from "../modules/characters/saveWorking.ts";
 import {
   acTileCaption,
   attackFigures,
@@ -147,6 +150,7 @@ import {
   StatRow,
   StatTile,
   TapValue,
+  TraitChips,
   WarningLine,
 } from "../ui/parts.tsx";
 import { namesakeSource } from "../modules/library/namesakes.ts";
@@ -853,6 +857,26 @@ export function CharacterSheet({
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
         {...(hosted ? { hosted } : {})}
         {...(hosted && pins ? { pins } : {})}
+        bonusTake={(entry, parts) =>
+          // Only where it can be taken here: otherwise no button and no gap after the Counts line.
+          entry.grantsTempHp &&
+          takeableAt(entry.grantsTempHp.grant, sheetOf.level) && (
+            <BonusHpTake
+              db={db}
+              user={user}
+              character={sheetOf}
+              grant={entry.grantsTempHp.grant}
+              sourceId={entry.grantsTempHp.sourceId}
+              sourceName={entry.name}
+              rulesSets={setting?.rulesSets ?? []}
+              {...parts}
+              onTaken={() => {
+                setVersion((v) => v + 1);
+                onSaved?.();
+              }}
+            />
+          )
+        }
       />
     );
 
@@ -1063,7 +1087,13 @@ function SheetView({
   hosted,
   pins,
   onMovePoints,
+  bonusTake,
 }: {
+  /**
+   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * its ask, drawn in the entry's place.
+   */
+  bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
   /** Hosted on the Player tab: the pins (row P3). */
   pins?: SheetPins;
   /** The GM's Move points on a class skill's sheet (G-208, ex-6). */
@@ -1143,6 +1173,8 @@ function SheetView({
       : [];
   // A value from a pack list opens its entry (ct3-11): the kindred, the calling, the alignment, each language, a trait.
   const [entry, setEntry] = useState<ValueEntry | null>(null);
+  // A trait's bonus hit points asked for (pp-33; page 66, 66-B1): the ask in its entry's place.
+  const [askingBonus, setAskingBonus] = useState<ValueEntry | null>(null);
   const entryCtx: EntryContext | null = setting
     ? {
         all: setting.all,
@@ -1158,6 +1190,8 @@ function SheetView({
         raceRef: character.raceRef,
         classRef: character.classRef,
         creation: character.creation,
+        // A picked trait's entry gains its Counts line (pp-14, #627), its bonus hit points for this level.
+        level: character.level,
       }
     : null;
   const { explain } = figures;
@@ -1380,6 +1414,8 @@ function SheetView({
           t.from === "class"
             ? packOf("class", character.classRef)
             : packOf("race", character.raceRef),
+          // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
+          countsContext(rulesSets, character.level),
         )
       : null;
   };
@@ -1435,16 +1471,24 @@ function SheetView({
     scores,
     shortName: short,
     title: figures.filled.title,
+    // The kindred's and picked traits' xpBonus (pp-23, ⚑ B-3 ruled A): added in, a row each.
+    xpBonuses: figures.xpBonuses,
   });
   const titleField = fieldDefs.find(
     (f) => !f.hidden && f.fill?.trim() === "title",
   );
   const titleKey = titleField ? `figure:${titleField.key}` : "figure:title";
-  if (advancement.bonus)
+  if (advancement.experience)
     explained["explain:xpBonus"] = {
       title: "Experience bonus",
       lines: [
-        `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+        ...(advancement.bonus
+          ? [
+              `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+            ]
+          : []),
+        // A row each for the kindred's and picked traits' bonus, named by its source (pp-23): "Stone kin: +10%".
+        ...advancement.experience.parts.map((p) => `${p.source}: ${p.value}`),
       ],
     };
   // A spell's entry (its rules), as creation's First spells opens it.
@@ -1807,6 +1851,19 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
+  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
+  const saveInput = {
+    filled: figures.filled,
+    rulesSets,
+    race: figures.race,
+    raceName,
+    klass: figures.klass,
+    className,
+    scores,
+    label: (k: string) => abilityName(k).long,
+    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
+    traits: figures.pickedTraits,
+  };
   const savesBlock =
     saves.length > 0 ? (
       <SheetSection
@@ -1832,19 +1889,16 @@ function SheetView({
             scoresApart: true,
             ruleApart: savesGeneral !== null,
           })}
+          // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
+          workedRules={saveRules(rulesSets, {
+            ruleApart: savesGeneral !== null,
+            modifiersApart: true,
+          })}
+          level={character.level}
           rulesSets={rulesSets}
-          modifiers={(s) =>
-            saveModifierLines(s.key, {
-              filled: figures.filled,
-              rulesSets,
-              race: figures.race,
-              raceName,
-              klass: figures.klass,
-              className,
-              scores,
-              label: (k) => abilityName(k).long,
-            })
-          }
+          modifiers={(s) => saveModifierLines(s.key, saveInput)}
+          // The counted figure and its at-times lines (pp-24): the one counting, read here and by no sum of the tile's own.
+          working={(s) => saveWorking(s.key, saveInput)}
           source={classSource}
           lineInHeading
         />
@@ -2044,13 +2098,16 @@ function SheetView({
   // The powers of the trait-list entries picked or rolled (07 entries[].abilities, G-213; retest 4 T9): an Abilities
   // row each, its uses in words (the dots are the Player screen's); one with uses named like a class or race power
   // stays with the class or race. Its spell resolves in any attached pack.
+  const pickSteps = setting
+    ? traitSteps(fieldDefs, traitListsOf(setting.all), {
+        layout: layoutHints(setting.all),
+        raceId: idsOfRef(setting.all, "race", character.raceRef),
+        choices,
+      })
+    : [];
   const traitPowers = setting
     ? pickedTraitAbilities(
-        traitSteps(fieldDefs, traitListsOf(setting.all), {
-          layout: layoutHints(setting.all),
-          raceId: idsOfRef(setting.all, "race", character.raceRef),
-          choices,
-        }),
+        pickSteps,
         isPlainRecord(character.fields) ? character.fields : {},
         new Set(
           limitedAbilities(figures.klass, figures.race, character.level).map(
@@ -2107,14 +2164,15 @@ function SheetView({
     ...traitRows(["class", "options"]),
     ...traitPowerRows,
     ...figureRows,
-    ...(advancement.bonus
+    ...(advancement.experience
       ? [
           {
             key: "xp-bonus",
             name: "Experience bonus",
-            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads.
-            figure: advancement.bonus.value,
-            said: `Experience bonus ${advancement.bonus.value}: how it's worked out`,
+            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads. The whole bonus: the
+            // prime requisite's and the kindred's and picked traits' added in (pp-23).
+            figure: advancement.experience.value,
+            said: `Experience bonus ${advancement.experience.value}: how it's worked out`,
             onOpen: () => setOpen("explain:xpBonus"),
           },
         ]
@@ -2183,6 +2241,25 @@ function SheetView({
         ]
       : []),
   ];
+  // A Details value picked from a trait list (#691; frames 64-A1, A4, A5): in Traits, the quiet label "Picked: <list
+  // name>" over a chip per picked entry, each opening its own entry with its Counts line; the chip adds no word.
+  const pickedGroups = entryCtx
+    ? pickSteps.flatMap((step) => {
+        const entries = fieldEntries(entryCtx, step.field, values[step.field.key], fieldDefs);
+        return entries.length > 0 ? [{ id: `picked:${step.field.key}`, title: `Picked: ${step.list.name}`, entries }] : [];
+      })
+    : [];
+  const pickedChips =
+    pickedGroups.length > 0 ? (
+      <TraitChips
+        groups={pickedGroups.map((g) => ({
+          id: g.id,
+          title: g.title,
+          chips: g.entries.map((e) => ({ key: e.key, name: e.name, uses: 0, drawback: false, laterLevel: null, label: e.name })),
+        }))}
+        onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
+      />
+    ) : null;
   // On the Player tab a pinned ability or trait is in the right column's list (row P3; pg28-3, ⚑ 26): it leaves its
   // foot row's line, so each thing shows once; the row still opens every one, a pinned one with the Pinned mark.
   const pinnedHere = new Set(hosted && pins ? pins.names : []);
@@ -2220,15 +2297,16 @@ function SheetView({
       {rowsOf(abilityFoot)}
     </SheetSection>
   );
-  const traitsBlock = traitsFoot.length > 0 && (
+  const traitsBlock = (traitsFoot.length > 0 || pickedChips) && (
     <SheetSection
       key="traits"
       label="Traits"
       {...(hosted
-        ? { row: true, summary: footLine(traitsFoot) }
+        ? { row: true, summary: footLine([...traitsFoot, ...pickedGroups.flatMap((g) => g.entries)]) }
         : {})}
     >
-      {rowsOf(traitsFoot)}
+      {traitsFoot.length > 0 && rowsOf(traitsFoot)}
+      {pickedChips}
       {!hosted && <p className="auth__meta">Tap a row for the full rule</p>}
     </SheetSection>
   );
@@ -2623,7 +2701,7 @@ function SheetView({
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
-          headings={
+          headings={withBonusTake(
             entry.roll
               ? [
                   {
@@ -2633,8 +2711,18 @@ function SheetView({
                   },
                   ...entry.headings,
                 ]
-              : entry.headings
-          }
+              : entry.headings,
+            // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
+            bonusTake?.(entry, {
+              asking: false,
+              onAsk: () => {
+                setAskingBonus(entry);
+                setEntry(null);
+              },
+              onBack: () => undefined,
+              onClose: () => setEntry(null),
+            }),
+          )}
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           backLabel="Got it"
@@ -2647,6 +2735,16 @@ function SheetView({
             : {})}
         />
       )}
+      {askingBonus &&
+        bonusTake?.(askingBonus, {
+          asking: true,
+          onAsk: () => undefined,
+          onBack: () => {
+            setEntry(askingBonus);
+            setAskingBonus(null);
+          },
+          onClose: () => setAskingBonus(null),
+        })}
       {open && breakdown(open)}
       {openSkill && (
         <SkillSheet
