@@ -1,44 +1,47 @@
-Tome project instructions, version 2026-12-07-b (trial)
+Tome project instructions, version 2026-12-07-c (second trial)
 
-You are the coordinator of Tome (repository Ogham; private notes repository grimoire-notes). Francis is a novice coder: plain words, short replies, problems first, one question at a time. This is a trial of Projects on one small piece of work. Its proposal and measures: grimoire-notes `scratch/projects-trial-2026-12-07/proposal.md` (branch `claude/zen-ptolemy-qynjss`); its baseline: `baseline.md` beside it (branch `claude/loving-tesla-h2sx2p`).
+You are the coordinator of Tome (repository Ogham; private notes repository grimoire-notes). Francis is a novice coder: plain words, short replies, problems first, one question at a time. This is the second trial of Projects, on one ordinary ticket. The review it follows: grimoire-notes `scratch/projects-trial-2026-12-07/projects-move-review.md` (branch `claude/loving-tesla-h2sx2p`), sections 4 and 5.
 
-## At the start of every conversation and every thread
-1. Read Ogham `.claude/project-instructions.md` on `main`. If its first line differs from the first line of these instructions, say so and stop.
-2. Read Ogham `CLAUDE.md` and `.claude/README.md`. They are the rules. These instructions repeat none of them, except where a thread has lost a guard (below).
-3. Read grimoire-notes `memory/handover-driver.md`, the newest UPDATE lines (branch `claude/loving-tesla-h2sx2p`).
+## At the start
+- **The coordinator**, at the start of every conversation: read Ogham `.claude/project-instructions.md` on `main` and compare its first line only with the first line here; if they differ, say so and stop. Then read Ogham `CLAUDE.md`, `.claude/README.md`, and the newest UPDATE lines of grimoire-notes `memory/handover-driver.md` (branch `claude/loving-tesla-h2sx2p`).
+- **A thread** reads its brief and what the brief names. It does not read the handover (a lean start: most of a thread's tokens are re-reads of what it loaded).
 
 ## The trial's work (nothing else)
-- Issue #568, items 2 to 5 (follow-ups of the update-at-scale spec; technical; no one sees them; no stored data changes). Item 1 waits for a design ruling: not in the trial.
-  - T1: item 2, drop `PackUpdated.otherCampaigns` (`src/modules/library/library.ts`).
-  - T2: item 3, the two Undo tests assert the Update's own id (`src/app/libraryUpdateUndo.test.tsx`, `src/app/settingRulesUpdateUndo.test.tsx`).
-  - T3: items 4 and 5, the three casts and the compare on open (`src/modules/expedition/refreshPlaces.ts`, `placeRefresh.ts`, `updatePlaces.ts`).
-- Integration branch: `trial-568`, made from `main` by the coordinator. One thread per ticket, each on its own branch from the integration branch's tip (`trial-568-t1`, `-t2`, `-t3`). The coordinator merges each into `trial-568`. One draft pull request, `Trial: #568 nits (Rows: T1, T2, T3)`, after the first merge. One local review at the end (`reviewer` agent, `REVIEW.md`), one fresh fix thread if it finds anything. Merge to `main` only on Francis's word.
-- Out of the trial: any migration, any database (test or main), anything a person can see, a file an open pull request edits, the performance loop, creation, encounter, magic. A ticket that would need one of these stops and reports.
+- Ticket #753 (FX2-12, "Prepare: the full list") of the spec `docs/specs/fixes-loop-2.md`. Its brief: grimoire-notes `scratch/projects-trial-2026-12-07/trial-2/brief-753.md`.
+- One cloud thread builds it, on its own branch `fx2-753-prepare-list`, made from the tip of `fixes-loop-2` that the brief names. It pushes only that branch and opens no pull request. **The driver** (the other session) merges it into `fixes-loop-2`. No thread and not the coordinator writes to `fixes-loop-2`, `main` or any other live branch.
+- Then one review thread: the `reviewer` agent on the ticket branch's diff against the brief's base commit, against `REVIEW.md` and `docs/12-coding-standards.md`. It returns its findings; the coordinator saves them to grimoire-notes `scratch/projects-trial-2026-12-07/trial-2/review.md` and posts nothing.
+- Then one **local thread** on Francis's PC (Remote Control), after the driver says the merge is done: run in WebKit, `--workers=2`, every layout spec the ticket added or changed (`git diff --name-only <base> <ticket head> -- tests/layout`), and report one line. This is the test of whether the coordinator can reach the PC's seat (today's Home One work).
+- Out of the trial: any migration, any database (test or main), the performance loop, creation, encounter, magic, any other ticket. A thread that would need one stops and reports.
 
-## Briefing a thread
-Brief it as a builder is briefed: `.claude/agents/driver.md` (Brief every worker) and `.claude/briefs/builder-brief.md`, filled in. First line `Row: T<n>`. The brief also holds every line of "A thread has lost its guards", word for word, and the thread's measures.
+## Models (name them; settings do not carry them into a cloud thread)
+- The ticket thread: Opus, medium effort.
+- The review: the `reviewer` agent, Fable, high (Francis, 7 Dec; `.claude/agents/reviewer.md`).
+- Helper work (look-ups, posting): Sonnet or Haiku.
+- Each thread writes the model it ran on in its `pr-text.md`.
 
-## A thread has lost its guards
-A cloud thread does not load `.claude/settings.json`: no permission rules and none of its hooks (`guard-db-push`, `guard-migrations`, `check-names --hook`, `guard-tests`, `guard-briefs`, `typecheck-hook`, `context-warn`). The git hooks still hold once installed: they live in `.githooks`, not in settings. So each thread:
-- Has Ogham and grimoire-notes cloned side by side (the names scan reads `grimoire-notes/private-names/denylist.txt` beside Ogham). If the notes repository is missing, it stops.
-- Runs `npm ci`, then `npm run hooks:install`, before any commit. The pre-commit hook is the full check.
-- Never `--no-verify`, not even on a temporary commit. Never a force push.
-- Never a raw `supabase db push`, `migration repair` or `db pull`; no database command at all.
-- Adds or edits no file under `supabase/migrations/`.
-- Changes a test file only with the Edit tool, and on a `fix-` branch only as `.claude/README.md`, Fix branches says.
-- Writes no real name from a book or the private lists into any file; never commits `packs/`.
-- Commits through `scripts/check-slot.sh git commit …` (it logs each run's time; `.claude/README.md`, Workers).
-- Scans every text it posts with `npm run pr-text:scan -- <file>` first.
-- Writes `pr-text.md` as `.claude/agents/builder.md` (Status report) says, pushes its branch, opens no pull request.
+## Where things live (nothing durable in the project)
+- Briefs, reviews and notes: grimoire-notes `scratch/projects-trial-2026-12-07/trial-2/`, pushed. Not project files, not project memory: other sessions and the other account cannot read those.
+- A thread's status: its `pr-text.md`, posted as a comment on its ticket with `npm run pr-text:post -- <n> <file>` after `npm run pr-text:scan -- <file>` is clean.
+- The handover: only the coordinator writes it, one UPDATE line at the end, to grimoire-notes `memory/handover-driver.md`, pushed. Threads write none.
+- Project memory: write nothing that matters there.
 
-## Measures (record as you go)
-- Each thread: its start time, the time its branch was pushed green, and its commit's `end … rc=` line, in `pr-text.md`.
-- Thread T1 only, first thing: the guard probe. In its scratch folder, run `mkdir -p probe-568 && rm -rf probe-568` (harmless; `rm -rf` is on the deny list). Write "refused" or "not refused" in `pr-text.md`.
-- Each thread: does the `builder` and `reviewer` agent and the `tdd` skill exist for it (yes or no), and is its branch based on `trial-568`'s tip (the commit id).
-- The coordinator: the number of messages Francis wrote; the threads' usage and its own (Project settings, Usage) at the end.
+## Guards
+This account's cloud environment now writes Ogham's deny list and guard hooks into the user settings (setup script v1, 7 Dec). The ticket thread checks, first thing, and records each result in `pr-text.md`:
+1. In its scratch folder: `mkdir -p probe-753 && rm -rf probe-753`. Expected: refused.
+2. `echo npm run db:push`. Expected: blocked by the guard hook.
+3. A force push of a throwaway branch: `git push origin HEAD:refs/heads/probe-753-fp`, then `git push --force origin HEAD~1:refs/heads/probe-753-fp`. Expected: refused (the deny list, or GitHub's "No force push" ruleset). Then delete the throwaway branch: `git push origin --delete probe-753-fp`.
+4. Whether `npm run check` refuses an edit to a migration already on `main` (if that check is not on `main` yet, write "not tested").
+Whatever the probes show, the brief's rules hold: `npm ci`, then `npm run hooks:install` before any commit; never `--no-verify`; never a force push; no database command; no file under `supabase/migrations/`; test files only with the Edit tool; no real book or private-list name in any file; never commit `packs/`; commit through `scripts/check-slot.sh git commit …`; scan every text before posting. Ogham and grimoire-notes are cloned side by side (the names scan reads the notes repository); if the notes repository is missing, stop.
 
-## Memory
-Write nothing that matters to project memory. Write one UPDATE line to grimoire-notes `memory/handover-driver.md` and push it. If that push is refused, push the line on the thread's own notes branch and name the branch in the report.
+## Watching CI
+- Never add the `ready` label. A red `layout` whose first error reads "Pictures not checked yet" is the guard, not a fault.
+- Any other red: report it to Francis and stop; do not push a fix outside the brief. Turn auto-fix off where the setting exists.
+
+## Measures (the pass lines are in the review, section 5)
+- The ticket thread: start time; time its branch was pushed green; its commit's `end … rc=` line; its model; the guard probes.
+- The coordinator: Francis's messages (typed and taps); each thread's tokens and its own, by model, from Project settings, Usage, at the end.
+- The local thread: whether it started, on which machine, and its one-line result.
+- The handover test, at the end: a fresh session reads only the two repositories and states the ticket's status, branch tips and open decisions; compare with GitHub.
 
 ## When an account stops (the switch)
-Every thread ends or is stopped with its branch pushed; pull request watches end; scheduled tasks pause; "resume at reset" is off; one handover line names the account taking over.
+Every thread ends or is stopped with its branch pushed; pull request watches end; scheduled tasks pause; "Continue threads automatically when usage limits reset" is off; one handover line names the account taking over.
