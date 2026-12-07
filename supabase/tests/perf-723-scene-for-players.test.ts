@@ -32,6 +32,7 @@ let world: World;
 let campaignId = '';
 let packId = '';
 let tripId = '';
+let jettyPictureAsset = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
@@ -84,7 +85,6 @@ const harbourPack = () => {
 const PARTS = [
   'groups_meeting',
   'scene_pieces',
-  'scene_pictures',
   'known_places_campaign',
   'scene_town',
   'scene_town_here',
@@ -135,7 +135,8 @@ beforeAll(async () => {
   await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
   const jetty = await visitOf(1);
   await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces.find((p) => p.text === JETTY[0])! }));
-  const jettyPicture = await piece(jetty.place!.id, 'picture', 'A picture', { asset_id: await asset('place', 'The jetty at dusk', 'gm'), position: -1 });
+  jettyPictureAsset = await asset('place', 'The jetty at dusk', 'gm');
+  const jettyPicture = await piece(jetty.place!.id, 'picture', 'A picture', { asset_id: jettyPictureAsset, position: -1 });
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: jetty.id, piece_id: jettyPicture, group_number: 1 }).select());
   await ok(as(world.gm, setKnowledgeShare, { campaignId, group: 1, packId, entryId: 'the-jetty', sectionAt: 0, share: true }));
   const chart = await asset('map', JETTY[3], 'all');
@@ -210,6 +211,13 @@ describe("the players' Scene in one read (P1)", () => {
     const own = await sceneOf(world.playerA, world.playerA.id);
     expect(own.as_player).toBeNull();
     expect(own.parts).toEqual((await sceneOf(world.playerA)).parts);
+  });
+
+  // Purpose (pa-9, ⚑ 14): the scene's pictures stay outside the answer: today's picture read sends Wren's player the
+  // jetty's picture, and the answer holds no trace of it.
+  it('leaves the scene’s pictures outside', async () => {
+    expect(JSON.stringify(must(await world.playerA.db.rpc('scene_pictures', { campaign: campaignId })))).toContain(jettyPictureAsset);
+    expect(JSON.stringify(await sceneOf(world.playerA))).not.toContain(jettyPictureAsset);
   });
 
   // Purpose (⚑ 15): the campaign's clock and expedition columns are in the answer; its name, settings and sigil are not.
