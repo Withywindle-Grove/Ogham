@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
 import type { ChargeRules } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
@@ -16,7 +15,7 @@ import { categoryWord } from '../modules/library/categoryWord.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf, type CampaignSetting } from './campaignSetting.ts';
-import { asItem, equippedProblems, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -192,7 +191,7 @@ export function CarrierItems({
    * The character's sheet and play row from the campaign store (At hand on a player's own Player tab, perf P4, #728),
    * for the equip checks; left out, they are read here.
    */
-  equip?: { play: CharacterPlay; sheet: SheetCharacter | null } | undefined;
+  equip?: { play: CharacterPlay; sheet: EquipSheet | null } | undefined;
   /**
    * New until Got it (K20b; FD3, FD8b, p45-6, p45-11): the new lines' ids, newest first. Each carries the "New" tag
    * wherever it lies, and stands first in its group in this order; the rest keep the list's own order.

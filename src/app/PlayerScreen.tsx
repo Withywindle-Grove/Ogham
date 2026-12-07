@@ -56,7 +56,7 @@ import { PlayerStateLine } from './player/PlayerStates.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -65,6 +65,10 @@ type Tab = Exclude<PlayerTab, 'log'>;
 
 // How many log lines Scene shows; the whole log opens from the top row.
 const RECENT_LINES = 5;
+
+/** The campaign's GMs from its members' rows (the stash's history names "Your GM" by them). Pure. */
+const gmUserIdsOf = (members: readonly { user_id: unknown; base_role: unknown }[]): Set<string> =>
+  new Set(members.flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
 
 // The Player screen (dec-13 C1: ps-2, ps-2a, ps-4): what a player glances at between turns, in two columns on a
 // landscape tablet. The left, for now: the head and statuses, the vitals (HP with its bar, AC and attack), Light and
@@ -162,6 +166,15 @@ export function PlayerScreen({
   const tabRetry = fromTab.retry;
   // Refused, or no answer before the first: the tab's error with Try again (C11), as the Scene's read.
   const tabFailed = onTab && (fromTab.status === 'refused' || (fromTab.failed && !playerTab));
+  // The Pack tab's own parts (perf P5, #729): the Carrying treasure switches and the coin, in one read beside the Scene's,
+  // while the Pack tab is shown. The lines, the carriers, the play row, what is new, the people and the clock come from
+  // the Scene's read; the setting rules, the campaign's settings and the log stay outside (pa-9).
+  const onPack = onStore && tab === 'pack';
+  const fromPack = usePack(db, onPack ? user.id : null, campaign.id);
+  const packTab = onPack ? fromPack.value : null;
+  const packRetry = fromPack.retry;
+  // Refused, or no answer before the first (either read): the Pack's error, as its own read's.
+  const packFailed = onPack && (fromPack.status === 'refused' || (fromPack.failed && !packTab) || fromStore.status === 'refused' || (fromStore.failed && !shared));
   // The top row's heading (P3b): emptied with the rest when the read is refused (⚑ 18).
   const heading = !onStore ? undefined : fromStore.status === 'refused' ? { name: '', sigilAssetId: null } : (storeValue?.heading ?? null);
   // What is new for the character (K19b, K18c): the screen's one read, its own player's only; none in the GM's view (#158 ⚑ 4).
@@ -370,8 +383,32 @@ export function PlayerScreen({
       retry,
     };
   }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry]);
-  // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches.
+  // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
+  // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
+  // the equip checks' sheet (as the casting status's, P3f).
   const storedPack = useMemo((): StoredPack | null | undefined => {
+    if (onPack) {
+      const retry = () => {
+        packRetry();
+        storeRetry();
+      };
+      if (packFailed) return { lines: [], carriers: [], treasure: new Map(), equip: { play: readPlay(null), sheet: null }, retry, failed: true };
+      if (!packTab || !shared || !storeTime || !storePlay) return null;
+      return {
+        lines: shared.inventory?.lines ?? [],
+        carriers: shared.carriers,
+        treasure: packTab.treasure,
+        equip: { play: storePlay, sheet: character },
+        retry,
+        pack: {
+          purses: packTab.purses,
+          stashCoins: packTab.stashCoins,
+          finds,
+          findsSeen,
+          stash: { now: storeTime.scene.clock?.seconds ?? 0, gmUserIds: gmUserIdsOf(shared.finds(character.id).members) },
+        },
+      };
+    }
     if (!onTab || tab !== 'player') return undefined;
     if (tabFailed) return { lines: [], carriers: [], treasure: new Map(), equip: { play: readPlay(null), sheet: null }, retry: tabRetry, failed: true };
     if (!playerTab || !shared || !storePlay) return null;
@@ -382,7 +419,7 @@ export function PlayerScreen({
       equip: { play: storePlay, sheet: playerTab.sheets.get(character.id) ?? null },
       retry: storeRetry,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, storeRetry, tabRetry]);
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character, storeRetry, tabRetry, onPack, packFailed, packTab, storeTime, finds, findsSeen, packRetry]);
   const casting = useCastingStatus(db, user.id, character.campaignId, character.id, onStore ? 0 : logVersion, storedCasting);
 
   // The single top row: the campaign's sigil and name back to Your campaigns; the ⋯ holds the campaign's items
@@ -691,6 +728,7 @@ export function PlayerScreen({
             weaponLine={weaponLine}
             weaponBreakdown={weaponParts}
             weaponRolls={weaponRollsOf}
+            stored={storedPack}
           />
         )}
       </div>

@@ -5539,6 +5539,31 @@ export function createFakeDb(): FakeWorld {
     return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
   };
 
+  // Like public.pack_for_players (perf P5; …_perf_729_pack_tab_parts.sql): what only the Pack tab reads, in one read,
+  // each part as this fake answers the tab's own read (its read rules included), refused as the Player tab's read is.
+  // Someone named (the GM's view as a player) gets no part (⚑ 17).
+  const packForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const parts: Row = {};
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return (data ?? []) as Row[];
+      };
+      try {
+        const id = String(campaign);
+        parts.treasure_switches = await read(db.from('actors').select('id, carrying_treasure').eq('campaign_id', id));
+        parts.purses = await read(db.from('purses').select('id, actor_id, location_id, coins').eq('campaign_id', id));
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
+    }
+    return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
+  };
+
   // Like public.log_names (perf P3e; …_perf_739_log_names.sql): the log's names in one read, each key the read
   // loadLogNames made on its own before, as this fake answers that read (its read rules included). The gone item lines
   // come a page at a time here (this fake's reads stop at 1,000 rows, as a table read does), all of them, oldest first.
@@ -5660,6 +5685,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
             if (name === 'player_tab_for_players') return playerTabForPlayers(args);
+            if (name === 'pack_for_players') return packForPlayers(args);
             if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'use_ability') return markAbilityUse(args, tag);

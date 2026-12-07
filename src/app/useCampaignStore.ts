@@ -5,6 +5,7 @@ import { campaignStore, type ScreenState, type StoreReader } from '../core/campa
 import type { Db } from '../core/supabase.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
+import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 
 /** A screen's slice, and its Try again. */
 export type StoreRead<T> = ScreenState<T> & { retry: () => void };
@@ -43,4 +44,14 @@ export function usePlayersScene(db: Db, userId: string | null, campaignId: strin
  */
 export function usePlayerTab(db: Db, userId: string | null, campaignId: string): StoreRead<PlayerTab> {
   return useCampaignStore(db, userId, campaignId, 'player_tab_for_players', readPlayerTabForPlayers);
+}
+
+/**
+ * The Pack tab's own parts (public.pack_for_players) from the store of `userId`: the signed-in player, on their own Pack
+ * tab (perf P5, #729): the Carrying treasure switches and each purse's coin. What the Scene's read already holds (the
+ * lines, the carriers, the play row, what is new, the people, the clock) is taken from `usePlayersScene`. Null: not on
+ * the store (the GM, the GM's view as a player, ⚑ 17; another tab), and nothing is read.
+ */
+export function usePack(db: Db, userId: string | null, campaignId: string): StoreRead<PackForPlayers> {
+  return useCampaignStore(db, userId, campaignId, 'pack_for_players', readPackForPlayers);
 }

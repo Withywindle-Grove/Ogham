@@ -108,7 +108,11 @@ export async function loadStashCoin(db: Db, campaignId: string, locationId: stri
 /** A purse row's coins as whole numbers of 1 or more (anything else left out); null for no row or an error. */
 function wholeCoins({ data, error }: { data: { coins: Json } | null; error: unknown }): Coins | null {
   if (error || !data) return null;
-  const coins = data.coins;
+  return coinsOf(data.coins);
+}
+
+/** A purse's stored coins as whole numbers of 1 or more, anything else left out (the campaign store's purses too, perf P5). Pure. */
+export function coinsOf(coins: unknown): Coins {
   if (typeof coins !== 'object' || coins === null || Array.isArray(coins)) return {};
   const whole: Record<string, number> = {};
   for (const [key, n] of Object.entries(coins)) if (typeof n === 'number' && Number.isInteger(n) && n > 0) whole[key] = n;
