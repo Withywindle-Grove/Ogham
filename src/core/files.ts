@@ -9,8 +9,11 @@ export const FILES_BUCKET = 'campaign-files';
  *  read by its owner and by the GM of a campaign that uses the pack; never a player's (hard rule 5). */
 export const PACK_FILES_BUCKET = 'pack-files';
 export const packPicturePath = (packId: string, mapId: string) => `${packId}/${mapId}`;
-/** Not yet built (test first, #769). */
-export const splitPackPicturePath = (path: string): { folder: string; name: string } => ({ folder: path.slice(0, 0), name: '' });
+/** A pack picture's path taken apart again: its folder (the pack id) and its name (the map id). */
+export const splitPackPicturePath = (path: string): { folder: string; name: string } => {
+  const [folder = '', name = ''] = path.split('/');
+  return { folder, name };
+};
 
 /** Whether a storage write was refused by the bucket's access rules (Storage answers 403, "…row-level security…"),
  *  rather than lost on the way: the first is "not allowed", the second "try again". */

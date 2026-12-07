@@ -247,13 +247,17 @@ export function createFakeDb(): FakeWorld {
   const files = new Map<string, Blob>();
   // Like the hosted storage in front of `pack-files` (#769, proved on TEST): a download keeps the file it first served
   // at its address (the path and any cacheNonce) and serves it again after the file is replaced (the hosted one, for up
-  // to about a minute). A pack's file lists with its last save's stamp (`updated_at`), new for each file saved.
+  // to about a minute). A pack's file lists with its last save's stamp (`updated_at`), new for each upload, even of
+  // the same Blob again, as in `supabase/tests/b14-pack-files.test.ts` ("keeps a map's picture, reads it and replaces it").
   const packReads = new Map<string, Blob>();
-  const savedStamps = new WeakMap<Blob, string>();
+  const savedStamps = new Map<string, { blob: Blob; stamp: string }>();
   let saves = 0;
-  const savedAt = (blob: Blob | undefined) => {
-    if (blob && !savedStamps.has(blob)) savedStamps.set(blob, `save-${++saves}`);
-    return blob ? savedStamps.get(blob) : undefined;
+  // An upload always gets a new stamp; a file put straight into `files` (a test's setup) gets one when first listed.
+  const stampFile = (key: string, blob: Blob) => savedStamps.set(key, { blob, stamp: `save-${++saves}` });
+  const stampOf = (key: string) => {
+    const blob = files.get(key);
+    if (blob && savedStamps.get(key)?.blob !== blob) stampFile(key, blob);
+    return savedStamps.get(key)?.stamp;
   };
 
   // Like the storage rules: the GM, or whoever uploaded a portrait, may write or remove its file;
@@ -5469,7 +5473,7 @@ export function createFakeDb(): FakeWorld {
           const may = bucket === 'pack-files' && !!pack && (pack.owner_user_id === me() || tables.campaign_packs.some((cp) => cp.pack_id === folder && isGmOf(cp.campaign_id)));
           const prefix = `pack-files/${folder}/`;
           const names = may ? [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)) : [];
-          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: savedAt(files.get(prefix + name)) })), error: null };
+          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: stampOf(prefix + name) })), error: null };
         },
         async download(path: string, options?: { cacheNonce?: string }) {
           const listed = await this.list(path.split('/')[0] ?? '');
@@ -5488,6 +5492,7 @@ export function createFakeDb(): FakeWorld {
             if (!pack || pack.owner_user_id !== me() || path.split('/').length !== 2) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
             if (wrongType) return { data: null, error: wrongType };
             files.set(`pack-files/${path}`, blob);
+            stampFile(`pack-files/${path}`, blob);
             return { data: { path }, error: null };
           }
           if (bucket === 'message-files') {

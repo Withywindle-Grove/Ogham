@@ -10,7 +10,7 @@
 // One copy per campaign (⚑ 1 of the plan, settled by frame 2c): a map that belongs to several of the pack's places is
 // asked for once. The place it was added at holds the tie; every other place whose map it is finds it there.
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath } from '../../core/files.ts';
+import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
@@ -254,7 +254,7 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
  * after a save): an unchanged picture keeps its address, a replaced one gets a new one; with no stamp, a fresh one.
  */
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
-  const [folder = '', name = ''] = path.split('/');
+  const { folder, name } = splitPackPicturePath(path);
   const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
   const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
   const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });

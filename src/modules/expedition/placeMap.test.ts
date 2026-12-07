@@ -136,13 +136,13 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
 
   // Purpose (#769): the path a pack picture is read from is the one it is saved at, taken apart again by the same
   // module that puts it together.
-  it.fails('a pack picture path splits back into its pack and map', () => {
+  it('a pack picture path splits back into its pack and map', () => {
     expect(splitPackPicturePath(packPicturePath('pack-marsh', 'harbour-chart'))).toEqual({ folder: 'pack-marsh', name: 'harbour-chart' });
   });
 
   // Purpose (#769): saving the very same file a second time still counts as a new save, as the hosted storage's
   // `updated_at` does, so a read past the cache asks for the new one.
-  it.fails('each upload of a pack picture is a new save, even of the same file', async () => {
+  it('each upload of a pack picture is a new save, even of the same file', async () => {
     const wren = world.addPerson('wren@lantern.example', 'Wren');
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: wren, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     world.signInAs(wren);
