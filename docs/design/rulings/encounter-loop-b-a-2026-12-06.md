@@ -1,15 +1,15 @@
 ---
 status: pending
-milestone: encounter loop B, sitting A, in progress (elb-1 to elb-5 and S1 ruled 2026-12-06; elb-6 to elb-13 as ⚑, not yet ruled): arriving at an Area's arrival place, the free trip back, the method from the Area's mode, locks and ways that open, what a person carries (G-254, G-251, G-173, G-177, G-290, G-277)
-absorbed-into: `docs/09-new/encounter-loop-b-sitting-a.md` (the lines of S1 and ⚑ 1 to ⚑ 5); `docs/design/mockups/index.md` (page 69, for sitting A, not approved). 03 to 07 and 11 wait for the end of the sitting
+milestone: encounter loop B, sitting A (S1 and elb-1 to elb-5 ruled 2026-12-06; elb-6 to elb-13 ruled 2026-12-07, all A; G-113 confirmed out; every ⚑ ruled; the frames await Francis's approval): arriving at an Area's arrival place, the free trip back, the method from the Area's mode, locks and ways that open, what a person carries (G-254, G-251, G-173, G-177, G-290, G-277)
+absorbed-into: `docs/09-new/encounter-loop-b-sitting-a.md` (the lines of S1, ⚑ 1 to ⚑ 13 and G-113); `docs/design/mockups/index.md` (page 69, for sitting A, not approved). 03 to 07 and 11 wait for the end of the sitting
 supersedes: none
 ---
 
-# Encounter loop B: sitting A, 6 December 2026 (in progress)
+# Encounter loop B: sitting A, 6 and 7 December 2026
 
-Prepared by the designer as a studio worker, from the driver's briefs. Francis's answers below reached the designer through the driver. **The ⚑ still marked open are not ruled**: each is one question for Francis, with options, costs and the designer's lean. The intent: `docs/intents/encounter-loop-b-2026-12-06.md`.
+Prepared by the designer as a studio worker, from the driver's briefs. Francis's answers below reached the designer through the driver (6 Dec: S1, ⚑ 1 to ⚑ 5; 7 Dec: G-113, ⚑ 6 to ⚑ 13). **Every ⚑ is ruled**; each section keeps its options, costs and the designer's lean as they were put to him. The intent: `docs/intents/encounter-loop-b-2026-12-06.md`.
 
-**Mockup:** `docs/design/mockups/december/69-encounter-loop-b-sitting-a.html` (page 69: tablet first, then the PC, then the phone; the critique's seventeen findings under the drawings). **No frame is approved**: a ruling in words is not an approval of a screen.
+**Mockup:** `docs/design/mockups/december/69-encounter-loop-b-sitting-a.html` (page 69: tablet first, then the PC, then the phone; the impeccable findings 1 to 15 under the drawings, for Francis to pick by number; the options not picked stay drawn, marked "Not chosen"). **No frame is approved**: a ruling in words is not an approval of a screen.
 
 ## Ruled at the sitting (Francis, 6 Dec 2026)
 
@@ -22,7 +22,21 @@ Prepared by the designer as a studio worker, from the driver's briefs. Francis's
 | ⚑ 4 (elb-4) | A | Players read "No time" too |
 | ⚑ 5 (elb-5) | A | Where the party is point to point, the Area's `mode` decides the unit of an encounter's distance; no pack work. With ⚑ 2 C a `dungeon` Area is played by the setting's dungeon way, whose unit is its own, so this bears on the Areas still played point to point |
 
-**Still Francis's, not ruled:** the designer's reading that G-113 left this loop (below); ⚑ 6 to ⚑ 13; the approval of every frame.
+## Ruled at the sitting (Francis, 7 Dec 2026)
+
+| | Answer | What it rules |
+|---|---|---|
+| G-113 | Confirmed | Light from a spell **leaves encounter loop B**: the magic loop builds it (MG6) |
+| ⚑ 6 (elb-6) | A | A locked way: the GM answers "Do they get through?"; the step says "Locked" and names the key and who in the party carries it; Yes unlocks it for the campaign, with Undo |
+| ⚑ 7 (elb-7) | A | A way that opens after an event: the GM's "Open the way" button on its row, with the pack's words for what opens it; then a way as any other for the campaign, with Undo; players see it once opened |
+| ⚑ 8 (elb-8) | A | Coin a person carries: a row on her sheet, given by the built send as coin is in a find; her "Carries" line names it; **once given, it leaves her list** (the critique's finding 2, on 69-13 C) |
+| ⚑ 9 (elb-9) | A | An entry of the setting named from a place's contents, a person or a find: all three read as their same-pack twins (the Detail row, the stat line, the find given as the setting's own item); a contents line's `hp` on its row |
+| ⚑ 10 (elb-10) | A | The setting pack marks the way a `dungeon` Area is played by, one field on a way; a pack not yet marked falls back to B (the way that counts in turns) |
+| ⚑ 11 (elb-11) | A | A `settlement` Area is played Point to point until the settlement sitting |
+| ⚑ 12 (elb-12) | A | At a crossing nothing jumps: no time passes, the lights and the rest count carry; only the step changes; one Undo puts the party and the method back |
+| ⚑ 13 (elb-13) | A | The GM may change the method by hand: "Exploration method…" in the band's ⋯, at once, with Undo; it holds until the next crossing |
+
+**Still Francis's:** the approval of every frame (tablet landscape, and the PC where it differs), and which of the critique's findings 1 to 15 to apply. Finding 2 is ruled with ⚑ 8; frame 69-13 C still draws the coin under "Carries" after the send and is not yet redrawn.
 
 ## Already ruled (cited, not reopened)
 
@@ -41,7 +55,7 @@ Prepared by the designer as a studio worker, from the driver's briefs. Francis's
 
 ## What follows from those (the designer's reading; say if wrong)
 
-- **G-113 leaves this loop**: the magic loop took it after enc-9 was ruled. **The designer's reading, still for Francis** (recorded 6 Dec: not confirmed at the sitting).
+- **G-113 leaves this loop**: the magic loop took it after enc-9 was ruled. The designer's reading of 6 Dec; **confirmed by Francis on 7 Dec**.
 - **Entering an Area by Move on needs no rule.** An entrance is a route to a Location the pack names (07); the party lands where the route says.
 - **A free move is a move.** One tap, a log line, Undo by a reversing event (hard rules 3 and 4). The clock, lights, the rest count and reminders do not move. The database refuses a move of no time today: it must accept one into an arrival place and no other (a migration; for the spec).
 - **Nothing new reaches a player's device** beyond "No time" on a way (⚑ 4): `mode` and `arrivalId` stay on the GM's entry (hard rule 5). With ⚑ 2 C a player reads the method's name change at a crossing, which is theirs already; with ⚑ 7 A an opened way joins their list (03, The ways on, widened; a database test).
@@ -100,7 +114,9 @@ Carried from the encounter loop (enc-15; its spec's Out of Scope).
 
 Frame 69-7. A is independent of ⚑ 2: it reads `mode` as data and plays nothing.
 
-## ⚑ 6 (elb-6). A locked way: who opens it?
+## ⚑ 6 (elb-6), ruled 7 Dec: A. A locked way: who opens it?
+
+Francis, through the driver: "A (GM answers; step says Locked, names key and carrier; Yes unlocks for the campaign, with Undo)".
 
 Item 57 (G-173; ZS-F21). Today a lock is the pack's words in an obstacle's note, asked on every crossing.
 
@@ -112,7 +128,9 @@ Item 57 (G-173; ZS-F21). Today a lock is the pack's words in an obstacle's note,
 
 Frames 69-10, 69-11, 69-15 A and B. Players read nothing new: an obstacle, as built (dp-5). Findings 8 and 10.
 
-## ⚑ 7 (elb-7). A way that opens after an event: how does it open?
+## ⚑ 7 (elb-7), ruled 7 Dec: A. A way that opens after an event: how does it open?
+
+Francis, through the driver: "A (GM's 'Open the way' button with the pack's words; then a way for the campaign, with Undo; players see it once opened)".
 
 Item 57 (G-177; ZS-F21). Today the pack writes a hidden route; the players' list never gains it. Only a visit opens a way by itself (`opensAfter`).
 
@@ -124,7 +142,9 @@ Item 57 (G-177; ZS-F21). Today the pack writes a hidden route; the players' list
 
 Frames 69-12, 69-15 B. Finding 9: with A a way is opened, and so told to the players, before it is taken.
 
-## ⚑ 8 (elb-8). Coin a person carries: how is it shown and given?
+## ⚑ 8 (elb-8), ruled 7 Dec: A. Coin a person carries: how is it shown and given?
+
+Francis, through the driver: "A (coin a row on the person's sheet, given by the built send as coin in a find; Carries names it; once given it leaves - impeccable finding on 69-13 C)".
 
 Item 64 (G-290; AS-T4). Today the line is counted with things no pack has.
 
@@ -136,7 +156,9 @@ Item 64 (G-290; AS-T4). Today the line is counted with things no pack has.
 
 Frames 69-13, 69-15 C. Not checked: how the built find gives a priced lump with no coin count.
 
-## ⚑ 9 (elb-9). An entry of the setting named from a place's contents, a person or a find
+## ⚑ 9 (elb-9), ruled 7 Dec: A. An entry of the setting named from a place's contents, a person or a find
+
+Francis, through the driver: "A (all three read as their same-pack twins: Detail row, stat line, find as the setting's item; hp on its row)".
 
 Item 64 (G-277; ZS-T9). Today only the adventure's own entries get a Detail row.
 
@@ -148,7 +170,9 @@ Item 64 (G-277; ZS-T9). Today only the adventure's own entries get a Detail row.
 
 Frames 69-14, 69-15 D. Findings 12 and 13.
 
-## ⚑ 10 (elb-10). Which of the setting's ways is the one a `dungeon` Area is played by?
+## ⚑ 10 (elb-10), ruled 7 Dec: A. Which of the setting's ways is the one a `dungeon` Area is played by?
+
+Francis, through the driver: "A (the setting pack marks the dungeon way, one field; unmarked pack falls back to B)".
 
 Raised by ⚑ 2 C: a way carries only its own name and step.
 
@@ -160,7 +184,9 @@ Raised by ⚑ 2 C: a way carries only its own name and step.
 
 Frame 69-16 A. The same rule serves `pointToPoint` (the app's own Point to point).
 
-## ⚑ 11 (elb-11). A `settlement` Area has no method today: how is it played?
+## ⚑ 11 (elb-11), ruled 7 Dec: A. A `settlement` Area has no method today: how is it played?
+
+Francis, through the driver: "A (point to point until the settlement sitting)".
 
 | Option | What | Cost |
 |---|---|---|
@@ -170,7 +196,9 @@ Frame 69-16 A. The same rule serves `pointToPoint` (the app's own Point to point
 
 Frames 69-16 D and E, 69-18 F.
 
-## ⚑ 12 (elb-12). At a crossing, what happens to the clock and the lights?
+## ⚑ 12 (elb-12), ruled 7 Dec: A. At a crossing, what happens to the clock and the lights?
+
+Francis, through the driver: "A (nothing jumps at a crossing; only the step changes; one Undo puts party and method back)".
 
 | Option | What | Cost |
 |---|---|---|
@@ -180,7 +208,9 @@ Frames 69-16 D and E, 69-18 F.
 
 Frames 69-17, 69-18 B and C. One Undo puts the party back and the method with it. Not checked: how the built clock keeps a time between two methods' steps.
 
-## ⚑ 13 (elb-13). May the GM change the method by hand during the trip?
+## ⚑ 13 (elb-13), ruled 7 Dec: A. May the GM change the method by hand during the trip?
+
+Francis, through the driver: "A (Exploration method… in the band's ⋯, at once, with Undo, holds until next crossing)".
 
 | Option | What | Cost |
 |---|---|---|
@@ -198,6 +228,6 @@ Frames 69-18 E, 69-19 D. Finding 16.
 
 ## Docs to update
 
-**Done with this file:** `docs/09-new/encounter-loop-b-sitting-a.md` (S1 and ⚑ 1 to ⚑ 5, one line each).
+**Done with this file:** `docs/09-new/encounter-loop-b-sitting-a.md` (S1, ⚑ 1 to ⚑ 13 and G-113, one line each).
 
-**At the end of the sitting** (collected, not acted on while it runs): 05 (Sessions, Depart; Point to point; A move between linked places; the method's change at a crossing); 06 (Place picker; Move on (linked spots); Toast words; and for ⚑ 6 to ⚑ 9 the step's obstacle block, the Hoard sheet's person's dress, Room GM layer); 07 (An Area: what the app does with `mode` and `arrivalId`; a route's lock and condition; ZS-T9's and AS-T4's "what the app does"); 03 (The ways on: "No time"; an opened way); 04 and the migrations (a move of no time; an expedition's method changed; a door's state); 11 (G-251, G-254, G-173, G-177, G-277, G-290; G-113's row names the magic loop already); 10 (anything of these it holds); 08 (the line of loops).
+**After the frames are approved** (collected, not yet acted on): 05 (Sessions, Depart; Point to point; A move between linked places; the method's change at a crossing); 06 (Place picker; Move on (linked spots); Toast words; and for ⚑ 6 to ⚑ 9 the step's obstacle block, the Hoard sheet's person's dress, Room GM layer); 07 (An Area: what the app does with `mode` and `arrivalId`; a route's lock and condition; ZS-T9's and AS-T4's "what the app does"); 03 (The ways on: "No time"; an opened way); 04 and the migrations (a move of no time; an expedition's method changed; a door's state); 11 (G-251, G-254, G-173, G-177, G-277, G-290; G-113's row names the magic loop already); 10 (anything of these it holds); 08 (the line of loops).
