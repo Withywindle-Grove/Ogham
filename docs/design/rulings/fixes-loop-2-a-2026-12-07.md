@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: fixes loop 2, sitting A (fx2-1 to fx2-25), held 2026-12-07: the scope of the loop (fx2-1 to fx2-14), then the drawing's questions D1 to D7 and five questions on item 19 (fx2-15 to fx2-25), Francis's answers as relayed by the driver; page 72 drawn, not approved
+milestone: fixes loop 2, sitting A (fx2-1 to fx2-29), held 2026-12-07: the scope of the loop (fx2-1 to fx2-14), then the drawing's questions D1 to D7 and five questions on item 19 (fx2-15 to fx2-25), then E1 to E4 (fx2-26 to fx2-29), Francis's answers as relayed by the driver; page 72 drawn, not approved
 absorbed-into: none yet. Written so far: `docs/intents/fixes-loop-2-2026-12-07.md` (the intent, accepted), `docs/09-new/fixes-loop-2-sitting-a.md` (the 09 lines), `docs/08-roadmap.md` (fixes loop 2 and the loops after it). To absorb once page 72 is approved: 05, 06 and 07, through the spec
 supersedes: none whole. Within this file, fx2-17 replaces fx2-8's "else the app's words" (no app words). fx2-16 restates for item 3 the standing ruling that an always-on save bonus is counted in the number (`dec-save-bonus-in-number-2026-11-24.md`). fx2-14 replaces Prepare's folded "N more at level 1" row (06, Prepare; frame 06 of the first-spells page). fx2-1 closes the parking lot of `docs/intents/fixes-loop-2026-12-05.md` (the older fixes list) as far as the items it takes in
 ---
@@ -10,7 +10,7 @@ supersedes: none whole. Within this file, fx2-17 replaces fx2-8's "else the app'
 Written by the designer as a studio worker, from the driver's brief. Francis answered the driver one question at a time; his answers are on file as the driver relayed them, with his words quoted where he gave words.
 
 **Intent:** `docs/intents/fixes-loop-2-2026-12-07.md` (each item's number is the intent's).
-**Mockup:** `docs/design/mockups/december/72-fixes-loop-2-sitting-a.html` (page 72), drawn 2026-12-07. **Not approved:** Home Two's critique and phone audit come first, then Francis's look at the tablet frames. **Owed after fx2-15 to fx2-25:** A1, A2, A2b and P1 redrawn to fx2-15 to fx2-17; B6, B7 and P3 redrawn as pages with chevrons (fx2-21), in invented content; G1b and the ⚑ D list taken off the page.
+**Mockup:** `docs/design/mockups/december/72-fixes-loop-2-sitting-a.html` (page 72), drawn 2026-12-07. **Not approved:** Home Two's critique and phone audit come first, then Francis's look at the tablet frames. **Redrawn the same day (pass 4)** to fx2-15 to fx2-29 and to Home Two's critique and phone audit (21 findings, on the page): findings 1, 3 to 7, 9, 10's second half and 11 to 15 applied on Francis's "apply all"; 16 to 21 (the phone) applied by Claude; 2, 8 and 10's first half overtaken by rulings. **Finding 3, the fix chosen:** the notice's place is kept; while the light lasts it holds a quiet line ("Torch lit, 4 turns left"), so lighting the torch moves nothing under it, and "No light" comes back in the same place.
 
 ## The rulings
 
@@ -51,14 +51,29 @@ Asked by the driver one at a time, 7 December; each answer is Francis's letter o
 
 **An action outside the app (fx2-17):** the Pack Creator adds level words (Unburdened, Light load, Burdened, Overloaded) to Francis's private homebrew pack. That is pack work, not a ticket.
 
-## Questions this pass raises (for the driver to ask, one at a time)
+## E1 to E4, ruled (fx2-26 to fx2-29)
 
-| # | Question | Options, the recommendation first |
-|---|---|---|
-| ⚑ E1 | The tabs drawn in 72-B6 against the pages of fx2-21 | A: pages only; the first page is the spread's opening (its header block), so no tabs · B: an About page first (the app's short summary), then the spread's pages |
-| ⚑ E2 | A kindred's info | A: the same pages, from its own second copy where the pack has one, else as built · B: classes only in this loop |
-| ⚑ E3 | A class whose pack holds no second copy | A: as today, with the Tables tab (fx2-18's tables) · B: the info built from the class's fields as pages |
-| ⚑ E4 | Where a page breaks | A: where the book's page breaks (the pack marks it) · B: the app breaks to fit the screen, so a phone has more pages |
+| # | Ruling | Asked | Francis |
+|---|---|---|---|
+| fx2-26 | **The class info is pages only, no tabs:** it opens on the spread's first page, chevrons at its sides | ⚑ E1 | "A" |
+| fx2-27 | **A kindred's info takes the same pages and chevrons** as a class's | ⚑ E2 | "A" |
+| fx2-28 | **A class or kindred whose pack holds no spread keeps today's pop-up**, with its Tables tab (fx2-18's tables) | ⚑ E3 | "A" |
+| fx2-29 | **Pages break where the screen fills, with clean breaks** (the rule below), so a phone has more pages than a tablet | ⚑ E4 | "B", with clean breaks "so legibility is kept" |
+
+**The clean-break rule (fx2-29)**, from editorial practice (keep-with-next, widows and orphans, tables), Hallmark and impeccable. A page is filled in reading order, and a block that would break badly moves whole to the next page:
+
+| Block | Rule |
+|---|---|
+| A heading | Never the last thing on a page: it goes with at least the first two lines of what follows it (or the whole block, if shorter) |
+| A paragraph | Splits only between lines, with at least two lines on each page: no lone first line at a page's foot (orphan) and no lone last line at a page's top (widow). One of four lines or fewer moves whole |
+| A list | Splits only between items, never inside one, with at least two items on each page |
+| A labelled line or a header block | Never split; a header block moves whole |
+| A table that fits on one page | Never split: it moves whole to the next page |
+| A table longer than a page | Splits between rows only, never inside a row; at least three rows on each page; each part carries the table's head row again, and every part after the first is captioned "(continued)" |
+| A page | Never starts with white space or ends with a heading; the last page may be short. When the screen's size changes (a tablet turned), the pages break again and the page shown is the one holding the line that was at the top |
+| The count | "Page N of M" in the foot; past either end there is no chevron (not a disabled one) |
+
+**A pack job, queued (fx2-19, fx2-23, fx2-28):** once the spec defines the spread's field and the after-level-N field, the Pack Creator fills them for every class and every kindred in the owner's packs, the setting pack and the supplement he named (the names are in the private handover, never here). Until then every class and kindred shows today's pop-up (fx2-28).
 
 ## Notes for the spec
 

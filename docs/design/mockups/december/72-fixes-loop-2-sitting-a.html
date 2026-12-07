@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 72, fixes loop 2, sitting A (the Player tab, its pop-ups, Prepare, the marching order, the GM's Depart and session number, the pack import). Drawn 2026-12-07, not approved</title>
+<title>December: page 72, fixes loop 2, sitting A (the Player tab, its pop-ups, Prepare, the marching order, the GM's Depart and session number, the pack import). Drawn 2026-12-07, redrawn the same day (pass 4), not approved</title>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
@@ -22,7 +22,7 @@
     --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
     --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
     --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
-    --popup-width-max:720px;
+    --popup-width-max:720px; --text-save-line:12px; /* the one named exception to 14 px (2026-11-25), the save tile's at-times line only */
     --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
   }
   .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --info-1:#E2E7E8; --book-label:#B5482C; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
@@ -204,13 +204,40 @@
   .toast .undo { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
   .grey { filter:grayscale(1); }
   .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+  /* ---- pass 4 (7 Dec): the rulings fx2-15 to fx2-29 and Home Two's findings ---- */
+  /* the save tile's at-times line: the one named exception to "nothing under 14" (ruled 2026-11-25, --text-save-line) */
+  .tile .atl { font-size:var(--text-save-line); color:var(--muted); line-height:var(--line-heading); }
+  .tile .atl b { color:var(--ink); }
+  /* finding 1: the whole Encumbrance tile is the button; the level's name keeps its underline to show it opens */
+  .tile.tap { text-align:left; padding:var(--space-2) var(--space-3); min-height:var(--space-8); }
+  /* finding 3: the notice's place is kept: while the light lasts it holds a quiet line, so nothing under it moves */
+  .lightline { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-hair) solid var(--rule); border-radius:var(--radius); color:var(--muted); margin-bottom:var(--space-3); box-sizing:border-box; }
+  /* the save's pop-up: one row a part, the number at the right (the Breakdown sheet's working, pp-30) */
+  .wk { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:baseline; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; box-sizing:border-box; }
+  .wk b { font-size:var(--text-20); }
+  .wk.total { border-bottom:none; border-top:var(--line-control) solid var(--ink); }
+  /* finding 9: the card's figures pinned to its foot, so a row of cards lines up whatever a name does */
+  .mc .mf { margin-top:auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:var(--space-1); }
+  /* fx2-21: the class info in pages. Tablet and PC: a chevron at each side, outside the words; none past either end */
+  .pager { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:center; }
+  .pager .side { width:var(--tap); height:calc(var(--tap) * 2); display:flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); color:var(--ink); background:var(--sheet); box-sizing:border-box; }
+  .pager .side.none { visibility:hidden; }
+  .pageno { font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); margin-right:auto; }
+  .pop .hb { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 var(--space-3); margin:0 0 var(--space-2); }
+  .pop .hb .lb { margin:0; }
+  /* the phone (Claude's, fx2-20): the chevrons in the foot, beside the page count, in the thumb's reach */
+  .ph .pager { grid-template-columns:minmax(0,1fr); }
+  .ph .pager .side { display:none; }
+  .pfoot { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-body); }
+  .pfoot .pageno { margin:0; min-width:calc(var(--space-8) + var(--space-4)); text-align:center; }
+  .bk caption.cont::after { content:" (continued)"; text-transform:none; }
 </style>
 </head>
 <body>
 <div id="out"></div>
 <script>
 // Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons; a
-// weight is in coins. No pack's names, words, tables or numbers.
+// weight is in coins; the setting book is "Fen Almanac". No pack's names, words, tables or numbers.
 const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens'; // 45 letters
 const svg = (p, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -219,9 +246,10 @@ const IC = {
   star: svg(`<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>`, 24),
   more: svg(`<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>`, 24),
   chev: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 20), chevd: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 20),
+  left: svg(`<path d="M15 6l-6 6 6 6" ${S}/>`, 24), right: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 24),
   warn: svg(`<path d="M12 4l9 16H3z" ${S}/><path d="M12 10v4M12 17v.5" ${S}/>`, 20),
   flame: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 20),
-  undo: svg(`<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" ${S}/>`, 20),
+  check: svg(`<path d="M5 12.5l4.5 4.5L19 7.5" ${S}/>`, 20),
   crown: svg(`<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" ${S}/>`, 24), fire: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 24),
   sack: svg(`<path d="M8 5h8l-2 3c4 2 6 6 6 9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3c0-3 2-7 6-9z" ${S}/>`, 24),
   menu: svg(`<path d="M4 7h16M4 12h16M4 17h16" ${S}/>`, 24),
@@ -230,89 +258,101 @@ const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.sq ? ' sq'
 const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
 const quad = (a, b) => `<div class="pair"><div><p>Light</p>${a('light')}</div><div><p>Dark</p>${a('dark')}</div><div><p>Light</p>${b('light')}</div><div><p>Dark</p>${b('dark')}</div></div>`;
 const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
-const F = '<span class="flag">⚑</span>';
 const toast = (w, undo = true) => `<div class="toasthost"><div class="toast" role="status"><span>${w}</span>${undo ? '<span class="undo" role="button">Undo</span>' : ''}</div></div>`;
+const X = '<span class="x" role="button" aria-label="Close">✕</span>';
 
 // ---- shells ----
 const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
 const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${IC[k]}</span>`).join('')}</div>`;
 const topRow = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
-const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${topRow(title, o.back)}<div class="page">${inner}${o.over || ''}</div>${o.toast || ''}</div></div>`;
-const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}${o.over || ''}</div>${o.toast || ''}<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${topRow(title, o.back)}<div class="page">${inner}</div>${o.toast || ''}</div>${o.pop ? `<div class="scrim"></div><div class="pop${o.fit ? ' fit' : ''}"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}</div>${o.toast || ''}${o.noTabs ? '' : `<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`}${o.pop ? `<div class="scrim"></div><div class="pop${o.fit ? ' fit' : ''}"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
 const crop = (shot, inner, w) => (m) => `<div class="crop ${m}" data-shot="${shot}-${m}" style="width:${w}">${inner}</div>`;
 
 // ---- A. the Player tab ----
+// finding 21: a Details line that opens an entry is one button, the whole row, named for a screen reader
+const dlink = (lb, name, line) => `<div class="dl" role="button" aria-label="${lb}: ${name}. Open"><span class="lb">${lb}</span><span class="v"><span class="lk">${name}</span><small>${line}</small></span></div>`;
 const details = `<h3 class="sec">Details</h3><div class="det">
-  <div class="dl"><span class="lb">Kindred</span><span class="v"><span class="lk">Bog folk</span><small>Wade where others sink.</small></span></div>
-  <div class="dl"><span class="lb">Class</span><span class="v"><span class="lk">Lantern Warden</span><small>Keeps the light against the dark.</small></span></div>
-  <div class="dl"><span class="lb">Background</span><span class="v"><span class="lk">Reed cutter</span><small>Knows the flats.</small></span></div>
+  ${dlink('Kindred', 'Bog folk', 'Wade where others sink.')}${dlink('Class', 'Lantern Warden', 'Keeps the light against the dark.')}${dlink('Background', 'Reed cutter', 'Knows the flats.')}
   <div class="dl"><span class="lb">Alignment</span><span class="v">Steady</span></div>
   <div class="dl"><span class="lb">Hair</span><span class="v">Reed-brown, braided</span></div>
   <div class="dl"><span class="lb">Eyes</span><span class="v">Grey</span></div>
   <div class="dl"><span class="lb">Manner</span><span class="v">Speaks only when asked</span></div></div>`;
 const scores = `<h3 class="sec">Scores</h3><div class="tiles">${[['Brawn', 13, '+1'], ['Nimble', 9, '0'], ['Grit', 15, '+1'], ['Lore', 8, '−1'], ['Sense', 12, '0'], ['Charm', 16, '+2']].map(([n, v, m]) => `<div class="tile"><div class="n">${n}</div><div class="v">${v}</div><div class="m">${m}</div></div>`).join('')}</div>`;
-// item 3: the save's modifier under its number (fx2: the line names what is counted in)
-const saves = (o = {}) => `<h3 class="sec">Saves</h3><div class="tiles five">${[['Venom', 11, ''], ['Wands', 12, ''], ['Breath', 14, ''], ['Stone', 13, ''], ['Spells', o.big ? 999 : 10, '+4 kindred']].map(([n, v, m]) => `<div class="tile"><div class="n">${n}</div><div class="v">${v}</div>${m ? `<div class="m new">${m}</div>` : '<div class="m">&nbsp;</div>'}</div>`).join('')}</div>`;
-// items 5, 6a, 6b: Movement, then the burden under its own heading, the level's name the pack's or the app's
-const move = (level = 'Burdened', coins = '412 of 600 coins', fill = 69) => `<div class="two"><div><h3 class="sec">Movement</h3><div class="tile" style="text-align:left;padding:var(--space-2) var(--space-3)"><div class="v">60 feet</div><div class="m">a turn; 20 feet a round</div></div></div>
-  <div><h3 class="sec">Encumbrance</h3><div class="tile" style="text-align:left;padding:var(--space-2) var(--space-3)"><span class="tier" role="button">${level}</span><div class="loadbar"><i style="width:${fill}%"></i></div><div class="m">${coins}</div></div></div></div>`;
+// fx2-16: as built. The number is the one to roll, an always-on bonus already taken off; a line only for an at-times bonus
+const saves = (o = {}) => `<h3 class="sec">Saves</h3><div class="tiles five">${[['Venom', 11, '<b>9</b> vs rot'], ['Wands', 12], ['Breath', 14], ['Stone', 13], ['Spells', o.big ? 999 : 10]].map(([n, v, at]) => `<div class="tile" role="button" aria-label="${n} save ${v}${at ? ', 9 against rot' : ''}"><div class="n">${n}</div><div class="v">${v}</div>${at ? `<div class="atl">${at}</div>` : ''}</div>`).join('')}</div>`;
+// fx2-15: the heading is the pack's word, else "Encumbrance"; finding 1: the whole tile opens the levels
+const move = (o = {}) => { const head = o.word || 'Encumbrance', level = o.level || 'Burdened'; return `<div class="two"><div><h3 class="sec">Movement</h3><div class="tile" style="text-align:left;padding:var(--space-2) var(--space-3)"><div class="v">60 feet</div><div class="m">a turn; 20 feet a round</div></div></div>
+  <div><h3 class="sec">${head}</h3><div class="tile tap" role="button" aria-label="${head}: ${level}, ${o.coins || '412 of 600 coins'}. Open the levels"><span class="tier">${level}</span><div class="loadbar"><i style="width:${o.fill || 69}%"></i></div><div class="m">${o.coins || '412 of 600 coins'}</div></div></div></div>`; };
 const notice1 = `<div class="notice" role="button" aria-label="No light. Light a torch, 3 left"><span class="w">${IC.warn}</span><span class="w">No light</span><span class="a">Light a torch</span></div>`;
 const notice2 = `<div class="notice" role="button" aria-label="2 notices"><span class="w">${IC.warn}</span><span>2 notices</span><span class="a">${IC.chev}</span></div>`;
-const playerTab = (o = {}) => `<div class="pl"><div>
-  <div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Lantern Warden level 3, Bog folk</div></div></div>
-  <div class="hprow"><span class="k">Hit points</span><span class="v">19 of 22</span>${btn('−', { hp: true, label: 'Take 1 damage' })}${btn('+', { hp: true, label: 'Heal 1' })}</div>
-  <div class="bar"><i style="width:86%"></i></div>
-  ${details}
-  </div><div>${o.notice === 2 ? notice2 : o.notice === 0 ? '' : notice1}${scores}${saves(o)}${move(o.level, o.coins, o.fill)}</div></div>`;
+// finding 3 (fix chosen: the place kept): while the light lasts the notice's place holds a quiet line; nothing moves
+const lightline = `<div class="lightline" role="status">${IC.flame}<span>Torch lit, 4 turns left</span></div>`;
+const slot = (n) => (n === 2 ? notice2 : n === 0 ? lightline : notice1);
+const hp = `<div class="hprow"><span class="k">Hit points</span><span class="v">19 of 22</span>${btn('−', { hp: true, label: 'Take 1 damage' })}${btn('+', { hp: true, label: 'Heal 1' })}</div><div class="bar"><i style="width:86%"></i></div>`;
+const who = `<div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Lantern Warden level 3, Bog folk</div></div></div>`;
+const playerTab = (o = {}) => `<div class="pl"><div>${who}${hp}${o.phone ? slot(o.notice) : ''}${details}</div><div>${o.phone ? '' : slot(o.notice)}${scores}${saves(o)}${move(o)}</div></div>`;
 
 const A1 = tabDev('72-A1-player-tab-tablet', 'Player', 'Wren', playerTab());
 const A3 = tabDev('72-A3-notice-tapped-tablet', 'Player', 'Wren', playerTab({ notice: 0 }), { toast: toast('Wren lit a torch. 2 left.') });
 
-// A2: the burden pop-up, the level names (6b) and its title (⚑ new 1)
-const burdenPop = (names) => `<div class="hd"><h2>Encumbrance</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+// A2: the levels' pop-up. fx2-17: no app words; the names from the setting, else from another loaded pack
+const burdenPop = (o) => `<div class="hd"><h2>${o.word || 'Encumbrance'}</h2>${X}</div>
   <p class="ln"><span class="lb">Carrying</span>412 coins of weight.</p>
-  <table class="bk"><caption>Encumbrance by weight</caption><thead><tr><th>Level</th><th>Up to</th><th>Speed</th></tr></thead><tbody>
-  ${[[names[0], '200 coins', '120 feet'], [names[1], '400 coins', '90 feet'], [names[2], '600 coins', '60 feet', 1], [names[3], '800 coins', '30 feet']].map(([a, b, c, me]) => `<tr class="${me ? 'me' : ''}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
-  <p class="ln"><span class="lb">The limit</span>Grit 15 adds nothing; a mule would.</p>
+  <table class="bk"><caption>${o.word || 'Encumbrance'} by weight</caption><thead><tr><th>Level</th><th>Up to</th><th>Speed</th></tr></thead><tbody>
+  ${[[o.names[0], '200 coins', '120 feet'], [o.names[1], '400 coins', '90 feet'], [o.names[2], '600 coins', '60 feet', 1], [o.names[3], '800 coins', '30 feet']].map(([a, b, c, me]) => `<tr class="${me ? 'me' : ''}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
+  <p class="ln"><span class="lb">The limit</span>Your Grit (15) doesn’t raise the limit. A mule would carry more.</p>
+  ${o.from ? `<p class="ln"><span class="lb">Level names</span>${o.from}</p>` : ''}
   <p class="src">From your setting's rules: Fen Almanac, p. 41.</p>`;
-const APP = ['Unburdened', 'Light load', 'Burdened', 'Overloaded'];
-const PACK = ['Fleet', 'Laden', 'Weighed down', 'Staggering'];
-const A2 = (m) => `<div class="dev tab ${m}" data-shot="72-A2-encumbrance-pop-tablet-${m}">${rail('Player')}<div class="main">${topRow('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${burdenPop(APP)}</div></div>`;
-const A2b = crop('72-A2b-pack-names', `<div class="pop alone" style="width:calc(var(--space-8) * 7)">${burdenPop(PACK).replace('412 coins of weight.', '412 coins of weight.').replace('Weighed down</td>', 'Weighed down</td>')}</div>`, 'calc(var(--space-8) * 7 + var(--space-6))');
+const OTHER = ['Unburdened', 'Light load', 'Burdened', 'Overloaded'];
+const OWN = ['Fleet', 'Laden', 'Weighed down', 'Staggering'];
+const A2 = tabDev('72-A2-encumbrance-pop-tablet', 'Player', 'Wren', playerTab(), { pop: burdenPop({ names: OTHER, from: 'from your Reed Marches homebrew pack.' }) });
+const A2b = crop('72-A2b-own-word-and-names', `<div class="pop alone" style="width:calc(var(--space-8) * 7)">${burdenPop({ word: 'Load', names: OWN })}</div>`, 'calc(var(--space-8) * 7 + var(--space-6))');
+// A4: the save's pop-up (fx2-16): the base and every modifier on its own line, then the number to roll
+const savePop = `<div class="hd"><h2>Spells</h2>${X}</div>
+  <p class="ln">Roll d20: <b>10</b> or higher succeeds.</p>
+  <div class="sh">Modifiers</div>
+  <div class="wk"><span>Lantern Warden at level 3</span><b>14</b></div>
+  <div class="wk"><span>Bog folk: +4 to the roll</span><b>−4</b></div>
+  <div class="wk"><span>Lantern ward (worn): +1 to the roll</span><b>−1</b></div>
+  <div class="wk"><span>Grit 15: +1 to the roll</span><b>+1</b></div>
+  <div class="wk total"><span>To roll</span><b>10</b></div>
+  <p class="src">From your setting's rules: Fen Almanac, p. 30.</p><div class="ef">${btn('Got it')}</div>`;
+const A4 = crop('72-A4-save-pop', `<div class="pop alone" style="width:calc(var(--space-8) * 7)">${savePop}</div>`, 'calc(var(--space-8) * 7 + var(--space-6))');
 
 // ---- B. pop-ups ----
-// B1: a pinned ability's foot, Move up and Move down as icons (item 4), the star in the player's own view (item 8)
-const pinPop = `<div class="hd"><h2>Lamp-eye</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pinned to At hand', on: true })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
+// B1: Move up and Move down as icons, with their words (item 4, finding 15); the star in the player's own view (item 8)
+const pinPop = `<div class="hd"><h2>Lamp-eye</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pinned to At hand', on: true })}${X}</span></div>
   <p>Sees in the dark as far as a lantern throws its light, in shades of grey.</p>
   <p class="ln"><span class="lb">From</span>Bog folk</p>
   <p class="src">From your setting's rules: Fen Almanac, p. 12.</p>
-  <div class="ef"><span class="grow">${btn(IC.up, { sq: true, label: 'Move Lamp-eye up' })}${btn(IC.down, { sq: true, label: 'Move Lamp-eye down' })}</span>${btn('Got it')}</div>`;
+  <div class="ef"><span class="grow" style="align-items:center"><span class="sub" style="font-family:var(--font-body)">Order in At hand</span>${btn(IC.up, { sq: true, label: 'Move Lamp-eye up in At hand' })}${btn(IC.down, { sq: true, label: 'Move Lamp-eye down in At hand' })}</span>${btn('Got it')}</div>`;
 const B1 = crop('72-B1-pinned-moves', `<div class="pop alone" style="width:calc(var(--space-8) * 8)">${pinPop}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
 
-// B2: an ability in book format (item 7a; cef-1, cef-10); no roll control (7b is parked)
-const quell = `<div class="hd"><h2>Quell the drowned</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand' })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
-  <p>The warden raises the lantern and names the drowned. Restless dead within the light's throw must answer.</p>
+// B2: an ability in book format (item 7a); its uses in words alone (finding 7); no roll control (7b parked)
+const quell = `<div class="hd"><h2>Quell the drowned</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand' })}${X}</span></div>
+  <p>The warden raises the lantern and names the drowned. The <span class="lk" role="link">restless dead</span> within the light's throw must answer.</p>
   <div class="sh">How it is done</div>
   <ul><li>Once a turn, as the warden's action.</li><li>Only the dead in the lantern's light are touched.</li><li>The weakest answer first.</li></ul>
   <div class="sh">What answers</div>
   <table class="bk"><caption>Quelling</caption><thead><tr><th>Roll</th><th>The dead</th></tr></thead><tbody>
   <tr><td>3 or less</td><td>Nothing answers.</td></tr><tr><td>4 to 8</td><td>The weakest falter and draw back.</td></tr><tr><td>9 to 11</td><td>The weakest sink back into the water.</td></tr><tr><td>12</td><td>All within the light sink back.</td></tr></tbody></table>
-  <p class="ln"><span class="lb">Uses</span>3 a day <span class="dots" aria-label="1 left"><i class="f"></i><i></i><i></i></span> 1 left</p>
+  <p class="ln"><span class="lb">Uses</span>1 of 3 left today</p>
   <p class="src">From your setting's rules: Fen Almanac, p. 22.</p>
   <div class="ef">${btn('Got it')}</div>`;
 const B2 = crop('72-B2-ability-book-format', `<div class="pop alone" style="width:var(--popup-width-max)">${quell}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
 
-// B3: a long pop-up fits the screen (item 11): the card inside the screen whatever the page's scroll, its body scrolls inside
-const drown = `<div class="hd"><h2>Holding your breath</h2><span class="x" role="button" aria-label="Close">✕</span></div>
-  <div class="body"><p>A wader under water holds their breath for as many rounds as their Grit, then must come up or start to drown.</p>
-  <div class="sh">Modifiers</div>
+// B3: a long pop-up fits the screen (item 11; finding 11: words that overflow, so the scroll inside is seen)
+const para = ['A wader under water holds their breath for as many rounds as their Grit, then must come up or start to drown.', 'Each round after, a save against Breath; a failed save, 1d6 damage.', 'Brought out and turned over, a drowned wader may breathe again, if someone works the water out of them for a turn.', 'Cold water halves the rounds; a wader who went in without a breath has one round only.', 'A Bog folk wader counts their Grit twice in still water, never in a current.'];
+const drown = `<div class="hd"><h2>Holding your breath</h2>${X}</div>
+  <div class="body"><p>${para[0]}</p>
   <table class="bk"><caption>Breath under water</caption><thead><tr><th>Doing</th><th>Rounds</th></tr></thead><tbody><tr><td>Resting</td><td>Grit ×2</td></tr><tr><td>Swimming</td><td>Grit</td></tr><tr><td>Fighting</td><td>Half Grit</td></tr><tr><td>Weighed down</td><td>Half Grit</td></tr></tbody></table>
-  <div class="sh">Drowning</div><p>Each round after, a save against Breath; a failed save, 1d6 damage.</p><p>Brought out and turned over, a drowned wader may breathe again.</p></div>
+  <div class="sh">Drowning</div>${para.slice(1).map((p) => `<p>${p}</p>`).join('')}<div class="sh">In a current</div><p>${para[0]}</p><p>${para[1]}</p><p>${para[2]}</p></div>
   <div class="ef">${btn('Got it')}</div>`;
-const B3 = (m) => `<div class="dev tab ${m}" data-shot="72-B3-fitted-pop-tablet-${m}">${rail('Scene')}<div class="main">${topRow('The Drowned Steps')}<div class="page"><p class="sub">The page behind is scrolled down: the pop-up keeps to the screen all the same.</p>${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(12)}</div></div><div class="scrim"></div><div class="pop fit" style="width:var(--popup-width-max);height:calc(100% - var(--space-5) * 2)">${drown}</div></div>`;
+const B3 = tabDev('72-B3-fitted-pop-tablet', 'Scene', 'The Drowned Steps', `<p class="sub">The page behind is scrolled down: the pop-up keeps to the screen all the same.</p>${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(12)}`, { pop: drown, fit: true, popStyle: 'width:var(--popup-width-max)' });
 
-// B4: the item pop-up, a weapon (item 16): the book's fields, every quality written out (fx2-7), cost and weight; rolls and actions as built
-const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand', on: true })}<span class="x" role="button" aria-label="Close">✕</span></span></div>
+// B4: the weapon (item 16): every quality written out (fx2-7); "Fire one" with the count on its own line (finding 14)
+const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand', on: true })}${X}</span></div>
   <p class="desc">A cord of twisted reed and a leather cup; a fen child's first weapon, and a poacher's last.</p>
   <p class="ln"><span class="lb">Weapon</span>Reed sling</p>
   <p class="ln"><span class="lb">Damage</span>1d4</p>
@@ -321,57 +361,74 @@ const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.st
   <p class="ln"><span class="lb">Blunt</span>Strikes without an edge: may be used by those who shed no blood.</p>
   <div class="figs"><p class="ln"><span class="lb">Cost</span>2 herons</p><p class="ln"><span class="lb">Weight</span>20 coins</p></div>
   <p class="src">From your setting's rules: Fen Almanac, p. 58.</p>
-  <div class="ef"><span class="grow">${btn('Roll to hit')}${btn('Roll damage')}</span>${btn('Fire one, 11 left after', { pri: true })}</div>
+  <p class="ln" style="font-family:var(--font-body)"><span class="lb">Ammunition</span>12 sling stones</p>
+  <div class="ef"><span class="grow">${btn('Roll to hit')}${btn('Roll damage')}</span>${btn('Fire one', { pri: true })}</div>
   <div class="ef">${btn('Give to…')}${btn('Put in…')}${btn('Drop')}</div>`;
-const B4 = (m) => `<div class="dev tab ${m}" data-shot="72-B4-item-weapon-tablet-${m}">${rail('Pack')}<div class="main">${topRow('Wren’s pack')}<div class="page"></div></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
+const B4 = tabDev('72-B4-item-weapon-tablet', 'Pack', 'Wren’s pack', '', { pop: sling });
 
 // B5: armour, gear and treasure, each with the fields that fit it (fx2-6)
-const coat = `<div class="hd"><h2>Reed-plate coat</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+const coat = `<div class="hd"><h2>Reed-plate coat</h2>${X}</div>
   <p class="desc">Bundled reeds lacquered hard and laced in rows.</p>
   <p class="ln"><span class="lb">Armour</span>Light</p><p class="ln"><span class="lb">Armour class</span>13</p>
   <div class="sh">Qualities</div><p class="ln"><span class="lb">Floats</span>Worn in water, it keeps its wearer up.</p>
   <div class="figs"><p class="ln"><span class="lb">Cost</span>30 herons</p><p class="ln"><span class="lb">Weight</span>150 coins</p></div>
   <div class="ef">${btn('Take off')}${btn('Drop')}</div>`;
-const lantern = `<div class="hd"><h2>Storm lantern</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+const lantern = `<div class="hd"><h2>Storm lantern</h2>${X}</div>
   <p class="desc">Shuttered on three sides; it keeps its flame in fen wind.</p>
   <p class="ln"><span class="lb">Gear</span>Light</p><p class="ln"><span class="lb">Burns</span>4 turns a refill of oil</p>
   <div class="figs"><p class="ln"><span class="lb">Cost</span>10 herons</p><p class="ln"><span class="lb">Weight</span>30 coins</p></div>
   <div class="ef">${btn('Light it')}${btn('Drop')}</div>`;
-const brooch = `<div class="hd"><h2>Silver heron brooch</h2><span class="x" role="button" aria-label="Close">✕</span></div>
+const brooch = `<div class="hd"><h2>Silver heron brooch</h2>${X}</div>
   <p class="desc">A heron in flight, its eye a chip of green glass.</p>
   <p class="ln"><span class="lb">Treasure</span>Jewellery</p>
   <div class="figs"><p class="ln"><span class="lb">Value</span>40 herons</p><p class="ln"><span class="lb">Weight</span>1 coin</p></div>
   <div class="ef">${btn('Give to…')}${btn('Drop')}</div>`;
 const B5 = crop('72-B5-item-kinds', `<div style="display:flex;gap:var(--space-4);align-items:flex-start">${[coat, lantern, brooch].map((h) => `<div class="pop alone" style="width:calc(var(--space-8) * 5 + var(--space-5))">${h}</div>`).join('')}</div>`, 'calc(var(--space-8) * 17 + var(--space-6) * 2)');
 
-// B6: the class's pop-up from Details (item 19): two tabs, About and Tables; the tables tab
-const classAbout = `<p>Lantern Wardens keep the light the fen-dead fear. They walk first, and they walk last.</p>
-  <p class="ln"><span class="lb">Hit dice</span>d6 each level</p><p class="ln"><span class="lb">Armour</span>Light only</p><p class="ln"><span class="lb">Weapons</span>Any blunt weapon</p>
-  <div class="sh">Abilities</div><p class="ln"><span class="lb">Quell the drowned</span>Restless dead in the lantern's light must answer.</p><p class="ln"><span class="lb">Steady flame</span>Their light never gutters in wind.</p>`;
-const classTables = `<table class="bk"><caption>Advancement</caption><thead><tr><th>Level</th><th>Experience</th><th>Hit dice</th></tr></thead><tbody>
-  <tr><td>1</td><td>0</td><td>1d6</td></tr><tr><td>2</td><td>1,800</td><td>2d6</td></tr><tr class="me"><td>3</td><td>3,600</td><td>3d6</td></tr><tr><td>4</td><td>7,200</td><td>4d6</td></tr></tbody></table>
-  <table class="bk"><caption>Saves by level</caption><thead><tr><th>Level</th><th>Venom</th><th>Wands</th><th>Breath</th><th>Stone</th><th>Spells</th></tr></thead><tbody>
-  <tr><td>1 to 4</td><td>11</td><td>12</td><td>14</td><td>13</td><td>14</td></tr><tr><td>5 to 8</td><td>9</td><td>10</td><td>12</td><td>11</td><td>12</td></tr></tbody></table>
-  <table class="bk"><caption>Quelling</caption><thead><tr><th>Level</th><th>Uses a day</th></tr></thead><tbody><tr><td>1 to 2</td><td>2</td></tr><tr class="me"><td>3 to 5</td><td>3</td></tr></tbody></table>`;
-const classPop = (on, foot) => `<div class="hd"><h2>Lantern Warden</h2><span class="x" role="button" aria-label="Close">✕</span></div>
-  <div class="tabs" role="tablist"><span role="tab" class="${on === 'About' ? 'on' : ''}" aria-selected="${on === 'About'}">About</span><span role="tab" class="${on === 'Tables' ? 'on' : ''}" aria-selected="${on === 'Tables'}">Tables (3)</span></div>
-  ${on === 'About' ? classAbout : classTables}
-  <p class="src">From your setting's rules: Fen Almanac, p. 18.</p><div class="ef">${foot}</div>`;
-const B6 = (m) => `<div class="dev tab ${m}" data-shot="72-B6-class-tables-tablet-${m}">${rail('Player')}<div class="main">${topRow('Wren')}<div class="page">${playerTab()}</div></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
-const B7 = crop('72-B7-class-about-creation', `<div class="pop alone" style="width:var(--popup-width-max)">${classPop('About', btn('Pick', { pri: true }))}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
+// ---- B6, B7, P3: the class's and the kindred's info as the book's spread, in pages (fx2-18 to fx2-23, fx2-26 to fx2-29) ----
+// Invented: the Lantern Warden (a class) and the Bog folk (a kindred). Pages break where the screen fills, by the clean-break
+// rule of fx2-29: a heading with its text, no lone line, no split row, a short table whole, a long one split between rows
+// with its head row again.
+const hb = (rows) => `<div class="hb">${rows.map(([k, v]) => `<span class="lb">${k}</span><span>${v}</span>`).join('')}</div>`;
+const ADV = [[1, '0', '1d6', 2], [2, '1,600', '2d6', 2], [3, '3,200', '3d6', 3], [4, '6,400', '4d6', 3], [5, '13,000', '5d6', 3], [6, '26,000', '6d6', 4], [7, '52,000', '7d6', 4], [8, '100,000', '8d6', 4], [9, '200,000', '9d6', 5], [10, '300,000', '9d6+2', 5], [11, '400,000', '9d6+4', 5], [12, '500,000', '9d6+6', 6]];
+const advTable = (rows, cont) => `<table class="bk"><caption${cont ? ' class="cont"' : ''}>Lantern Warden advancement</caption><thead><tr><th>Level</th><th>Experience</th><th>Hit dice</th><th>Quellings a day</th></tr></thead><tbody>${rows.map(([l, x, h, q]) => `<tr class="${l === 3 ? 'me' : ''}"><td>${l}</td><td>${x}</td><td>${h}</td><td>${q}</td></tr>`).join('')}</tbody></table>`;
+const savesTable = `<table class="bk"><caption>Lantern Warden saves</caption><thead><tr><th>Level</th><th>Venom</th><th>Wands</th><th>Breath</th><th>Stone</th><th>Spells</th></tr></thead><tbody><tr class="me"><td>1 to 4</td><td>11</td><td>12</td><td>14</td><td>13</td><td>14</td></tr><tr><td>5 to 8</td><td>9</td><td>10</td><td>12</td><td>11</td><td>12</td></tr><tr><td>9 to 12</td><td>7</td><td>8</td><td>10</td><td>9</td><td>10</td></tr></tbody></table>`;
+const CLASS_PAGES = [
+  `${hb([['Requirements', 'None'], ['Prime score', 'Grit'], ['Hit dice', '1d6 a level'], ['Highest level', '12'], ['Armour', 'Light only'], ['Weapons', 'Any blunt weapon'], ['Languages', 'The common tongue, Reed-speech']])}
+   <p>Lantern Wardens keep the light the fen-dead fear. They walk first into the dark and last out of it, and the reed villages feed them for it.</p>
+   <div class="sh">Steady flame</div><p>A light a warden carries never gutters in wind or rain. It still burns out (see <span class="lk" role="link">Light and dark</span>).</p>
+   <div class="sh">Reed-speech</div><p>Wardens speak with the reed folk and the herons of the deep fen, though herons say little worth hearing.</p>`,
+  `${advTable(ADV)}${savesTable}`,
+  `<div class="sh">Quell the drowned</div><p>Once a turn the warden may raise the lantern and name the drowned: the <span class="lk" role="link">restless dead</span> within its light must answer. Roll 2d6 and read the Quelling table (see <span class="lk" role="link">Quell the drowned</span>).</p>
+   <table class="bk"><caption>Quelling</caption><thead><tr><th>Roll</th><th>The dead</th></tr></thead><tbody><tr><td>3 or less</td><td>Nothing answers.</td></tr><tr><td>4 to 8</td><td>The weakest falter.</td></tr><tr><td>9 to 11</td><td>The weakest sink back.</td></tr><tr><td>12</td><td>All within the light sink back.</td></tr></tbody></table>
+   <div class="sh">After reaching level 8</div><p>A warden may raise a lantern-house on a fen island. Reed folk come to live under its light, and 2d6 wardens-in-training ask to serve (see <span class="lk" role="link">Holdings</span>).</p>`,
+];
+const pagedPop = (title, pages, n, foot, o = {}) => `<div class="hd"><h2>${title}</h2>${X}</div>
+  <div class="pager"><span class="side${n === 1 ? ' none' : ''}" role="button" aria-label="Page ${n - 1}">${IC.left}</span><div>${pages[n - 1]}</div><span class="side${n === pages.length ? ' none' : ''}" role="button" aria-label="Page ${n + 1}">${IC.right}</span></div>
+  ${o.src === false ? '' : '<p class="src">From your setting\'s rules: Fen Almanac, pp. 18 to 19.</p>'}
+  <div class="ef">${o.phone ? `<span class="pfoot" style="margin-right:auto">${btn(IC.left, { sq: true, label: 'Previous page' })}<span class="pageno">${n} of ${o.of || pages.length}</span>${btn(IC.right, { sq: true, label: 'Next page' })}</span>` : `<span class="pageno">Page ${n} of ${pages.length}</span>`}${foot}</div>`;
+const B6 = tabDev('72-B6-class-pages-tablet', 'Player', 'Wren', playerTab(), { pop: pagedPop('Lantern Warden', CLASS_PAGES, 1, btn('Got it')) });
+const B6b = crop('72-B6b-class-page-2', `<div class="pop alone" style="width:var(--popup-width-max)">${pagedPop('Lantern Warden', CLASS_PAGES, 2, btn('Got it'))}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
+const KIN_PAGES = [
+  `${hb([['Requirements', 'Grit 9 or more'], ['Ability changes', 'Grit +1, Charm −1'], ['Classes', 'Any but the Bell-ringer'], ['Languages', 'The common tongue, Reed-speech']])}<p>The Bog folk live on stilts above the deep fen, and never learned to fear the water.</p>`,
+  `<div class="sh">Wader</div><p>Bog folk move through mud and shallow water at their full speed.</p><div class="sh">Lamp-eye</div><p>They see in the dark as far as a lantern throws its light, in shades of grey (see <span class="lk" role="link">Light and dark</span>).</p><div class="sh">Still-water lungs</div><p>A Bog folk counts their Grit twice when holding their breath in still water (see <span class="lk" role="link">Holding your breath</span>).</p>`,
+  `<table class="bk"><caption>Bog folk names</caption><thead><tr><th>d6</th><th>Name</th></tr></thead><tbody>${['Wren', 'Sedge', 'Tam', 'Mere', 'Rush', 'Heron'].map((x, i) => `<tr><td>${i + 1}</td><td>${x}</td></tr>`).join('')}</tbody></table>`,
+];
+const B7 = crop('72-B7-kindred-pages-creation', `<div class="pop alone" style="width:var(--popup-width-max)">${pagedPop('Bog folk', KIN_PAGES, 2, btn('Pick', { pri: true }))}</div>`, 'calc(var(--popup-width-max) + var(--space-6))');
 
-// ---- C. Prepare: the full list (item 15) ----
+// ---- C. Prepare: the full list (item 15); a prepared spell's name bold (finding 12) ----
 const SP = [['Still water', 1], ['Reed-speech', 0], ['Mist cloak', 1], ['Mud grip', 0], ['Lantern ward', 0], ['Call the heron', 0], ['Dry tinder', 0], ['Drown-sight', 0, 'From your patron']];
 const prepare = (o = {}) => `<h3 class="sec">Level 1</h3><p class="sub" style="margin:0 0 var(--space-2)">${o.none ? '0' : '2'} of 3 prepared</p>
-  ${(o.none ? SP.map(([n, , x]) => [n, 0, x]) : SP).map(([n, c, x]) => `<div class="row"><span class="w">${n}${x ? `<small>${x}</small>` : ''}</span><span class="count">${btn('−', { sq: true, label: `One fewer ${n}` })}<b>${c}</b>${btn('+', { sq: true, label: `One more ${n}` })}</span></div>`).join('')}`;
+  ${(o.none ? SP.map(([n, , x]) => [n, 0, x]) : SP).map(([n, c, x]) => `<div class="row"><span class="w">${c ? `<b>${n}</b>` : n}${x ? `<small>${x}</small>` : ''}</span><span class="count">${btn('−', { sq: true, label: `One fewer ${n}` })}<b>${c}</b>${btn('+', { sq: true, label: `One more ${n}` })}</span></div>`).join('')}`;
 const C1 = tabDev('72-C1-prepare-full-list-tablet', 'Player', 'Prepare', `<div style="max-width:calc(var(--space-8) * 10)">${prepare()}</div>`);
+const C2 = crop('72-C2-minus-at-zero', `<div class="pop alone" style="width:calc(var(--space-8) * 6);font-family:var(--font-body)"><div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Mud grip</h2>${X}</div><p>Mud grip isn’t prepared, so there is none to take off.</p><div class="ef">${btn('Got it')}</div></div>`, 'calc(var(--space-8) * 6 + var(--space-6))');
 
-// ---- D. the marching order: whole names (item 21) ----
-const mcard = (ini, name, hp, of, lt) => `<div class="mc" role="button" aria-label="${name}"><span class="disc">${ini}</span><span class="mn${name.length > 14 ? ' long' : ''}">${name}</span><span class="hpl">${hp} of ${of}</span><div class="bar"><i style="width:${Math.round(hp / of * 100)}%"></i></div><span class="lt">${lt}</span></div>`;
+// ---- D. the marching order: whole names (item 21); the figures pinned to the card's foot (finding 9) ----
+const mcard = (ini, name, h, of, lt) => `<div class="mc" role="button" aria-label="${name}"><span class="disc">${ini}</span><span class="mn${name.length > 14 ? ' long' : ''}">${name}</span><span class="mf"><span class="hpl">${h} of ${of}</span><div class="bar"><i style="width:${Math.round(h / of * 100)}%"></i></div><span class="lt">${lt}</span></span></div>`;
 const mo = `<h3 class="sec">Marching order</h3><div class="mo">${mcard('W', 'Wren', 19, 22, 'Torch, 4 turns')}${mcard('B', LONG, 0, 999, 'No light')}${mcard('T', 'Tam Siltwater', 7, 9, 'Lantern')}${mcard('O', 'Old Mother Heronfoot', 12, 12, 'No light')}</div>`;
 const D1 = tabDev('72-D1-marching-order-tablet', 'Scene', 'The Drowned Steps', mo);
 
-// ---- E. the bonus band's time left (#715) and the end card's +N (#716) ----
+// ---- E. #715, #716 ----
 const bandTile = `<div class="hprow" style="margin-top:0"><span class="k">Hit points</span><span class="v">19 of 22</span></div><div class="bar"><i style="width:86%"></i></div>
   <div class="band"><b>+4 bonus</b><span class="pips"><i></i><i></i><i></i><i></i></span><span class="src">Bark hide, 6 turns left</span></div>
   <div class="band" style="margin-top:var(--space-2)"><b>+1 bonus</b><span class="pips"><i></i></span><span class="src">Bark hide, 1 turn left</span></div>
@@ -382,107 +439,115 @@ const endCard = `<div class="card"><h4>Expedition ended</h4><p style="margin:0 0
   <div style="display:flex;justify-content:flex-end;margin-top:var(--space-2)">${btn('Done', { pri: true })}</div></div>`;
 const E2 = crop('72-E2-end-card-bonus', endCard, 'calc(var(--space-8) * 8)');
 
-// ---- G. the GM: Depart's method (item 9) and the session number (item 12) ----
+// ---- G. the GM: Depart's method (fx2-24), the session number (fx2-25) ----
 const RAIL_G = [['fire', 'Scene'], ['crown', 'Players'], ['sack', 'Rules']];
-const M = [['Turn by turn', 'In a dungeon or a ruin: 10-minute turns.'], ['Day by day', 'Over open country: a day at a time.'], ['Point to point', 'From place to place on a known road.'], ['By boat', 'Down the channels: the current sets the pace.']];
-const departA = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Depart</h2><span class="x" role="button" aria-label="Close">✕</span></div>
-  <span class="lbl">Where?</span><div class="field">The Drowned Steps ${IC.chevd}</div>
-  <span class="lbl">Exploration method</span><div class="grid2">${M.map(([n], i) => btn(n, { on: i === 3 })).join('')}</div>
+const M = ['Turn by turn', 'Day by day', 'Point to point', 'By boat'];
+// finding 19: Where? reads as a picker, its chevron at the field's end. Finding 10 (second half): the chosen method says where it came from
+const depart = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Depart</h2>${X}</div>
+  <span class="lbl">Where?</span><div class="field" role="button" aria-label="Where? The Drowned Steps. Change" style="justify-content:space-between">The Drowned Steps ${IC.chevd}</div>
+  <span class="lbl">Exploration method</span><div class="grid2">${M.map((n, i) => btn(n, { on: i === 3 })).join('')}</div>
+  <p class="sub" style="margin:var(--space-2) 0 0">By boat is the Drowned Steps’ own way in, from the adventure.</p>
   <div class="ef">${btn('Depart', { pri: true })}</div>`;
-const departB = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Depart</h2><span class="x" role="button" aria-label="Close">✕</span></div>
-  <span class="lbl">Where?</span><div class="field">The Drowned Steps ${IC.chevd}</div>
-  <span class="lbl" id="em">Exploration method</span><div role="radiogroup" aria-labelledby="em">${M.map(([n, s], i) => `<div class="radio" role="radio" aria-checked="${i === 3}"><span class="o${i === 3 ? ' on' : ''}"></span><span>${n}<small>${s}</small></span></div>`).join('')}</div>
-  <div class="ef">${btn('Depart', { pri: true })}</div>`;
-const G1 = crop('72-G1-depart-A', `<div class="pop alone" style="width:calc(var(--space-8) * 8);font-family:var(--font-body)">${departA}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
-const G1b = crop('72-G1b-depart-B', `<div class="pop alone" style="width:calc(var(--space-8) * 8);font-family:var(--font-body)">${departB}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
-const sessHead = (n) => `<div style="display:flex;align-items:center;gap:var(--space-2)"><span class="btn" role="button" aria-label="Session ${n}. Change the number" style="border-color:transparent;padding:0 var(--space-2);font-family:var(--font-heading);font-size:var(--text-20)">Session ${n}</span><span class="sub">Day 14 of Thaw · No light</span></div><div class="nm" style="font-size:var(--text-24)">The Drowned Steps</div>`;
-const sessPop = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Session number</h2><span class="x" role="button" aria-label="Close">✕</span></div>
-  <div style="display:flex;gap:var(--space-2);align-items:center"><div class="field" style="width:calc(var(--space-8) * 2);font-size:var(--text-24);font-weight:var(--weight-bold)">2</div>${btn('Set', { pri: true })}${btn('Cancel')}</div>
-  <p class="sub" style="margin:var(--space-2) 0 0;font-family:var(--font-body)">The next session will be 3.</p>`;
-const G2 = (m) => `<div class="dev tab ${m}" data-shot="72-G2-session-number-tablet-${m}">${rail('Scene', RAIL_G)}<div class="main">${topRow('Scene', '‹ The Reed Marches')}<div class="page">${sessHead(4)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(6)}</div></div></div><div class="scrim"></div><div class="pop" style="width:auto;font-family:var(--font-body)">${sessPop}</div></div>`;
-const G3 = tabDev('72-G3-session-number-set-tablet', 'Scene', 'Scene', `${sessHead(2)}<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line</span></div>'.repeat(6)}</div>`, { rail: RAIL_G, toast: toast('Session 4 is now Session 2.') });
+const G1 = crop('72-G1-depart-grid', `<div class="pop alone" style="width:calc(var(--space-8) * 8);font-family:var(--font-body)">${depart}</div>`, 'calc(var(--space-8) * 8 + var(--space-6))');
+// finding 6: "Session 4" marked as the links are; ✕ alone closes; Set the one button
+const sessHead = (n) => `<div style="display:flex;align-items:center;gap:var(--space-2)"><span class="lk" role="button" aria-label="Session ${n}. Change the number" style="display:inline-flex;align-items:center;min-height:var(--tap);font-family:var(--font-heading);font-size:var(--text-20)">Session ${n}</span><span class="sub">Day 14 of Thaw · No light</span></div><div class="nm" style="font-size:var(--text-24)">The Drowned Steps</div>`;
+const sessPop = `<div class="hd"><h2 style="font-family:var(--font-heading);color:var(--ink)">Session number</h2>${X}</div>
+  <div style="display:flex;gap:var(--space-2);align-items:center"><div class="field" style="width:calc(var(--space-8) * 2);font-size:var(--text-24);font-weight:var(--weight-bold)">2</div>${btn('Set', { pri: true })}</div>
+  <p class="sub" style="margin:var(--space-2) 0 0;font-family:var(--font-body)">The next session will be 3. Session 2 is in the log already: both stay, each with its date.</p>`;
+const lines = (k) => `<div style="margin-top:var(--space-3)">${'<div class="row"><span class="w">A place line, behind the pop-up</span></div>'.repeat(k)}</div>`;
+const G2 = tabDev('72-G2-session-number-tablet', 'Scene', 'Scene', `${sessHead(4)}${lines(6)}`, { rail: RAIL_G, pop: sessPop, popStyle: 'width:auto;font-family:var(--font-body)' });
+const G3 = tabDev('72-G3-session-number-set-tablet', 'Scene', 'Scene', `${sessHead(2)}${lines(6)}`, { rail: RAIL_G, toast: toast('Session 4 is now Session 2.') });
 
-// ---- H. the pack import (items 10, 10a): the screen at its top; one card for the import, in progress and done ----
+// ---- H. the pack import (fx2-11, fx2-25): the screen at its top; one card for the import ----
 const libRows = `${['Fen Almanac · setting rules', 'Reed Marches homebrew · your own', 'The Lantern Cellar · adventure'].map((n) => `<div class="row"><span class="w"><b>${n.split(' · ')[0]}</b><small>${n.split(' · ')[1]}</small></span>${btn('Browse')}</div>`).join('')}`;
-const libTop = (pri = true) => `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4)">${btn('Import a file…', { pri })}${btn('Make a pack')}</div>`;
+const newRow = `<div class="row" style="background:var(--selected)"><span class="w"><b>The Sunken Mill</b><small>adventure · new</small></span>${btn('Browse')}</div>`;
+// finding 5: Import a file… steps down while the card shows; a second tap is answered
+const libTop = (pri = true) => `<div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-4);flex-wrap:wrap">${btn('Import a file…', { pri })}${btn('Make a pack')}</div>`;
 const importing = `<div class="result" role="status"><div class="h">Importing The Sunken Mill…</div><p class="sub" style="margin:var(--space-1) 0 0">Saving its maps: 3 of 5.</p><div class="prog"><i style="width:60%"></i></div></div>`;
-const imported = `<div class="result" role="status"><div class="h"><span class="tick">✓</span>The Sunken Mill is in your library.</div>
+// finding 20: the icon set's tick, not a glyph
+const imported = (open) => `<div class="result" role="status"><div class="h"><span class="tick">${IC.check}</span>The Sunken Mill is in your library.</div>
   <p style="margin:var(--space-1) 0 var(--space-2)">An adventure: 14 places, 22 people and creatures, 9 tables and 5 maps.</p>
-  <div class="fold" role="button" aria-expanded="false">${IC.chev}<span>3 things the pack didn't say clearly</span></div>
+  <div class="fold" role="button" aria-expanded="${!!open}">${open ? IC.chevd : IC.chev}<span>3 things the pack didn’t say clearly</span></div>
+  ${open ? `<ul style="margin:0 0 var(--space-2);padding-left:var(--space-5)"><li>The Mill-race names a map that isn’t in the file. Add it from the Mill-race’s page, with + Map.</li><li>Old Gristle’s stat line names a weapon the pack doesn’t have. Its damage shows as the pack wrote it; roll it at the table.</li><li>Two tables share the name “Mill sounds”. Both are kept; each says its page.</li></ul>` : ''}
   <div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn('Close')}${btn('Browse it', { pri: true })}</div></div>`;
-const H1 = tabDev('72-H1-importing-tablet', 'Library', 'Library', `${libTop()}${importing}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
-const H2 = tabDev('72-H2-imported-tablet', 'Library', 'Library', `${libTop(false)}${imported}<div class="row" style="background:var(--selected)"><span class="w"><b>The Sunken Mill</b><small>adventure · new</small></span>${btn('Browse')}</div>${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
-const importedOpen = imported.replace('aria-expanded="false">' + IC.chev, 'aria-expanded="true">' + IC.chevd).replace('<div style="display:flex;gap:var(--space-2);justify-content:flex-end">', `<ul style="margin:0 0 var(--space-2);padding-left:var(--space-5)"><li>The Mill-race names a map that isn't in the file. It has no map until you add one.</li><li>Old Gristle's stat line names a weapon the pack doesn't have. It shows as words only.</li><li>Two tables share the name "Mill sounds". Both are kept.</li></ul><div style="display:flex;gap:var(--space-2);justify-content:flex-end">`);
-const H3 = crop('72-H3-imported-notes-open', importedOpen, 'calc(var(--space-8) * 11)');
+const H1 = tabDev('72-H1-importing-tablet', 'Library', 'Library', `${libTop(false)}${importing}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns', toast: toast('One import at a time: The Sunken Mill is still saving its maps.', false) });
+const H2 = tabDev('72-H2-imported-tablet', 'Library', 'Library', `${libTop(false)}${imported(false)}${newRow}${libRows}`, { rail: [['sack', 'Library']], back: '‹ Campaigns' });
+const H3 = crop('72-H3-imported-notes-open', imported(true), 'calc(var(--space-8) * 11)');
 
-// ---- P. the phone ----
-const P1 = phoneDev('72-P1-player-tab-375', 'Player', 'Wren', playerTab({ big: true, level: 'Overloaded', coins: '999 of 800 coins', fill: 100 }));
-const P2 = (m) => `<div class="dev ph ${m}" data-shot="72-P2-item-weapon-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Wren’s pack</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span>Player</span><span>Scene</span><span class="on">Pack</span></div><div class="scrim"></div><div class="pop">${sling}</div></div>`;
-const P3 = (m) => `<div class="dev ph ${m}" data-shot="72-P3-class-tables-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Wren</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span class="on">Player</span><span>Scene</span><span>Pack</span></div><div class="scrim"></div><div class="pop">${classPop('Tables', btn('Got it'))}</div></div>`;
+// ---- P. the phone (Claude's) ----
+// finding 17: on the phone the notice comes under hit points
+const P1 = phoneDev('72-P1-player-tab-375', 'Player', 'Wren', playerTab({ phone: true, big: true, level: 'Overloaded', coins: '999 of 800 coins', fill: 100 }));
+const P2 = phoneDev('72-P2-item-weapon-375', 'Pack', 'Wren’s pack', '', { pop: sling });
+// P3: the class's long table on a phone: split between rows, its head row again, "(continued)" (fx2-29)
+const P3pages = [CLASS_PAGES[0], advTable(ADV.slice(0, 6)), advTable(ADV.slice(6), true), savesTable, CLASS_PAGES[2]];
+const P3 = phoneDev('72-P3-class-pages-375', 'Player', 'Wren', '', { pop: pagedPop('Lantern Warden', P3pages, 3, btn('Got it'), { phone: true }) });
 const P4 = phoneDev('72-P4-marching-order-375', 'Scene', 'The Drowned Steps', mo);
-const P5 = (m) => `<div class="dev ph ${m}" data-shot="72-P5-depart-375-${m}"><div class="pbar"><span class="ico">${IC.menu}</span><span class="t">Downtime</span><span class="ico">${IC.more}</span></div><div class="page"></div><div class="tabbar"><span class="on">Scene</span><span>Players</span><span>Rules</span></div><div class="scrim"></div><div class="pop" style="font-family:var(--font-body)">${departA}</div></div>`;
+const P5 = phoneDev('72-P5-depart-375', 'Scene', 'Downtime', '', { tabs: ['Scene', 'Players', 'Rules'], pop: depart, popStyle: 'font-family:var(--font-body)' });
 const P6 = phoneDev('72-P6-prepare-375', 'Player', 'Prepare', prepare({ none: true }));
-const P7 = phoneDev('72-P7-imported-375', 'Library', 'Library', `${libTop(false)}${imported}${libRows}`, { tabs: ['Library'] });
+// findings 16 and 18: the new pack's row drawn; no tab bar where the Library is the one place
+const P7 = phoneDev('72-P7-imported-375', 'Library', 'Library', `${libTop(false)}${imported(false)}${newRow}${libRows}`, { noTabs: true });
 
 // ---- greyscale ----
 const GS = (m) => `<div class="${m}" data-shot="72-GS-greyscale-${m}" style="display:inline-block;background:var(--page);padding:var(--space-4);border-radius:var(--radius-sheet)"><div class="grey" style="display:flex;flex-direction:column;gap:var(--space-3);width:calc(var(--space-8) * 7)">
-  <div class="tabs" style="font-family:var(--font-body)"><span class="on">About</span><span>Tables (3)</span></div>
   <div class="band"><b>+4 bonus</b><span class="pips"><i></i><i></i><i></i><i></i></span><span class="src">Bark hide, 6 turns left</span></div>
-  ${notice1}<div class="grid2">${M.map(([n], i) => btn(n, { on: i === 3 })).join('')}</div>${btn(IC.star, { sq: true, on: true, label: 'Pinned' })}</div></div>`;
+  ${notice1}${lightline}<div class="grid2">${M.map((n, i) => btn(n, { on: i === 3 })).join('')}</div>${btn(IC.star, { sq: true, on: true, label: 'Pinned' })}</div></div>`;
 
 document.getElementById('out').innerHTML = `
 <h1>Page 72: fixes loop 2, sitting A</h1>
 <div class="note">
-<p><b>Not approved.</b> Drawn 2026-12-07 for <code>../../rulings/fixes-loop-2-a-2026-12-07.md</code> (fx2-1 to fx2-14) and the intent <code>../../../intents/fixes-loop-2-2026-12-07.md</code>. Tablet landscape first (Francis approves it); the PC does not differ (the pop-ups stop at 720 px, the Player tab keeps its two columns); the phone frames (P) are Claude's to approve after Home Two's audit. The critique and the phone audit are on this page, after GS: from the impeccable skill, run by Home Two on 7 Dec (findings 1 to 21).</p>
-<p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons; the setting book is "Fen Almanac". Hard rule 10: no confirm, no disabled button; every change keeps its toast and Undo.</p>
-<p><b>Items with no frame:</b> 5 (burden missing) is a reading fault, drawn here only as the tile it brings back (A1); 8 (the star in the player's own view) is the GM's view's star, as built, drawn in B1; 10a (jump to the top) is H1 and H2's place on the screen; G3, G6, G7, G59 and G71 are data and logic only. Item 2 is drawn in A1: "Background".</p>
+<p><b>Not approved.</b> Drawn 2026-12-07 for <code>../../rulings/fixes-loop-2-a-2026-12-07.md</code> (fx2-1 to fx2-29) and the intent <code>../../../intents/fixes-loop-2-2026-12-07.md</code>; <b>redrawn the same day (pass 4)</b> to every ruling since (fx2-15 to fx2-29) and to Home Two’s critique and phone audit (below the frames). Tablet landscape first (Francis approves it); the PC does not differ (the pop-ups stop at 720 px, the Player tab keeps its two columns); the phone frames (P) are Claude’s to approve.</p>
+<p><b>Findings applied in pass 4:</b> 1 (the whole Encumbrance tile opens the levels), 3 (fix chosen: the notice’s place is kept; while the light lasts it holds a quiet line, “Torch lit, 4 turns left”, so nothing under it moves), 4, 5, 6, 7, 9, 10 (its second half: the chosen method says where it came from), 11, 12, 13, 14, 15; on the phone, 16 to 21. Overtaken by rulings: 2 (fx2-16: no line under an always-on bonus), 8 (the tables are now the book’s pages, the character’s row bold in each), 10’s first half.</p>
+<p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons; the setting book is “Fen Almanac”; the Lantern Warden’s and the Bog folk’s pages are invented, not any book’s. Hard rule 10: no confirm, no disabled button; every change keeps its toast and Undo.</p>
+<p><b>Items with no frame:</b> 5 (burden missing) is a reading fault, drawn only as the tile it brings back; 8 (the star in the player’s own view) is drawn in B1; G3, G6, G7, G59 and G71 are data and logic only.</p>
 </div>
 
 <h1>A. The Player tab (tablet landscape)</h1>
-${frame('72-A1', '<b>Items 1, 2, 3, 5, 6a, 20.</b> Details: no Hit dice; each line one 44 px row, the gap between rows gone (the dotted rule parts them); "Background" in the singular (item 2). Saves: the modifier under the number, as Scores have theirs ("+4 kindred", item 3: what is counted in, ⚑ new 2). Movement, and beside it the burden under its own heading, "Encumbrance" (item 6a, ⚑ new 1), its level’s name the tap that opens the table (6b). The notice at the top is the notice itself, "No light" and its one action, "Light a torch" (item 20, fx2-9).', pair(A1))}
-${frame('72-A2', '<b>Item 6b.</b> The burden’s pop-up: the levels have names, so the table’s Level column no longer repeats Up to. With no names in the pack, the app’s words (fx2-8; the words are ⚑ new 3): Unburdened, Light load, Burdened, Overloaded. The character’s row bold, as built.', pair(A2))}
-${frame('72-A2b', '<b>Item 6b, the pack’s own names</b> where it gives them (invented: Fleet, Laden, Weighed down, Staggering).', pair(A2b))}
-${frame('72-A3', '<b>Item 20, tapped.</b> One tap lit the torch: the notice goes, the toast says it with the count, and Undo. With two notices or more the button reads "2 notices" and opens the Notices sheet as built (drawn in the greyscale strip and below).', pair(A3))}
-${frame('72-A3b', '<b>Item 20, several.</b> The count, then the sheet as built.', pair(crop('72-A3b-two-notices', notice2, 'calc(var(--space-8) * 7)')))}
+${frame('72-A1', '<b>Items 1, 2, 3, 5, 6, 20.</b> Details: no Hit dice; each line one 44 px row; “Background”; a line that opens an entry is a button, the whole row (finding 21). Saves as built (fx2-16): each number is the one to roll, an always-on bonus already counted in (Spells 10: the class’s 14 and the Bog folk’s +4); a line only for a bonus that holds at times (“9 vs rot”, 12 px, the named exception). The burden under its own heading, the pack’s word, else “Encumbrance” (fx2-15); the whole tile opens the levels (finding 1). The notice at the top is the notice itself and its action (fx2-9).', pair(A1))}
+${frame('72-A2', '<b>The levels’ pop-up (fx2-17).</b> The setting has the rule but names no level, so the names come from another pack loaded in the campaign, and the pop-up says which. No pack names them: the level reads as built (its limit), and the checker warns the pack’s maker. The limit’s line in plain words (finding 13).', pair(A2))}
+${frame('72-A2b', '<b>The setting’s own word and names</b> (invented: “Load”; Fleet, Laden, Weighed down, Staggering): no “Level names” line.', pair(A2b))}
+${frame('72-A3', '<b>Item 20, tapped; finding 3.</b> One tap lit the torch: the toast says it with the count, and Undo. The notice’s place now holds a quiet line while the light lasts, so Scores, Saves and the rest stay where they were. When the light goes out, “No light” comes back in the same place.', pair(A3))}
+${frame('72-A3b', '<b>Item 20, several.</b> The count, then the Notices sheet as built.', pair(crop('72-A3b-two-notices', notice2, 'calc(var(--space-8) * 7)')))}
+${frame('72-A4', '<b>A save’s pop-up (fx2-16).</b> The base and every modifier, each on its own line in the book’s own sign, the number each moves the target by at the right, then the number to roll. The figures are invented.', pair(A4))}
 
 <h1>B. Pop-ups</h1>
-${frame('72-B1', '<b>Item 4.</b> A pinned entry’s Move up and Move down: two 44 px icon buttons at the foot’s start (named for a screen reader “Move Lamp-eye up”), Got it at its end. <b>Item 8:</b> the star at the head, in the player’s own view as in the GM’s.', pair(B1))}
-${frame('72-B2', '<b>Item 7a.</b> An ability in book format (cef-1, cef-10): the name in red, its sub-headings, a list, a book table, the uses with their dots. No roll control: 7b is parked (fx2-13).', pair(B2))}
-${frame('72-B3', '<b>Item 11.</b> A pop-up always fits the screen: on a tablet or PC it is centred in the screen, whatever the page behind has scrolled to, never taller than the screen less 24 px top and bottom; a long one keeps its name and its foot in view and its words scroll inside it. On a phone the sheet rises from the foot, at most 90% high, the same way (P2).', pair(B3))}
-${frame('72-B4', '<b>Item 16, a weapon.</b> No raw field. The description first (italic, the pack’s words), then Weapon, Damage, every quality written out in full (fx2-7: no tap to read one), Cost and Weight; the source. The rolls and the actions as built, under it. The star is the pin, as built.', pair(B4))}
-${frame('72-B5', '<b>Item 16, the other kinds</b> (fx2-6): armour (Armour, Armour class, its qualities), gear (Gear, what it does), treasure (Value in place of Cost). Each shows only the fields it has: no empty label.', pair(B5))}
-${frame('72-B6', '<b>Item 19, from Details.</b> Tapping the class’s name opens its pop-up with two tabs, About and Tables. Tables shows the class’s tables in book format, the character’s own row bold. Which tables: ⚑ new 4. The tab is not drawn when there is no table.', pair(B6))}
-${frame('72-B7', '<b>Item 19, in creation.</b> The same pop-up, About first, the foot Pick (the accent), as the creation entry format draws it. The kindred’s pop-up takes the same two tabs.', pair(B7))}
+${frame('72-B1', '<b>Item 4, finding 15.</b> Move up and Move down: two 44 px icon buttons at the foot’s start, with the words “Order in At hand” before them. <b>Item 8:</b> the star at the head, in the player’s own view as in the GM’s.', pair(B1))}
+${frame('72-B2', '<b>Item 7a.</b> An ability in book format (cef-1, cef-10). The uses in words alone, “1 of 3 left today” (finding 7). A cross-reference is a link. No roll control: 7b is parked.', pair(B2))}
+${frame('72-B3', '<b>Item 11, finding 11.</b> A long pop-up fits the screen: centred whatever the page behind has scrolled to, never taller than the screen less 24 px top and bottom; its name and foot stay, its words scroll inside it (the bar at its right). A short pop-up hugs its words.', pair(B3))}
+${frame('72-B4', '<b>Item 16, a weapon; finding 14.</b> No raw field: the description, Weapon, Damage, every quality written out (fx2-7), Cost and Weight, the source. The ammunition’s count on its own line; the button says “Fire one”.', pair(B4))}
+${frame('72-B5', '<b>Item 16, the other kinds</b> (fx2-6): armour, gear, treasure, each with only the fields it has.', pair(B5))}
+${frame('72-B6', '<b>Item 19: a class’s info, from Details (fx2-18 to fx2-22, fx2-26).</b> The book’s spread, in book format, from its first page: the header block, its words, a cross-reference as a link. No tabs. A chevron at each side turns the page; on the first page there is none at the left (not a disabled button: nothing to go back to). “Page 1 of 3” in the foot.', pair(B6))}
+${frame('72-B6b', '<b>Page 2.</b> The pages break where the screen fills, by the clean-break rule (fx2-29): the advancement table fits a page, so it is never split; the character’s row bold in both tables.', pair(B6b))}
+${frame('72-B7', '<b>A kindred, in creation (fx2-27).</b> The same pages and chevrons, its own spread; Pick the accent on every page. A pack with no spread keeps today’s pop-up and its Tables tab (fx2-28; not redrawn).', pair(B7))}
 
 <h1>C. Prepare (item 15)</h1>
-${frame('72-C1', '<b>Item 15.</b> The full list, every spell its own row with − and + (44 px each), the patron’s spell marked under its name; no “N more at level 1” row. This replaces Prepare’s folded row in its approved frame (fx2-14).', pair(C1))}
+${frame('72-C1', '<b>Item 15, finding 12.</b> The full list, every spell its own row with − and +; a prepared spell’s name bold; the patron’s spell marked under its name; no “N more at level 1” row (fx2-14).', pair(C1))}
+${frame('72-C2', '<b>Finding 12: − at 0.</b> The button stays tappable (hard rule 10) and says why nothing happens.', pair(C2))}
 
 <h1>D. The marching order (item 21)</h1>
-${frame('72-D1', '<b>Item 21.</b> Names wrap and show whole. A name over 14 letters steps down from 20 to 16 px; it still wraps as long as it needs. The messy card: a 45-letter name, 0 of 999.', pair(D1))}
+${frame('72-D1', '<b>Item 21, finding 9.</b> Names wrap and show whole; one over 14 letters steps down to 16 px. Hit points and the light are pinned to the card’s foot, so a row lines up whatever its names do. Messy: a 45-letter name, 0 of 999.', pair(D1))}
 
 <h1>E. Two follow-ups (#715, #716)</h1>
-${frame('72-E1', '<b>#715.</b> A bonus a clock ends says its time left in the band’s muted words: “Bark hide, 6 turns left”; “1 turn left”; in days where the clock reads days. A rest-ended one keeps “until you rest”.', pair(E1))}
-${frame('72-E2', '<b>#716.</b> The end card’s row a character: “6 of 8 +4 bonus” (the small bar’s words, as the party circle has them). A messy row: 999.', pair(E2))}
+${frame('72-E1', '<b>#715.</b> A bonus a clock ends says its time left: “Bark hide, 6 turns left”; “1 turn left”; in days where the clock reads days. A rest-ended one keeps “until you rest”.', pair(E1))}
+${frame('72-E2', '<b>#716.</b> The end card’s row a character: “6 of 8 +4 bonus”. Messy: 999.', pair(E2))}
 
 <h1>G. The GM</h1>
-${frame('72-G1 (A)', '<b>Item 9, option A.</b> The four methods as a 2 by 2 grid of equal buttons: never one left alone on a row. Five or six methods make three rows. ⚑ new 5.', pair(G1))}
-${frame('72-G1b (B)', '<b>Item 9, option B.</b> A list, one method a row, each with its one line from the pack: longer, but it says what each one is.', pair(G1b))}
-${frame('72-G2', '<b>Item 12.</b> “Session 4” in the header is a button: it opens a small pop-up, the number in a box, Set and Cancel (as the hit points’ pop-up). The line under says what follows.', pair(G2))}
-${frame('72-G3', '<b>Item 12, set.</b> The header reads “Session 2”, the toast says the change, with Undo; the log has the line. The next session started is 3. Whether a number can repeat an earlier one: ⚑ new 6.', pair(G3))}
+${frame('72-G1', '<b>Item 9 (fx2-24).</b> The methods as a 2 by 2 grid of equal buttons. Where? reads as a picker, its chevron at the end (finding 19). The chosen method says where it came from (finding 10, second half).', pair(G1))}
+${frame('72-G2', '<b>Item 12, finding 6.</b> “Session 4” is marked as a link and opens a small pop-up: the number and Set; ✕ closes. A number already used is allowed, and the line says so (fx2-25).', pair(G2))}
+${frame('72-G3', '<b>Item 12, set.</b> The header reads “Session 2”; the toast, with Undo; the log keeps both Session 2s, each with its date.', pair(G3))}
 
-<h1>H. The pack import (items 10, 10a)</h1>
-${frame('72-H1', '<b>Importing.</b> The screen moves to its top as the import starts (10a): one card under Import a file, saying what it is doing, with a bar. Nothing else on the screen moves.', pair(H1))}
-${frame('72-H2', '<b>Imported.</b> The same card says what came in, in one line of counts; what the pack did not say clearly is folded under one line, not a list of field names (gap list 70’s “reads like a bug list”); the new pack’s row is marked under it. Browse it is the accent. Missing pictures keep their own panel, as built (fxl-9, fxl-11, fxl-12). Which import screens looked like bugs: ⚑ new 7.', pair(H2))}
-${frame('72-H3', '<b>The fold opened.</b> One plain sentence each: what is wrong and what it means at the table. No field name.', pair(H3))}
+<h1>H. The pack import (fx2-11, fx2-25)</h1>
+${frame('72-H1', '<b>Importing; finding 5.</b> The screen moves to its top; one card says what it is doing, with a bar. Import a file… steps down while it runs; a second tap gets the toast drawn.', pair(H1))}
+${frame('72-H2', '<b>Imported.</b> What came in, in one line; what the pack did not say clearly, folded; the new pack’s row marked; Browse it the one accent. The tick is the icon set’s (finding 20).', pair(H2))}
+${frame('72-H3', '<b>The fold opened; finding 4.</b> Each line says what is wrong and what to do about it, or that nothing needs doing.', pair(H3))}
 
-<h1>P. Phone, 375 by 812 (Claude’s to approve, after Home Two’s audit)</h1>
-${frame('72-P1', '<b>The Player tab</b>, one column: Details, Scores in rows of three, the five Saves in rows of three, Movement and Encumbrance stacked. Messy: a save of 999, Overloaded at 999 of 800 coins.', pair(P1))}
-${frame('72-P2, P3', '<b>P2</b> the weapon pop-up as a sheet from the foot, at most 90% high: its head and foot stay, the words scroll (item 11). <b>P3</b> the class’s Tables tab: the six-column table fits the sheet’s 343 px with 4 px cell padding (measured).', quad(P2, P3))}
-${frame('72-P4, P5', '<b>P4</b> the marching order two cards a row, a 45-letter name whole. <b>P5</b> Depart, option A: the 2 by 2 grid holds at 375 px.', quad(P4, P5))}
-${frame('72-P6, P7', '<b>P6</b> Prepare, nothing prepared yet (0 of 3). <b>P7</b> the import’s card on the phone.', quad(P6, P7))}
+<h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
+${frame('72-P1', '<b>The Player tab</b>, one column; the notice under hit points (finding 17). Messy: a save of 999, Overloaded at 999 of 800 coins.', pair(P1))}
+${frame('72-P2, P3', '<b>P2</b> the weapon as a sheet from the foot, at most 90% high. <b>P3</b> the class’s pages on a phone (fx2-20, Claude’s): the chevrons sit in the foot beside the page count, in the thumb’s reach, so the words keep the sheet’s width. The advancement table is longer than a phone page, so it splits between rows: page 3 carries its head row again and “(continued)” (fx2-29). The saves table takes the next page whole.', quad(P2, P3))}
+${frame('72-P4, P5', '<b>P4</b> the marching order, two cards a row, the figures at each card’s foot. <b>P5</b> Depart: the grid holds at 375 px.', quad(P4, P5))}
+${frame('72-P6, P7', '<b>P6</b> Prepare, nothing prepared (0 of 3). <b>P7</b> the import’s card with the new pack’s row (finding 16); no tab bar, the Library being the one place (finding 18).', quad(P6, P7))}
 
 <h1>GS. Colour alone (greyscale)</h1>
-${frame('72-GS', '<b>No distinction rests on colour alone:</b> the tab on is bold with a bar under it; the bonus band has its words; the notice has its sign and its words; the chosen method and the star are filled and edged. The strip, grey, for Francis to judge.', pair(GS))}
+${frame('72-GS', '<b>No distinction rests on colour alone:</b> the bonus band has its words; the notice its sign and words, the light line its flame and words; the chosen method and the star are filled and edged. Finding 10’s first half (a stronger mark on the chosen method) was overtaken; the strip is here for Francis to judge.', pair(GS))}
 
 <h1>Critique (impeccable)</h1>
 <div class="note"><p><b>From the impeccable skill: <code>critique</code> on the tablet frames (A1 to H3), <code>audit</code> on the phone frames (P1 to P7), with Hallmark’s rules where they fit.</b> Run by Home Two on 7 Dec, on 7fcfb5b4, in a fresh checkout. Each frame was looked at in light; the dark frames were measured, and looked at where a finding needed it. The skill here is its condensed port: no detector or linter ran. There are no PC frames (the page says the PC does not differ), so the tablet frames stand for both. The ⚑ D1 to D7 are not answered here. Findings are numbered for Francis to pick by number.</p></div>
@@ -526,36 +591,25 @@ ${frame('72-GS', '<b>No distinction rests on colour alone:</b> the tab on is bol
 <li><b>Low. The Details links are plain text in the drawing</b> (P1, A1). “Bog folk”, “Lantern Warden” and “Reed cutter” have no button role, and their rows are 50 px. Fix offered, for the build: the whole row is the button, named for a screen reader. (<code>audit</code>)</li>
 </ol>
 <p><b>Phone verdict:</b> no fault stops it. Claude’s approval waits for 1, 16 and 17, and for ⚑ D1 to D7. The tablet frames are Francis’s.</p></div>
-<h1>Self-review (the drawer’s; not the critique)</h1>
+
+<h1>Self-review (the drawer’s, pass 4)</h1>
 <table class="sc">
 <tr><th>Check</th><th>What I found</th></tr>
 <tr><td>Contrast (measured from the tokens)</td><td id="contrast">computed below</td></tr>
-<tr><td>44 px targets, 8 px apart</td><td>Every button, row, tab and the notice is 44 px or more; − and + on Prepare are 44 px and 8 px apart; the HP buttons 56 px. Move up and Move down are 44 px squares, 8 px apart. Links in Details sit in 44 px rows.</td></tr>
-<tr><td>375 px</td><td>P1 to P7, measured in Chromium (7 Dec): no element passes a phone's right edge. P3's six-column saves table first ran 4 px over the sheet's 343 px; on a phone a book table's cells take 4 px padding, and all three tables now fit 343 px with no sideways scroll.</td></tr>
-<tr><td>Messy data</td><td>A 45-letter name (D1, P4, E2), 0 and 999 (D1, E2, P1), a save of 999 (P1), Overloaded past the limit (P1), nothing prepared (P6).</td></tr>
-<tr><td>Every state</td><td>Importing and imported (H1, H2); no notice (A3); several notices (A3b); a class with no table (no tab, said in B6); an item kind with fewer fields (B5). Not drawn: the import failing (as built), offline (as built), the session number refused.</td></tr>
-<tr><td>Heuristics</td><td>Status: the import card, the toasts. Match: “Background”, the level names. Control: Undo on the torch and the session number. Consistency: Move up and down as icons where the foot already uses icons; the class tabs in Segmented’s look. Minimal: Hit dice gone from Details (they stay in the class’s pop-up). Not checked: Help (no new help).</td></tr>
-<tr><td>Hard rule 10, one accent</td><td>No confirm; no disabled button. One accent a screen: Fire one (B4), Pick (B7), Depart (G1), Set (G2), Done (E2), Import a file… (H1), Browse it (H2: Import a file… steps down to secondary while the result card shows).</td></tr>
-<tr><td>Not drawn</td><td>The PC (no difference). Motion of the jump to the top. A real screen reader. Any word of a real pack.</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>Every button, row and chevron is 44 px or more (the side chevrons 44 by 88); the Encumbrance tile is 64 px tall; the Session link’s tap box 44 px; − and + 44 px, 8 px apart.</td></tr>
+<tr><td>375 px</td><td>P1 to P7, measured in Chromium: see the check line under this table.</td></tr>
+<tr><td>Messy data</td><td>A 45-letter name (D1, P4, E2), 0 and 999 (D1, E2, P1), Overloaded past the limit (P1), nothing prepared (P6), a 12-row table split on a phone (P3).</td></tr>
+<tr><td>Every state</td><td>Importing, a second import, imported (H1 to H3); a notice, the light lasting, several notices (A1, A3, A3b); a first page and a middle page (B6, B6b, B7, P3); − at 0 (C2). Not drawn: the last page (no right chevron, as the first has no left); a pack with no spread (as built).</td></tr>
+<tr><td>One accent</td><td>Fire one (B4), Pick (B7), Depart (G1), Set (G2), Done (E2), Browse it (H2). H1 has none while the import runs.</td></tr>
+<tr><td>Not drawn</td><td>The PC (no difference); swiping between pages; a screen reader’s reading of a page turn; any word of a real book.</td></tr>
 </table>
-
-
-<h1>Left open (⚑, for the driver to ask)</h1>
-<div class="note"><ol>
-<li>${F} The burden’s heading word (A1, A2). A: “Encumbrance”, the tile and the pop-up both (Francis’s word) · B: “Burden”, as built · C: the pack’s own word, else “Encumbrance”.</li>
-<li>${F} The line under a save (A1). A: what is counted in, named (“+4 kindred”) · B: the signed figure alone (“+4”) · C: only a bonus that holds at times, as built.</li>
-<li>${F} The app’s level words when the pack gives none (A2). A: Unburdened, Light load, Burdened, Overloaded (more levels: “Level 5”) · B: the speed as the name (“90 feet”) · C: the pack must name them (pack checker warns).</li>
-<li>${F} Which tables a class shows (B6). A: the pack lists them on the class (a new field, as places have) and the app adds the class’s own advancement and saves · B: the pack’s list only · C: the class’s own data only.</li>
-<li>${F} Depart’s method (G1). A: the 2 by 2 grid · B: the list with one line each.</li>
-<li>${F} A session number that repeats an earlier one (G3). A: allowed, the log keeps both · B: refused with its reason.</li>
-<li>${F} Which import screens looked like bugs (H2). A: redo the whole result as H1 to H3 · B: only the notes · C: Francis shows a picture first.</li>
-</ol></div>
+<p class="note" id="measure"><b>The 375 px check</b> (Chromium, pass 4): every phone frame is 375 by 812 with nothing past either edge; no pop-up wider than its screen; every button 44 px or more; P3’s tables fill the sheet’s 343 px exactly, with no sideways scroll; each pop-up sits inside its screen (the tablet’s long one 34 px from the top and from the foot).</p>
 `;
 const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
 const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
-const TK = { light: { page: '#FAFAF7', popup: '#FFFFFF', sheet: '#FFFFFF', ink: '#191714', muted: '#5E574C', label: '#B5482C', warning: '#7A4A00', info: '#2F5D7C', accent: '#6E2A1F', band: '#EFEFEF' }, dark: { page: '#12100D', popup: '#28231D', sheet: '#1E1A16', ink: '#F1EADC', muted: '#B5AA96', label: '#E9877C', warning: '#F2D46B', info: '#8DB4D0', accent: '#C9875A', band: '#36312A' } };
-document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = TK[m]; return `<b>${m}:</b> book label on the pop-up ${cr(t.label, t.popup)}:1; ink on a table band ${cr(t.ink, t.band)}:1; muted on the page ${cr(t.muted, t.page)}:1; the notice’s warning words on the sheet ${cr(t.warning, t.sheet)}:1; the bonus pips (info) on the page ${cr(t.info, t.page)}:1; the tab’s accent bar on the pop-up ${cr(t.accent, t.popup)}:1.`; }).join('<br>');
+const TK = { light: { page: '#FAFAF7', popup: '#FFFFFF', sheet: '#FFFFFF', ink: '#191714', muted: '#5E574C', label: '#B5482C', warning: '#7A4A00', info: '#2F5D7C', accent: '#6E2A1F', band: '#EFEFEF', control: '#8A8378' }, dark: { page: '#12100D', popup: '#28231D', sheet: '#1E1A16', ink: '#F1EADC', muted: '#B5AA96', label: '#E9877C', warning: '#F2D46B', info: '#8DB4D0', accent: '#C9875A', band: '#36312A', control: '#807564' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = TK[m]; return `<b>${m}:</b> book label on the pop-up ${cr(t.label, t.popup)}:1; ink on a table band ${cr(t.ink, t.band)}:1; muted on the page ${cr(t.muted, t.page)}:1 (the light line, the at-times line); the notice’s words on the sheet ${cr(t.warning, t.sheet)}:1; the bonus pips on the page ${cr(t.info, t.page)}:1; a link on the page ${cr(t.accent, t.page)}:1; a chevron’s edge on the pop-up ${cr(t.control, t.popup)}:1.`; }).join('<br>');
 </script>
 </body>
 </html>
