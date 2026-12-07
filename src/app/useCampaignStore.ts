@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { campaignStore, type ScreenState, type StoreReader } from '../core/campaignStore.ts';
 import type { Db } from '../core/supabase.ts';
+import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 
 /** A screen's slice, and its Try again. */
@@ -33,4 +34,13 @@ export function useCampaignStore<T>(db: Db, userId: string | null, campaignId: s
  */
 export function usePlayersScene(db: Db, userId: string | null, campaignId: string): StoreRead<PlayersScene> {
   return useCampaignStore(db, userId, campaignId, 'scene_for_players', readSceneForPlayers);
+}
+
+/**
+ * The Player tab's own parts (public.player_tab_for_players) from the store of `userId`: the signed-in player, on their
+ * own Player tab (perf P4, #728). What the Scene's read already holds is taken from `usePlayersScene`. Null: not on the
+ * store (the GM, the GM's view as a player, ⚑ 17; another tab), and nothing is read.
+ */
+export function usePlayerTab(db: Db, userId: string | null, campaignId: string): StoreRead<PlayerTab> {
+  return useCampaignStore(db, userId, campaignId, 'player_tab_for_players', readPlayerTabForPlayers);
 }

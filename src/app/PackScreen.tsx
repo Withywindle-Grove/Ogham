@@ -4,13 +4,15 @@
 // fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot: the count and
 // Add item, the screen's one accent button. Tap an item for its sheet: its details and what you can do with it. After
 // any action on an item, or adding one, the item closes and the screen goes back to the top (ruled 2026-10-24).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
+import type { SheetCharacter } from '../core/characterSheet.ts';
+import type { CharacterPlay } from '../modules/characters/playState.ts';
 import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
@@ -79,6 +81,19 @@ interface Loaded {
 /** An entry as the scroll hold tells one card from the next: what it is, and whether it was taken back. */
 const findKey = (e: FindEntry) => `${e.kind === 'thing' ? e.lineId : e.purseId}:${e.kind === 'thing' ? e.arrived : JSON.stringify(e.coins)}:${e.takenBack ? 1 : 0}`;
 
+/** At hand's reads from the campaign store (perf P4): see PackTab's `stored`. */
+export interface StoredPack {
+  lines: readonly InventoryLine[];
+  carriers: readonly NamedCarrier[];
+  treasure: ReadonlyMap<string, TreasureSwitch>;
+  /** The character's sheet and play row, for At hand's equip checks. */
+  equip: { play: CharacterPlay; sheet: SheetCharacter | null };
+  /** Reads the store again (after a change made here). */
+  retry: () => void;
+  /** The store's read was refused, or has not answered yet: the pack's error. */
+  failed?: true;
+}
+
 /** No tiny categories (a setting that marks none): only items marked `unencumbering` themselves are tiny. */
 const NO_TINY: ReadonlySet<string> = new Set();
 
@@ -115,7 +130,15 @@ function PackTab({
   onStash,
   toNew = false,
   onToNew,
+  stored,
 }: {
+  /**
+   * At hand on a player's own Player tab (perf P4, #728): the campaign's lines, its carriers and the Carrying treasure
+   * switches from the campaign store, null until its reads are in; left out everywhere else, where the Pack reads its
+   * own. The setting rules and the campaign's settings stay outside the store (pa-9) and are read here, once per answer.
+   * The hidden charge totals are the GM's alone (their read rule), so a player's store holds none.
+   */
+  stored?: StoredPack | null;
   /**
    * Open at the new rows (K18c, p45-16: "and N more" on another tab): once what is new is read, the first new row is
    * brought into view, then `onToNew` says it is done.
@@ -174,7 +197,33 @@ function PackTab({
   /** Something was saved (so the log and sheet can refresh). */
   onChanged?: () => void;
 }) {
-  const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // On the store: its lines, carriers and switches with each of its answers; the setting rules (kept on the device) and
+  // the campaign's settings read beside them, on their own path (pa-9). What is new is the whole Pack tab's, never here.
+  // The settings are read again with each of the Scene's answers (its lines), which a change of them ticks; the Player
+  // tab's own answer (the switches) reads nothing more.
+  const storedLines = stored && !stored.failed ? stored.lines : null;
+  const [outside, setOutside] = useState<{ setting: CampaignSetting; mode: EncumbranceMode; rechargeDefault: boolean } | 'error' | null>(null);
+  useEffect(() => {
+    if (!storedLines) return;
+    let current = true;
+    Promise.all([loadCampaignSetting(db, user.id, campaign.id), loadInventorySettings(db, campaign.id)]).then(
+      ([setting, settings]) => {
+        if (current) setOutside(setting && settings ? { setting, mode: settings.mode, rechargeDefault: settings.rechargeDefault } : 'error');
+      },
+      () => current && setOutside('error'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaign.id, storedLines]);
+  const storeLoaded = useMemo((): Loaded | null | 'error' => {
+    if (!stored) return null;
+    if (stored.failed || outside === 'error') return 'error';
+    if (!outside) return null;
+    return { lines: [...stored.lines], carriers: [...stored.carriers], ...outside, hidden: new Map(), treasure: new Map(stored.treasure), finds: null };
+  }, [stored, outside]);
+  const loaded = stored !== undefined ? storeLoaded : ownLoaded;
   const answered = loaded !== null;
   useEffect(() => {
     if (answered) onRead?.();
@@ -222,7 +271,12 @@ function PackTab({
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Loaded | null> => {
+    // On the store a change made here reads it again, and its answer comes back through `stored` (below).
+    if (stored !== undefined) {
+      stored?.retry();
+      return null;
+    }
     const [inventory, carriers, setting, settings, hidden, treasure, findsRead] = await Promise.all([
       loadInventory(db, campaign.id),
       loadCarriers(db, campaign.id),
@@ -241,9 +295,10 @@ function PackTab({
       finds = null;
     }
     return { lines: inventory.lines, carriers, setting, mode: settings.mode, rechargeDefault: settings.rechargeDefault, hidden, treasure: treasure ?? new Map(), finds };
-  }, [db, user, campaign.id, findsOf]);
+  }, [db, user, campaign.id, findsOf, stored]);
 
   useEffect(() => {
+    if (stored !== undefined) return;
     let current = true;
     load().then(
       (found) => current && setLoaded(found ?? 'error'),
@@ -252,7 +307,8 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [load, logVersion]);
+  }, [load, logVersion, stored]);
+
 
   const carriers = loaded && loaded !== 'error' ? loaded.carriers : [];
   const mine = showing === null ? null : (carriers.find((c) => c.actorId === showing) ?? null);
@@ -494,6 +550,7 @@ function PackTab({
           carrier={ready.mine}
           lines={lines}
           {...only}
+          equip={stored?.equip}
           // Everything the character carries: a weapon mode's stack (ah-3) needn't be At hand itself.
           allLines={linesOf(ready.mine).filter((l) => l.approval !== 'pending')}
           mode="none"

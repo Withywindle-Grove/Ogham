@@ -6845,6 +6845,10 @@ export type Database = {
               place_name: string
             }[]
           }
+      player_tab_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
       purse_add: {
         Args: { actor: string; campaign: string; coins: Json; location: string }
         Returns: undefined

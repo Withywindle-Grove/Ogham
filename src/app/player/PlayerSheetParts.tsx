@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { CharacterSheet, type PinnableRow, type SheetPins } from '../CharacterSheet.tsx';
+import { CharacterSheet, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import { PlayerLevel } from './PlayerLevel.tsx';
@@ -53,7 +53,10 @@ export function PlayerSheetParts({
   onPhase,
   pins,
   traits,
+  stored,
 }: {
+  /** The sheet's reads from the campaign store (a player's own Player tab, perf P4); left out, it reads its own. */
+  stored?: StoredSheet | null | undefined;
   /** The pins (row P3): a pinned ability or trait leaves the foot's rows' lines, and its pop-up ends with Move up and Move down. */
   pins?: SheetPins | undefined;
   /** The right column's list, given the sheet's foot rows (none while it opens): placed in `slots.traits`. */
@@ -87,6 +90,7 @@ export function PlayerSheetParts({
       refreshKey={refreshKey}
       {...(onSaved ? { onSaved } : {})}
       {...(pins ? { pins } : {})}
+      {...(stored !== undefined ? { stored } : {})}
       host={({ parts, fullSheet, notices: sheetNotices, status, phase }) => (
         <>
           <Phase phase={phase} onPhase={onPhase} />

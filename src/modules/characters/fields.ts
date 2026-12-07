@@ -3,6 +3,7 @@
 // All fields are optional. The database can't type-check the values, so these commands do.
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import type { Tables } from '../../core/database.types.ts';
 import { ALIGNMENT_KEY, loadCampaignAlignments } from '../../core/alignments.ts';
 import { layoutKey } from '../library/optionGate.ts';
 
@@ -44,6 +45,12 @@ export type FieldValues = Record<string, FieldValue>;
 
 const LABEL_MAX = 60;
 
+/** The columns of `field_definitions` a sheet reads. */
+type FieldDefinitionRow = Pick<
+  Tables<'field_definitions'>,
+  'id' | 'campaign_id' | 'key' | 'label' | 'type' | 'choices' | 'field_group' | 'sort_order' | 'show_on_card' | 'hidden' | 'created_at' | 'fill' | 'required' | 'from_list'
+>;
+
 /** The campaign's character fields, in the GM's order (hidden ones included). Null if they couldn't be loaded. */
 export async function loadFieldDefinitions(db: Db, campaignId: string): Promise<FieldDefinition[] | null> {
   const { data, error } = await db
@@ -52,6 +59,11 @@ export async function loadFieldDefinitions(db: Db, campaignId: string): Promise<
     .eq('campaign_id', campaignId)
     .eq('applies_to', 'pc');
   if (error) return null;
+  return fieldDefinitionsOf(data);
+}
+
+/** The fields as `loadFieldDefinitions` gives them, from its rows (or the campaign store's part, perf P4, #728). Pure. */
+export function fieldDefinitionsOf(data: readonly FieldDefinitionRow[]): FieldDefinition[] {
   return [...data]
     .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))
     .map((row) => ({

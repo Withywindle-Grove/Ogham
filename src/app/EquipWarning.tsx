@@ -3,7 +3,7 @@
 // pop-up), then the setting's equip hooks; any warnings pop up with "Do it anyway" (logged as an override), the
 // hook's one-tap offer (swap, or stow what's in the way), and "Keep things as they are".
 import { useEffect, useMemo, useState } from 'react';
-import { loadCharacterSheet } from '../core/characterSheet.ts';
+import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
 import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
@@ -68,9 +68,14 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
 }
 
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
-export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay): Promise<EquipContext | null> {
-  // `storedPlay`: the play row from the campaign store (perf P3b), not read here.
-  const [setting, sheet, play] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCharacterSheet(db, actorId), storedPlay ?? loadCharacterPlay(db, actorId)]);
+export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: SheetCharacter | null): Promise<EquipContext | null> {
+  // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4) from the campaign
+  // store, not read here.
+  const [setting, sheet, play] = await Promise.all([
+    loadCampaignSetting(db, userId, campaignId),
+    storedSheet !== undefined ? storedSheet : loadCharacterSheet(db, actorId),
+    storedPlay ?? loadCharacterPlay(db, actorId),
+  ]);
   if (!setting || !sheet) return null;
   const entry = (kind: string, id: string | null) => {
     const found = id ? entryByRef(setting.all, kind, id) : undefined;
@@ -266,9 +271,9 @@ export type CastingNow = { statusName: string; reasons: string[] } | null;
 
 /**
  * The derived casting status of one character, reloaded with `refresh` (B25). `stored`: the campaign's lines and the
- * character's play row from the campaign store (a player's own screen, perf P3b, #727; null until its first read); the
- * rest of the equip context (the setting rules, outside the store, and the sheet, P4's Player tab part) is read on its
- * own path, again with each of the store's answers.
+ * character's play row from the campaign store (a player's own screen, perf P3b, #727; null until its first read), and
+ * on the Player tab the sheet too (its own part, perf P4, #728); the rest of the equip context (the setting rules,
+ * outside the store, and the sheet on the other tabs) is read on its own path, again with each of the store's answers.
  */
 export function useCastingStatus(
   db: Db,
@@ -276,13 +281,13 @@ export function useCastingStatus(
   campaignId: string,
   actorId: string,
   refresh = 0,
-  stored?: { lines: readonly InventoryLine[]; play: CharacterPlay } | null,
+  stored?: { lines: readonly InventoryLine[]; play: CharacterPlay; sheet?: SheetCharacter | null } | null,
 ): CastingNow {
   const [status, setStatus] = useState<CastingNow>(null);
   useEffect(() => {
     if (stored === null) return;
     let live = true;
-    void Promise.all([loadEquipContext(db, userId, campaignId, actorId, stored?.play), stored ? { lines: stored.lines } : loadInventory(db, campaignId)]).then(([context, inventory]) => {
+    void Promise.all([loadEquipContext(db, userId, campaignId, actorId, stored?.play, stored?.sheet), stored ? { lines: stored.lines } : loadInventory(db, campaignId)]).then(([context, inventory]) => {
       if (live) setStatus(castingStatusOf(context, (inventory?.lines ?? []).filter((l) => l.actorId === actorId)));
     });
     return () => {

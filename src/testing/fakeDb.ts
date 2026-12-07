@@ -5465,6 +5465,49 @@ export function createFakeDb(): FakeWorld {
     };
   };
 
+  // Like public.player_tab_for_players (perf P4; …_perf_728_player_tab_parts.sql): what only the Player tab reads, in
+  // one read, each part as this fake answers the tab's own read (its read rules included), refused as the Scene's read
+  // is. Someone named (the GM's view as a player) gets no part (⚑ 17).
+  const playerTabForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const parts: Row = {};
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return (data ?? []) as Row[];
+      };
+      try {
+        const id = String(campaign);
+        const own = await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .eq('kind', 'pc')
+            .eq('owner_user_id', String(me()))
+            .order('name'),
+        );
+        const ownIds = own.map((a) => String(a.id));
+        parts.sheets = own;
+        parts.alignments = ownIds.length === 0 ? [] : await read(db.from('character_alignments').select('actor_id, alignment').in('actor_id', ownIds));
+        parts.field_definitions = await read(db.from('field_definitions').select('id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list').eq('campaign_id', id).eq('applies_to', 'pc'));
+        parts.companies = await read(db.from('companies').select('id, name').eq('campaign_id', id));
+        const changes: Row[] = [];
+        for (const actor of ownIds) {
+          changes.push(...(await read(db.from('sheet_changes').select('id, campaign_id, actor_id, requester_id, field, label, from_value, to_value, status, reason, answered_at, created_at, version').eq('campaign_id', id).eq('undone', false).eq('actor_id', actor).order('created_at', { ascending: false }).limit(100))));
+        }
+        parts.sheet_changes = changes;
+        parts.treasure_switches = await read(db.from('actors').select('id, carrying_treasure').eq('campaign_id', id));
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
+    }
+    return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
+  };
+
   const db = {
     auth: {
       onAuthStateChange(callback: (event: string, value: typeof session) => void) {
@@ -5537,6 +5580,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
+            if (name === 'player_tab_for_players') return playerTabForPlayers(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);
