@@ -20,7 +20,8 @@ import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { secondsAt } from '../modules/inventory/stashHistory.ts';
-import { loadCampaignEntries, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
@@ -104,15 +105,19 @@ interface Setting {
 
 /**
  * The setting's coins and items a hoard reads. An entry kept only because something still uses it (marked removed,
- * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4).
+ * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4). An
+ * item is found by its bare id, and by "<meta.id>:<id>" for a find's `itemRef` naming the setting's item (EB5), so
+ * that find is given as the setting's own library entry, with its weight. A pack not attached: no such key, so its
+ * find goes as a one-off by its words, as built.
  */
-export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[]): Setting {
+export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
   const all = entries.filter((e) => !e.removed);
   const items = all.filter((e) => e.kind === 'item');
+  const keyed: [string, CampaignEntry][] = [...items.map((e) => [e.packEntryId, e] as [string, CampaignEntry]), ...settingKeysOf(packs, items, 'item')];
   return {
     coins: denominationsOf(all.filter((e) => e.kind === 'rulesSet').map((e) => e.data)),
-    items: new Set(items.map((e) => e.packEntryId)),
-    libraryIds: new Map(items.flatMap((e) => (e.entryId ? [[e.packEntryId, e.entryId] as const] : []))),
+    items: new Set(keyed.map(([key]) => key)),
+    libraryIds: new Map(keyed.flatMap(([key, e]) => (e.entryId ? [[key, e.entryId] as const] : []))),
     carriers,
   };
 }
@@ -168,9 +173,9 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id)]).then(([entries, carriers]) => {
+    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
       if (!live) return;
-      setSetting(hoardSettingOf(entries ?? [], carriers ?? []));
+      setSetting(hoardSettingOf(entries ?? [], carriers ?? [], packs ?? []));
     });
     return () => {
       live = false;

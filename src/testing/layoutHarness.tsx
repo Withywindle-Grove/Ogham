@@ -2163,6 +2163,9 @@ if (p1Page && p1Head) {
 //                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
 //                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
 //                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
+//   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
+//                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
+//                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -2429,6 +2432,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+      // &eb5=1|messy (EB5, #802; 69-14 B and D): the hold's creature, a find and Old Harl's block named from the setting
+      // (River Rules, "river-rules:…"), the hold's line with its own hit points (9; messy: a long name, ×999 and 999),
+      // and a Loft whose creature is of a pack not attached (no row). Invented.
+      const eb5 = new URLSearchParams(window.location.search).get('eb5');
+      if (eb5 === '1' || eb5 === 'messy') {
+        const eb5Messy = eb5 === 'messy';
+        const wreckData = spots[1] as unknown as { contents: Record<string, unknown>[]; treasure: Record<string, unknown>[] };
+        wreckData.contents[1] = { statBlockRef: 'river-rules:bar-lurker', count: eb5Messy ? 999 : 1, hp: eb5Messy ? 999 : 9, appearance: 'Black water to the knee. Something moves in it.' };
+        wreckData.contents.push({ statBlockRef: 'farshore:rag-nester', appearance: 'The loft: a nest of rags. Its maker is out.' });
+        wreckData.treasure.push({ text: 'A coil of tarred rope, dry.', itemRef: 'river-rules:river-rope' });
+        world.tables.library_entries.push(
+          { id: 'entry-river-bar-lurker', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'bar-lurker', name: eb5Messy ? 'Bar lurker of the Outer Sands and the Drowned Bell' : 'Bar lurker', data: { id: 'bar-lurker', name: 'Bar lurker', ...level('2', '7', '2d8', 'Bite (+1, 1d6)', '60 swimming', '8') } },
+          { id: 'entry-river-rope', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'river-rope', name: 'Tarred rope', data: { id: 'river-rope', name: 'Tarred rope', weight: 2, description: 'Fifty feet, tarred against the wet.' } },
+        );
+        const harl = world.tables.library_entries.find((e) => e.id === 'entry-reed-old-harl')!;
+        const { statBlockId: _own, ...harlData } = harl.data as Record<string, unknown>;
+        void _own;
+        harl.data = { ...harlData, statBlockRef: 'river-rules:bar-lurker' };
+      }
     }
   }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });

@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Hoard, HoardRow } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { PieceRow } from './PlaceCard.tsx';
-import { oneThing } from '../modules/expedition/hoard.ts';
+import { hoardRows, oneThing } from '../modules/expedition/hoard.ts';
+import { sendOf } from '../modules/expedition/findSend.ts';
 import { HoardSheetView, hoardLine, hoardSettingOf, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
 
 afterEach(cleanup);
@@ -83,6 +84,23 @@ describe("the setting a hoard reads", () => {
     const setting = hoardSettingOf([item('hooded-lantern'), item('mud-boots', true)], []);
     expect([...setting.items]).toEqual(['hooded-lantern']);
     expect([...setting.libraryIds.keys()]).toEqual(['hooded-lantern']);
+  });
+
+  // Purpose (EB5, #802): a find that names the setting's item (`itemRef`, "<meta.id>:<id>") is given as that library
+  // entry, so its weight counts; one of a pack not attached goes as a one-off by its words, as built.
+  it("gives a find named from the setting as the setting's own item", () => {
+    const flask = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'oil-flask', name: 'Flask of lamp oil', data: { weight: 1 }, entryId: 'row-oil-flask' };
+    const setting = hoardSettingOf([flask], [], [{ packId: 'pack-isle', refId: 'saltwick' }]);
+    const place = {
+      treasure: [
+        { text: 'Eight flasks of lamp oil, dry.', itemRef: 'saltwick:oil-flask', qty: 8 },
+        { text: 'A rag doll.', itemRef: 'farshore:rag-doll' },
+      ],
+    };
+    const crate = hoardRows({ kind: 'treasure', text: 'Eight flasks of lamp oil, dry.' }, place, setting.coins, setting.items);
+    expect(sendOf(crate.rows, setting.libraryIds).things).toEqual([{ libraryEntryId: 'row-oil-flask', qty: 8 }]);
+    const doll = hoardRows({ kind: 'treasure', text: 'A rag doll.' }, place, setting.coins, setting.items);
+    expect(sendOf(doll.rows, setting.libraryIds).things).toEqual([{ name: 'A rag doll.', qty: 1 }]);
   });
 });
 
