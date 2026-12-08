@@ -18,7 +18,7 @@
 
 import type { Db } from '../../core/supabase.ts';
 import { withHiddenFields } from '../library/library.ts';
-import { readBarrier, readRoute } from '../library/routes.ts';
+import { obstacleOf, readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
@@ -127,7 +127,7 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
     packId,
     whole.flatMap((r) => {
       const route = readRoute(r.entryId, r.data);
-      return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
+      return route ? [{ route, barrier: obstacleOf(route, readBarrier(r.data.barrier, 'gm')) }] : [];
     }),
     renames,
   );

@@ -12,13 +12,14 @@
 //      and the failed-read line, a long name kept whole; a thing sent at another place says where on its own sheet.
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
-import { sentHeld } from './findSend.ts';
+import { heldOfKey, sentHeld } from './findSend.ts';
 import {
   carriesUnreadWords,
   carriesWords,
   heldSentWords,
   heldStates,
   heldTakenBackWords,
+  heldTreasureOf,
   heldThingWords,
   missingWords,
   personHolds,
@@ -59,6 +60,7 @@ describe('1. reading a person’s holds (dg-10, dg-15)', () => {
         { key: 'held:mother-sedge:wardens-lantern', itemId: 'wardens-lantern', name: 'Warden’s lantern', qty: 1, note: 'A lantern on a pole', libraryEntryId: `lib-${ADV}-wardens-lantern` },
         { key: 'held:mother-sedge:oil-flask', itemId: 'oil-flask', name: 'Oil flask', qty: 999, note: 'In a crate under the desk', libraryEntryId: `lib-${RULES}-oil-flask` },
       ],
+      treasure: [],
       missing: 0,
     });
   });
@@ -88,6 +90,50 @@ describe('1. reading a person’s holds (dg-10, dg-15)', () => {
   it('keeps one row for an item listed twice on her', () => {
     const holds = personHolds(sedge([{ itemId: 'iron-key', note: 'At her neck' }, { itemId: 'iron-key', note: 'Again' }]), ENTRIES, ORDER);
     expect(holds?.things.map((t) => t.note)).toEqual(['At her neck']);
+  });
+});
+
+describe('1c. coin and a priced lump she carries (AS-T4, G-290; EB1, #798)', () => {
+  // Purpose: a held line in the hoard's shape reads as coin (it gives `coins`) or a priced lump (a `value`, no `coins`),
+  // each with a stable id from the pack (its place in her list) and a held key that names it; neither is counted
+  // missing, and the things beside them read as before.
+  it('reads coin and a priced lump, never as missing', () => {
+    const holds = personHolds(
+      sedge([
+        { text: 'A purse of herons', coins: { heron: 240 }, note: 'In a purse at her belt' },
+        { itemId: 'iron-key' },
+        { text: 'A string of rings', value: { heron: 160 } },
+        { text: 'A strongbox of herons and some rings', coins: { heron: 999_999 }, value: { heron: 400 }, valueOf: 'lot' },
+      ]),
+      ENTRIES,
+      ORDER,
+    );
+    expect(holds?.missing).toBe(0);
+    expect(holds?.things.map((t) => t.itemId)).toEqual(['iron-key']);
+    expect(holds?.treasure).toEqual([
+      { kind: 'coin', key: 'held:mother-sedge:holds-1', lineId: 'holds-1', text: 'A purse of herons', note: 'In a purse at her belt', coins: { heron: 240 }, worth: null },
+      { kind: 'lump', key: 'held:mother-sedge:holds-3', lineId: 'holds-3', text: 'A string of rings', note: null, coins: null, worth: { heron: 160 } },
+      { kind: 'coin', key: 'held:mother-sedge:holds-4', lineId: 'holds-4', text: 'A strongbox of herons and some rings', note: null, coins: { heron: 999_999 }, worth: { heron: 400 } },
+    ]);
+  });
+
+  // Purpose: 0 herons is still coin; an amount that isn't a whole number is left out, never rounded (hard rule 8); a
+  // line naming an item is a thing even with coins beside it; words alone, with no coins and no value, stay counted.
+  it('keeps 0, leaves out a broken amount, and reads only the hoard’s shape as coin', () => {
+    const holds = personHolds(
+      sedge([{ coins: { heron: 0, gull: 2.5 } }, { itemId: 'iron-key', coins: { heron: 5 } }, { text: 'A lock of hair' }]),
+      ENTRIES,
+      ORDER,
+    );
+    expect(holds?.treasure).toEqual([{ kind: 'coin', key: 'held:mother-sedge:holds-1', lineId: 'holds-1', text: '', note: null, coins: { heron: 0 }, worth: null }]);
+    expect(holds?.things.map((t) => t.itemId)).toEqual(['iron-key']);
+    expect(holds?.missing).toBe(1);
+  });
+
+  // Purpose: the held key names her coin the way the log names a held thing, so a send of it (EB4) marks that line.
+  it('gives each coin line a held key the log can read', () => {
+    expect(heldOfKey(heldTreasureOf({ coins: { heron: 1 } }, 6, 'mother-sedge')!.key)).toEqual({ personId: 'mother-sedge', itemId: 'holds-7' });
+    expect(heldTreasureOf({ itemRef: 'fen-rules:oil-flask', value: { heron: 1 } }, 0, 'mother-sedge')).toBeNull();
   });
 });
 
