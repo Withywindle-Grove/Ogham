@@ -22,3 +22,16 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-5: the core sources are the classic setting's: foes, treasure, the GM's say. Every other source is modelled when a pack brings it, and each new one is flagged as a gap (11); homebrew may add sources.
 - ⚑ lu-6 (Q1 = A): party XP holds one bucket per source, as the pack lists them.
 - Technical note: "counted once per treasure" needs a mark on the treasure that it has been counted (data; a migration later, outside the performance loop).
+
+## Step 2: back in safety
+**At the table:** the party walks into the village with the chalice.
+**Proposed:** everyone sees "Party XP · 255" in buckets (Foes 35, Exploration 20, Treasure 200); the treasure counts on reaching a settlement marked Safe.
+**Question 2:** who sets off the share-out: A a line on the arrival card, B automatic with Undo, C the console only. **Question 3:** is any place the GM marks Safe enough, with treasure only in a settlement?
+
+**Francis:** "when returning to safety, all of the treasure per setting rules (non magical, unless an optional rule counting magical treasure is use) is added to the bank. So far your example is correct."
+**Francis:** "q2 A"
+**Francis:** "q3 treasure can use the same Safe designation, a wayside inn is really a very small settlement type."
+
+- ⚑ lu-7: on the return to safety, all the treasure the setting counts goes into party XP: non-magical treasure, and magical treasure only when an optional rule says so (a pack source, lu-5).
+- ⚑ lu-8 (Q2 = A): the arrival card ("Back in safety") gains one line, "Share party XP · N"; the GM taps it and checks the split; nothing is shared by itself.
+- ⚑ lu-9 (Q3): one Safe mark serves both foe XP and treasure XP; a wayside inn is a very small settlement.
