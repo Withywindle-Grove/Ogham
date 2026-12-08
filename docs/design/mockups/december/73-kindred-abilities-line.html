@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 73, a rule says which kindred abilities it gives (#773), sitting A. Drawn 2026-12-08; not yet approved</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --popup-width-min:440px; --popup-width-max:720px;
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --row-rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --row-rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note h2 { font-family:var(--font-heading); font-size:var(--text-20); margin:var(--space-3) 0 var(--space-1); }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:wrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+
+  /* devices */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); font-size:var(--text-14); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); color:var(--ink); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:flex; align-items:center; gap:var(--space-3); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); }
+  .pbar { display:flex; align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); }
+  .pbar .t { flex:1; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; position:relative; }
+  .ph .page { padding:var(--space-3) var(--gutter); }
+  .label { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin:0 0 var(--space-2); }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .seg { display:inline-flex; }
+  .seg .btn { border-radius:0; font-weight:400; }
+  .seg .btn + .btn { margin-left:calc(var(--line-control) * -1); }
+  .seg .btn:first-child { border-radius:var(--radius) 0 0 var(--radius); }
+  .seg .btn:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+  .seg .btn.on { background:var(--selected); border-color:var(--selected-edge); position:relative; font-weight:var(--weight-bold); }
+  .sw { width:calc(var(--tap) + var(--space-3)); height:var(--tap); display:inline-flex; align-items:center; }
+  .sw i { display:block; width:100%; height:calc(var(--space-6) - var(--space-1)); border-radius:var(--radius-pill); border:var(--line-control) solid var(--control); background:var(--surface); position:relative; box-sizing:border-box; }
+  .sw i::after { content:""; position:absolute; top:var(--space-1); left:var(--space-1); width:var(--space-5); height:var(--space-5); margin-top:calc(var(--line-control) * -1); border-radius:50%; background:var(--control); }
+  .sw.on i { background:var(--accent); border-color:var(--accent); }
+  .sw.on i::after { left:auto; right:var(--space-1); background:var(--on-accent); }
+  .info { display:inline-flex; width:var(--tap); height:var(--tap); align-items:center; justify-content:center; color:var(--muted); font-family:var(--font-body); font-size:var(--text-16); vertical-align:middle; }
+
+  /* the group and its rows, as built (src/ui/ruleRows.css) */
+  .grp { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:0 var(--space-4); }
+  .grp-h { display:flex; align-items:baseline; padding-top:var(--space-2); min-height:var(--tap); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); border-bottom:var(--line-hair) solid var(--rule); }
+  .grp-h .n { font-family:var(--font-body); font-weight:400; font-size:var(--text-16); color:var(--muted); }
+  .rr { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); min-height:var(--tap); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--row-rule); }
+  .rr:last-child { border-bottom:none; }
+  .rr .tx { display:flex; flex:1 1 240px; flex-direction:column; gap:var(--space-1); min-width:0; }
+  .rr .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .rr .src { color:var(--muted); font-size:var(--text-14); overflow-wrap:anywhere; }
+  .rr .src b { color:var(--ink); }
+  .rr .ct { flex:0 1 auto; max-width:100%; }
+  .ph .rr .ct { flex:1 1 100%; }
+  .ph .rr .ct.sw-c { flex:none; }
+
+  /* NEW (#773): the kindred line. Body text in ink, the kindred's name in bold, under the source line; quiet, no box. */
+  .rr .gives { font-size:var(--text-16); overflow-wrap:anywhere; }
+  .rr .gives b { font-weight:var(--weight-bold); }
+  .rr .more { color:var(--accent); text-decoration:underline; display:inline-flex; align-items:center; min-height:var(--tap); margin:calc((var(--tap) - var(--text-16) * var(--line-body)) / -2) 0; vertical-align:middle; }
+  .rr .gives-line { display:block; }
+  .new { outline:var(--line-selected) dashed var(--warning); outline-offset:var(--space-1); }
+
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-min)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5); z-index:8; }
+  .pop.wide { width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow:hidden; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-3) var(--space-4); }
+  .pop .hd { display:flex; align-items:flex-start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { flex:1; margin:0; padding-top:var(--space-2); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .kh { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); }
+  .pop .ab { margin:0 0 var(--space-2); }
+  .pop .ab b { font-weight:var(--weight-bold); }
+  .pop .acts { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<h1>Page 73: a rule says which kindred abilities it gives (#773)</h1>
+<div class="note">
+  <p><b>What this page asks you.</b> Approve the tablet frames 73-A1 to 73-A3. The PC does not differ: the rows and pop-ups are the same, only wider. The phone frames 73-P1 and 73-P2 are Claude's to approve (2026-12-03).</p>
+  <h2>What was ruled in the sitting (2026-12-08, Francis, Q1 to Q8)</h2>
+  <ol>
+    <li>The words go on the rule's row, always visible, under its source line (Q1 A).</li>
+    <li>The line counts any ability a choice adds to a kindred, by either way a pack can write it (Q2 B). Lifted class or level limits are not on the line.</li>
+    <li>The line names the kindred and each ability (Q3 B). Past two lines it ends "and N more ›"; a tap opens the full list (Q7 A).</li>
+    <li>Only kindreds the campaign allows are named. When none is allowed, the row has no line (Q4 A).</li>
+    <li>The line follows the choice: "Also gives…" when that choice is current; "Turning it on also gives…" for an off switch; "Choosing Open also gives…" for a choice of three or more. Two choices that give different abilities get a line each (Q1, Q5 A).</li>
+    <li>Both screens that draw the row: Rules for this campaign, and step 3 of a new campaign, chapter view included (Q6 A).</li>
+    <li>A rule that already asks before a mid-campaign change adds one line to that pop-up: "Fenfolk characters gain…" or "…lose…". No other new pop-up; the toast stays (Q8 A).</li>
+  </ol>
+  <p>The dashed amber outline marks what is new. It is not drawn in the app.</p>
+</div>
+<div id="out"></div>
+
+<div class="note" style="margin-top:var(--space-6)">
+  <h2>impeccable critique (run 2026-12-08 on frames 73-A1 to 73-P2, before Francis saw the page)</h2>
+  <p>Report only: nothing below is applied. Pick findings by number.</p>
+  <p><b>Heuristics, 0 to 4:</b> status 3 · the user's language 3 · control and freedom 4 · consistency 3 · error prevention 4 · recognition over recall 4 · efficiency 3 · minimalist design 3 · error recovery 3 · help 3. <b>Total 33 of 40.</b> Mode: Operate. Personas walked: a GM setting up a first campaign (first-timer), a GM checking rules mid-campaign (power user), the same GM on a phone, a screen-reader user.</p>
+  <p><b>What works.</b> The fault (abilities switched on with no word on screen) is fixed where the eye already is: the row. The line reuses the row's text column, so nothing moves. The 73-A3 line warns before players lose an ability, inside a pop-up that already exists. The "and N more ›" link follows the row's one existing link pattern ("Run by hand ›").</p>
+  <table class="sc">
+    <tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Priority</th></tr>
+    <tr><td>C1</td><td>The kindred's name and the first ability's name run together: "gives the Fenfolk Bog sight". Bold separates them on screen, but a screen reader does not say bold, and a pack name such as "Stone" makes it unreadable.</td><td>A colon after the kindred: "Also gives the Fenfolk: Bog sight and Reed step." (clarify)</td><td>High</td></tr>
+    <tr><td>C2</td><td>"the" before the kindred reads badly for a singular pack name ("the Elf"). The app cannot tell singular from plural.</td><td>Drop "the" everywhere: "Also gives Fenfolk: Bog sight…" (clarify)</td><td>Medium</td></tr>
+    <tr><td>C3</td><td>Row 4 ends "Eel grip… and 4 more ›": an ellipsis and a count say the same thing twice.</td><td>No ellipsis: "…Mire walk, Eel grip, and 4 more ›". (distill)</td><td>Medium</td></tr>
+    <tr><td>C4</td><td>The new line (ink, 16 px) is louder than the source line above it (muted, 14 px). That is on purpose, as the fault was that the GM did not see the abilities. On a setting with many such rules, the group gets busy.</td><td>Keep as drawn; look again on the built screen at sitting C. (quieter, only if it shows)</td><td>Low</td></tr>
+    <tr><td>C5</td><td>The 73-A2 pop-up shows each ability's words. A pack may give an ability with a name and no words.</td><td>Then the name alone, with no empty line. (harden)</td><td>Low</td></tr>
+    <tr><td>C6</td><td>Status: when the GM flips the switch, only the line's first words change ("Turning it on also gives" becomes "Also gives"). Easy to miss.</td><td>No change: the switch shows the state, and the line is its result. Listed for completeness.</td><td>None</td></tr>
+  </table>
+  <p><b>Questions for Francis:</b> C1, C2 and C3 change the line's words. Recommended: take all three, so the line reads "Also gives Fenfolk: Bog sight and Reed step."</p>
+  <h2>Self-review (tablet and phone)</h2>
+  <ul>
+    <li>States. Empty: a rule that gives nothing has no line (73-A1, the last row). No kindred allowed: no line. Loading, error, offline: the line is read from the pack entries already on the screen, so it has no state of its own. Overflow: 73-A1 row 4 (a 52-letter kindred name, two kindreds, 9 abilities) ends at two lines with "and 4 more ›".</li>
+    <li>44 px: "and 4 more ›" is a 44 px tall link; the switch, segments and Close are 44 px. Eight px between targets.</li>
+    <li>375 px: 73-P1. The line wraps under the name; the link drops to its own line when it doesn't fit.</li>
+    <li>Contrast: the line is ink on sheet (the body pair in 06, both modes). The link is accent on sheet, the existing link pair.</li>
+    <li>No disabled button; no new confirm (Undo stays the rule). One accent button per screen: 73-A3 keeps its own.</li>
+    <li>Not checked: real pack names (private); screen-reader order on the built part.</li>
+  </ul>
+  <h2>Phone (Claude's approval)</h2>
+  <p>impeccable audit on 73-P1 and 73-P2: no raw values (tokens only); targets 44 px; text 16 px body, 14 px source; the sheet from the foot as every phone pop-up. Hallmark: nothing to apply, the row is an existing part with one added line. Approved by Claude 2026-12-08, subject to Francis's tablet approval.</p>
+</div>
+
+<script>
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const sw = (on) => `<span class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}"><i></i></span>`;
+const seg = (opts, cur) => `<span class="seg" role="group">${opts.map((o) => `<span class="btn${o === cur ? ' on' : ''}" role="button" aria-pressed="${o === cur}">${o}</span>`).join('')}</span>`;
+const info = '<span class="info" role="button" aria-label="About this rule">ⓘ</span>';
+const X = '<span class="x" role="button" aria-label="Close">✕</span>';
+const row = (name, src, ctrl, gives = '', phone = false, isSw = false) => `<div class="rr"><div class="tx"><span class="nm">${name}${info}</span><span class="src">${src}</span>${gives}</div><div class="ct${isSw ? ' sw-c' : ''}">${ctrl}</div></div>`;
+const gives = (html, more = '') => `<span class="gives-line new"><span class="gives">${html}${more ? ` <span class="more" role="button">${more}</span>` : ''}</span></span>`;
+
+const rows = (phone) => [
+  row('Open lineages', 'Fen Rules · p. 12', sw(true), gives('Also gives the <b>Fenfolk</b> Bog sight and Reed step.'), phone, true),
+  row('Hill blood', 'Fen Rules · p. 13', sw(false), gives('Turning it on also gives the <b>Hillfolk</b> Stone sense.'), phone, true),
+  row('Old pacts', 'Fen Rules · p. 14', seg(['Closed', 'Some', 'Open'], 'Some'), gives('Choosing Open also gives the <b>Marsh-kin</b> Reed step and Lantern eye.'), phone),
+  row('The drowned compact', 'Fen Rules · p. 15, <b>changed</b> (the book: Off)', sw(true),
+    gives('Also gives the <b>Children of the Drowned Lantern Marshes and Their Kin</b> Bog sight, Reed step, Lantern eye, and the <b>Fenfolk</b> Mire walk, Eel grip…', 'and 4 more ›'), phone, true),
+  row('Torch smoke', 'Fen Rules · p. 16', sw(false), '', phone, true),
+];
+
+const tabShell = (m, title, body, pop = '') => `<div class="dev tab ${m}"><div class="rail"><span class="ri" role="button">Play</span><span class="ri on" role="button">Rules</span></div><div class="main"><div class="toprow"><span class="back" role="link">‹ The Reed Marches</span><span class="t">${title}</span></div><div class="page">${body}</div>${pop}</div></div>`;
+const phShell = (m, title, body, pop = '') => `<div class="dev ph ${m}"><div class="pbar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span></div><div class="page">${body}</div>${pop}</div>`;
+const group = (phone) => `<h3 class="label">Rules for this campaign</h3><div class="grp"><div class="grp-h">Fen Rules<span class="n">, 5 optional rules</span></div>${rows(phone).join('')}</div>`;
+
+const morePop = (wide) => `<div class="scrim"></div><div class="pop${wide ? ' wide' : ''}"><div class="hd"><h2>The drowned compact also gives</h2>${X}</div>
+<p class="kh">Children of the Drowned Lantern Marshes and Their Kin</p>
+<p class="ab"><b>Bog sight.</b> Sees through mist and murky water as far as a thrown stone.</p>
+<p class="ab"><b>Reed step.</b> Moves through reeds and shallows without slowing.</p>
+<p class="ab"><b>Lantern eye.</b> A faint glow in the eyes lights a hand's breadth ahead.</p>
+<p class="kh">Fenfolk</p>
+<p class="ab"><b>Mire walk.</b> Never sinks in mud or bog.</p>
+<p class="ab"><b>Eel grip.</b> Cannot be made to drop a held thing by a slippery surface.</p>
+<p class="ab"><b>Still breath.</b> Holds breath twice as long.</p>
+<p class="ab"><b>Frog call.</b> Mimics marsh creatures well enough to fool a listener.</p>
+</div>`;
+
+const askPop = `<div class="scrim"></div><div class="pop"><div class="hd"><h2>Change Open lineages?</h2>${X}</div>
+<p>Changing it mid-campaign can leave characters and items out of step with the new rule.</p>
+<p class="new">Fenfolk characters lose Bog sight and Reed step.</p>
+<div class="acts"><span class="btn pri" role="button">Change to Off</span><span class="btn" role="button">Not now</span></div></div>`;
+
+let html = '';
+html += frame('73-A1', 'Tablet landscape. Rules for this campaign, a setting\'s group open. Row 1: a switch on. Row 2: a switch off. Row 3: three choices, the one that gives not current. Row 4: messy data, two lines then "and 4 more ›". Row 5: a rule that gives nothing, no line. Set-up step 3 and the chapter view draw the same row.', pair((m) => tabShell(m, 'Campaign rules', group(false))));
+html += frame('73-A2', 'Tablet landscape. A tap on "and 4 more ›": the card pop-up lists each kindred, then each ability with the pack\'s words. ✕ closes it; it changes nothing.', pair((m) => tabShell(m, 'Campaign rules', group(false), morePop(true))));
+html += frame('73-A3', 'Tablet landscape. A rule that already asks before a change in play: the existing pop-up, as built (RulesForCampaign.tsx, its title, words and buttons), gains one line (Q8). Turning it on reads "Fenfolk characters gain Bog sight and Reed step."', pair((m) => tabShell(m, 'Campaign rules', group(false), askPop)));
+html += frame('73-P1', 'Phone, 375 px (Claude\'s approval). The same rows: the control under the text, the switch at the right; the line wraps.', pair((m) => phShell(m, 'Campaign rules', group(true))));
+html += frame('73-P2', 'Phone, 375 px (Claude\'s approval). "and 4 more ›": the sheet from the foot.', pair((m) => phShell(m, 'Campaign rules', group(true), morePop(false))));
+document.getElementById('out').innerHTML = html;
+</script>
+</body>
+</html>
