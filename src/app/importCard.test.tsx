@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+// The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15, seam 2; page 72, frames 72-H1, H2, H3 and P7, approved
+// 2026-12-07): the rendered Rules library. Invented packs, places and maps only. In plain words:
+//   * Save to your library takes the screen to its top, where the card stands in place of the preview;
+//   * while it runs: "Importing The Sunken Mill…", the step's line read from the picture save ("Saving its maps: 1 of 2.")
+//     and its bar; Import a file is not the accent, and a tap on it is answered "One import at a time: …";
+//   * done: the tick, "The Sunken Mill is in your library.", one line of what came in by kind, the fold of what the pack
+//     didn't say clearly (closed at first, only when there is one; each line the importer's own note), Close and Browse
+//     it, the one accent; no toast;
+//   * the new pack's row is first in the list, marked, and reads "New, version 1" until the card is closed;
+//   * refused: the card says so with what to do, nothing is listed, and Try again saves it;
+//   * Browse it opens the pack.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BRAND } from '../brand.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { makeZip } from '../testing/makeZip.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { LibraryScreen } from './LibraryScreen.tsx';
+
+const MAPS = ['wheel-room', 'grain-loft'];
+const mill = (extra: object = {}) =>
+  JSON.stringify({
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { id: 'the-sunken-mill', name: 'The Sunken Mill', kind: 'adventure', version: '1' },
+    locations: [
+      { id: 'sluice', name: 'The Sluice' },
+      { id: 'loft', name: 'The Grain Loft' },
+    ],
+    images: MAPS.map((id) => ({ id, file: `images/${id}.png`, type: 'map', title: `Map of ${id}`, alt: `A drawing of ${id}.`, locationIds: ['sluice'] })),
+    ...extra,
+  });
+const zip = async (text = mill()) =>
+  new File([(await makeZip({ 'the-sunken-mill.pack.json': text, ...Object.fromEntries(MAPS.map((id) => [`images/${id}.png`, id])) })) as BlobPart], 'the-sunken-mill.zip');
+const plain = (extra: object = {}) => new File([JSON.stringify({ ...JSON.parse(mill(extra)), images: [] })], 'the-sunken-mill.pack.json');
+
+let world: FakeWorld;
+let gm: string;
+let scrolled: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  world = createFakeDb();
+  gm = world.addPerson('priya@lantern.example', 'Priya');
+  world.signInAs(gm);
+  // Two packs already in the library: a setting (listed before adventures) and an adventure whose name sorts first.
+  world.tables.packs.push(
+    { id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Almanac', version: '3', kind: 'setting', format_version: 2, source: '', notes: '', extra_meta: {}, updated_at: '2026-12-05T12:00:00Z' },
+    { id: 'pack-alder', owner_user_id: gm, campaign_id: null, name: 'Alder Cellar', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', extra_meta: {}, updated_at: '2026-11-30T12:00:00Z' },
+  );
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1200, height: 800, close: () => undefined })));
+  scrolled = vi.fn();
+  // The page's scroller, which the test's document leaves out.
+  Object.defineProperty(document, 'scrollingElement', { configurable: true, get: () => ({ scrollTo: scrolled }) });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  delete (document as { scrollingElement?: unknown }).scrollingElement;
+});
+
+/** Opens the Rules library, picks the file under "Import a file" and saves the preview. */
+async function importFile(file: File) {
+  const user = userEvent.setup();
+  render(
+    <ToastHost>
+      <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
+    </ToastHost>,
+  );
+  await screen.findByText('Fen Almanac');
+  await user.upload(screen.getByLabelText('Import a file'), file);
+  await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+  return user;
+}
+
+const card = () => document.querySelector<HTMLElement>('.import-card')!;
+const doneCard = async () => (await screen.findByRole('heading', { name: 'The Sunken Mill is in your library.' })).closest<HTMLElement>('.import-card')!;
+const importButton = () => screen.getByText('Import a file', { selector: 'label' });
+const rowNames = () => [...document.querySelectorAll('.pack-row .pack-row__name')].map((name) => name.textContent);
+
+describe("the import's card while it runs (72-H1, B11)", () => {
+  // Purpose (B11, 10a): the card stands at the top in place of the preview; its step line and bar read the picture save,
+  // picture by picture; Import a file is not the accent; a second import is refused with the frame's toast.
+  it('says what it is doing, picture by picture, and refuses a second import', async () => {
+    // The second picture waits until the test lets it go, so the card can be read mid-run.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        calls += 1;
+        if (calls === 2) await held;
+        return { width: 1200, height: 800, close: () => undefined };
+      }),
+    );
+    const user = await importFile(await zip());
+    await screen.findByText('Saving its maps: 1 of 2.');
+    expect(screen.getByRole('heading', { name: 'Importing The Sunken Mill…' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Preview' })).toBeNull();
+    const bar = within(card()).getByRole('progressbar');
+    expect(bar.getAttribute('aria-valuenow')).toBe('1');
+    expect(bar.getAttribute('aria-valuemax')).toBe('2');
+    // The screen went to its top as the card took the preview's place.
+    expect(scrolled).toHaveBeenCalledWith({ top: 0 });
+    // One accent at most: Import a file has stepped down, and the running card has none.
+    expect(importButton().className).toContain('button-secondary');
+    expect(card().querySelectorAll('.button-primary')).toHaveLength(0);
+    await user.click(importButton());
+    await screen.findByText('One import at a time: The Sunken Mill is still saving its maps.');
+    release();
+    await doneCard();
+    expect(importButton().className).toContain('button-secondary');
+  });
+
+  // Purpose (B11): the pack's own save is one step, said in words with no count and no number on its bar.
+  it("the pack's own save: one step, no count", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name === 'import_pack') await held;
+      return rpc(name as never, args as never);
+    }) as never);
+    await importFile(plain());
+    await screen.findByText('Saving the pack.');
+    const bar = within(card()).getByRole('progressbar');
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+    expect(card().textContent).not.toMatch(/\d/);
+    release();
+    await doneCard();
+  });
+});
+
+describe("the import's card once done (72-H2, H3, B30)", () => {
+  // Purpose (72-H2, B30): the card says the pack is in the library with the tick, what came in as one line by kind, and
+  // Close beside Browse it, the one accent; no toast in its place.
+  it('says what came in, with Browse it the one accent', async () => {
+    await importFile(await zip());
+    const done = await doneCard();
+    expect(done.querySelector('svg')).not.toBeNull();
+    expect(within(done).getByText('An adventure: 2 places and 2 maps.')).toBeTruthy();
+    expect(within(done).getByRole('button', { name: 'Browse it' }).className).toContain('button-primary');
+    // One Close, the ✕ part at the card's top right, beside its heading (tf-8; ⚑ 3 ruled A, 7 Dec 2026).
+    const close = within(done).getByRole('button', { name: 'Close' });
+    expect(close.className).toContain('close-button');
+    expect(close.textContent).toBe('✕');
+    expect(close.parentElement!.querySelector('h2')).not.toBeNull();
+    expect(done.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect(screen.queryByText('The Sunken Mill imported, with 2 maps.')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose (72-H2, H3, B30): the fold is there only when the pack left something unclear, closed at first; opened, each
+  // line is the importer's own note, saying what is wrong and what to do.
+  it("the fold: closed at first, the importer's notes inside", async () => {
+    await importFile(plain({ gizmos: [], machinery: [] }));
+    const done = await doneCard();
+    const fold = within(done).getByText("2 things the pack didn't say clearly").closest('details')!;
+    expect(fold.open).toBe(false);
+    await userEvent.setup().click(within(done).getByText("2 things the pack didn't say clearly"));
+    expect(fold.open).toBe(true);
+    const lines = [...fold.querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines).toEqual([`"gizmos" isn't a part ${BRAND.appName} knows; it was left out.`, `"machinery" isn't a part ${BRAND.appName} knows; it was left out.`]);
+  });
+
+  // Purpose (72-H2): with nothing unclear there is no fold at all.
+  it('no fold when the pack was clear', async () => {
+    await importFile(plain());
+    expect((await doneCard()).querySelector('details')).toBeNull();
+  });
+
+  // Purpose (72-H2, P7, B30): the new pack's row is first in the list, marked, and reads "New, version 1" until the card
+  // is closed; then it takes its place by kind and name, with its built line.
+  it('the new row is first, marked and "New, version 1" until the card closes', async () => {
+    const user = await importFile(plain());
+    await doneCard();
+    await waitFor(() => expect(rowNames()[0]).toBe('The Sunken Mill'));
+    const row = document.querySelector('.pack-row')!;
+    expect(row.className).toContain('pack-row--new');
+    expect(row.querySelector('.pack-row__use')?.textContent).toBe('New, version 1');
+    expect(document.querySelectorAll('.pack-row--new')).toHaveLength(1);
+    await user.click(within(card()).getByRole('button', { name: 'Close' }));
+    expect(document.querySelector('.import-card')).toBeNull();
+    expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar', 'The Sunken Mill']);
+    expect(document.querySelector('.pack-row--new')).toBeNull();
+    expect(screen.queryByText('New, version 1')).toBeNull();
+    // The accent is back on Import a file.
+    expect(importButton().className).toContain('button-primary');
+  });
+
+  // Purpose: Browse it opens the pack just imported.
+  it('Browse it opens the pack', async () => {
+    const user = await importFile(plain());
+    await waitFor(() => expect(rowNames()).toContain('The Sunken Mill'));
+    await user.click(within(await doneCard()).getByRole('button', { name: 'Browse it' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'The Sunken Mill' })).toBeTruthy();
+  });
+});
+
+describe('a failed import (FX2-15)', () => {
+  // Purpose: a refused save says so in the card with what to do; nothing half-saved is listed; Try again saves it.
+  it('says so with what to do, lists nothing, and Try again saves it', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    let refuse = true;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name === 'import_pack' && refuse) return { data: null, error: { message: 'offline' } };
+      return rpc(name as never, args as never);
+    }) as never);
+    const user = await importFile(plain());
+    const failed = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
+    expect(within(failed).getByText('Nothing was saved. Check your connection, then try again.')).toBeTruthy();
+    expect(within(failed).getByRole('button', { name: 'Try again' }).className).toContain('button-primary');
+    expect(world.tables.packs.some((p) => p.name === 'The Sunken Mill')).toBe(false);
+    expect(rowNames()).not.toContain('The Sunken Mill');
+    refuse = false;
+    await user.click(within(failed).getByRole('button', { name: 'Try again' }));
+    await doneCard();
+    expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+  });
+});
