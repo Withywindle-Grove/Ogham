@@ -75,3 +75,17 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-16: the GM has a list of the mentors in every pack the campaign has loaded (who trains which class, to what level, where); the GM can share a mentor's place with the player, so the party knows where to go. Training starts at the mentor's place, or anywhere when training alone. Pack task: mentors are words in two packs' places today.
 - ⚑ lu-17 (Q7 = A): the player asks during downtime, on the downtime screen; the GM allows; the cost leaves the player's purse then.
 - ⚑ lu-18 (Q8 = A): XP during training follows the pack: where it says none, the share is lost and shown as such, with Keep for a house rule.
+- **Francis (adds to lu-16):** "GM can set existing NPCs as mentors (which populates the list)"
+- ⚑ lu-19: the GM can mark an existing NPC as a mentor; that adds them to the mentor list.
+
+## Step 6: the preview
+**At the table:** Odo's training ends.
+**Proposed:** "Level N" in four groups, each line naming its source with Rules ›: Hit points (a roll tile, or the pack's set gain with the reason and no tile); What changes (old → new: attack, saves, spell slots, skills, lines such as a modifier that stops applying); New abilities; Choices to make (step 7).
+**Question 9:** abilities whose level change is only in their text (about 40 across the packs): A pack work gives each its level; B one line "Read your class's level rules ›"; C both. **Question 10:** the player confirms alone, or the GM approves each level?
+
+**Francis:** "9.c"
+**Francis:** "10. no need for gm to approve"
+
+- ⚑ lu-20: the preview is the four groups above, every line with its source and Rules ›.
+- ⚑ lu-21 (Q9 = C): pack work gives each such ability its level, so the preview lists it; until a pack is updated, the preview also offers "Read your class's level rules ›". Pack task.
+- ⚑ lu-22 (Q10): the player confirms alone; the GM sees the log line (05 as written).
