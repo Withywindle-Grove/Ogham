@@ -214,6 +214,41 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   }
   const stashRow = () => screen.getByRole('button', { name: /^Party stash/ });
 
+  // Purpose (#736, ruling C): a move on the player's own Pack reads the Pack's slice and the Scene's slice once each.
+  // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's
+  // again on top, so each move asked for the Scene's slice twice (and for what is new and the settings again with it).
+  it('reads each of the store’s slices once after a move', async () => {
+    // Ticks as the database sends them: each carries the campaign's tick number, so a tick an answer already covers
+    // reads nothing (the stand-in sends none, and every tick of it reads again). The stand-in's tick is its count of the
+    // campaign's log lines, as its read functions answer with. This world is made afresh for each test.
+    type Channel = { on: (kind: string, options: { table?: string }, told: (payload?: unknown) => void) => Channel };
+    const live = world.db as unknown as { channel: (name: string) => Channel };
+    const channel = live.channel.bind(live);
+    live.channel = (name: string) => {
+      const made = channel(name);
+      const on = made.on.bind(made);
+      made.on = (kind, options, told) =>
+        on(kind, options, options.table !== 'campaign_ticks' ? told : () => told({ new: { campaign_id: campaign, user_id: null, tick: world.tables.events.filter((e) => e.campaign_id === campaign).length } }));
+      return made;
+    };
+    const user = await openAsSam();
+    await user.click(tabButton(/^Pack\b/));
+    await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
+    await settle();
+    const sent = reads();
+    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
+    await settle();
+    await settle();
+    expect(sent.rpcs.filter((name) => name === 'scene_for_players')).toHaveLength(1);
+    expect(sent.rpcs.filter((name) => name === 'pack_for_players')).toHaveLength(1);
+    // What the player sees is kept: the rope is in the stash, not in the pack.
+    await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));
+    expect(screen.queryByRole('button', { name: /^Coil of reed rope/ })).toBeNull();
+  });
+
   // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
   // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the
   // stash's count (none beside it before); saved, the tag goes.

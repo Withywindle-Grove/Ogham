@@ -269,6 +269,12 @@ export function PlayerScreen({
   const storePlay = useMemo(() => (shared ? (shared.play.get(character.id) ?? readPlay(null)) : null), [shared, character.id]);
   const play = onStore ? storePlay : ownPlay;
   const [playVersion, setPlayVersion] = useState(0);
+  // A change of the portrait or the maximum hit points: the host reads its list again, and on the store the Scene's slice
+  // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736).
+  const sheetChanged = useCallback(() => {
+    onDataChange?.();
+    if (onStore) storeRetry();
+  }, [onDataChange, onStore, storeRetry]);
   // After a change of the play row here: read it again (on the store, the store reads again at once).
   const playChanged = useCallback(() => {
     setPlayVersion((v) => v + 1);
@@ -681,7 +687,7 @@ export function PlayerScreen({
               book={statuses.book}
               onStatusesChanged={statuses.reload}
               casting={casting}
-              onPortraitSaved={onDataChange}
+              onPortraitSaved={sheetChanged}
               onOpenLog={() => select('log')}
               // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
               // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
@@ -703,7 +709,7 @@ export function PlayerScreen({
               // The clock as the status book keeps it (read again as it moves): bonus hit points past their end go (pp-33).
               {...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {})}
               onSaved={onHpChange}
-              onMaxSaved={onDataChange}
+              onMaxSaved={sheetChanged}
               onAcSaved={() => playChanged()}
               units={lightView.units}
               {...(!wide && phone ? { underHp: <div className="player__notices player__notices--under-hp" ref={setNoticesSlot} /> } : {})}

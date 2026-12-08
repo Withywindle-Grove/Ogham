@@ -2588,11 +2588,15 @@ export function PlayerCampaign({
     return summary ? <p className="auth__meta">{summary}</p> : null;
   };
 
-  const reload = (message?: string) => {
+  /**
+   * After a change: the list read again. On the store, a change made here reads the store again at once; one made on
+   * the Player screen (`read: false`) does not, as the Player screen reads its own slices after its own changes (a
+   * second read of the Scene's slice after a move on the Pack was #736's double read).
+   */
+  const reload = (message?: string, { read = true }: { read?: boolean } = {}) => {
     setNotice(message ?? null);
     setVersion((v) => v + 1);
-    // On the store, a change made here reads the store again at once (as the Player screen's own changes do).
-    if (onStore) storeRetry();
+    if (onStore && read) storeRetry();
   };
 
   const list = Array.isArray(characters) ? characters : [];
@@ -2768,7 +2772,7 @@ export function PlayerCampaign({
         fieldDefs={fieldDefs}
         onHpChange={() => setSheetRefresh((n) => n + 1)}
         onDataChange={() => {
-          reload();
+          reload(undefined, { read: false });
           setSheetRefresh((n) => n + 1);
         }}
         // On a landscape tablet the two columns (dec-13 C1): the full sheet's parts sit in them, read once.
