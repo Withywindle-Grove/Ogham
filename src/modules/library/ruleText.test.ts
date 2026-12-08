@@ -289,12 +289,13 @@ describe('the screens read rule text in blocks as words', () => {
     expect(reference).not.toContain('"lead"');
   });
 
-  // Purpose: a GM reference panel entry whose text is in blocks reads as its words; one in words reads as before.
+  // Purpose: a GM reference panel entry whose text is in blocks reads as its words, a paragraph to a line; one in words reads as before.
   it('reads a reference panel entry in blocks as words, and one in words as before', () => {
     const panel = (text: unknown): PackEntry & { packId: string } => ({ packId: 'reed-marsh', kind: 'gmReferencePanel', packEntryId: 'mire', name: 'The mire', data: { id: 'mire', title: 'The mire', entries: [{ heading: 'Crossing', text }] } });
     const pack = [{ packId: 'reed-marsh', name: 'Reed marsh', shortName: 'Reed', kind: 'setting' as const }];
     const blocks = buildReference(pack, [panel(example())])[0]!.panels[0]!.entries[0]!;
-    expect(blocks.paragraphs).toEqual([ruleTextWords(readRuleText(example()).value)]);
+    // One paragraph to each of the words' lines (G71, #744): the blocks' list items stand alone.
+    expect(blocks.paragraphs).toEqual(ruleTextWords(readRuleText(example()).value).split('\n'));
     expect(buildReference(pack, [panel('Wade slowly.')])[0]!.panels[0]!.entries[0]!.paragraphs).toEqual(['Wade slowly.']);
     // The same test as the reader: { blocks, note } reads as its words; no blocks is no words (the entry keeps its heading).
     expect(buildReference(pack, [panel({ blocks: [{ p: 'Wade slowly.' }], note: 'x' })])[0]!.panels[0]!.entries[0]!.paragraphs).toEqual(['Wade slowly.']);

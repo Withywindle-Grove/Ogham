@@ -1,10 +1,10 @@
 // Prepare in the component gallery (dec-8 piece C; mockup magic/06-prepare-and-rest, the Prepare frames, approved
 // 2026-11-10): the screen drawn in the page (`PrepareSheet` with `preview`), from the frame's own invented spells, and
 // the List row's **Stepper row** variant (`control`) on its own. The frames: a book caster (Same as yesterday, two
-// levels, the frame's long name wrapping beside its stepper, the foot), and a prayer caster (chosen first, the rest
-// folded under the + square); then messy data: a count of 9 with 0 beside it, a level with nothing to choose (it says
+// levels, the frame's long name wrapping beside its stepper, the foot), and a prayer caster (the whole list, every spell
+// its own row, the chosen first and bold: page 72, 72-C1, fx2-14); then messy data: a count of 9 with 0 beside it, a level with nothing to choose (it says
 // "Nothing to choose at level 2."), and an empty book (its note alone: no level line, no slot counted at the foot).
-// The fold's square, the level's line and the empty book are Francis's three fixes of 2026-11-18.
+// The level's line and the empty book are Francis's fixes of 2026-11-18; every spell is its own row (fx2-14).
 // Last, the first spells open (FS1; page 46, 46A and 46B, approved 2026-11-26): Prepare one of 2 chosen with the long
 // spell and a slot empty, and the Magic tab's Prepare row and empty row in that state.
 import type { ReactElement, ReactNode } from 'react';
@@ -43,7 +43,7 @@ const BOOK = prepareView(
     [2, ['long', 'whisper']],
   ]),
 );
-// Frame 3: Brother Alder, who prays: the whole list, chosen first, the rest folded.
+// Frame 3: Brother Alder, who prays: the whole list, chosen first (bold), then the rest, each its own row (fx2-14).
 const PRAYER = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1), at('ward', 1)] }, [3], new Map([[1, ['ward', 'hands', 'still', 'reeds', 'dead']]]), undefined, { wholeList: true });
 // Messy: nine slots at level 1, all on one spell (9, and 0 beside it); an empty level 2.
 const MESSY = prepareView({ prepared: [], chosen: Array.from({ length: 9 }, () => at('lamp', 1)) }, [9, 2], new Map([[1, ['lamp', 'long']], [2, []]]));
@@ -68,7 +68,7 @@ export function PrepareSpecimens({ Specimen }: { Specimen: (props: { name: strin
       <Specimen name="Prepare, a book caster (frame 06): the first line, Same as yesterday with Pick, a stepper a spell by level, the long name wrapping, the foot">
         {sheet('Wren', BOOK)}
       </Specimen>
-      <Specimen name="Prepare, a caster who prays (frame 06): chosen first, the rest folded under 3 more at level 1">
+      <Specimen name="Prepare, a caster who prays (72-C1): every spell its own row, the chosen first with their names bold">
         {sheet(ALDER, PRAYER)}
       </Specimen>
       <Specimen name="Prepare, messy data: 9 a day all on one spell, 0 beside it, a level with nothing to choose; an empty spell book">

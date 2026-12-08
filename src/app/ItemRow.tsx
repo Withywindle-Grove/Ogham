@@ -67,6 +67,7 @@ export function ItemRow({
   secret,
   gmFacts = [],
   categorySingular,
+  rulesSets = [],
   packShortName,
   sourceTitles = {},
   problem,
@@ -163,6 +164,8 @@ export function ItemRow({
   gmFacts?: readonly string[];
   /** The item's category's singular name, for "What players see" (K22c). */
   categorySingular?: string;
+  /** The setting's rules sets, lowest first: the item's pop-up reads its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -394,6 +397,7 @@ export function ItemRow({
           secret={secret}
           gmFacts={gmFacts}
           categorySingular={categorySingular}
+          rulesSets={rulesSets}
           packShortName={packShortName}
           sourceTitles={sourceTitles}
           problem={problem}

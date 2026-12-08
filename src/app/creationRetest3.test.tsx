@@ -158,7 +158,9 @@ describe('no option row is the accent (R3-9)', () => {
 });
 
 describe('an item’s full entry (R3-10)', () => {
-  it('shows description, qualities, damage and use, cost, weight and source in that order, then Pick', async () => {
+  // Purpose (R3-10, FX2-8): the entry reads as the Pack's pop-up does, from the one fields reader: the description and
+  // notes, Weapon and Damage, each quality on its own line under "Qualities", Cost and Weight, the source, then Pick.
+  it('shows description, Weapon and Damage, each quality, cost, weight and source in that order, then Pick', async () => {
     const onPick = vi.fn();
     const user = userEvent.setup();
     const hook = {
@@ -179,13 +181,14 @@ describe('an item’s full entry (R3-10)', () => {
     };
     render(<ItemEntry item={hook} onPick={onPick} onClose={() => {}} />);
     const sheet = screen.getByRole('dialog', { name: 'Eel hook' });
-    const order = ['Bent from an eel’s jaw', 'Snags on anything', 'Qualities', 'barbed, returns', 'Damage and use', 'd4, thrown, one-handed', 'Cost', '3 sp', 'Weight', '5 coins', 'Fen rules, p. 31', 'Pick Eel hook'];
+    const order = ['Bent from an eel’s jaw', 'Snags on anything', 'Weapon Eel hook', 'Damage d4', 'Qualities', 'barbed', 'returns', 'Thrown', 'Cost 3 sp', 'Weight 5 coins', 'Fen rules, p. 31', 'Pick Eel hook'];
     const all = sheet.textContent ?? '';
     const at = order.map((t) => all.indexOf(t));
     expect(at.every((n) => n >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    // The kv lines are the item sheet's (#552).
-    expect(sheet.querySelector('.rules-browser__lines--kv')).not.toBeNull();
+    // The lines are the item's fields (FX2-8): no raw field, no blurb beside a description.
+    expect(sheet.querySelector('.item-fields')).not.toBeNull();
+    for (const raw of ['Damage and use', 'Weapon tags', 'Blurb', 'A barbed bone']) expect(all).not.toContain(raw);
     await user.click(within(sheet).getByRole('button', { name: 'Pick Eel hook' }));
     expect(onPick).toHaveBeenCalled();
   });

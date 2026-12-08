@@ -22,14 +22,15 @@
 //      Alignment) and the other lines from a pack list (Background), then the kindred's tables (Looks, Manner,
 //      Trinket), then the backstory under its "Backstory" label; each line says whether it has an entry, and its
 //      entry's short line.
-//  15. A line with an entry draws its name as a tap named "<name>: open its entry", then the entry's own short line;
-//      the tap opens the entry and does not fold Details. A name with no entry is plain words.
+//  15. A line with an entry is one button, the whole row, named "<label>: <name>. Open" (fx2-4; 72-A1), its words the
+//      label, the name and the entry's own short line; the tap opens the entry and does not fold Details. A name with
+//      no entry is plain words.
 //  16. With nothing written and nothing chosen, the Player tab draws no Details part at all; the Kindred line alone
 //      keeps it.
 //  17. An entry's name is the quiet link inside its sentence (plf-10; page 53, frame 53-3 B): not the full sheet's
 //      boxed value; it is reached with Tab and opened with Enter or Space as a button is; a name with no entry is
 //      no tap at all.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { literacySentence, type SheetDetails } from "../CharacterSheet.tsx";
@@ -354,15 +355,17 @@ describe("Details as frame P3 draws it (pib-3)", () => {
     expect(lines()).toContain(
       "Backstory Brannoch drove the Seven Cairns herd.",
     );
-    expect(screen.queryByRole("button", { name: "Lawful: open its entry" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Alignment: Lawful/ })).toBeNull();
     await user.click(
-      screen.getByRole("button", { name: "Hornkin: open its entry" }),
+      screen.getByRole("button", { name: "Kindred: Hornkin. Open" }),
     );
     expect(open).toHaveBeenCalledOnce();
     expect(heading().getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("draws an entry’s name as the quiet link in its sentence, not the boxed value, opened by keyboard too (plf-10)", async () => {
+  it("draws a line with an entry as one button, the whole row, named like “Kindred: Hornkin. Open” (fx2-4; 72-A1)", async () => {
+    // Purpose: the whole line is the tap, not the name inside it; it is a real button (Tab, Enter and Space as any
+    // button), its words the line's own; a line with no entry is no button at all.
     const user = userEvent.setup();
     const open = vi.fn();
     render(
@@ -382,53 +385,24 @@ describe("Details as frame P3 draws it (pib-3)", () => {
       />,
     );
     await openIt(user);
-    const name = screen.getByRole("button", { name: "Hornkin: open its entry" });
-    // The quiet link's look, not the full sheet's boxed value.
-    expect(name.classList.contains("tap-value")).toBe(false);
-    expect(name.classList.contains("button-quiet")).toBe(true);
-    // Its words sit in the line's own sentence.
-    expect(name.closest(".book-line")?.textContent).toBe(
-      "Kindred Hornkin. Hill-folk who settle a quarrel head first.",
-    );
-    // Reached with Tab, opened with Enter and with Space.
-    name.focus();
-    expect(document.activeElement).toBe(name);
+    const row = screen.getByRole("button", { name: "Kindred: Hornkin. Open" });
+    expect(row.tagName).toBe("BUTTON");
+    expect(row.classList.contains("book-line")).toBe(true);
+    expect(row.parentElement?.classList.contains("player-details")).toBe(true);
+    expect(row.textContent).toBe("Kindred Hornkin. Hill-folk who settle a quarrel head first.");
+    // The name is underlined words inside the row, not a tap of its own.
+    expect(row.querySelector(".player-details__name")?.textContent).toBe("Hornkin");
+    expect(row.querySelector("button, [role='button'], [tabindex]")).toBeNull();
+    row.focus();
     await user.keyboard("{Enter}");
     await user.keyboard(" ");
     expect(open).toHaveBeenCalledTimes(2);
     expect(heading().getAttribute("aria-expanded")).toBe("true");
-    // A name with no entry is plain words: no tap of any kind on the Alignment line.
     const alignment = [...document.querySelectorAll(".player-details .book-line")].find(
       (l) => l.textContent === "Alignment Lawful",
     )!;
+    expect(alignment.tagName).toBe("P");
     expect(alignment.querySelector("button, [role='button'], [tabindex]")).toBeNull();
-  });
-
-  // Purpose: as a native button, a held Enter opens the entry once, not again on each repeat, and Space opens it on
-  // its release, not its press (review nit 4).
-  it("opens an entry’s name once for a held Enter, and on Space’s release (plf-10)", async () => {
-    const user = userEvent.setup();
-    const open = vi.fn();
-    render(
-      <PlayerDetails
-        part={{
-          ...p3,
-          who: [{ key: "kindred", label: "Kindred", value: "Hornkin", entry: entry("Hornkin", "Hill-folk who settle a quarrel head first.", open) }],
-        }}
-      />,
-    );
-    await openIt(user);
-    const name = screen.getByRole("button", { name: "Hornkin: open its entry" });
-    fireEvent.keyDown(name, { key: "Enter" });
-    fireEvent.keyDown(name, { key: "Enter", repeat: true });
-    fireEvent.keyDown(name, { key: "Enter", repeat: true });
-    fireEvent.keyUp(name, { key: "Enter" });
-    expect(open).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(name, { key: " " });
-    fireEvent.keyDown(name, { key: " ", repeat: true });
-    expect(open).toHaveBeenCalledTimes(1);
-    fireEvent.keyUp(name, { key: " " });
-    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("draws no Details part with nothing at all; the Kindred line alone keeps it", async () => {

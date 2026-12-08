@@ -165,7 +165,9 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
     const region = screen.getByRole('region', { name: 'Old bronze sword' });
     const sheet = within(region);
-    expect(sheet.getByText(/Magic bonus/)).toBeTruthy();
+    // The copy's bonus, in words (FX2-8): "Bonus −1", never the raw "Magic bonus".
+    expect(sheet.getByText('Bonus')).toBeTruthy();
+    expect(region.textContent).toContain('Bonus −1');
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.queryByRole('button', { name: 'Reveal…' })).toBeNull();
     // The player's words: everything on the sheet but the GM's line. No GM figure joins them (no "the true figure", no
@@ -208,7 +210,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
     const sheet = within(screen.getByRole('region', { name: 'Old bronze sword' }));
     // Some of it shown (the −1, in Sam's copy), some hidden (the curse): the line names only the hidden part.
-    expect(sheet.getByText(/Magic bonus/)).toBeTruthy();
+    expect(sheet.getByText('Bonus')).toBeTruthy();
     expect(sheet.getByText('Cursed.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
@@ -219,7 +221,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const region = screen.getByRole('region', { name: 'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    const details = region.querySelector('dl') as HTMLElement;
+    const details = region.querySelector('.item-fields') as HTMLElement;
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

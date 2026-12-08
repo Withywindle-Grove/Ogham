@@ -49,3 +49,17 @@ export function litSummary(lit: readonly { who: string; light: string; words: st
   const each = lit.map((l) => `${possessive(l.who)} ${l.light.charAt(0).toLowerCase()}${l.light.slice(1)}, ${l.words.replace(/ left$/, '')}`);
   return `${count} light${lit.length === 1 ? '' : 's'} lit: ${each.join('; ')}.`;
 }
+
+/** How long a name runs before it steps down a size (FX2-16, item 21; page 72, D1 and P4). */
+export const NAME_LONG = 20;
+export const NAME_LONG_ON_PHONE = 14;
+
+/**
+ * A circle's name size: `long` past 20 letters (16 px on every screen), `phone` past 14 (16 px on a phone's cards
+ * only), else `plain`. Letters as the page counts them: the name's length, the spaces round it left out.
+ */
+export function nameStep(name: string): 'plain' | 'phone' | 'long' {
+  const letters = name.trim().length;
+  if (letters > NAME_LONG) return 'long';
+  return letters > NAME_LONG_ON_PHONE ? 'phone' : 'plain';
+}

@@ -78,6 +78,7 @@ import {
   setStartTime,
   setTime,
   startExpedition,
+  setSessionNumber,
   startSession,
   type Clock,
   type Expedition,
@@ -791,6 +792,16 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, session: await w.freshSession(campaignId) };
   }, true),
   rule("a player can't end the session", 'playerA', endSession, async (w) => ({ campaignId: w.campaignId, session: await w.freshSession(w.campaignId) }), false),
+  // The session number set by hand (FX2-14, #755): the GM's, on the running session (else the latest).
+  rule('the GM can set the session number', 'gm', setSessionNumber, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    await w.freshSession(campaignId);
+    return { campaignId, number: 7 };
+  }, true),
+  rule("a player can't set the session number", 'playerA', setSessionNumber, async (w) => {
+    await w.freshSession(w.campaignId);
+    return { campaignId: w.campaignId, number: 7 };
+  }, false),
   // "Not now" on "Which season?" (ruled 2026-10-30): the GM's, kept with the campaign until the next session.
   rule('the GM can leave the season unset until the next session', 'gm', seasonNotNow, async (w) => ({ campaignId: await w.freshCampaign(false) }), true),
   rule("a player can't leave the season unset", 'playerA', seasonNotNow, (w) => ({ campaignId: w.campaignId }), false),

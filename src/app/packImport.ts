@@ -4,7 +4,9 @@ import type { Db } from '../core/supabase.ts';
 import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
 import { loadUsesWorld } from '../modules/library/keptEntries.ts';
-import { comparePacks, type ReadPack } from '../modules/library/packFile.ts';
+import { comparePacks, type EntryKind, type ReadPack } from '../modules/library/packFile.ts';
+import { KIND_WORDS } from '../modules/library/kindWords.ts';
+import { groupImportNotes } from '../modules/library/expectedNotes.ts';
 import { renamedUsers, updateNames } from '../modules/library/updateNames.ts';
 import { changelogBetween } from '../modules/library/changelogBetween.ts';
 import { loadMadePlaces } from '../modules/expedition/refreshPlaces.ts';
@@ -15,7 +17,7 @@ import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
 import { PhotoError, shrinkMap } from './image.ts';
-import type { Preview } from './PackPreview.tsx';
+import { packKindLabel, type Preview } from './PackPreview.tsx';
 import { registry } from './services.ts';
 
 // Choosing a pack file, shared by the Rules library, Campaign → Setting rules and New campaign: read it,
@@ -130,10 +132,20 @@ export async function savePicture(db: Db, user: CurrentUser, pack: SavedPack, ma
 /**
  * Keeps the bundle's pictures with the saved pack, one for each map the pack names. A map whose picture the bundle
  * doesn't hold, or holds in a form that can't be read or saved, is `missing`: the pack is imported all the same.
+ * `onPicture` hears after each picture how many are done, of how many (B11, FX2-15).
  */
-export async function savePackPictures(db: Db, user: CurrentUser, saved: SavedPack, pack: ReadPack, bundle: ChosenBundle, shrink?: (file: Blob) => Promise<Blob>): Promise<PackPictures> {
+export async function savePackPictures(
+  db: Db,
+  user: CurrentUser,
+  saved: SavedPack,
+  pack: ReadPack,
+  bundle: ChosenBundle,
+  shrink?: (file: Blob) => Promise<Blob>,
+  onPicture?: (done: number, of: number) => void,
+): Promise<PackPictures> {
   const pictures: PackPictures = { found: [], missing: [] };
-  for (const map of pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap)) {
+  const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
+  for (const map of maps) {
     const read = bundle.picture(map.file);
     let kept = false;
     if (read) {
@@ -145,6 +157,8 @@ export async function savePackPictures(db: Db, user: CurrentUser, saved: SavedPa
       }
     }
     (kept ? pictures.found : pictures.missing).push(map);
+    // The import's card reads it (B11; 72-H1): "Saving its maps: 3 of 5." after each picture, kept or not.
+    onPicture?.(pictures.found.length + pictures.missing.length, maps.length);
   }
   return pictures;
 }
@@ -225,3 +239,34 @@ export function onlyMaps(pack: ReadPack, maps: readonly Pick<PackMap, 'id'>[]): 
   const ids = new Set(maps.map((map) => map.id));
   return { ...pack, entries: pack.entries.filter((entry) => entry.kind !== 'map' || ids.has(entry.packEntryId)) };
 }
+
+// The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved
+// 2026-12-07): what it says while the import runs, and what came in once it is done.
+
+/** The step the import is on: the pack's own save, one step with no count (B11), then its maps, picture by picture. */
+export type ImportStep = { kind: 'pack' } | { kind: 'maps'; done: number; of: number };
+
+/** The card's line for the step: "Saving the pack." or "Saving its maps: 3 of 5." */
+export const stepWords = (step: ImportStep): string => (step.kind === 'pack' ? 'Saving the pack.' : `Saving its maps: ${step.done} of ${step.of}.`);
+
+/** The toast for a second import while one runs (72-H1): "One import at a time: The Sunken Mill is still saving its maps." */
+export const oneAtATimeWords = (name: string, step: ImportStep): string =>
+  `One import at a time: ${name} is still ${step.kind === 'maps' ? 'saving its maps' : 'being saved'}.`;
+
+const KIND_LEADS: Record<string, string> = { Adventure: 'An adventure', Setting: 'Setting rules', Homebrew: 'Homebrew', Overlay: 'An overlay' };
+
+/** "A, B and C". */
+const listWords = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+
+/** What came in, one line by kind (B30; 72-H2): "An adventure: 14 places, 22 people, 9 tables and 5 maps." */
+export function cameInLine(pack: Pick<ReadPack, 'meta' | 'counts'>): string {
+  const lead = KIND_LEADS[packKindLabel(pack.meta)] ?? 'The pack';
+  const parts = (Object.keys(KIND_WORDS) as EntryKind[]).filter((kind) => pack.counts[kind]).map((kind) => `${pack.counts[kind]} ${KIND_WORDS[kind][pack.counts[kind] === 1 ? 0 : 1]}`);
+  return parts.length === 0 ? `${lead}, with nothing in it yet.` : `${lead}: ${listWords(parts)}.`;
+}
+
+/** The fold's head (72-H2): "3 things the pack didn't say clearly". */
+export const unclearHead = (count: number): string => `${count === 1 ? '1 thing' : `${count} things`} the pack didn't say clearly`;
+
+/** The fold's lines (72-H3): the importer's own notes, the expected ones left out (they are no fault; expectedNotes.ts). */
+export const unclearNotes = (pack: Pick<ReadPack, 'warnings'>): string[] => groupImportNotes(pack.warnings).real;
