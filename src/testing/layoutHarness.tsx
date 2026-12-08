@@ -11,6 +11,7 @@
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
 //               (&kitNotes=1: the Warden's kit with notes and an added line, and a kit at 999 with a long name; 63-B)
+//               (&spread=1|messy: the Lantern Warden's and the Bog folk's spreads in creation's entry; 72-B7)
 //               (&capped=1|long: the stone kin's score changes capped at the setting's range; 63-C)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
 //               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
@@ -1414,6 +1415,18 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
   chaplain.data = { ...data, name: chaplain.name, spellcasting: { ...data.spellcasting, firstSpells: { given: ['lantern-blessing'] } } };
   for (const [list, kind] of [['spellLists', 'spellList'], ['spells', 'spell']] as const)
     for (const found of fenPack[list] ?? []) world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name ?? found.id), data: found });
+}
+
+// A class's and a kindred's spread in creation (FX2-11b, #758; frame 72-B7), only with ?gear=1&spread=1|messy: in The
+// Fen Muster the Lantern Warden and the Bog folk get layoutP1Spread.ts's spreads (`messy`: the class named at 45 letters,
+// its table to level 999); Stone kin keeps none, so its panel is today's.
+const gearSpread = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('spread') : null;
+if (gearSpread === '1' || gearSpread === 'messy') {
+  const { withSpread } = await import('./layoutP1Spread.ts');
+  for (const found of world.tables.library_entries.filter((e) => e.pack_id === 'pack-fen-gear' && (e.kind === 'class' || e.kind === 'race'))) {
+    found.data = withSpread(gearSpread === 'messy' ? 'spreadmessy' : 'spread', String(found.kind), found.data as Record<string, unknown>);
+    found.name = String((found.data as Record<string, unknown>).name ?? found.name);
+  }
 }
 
 // A kit's notes on Gear (cl-5, cl-14; page 63, frames 63-B1 to 63-B4), only with ?gear=1&kitNotes=1: in The Fen Muster

@@ -8,7 +8,8 @@
 // audit's findings 22 and 23). A table whose first column is the level marks the character's own level's row bold;
 // a link mark is a link where the caller can open it (fx2-22), else its label. When the screen changes size the pages
 // break again and the page shown is the one holding the line that was at its top.
-// Its parts are the pop-up's body (the children of a Dialog): the pages, the source line, the foot.
+// Its parts are the pop-up's body (the children of a Dialog), or of creation's side panel beside the list (FX2-11b,
+// #758; frame 72-B7, with Pick at its foot): the pages, the source line, the foot.
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
@@ -188,7 +189,8 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
   const lay = useCallback(() => {
     const pager = pagerRef.current;
     const out = measureRef.current;
-    const card = pager?.closest<HTMLElement>('.dialog');
+    // What bounds a page: the pop-up's card, or creation's side column beside the list (FX2-11b, 72-B7).
+    const card = pager?.closest<HTMLElement>('.dialog, .creation-step__side');
     if (!pager || !out || !card) return;
     const stack = out.firstElementChild as HTMLElement | null;
     const gap = stack ? parseFloat(getComputedStyle(stack).rowGap) || 0 : 0;
@@ -201,8 +203,15 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
       return measureOf(block, el, gap);
     });
     // The page's height: the most the card may be, less what is not the pages (its head, the source line, the foot).
-    const most = parseFloat(getComputedStyle(card).maxHeight);
-    const room = (Number.isFinite(most) ? most : window.innerHeight * 0.9) - (card.scrollHeight - pager.offsetHeight);
+    const style = getComputedStyle(card);
+    const most = parseFloat(style.maxHeight);
+    let limit = Number.isFinite(most) ? most : window.innerHeight * 0.9;
+    // Creation's side column sits lower than where it sticks until the page scrolls: a page fits the room it has where
+    // it is, so the foot (the count and Pick) is in sight when the entry opens (72-B7).
+    const stuck = parseFloat(style.top);
+    const at = card.getBoundingClientRect().top;
+    if (!card.classList.contains('dialog') && Number.isFinite(stuck) && at > stuck) limit -= at - stuck;
+    const room = limit - (card.scrollHeight - pager.offsetHeight);
     const pageHeight = Math.max(room, 1);
     const pages = pagesOf(blocks, measures, pageHeight);
     const pieceHeight = (x: PagePiece, first: boolean) => {

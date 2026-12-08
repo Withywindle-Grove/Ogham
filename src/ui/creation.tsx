@@ -986,7 +986,14 @@ export function EntryPanel({
   action,
   backIcon,
   headAction,
+  pages,
 }: {
+  /**
+   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
+   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
+   */
+  pages?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1125,7 +1132,31 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  const body = book ? (
+  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  const askButton = closed?.onAsk && !onPick && (
+    <button type="button" className="button-secondary" onClick={closed.onAsk}>
+      Ask the GM to allow it
+    </button>
+  );
+  const pagedBody = pages && (
+    <>
+      {backTop && (
+        <button type="button" className="button-quiet book-back" onClick={onClose}>
+          Back to {backTop}
+        </button>
+      )}
+      {closed && (
+        <div className="entry-panel__closed">
+          <WarningLine>{closed.why}</WarningLine>
+          <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
+        </div>
+      )}
+      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+    </>
+  );
+  const body = pagedBody ? (
+    pagedBody
+  ) : book ? (
     bookBody
   ) : (
     <>

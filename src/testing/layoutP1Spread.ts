@@ -62,6 +62,8 @@ const KINDRED_SPREAD = {
     { p: 'Bog folk move through mud and shallow water at their full speed.' },
     { h: 'Lamp-eye' },
     { p: 'They see in the dark as far as a lantern throws its light, in shades of grey (see [[rule:light-and-dark|Light and dark]]).' },
+    { h: 'Still-water lungs' },
+    { p: 'A Bog folk counts their Grit twice when holding their breath in still water (see [[rule:holding-breath|Holding your breath]]).' },
     { table: { title: 'Bog folk names', die: 'd6', columns: ['d6', 'Name'], rows: [['1', 'Wren'], ['2', 'Sedge'], ['3', 'Tam'], ['4', 'Mere'], ['5', 'Rush'], ['6', 'Heron']] } },
     { source: 'p. 7' },
   ],
