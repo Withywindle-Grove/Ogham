@@ -56,7 +56,7 @@ describe('speedFromTier', () => {
   // Purpose: a coin level renamed from a pack's levelNames (fx2-17) still gives its speed from the word the database
   // keeps for it, its label as the pack wrote it; a level with a name of its own keeps reading by that name (#764,
   // review comment 7514656817, item 1).
-  it.fails("reads a renamed level's speed from the database's word, and an unrenamed level's from its own name", () => {
+  it("reads a renamed level's speed from the database's word, and an unrenamed level's from its own name", () => {
     const kept = nameLevels(rules, [{ pack: 'Fen rules', section: { coin: { tiers: coinTiers }, levelNames: ['A', 'B', 'C'] } }]);
     expect(kept.coin?.tiers.map((t) => t.label)).toEqual(['Light', 'Heavy', 'Stuffed']);
     expect(speedFromTier(kept, 'coin', 'Light')).toBe(115);

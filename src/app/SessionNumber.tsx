@@ -37,6 +37,7 @@ export function SessionNumberSheet({
     let live = true;
     void loadSessionNumbers(db, campaignId).then((rows) => {
       // The session set is the running one, else the newest (the rows come newest first).
+      // This order must stay in step with set_session_number's `(ended_at is null) desc` order, or the two pick different sessions.
       const target = sessionId ?? rows?.[0]?.id;
       if (live && rows) setOthers(rows.filter((r) => r.id !== target));
     });

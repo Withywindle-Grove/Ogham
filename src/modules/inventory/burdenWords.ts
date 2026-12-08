@@ -71,12 +71,15 @@ function levelsPack(sources: readonly BurdenSource[], mode: 'coin' | 'slot'): st
   return null;
 }
 
+/** A level with its new word; its label as the pack wrote it stays in `rawLabel`, the database's word (#764). */
+const renamed = (tier: Tier, word: string): Tier => (word === tier.label ? tier : { ...tier, label: word, rawLabel: tier.rawLabel ?? tier.label });
+
 /** The campaign's combined rules with the burden's heading and each level's word (fx2-15, fx2-17). `sources` lowest first. */
 export function nameLevels(rules: EncumbranceRules, sources: readonly BurdenSource[]): EncumbranceRules {
   const named = <T extends { tiers: Tier[] }>(part: T | null, mode: 'coin' | 'slot'): (T & { namesFrom: string | null }) | null => {
     if (!part) return null;
     const { words, from } = levelWords(part.tiers, sources, levelsPack(sources, mode));
-    return { ...part, tiers: part.tiers.map((t, i) => ({ ...t, label: words[i] ?? t.label })), namesFrom: from };
+    return { ...part, tiers: part.tiers.map((t, i) => renamed(t, words[i] ?? t.label)), namesFrom: from };
   };
   return { ...rules, heading: burdenHeading(sources), coin: named(rules.coin, 'coin'), slot: named(rules.slot, 'slot') };
 }

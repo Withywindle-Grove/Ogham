@@ -11,6 +11,11 @@ import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 export interface Tier {
   /** The level's name; empty when the pack gives none (kept, not dropped: B16), unless another pack's names fill it (burdenWords.ts). */
   label: string;
+  /**
+   * The label as the pack wrote it, kept when `nameLevels` (burdenWords.ts) gives the level another word: the database's
+   * load word (carrier_loads.tier, private.load_tier_words) is still this one, so a reader of that word matches it here.
+   */
+  rawLabel?: string;
   /** The most this tier allows: coins in coin mode, slots in slot mode. */
   max: number;
   effect: string;

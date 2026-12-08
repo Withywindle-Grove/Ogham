@@ -149,7 +149,7 @@ export function LoadSummary({
             <ul>
               {(load.mode === 'coin' ? rules.coin : rules.slot)?.tiers.map((t) => (
                 <li key={t.max}>
-                  {t.label}: up to {num(t.max)} {load.mode === 'coin' ? 'coins' : 'slots'}
+                  {t.label ? `${t.label}: ` : ''}up to {num(t.max)} {load.mode === 'coin' ? 'coins' : 'slots'}
                   {t.effect ? `, ${t.effect}` : ''}
                 </li>
               ))}
