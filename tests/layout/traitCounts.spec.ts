@@ -30,7 +30,7 @@ async function openGift(page: Page, width: number, height: number, scheme: 'ligh
   await fold.scrollIntoViewIfNeeded();
   await fold.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  const tap = details.getByRole('button', { name: new RegExp(`^${P1_LONG_TRAIT}.*: open its entry$`) });
+  const tap = details.getByRole('button', { name: new RegExp(`: ${P1_LONG_TRAIT}.*\\. Open$`) });
   await tap.scrollIntoViewIfNeeded();
   await tap.click();
   const entry = page.getByRole('dialog', { name: P1_LONG_TRAIT });

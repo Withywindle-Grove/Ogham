@@ -7818,6 +7818,28 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_session_number: {
+        Args: { campaign: string; new_number: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: string | null
+          ended_by: string | null
+          id: string
+          number: number
+          started_at: string
+          started_by: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_status_time: {
         Args: { seconds_left: number; seen_version?: number; status: string }
         Returns: {

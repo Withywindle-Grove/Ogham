@@ -8,6 +8,7 @@ import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf
 import { AbilityRollLine, RollSubLine, rollRowValue } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
+import { Icon } from '../../ui/icons.tsx';
 import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots, UsePips } from '../../ui/parts.tsx';
 import { moved, SortableList } from '../../ui/SortableList.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
@@ -36,17 +37,27 @@ export async function movePinTo(db: Db, user: CurrentUser, character: MyCharacte
 }
 
 /**
- * Move up and Move down at the foot of a pinned one's own pop-up (pg28-7, frame M4e): each moves it at once and the
- * pop-up stays open; the first has no Move up, the last no Move down. Nothing when it isn't pinned or is the only one.
+ * The moves at the foot of a pinned one's own pop-up (pg28-7; fx2-1 item 4, page 72, frame 72-B1): one row, "Order in
+ * At hand" at its left and two 44 px square icon buttons at its right, 8 px apart, named for the entry ("Move Steady
+ * flame up in At hand"). Each moves it at once and the pop-up stays open; the first has no up button, the last no down
+ * button (no disabled button). Nothing when it isn't pinned or is the only one.
  */
 export function PinMoves({ name, live, onMove }: { name: string; live: readonly string[]; onMove: (from: number, to: number) => void }) {
   const at = live.indexOf(name);
   if (at < 0 || live.length < 2) return null;
+  const move = (to: number, way: 'up' | 'down') => (
+    <button type="button" className="button-secondary button-secondary--small pin-moves__button" aria-label={`Move ${name} ${way} in At hand`} onClick={() => onMove(at, to)}>
+      <Icon name={way === 'up' ? 'chevron-up' : 'chevron-down'} />
+    </button>
+  );
   return (
-    <RowList label={`Move ${name}`}>
-      {at > 0 && <ListRow title="Move up" chevron={false} onOpen={() => onMove(at, at - 1)} />}
-      {at < live.length - 1 && <ListRow title="Move down" chevron={false} onOpen={() => onMove(at, at + 1)} />}
-    </RowList>
+    <div className="pin-moves" role="group" aria-label="Order in At hand">
+      <span className="pin-moves__words" aria-hidden="true">
+        Order in At hand
+      </span>
+      {at > 0 && move(at - 1, 'up')}
+      {at < live.length - 1 && move(at + 1, 'down')}
+    </div>
   );
 }
 

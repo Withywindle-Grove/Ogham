@@ -6,20 +6,27 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--gutter);
+  /* Clear of the notch and the home bar too (B20, FX2-7): a card centred here never reaches under either. */
+  padding: calc(var(--gutter) + env(safe-area-inset-top)) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
   background: var(--scrim);
 }
 
+/* Pop-ups fit the screen (FX2-7, #748; item 11; frame 72-B3, approved 2026-12-07): every form but the full screen is
+   never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
+   as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
+   (below); `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
 .dialog {
+  --dialog-ground: var(--popup);
+  --dialog-pad-end: var(--pad);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
-  max-height: calc(100dvh - 2 * var(--gutter));
+  max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--pad);
+  padding: var(--pad) var(--pad) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
-  background: var(--popup);
+  background: var(--dialog-ground);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
   outline: none;
@@ -36,6 +43,46 @@
   /* Air between the title and the sheet's first line, usually its small line (mc-42a: "crowded at the top"), on every
      sheet: the card's gap plus one step. On the head itself, so no later rule on the first line takes it away. */
   margin-block-end: var(--space-1);
+}
+
+/* The head stays in view (FX2-7): when the words scroll inside the card, its name and ✕ stay at its top, on the card's
+   colour, over the words. It reaches up through the card's top padding (and fills it again), so where it stands
+   unscrolled is unchanged. */
+.dialog:not(.dialog--preview) > .dialog__head {
+  position: sticky;
+  top: calc(0px - var(--pad));
+  z-index: 2;
+  margin-block-start: calc(0px - var(--pad));
+  padding-block-start: calc(var(--pad) - var(--space-2));
+  background: var(--dialog-ground);
+}
+
+/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
+   the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding.
+   Side's foot does the same in its own scrolling body (below). */
+.dialog:not(.dialog--preview, .dialog--side, .dialog--full) > .dialog__actions:last-child,
+.dialog:not(.dialog--preview, .dialog--side, .dialog--full) > :last-child > .dialog__actions:last-child {
+  position: sticky;
+  bottom: calc(0px - var(--dialog-pad-end));
+  z-index: 2;
+  margin-block-end: calc(0px - var(--dialog-pad-end));
+  padding-block-end: var(--dialog-pad-end);
+  background: var(--dialog-ground);
+}
+
+.dialog--side:not(.dialog--preview) .dialog__side-body > .dialog__actions:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--dialog-ground);
+}
+
+/* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
+   draws it, so the words are seen to go on under it. Got it's foot has its rule already. */
+.dialog--overflows > .dialog__actions:last-child:not(.dialog__got-it),
+.dialog--overflows > :last-child > .dialog__actions:last-child:not(.dialog__got-it) {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .dialog__head .dialog__title {
@@ -161,7 +208,7 @@
    PC) and the screen's height, so its body takes what the head leaves; the whole screen on a phone (below). */
 .dialog--picture {
   width: min(var(--card-widest), 100%);
-  height: calc(100dvh - 2 * var(--gutter));
+  height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
@@ -202,7 +249,7 @@
     max-height: none;
     border-radius: 0;
     padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 
   .dialog--picture.dialog--preview {
@@ -221,7 +268,7 @@
     max-height: none;
     border-radius: 0;
     padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 }
 
@@ -240,7 +287,7 @@
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     padding-top: var(--pad);
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
 }
@@ -268,7 +315,7 @@
 @media (min-width: 700px) {
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 }
 
@@ -386,10 +433,10 @@
   height: 100dvh;
   gap: 0;
   border-radius: 0;
-  background: var(--sheet);
+  --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
   padding-top: calc(var(--pad) + env(safe-area-inset-top));
-  padding-bottom: env(safe-area-inset-bottom);
+  --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }
 
@@ -414,10 +461,10 @@
   max-height: none;
   overflow: hidden;
   border-radius: 0;
-  background: var(--sheet);
+  --dialog-ground: var(--sheet);
   border-inline-start: var(--line-hair) solid var(--rule);
   padding-top: calc(var(--pad) + env(safe-area-inset-top));
-  padding-bottom: env(safe-area-inset-bottom);
+  --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }
 

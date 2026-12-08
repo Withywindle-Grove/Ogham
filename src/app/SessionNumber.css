@@ -1,0 +1,25 @@
+/* The session number's pop-up (FX2-14; page 72, 72-G2): the field and Set on one row, the line under them, in the
+   body face as drawn (inside the band's book faces, its heading keeps the book's). */
+.session-number {
+  font-family: var(--font-body);
+}
+
+.session-number__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.session-number__input {
+  width: calc(var(--space-8) * 2);
+  min-height: var(--tap);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
+
+.session-number__line {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}

@@ -44,6 +44,13 @@
   border-bottom: none;
 }
 
+/* The New variant (fx2-11; 72-H2, P7): the pack just imported, on the selected tint while the import's card shows. */
+.pack-row--new {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--selected);
+}
+
 /* On a phone the buttons wrap under the text; from 600 px they sit at the right. */
 .pack-row__main {
   display: flex;

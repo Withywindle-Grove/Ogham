@@ -125,6 +125,41 @@ describe('buildReference: the packs’ own panels (gmReference)', () => {
   });
 });
 
+describe('buildReference: a panel keeps its line breaks (G71, #744)', () => {
+  // G71 (#596 item 2): a reference panel's text lost its line breaks, so lists ran together. Each line the pack writes
+  // is its own paragraph on the GM reference screen, whether the text is plain words or set out in blocks.
+  const panelOf = (text: unknown) => {
+    const rules = entry('fen', 'rulesSet', 'fen-rules', 'Fen rules', { gmReference: [{ id: 'kit', title: 'Wading kit', entries: [{ heading: 'Bring', text }] }] });
+    const [book] = buildReference([pack('fen', 'Fen rules')], [rules]);
+    return book!.panels.find((p) => p.id === 'ref:kit')!.entries[0]!;
+  };
+
+  it('a plain text with line breaks is one paragraph to a line, blank lines left out', () => {
+    expect(panelOf('Each wader carries:\n- a reed pole\n- a lantern\n\nCount them at the ford.').paragraphs).toEqual([
+      'Each wader carries:',
+      '- a reed pole',
+      '- a lantern',
+      'Count them at the ford.',
+    ]);
+  });
+
+  it('a text in blocks keeps its list: one paragraph to each item', () => {
+    const text = { blocks: [{ p: 'Each wader carries:' }, { list: ['a reed pole', 'a lantern'] }] };
+    expect(panelOf(text).paragraphs).toEqual(['Each wader carries:', 'a reed pole', 'a lantern']);
+  });
+
+  it('a text with no line break is one paragraph, as before', () => {
+    expect(panelOf('Markets close at noon.').paragraphs).toEqual(['Markets close at noon.']);
+  });
+
+  it("a rules set's section words keep their line breaks too", () => {
+    const rules = entry('fen', 'rulesSet', 'fen-rules', 'Fen rules', { morale: { note: 'Foes check nerve when:\n- their leader falls\n- half are down' } });
+    const [book] = buildReference([pack('fen', 'Fen rules')], [rules]);
+    const morale = book!.panels.flatMap((p) => p.entries).find((e) => e.heading === 'Morale')!;
+    expect(morale.paragraphs).toEqual(['Foes check nerve when:', '- their leader falls', '- half are down']);
+  });
+});
+
 describe('several packs, and the search', () => {
   const overlay = entry('mire', 'rulesSet', 'mire-rules', 'Mire overlay', { pursuit: { note: 'Bog lurkers give up at the treeline.' } });
   // The stack is given top first: the overlay sits on the base rules.

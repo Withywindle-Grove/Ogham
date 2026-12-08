@@ -2,7 +2,7 @@
 // 2026-11-19 with fixes, frame M2h), on the shared P1-like character (layout.html?as=player&p1=1, Brannoch Fenward;
 // src/testing/layoutP1Character.ts), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in
 // light and dark. Purposes, in plain words:
-//   1. On the Player tab a tap on the burden ("Light") opens a pop-up titled "Burden" with the levels as a book table,
+//   1. On the Player tab a tap on the burden ("Light") opens a pop-up titled "Encumbrance" (fx2-15; was "Burden") with the levels as a book table,
 //      the character's own row in bold; the page under it does not move (Movement and the section after it stay where
 //      they were); nothing in it runs past the screen, nothing is under 14 px, and it passes the accessibility check.
 //      Escape closes it and focus is back on the burden.
@@ -47,9 +47,9 @@ for (const size of [
       const before = await placeOf(movement);
       const load = await placeOf(movement.locator('.pack__load'));
       await tier.click();
-      const dialog = page.getByRole('dialog', { name: 'Burden' });
+      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('region', { name: 'Burden by weight' })).toBeVisible();
+      await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
       await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
       // The table's title band is left-aligned, as M2h draws it (Francis's fix of 2026-11-20).
       expect(await dialog.locator('.book-table caption').first().evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|left)$/);
@@ -70,7 +70,7 @@ for (const size of [
       const tier = page.getByRole('region', { name: 'Movement' }).locator('.pack__tier');
       await tier.scrollIntoViewIfNeeded();
       await tier.click();
-      const dialog = page.getByRole('dialog', { name: 'Burden' });
+      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('.book-table__marked td').first()).toHaveText(/^Over the limit/);
       await expect(dialog.locator('tbody tr').last()).toHaveClass(/book-table__marked/);
@@ -85,9 +85,9 @@ for (const size of [
       await expect(tier).toBeVisible();
       const load = await placeOf(page.locator('.pack__load').first());
       await tier.click();
-      const dialog = page.getByRole('dialog', { name: 'Burden' });
+      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('region', { name: 'Burden by weight' })).toBeVisible();
+      await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
       await expect(page.locator('.pack__explain')).toHaveCount(0);
       expect(await placeOf(page.locator('.pack__load').first())).toEqual(load);
       expect(await layoutProblems(page)).toEqual([]);

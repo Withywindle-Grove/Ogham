@@ -210,7 +210,7 @@ describe('armour mode beside the speed tile (pss-12)', () => {
   // Purpose: the top line stays the tap that opens the burden's levels.
   it('opens the burden pop-up from the top line', async () => {
     render(<LoadSummary load={loadOf(false)} rules={treasureRules} from={[]} speedOnce levelsPopUp />);
-    await userEvent.click(screen.getByRole('button', { name: 'Not carrying treasure' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Encumbrance: Not carrying treasure,/ }));
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 

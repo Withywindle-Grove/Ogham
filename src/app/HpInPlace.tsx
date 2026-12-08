@@ -44,7 +44,10 @@ export function HpInPlace({
   onMaxSaved,
   shown,
   clockNow,
+  units = null,
 }: {
+  /** The campaign's lengths of time (seconds a turn, an hour): the band says a clock-ended bonus's time left (#715). */
+  units?: Readonly<Record<string, number>> | null;
   /**
    * The campaign clock as the screen keeps it (the Player screen's status book, read again as it moves): bonus hit
    * points past their end on it are none at once. Without it, the box reads the clock itself when it needs it.
@@ -293,7 +296,7 @@ export function HpInPlace({
         figureLabel={hp === null ? 'Hit points not set yet. Type them' : `Hit points ${hpLine(hp, max)}${bonus > 0 ? `, and ${bonus} bonus` : ''}. Type a value`}
         onFigure={() => void openType()}
         onStep={step}
-        bonus={bonus > 0 ? { amount: bonus, source: held ? bandSourceWords(held) : '' } : null}
+        bonus={bonus > 0 ? { amount: bonus, source: held ? bandSourceWords(held, held.left ?? null, units) : '' } : null}
       />
       {/* No most recorded (N24): the number alone, no bar, and a quiet way to set it. */}
       {hp !== null && max === null && (

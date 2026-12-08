@@ -24,6 +24,8 @@ const fen = {
   format: 'tabletop-pack',
   formatVersion: 2,
   meta: { id: 'fen-gear', name: 'Fen gear' },
+  // Each quality has its words (FX2-8), so the checker's only business here is the gear.
+  rulesSets: [{ id: 'fen-gear-rules', name: 'Fen gear rules', itemQualities: ['Melee', 'Missile', 'Silver'].map((name) => ({ name, text: 'Invented words.' })) }],
   classes: [{ id: 'lantern-warden', name: 'Lantern Warden', weaponsAllowed: { mode: 'list', ids: ['knife'] } }],
   items: [
     { id: 'knife', name: 'Knife', category: 'weapon', slot: 'hand', hands: 1, weapon: { damage: '1d4' }, weaponTags: ['Melee'] },

@@ -163,6 +163,10 @@ export function addTraitPicks(world: FakeWorld, campaign: string, actorId: strin
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
   actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : long ? 'bark-hide' : P1_TRAIT_FIELD.value };
   if (head === 'bonushpheld') Object.assign(actor, { bonus_hp: 4, bonus_hp_source: { id: 'bark-hide', name: 'Bark hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+  // #715 (B8; page 72, frame 72-E1): +4 from Bark hide that the clock ends, the P1 clock at 2 turns (1200 s): 3300 s left
+  // reads "6 turns left"; 7200 s left, "2 hours left".
+  if (head === 'bonushptimed' || head === 'bonushphours')
+    Object.assign(actor, { bonus_hp: 4, bonus_hp_source: { id: 'bark-hide', name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: 1200 + (head === 'bonushptimed' ? 3300 : 7200) });
   if (head === 'bonushp999') Object.assign(actor, { hp_current: 999, hp_max: 999, bonus_hp: 999, bonus_hp_source: { id: 'long-halls', name: P1_LONG_TRAIT }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
 }
 
@@ -171,7 +175,8 @@ export function addTraitPicks(world: FakeWorld, campaign: string, actorId: strin
 //   `bonushp`: none held yet (66-A1, A2, B1, E1, E2).
 //   `bonushpheld`: +4 held from Bark hide, until he rests (66-B2, B3, C1, C3, C4, D1, D3, D4).
 //   `bonushp999`: 999 of 999 hit points and +999 held from the 48-letter gift (66-C2, C5: one block, the name wrapping).
-export const BONUS_HP_HEADS = ['bonushp', 'bonushpheld', 'bonushp999'] as const;
+//   `bonushptimed`, `bonushphours`: +4 from Bark hide that the clock ends, 6 turns and 2 hours left (#715; 72-E1).
+export const BONUS_HP_HEADS = ['bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours'] as const;
 export const isBonusHpHead = (head: string): boolean => (BONUS_HP_HEADS as readonly string[]).includes(head);
 
 /** Bark hide's grant: 1d4 from level 1, 2d4 from level 3, until a rest. */
@@ -190,3 +195,13 @@ export function withTraitBonuses(head: string, kind: string, data: Record<string
   const byLevel: Record<number, number> = { 1: 11, 3: 12 };
   return { ...data, progression: (data.progression as Record<string, unknown>[]).map((row) => (typeof row.level === 'number' && byLevel[row.level] ? { ...row, armourClass: byLevel[row.level] } : row)) };
 }
+
+// The star and the moves heads (FX2-6, #747; page 72, frame 72-B1, approved 2026-12-07; used by layoutP1Character.ts),
+// with the two gifts picked as `traits` picks them: `starmoves`, three pinned, Oath of light, the 48-letter picked gift
+// (the long name in the middle, so its pop-up has both moves) and Steady flame; `starfull`, the pins at their limit
+// (24, spells no longer in the book, so the list shows none of them), so a star says why it can't pin.
+export const isStarHead = (head: string): boolean => head === 'starmoves' || head === 'starfull';
+export const starPins = (head: string) =>
+  head === 'starfull'
+    ? Array.from({ length: 24 }, (_, i) => ({ kind: 'spell', key: `p1-gone-spell-${i}` }))
+    : [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: P1_LONG_TRAIT }, { kind: 'trait', key: 'Steady flame' }];

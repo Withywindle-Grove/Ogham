@@ -8,8 +8,8 @@
 //     kind with nothing changed (Races) isn't drawn; 999 fits;
 //   * the one accent button says "Update in 1 campaign"; every target is 44 px and 8 px apart, nothing scrolls
 //     sideways and axe finds no serious problem;
-//   * after the Update, its toast's Undo is 44 px with 8 px clear around it, and Undo puts the older River Rules back
-//     (#317; auto-review of spec supplement-import, finding 1);
+//   * after the Update, the import's card's Undo (FX2-15, B3; the toast's before) is 44 px with 8 px clear around it,
+//     and Undo puts the older River Rules back (#317; auto-review of spec supplement-import, finding 1);
 //   * in the campaign's Setting rules, an Update that renames Glimmer to a long id Fen Rules still names draws "Good to
 //     know" with that note (#343), the long id wrapping at 375 (auto-review, nit 2);
 //   * at 1180 × 820 and 375, light and dark. Saves `test-results/layout-screens/update-names-*.png` (frame 56-5),
@@ -114,14 +114,15 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (#317): after an Update the toast offers Undo, a 44 px target with 8 px clear around it, on the screen
-      // with nothing sideways and no serious axe problem; Undo puts the older River Rules back, its Lantern Warden again.
-      test('the Update toast offers Undo, and Undo puts the older pack back', async ({ page }) => {
+      // Purpose (#317; on the import's card since FX2-15, B3): after an Update the card offers Undo, a 44 px target with
+      // 8 px clear around it, on the screen with nothing sideways and no serious axe problem; Undo puts the older River
+      // Rules back, its Lantern Warden again.
+      test("the Update's card offers Undo, and Undo puts the older pack back", async ({ page }) => {
         await openUpdate(page);
         await page.getByRole('button', { name: 'Update in 1 campaign' }).click();
-        const toast = page.locator('.toast');
-        await expect(toast).toContainText('River Rules was updated.');
-        const undo = toast.getByRole('button', { name: 'Undo' });
+        const card = page.locator('.import-card');
+        await expect(card.getByRole('heading', { name: 'River Rules was updated.' })).toBeVisible();
+        const undo = card.getByRole('button', { name: 'Undo' });
         const box = (await undo.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(44);

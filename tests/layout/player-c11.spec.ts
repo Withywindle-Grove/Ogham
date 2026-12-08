@@ -50,8 +50,10 @@ for (const scheme of ['light', 'dark'] as const) {
             if (size.name === 'phone') expect(cut).toBe(false);
             // The sheet's waiting change is in the notices box (row C1, tfn-2), not in the columns; in its sheet, its
             // Take back a 44 px target.
-            await expect(page.getByText('Waiting for your GM: Muscle 15 → 16')).toHaveCount(0);
-            await page.getByRole('button', { name: '1 notice, open them' }).click();
+            // The box says the one notice's words (fx2-9, B4); nothing else on the page does.
+            await expect(page.getByText('Waiting for your GM: Muscle 15 → 16')).toHaveCount(1);
+            await expect(page.locator('.notices-box')).toHaveText('Waiting for your GM: Muscle 15 → 16');
+            await page.getByRole('button', { name: /, open it$/ }).click();
             const sheet = page.getByRole('dialog', { name: 'Notices' });
             await expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeVisible();
             const takeBack = (await sheet.getByRole('button', { name: 'Take back Muscle 15 → 16' }).boundingBox())!;

@@ -29,6 +29,37 @@ describe('the party circle', () => {
     }
   });
 
+  // Purpose (FX2-16, item 21; page 72, D1 and P4): a 45-letter name shows whole, never cut to "…"; it steps down a
+  // size; and the hit points, the bar and the light sit together in the circle's foot, so a rank's places end level.
+  it('shows a 45-letter name whole, a step smaller, with the figures in the foot', () => {
+    const name = 'Bartholomew Reedwater-Finch of the Lower Fens';
+    const light = { name: 'Torch', fraction: 0.5, line: 'Torch, 4 turns', low: false };
+    const { container } = render(
+      <PartyCircle db={{} as Db} campaignId="campaign-1" name={name} initials="B" portraitAssetId={null} light={light} dark={false} hp={{ current: 0, max: 999 }} statuses={[]} label={name} onOpen={() => undefined} />,
+    );
+    const shown = container.querySelector('.party-circle__name')!;
+    expect(shown.textContent).toBe(name);
+    expect(shown.className).toContain('party-circle__name--long');
+    expect(container.querySelector('.party-circle__word')).toBeNull();
+    const foot = container.querySelector('.party-circle__foot')!;
+    expect(foot.textContent).toContain('0 of 999');
+    expect(foot.querySelector('.hp-bar')).not.toBeNull();
+    expect(foot.textContent).toContain('Torch, 4 turns');
+  });
+
+  it('keeps a short name at its size, and steps a 15-letter name down on a phone only', () => {
+    const named = (name: string) => {
+      const { container, unmount } = render(
+        <PartyCircle db={{} as Db} campaignId="campaign-1" name={name} initials="W" portraitAssetId={null} light={null} dark={false} hp={null} statuses={[]} label={name} onOpen={() => undefined} />,
+      );
+      const className = container.querySelector('.party-circle__name')!.className;
+      unmount();
+      return className;
+    };
+    expect(named('Wren')).toBe('party-circle__name');
+    expect(named('Tam Siltwater 1')).toBe('party-circle__name party-circle__name--phone');
+  });
+
   it('reads "— of 9" when the hit points are not set, with every segment empty', () => {
     const { container } = circle(null, 9);
     expect(container.textContent).toContain('— of 9');

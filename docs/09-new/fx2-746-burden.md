@@ -1,0 +1,1 @@
+- 2026-12-07 — [ui] A load past a pack's last burden level reads the pack's own over-the-most word, else "Over the limit", never the last level's name; a load inside a level reads that level's name (#746 ⚑1, Francis: A) — the tile is never wrong about the load; frame 72-P1's "999 of 800 coins, Overloaded" is read as a load inside a level named Overloaded.

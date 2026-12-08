@@ -497,12 +497,14 @@ const drown = `<div class="hd"><h2>Holding your breath</h2>${X}</div>
 const sling = `<div class="hd"><h2>Reed sling</h2><span class="acts">${btn(IC.star, { sq: true, label: 'Pin to At hand', on: true })}${X}</span></div>
   <p class="desc">A cord of twisted reed and a leather cup; a fen child's first weapon, and a poacher's last.</p>
   <p class="ln"><span class="lb">Weapon</span>Reed sling</p>
-  <p class="ln"><span class="lb">Damage</span>1d4</p>
+  <p class="ln"><span class="lb">Damage</span>1d3</p>
   <div class="sh">Qualities</div>
-  <p class="ln"><span class="lb">Missile</span>Thrown or shot: short to 40 feet, +1 to hit; medium to 80 feet; long to 160 feet, −1 to hit. Uses sling stones.</p>
-  <p class="ln"><span class="lb">Blunt</span>Strikes without an edge: may be used by those who shed no blood.</p>
+  <p class="ln"><span class="lb">Missile</span>30/60/90. Close: +1 to hit. Far: −2 to hit.</p>
+  <p class="ln"><span class="lb">Blunt</span>Strikes without an edge.</p>
+  <p class="ln"><span class="lb">Quiet</span>Makes no sound.</p>
+  <p class="ln"><span class="lb">Snag</span>Catches in brush.</p>
   <p class="ln"><span class="lb">Ammunition</span>12 sling stones</p>
-  <div class="figs"><p class="ln"><span class="lb">Cost</span>2 herons</p><p class="ln"><span class="lb">Weight</span>20 coins</p></div>
+  <div class="figs"><p class="ln"><span class="lb">Cost</span>3 herons</p><p class="ln"><span class="lb">Weight</span>15 coins</p></div>
   <p class="src">From your setting's rules: Fen Almanac, p. 58.</p>
   <div class="ef"><span class="grow">${btn('Roll to hit')}${btn('Roll damage')}</span>${btn('Fire one', { pri: true })}</div>
   <div class="ef">${btn('Give to…')}${btn('Put in…')}${btn('Drop')}</div>`;
@@ -626,7 +628,7 @@ const stk = (icon, w, o = {}) => `<span class="stk${o.pri ? ' pri' : ''}" role="
 const bHead = `<div class="bwho"><span class="bav">W</span><span class="ring a">${IC.star}</span><span class="ring b">✶</span><span class="ring c">◉</span><span class="ring d">▭</span></div>`;
 const bHp = (band) => `<div class="bhp"><div class="blabel">Hit points</div><div class="row1"><span class="num">19</span><span class="of">of 22</span>${btn('−', { hp: true, label: 'Take 1 damage' })}${btn('+', { hp: true, label: 'Heal 1' })}</div><div class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="p"></i></div>${band || ''}</div>`;
 const bAcAtk = `<div class="bt2"><div class="btile"><div class="n">Armour class</div><div class="v">13</div><div class="s">Nimble +1</div></div><div class="btile"><div class="n">Attack</div><div class="v">+1</div><div class="s">Melee +2, Missile +1</div></div></div>`;
-const bWeapon = `<div class="bweap"><div><div class="bname">Reed sling</div><div class="bsub">In hand</div></div>${stk(IB.hand, 'Attack')}<div class="bline" style="grid-column:1 / -1">${IB.d20} <b>d20 +3</b> <span class="bsub">to hit</span> &nbsp; ${IB.d6} <b>d4</b> <span class="bsub">damage</span></div></div>`;
+const bWeapon = `<div class="bweap"><div><div class="bname">Reed sling</div><div class="bsub">In hand</div></div>${stk(IB.hand, 'Attack')}<div class="bline" style="grid-column:1 / -1">${IB.d20} <b>d20 +3</b> <span class="bsub">to hit</span> &nbsp; ${IB.d6} <b>d3</b> <span class="bsub">damage</span></div></div>`;
 const bAtHand = (lit) => `<div class="bsec">At hand</div>
   <div class="brow"><div><div class="bname">★ Eel knife</div><div class="bsub">${IB.d20} d20 +3 &nbsp; d4</div></div>${stk(IB.hand, 'Wield')}</div>
   <div class="brow lit"><span class="lring"><i>${IC.flame}</i>${lit ? 'Put out' : 'Light'}</span><div><div class="bname">Storm lantern</div><div class="bsub">${lit ? 'Lit, 4 turns left. 3 refills left' : 'Not lit. 3 refills left'}</div></div>${stk('', 'Refill')}</div>`;
@@ -689,7 +691,7 @@ const B3 = bDev('72-B3-fitted-pop-tablet', { on: 'Scene', back: 'The Reed Marche
 // B4, B5: the Pack tab, as built; the item pop-ups with the book's fields and the built action rows
 const bPack = `<div class="bcols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="l bpack">
   <div class="grp">At hand<span>1 item</span></div><div class="brow"><div><div class="bname">Eel knife</div><div class="bsub">★ +3, 1d4</div></div>${btn('Wield')}</div>
-  <div class="grp">Worn and in hand<span>2 items</span></div><div class="brow"><div><div class="bname">Reed sling</div><div class="bsub">In hand, 20 coins</div></div>${IC.chev}</div><div class="brow"><div><div class="bname">Reed-plate coat</div><div class="bsub">Worn, 150 coins</div></div>${IC.chev}</div>
+  <div class="grp">Worn and in hand<span>2 items</span></div><div class="brow"><div><div class="bname">Reed sling</div><div class="bsub">In hand, 15 coins</div></div>${IC.chev}</div><div class="brow"><div><div class="bname">Reed-plate coat</div><div class="bsub">Worn, 150 coins</div></div>${IC.chev}</div>
   <div class="grp">Carried<span>3 items</span></div><div class="brow"><div><div class="bname">Sling stones ×12</div><div class="bsub">12 coins</div></div>${IC.chev}</div><div class="brow"><div><div class="bname">Storm lantern</div><div class="bsub">30 coins</div></div>${IC.chev}</div><div class="brow"><div><div class="bname">Silver heron brooch</div><div class="bsub">1 coin</div></div>${IC.chev}</div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-3)"><span class="bsub">8 items</span>${btn('Add item', { pri: true })}</div></div>
   <div class="r bload"><div class="bname">Burdened, speed 120</div><div class="segs thin"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div><div class="bsub">412 of 800 coins</div><div class="blist"><b>32 herons</b>${IC.chev}</div><div class="blist"><span>Party stash <span class="bsub">0 things</span></span>${IC.chev}</div></div></div>`;
@@ -779,6 +781,7 @@ document.getElementById('out').innerHTML = `
 <h1>Page 72: fixes loop 2, sitting A</h1>
 <div class="note">
 <p><b>The tablet frames: approved by Francis, 2026-12-07</b> (“approved”, after the as-drawn beside as-built pictures of pass 5). Drawn 2026-12-07 for <code>../../rulings/fixes-loop-2-a-2026-12-07.md</code> (fx2-1 to fx2-29) and the intent <code>../../../intents/fixes-loop-2-2026-12-07.md</code>. Redrawn the same day: pass 4 to the rulings and Home Two’s findings; <b>pass 5 (Francis, “A”) as the whole built screen behind every tablet frame</b>, drawn from pictures of the built app, with only the ruled parts different, so what is approved is what will be on screen. The PC does not differ. <b>Phones approved by Claude, 7 Dec, after the impeccable audit (findings 1, 16 to 24).</b></p>
+<p><b>8 Dec:</b> the Reed sling’s example figures and quality words (B4, P2, the pack list and the battle card) were replaced by invented ones for hard rule 2; nothing else changed.</p>
 <p><b>Findings applied in pass 4:</b> 1 (the whole Encumbrance tile opens the levels), 3 (the built notices box never goes, “No notices” when empty, so nothing under it moves; pass 4’s quiet line is dropped in pass 5), 4, 5, 6, 7, 9, 10 (its second half: the chosen method says where it came from), 11, 12, 13, 14, 15; on the phone, 16 to 21; after the phone re-audit, 22 (P3’s sheet keeps the tallest page’s height, so the foot stays put), 23 (no chevron past either end, its place kept empty) and 24 (the ammunition line above Cost and Weight). Overtaken by rulings: 2 (fx2-16: no line under an always-on bonus), 8 (the tables are now the book’s pages, the character’s row bold in each), 10’s first half.</p>
 <p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam; the coin is herons; the setting book is “Fen Almanac”; the Lantern Warden’s and the Bog folk’s pages are invented, not any book’s. Hard rule 10: no confirm, no disabled button; every change keeps its toast and Undo.</p>
 <p><b>Items with no frame:</b> 5 (burden missing) is a reading fault, drawn only as the tile it brings back; 8 (the star in the player’s own view) is drawn in B1; G3, G6, G7, G59 and G71 are data and logic only.</p>
