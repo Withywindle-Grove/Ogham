@@ -224,6 +224,15 @@ describe("a condition's length (pp-16)", () => {
     expect(lengthPlan(cond('concentration'), units)).toEqual({ kind: 'set', timer: null, untilRest: false });
   });
 
+  // #573: "6 Turns", "6 TURNS" and "6 turns" set the same timer; "Until dawn" stays words (no timer).
+  it("reads the unit without regard to case, and keeps words that aren't a length as words", () => {
+    for (const unit of ['turns', 'Turns', 'TURNS']) {
+      expect(lengthPlan(cond({ value: 6, unit }), units)).toEqual({ kind: 'set', timer: { seconds: 6 * TURN, unit: 'turn' }, untilRest: false });
+      expect(askedLength(cond({ formula: 'level', unit }), units, { level: 6 }).timer).toEqual({ seconds: 6 * TURN, unit: 'turn' });
+    }
+    expect(lengthPlan(cond('Until dawn'), units)).toEqual({ kind: 'set', timer: null, untilRest: false });
+  });
+
   it('leaves a length it cannot read, or none, to the How long chips', () => {
     expect(lengthPlan(readCondition('c', { name: 'Plain' })!, units)).toEqual({ kind: 'chips' });
     expect(lengthPlan(cond({ value: 1, unit: 'aeon' }), units)).toEqual({ kind: 'chips' });
