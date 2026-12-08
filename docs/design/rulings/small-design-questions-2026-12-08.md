@@ -102,8 +102,8 @@ The review of #795 found that page 58 (frame 58-4) and page 74 (frames 74-B1 to 
 | **✕ only** | The pop-up closes by ✕ at its head, as built; no Back at its foot | **Chosen** (Francis, "x only", 8 Dec) |
 | Back | Add Back at the foot, as drawn | Not chosen |
 
-- It holds for a kind's list and the renames' list of the Update preview (frame 58-4) and for page 74's B frames.
-- Frames 58-4 (the kind and the renames, phone) and the page 74 B frames are redrawn without Back. Compare (frame 58-6) still draws Back; the built Compare has ✕ only too. Not ruled here.
+- It holds for a kind's list, the renames' list and Compare in the Update preview (frames 58-4 and 58-6) and for page 74's B frames.
+- Frames 58-4 (the kind and the renames, phone), 58-6 (Compare) and the page 74 B frames are redrawn without Back. Compare is covered too (Francis, "yes", 8 Dec); the built Compare already has ✕ only.
 - The sketch `74-B1-update-find-nothing-375-light.png` still shows Back; the page 74 frame is the drawing of record.
 
 **Docs to update:** none in a spec (`docs/specs/update-at-scale.md` does not name Back). 09: the sdq-5 line.

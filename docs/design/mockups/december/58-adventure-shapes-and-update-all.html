@@ -392,8 +392,7 @@ const compare = (ph) => `${hd('The Sunken Mill')}
     ${ph ? '' : '<p class="colh">Your words</p><p class="colh">The book’s new words</p>'}
     ${cmpPart('Your notes', 'A mill on stilts. Old Tam keeps it and owes the party a favour since the flood.', 'A mill on stilts ' + chg('over the race. The wheel turns though no water runs. A trapdoor under the millstone leads to the cellar.'), ph)}
     ${cmpPart('What the players see', 'A tall mill, its wheel still.', 'A tall mill ' + chg('on stilts') + '. Its wheel ' + chg('turns, slowly, over dry mud') + '.', ph)}
-  </div>
-  <div class="pfoot">${btn('Back')}</div>`;
+  </div>`;
 const f6t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop w720" style="width:calc(var(--device-cut-w) - var(--space-6))">${compare(false)}</div></div>`;
 const f6p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${compare(true)}</div></div>`;
 
@@ -495,7 +494,7 @@ ${frame('58-4', 'C-I1: the characters stay first (56-5); below them <b>What chan
 ${frame('58-5', 'A-I2 with D-1 A and D-2 A. How many places take the book’s new words (a row opening their names), then each place that keeps the GM’s words by name with its campaign, “Book’s words changed.” and <b>Compare</b>, the row’s › in a column of its own (H4). ⚑ 10 A: a place players have seen part of is listed with the kept places, “Book’s words changed. 2 parts players saw kept.” (critique 5). A campaign whose GM is someone else is named and left (story 25). Then <b>Why it changed</b>, the file’s own notes, newest first, each date a muted line above its note (H5), three shown and the rest folded (⚑ 12 A).', pair(f5t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-5-places-tablet') + gap + pair(f5p, 'Light, phone', 'Dark, phone', '58-5-places-375'))}
 
 <h1>58-6. Compare</h1>
-${frame('58-6', 'D-2 A: only from the preview, and it only shows. A step of the same pop-up, Wide on a tablet: the GM’s words beside the book’s new words, one part at a time, only the parts that differ. The column heads once, at the top, in sentence case (H6); stacked on a phone each block keeps its plain head. The book’s changed words are underlined, and a screen reader hears “changed:” before them (critique 4); colour carries nothing. Back returns to the preview at its place.', pair(f6t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-6-compare-tablet') + gap + pair(f6p, 'Light, phone', 'Dark, phone', '58-6-compare-375'))}
+${frame('58-6', 'D-2 A: only from the preview, and it only shows. Closed by ✕ only, no Back (sdq-5, 2026-12-08). A step of the same pop-up, Wide on a tablet: the GM’s words beside the book’s new words, one part at a time, only the parts that differ. The column heads once, at the top, in sentence case (H6); stacked on a phone each block keeps its plain head. The book’s changed words are underlined, and a screen reader hears “changed:” before them (critique 4); colour carries nothing. ✕ returns to the preview at its place.', pair(f6t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-6-compare-tablet') + gap + pair(f6p, 'Light, phone', 'Dark, phone', '58-6-compare-375'))}
 
 <h1>58-7. The import notes, the expected ones grouped</h1>
 ${frame('58-7', 'B5: the import preview as built (in the page, not a pop-up), its real notes first; the notes the reader tags as expected go under one folded line, “23 expected notes”, its head styled as its neighbours’ (⚑ 9 B, H7). Folded on the tablet, opened on the phone. Skipped stays its own group.', pair(f7t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-7-notes-tablet') + gap + pair(f7p, 'Light, phone, opened', 'Dark, phone, opened', '58-7-notes-375'))}
