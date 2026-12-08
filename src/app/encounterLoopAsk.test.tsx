@@ -2,15 +2,16 @@
 // The run asked for over a new card (EN5, Start encounter on a place; runAsk.tsx), against the stand-in database. In
 // plain words: when the card is drawn before its loop is read (who they meet not yet known), the ask is kept, and the
 // first sheet opens once the loop is read (review of #647, finding 4).
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { FALLBACK_MODES } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, pointToPoint, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import type { CampaignSetting } from './campaignSetting.ts';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { RunAskProvider, useAskRun } from './runAsk.tsx';
 
@@ -18,6 +19,13 @@ vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
+
+// Where the party stands (EB3): the place chain the GM's device reads, set per test.
+const where = vi.hoisted(() => ({ chain: [] as { packId: string; entryId: string; name: string; data: Record<string, unknown> }[] }));
+vi.mock('../modules/expedition/placeRules.ts', async (actual) => ({
+  ...(await actual<typeof import('../modules/expedition/placeRules.ts')>()),
+  readPlaceRulesNow: () => Promise.resolve({ chain: where.chain, switches: [] }),
+}));
 
 let world: FakeWorld;
 let campaign: string;
@@ -45,17 +53,17 @@ function Ask() {
   return null;
 }
 
-function Loop({ pieces }: { pieces: EncounterPiece[] }) {
+function Loop({ pieces, card = CARD, setting = null, mode = FALLBACK_MODES[0]! }: { pieces: EncounterPiece[]; card?: MetCard; setting?: CampaignSetting | null; mode?: Mode }) {
   return (
     <EncounterLoop
       db={world.db}
       user={user}
       campaignId={campaign}
-      cards={[CARD]}
+      cards={[card]}
       tables={new Map()}
       statBlock={() => null}
-      setting={null}
-      mode={FALLBACK_MODES[0]!}
+      setting={setting}
+      mode={mode}
       settings={null}
       partyOf={() => []}
       metPieces={() => pieces}
@@ -84,5 +92,60 @@ describe('A run asked for over a new card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
     expect(await screen.findByRole('dialog', { name: /^An encounter, 1 of \d+: Surprise$/ })).toBeTruthy();
+  });
+});
+
+describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () => {
+  // An invented setting: a turn-by-turn way in feet and a day-by-day way in yards, and one encounter step, the distance.
+  const rules = {
+    encounterSequence: [{ id: 'how-far', kind: 'distance', name: 'How far' }],
+    exploration: {
+      modes: [
+        { id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10' },
+        { id: 'trudge', name: 'Trudging', step: { value: 1, unit: 'day' }, distanceUnit: 'yards', distanceRoll: '2d6 * 10' },
+      ],
+    },
+  };
+  const setting = { packs: [], all: [], rulesSets: [rules] } as unknown as CampaignSetting;
+  const modes = readExploration([rules]).modes;
+  const onTrip: MetCard = { ...CARD, encounter: { ...CARD.encounter, expeditionId: 'trip-1' } };
+  const inArea = (mode: string) => [
+    { packId: 'pack-moor', entryId: 'shed', name: 'The Customs Shed', data: { type: 'location', parentId: 'the-area' } },
+    { packId: 'pack-moor', entryId: 'the-area', name: 'The Grey Moor', data: { type: 'area', mode } },
+  ];
+  const open = (mode: Mode = pointToPoint(modes)) =>
+    render(
+      <ToastHost>
+        <RunAskProvider>
+          <Ask />
+          <Loop pieces={[SEDGE]} card={onTrip} setting={setting} mode={mode} />
+        </RunAskProvider>
+      </ToastHost>,
+    );
+
+  // Purpose: a cellar (a `dungeon` Area) played point to point reads feet, its roll's average in the field; no new control.
+  it('reads feet in a dungeon Area', async () => {
+    where.chain = inArea('dungeon');
+    open();
+    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    expect((within(sheet).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement).value).toBe('45');
+    expect(within(sheet).queryByRole('radio')).toBeNull();
+    expect(within(sheet).queryByRole('switch')).toBeNull();
+  });
+
+  // Purpose: a moor (any other Area) played point to point reads yards, the longer way's roll in the field.
+  it('reads yards in any other Area', async () => {
+    where.chain = inArea('pointToPoint');
+    open();
+    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    expect((within(sheet).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement).value).toBe('70');
+  });
+
+  // Purpose: where the expedition plays a setting's own mode, the Area changes nothing.
+  it("keeps a setting's own mode as built", async () => {
+    where.chain = inArea('pointToPoint');
+    open(modes[0]);
+    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    expect(within(sheet).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
   });
 });
