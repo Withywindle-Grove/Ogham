@@ -16,6 +16,8 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { campaignStore } from '../core/campaignStore.ts';
+import { readSceneForPlayers } from '../modules/expedition/sceneForPlayers.ts';
 import { setHp } from '../modules/characters/hp.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
@@ -219,5 +221,23 @@ describe("the Player screen's host and the status book on the campaign store (P3
     release();
     const vitals = await screen.findByRole('region', { name: 'Vitals' });
     await waitFor(() => expect(within(vitals).getByRole('button', { name: /^Hit points 7\./ })).toBeTruthy());
+  });
+
+  // Purpose 7: an answer that came while another part of the app listened (the messages, which subscribe first while the
+  // page's piece still loads) is current: the page opens on it, and never waits on "Opening…" for an answer no one sends.
+  it.fails('opens on an answer another listener got before the page mounted', async () => {
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const tile = await screen.findByRole('button', { name: /The Eel Weirs/ });
+    const store = campaignStore(world.db, sam, campaign);
+    const stop = store.subscribe('scene_for_players', readSceneForPlayers, () => undefined);
+    try {
+      await waitFor(() => expect(store.snapshot('scene_for_players').status).toBe('read'));
+      await user.click(tile);
+      expect(await screen.findByRole('region', { name: 'Vitals' }, { timeout: 3000 })).toBeTruthy();
+    } finally {
+      stop();
+    }
   });
 });
