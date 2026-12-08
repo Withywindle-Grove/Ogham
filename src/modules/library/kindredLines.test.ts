@@ -233,7 +233,8 @@ describe('the rows’ reading (ticket #781)', () => {
     const zine = { packId: 'row-zine', kind: 'homebrew' as const, metaId: 'reed-zine', optionChoices: {}, entries: [race('hillfolk', 'Hillfolk', { byOption: { 'fen-rules:open-lineages=on': { abilities: [ability('Stone sense')] } } })] };
     const rule = { id: 'open-lineages', name: 'Open lineages', choices: onOff };
     const text = (packs: (typeof fen | typeof zine)[], current: string) => setupKindredReading(packs).lines('row-fen', rule, current).map((l) => l.words.text);
-    expect(text([zine, fen], 'off')).toEqual(['Turning it on also gives Hillfolk: Stone sense; Fenfolk: Bog sight and Reed step.']);
+    // Kindreds in alphabetical order (Francis 2026-12-08, the review of #793).
+    expect(text([zine, fen], 'off')).toEqual(['Turning it on also gives Fenfolk: Bog sight and Reed step; Hillfolk: Stone sense.']);
     expect(setupKindredReading([zine, fen]).lines('row-fen', rule, 'on')[0]!.title).toBe('Open lineages also gives');
     // A kindred the gate keeps out (a pick list it is off) is left out.
     const groups = [{ id: 'kin-list', name: 'Kindreds', mode: 'pickMany' as const, of: 'races' as const }];

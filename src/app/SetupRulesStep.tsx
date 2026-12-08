@@ -154,7 +154,8 @@ export function SetupRulesStep({
       manual={rule.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(rule)}
-      gives={kindreds?.lines(source.packId, { id: rule.id, name: rule.name, choices: own.choices ?? rule.choices }, decidedAbove(clashes, source.packId, rule) ? null : choiceOf(rule, source.choices))}
+      // On a row "Decided above" too, the pack's own draft choice (Francis 2026-12-08): the line says what is in play now.
+      gives={kindreds?.lines(source.packId, { id: rule.id, name: rule.name, choices: own.choices ?? rule.choices }, choiceOf(rule, source.choices))}
       onChoose={(choiceId) => choose(source, rule.id, choiceId)}
     />
   );

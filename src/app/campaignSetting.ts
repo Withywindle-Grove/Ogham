@@ -172,6 +172,9 @@ export function withPackChoices(setting: { all: readonly { kind: string; packEnt
   return out;
 }
 
+/** The campaign's choices in play with each pack's own option also under its pack's keys (cl-1): the one reading the kindred line and the setting share. */
+export const choicesWithPackKeys = (setting: Parameters<typeof choicesInPlay>[0]): Record<string, string> => withPackChoices(setting, choicesInPlay(setting));
+
 /**
  * The keys of the campaign's choices that hold one attached pack's option's choice (kindred abilities line, seam 1):
  * its bare id when it is the copy the bare id reads (the first option of that id, as `withPackChoices` reads it), and
@@ -228,7 +231,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const stackable = entries.filter((e) => e.kind === 'option' || e.kind === 'patch' || !keptOut(e) || !allowedKeys.has(entryKey(e)));
   const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
   // Each pack's own option also under its pack's key, for a cross-pack key (cl-1).
-  const choices = withPackChoices({ all: stacked, packs }, choicesInPlay({ all: stacked, packs }));
+  const choices = choicesWithPackKeys({ all: stacked, packs });
   // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
   // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
   // a choice that lifts a race's limits stays lifted: the one place race limits are read from (classLimits.ts).

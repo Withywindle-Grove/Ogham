@@ -53,7 +53,7 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { choicesInPlay, forgetCampaignSetting, loadCampaignSetting, ruleChoiceKeys, withPackChoices, type CampaignSetting } from './campaignSetting.ts';
+import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -219,9 +219,13 @@ export function RulesForCampaign({
 
   // The kindred abilities each rule gives (ka-1 to ka-6): the kindreds in play as the packs wrote them, the campaign's
   // choices with the pack keys (cl-1). Read once per setting: the rows draw on every render.
-  const allowedKindreds = useMemo(() => (setting ? kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? []) : []), [setting]);
+  // The kindreds in alphabetical order (Francis 2026-12-08, as creation's Kindred step): the stack decides between two of one name.
+  const allowedKindreds = useMemo(
+    () => (setting ? kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? [], stackOrder(setting.packs).map((link) => link.packId)) : []),
+    [setting],
+  );
   const kindreds = useMemo(
-    () => (setting ? kindredReading(allowedKindreds, withPackChoices(setting, choicesInPlay(setting)), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    () => (setting ? kindredReading(allowedKindreds, choicesWithPackKeys(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
     [setting, allowedKindreds],
   );
   // What a change does to the allowed kindreds' abilities (ka-8), for the "Change <rule>?" pop-up: each kindred's
@@ -229,10 +233,7 @@ export function RulesForCampaign({
   // '' when nothing is gained or lost.
   const kindredChangeText = (plan: OptionsPlan): string => {
     if (!setting || allowedKindreds.length === 0) return '';
-    const read = (packs: readonly CampaignPack[]) => {
-      const at = { ...setting, packs };
-      return withPackChoices(at, choicesInPlay(at));
-    };
+    const read = (packs: readonly CampaignPack[]) => choicesWithPackKeys({ ...setting, packs });
     const after = setting.packs.map((pack) => {
       const change = plan.changes.find((c) => c.linkId === pack.id);
       return change ? { ...pack, optionChoices: withMoved(pack.optionChoices, change.previous, change.next) } : pack;
@@ -472,6 +473,10 @@ export function RulesForCampaign({
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
+  // The choice a row's kindred line reads as current (ka-5): the row's own; on a row "Decided above", that pack's own
+  // choice in force (`choiceInPlay` with its pack id; Francis 2026-12-08), so the line says what is in play now.
+  const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
+    (setting && decidedAbove(clashes, source.packId, option) ? choiceInPlay(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
   const whyBlocked = (option: OptionalRule) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' ? `${option.name} can't change once the campaign has started.` : undefined);
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it
@@ -532,7 +537,7 @@ export function RulesForCampaign({
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}
-      gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, decidedAbove(clashes, source.packId, option) ? null : choiceOf(option, source.choices))}
+      gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, lineCurrent(source, option))}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
