@@ -125,3 +125,56 @@ describe('a rules set’s GM-only sections, named in its gmOnly list or marked (
     for (const secret of [SECRET, OVERRIDE_SECRET, ...LISTED_SECRETS]) expect(whole).toContain(secret);
   });
 });
+
+describe('a rules set’s special seasons named in its gmOnly list (#764, review finding 1)', () => {
+  // Purpose: when a rules set names `specialSeasons` in its own gmOnly list, a player of the campaign reads no special
+  // season at all, neither the rules set's own (its names included, not only its start chances) nor an optional
+  // rule's override's, in the campaign's read or in the table itself; the GM still reads both whole. (The override
+  // case was already kept by #742; it is checked here beside the top level, which was not.)
+  it('never reach a player’s device, at the top level or in an override; the GM reads them whole', async () => {
+    const TOP_SEASON = 'The Drowning Moon';
+    const OVERRIDE_SEASON = 'The Low Causeway Weeks';
+    const read = readPackJson(
+      JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Heron Seasons', version: '1' },
+        rulesSets: [
+          {
+            id: 'heron-seasons',
+            name: 'Heron seasons',
+            initiative: { note: 'Each side rolls.' },
+            gmOnly: ['specialSeasons'],
+            specialSeasons: [
+              { id: 'drowning-moon', name: TOP_SEASON, start: { text: 'At the first new moon, 1 in 6.', chance: { die: 'd6', on: [1] } } },
+              { id: 'stillwater', name: 'Stillwater' },
+            ],
+            byOption: {
+              'tides=on': {
+                initiative: { note: 'Tides first.' },
+                specialSeasons: [{ id: 'low-causeway', name: OVERRIDE_SEASON, start: { text: 'At the spring tide, 1 in 6.', chance: { die: 'd6', on: [1] } } }],
+              },
+            },
+          },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const made = await as(world.gm, importPack, { pack: read.pack });
+    if (!made.ok) throw new Error(made.message);
+    await as(world.gm, attachPack, { campaignId: world.campaignId, packId: made.value });
+
+    const seen = await rulesOf(world.playerA, 'heron-seasons');
+    expect(seen?.data).toMatchObject({ initiative: { note: 'Each side rolls.' } });
+    expect(seen?.data).not.toHaveProperty('specialSeasons');
+    expect(seen?.data.byOption).toEqual({ 'tides=on': { initiative: { note: 'Tides first.' } } });
+    const raw = JSON.stringify(must(await world.playerA.db.from('library_entries').select('data').eq('pack_id', made.value)));
+    for (const secret of [TOP_SEASON, OVERRIDE_SEASON, 'Stillwater']) {
+      expect(JSON.stringify(seen)).not.toContain(secret);
+      expect(raw).not.toContain(secret);
+    }
+
+    const whole = JSON.stringify(await rulesOf(world.gm, 'heron-seasons'));
+    for (const secret of [TOP_SEASON, OVERRIDE_SEASON, 'Stillwater']) expect(whole).toContain(secret);
+  }, 300_000);
+});
