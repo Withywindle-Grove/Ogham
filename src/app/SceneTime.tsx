@@ -111,6 +111,7 @@ import {
   setTime,
   startExpedition,
   startSession,
+  setSessionNumber,
   shownAgainWords,
   stepUnit,
   timeWords,
@@ -140,7 +141,7 @@ import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextS
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -168,6 +169,7 @@ import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
+import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
@@ -269,6 +271,8 @@ export function SceneTime({
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | null>(null);
+  // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
+  const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
   // light (the audit of #86, pick 1).
   const refocusLight = useRef(false);
@@ -2140,6 +2144,18 @@ export function SceneTime({
     </SheetScope.Provider>
   );
 
+  /**
+   * Set the session number (FX2-14; 72-G2, G3): the running session's, else the latest's. The toast says it, "Session 4
+   * is now Session 2.", with Undo (the log's reversing event). The same number again changes nothing and says nothing.
+   */
+  async function setNumber(from: number, to: number) {
+    setNumberOpen(false);
+    if (from === to) return;
+    const done = await act(setSessionNumber, { campaignId: campaign.id, number: to });
+    if (!done) return;
+    show({ text: `Session ${from} is now Session ${done.number}.`, onUndo: () => void undoNewest('session.setNumber') });
+  }
+
   /** Start session, or Resume session after a pause (B7): one tap, Undo in the toast. */
   async function beginSession() {
     const started = await act(startSession, { campaignId: campaign.id });
@@ -2710,10 +2726,17 @@ export function SceneTime({
   // Whether the top shows whole (p2p-20; the players' too since sf-11): always between expeditions, where there is no
   // fold mark.
   const topShown = !expedition || topOpen;
+  // The session line (S1), its "Session 4." the GM's link to the number (FX2-14; 72-G2).
+  const shownNumber = session?.number ?? scene.lastSession ?? null;
+  const gmLine = sessionLineParts({ state: sessionNow, campaignName: campaign.name, sessionNumber: shownNumber, region: regionName });
+  const numberSheet = numberOpen && gm && shownNumber !== null && (
+    <SessionNumberSheet db={db} campaignId={campaign.id} sessionId={session?.id ?? null} number={shownNumber} onSet={(to) => void setNumber(shownNumber, to)} onClose={() => setNumberOpen(false)} />
+  );
   const gmBand = (
     <BookFaces>
       <SceneBand
-        over={sessionLine({ state: sessionNow, campaignName: campaign.name, sessionNumber: session?.number ?? scene.lastSession ?? null, region: regionName })}
+        over={gmLine.rest}
+        overLink={gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null}
         heading={bandHeadingNow}
         onHeading={procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined}
         date={bandDate}
@@ -2738,6 +2761,7 @@ export function SceneTime({
       {departDialog}
       {weatherSheet}
       {dateSheet}
+      {numberSheet}
     </BookFaces>
   );
 

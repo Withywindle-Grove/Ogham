@@ -4042,7 +4042,8 @@ export function createFakeDb(): FakeWorld {
       const row: Row = {
         id: newId('session'),
         campaign_id: campaign,
-        number: Math.max(0, ...mine.map((s) => Number(s.number))) + 1,
+        // The latest session's number plus 1 (FX2-14, B10), as the database's private.session_rules.
+        number: (latestSession(mine) ? Number(latestSession(mine)!.number) : 0) + 1,
         started_at: new Date().toISOString(),
         ended_at: null,
         started_by: me(),
@@ -4061,6 +4062,17 @@ export function createFakeDb(): FakeWorld {
       changeRow('campaigns', row, { season_not_now_at: new Date().toISOString() }, tag);
       return { data: row.season_not_now_at, error: null };
     },
+    // Like the database (FX2-14, #755): the running session's number, else the latest's; the same number changes nothing.
+    set_session_number: ({ campaign, new_number }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const to = Number(new_number);
+      if (!Number.isInteger(to) || to < 1) return plain('A session number is a whole number, 1 or more.');
+      const mine = tables.sessions.filter((s) => s.campaign_id === campaign && !s.undone);
+      const row = mine.find((s) => s.ended_at === null) ?? latestSession(mine);
+      if (!row) return plain('No session has started yet.');
+      if (Number(row.number) !== to) changeRow('sessions', row, { number: to }, tag);
+      return copy(row);
+    },
     end_session: ({ session, seen_version }, tag) => {
       const row = tables.sessions.find((s) => s.id === session);
       if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
@@ -4078,6 +4090,10 @@ export function createFakeDb(): FakeWorld {
       return beginExpedition(campaign, mode_id, null, place, tag);
     },
   };
+  /** The newest session by its start (the last made, on a tie), as the database orders them. */
+  function latestSession(rows: Row[]): Row | undefined {
+    return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
+  }
   function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag): Result {
     {
       const made = madeBy('expeditions', tag);

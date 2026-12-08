@@ -1,0 +1,127 @@
+// The session number set by hand (FX2-14, #755; fx2-2, fx2-25; page 72 of december, frames 72-G2 and 72-G3, approved
+// 2026-12-07), in a real browser on the layout page's invented quay in downtime (`?town=downtime`), its running session
+// numbered by `sessionNo` after sessions 1 to 3. What it checks, in plain words:
+//   1. 72-G2: "Session 4." in the GM's head is a button read aloud "Session 4. Change the number", underlined, 44 px
+//      tall; it opens "Session number" with 4 in the field, Set the one accent, and the next session's line; a number
+//      used before adds that both stay; the pop-up stays inside the screen.
+//   2. A 0 entry: Set stays a button and its tap says why in a pop-up that fits the screen.
+//   3. 72-G3: Set changes the head to "Session 2." and the toast says "Session 4 is now Session 2." with Undo.
+//   4. Session 999: the head's link keeps to its line and its 44 px.
+//   5. On a phone the band's session line is hidden, as built (T8a: the top bar names the campaign), so there is no
+//      link there (⚑ in the ticket's status).
+//   Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no serious
+//   accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
+// Named pictures go to test-results/layout-screens for sitting C.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'phone', width: 375, height: 812 },
+] as const;
+const SCHEMES = ['light', 'dark'] as const;
+
+/** The quay's Scene in downtime, its running session numbered `n`. */
+async function openScene(page: Page, n: number) {
+  await page.goto(`/layout.html?as=gm&town=downtime&sessionNo=${n}`);
+  await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
+  await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The pop-up's box lies inside the screen. */
+async function insideScreen(page: Page, name: string) {
+  const box = (await page.getByRole('dialog', { name }).boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height + 1);
+}
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    test.describe(`the session number (${size.name}, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      if (size.name === 'phone') {
+        // Purpose 5: the phone's band hides the session line (T8a), so no link stands there.
+        test('no session line on a phone, as built', async ({ page }) => {
+          await openScene(page, 4);
+          await expect(page.getByRole('button', { name: 'Session 4. Change the number' })).toBeHidden();
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+        });
+        return;
+      }
+
+      // Purpose 1 (72-G2): the link, its pop-up and its lines.
+      test('the link and its pop-up', async ({ page }) => {
+        await openScene(page, 4);
+        const link = page.getByRole('button', { name: 'Session 4. Change the number' });
+        await expect(link).toHaveText('Session 4.');
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await link.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('underline');
+        await link.click();
+        const sheet = page.getByRole('dialog', { name: 'Session number' });
+        await expect(sheet.getByRole('textbox', { name: 'Session number' })).toHaveValue('4');
+        await expect(sheet.getByText('The next session will be 5.')).toBeVisible();
+        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        await expect(sheet.locator('.button-primary')).toHaveText('Set');
+        const field = sheet.getByRole('textbox', { name: 'Session number' });
+        await field.fill('2');
+        await expect(sheet.getByText('The next session will be 3. Session 2 is in the log already: both stay, each with its date.')).toBeVisible();
+        await insideScreen(page, 'Session number');
+        await page.screenshot({ path: `test-results/layout-screens/72-G2-session-number-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 2: a 0 entry; Set says why, and nothing changes.
+      test('a 0 entry says why', async ({ page }) => {
+        await openScene(page, 4);
+        await page.getByRole('button', { name: 'Session 4. Change the number' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Session number' });
+        await sheet.getByRole('textbox', { name: 'Session number' }).fill('0');
+        await sheet.getByRole('button', { name: 'Set' }).click();
+        const why = page.getByRole('dialog', { name: 'A whole number first' });
+        await expect(why.getByText('A session number is a whole number, 1 or more.')).toBeVisible();
+        await insideScreen(page, 'A whole number first');
+        await page.screenshot({ path: `test-results/layout-screens/session-number-zero-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await why.getByRole('button', { name: 'Got it' }).click();
+        await expect(why).toHaveCount(0);
+      });
+
+      // Purpose 3 (72-G3): Set; the head and the toast.
+      test('set, with Undo in the toast', async ({ page }) => {
+        await openScene(page, 4);
+        await page.getByRole('button', { name: 'Session 4. Change the number' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Session number' });
+        await sheet.getByRole('textbox', { name: 'Session number' }).fill('2');
+        await sheet.getByRole('button', { name: 'Set' }).click();
+        await expect(page.getByText('Session 4 is now Session 2.')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Session 2. Change the number' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/72-G3-session-number-set-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 4: session 999 keeps to its line.
+      test('session 999', async ({ page }) => {
+        await openScene(page, 999);
+        const link = page.getByRole('button', { name: 'Session 999. Change the number' });
+        await expect(link).toHaveText('Session 999.');
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        await page.screenshot({ path: `test-results/layout-screens/session-number-999-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
