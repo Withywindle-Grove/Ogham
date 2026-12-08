@@ -6,8 +6,9 @@
 //   Each line wraps inside its row, under the source line; "and N more ›" is a 44 px tall button that says it opens a
 //   pop-up; tapped with the page scrolled, the pop-up fits the screen: a centred card from 700 px, a sheet from the foot
 //   on a phone (on set-up step 3 too); nothing scrolls sideways and axe finds no serious problem, in light and dark, at
-//   1180 × 820, 1440 × 900 and 375 px. Each run saves named pictures into layout-screens, for the built screen beside
-//   the approved one.
+//   1180 × 820, 1440 × 900 and 375 px. The "Change <rule>?" pop-up of a rule that asks first says who loses which
+//   abilities, and fits with a long paragraph (ticket #782, frame 73-A3). Each run saves named pictures into
+//   layout-screens, for the built screen beside the approved one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -109,6 +110,43 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/kindred-line-pop-up-${size.width}-${scheme}.png` });
         await dialog.getByRole('button', { name: 'Close' }).click();
         await expect(dialog).toHaveCount(0);
+      });
+
+      // Purpose (ticket #782, frame 73-A3): turning off a rule that asks first, the "Change <rule>?" pop-up says who loses
+      // which abilities, before its buttons; with the long rule's paragraph (two kindreds, nine abilities, never cut)
+      // it still fits the screen, and nothing else in it changes.
+      test('the "Change <rule>?" pop-up: who loses abilities, the pop-up fitting with a long paragraph (73-A3)', async ({ page }) => {
+        await openRulesTab(page);
+        const fits = async (dialog: Locator) => {
+          const card = (await dialog.boundingBox())!;
+          expect(card.x).toBeGreaterThanOrEqual(-0.5);
+          expect(card.y).toBeGreaterThanOrEqual(-0.5);
+          expect(card.x + card.width).toBeLessThanOrEqual(size.width + 0.5);
+          expect(card.y + card.height).toBeLessThanOrEqual(size.height + 0.5);
+          const button = (await dialog.getByRole('button', { name: /^Change to / }).boundingBox())!;
+          expect(button.y + button.height, 'the buttons in view').toBeLessThanOrEqual(size.height + 0.5);
+        };
+        // The frame's own case: Open lineages, on, turned off.
+        await page.getByRole('switch', { name: 'Open lineages' }).click();
+        let dialog = page.getByRole('dialog', { name: 'Change Open lineages?' });
+        await expect(dialog.getByText('Fenfolk characters lose Bog sight and Reed step.', { exact: true })).toBeVisible();
+        await fits(dialog);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/kindred-change-pop-up-${size.width}-${scheme}.png` });
+        await dialog.getByRole('button', { name: 'Not now' }).click();
+        await expect(dialog).toHaveCount(0);
+        // The long paragraph: the drowned compact turned off, with the page scrolled.
+        const sw = page.getByRole('switch', { name: LONG });
+        await sw.scrollIntoViewIfNeeded();
+        await sw.click();
+        dialog = page.getByRole('dialog', { name: `Change ${LONG}?` });
+        const paragraph = dialog.getByText(/characters lose Bog sight, Reed step and Lantern eye\. Fenfolk characters lose Mire walk/);
+        await expect(paragraph).toBeVisible();
+        expect(await paragraph.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'wraps, never cut').toBe(true);
+        await fits(dialog);
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/kindred-change-pop-up-long-${size.width}-${scheme}.png` });
       });
 
       test('set-up step 3: the same line and pop-up', async ({ page }) => {

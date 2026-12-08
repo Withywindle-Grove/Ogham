@@ -207,6 +207,86 @@ describe('a setting’s chapters: the same line (ka-6)', () => {
   });
 });
 
+describe('the “Change <rule>?” pop-up: who gains and loses abilities (ka-8; 73-A3)', () => {
+  const asks = (id: string, name: string, more: Record<string, unknown> = {}) => option(id, name, { changeLater: 'warn', ...more });
+  /** The pop-up's paragraphs, in order. */
+  const wordsOf = (dialog: HTMLElement) => [...dialog.querySelectorAll('p')].map((p) => p.textContent);
+
+  // Purpose: turning on a rule that asks first says, after the pop-up's own words and before its buttons, which
+  // kindred gains which abilities.
+  it('says who gains abilities when a rule that asks first is turned on', async () => {
+    attach('fen', 'Fen Rules', {}, [asks('open-lineages', 'Open lineages'), ...KINDREDS]);
+    const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
+    await user.click(rules.getByRole('switch', { name: 'Open lineages' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change Open lineages?' });
+    const words = wordsOf(dialog);
+    expect(words[0]).toMatch(/^Changing it mid-campaign can leave characters/);
+    expect(words.at(-1)).toBe('Fenfolk characters gain Bog sight and Reed step.');
+    // Before the buttons.
+    const paragraph = within(dialog).getByText('Fenfolk characters gain Bog sight and Reed step.');
+    expect(paragraph.compareDocumentPosition(within(dialog).getByRole('button', { name: 'Change to On' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose: turning it off says who loses them; the change, once made, writes and toasts as before (the toast unchanged).
+  it('says who loses abilities when it is turned off, and the toast is unchanged', async () => {
+    attach('fen', 'Fen Rules', {}, [asks('open-lineages', 'Open lineages'), ...KINDREDS], { 'open-lineages': 'on' });
+    const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
+    await user.click(rules.getByRole('switch', { name: 'Open lineages' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change Open lineages?' });
+    expect(wordsOf(dialog).at(-1)).toBe('Fenfolk characters lose Bog sight and Reed step.');
+    await user.click(within(dialog).getByRole('button', { name: 'Change to Off' }));
+    await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'open-lineages': 'off' }));
+    expect(await screen.findByText('Open lineages: Off')).toBeTruthy();
+  });
+
+  // Purpose: a change that moves an add-on with it counts what the add-on gave too: gains first, then losses, per
+  // kindred, every name said (never cut).
+  it('counts the add-on a change moves, gains first, every name said', async () => {
+    const entries: Entry[] = [
+      asks('old-pacts', 'Old pacts', { default: 'closed', choices: [{ id: 'closed', name: 'Closed' }, { id: 'open', name: 'Open' }] }),
+      asks('hill-blood', 'Hill blood', { requires: { 'old-pacts': 'closed' } }),
+      {
+        kind: 'race',
+        data: {
+          id: 'hillfolk',
+          name: 'Hillfolk',
+          byOption: {
+            'old-pacts=open': { abilities: ['Lantern eye', 'Peat smoke', 'Heron call', 'Mud skin', 'Ditch sense', 'Eel tongue', 'Fog walk', 'Bog lore'].map((n) => ability(n)) },
+            'hill-blood=on': { abilities: [ability('Stone sense')] },
+          },
+        },
+      },
+    ];
+    attach('fen', 'Fen Rules', {}, entries, { 'hill-blood': 'on' });
+    const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
+    await user.click(within(rules.getByRole('group', { name: 'Choose Old pacts' })).getByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change Old pacts?' });
+    expect(wordsOf(dialog).slice(-2)).toEqual([
+      'Hill blood goes back to Off with it.',
+      'Hillfolk characters gain Lantern eye, Peat smoke, Heron call, Mud skin, Ditch sense, Eel tongue, Fog walk and Bog lore. Hillfolk characters lose Stone sense.',
+    ]);
+  });
+
+  // Purpose: a change that gives and takes nothing adds no paragraph to the pop-up.
+  it('adds no paragraph when nothing is gained or lost', async () => {
+    attach('fen', 'Fen Rules', {}, [asks('torch-smoke', 'Torch smoke'), ...KINDREDS]);
+    const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
+    await user.click(rules.getByRole('switch', { name: 'Torch smoke' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change Torch smoke?' });
+    expect(within(dialog).queryByText(/characters (gain|lose)/)).toBeNull();
+  });
+
+  // Purpose: a rule that does not ask first gets no pop-up: it changes at once with its toast, as today.
+  it('opens no pop-up for a rule that does not ask first', async () => {
+    attach('fen', 'Fen Rules', {}, [...RULES, ...KINDREDS]);
+    const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
+    await user.click(rules.getByRole('switch', { name: 'Open lineages' }));
+    await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'open-lineages': 'on' }));
+    expect(await screen.findByText('Open lineages: On')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('set-up step 3: the line on a rule’s row (ka-6)', () => {
   // Purpose: set-up draws each rule's line from the picked pack's entries and the draft choices, the book's defaults
   // first, and a change of choice changes the line.

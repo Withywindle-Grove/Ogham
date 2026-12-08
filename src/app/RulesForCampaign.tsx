@@ -54,7 +54,7 @@ import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
 import { choicesInPlay, forgetCampaignSetting, loadCampaignSetting, ruleChoiceKeys, withPackChoices, type CampaignSetting } from './campaignSetting.ts';
-import { kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
+import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -219,10 +219,26 @@ export function RulesForCampaign({
 
   // The kindred abilities each rule gives (ka-1 to ka-6): the kindreds in play as the packs wrote them, the campaign's
   // choices with the pack keys (cl-1). Read once per setting: the rows draw on every render.
+  const allowedKindreds = useMemo(() => (setting ? kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? []) : []), [setting]);
   const kindreds = useMemo(
-    () => (setting ? kindredReading(kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? []), withPackChoices(setting, choicesInPlay(setting)), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
-    [setting],
+    () => (setting ? kindredReading(allowedKindreds, withPackChoices(setting, choicesInPlay(setting)), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    [setting, allowedKindreds],
   );
+  // What a change does to the allowed kindreds' abilities (ka-8), for the "Change <rule>?" pop-up: each kindred's
+  // abilities read before the change and after the whole plan (the rule chosen and every add-on it moves). Words, or
+  // '' when nothing is gained or lost.
+  const kindredChangeText = (plan: OptionsPlan): string => {
+    if (!setting || allowedKindreds.length === 0) return '';
+    const read = (packs: readonly CampaignPack[]) => {
+      const at = { ...setting, packs };
+      return withPackChoices(at, choicesInPlay(at));
+    };
+    const after = setting.packs.map((pack) => {
+      const change = plan.changes.find((c) => c.linkId === pack.id);
+      return change ? { ...pack, optionChoices: withMoved(pack.optionChoices, change.previous, change.next) } : pack;
+    });
+    return kindredChangeWords(kindredChanges(allowedKindreds, read(setting.packs), read(after))).join(' ');
+  };
 
   if (!settings) return null;
   const retired = !!campaign.retiredAt;
@@ -687,6 +703,7 @@ export function RulesForCampaign({
     if (busy) return;
     void set(...appRuleSetting(ruleId, value));
   }
+  const askingKindreds = asking ? kindredChangeText(asking.plan) : '';
 
   return (
     <div ref={here} className="campaign-rules__screen">
@@ -720,6 +737,8 @@ export function RulesForCampaign({
               {line}
             </p>
           ))}
+          {/* Who gains and loses abilities (ka-8, 73-A3): one paragraph, gains first, never cut; none when nothing changes. */}
+          {askingKindreds && <p className="reading">{askingKindreds}</p>}
           <div className="dialog__actions">
             <button
               type="button"
