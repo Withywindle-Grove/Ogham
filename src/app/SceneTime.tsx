@@ -143,7 +143,7 @@ import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextS
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -2688,12 +2688,20 @@ export function SceneTime({
                 recent={recentRows}
                 current={null}
                 onClose={() => setPickingWhere(false)}
-                onPick={(picked) => {
+                onPick={(picked, read) => {
                   setPickingWhere(false);
                   if (picked.kind === 'unnamed') return;
                   setWherePicked(picked);
                   const words = picked.kind === 'other' ? picked.name : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : wordsFor(packPlaces ?? [picked.place], picked.place);
                   setPlaceText(words);
+                  // The Area's `mode` fills in the method, "Set by <the Area>." under it (EB2, elb-2; 69-16), by EB1's one
+                  // function; the line goes once the GM picks another. An Area with no `mode`, or none: as built, below.
+                  const byArea = picked.kind === 'pack' ? departAreaMethod(read, picked.place, exploration.modes) : null;
+                  const areaGiven = byArea ? methods.find((m) => m.id === byArea.method) : undefined;
+                  if (byArea && areaGiven) {
+                    setDepartFrom({ method: areaGiven.id, line: departSetByLine(byArea.area) });
+                    return setDepartPick(areaGiven.id);
+                  }
                   // The place fills in the method (p2p-5): a Location is point to point (`placeMethodOf`).
                   const fromPlace = picked.kind === 'pack' ? placeMethodOf(picked.place) : null;
                   const given = fromPlace ? methods.find((m) => m.id === fromPlace) : undefined;

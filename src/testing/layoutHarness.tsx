@@ -1314,6 +1314,24 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     // The party stood at the isle's Wreck before: Recently visited, and the Area last played (⚑ 10).
     world.tables.places.push({ id: 'place-quay-wreck', campaign_id: quay, name: 'The Wreck', description: '', pack_id: 'pack-isle', pack_entry_id: 'i05-wreck', pack_type: 'location', pack_parent_id: 'i02-harbour', pack_key: '2', version: 1, undone: false, created_by: gm, created_at: '2026-11-25T12:00:00Z', updated_at: '2026-11-25T12:00:00Z' });
   }
+  // Depart at an Area (EB2, #799; page 69, 69-1, 69-3, 69-9, 69-16), only with ?places=mill: an adventure of three
+  // Areas. The Sunken Mill (`dungeon`) names its arrival place "0. Arrival"; Fenwick Hole names none; a 44-letter Area
+  // of 999 places names one. Names are invented.
+  if (placesFlag === 'mill') {
+    world.tables.packs.push({ id: 'pack-mill', owner_user_id: gm, campaign_id: null, name: 'The Sunken Mill', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-08T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-mill', campaign_id: quay, pack_id: 'pack-mill', pack_name: 'The Sunken Mill', option_choices: {}, overrides: {}, priority: 2 });
+    const millNames = ['Arrival', 'The Sluice Gate', 'The Wheel Pit', 'The Miller’s Rooms', 'The Grain Loft', 'The Mill Race'];
+    const mill = [
+      { id: 'm01-isle', name: 'Saltwick Island', type: 'region', parentId: null },
+      { id: 'm02-mill', name: 'The Sunken Mill', type: 'area', parentId: 'm01-isle', mode: 'dungeon', arrivalId: 'm-0' },
+      ...millNames.map((name, n) => ({ id: `m-${n}`, name, type: 'location', parentId: 'm02-mill', key: String(n) })),
+      { id: 'm03-fen', name: 'Fenwick Hole', type: 'area', parentId: 'm01-isle' },
+      ...['The Ford', 'The Drowned Jetty', 'The Reeve’s Post', 'The Hole'].map((name, n) => ({ id: `f-${n}`, name, type: 'location', parentId: 'm03-fen', key: String(n + 1) })),
+      { id: 'm04-bar', name: 'The Drowned Harbour and the Wreck of the Bar', type: 'area', parentId: 'm01-isle', arrivalId: 'b-0' },
+      ...Array.from({ length: 999 }, (_, n) => ({ id: `b-${n}`, name: n === 0 ? 'Arrival' : `Berth ${n}`, type: 'location', parentId: 'm04-bar', key: String(n) })),
+    ];
+    for (const data of mill) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-mill', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+  }
 }
 
 // Set the date (the whole Scene's S10; page 16, T6), only with ?date=1: a new campaign whose calendar start isn't set
