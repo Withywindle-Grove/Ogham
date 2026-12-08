@@ -4,6 +4,7 @@
 // name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
+import type { AreaMode } from './areas.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
@@ -27,6 +28,10 @@ export interface PackPlace {
   terrain: string | null;
   /** The ids the entry had before (07 entry `replaces`), so a place made under an old id still finds it; absent if none. */
   replaces?: readonly string[];
+  /** An Area's `mode` (lb-19, `readArea`); absent or null for any other place, or an Area with none the app reads (EB2). */
+  areaMode?: AreaMode | null;
+  /** An Area's `arrivalId` (lb-19, `readArea`), the Location the party arrives at; absent or null where none (EB2). */
+  arrivalId?: string | null;
 }
 
 /**

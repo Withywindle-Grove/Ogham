@@ -20,6 +20,7 @@ import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResu
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readArea } from './areas.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
@@ -217,7 +218,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   for (let from = 0; ; from += PAGE) {
     const page = await db
       .from('library_entries')
-      .select('pack_id, pack_entry_id, name, type:data->type, parent:data->parentId, key:data->key, hex:data->hex, terrain:data->terrain, settlement:data->settlement, replaces:data->replaces')
+      .select('pack_id, pack_entry_id, name, type:data->type, parent:data->parentId, key:data->key, hex:data->hex, terrain:data->terrain, settlement:data->settlement, replaces:data->replaces, mode:data->mode, arrival:data->arrivalId')
       .in('pack_id', packs.map((p) => p.id))
       .eq('kind', 'location')
       .order('id')
@@ -227,6 +228,8 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       const r = row as Record<string, unknown>;
       const pack = packs.find((p) => p.id === String(r.pack_id));
       if (!pack) continue;
+      // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
+      const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrival }, versions.get(pack.id) ?? 1);
       out.push({
         packId: pack.id,
         packName: pack.name,
@@ -240,6 +243,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
         settlement: !!r.settlement && typeof r.settlement === 'object',
         terrain: text(r.terrain) || null,
         ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
+        ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
       });
     }
     if ((page.data ?? []).length < PAGE) break;
