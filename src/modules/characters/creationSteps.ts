@@ -429,7 +429,8 @@ export const primesOf = (klass: CreationEntry | null): string[] => (klass ? keys
 export function canLower(rule: AdjustmentRule, key: string, current: number, klass: CreationEntry | null, label: Label): TapAnswer {
   const primes = primesOf(klass);
   if (rule.lowerable !== 'nonPrime' && !rule.lowerable.includes(key)) return { ok: false, why: `${label(key)} isn't tradeable in this setting.`, never: true };
-  if (rule.lowerable === 'nonPrime' && primes.includes(key)) return { ok: false, why: `${label(key)} is a prime: it can only be raised.`, never: true };
+  // A prime is never lowered, even when the setting's list names it (D2, #563): the rule always raises primes.
+  if (primes.includes(key)) return { ok: false, why: `${label(key)} is a prime: it can only be raised.`, never: true };
   if (klass && rule.classExceptions.some((e) => e.classId === klass.packEntryId && e.cannotLower.includes(key))) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
   // Said against the score as it stands (P11, 2026-11-06): "Nimbleness is 8: already under 9, so it can't be lowered".
   if (current < rule.floor) return { ok: false, why: `${label(key)} is ${current}: already under ${rule.floor}, so it can't be lowered.` };
