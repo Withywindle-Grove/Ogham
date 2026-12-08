@@ -42,6 +42,13 @@ export interface CampaignSetting {
    */
   traitListsInFull?: ResolvedEntry[];
   /**
+   * Every attached pack's own copy of every entry, before stacking, in each pack's order (#560): what a pack's own
+   * lists are built from (its pick lists, parts and chapters; `ownEntriesOf`), so a copy that loses the stack to another
+   * pack's copy of the same id stays in its own pack's list. The stack's winner as in `all`; a losing copy as the
+   * campaign plays it (its byOption, the patches, its gate's mark, titled). Absent in fixtures built by hand: read as `all`.
+   */
+  ownEntries?: ResolvedEntry[];
+  /**
    * Every attached pack's copy of every XP table, not stacked, each with its pack (cs-13, dec-10 X1), as the campaign
    * plays it (its byOption, the patches, `optionOff`, as in `all`): a class reads its own pack's table, else the
    * nearest pack's below it, never the stack's winner (startingXp.ts classXpTable). Absent in fixtures built by
@@ -175,6 +182,13 @@ export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKe
 }
 
 /**
+ * A pack's own entries, before stacking (#560): what its pick lists, parts and chapters are built from, so a member
+ * another pack's copy of the same id beats in the stack stays in its own list (`CampaignSetting.ownEntries`).
+ */
+export const ownEntriesOf = (setting: Pick<CampaignSetting, 'all' | 'ownEntries'> | null | undefined, packId: string): ResolvedEntry[] =>
+  (setting?.ownEntries ?? setting?.all ?? []).filter((e) => e.packId === packId);
+
+/**
  * The campaign's entries that exist under its options, for screens that read the entries themselves (the rules
  * browser in a campaign, the GM reference; the options audit's X7), less any kept, removed entry. Their fields are left as the pack has them:
  * those screens show the book (X3).
@@ -283,6 +297,9 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   );
   const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
+  // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own.
+  const ownKey = (e: { packId: string; kind: string; packEntryId: string }) => `${e.packId}|${entryKey(e)}`;
+  const won = new Map(resolved.map((e) => [ownKey(e), e]));
   const calendarPack = stackOrder(packs).find((pack) => resolved.some((e) => e.kind === 'calendar' && e.packId === pack.packId));
   const calendar = calendarPack ? (resolved.find((e) => e.kind === 'calendar' && e.packId === calendarPack.packId)?.data ?? null) : null;
   return {
@@ -290,6 +307,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     calendar: calendar && typeof calendar === 'object' && !Array.isArray(calendar) ? (calendar as Record<string, unknown>) : null,
     all: resolved,
     traitListsInFull: inFull.filter((e) => e.kind === 'traitList').map(titled),
+    ownEntries: entries.map((e) => won.get(ownKey(e)) ?? titled(inPlayOf({ ...e, alsoIn: [], preferred: false }))),
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
