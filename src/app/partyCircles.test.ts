@@ -4,7 +4,21 @@
 //   A light's words under its circle are its name and what is left, without "left" ("Torch, 4 turns").
 //   The card's line over the ranks names the lights lit ("One light lit: Ash's torch, 4 turns."); with none lit there is no line.
 import { describe, expect, it } from 'vitest';
-import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary, nameStep } from './partyCircles.ts';
+
+//   A name in the marching order is never cut (FX2-16, item 21; page 72, D1 and P4): longer than 20 letters it steps
+//   down to 16 px on every screen; longer than 14 it steps down on the phone's cards only; 14 or fewer keeps 20 px.
+describe("a circle's name size", () => {
+  it('steps down past 20 letters everywhere, past 14 on a phone, and never for a short name', () => {
+    expect(nameStep('Wren')).toBe('plain');
+    expect(nameStep('Tam Siltwater 1')).toBe('phone'); // 15 letters
+    expect(nameStep('Wren of the Lanterns')).toBe('phone'); // 20 letters
+    expect(nameStep('Wren of the Lantern W')).toBe('long'); // 21 letters
+    expect(nameStep('Bartholomew Reedwater-Finch of the Lower Fens')).toBe('long'); // 45 letters
+    expect(nameStep('  Pell of the Reeds  ')).toBe('phone'); // the spaces round a name don't count
+    expect(nameStep('')).toBe('plain');
+  });
+});
 
 //   The caller is read from the campaign's settings (the lead, 2026-11-14): a character of the party, or none when the
 //   key is missing, not a string, or names someone no longer in the party.

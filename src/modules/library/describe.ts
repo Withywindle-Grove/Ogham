@@ -82,6 +82,9 @@ const slotWord = (slot: string) => SLOT_WORDS[slot] ?? `${slot.charAt(0).toUpper
  */
 export const STAT_BLOCK_BEHAVIOUR_KEYS: readonly string[] = ['profile', 'nudges', 'triggers', 'actionMenu', 'tables'];
 
+/** A class's and a kindred's spread fields (fx2-19, fx2-23; FX2-10, B12): read as the entry's pages, never a row. */
+export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
+
 // `source` shows at the foot of the popup instead (sourceLine).
 const SKIP = new Set(['id', 'name', 'notes', 'description', 'source', ...BOOKKEEPING_KEYS]);
 /** Keys whose value is the line itself, not "label value", inside a row. */
@@ -274,7 +277,10 @@ export function describeEntry(
       : // A rules set's pursuit parts are read but shown on no screen yet (A-D5, ⚑ A-2).
         entry.kind === 'rulesSet' && isRecord(data.pursuit)
         ? { ...data, pursuit: pursuitWithoutParts(data.pursuit) }
-        : data;
+        : // A class's or a kindred's spread and after-level text are its pages (FX2-10, B12), never listed fields.
+          entry.kind === 'class' || entry.kind === 'race'
+          ? Object.fromEntries(Object.entries(data).filter(([key]) => !SPREAD_KEYS.includes(key)))
+          : data;
   const lines = linesOf(shown, ctx, 0, hidden, gm);
   // Notes in blocks (pf-18; a spell's, pp-9) are a line set out block by block, its ids never read as names.
   const noteBlocks = blocksOf(data.notes);

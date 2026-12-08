@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carriedLoad, combineEncumbrance, speedOf } from '../modules/inventory/encumbrance.ts';
+import { nameLevels } from '../modules/inventory/burdenWords.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import { speedFromTier, terrainOf } from './travelView.ts';
 
@@ -50,6 +51,21 @@ describe('speedFromTier', () => {
     expect(speedFromTier(rules, 'coin', 'Bottomless')).toBeNull();
     expect(speedFromTier(rules, 'coin', null)).toBeNull();
     expect(speedFromTier(rules, 'coin', 'Stuffed')).toBeNull();
+  });
+
+  // Purpose: a coin level renamed from a pack's levelNames (fx2-17) still gives its speed from the word the database
+  // keeps for it, its label as the pack wrote it; a level with a name of its own keeps reading by that name (#764,
+  // review comment 7514656817, item 1).
+  it("reads a renamed level's speed from the database's word, and an unrenamed level's from its own name", () => {
+    const kept = nameLevels(rules, [{ pack: 'Fen rules', section: { coin: { tiers: coinTiers }, levelNames: ['A', 'B', 'C'] } }]);
+    expect(kept.coin?.tiers.map((t) => t.label)).toEqual(['Light', 'Heavy', 'Stuffed']);
+    expect(speedFromTier(kept, 'coin', 'Light')).toBe(115);
+    expect(speedFromTier(kept, 'coin', 'Heavy')).toBe(95);
+    const own = { mode: 'coin', coin: { tiers: [{ label: 'Up to 450 coins', max: 450, effect: '', movement: '115 ft' }, { label: 'Up to 900 coins', max: 900, effect: '', movement: '95 ft' }] } };
+    const named = nameLevels(combineEncumbrance([own]), [{ pack: 'Fen rules', section: { ...own, levelNames: ['Unburdened', 'Laden'] } }]);
+    expect(named.coin?.tiers.map((t) => t.label)).toEqual(['Unburdened', 'Laden']);
+    expect(speedFromTier(named, 'coin', 'Up to 450 coins')).toBe(115);
+    expect(speedFromTier(named, 'coin', 'Up to 900 coins')).toBe(95);
   });
 
   // Purpose: a rules set that gives no tiers at all leaves every speed unknown instead of throwing.

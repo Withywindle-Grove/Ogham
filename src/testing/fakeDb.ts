@@ -489,11 +489,15 @@ export function createFakeDb(): FakeWorld {
     const forPlayers = (seasons: unknown) =>
       Array.isArray(seasons) ? seasons.map((s) => (s && typeof s === 'object' ? Object.fromEntries(Object.entries(s as Row).filter(([k]) => k !== 'start' && k !== 'encounterSwap')) : s)) : seasons;
     const seasonsLeak = entry.kind === 'rulesSet' && JSON.stringify(forPlayers(data.specialSeasons)) !== JSON.stringify(data.specialSeasons);
+    const playersOverrides = entry.kind === 'rulesSet' ? overridesForPlayers(data, forPlayers) : null;
+    const overridesLeak = playersOverrides !== null && JSON.stringify(playersOverrides) !== JSON.stringify(data.byOption);
     const sections =
       entry.kind === 'rulesSet'
         ? Object.entries(data)
-            .filter(([key, value]) => ['monsters', 'magicItems', 'procedures'].includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
+            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
             .map(([key]) => key)
+            // An optional rule's override that carries a hidden section is kept apart whole; players get it without.
+            .concat(overridesLeak ? ['byOption'] : [])
         : // A patron's cult and stat block are the GM's (20261111130000_dec_1a_patrons.sql).
           entry.kind === 'patron'
           ? PATRON_GM_FIELDS.filter((key) => key in data)
@@ -519,7 +523,11 @@ export function createFakeDb(): FakeWorld {
       // Players receive a rules set's magicItems.charges (2026-10-23); the rest of magicItems stays the GM's.
       const magic = data.magicItems as Row | undefined;
       if (entry.kind === 'rulesSet' && magic && typeof magic.charges === 'object') visible.magicItems = { charges: magic.charges };
-      if (seasonsLeak) visible.specialSeasons = forPlayers(data.specialSeasons);
+      // A special seasons list the rules set's own gmOnly names stays the GM's whole (#764, …_fx2_764_listed_seasons_hidden.sql).
+      if (seasonsLeak && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('specialSeasons'))) {
+        visible.specialSeasons = forPlayers(data.specialSeasons);
+      }
+      if (overridesLeak) visible.byOption = playersOverrides;
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);
       tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
@@ -4051,7 +4059,8 @@ export function createFakeDb(): FakeWorld {
       const row: Row = {
         id: newId('session'),
         campaign_id: campaign,
-        number: Math.max(0, ...mine.map((s) => Number(s.number))) + 1,
+        // The latest session's number plus 1 (FX2-14, B10), as the database's private.session_rules.
+        number: (latestSession(mine) ? Number(latestSession(mine)!.number) : 0) + 1,
         started_at: new Date().toISOString(),
         ended_at: null,
         started_by: me(),
@@ -4070,6 +4079,17 @@ export function createFakeDb(): FakeWorld {
       changeRow('campaigns', row, { season_not_now_at: new Date().toISOString() }, tag);
       return { data: row.season_not_now_at, error: null };
     },
+    // Like the database (FX2-14, #755): the running session's number, else the latest's; the same number changes nothing.
+    set_session_number: ({ campaign, new_number }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const to = Number(new_number);
+      if (!Number.isInteger(to) || to < 1) return plain('A session number is a whole number, 1 or more.');
+      const mine = tables.sessions.filter((s) => s.campaign_id === campaign && !s.undone);
+      const row = mine.find((s) => s.ended_at === null) ?? latestSession(mine);
+      if (!row) return plain('No session has started yet.');
+      if (Number(row.number) !== to) changeRow('sessions', row, { number: to }, tag);
+      return copy(row);
+    },
     end_session: ({ session, seen_version }, tag) => {
       const row = tables.sessions.find((s) => s.id === session);
       if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
@@ -4087,6 +4107,10 @@ export function createFakeDb(): FakeWorld {
       return beginExpedition(campaign, mode_id, null, place, tag);
     },
   };
+  /** The newest session by its start (the last made, on a tie), as the database orders them. */
+  function latestSession(rows: Row[]): Row | undefined {
+    return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
+  }
   function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag): Result {
     {
       const made = madeBy('expeditions', tag);
@@ -5575,6 +5599,36 @@ export function createFakeDb(): FakeWorld {
 }
 
 let createdOrder = 0;
+
+/** A rules set's sections players never read (07 GM-only sections; G-45 gmReference): private.overrides_for_players. */
+const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
+
+/**
+ * A rules set's optional rules' overrides as players read them (private.overrides_for_players, newest in
+ * …_fx2_742_gm_only_list_in_overrides.sql): each override loses the GM-only sections, those marked `"gmOnly": true` in
+ * the rules set or in the override, and those the rules set's own `gmOnly` list names (#742), keeping magicItems.charges
+ * and the players' special seasons. Null when the rules set has no overrides.
+ */
+function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) => unknown): Row | null {
+  const byOption = data.byOption;
+  if (!byOption || typeof byOption !== 'object' || Array.isArray(byOption)) return null;
+  const isMarked = (value: unknown) => value !== null && typeof value === 'object' && (value as Row).gmOnly === true;
+  const names = [
+    ...RULES_SET_SECRET_SECTIONS,
+    ...Object.entries(data).filter(([, value]) => isMarked(value)).map(([key]) => key),
+    ...(Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).map(String) : []),
+  ];
+  return Object.fromEntries(
+    Object.entries(byOption as Row).map(([spec, override]) => {
+      if (!override || typeof override !== 'object' || Array.isArray(override)) return [spec, override];
+      const out = Object.fromEntries(Object.entries(override as Row).filter(([key, value]) => !names.includes(key) && !isMarked(value)));
+      const charges = ((override as Row).magicItems as Row | undefined)?.charges;
+      if (charges && typeof charges === 'object' && !Array.isArray(charges)) out.magicItems = { charges };
+      if (Array.isArray(out.specialSeasons)) out.specialSeasons = seasonsForPlayers(out.specialSeasons);
+      return [spec, out];
+    }),
+  );
+}
 
 /**
  * The labels an entry hides one by one (`"fields.<label>"` in gmOnly, G-70; private.one_hidden_labels): only labels its

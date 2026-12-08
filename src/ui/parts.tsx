@@ -165,6 +165,7 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  grid = false,
   tick = false,
   answers = false,
   reaction = false,
@@ -178,6 +179,11 @@ export function ButtonRow<T extends string>({
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /**
+   * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
+   * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
+   */
+  grid?: boolean;
   /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
   tick?: boolean;
   /**
@@ -222,7 +228,7 @@ export function ButtonRow<T extends string>({
     );
   }
   return (
-    <div className={`button-row${sides ? ' button-row--switch' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ' button-row--switch' : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}

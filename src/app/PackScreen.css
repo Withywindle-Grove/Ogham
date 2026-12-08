@@ -39,6 +39,27 @@
 
 /* "Speed said once" (LoadSummary's `speedOnce`; the Player screen's Movement card, dec-13 C10, frame P1): the tier's
    name, the bar and "383 of 1,200 coins’ weight", all left-aligned and upright, as P1 draws them. */
+/* The whole tile opens the levels (FX2-5; finding 1 of page 72, frames 72-A1 and P1): the tier's button reaches over
+   the tile (above the bar, itself positioned), so a tap anywhere on it opens the pop-up; the GM's treasure switch stays
+   its own button above it. `isolation` keeps these layers inside the tile. */
+.pack__load--tap {
+  position: relative;
+  isolation: isolate;
+}
+
+.pack__load--tap > .pack__tier::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+
+.pack__load--tap .pack__treasure-switch button {
+  position: relative;
+  z-index: 2;
+}
+
 .pack__load--once {
   align-items: stretch;
   gap: var(--space-2);

@@ -61,7 +61,7 @@ export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undef
 
 /**
  * A traveller's speed from the load line the database keeps for them (carrier_loads.tier): in coin and slot modes the
- * tier's label, read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
+ * tier's label as the pack wrote it (`rawLabel` when renamed), read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
  * armour row's movement (private.load_tier_words), read as its first whole number, the same number `speedOf` gives
  * for that load (m5b-engine-reconcile §2.6). Null when the campaign tracks no load, the tier has no movement, or the
  * line has no number ("Over the limit"): the budget then asks the GM.
@@ -73,7 +73,10 @@ export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, ti
     return moved ? Number(moved[1]) : null;
   }
   const tiers = mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined;
-  const found = tiers?.find((t) => t.label === tier)?.movement?.match(/\d+/);
+  // The database's word is the label as the pack wrote it, before `nameLevels` renamed it (#764); a word that matches no
+  // such label is read as the level's name.
+  const level = tiers?.find((t) => (t.rawLabel ?? t.label) === tier) ?? tiers?.find((t) => t.label === tier);
+  const found = level?.movement?.match(/\d+/);
   return found ? Number(found[0]) : null;
 }
 

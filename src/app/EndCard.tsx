@@ -131,7 +131,10 @@ export function RestLines({
   );
 }
 
-/** "6 of 8", the figure bold, with the bar under it at the right; "—" with no bar while unset. */
+/**
+ * "6 of 8", the figure bold, with the bar under it at the right; "—" with no bar while unset. A character holding bonus
+ * hit points has "+4 bonus" under them, bold at 14 px (#716, FX2-13; page 72, 72-E2).
+ */
 function HitPoints({ row }: { row: EndCardRow }) {
   return (
     <span className="end-card__hp">
@@ -146,6 +149,7 @@ function HitPoints({ row }: { row: EndCardRow }) {
         )}
       </span>
       <HpBar fills={row.fills} />
+      {row.bonus && <span className="end-card__hp-bonus">{row.bonus}</span>}
     </span>
   );
 }

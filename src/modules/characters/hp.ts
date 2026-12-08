@@ -272,10 +272,25 @@ export function bonusTakeOf(amount: string): BonusTake {
 }
 
 /**
- * The band's muted words (page 66, R5): what gave them and, when a rest ends them, "until you rest" ("Bark hide, until
- * you rest"). An end on the clock is not said: page 66 draws none (⚑ in #637's pull request text).
+ * The band's muted words (page 66, R5; #715, B8, page 72, frame 72-E1): what gave them, then how long they last. A rest
+ * ends them: "until you rest" ("Bark hide, until you rest"). The clock ends them (`left`, seconds to their end): below
+ * one hour in turns, the campaign's exploration step, "Bark hide, 6 turns left"; from one hour up in hours, "2 hours
+ * left"; each count rounded up, so anything left reads at least 1. With the time left or the campaign's lengths of a
+ * turn and an hour not known, the source alone, as built.
  */
-export const bandSourceWords = (bonus: Pick<BonusHp, 'source' | 'untilRest'>): string => [bonus.source.name, bonus.untilRest ? 'until you rest' : ''].filter(Boolean).join(', ');
+export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, left: number | null = null, units: Readonly<Record<string, number>> | null = null): string {
+  const turn = units?.turn;
+  const hour = units?.hour;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} left`;
+  const time = bonus.untilRest
+    ? 'until you rest'
+    : left !== null && left > 0 && turn && hour
+      ? left < hour
+        ? count(Math.ceil(left / turn), 'turn')
+        : count(Math.ceil(left / hour), 'hour')
+      : '';
+  return [bonus.source.name, time].filter(Boolean).join(', ');
+}
 
 /** "Took 4 bonus hit points from Bark hide" (page 66, C1): the taking's toast, with Undo. */
 export const tookBonusWords = (amount: number, source: string): string => `Took ${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;

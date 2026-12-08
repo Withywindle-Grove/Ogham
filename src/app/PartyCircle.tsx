@@ -1,6 +1,7 @@
 // The party circle (S12 of the whole-Scene plan; mc-1 to mc-3, mc-5, mc-6, mo-1; pictures R1 and page 16 T10): one
 // character in the marching order. The portrait, or initials (two letters where they clash, mc-5); a lit light's ring
-// draining round it in the lit-light glow, its halo still (mc-6), and a flame on its badge; the name; the hit points
+// draining round it in the lit-light glow, its halo still (mc-6), and a flame on its badge; the whole name, wrapping,
+// a size smaller when long (FX2-16); then, at the foot (FX2-16), the hit points
 // and their bar under it when the viewer may see them (mo-1, "Show each other's HP"); the light in words, or "No light"
 // for a group in the dark; the statuses, each a symbol with its word (mc-2), the word dropping in a narrow circle on a
 // phone (mc-3). The whole circle is one button that opens the character overview. No "You" tag (ds-12).
@@ -12,6 +13,7 @@ import { StatusIcon } from '../ui/icons.tsx';
 import { HpBar } from '../ui/parts.tsx';
 import { StatusRingMark } from '../ui/StatusRing.tsx';
 import { Portrait } from './Portrait.tsx';
+import { nameStep } from './partyCircles.ts';
 import type { RingView } from './statusRings.ts';
 import './PartyCircle.css';
 
@@ -65,6 +67,7 @@ export function PartyCircle({
   // Past 20 segments the rule gives one continuous bar (one fill a whole most): drawn whole, not as one pip.
   const wholeBar = !!bar && !!hp && fills.length === 1 && bar.per === hp.max && hp.max > 1;
   const arc = light ? ringArc(light.fraction, RING_BOX, RING_STROKE) : null;
+  const step = nameStep(name);
   return (
     <button type="button" className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}`} onClick={onOpen} aria-label={label}>
       <span className="party-circle__mark" aria-hidden="true">
@@ -84,50 +87,49 @@ export function PartyCircle({
           </span>
         )}
       </span>
-      <span className="party-circle__name" aria-hidden="true">
-        {name.split(' ').map((word, i) => (
-          <span key={i}>
-            {i > 0 && ' '}
-            <span className="party-circle__word">{word}</span>
-          </span>
-        ))}
+      {/* The whole name, wrapping, never cut; a long one a size smaller (FX2-16; page 72, D1 and P4). */}
+      <span className={`party-circle__name${step === 'plain' ? '' : ` party-circle__name--${step}`}`} aria-hidden="true">
+        {name}
       </span>
-      {hp && (
-        <span className="party-circle__hp" aria-hidden="true">
-          <span>
-            {/* Not set: "—", as the HP box shows it. */}
-            <b className="party-circle__hp-now">{hp.current ?? '—'}</b> of {hp.max}
+      {/* The figures at the place's foot, so the places of one rank end on one line whatever their names do. */}
+      <span className="party-circle__foot">
+        {hp && (
+          <span className="party-circle__hp" aria-hidden="true">
+            <span>
+              {/* Not set: "—", as the HP box shows it. */}
+              <b className="party-circle__hp-now">{hp.current ?? '—'}</b> of {hp.max}
+            </span>
+            <HpBar fills={fills} small whole={wholeBar} />
+            {hp.bonus ? <b className="party-circle__bonus">{bonusWords(hp.bonus)}</b> : null}
           </span>
-          <HpBar fills={fills} small whole={wholeBar} />
-          {hp.bonus ? <b className="party-circle__bonus">{bonusWords(hp.bonus)}</b> : null}
-        </span>
-      )}
-      {light ? (
-        <span className="party-circle__line" aria-hidden="true">
-          {light.line}
-        </span>
-      ) : dark ? (
-        // A dark group's circles read "◑ No light", symbol and words (SC-g6-2).
-        <span className="party-circle__line" aria-hidden="true">
-          ◑ No light
-        </span>
-      ) : null}
-      {statuses.length > 0 && (
-        <span className="party-circle__statuses" aria-hidden="true">
-          {statuses.map((s, i) => {
-            // The count stays when the word drops (mc-3): "Exhausted ×2" is the word and "×2".
-            const [, word = s.name, count] = /^(.*?)( ×\d+)?$/.exec(s.name) ?? [];
-            return (
-              <span key={i} className="party-circle__status">
-                {/* The Status ring's mark, variant bare: its symbol in its tone, or its letter in ink. */}
-                <StatusRingMark name={word} icon={s.icon} tone={s.tone} fraction={null} bare />
-                <span className="party-circle__status-word">{word}</span>
-                {count && <span className="party-circle__count">{count.trim()}</span>}
-              </span>
-            );
-          })}
-        </span>
-      )}
+        )}
+        {light ? (
+          <span className="party-circle__line" aria-hidden="true">
+            {light.line}
+          </span>
+        ) : dark ? (
+          // A dark group's circles read "◑ No light", symbol and words (SC-g6-2).
+          <span className="party-circle__line" aria-hidden="true">
+            ◑ No light
+          </span>
+        ) : null}
+        {statuses.length > 0 && (
+          <span className="party-circle__statuses" aria-hidden="true">
+            {statuses.map((s, i) => {
+              // The count stays when the word drops (mc-3): "Exhausted ×2" is the word and "×2".
+              const [, word = s.name, count] = /^(.*?)( ×\d+)?$/.exec(s.name) ?? [];
+              return (
+                <span key={i} className="party-circle__status">
+                  {/* The Status ring's mark, variant bare: its symbol in its tone, or its letter in ink. */}
+                  <StatusRingMark name={word} icon={s.icon} tone={s.tone} fraction={null} bare />
+                  <span className="party-circle__status-word">{word}</span>
+                  {count && <span className="party-circle__count">{count.trim()}</span>}
+                </span>
+              );
+            })}
+          </span>
+        )}
+      </span>
     </button>
   );
 }

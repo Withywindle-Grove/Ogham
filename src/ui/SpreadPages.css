@@ -1,0 +1,126 @@
+/* The spread's pages (FX2-11a, #752; mockup december/72, frames 72-B6, B6b and P3, approved 2026-12-07). Tokens only. */
+
+/* On a tablet and a PC the paged pop-up keeps the widest centred card's width, so its pages break at one width
+   whatever page is shown (pw-1's card fits its words; pages need a fixed measure). */
+@media (min-width: 700px) {
+  .dialog--centred:has(> .spread-pages) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+/* Tablet and PC (fx2-21): a 44 px chevron at each side of the words, outside them, twice its width in height; none past
+   either end, its place kept empty so the words do not move. */
+.spread-pages {
+  display: block;
+}
+
+.spread-pages--sides {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.spread-pages__side {
+  inline-size: var(--tap);
+  min-inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  align-self: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.spread-pages--sides > .spread-pages__side {
+  block-size: calc(var(--tap) * 2);
+}
+
+.spread-pages__side--none {
+  visibility: hidden;
+}
+
+/* The chevron drawn once, pointing right; the previous page's turns it round. */
+.spread-pages__prev .icon {
+  transform: scaleX(-1);
+}
+
+.spread-pages__column {
+  min-inline-size: 0;
+  align-self: start;
+}
+
+/* A page: its blocks one under another, a block's space above it dropped at the page's top (the stack's gap). */
+.spread-pages__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.spread-pages__stack > * {
+  min-inline-size: 0;
+}
+
+.spread-pages__stack :is(.spread-pages__heading, .spread-pages__p, .spread-pages__line, .spread-pages__list, .rule-text) {
+  margin: 0;
+}
+
+.spread-pages__p {
+  line-height: var(--line-body);
+}
+
+.spread-pages__heading {
+  font-size: var(--text-20);
+}
+
+/* The header block (the run of labelled lines the spread opens with): its labels in one column, its words in another. */
+.spread-pages__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+}
+
+.spread-pages__header > .book-label {
+  margin: 0;
+}
+
+/* A paragraph split between lines: the window onto its lines. */
+.spread-pages__window {
+  overflow: hidden;
+}
+
+/* Every block whole, out of sight, at the page's width: no height, nothing seen, nothing tapped. */
+.spread-pages__measure {
+  position: relative;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.spread-pages__source {
+  margin: 0;
+}
+
+/* The foot: the page count at its left, the pop-up's own button at its right (B6: "Page 1 of 3"; P3: ‹ 1 of 4 ›). */
+.spread-pages__foot {
+  justify-content: space-between;
+}
+
+.spread-pages__count {
+  font-size: var(--text-14);
+  color: var(--muted);
+  margin-inline-end: auto;
+}
+
+.spread-pages__turn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: auto;
+}
+
+.spread-pages__turn .spread-pages__count {
+  margin: 0;
+  min-inline-size: calc(var(--space-8) + var(--space-4));
+  text-align: center;
+}

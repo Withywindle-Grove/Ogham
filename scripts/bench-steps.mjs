@@ -105,9 +105,11 @@ async function importFile(page, ctx, shots) {
   }
   // A bundle with a picture missing: the app names it in a Side sheet ("Imported" or "Updated" over the pack's name).
   const missing = page.getByRole('dialog', { name: new RegExp(`^(Imported|Updated): `) });
-  // The app's word on it (its toast, or that sheet), noted as it is.
-  await page.locator('.toast-host').or(missing).first().waitFor({ timeout: 10_000 }).catch(() => {});
-  ctx.notes.push((await missing.count()) > 0 ? `a picture is missing from the bundle: ${(await missing.innerText()).replace(/\s+/g, ' ')}` : `the app said: ${await saying(page)}`);
+  // The import's card once the import is over (FX2-15): its heading is the app's word on it.
+  const over = page.locator('.import-card[data-state="done"], .import-card[data-state="failed"]');
+  await over.or(missing).first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const said = (await over.count()) > 0 ? (await over.getByRole('heading').innerText()).trim() : await saying(page);
+  ctx.notes.push((await missing.count()) > 0 ? `a picture is missing from the bundle: ${(await missing.innerText()).replace(/\s+/g, ' ')}` : `the app said: ${said}`);
   ctx.updated = updating;
   if (shots.includes('library')) await shoot(page, ctx, 'library');
   if (shots.includes('browse')) {

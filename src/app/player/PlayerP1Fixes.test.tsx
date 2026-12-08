@@ -196,7 +196,7 @@ describe('the Player screen brought to frame P1', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     // Muscle 15 → 16 waits: the notices box says so (row C1).
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     const muscle = screen.getByRole('button', { name: /^Muscle 15/ });
@@ -340,8 +340,8 @@ describe('the Player screen brought to frame P1', () => {
     // Its own pop-up (the entry) ends with Move up, the last pinned one having no Move down.
     await user.click(row);
     const entry = await screen.findByRole('dialog', { name: 'Oath of light' });
-    expect(within(entry).queryByRole('button', { name: 'Move down' })).toBeNull();
-    await user.click(within(entry).getByRole('button', { name: 'Move up' }));
+    expect(within(entry).queryByRole('button', { name: 'Move Oath of light down in At hand' })).toBeNull();
+    await user.click(within(entry).getByRole('button', { name: 'Move Oath of light up in At hand' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === id)!.pins).toEqual([
       { kind: 'trait', key: 'Oath of light' },
       { kind: 'trait', key: 'Steady flame' },
