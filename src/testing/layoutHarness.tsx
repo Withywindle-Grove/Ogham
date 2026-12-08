@@ -535,6 +535,26 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     Object.assign(wrenRow, { spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'long-lantern', 'heron-hush', 'frog-song'] });
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }, { spell: 'long-lantern', level: 2 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
   }
+  // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
+  // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
+  // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
+  // stepper). Invented names.
+  const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
+  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long')) {
+    (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+    const one = lore.levels.find((l) => l.level === 1)!;
+    const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
+    if (prepareListFlag === '999') {
+      for (let n = one.spells.length + 1; n <= 999; n += 1) spell(`fen-chant-${n}`, `Fen chant ${n}`, { range: '30 ft', duration: '1 turn' });
+      one.spells.push(...Array.from({ length: 999 - one.spells.length }, (_, i) => `fen-chant-${one.spells.length + i + 1}`));
+      row.chosen = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }];
+    } else {
+      spell('reed-crown', 'The reed crown of the drowned abbot that sings beneath the black water', { range: 'self', duration: '1 hour' });
+      one.spells.push('reed-crown');
+      row.chosen = [{ spell: 'reed-crown', level: 1 }];
+    }
+  }
   // The cantrip group (the magic loop, MG2; page 68), only with ?magic=1&glimmers=…: the list calls level 0 "Glimmers"
   // and the class's `known` block says how they are ready. always: three in the book, at will (68-A1 to A3); prepared:
   // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a
@@ -2426,6 +2446,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
   }
+  // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
+  // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
+  if (new URLSearchParams(window.location.search).get('party') === 'names') {
+    const more = [
+      ['Bartholomew Reedwater-Finch of the Lower Fens', 19, 22],
+      ['Tam', 11, 11],
+      ['Old Mother Heronfoot', 0, 999],
+      ['Pell', 4, 9],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 9, hp_max: 12 });
+    // Wren, not placed, walks in a rank of her own at the rear.
+    world.tables.marching_orders.push({ id: 'marching-names', campaign_id: campaign, group_number: 1, rows: [[ash, ids[0]!], [ids[1]!, ids[2]!, ids[3]!]], presets: [], last_preset: null, locked: false, version: 1 });
+    status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
+    world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
   // &split=1 (P8; page 18, PL6): Ash goes off to a group of their own, so Sam's Wren is in the party's group alone and
   // the player's order reads "Your group. Ash is elsewhere."
   if (new URLSearchParams(window.location.search).get('split') === '1') {
@@ -2864,6 +2905,70 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
     category: 'magic-misc',
     weight_coin: 0,
     item_data: { id: 'drowned-bell', name: bell, description: 'A green bronze bell no bigger than a thumb, worn on a cord.', slot: 'worn', category: 'magic-misc', weightCoin: 0 },
+  });
+}
+
+// The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
+// Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
+// lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
+// words. River rules names the qualities' words, the categories' words, the heron coin and the brooch's category as
+// treasure. Invented names, words and figures.
+if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  const enc = rules.encumbrance as Record<string, unknown>;
+  rules.encumbrance = { ...enc, treasureWeights: { ...(enc.treasureWeights as Record<string, unknown>), jewellery: null } };
+  if (!Array.isArray(rules.currency)) rules.currency = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }];
+  rules.itemCategories = [
+    { id: 'weapon', name: 'Weapons', singular: 'Weapon' },
+    { id: 'light', name: 'Lights', singular: 'Light' },
+    { id: 'jewellery', name: 'Jewellery' },
+  ];
+  rules.itemQualities = [
+    { name: 'Missile', text: 'Thrown or shot: short range +1 to hit, long range −1 to hit. Uses sling stones.' },
+    { name: 'Blunt', text: 'Strikes without an edge: may be used by those who shed no blood.' },
+    { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
+    { name: 'Melee', text: 'Used hand to hand.' },
+    { name: 'Brace', text: 'Set against a charge, it strikes first and deals double damage.' },
+  ];
+  const stones = { id: 'sling-stone', name: 'Sling stones', category: 'ammunition', unitName: 'sling stone', pluralName: 'sling stones', weightCoin: 1 };
+  line('line-sling-stones', wren, 'Sling stones', { category: 'ammunition', qty: 12, stack: 20, weight_coin: 1, source_entry_id: 'sling-stone', item_data: stones });
+  line('line-reed-sling', wren, 'Reed sling', {
+    category: 'weapon',
+    weight_coin: 20,
+    equipped: true,
+    item_data: {
+      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 20, value: { heron: 2 }, source: 'Fen Almanac, p. 58',
+      blurb: 'A fen child’s sling.',
+      description: 'A cord of twisted reed and a leather cup; a fen child’s first weapon, and a poacher’s last.',
+      weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
+      weaponTags: ['Missile', 'Blunt'],
+    },
+  });
+  line('line-reed-coat', wren, 'Reed-plate coat', {
+    category: 'armour',
+    weight_coin: 150,
+    item_data: { id: 'reed-coat', name: 'Reed-plate coat', category: 'armour', slot: 'armour', armourType: 'light', armour: { aac: 13, type: 'light' }, qualities: ['Floats'], weightCoin: 150, value: { heron: 30 }, description: 'Bundled reeds lacquered hard and laced in rows.' },
+  });
+  line('line-storm-lantern', wren, 'Storm lantern', {
+    category: 'light',
+    weight_coin: 30,
+    item_data: { id: 'storm-lantern', name: 'Storm lantern', category: 'light', weightCoin: 30, value: { heron: 10 }, description: 'Shuttered on three sides; it keeps its flame in fen wind.', fields: { Burns: '4 turns a refill of oil' } },
+  });
+  line('line-heron-brooch', wren, 'Silver heron brooch', {
+    category: 'jewellery',
+    weight_coin: 1,
+    item_data: { id: 'heron-brooch', name: 'Silver heron brooch', category: 'jewellery', weightCoin: 1, value: { heron: 40 }, description: 'A heron in flight, its eye a chip of green glass.' },
+  });
+  const spear = 'The long hooked eel-spear of the drowned ferry';
+  line('line-eel-spear', wren, spear, {
+    category: 'weapon',
+    weight_coin: 999,
+    item_data: {
+      id: 'eel-spear', name: spear, category: 'weapon', slot: 'hand', hands: 2, weightCoin: 999, value: { heron: 999 },
+      description: 'Black bog-oak, iron-shod, with a barbed hook behind the blade for pulling eels and ferrymen out of the water.',
+      weapon: { damage: '1d10', qualities: ['Melee', 'Brace', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
+      weaponTags: ['Melee', 'Missile'],
+    },
   });
 }
 

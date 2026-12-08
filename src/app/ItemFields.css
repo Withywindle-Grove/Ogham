@@ -1,0 +1,27 @@
+/* An item's fields (FX2-8; frames 72-B4, B5, P2): the book's labelled lines (`.book-line`, `.book-label`, bookFaces.css),
+   "Qualities" as the book's sub-heading, Cost and Weight side by side, wrapping on a narrow sheet. Tokens only. */
+.item-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.item-fields .item-fields__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-fields .item-fields__subhead {
+  margin: var(--space-2) 0 0;
+}
+
+.item-fields__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+/* The item's own description (the mockup's `.desc`): set in italic, its notes after it upright. */
+.item-fields__desc {
+  font-style: italic;
+}

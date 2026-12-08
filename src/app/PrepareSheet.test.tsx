@@ -38,23 +38,42 @@ function draw(who: string, view: ReturnType<typeof prepareView>, emptyBook = fal
   return within(screen.getByRole('dialog', { name: 'Prepare' }));
 }
 
-describe('Prepare as drawn: the three fixes of 2026-11-18', () => {
-  // Purpose (fix 1; frame 06, pl-1 as amended 2026-11-18): the fold "2 more at level 1" carries the square with +
-  // while folded and − once open, never creation's chevron, though Prepare is in the book's type.
-  it('the fold carries the + square, − once open, not the chevron', async () => {
-    const user = userEvent.setup();
-    const view = prepareView({ prepared: [], chosen: [at('hands', 1)] }, [2], new Map([[1, ['hands', 'ward', 'still']]]), undefined, { wholeList: true });
+describe('Prepare lists every spell (FX2-12, #753; fx2-14; page 72, 72-C1 and P6)', () => {
+  // Purpose (seam 2): a caster choosing from the whole list sees every spell as its own row with its stepper, in the
+  // order as built (the chosen first, then the rest as given), and no folded "N more at level 1" row.
+  it('every spell of the whole list is its own row with its stepper, the chosen first, and nothing folded', () => {
+    const view = prepareView({ prepared: [], chosen: [at('still', 1)] }, [2], new Map([[1, ['hands', 'ward', 'still', 'lamp']]]), undefined, { wholeList: true });
     const prepare = draw('Brother Alder', view);
-    const fold = prepare.getByText('2 more at level 1').closest('details')!;
-    // The square's drawing: the plus's path while folded, the minus's once open (as the fold's own test reads it).
-    const square = () => fold.querySelector('.creation-fold__square svg path')?.getAttribute('d');
-    expect(fold.querySelector('.creation-fold__mark')).toBeNull();
-    expect(square()).toBe('M5 12h14M12 5v14');
-    await user.click(prepare.getByText('2 more at level 1'));
-    expect(fold.open).toBe(true);
-    expect(square()).toBe('M5 12h14');
-    expect(fold.querySelector('.creation-fold__mark')).toBeNull();
+    const level = prepare.getByRole('region', { name: 'Level 1' });
+    expect(within(level).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Still water', 'Mending hands', 'Candle ward', 'Mire lamp']);
+    expect(level.querySelector('details')).toBeNull();
+    expect(prepare.queryByText(/more at level/)).toBeNull();
   });
+
+  // Purpose (seam 2, finding 12): a spell chosen once or more has its name bold; a spell not chosen does not.
+  it('a chosen spell’s name is bold and an unchosen one’s is not', () => {
+    const view = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1)] }, [2], new Map([[1, ['hands', 'ward']]]), undefined, { wholeList: true });
+    const prepare = draw('Brother Alder', view);
+    expect(prepare.getByText('Mending hands').closest('.prepare__chosen')).not.toBeNull();
+    expect(prepare.getByText('Candle ward').closest('.prepare__chosen')).toBeNull();
+  });
+
+  // Purpose (seam 2, 72-C2 as built): − on a spell at 0 stays a button and asks for its pop-up (onFewer), never greyed.
+  it('− at 0 stays tappable and asks for its pop-up', async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    const view = prepareView({ prepared: [], chosen: [] }, [1], new Map([[1, ['ward']]]), undefined, { wholeList: true });
+    render(
+      <PrepareSheet who="Brother Alder" view={view} nameOf={(spell) => NAMES.get(spell) ?? spell} lineOf={() => ''} levelTitle={(level) => `Level ${level}`} emptyBook={false} onMore={nothing} onFewer={(step) => asked.push(step.spell)} onPick={nothing} onOpen={nothing} onClose={nothing} />,
+    );
+    const less = screen.getByRole('button', { name: 'Less Candle ward' });
+    expect(less.hasAttribute('disabled')).toBe(false);
+    await user.click(less);
+    expect(asked).toEqual(['ward']);
+  });
+});
+
+describe('Prepare as drawn: the three fixes of 2026-11-18', () => {
 
   // Purpose (fix 2): a level with slots and nothing to choose says so in one short line under its level line, with no
   // stepper and no second line; a level that has spells doesn't say it.

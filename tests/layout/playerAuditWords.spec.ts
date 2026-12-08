@@ -41,7 +41,7 @@ for (const scheme of SCHEMES) {
 
         const tier = movement.locator('.pack__tier');
         await expect(tier).toHaveText('');
-        await expect(tier).toHaveAccessibleName("Can't move");
+        await expect(tier).toHaveAccessibleName(/^Encumbrance: Can't move, /);
         await expect(tier.locator('.warning-sign')).toBeVisible();
         await expect(movement.locator('.pack__bar')).toBeVisible();
         await expect(movement.getByText('1,259 of 1,200 coins’ weight')).toBeVisible();
@@ -56,7 +56,7 @@ for (const scheme of SCHEMES) {
 
         await tier.scrollIntoViewIfNeeded();
         await tier.click();
-        await expect(page.getByRole('dialog', { name: 'Burden' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Encumbrance' })).toBeVisible();
       });
     }
   });

@@ -148,8 +148,8 @@ describe('the weapon skills step in creation', () => {
     expect(screen.queryByText('Thunder tube')).toBeNull();
   });
 
-  // Purpose (R3-10): a weapon's row opens its full entry: damage and use, cost and weight as the item sheet's kv lines,
-  // the source, and Pick at the foot.
+  // Purpose (R3-10, FX2-8): a weapon's row opens its full entry, read as the Pack's pop-up reads it: Damage and each
+  // quality as labelled lines, cost and weight, the source, and Pick at the foot.
   it('a weapon’s row opens its full entry with Pick at the foot', async () => {
     weaponWorld();
     const user = userEvent.setup();
@@ -161,9 +161,9 @@ describe('the weapon skills step in creation', () => {
     expect(names.filter((b) => !b.querySelector('.pick-row__name .icon')).map((b) => b.textContent)).toEqual([]);
     await user.click(screen.getByRole('button', { name: /^Reed spear/ }));
     const entry = await screen.findByRole('dialog', { name: 'Reed spear' });
-    expect(within(entry).getByText('Damage and use')).toBeTruthy();
-    expect(within(entry).getByText('d6, melee, two-handed')).toBeTruthy();
-    expect(entry.querySelector('.rules-browser__lines--kv')).not.toBeNull();
+    const lines = [...entry.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent);
+    expect(lines).toEqual(expect.arrayContaining(['Damage d6', 'Melee', 'Two-handed']));
+    expect(entry.textContent).not.toContain('Damage and use');
     await user.click(within(entry).getByRole('button', { name: 'Pick Reed spear' }));
     expect(row('Reed spear').getAttribute('aria-checked')).toBe('true');
   });
