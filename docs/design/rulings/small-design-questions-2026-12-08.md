@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: three small design questions owed before build, ruled 2026-12-08 (sdq-1 to sdq-4): encounter loop B's sent coin, creation entry format's table in Advantages, the Update preview's empty find (#568 item 1)
-absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1; page 74, `december/74-small-design-questions.html`, drawn in full after the rulings, with its critique and phone audit; approved 2026-12-08, the tablet by Francis, the phone by Claude). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
+absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines; sdq-5's in `docs/09-new/claude-project-thread-8iqp80.md`); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1; page 74, `december/74-small-design-questions.html`, drawn in full after the rulings, with its critique and phone audit; approved 2026-12-08, the tablet by Francis, the phone by Claude). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
 supersedes: none. sdq-1 confirms the last clause of elb-8 (`encounter-loop-b-a-2026-12-06.md`, on the branch `encounter-loop-b-sitting-a`)
 ---
 
@@ -68,7 +68,7 @@ In the Update preview, a kind with more than 50 changes has a find field over it
 - **Words:** "No <kind> matches “<what was typed>”." The kind's word is the one the find field uses ("Find an item" gives "No item matches “quill”."). It follows the library's "No pack matches “…”." and the place picker's "No place matches “…”.".
 - The line is the muted meta line, left-aligned, in the list's place.
 - While some lists still match, a list with no match is not drawn, heading included.
-- The find field keeps what was typed. Back stays.
+- The find field keeps what was typed. ~~Back stays.~~ The pop-up closes by ✕ only, with no Back (sdq-5, below).
 
 Picture: `74-B1` (375 px, light). Dark and the tablet pop-up are not drawn; the parts are built ones.
 
@@ -92,3 +92,18 @@ The words follow the place card's built "Carries nothing now.". Frames 74-C2 and
 - The no-match line is a status a screen reader hears (finding 5).
 - When the coin's row leaves, focus goes to the next row, or to "Edit the piece's words" (finding 11).
 - On a phone the toast sits just above the sheet's top edge, as built (finding 9).
+
+## sdq-5: the kind's pop-up closes by ✕ only (ruled after the build, #794)
+
+The review of #795 found that page 58 (frame 58-4) and page 74 (frames 74-B1 to 74-B3) draw a Back button at the foot of a kind's pop-up, and sdq-3 said "Back stays". The app has had only ✕ there since departure D2 of #476 (merged 2026-12-04): the preview is inline, so a kind's list opens as a pop-up.
+
+| Option | What | |
+|---|---|---|
+| **✕ only** | The pop-up closes by ✕ at its head, as built; no Back at its foot | **Chosen** (Francis, "x only", 8 Dec) |
+| Back | Add Back at the foot, as drawn | Not chosen |
+
+- It holds for a kind's list and the renames' list of the Update preview (frame 58-4) and for page 74's B frames.
+- Frames 58-4 (the kind and the renames, phone) and the page 74 B frames are redrawn without Back. Compare (frame 58-6) still draws Back; the built Compare has ✕ only too. Not ruled here.
+- The sketch `74-B1-update-find-nothing-375-light.png` still shows Back; the page 74 frame is the drawing of record.
+
+**Docs to update:** none in a spec (`docs/specs/update-at-scale.md` does not name Back). 09: the sdq-5 line.
