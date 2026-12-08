@@ -330,6 +330,7 @@ export function AddItem({
       <ItemEntry
         item={reading}
         links={links}
+        rulesSets={setting.rulesSets}
         cost={shop.price(reading) ?? undefined}
         onPick={() => {
           const entry = reading;

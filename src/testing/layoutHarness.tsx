@@ -2908,6 +2908,70 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
   });
 }
 
+// The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
+// Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
+// lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
+// words. River rules names the qualities' words, the categories' words, the heron coin and the brooch's category as
+// treasure. Invented names, words and figures.
+if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  const enc = rules.encumbrance as Record<string, unknown>;
+  rules.encumbrance = { ...enc, treasureWeights: { ...(enc.treasureWeights as Record<string, unknown>), jewellery: null } };
+  if (!Array.isArray(rules.currency)) rules.currency = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }];
+  rules.itemCategories = [
+    { id: 'weapon', name: 'Weapons', singular: 'Weapon' },
+    { id: 'light', name: 'Lights', singular: 'Light' },
+    { id: 'jewellery', name: 'Jewellery' },
+  ];
+  rules.itemQualities = [
+    { name: 'Missile', text: 'Thrown or shot: short range +1 to hit, long range −1 to hit. Uses sling stones.' },
+    { name: 'Blunt', text: 'Strikes without an edge: may be used by those who shed no blood.' },
+    { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
+    { name: 'Melee', text: 'Used hand to hand.' },
+    { name: 'Brace', text: 'Set against a charge, it strikes first and deals double damage.' },
+  ];
+  const stones = { id: 'sling-stone', name: 'Sling stones', category: 'ammunition', unitName: 'sling stone', pluralName: 'sling stones', weightCoin: 1 };
+  line('line-sling-stones', wren, 'Sling stones', { category: 'ammunition', qty: 12, stack: 20, weight_coin: 1, source_entry_id: 'sling-stone', item_data: stones });
+  line('line-reed-sling', wren, 'Reed sling', {
+    category: 'weapon',
+    weight_coin: 20,
+    equipped: true,
+    item_data: {
+      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 20, value: { heron: 2 }, source: 'Fen Almanac, p. 58',
+      blurb: 'A fen child’s sling.',
+      description: 'A cord of twisted reed and a leather cup; a fen child’s first weapon, and a poacher’s last.',
+      weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
+      weaponTags: ['Missile', 'Blunt'],
+    },
+  });
+  line('line-reed-coat', wren, 'Reed-plate coat', {
+    category: 'armour',
+    weight_coin: 150,
+    item_data: { id: 'reed-coat', name: 'Reed-plate coat', category: 'armour', slot: 'armour', armourType: 'light', armour: { aac: 13, type: 'light' }, qualities: ['Floats'], weightCoin: 150, value: { heron: 30 }, description: 'Bundled reeds lacquered hard and laced in rows.' },
+  });
+  line('line-storm-lantern', wren, 'Storm lantern', {
+    category: 'light',
+    weight_coin: 30,
+    item_data: { id: 'storm-lantern', name: 'Storm lantern', category: 'light', weightCoin: 30, value: { heron: 10 }, description: 'Shuttered on three sides; it keeps its flame in fen wind.', fields: { Burns: '4 turns a refill of oil' } },
+  });
+  line('line-heron-brooch', wren, 'Silver heron brooch', {
+    category: 'jewellery',
+    weight_coin: 1,
+    item_data: { id: 'heron-brooch', name: 'Silver heron brooch', category: 'jewellery', weightCoin: 1, value: { heron: 40 }, description: 'A heron in flight, its eye a chip of green glass.' },
+  });
+  const spear = 'The long hooked eel-spear of the drowned ferry';
+  line('line-eel-spear', wren, spear, {
+    category: 'weapon',
+    weight_coin: 999,
+    item_data: {
+      id: 'eel-spear', name: spear, category: 'weapon', slot: 'hand', hands: 2, weightCoin: 999, value: { heron: 999 },
+      description: 'Black bog-oak, iron-shod, with a barbed hook behind the blade for pulling eels and ferrymen out of the water.',
+      weapon: { damage: '1d10', qualities: ['Melee', 'Brace', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
+      weaponTags: ['Melee', 'Missile'],
+    },
+  });
+}
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.
