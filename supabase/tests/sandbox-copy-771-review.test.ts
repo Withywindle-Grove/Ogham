@@ -38,11 +38,17 @@ beforeAll(async () => {
   const link = one<{ id: string }>(
     await admin
       .from('campaign_packs')
-      .insert({ campaign_id: c, pack_id: homebrew, option_choices: { weirs: 'open' }, overrides: { 'item:eel-trap': 'Eel trap' }, priority: 50 })
+      .insert({ campaign_id: c, pack_id: homebrew, option_choices: { weirs: 'open' }, priority: 50 })
       .select('id')
       .single(),
   ).id;
-  must(await admin.from('campaign_pack_secrets').upsert({ id: link, campaign_id: c, overrides: { 'statBlock:bog-lurker': 'Bog lurker' } }).select('id'));
+  // Every override is the GM's, in campaign_pack_secrets (campaign_packs.overrides stays empty: m4b rulings fixes).
+  must(
+    await admin
+      .from('campaign_pack_secrets')
+      .upsert({ id: link, campaign_id: c, overrides: { 'item:eel-trap': 'Eel trap', 'statBlock:bog-lurker': 'Bog lurker' } })
+      .select('id'),
+  );
 
   const done = await copyCampaign({ target: sqlTarget(), storage: admin.storage, source, player: world.outsider.email });
   copy = done.campaignId!;
@@ -70,15 +76,14 @@ describe('the sandbox copy, after review (#778)', () => {
   it("keeps the homebrew's choices, override and GM-only pick", async () => {
     const own = one<{ id: string }>(await world.admin.from('packs').select('id').eq('campaign_id', copy).single()).id;
     expect(own).not.toBe(homebrew);
-    const attached = one<{ id: string; option_choices: unknown; overrides: Record<string, string> }>(
-      await world.admin.from('campaign_packs').select('id, option_choices, overrides').eq('campaign_id', copy).eq('pack_id', own).single(),
+    const attached = one<{ id: string; option_choices: unknown }>(
+      await world.admin.from('campaign_packs').select('id, option_choices').eq('campaign_id', copy).eq('pack_id', own).single(),
     );
-    expect([attached.option_choices, attached.overrides]).toEqual([{ weirs: 'open' }, { 'item:eel-trap': 'Eel trap' }]);
+    expect(attached.option_choices).toEqual({ weirs: 'open' });
+    const secrets = must(await world.admin.from('campaign_pack_secrets').select('id, overrides').eq('campaign_id', copy)) as { id: string; overrides: Record<string, string> }[];
+    expect(secrets).toEqual([{ id: attached.id, overrides: { 'item:eel-trap': 'Eel trap', 'statBlock:bog-lurker': 'Bog lurker' } }]);
     const named = must(await world.admin.from('library_entries').select('pack_id, name').eq('pack_entry_id', 'eel-trap').eq('kind', 'item').in('pack_id', [own, homebrew]));
-    expect(named.filter((entry) => entry.pack_id === own)).toEqual([{ pack_id: own, name: attached.overrides['item:eel-trap'] }]);
-    expect(must(await world.admin.from('campaign_pack_secrets').select('id, overrides').eq('campaign_id', copy))).toEqual([
-      { id: attached.id, overrides: { 'statBlock:bog-lurker': 'Bog lurker' } },
-    ]);
+    expect(named.filter((entry) => entry.pack_id === own)).toEqual([{ pack_id: own, name: secrets[0]?.overrides['item:eel-trap'] }]);
     expect(must(await world.gm.db.from('campaign_pack_secrets').select('id').eq('campaign_id', copy))).toEqual([{ id: attached.id }]);
     expect(must(await world.outsider.db.from('campaign_pack_secrets').select('id').eq('campaign_id', copy))).toEqual([]);
   });
