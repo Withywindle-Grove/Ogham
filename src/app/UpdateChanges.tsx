@@ -83,10 +83,11 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
           <input id={findId} className="field__input" type="search" autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}
-      {shown.length === 0 && (
-        // sdq-3 (frame 74-B1): one quiet line, no list headings; a status a screen reader hears.
-        <p className="auth__meta" role="status">
-          {noKindMatchWords(group.words, find)}
+      {/* sdq-3 (frames 74-B1, 74-B2): one quiet line, no list headings. The status is there, empty, while the find
+          field is, so a screen reader hears the line when it fills. */}
+      {total > FIND_OVER && (
+        <p className="auth__meta library__kind-none" role="status">
+          {shown.length === 0 ? noKindMatchWords(group.words, find) : ''}
         </p>
       )}
       {shown.map(({ list, rows }) => (

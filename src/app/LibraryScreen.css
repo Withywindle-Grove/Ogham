@@ -231,6 +231,12 @@
   margin-bottom: var(--space-2);
 }
 
+/* A find that matches nothing (sdq-3, 74-B1): the line sits straight under the field; a long word wraps (74-B2). */
+.library__kind-none {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Why it changed (58-5, H5): each date a muted small line above its note. */
 .library__why {
   margin: 0;
