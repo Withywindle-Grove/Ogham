@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 74, three small design questions ruled 8 December 2026 (sdq-1 to sdq-3): a table under a bullet at creation, the Update preview’s find that matches nothing, a person’s coin once sent. Drawn 2026-12-08</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }
+  @font-face { font-family:"Alegreya Sans SC"; src:url(fonts/AlegreyaSansSC-Bold.ttf) format("truetype"); font-weight:700; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-book-text:"Bitter", Georgia, serif; --font-book-descriptor:"Alegreya Sans SC", "Atkinson Hyperlegible", sans-serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700; --weight-book-heading:900; --weight-book-subhead:800; --weight-book-label:400; --weight-book-descriptor:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --popup-width-max:720px; /* 06, Pop-up widths: the fitted card's cap; drawn at the cap (finding 2) */
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-pc-w:1440px; --device-cut-w:760px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --book-label:#B5482C; --book-subhead:#6F3221; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --book-label:#E9877C; --book-subhead:#DBB494; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  /* finding 8 (Francis, 6 Dec: fix, then A; cef-11): in dark, --book-label leaves the accent's copper for a rose brick, #E9877C,
+     so the name and labels part from the link and Pick (--accent). Today's dark value was the accent's own; A0 keeps it. */
+  .dark .pop.built { --book-label:var(--accent); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* the device: its border box is the device's size (audit finding 14), so the phone is 812 tall, the tablet 820 */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); --foot-h:calc(var(--tap) + var(--space-3) * 2); padding-bottom:var(--foot-h); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); }
+  .pc { width:var(--device-pc-w); height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); --foot-h:calc(var(--tap) * 2 + var(--space-2) * 3); }
+  .bt { font-family:var(--font-book-text); }
+  .vbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-3); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .vbar .t { text-align:center; font-size:var(--text-20); font-weight:var(--weight-book-name); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vbar .ico { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; }
+  .col { max-width:var(--device-cut-w); margin:0 auto; padding:var(--space-4) var(--space-5); box-sizing:border-box; }
+  .ph .col { padding:var(--space-3) var(--space-4); }
+  .counter { font-size:var(--text-14); color:var(--muted); margin:0; }
+  .why { margin:0 0 var(--space-2); }
+  .card { border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:var(--space-1) var(--space-2) var(--space-2); margin-bottom:var(--space-2); }
+  .prow { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) auto; gap:var(--space-2); align-items:center; min-height:var(--tap); }
+  .prow .nm { font-weight:var(--weight-book-name); overflow-wrap:anywhere; }
+  .under { padding-left:calc(var(--tap) + var(--space-2)); font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:var(--space-2); box-sizing:border-box; min-height:var(--foot-h); padding:var(--space-2) var(--space-5); border-top:var(--line-hair) solid var(--rule); background:var(--surface); z-index:3; }
+  .foot .say { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .ph .foot { flex-wrap:wrap; padding:var(--space-2) var(--space-4); }
+  .ph .foot .say { flex:1 0 100%; order:-1; }
+  .ph .foot .btn { flex:1; }
+
+  /* the pop-up (Dialog, EntryPanel's book variant): centred and fitted on a tablet or PC, drawn at its cap; the sheet from the foot on a phone */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  /* centred on a tablet and PC, as built (Francis, 6 Dec, finding 4: "as built") */
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); z-index:8; font-family:var(--font-book-text); }
+  .pop.alone { position:relative; left:auto; top:auto; transform:none; width:var(--popup-width-max); }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow-y:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; }
+  /* the head row: 8 px under it (finding 4), so a two-line name keeps its distance */
+  /* ✕ at the top right, as built (.dialog__head, tf-8; finding 11): the name's first line centred on ✕, a second line below it */
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { margin:0; padding-top:calc((var(--tap) - var(--text-24) * var(--line-heading)) / 2); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  /* labelled lines 8 px apart (finding 2) */
+  .pop .ln { margin:0 0 var(--space-2); }
+  .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
+  /* sub-headings under the name (finding 1): in ink, at the name's weight, 4 px smaller; the name is the one red heading */
+  .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); color:var(--ink); }
+  /* in dark the sub-headings take --muted (Francis, 6 Dec, finding 3), so the name leads; light keeps ink (17.89:1; --muted would be 7.13:1, no contrast reason to move) */
+  .dark .pop .sh { color:var(--muted); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
+  .pop li + li { margin-top:var(--space-1); }
+  .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); }
+  .pop .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .pop .empty { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:0 0 var(--space-2); }
+  .chip { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); }
+  /* the name (cef-2 A in red): Bitter 700, its own case, the heading's red */
+  .t-name { font-family:var(--font-book-text); font-weight:var(--weight-book-name); color:var(--book-label); }
+  /* today, as built (A0 only) */
+  .pop.built .hd { margin-bottom:0; }
+  .pop.built .ln { margin-bottom:var(--space-1); }
+  .pop.built .sub { margin-left:var(--space-4); }
+  .pop.built .ef { padding-top:var(--space-3); border-top:var(--line-hair) solid var(--rule); }
+  .t-built { font-family:var(--font-book-text); font-weight:var(--weight-book-heading); text-transform:uppercase; letter-spacing:.02em; color:var(--book-label); }
+  /* the Link in text (pw-5): the accent, underlined; never broken inside itself (finding 15) */
+  .lk { position:relative; white-space:nowrap; color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
+  /* its invisible 44 px tap box, drawn here as a tint behind the words (finding 15; second pass 10: no line through the words) */
+  .showtap .lk::after { content:""; position:absolute; left:0; right:0; top:50%; height:var(--tap); transform:translateY(-50%); background:var(--selected); z-index:-1; }
+  /* a book table, small (ds-8) */
+  .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
+  .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; }
+  .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
+  .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  .grey { filter:grayscale(1); }
+  .ground { display:inline-block; padding:var(--space-4); border-radius:var(--radius-sheet); background:var(--page); }
+  /* ---- page 74's own parts; tokens as above, with the two below from src/ui/tokens.css ---- */
+  :root { --radius-card:8px; --popup-width-min:440px; }
+  /* the built table block (src/ui/creation.css, .book-table__box and .book-table, ds-8), under the bullet that names it (sdq-2) */
+  .tbox { max-width:100%; margin:var(--space-2) 0; overflow-x:auto; }
+  .tb { width:100%; margin:0; border-collapse:collapse; }
+  .tb caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); font-size:var(--text-16); letter-spacing:.06em; text-transform:uppercase; }
+  .tb th, .tb td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; font-variant-numeric:lining-nums tabular-nums; }
+  .tb th { border-bottom:var(--line-control) solid var(--ink); font-size:var(--text-14); font-weight:var(--weight-bold); }
+  .tb tbody tr:nth-child(even) { background:var(--book-band); }
+  .tb.fig th, .tb.fig td { white-space:nowrap; }
+  /* the app's own pop-up (Dialog), in the app's faces: the Update preview's kind list (page 58, frame 58-4) */
+  .upop { width:var(--popup-width-min); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4) var(--space-4); font-family:var(--font-body); }
+  .upop .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:start; }
+  .upop .h2 { margin:var(--space-2) 0 var(--space-1); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .upop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .find { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); padding:0 var(--space-3); color:var(--muted); margin:var(--space-2) 0; box-sizing:border-box; }
+  .find .typed { color:var(--ink); min-width:0; overflow:hidden; white-space:nowrap; text-overflow:clip; }
+  .find svg { flex:none; }
+  .lab { margin:var(--space-3) 0 0; font-size:var(--text-14); font-weight:var(--weight-bold); color:var(--muted); }
+  .lst { list-style:none; margin:0 0 var(--space-3); padding:0; }
+  .lst li { padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); overflow-wrap:anywhere; }
+  .lst b { display:block; }
+  .nomatch { margin:var(--space-3) 0; font-size:var(--text-14); color:var(--muted); overflow-wrap:anywhere; }
+  .more { margin:var(--space-3) 0; font-size:var(--text-14); color:var(--muted); text-align:center; }
+  .pfoot { display:flex; margin-top:var(--space-3); padding-top:var(--space-3); border-top:var(--line-hair) solid var(--rule); }
+  .ph .upop { position:absolute; left:0; right:0; bottom:0; width:auto; max-height:90%; overflow-y:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; z-index:8; }
+  .ph .upop .pfoot .btn { flex:1; }
+  /* the GM's sheet of a person (PersonSheet; page 50, and page 69's frame 69-13) */
+  .psheet { width:calc(var(--popup-width-min) + var(--space-8)); box-sizing:border-box; background:var(--popup); color:var(--ink); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4); font-family:var(--font-book-text); }
+  .psheet .hd { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:start; margin-bottom:var(--space-2); }
+  .over { display:block; font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); font-size:var(--text-14); letter-spacing:.04em; color:var(--muted); }
+  .stitle { font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .psheet .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .psheet p { margin:0 0 var(--space-2); }
+  .sclab { margin:var(--space-2) 0; font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); font-size:var(--text-14); letter-spacing:.04em; color:var(--muted); }
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .row > span:first-child { flex:1; min-width:0; overflow-wrap:break-word; }
+  .row small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .row .sent { display:flex; align-items:center; gap:var(--space-1); font-size:var(--text-14); margin-top:var(--space-1); }
+  .row .go { flex:none; color:var(--ink); }
+  .quiet { margin:var(--space-2) 0; font-size:var(--text-14); color:var(--muted); }
+  .ph .psheet { position:absolute; left:0; right:0; bottom:0; width:auto; max-height:90%; overflow-y:auto; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; z-index:8; }
+  /* the toast (Toast): the ink card, its words, Undo */
+  .toast { display:flex; align-items:center; gap:var(--space-3); box-sizing:border-box; background:var(--ink); color:var(--page); border-radius:var(--radius-card); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); box-shadow:var(--shadow-popup); font-family:var(--font-body); margin-top:var(--space-3); }
+  .toast .tm { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .toast .tu { display:flex; align-items:center; gap:var(--space-1); min-height:var(--tap); padding:0 var(--space-3); font-weight:var(--weight-bold); flex:none; }
+  .ph .toast { position:absolute; left:var(--space-3); right:var(--space-3); bottom:var(--space-3); margin:0; z-index:9; }
+  /* the place card's line for a person (the Carries line) */
+  .pcard { width:calc(var(--popup-width-min) + var(--space-8)); box-sizing:border-box; background:var(--sheet); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-3) var(--space-4); font-family:var(--font-book-text); }
+  .pcard .carry { display:block; font-size:var(--text-14); color:var(--muted); margin-top:var(--space-1); overflow-wrap:break-word; }
+  .pcard .carry b { color:var(--ink); }
+  .stack { display:flex; flex-direction:column; gap:var(--space-4); align-items:flex-start; }
+  .stack > div > p.t { margin:0 0 var(--space-1); font-size:var(--text-14); font-family:var(--font-body); color:var(--muted); }
+  .blank { position:absolute; inset:0; background:var(--page); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only (hard rule 2).
+const X = '✕';
+const S = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const ico = (d, n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const GO = `<span class="go">${ico(`<path d="M9 5l7 7-7 7" ${S}/>`, 20)}</span>`;
+const TICK = ico(`<path d="M5 12.5l4.5 4.5L19 7.5" ${S}/>`, 16);
+const UNDO = ico(`<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3" ${S}/>`, 20);
+const FIND = ico(`<path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.3 15.3 20 20" ${S}/>`, 20);
+const QUILL = ico(`<path d="M20 4c-7 0-12 5-13 13l-2 3M7 17c5 0 9-3 11-8M4 20h8" ${S}/>`, 24);
+const pair = (fn, l = 'Light', d = 'Dark') => `<div class="pair"><div><p>${l}</p>${fn('light')}</div><div><p>${d}</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const dev = (kind, shot, inner, extra = '') => (m) => `<div class="dev ${kind} bt ${m}${extra}" data-shot="${shot}-${m}">${inner}</div>`;
+const ground = (shot, inner) => (m) => `<div class="ground ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const stack = (...parts) => `<div class="stack">${parts.map(([t, h]) => `<div><p class="t">${t}</p>${h}</div>`).join('')}</div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const info = (l) => `<span class="i44" role="button" aria-label="About ${l}"><i>i</i></span>`;
+const vbar = (title) => `<div class="vbar"><span class="ico" role="button" aria-label="Back">‹</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">⋯</span></div>`;
+const opt = (name, line) => `<div class="card"><div class="prow">${info(name)}<span class="nm">${name}</span><span class="btn" role="button">Pick</span></div><div class="under">${line}</div></div>`;
+const step = (title, n, why, rows, say) => `${vbar(title)}<div class="col"><p class="counter">Step ${n}</p><p class="why">${why}</p>${rows}</div>
+  <div class="foot"><span class="say">${say}</span><span class="btn" role="button">Back</span><span class="btn pri" role="button">Next</span></div><div class="scrim"></div>`;
+const classes = step('Class', '3 of 11', 'What your character does.', opt('Lantern Warden', 'Keepers of the marsh lights') + opt('Causeway Warden', 'Keepers of the old stones'), 'Pick one');
+const kindreds = step('Kindred', '2 of 11', 'Who your character’s people are.', opt('Bog folk', 'Small, patient folk of the drowned meadows') + opt('Stone kin', 'Broad and slow, from the causeways'), 'Pick one');
+
+// ================= sdq-2: a table under the bullet that names it =================
+const source = (book, page) => `<p class="src">From your setting’s rules: ${book}, p. ${page}.</p>`;
+const ln = (label, words) => `<p class="ln"><span class="lb">${label}</span>${words}</p>`;
+const sh = (words) => `<h3 class="sh">${words}</h3>`;
+const table = (title, head, rows, o = {}) => `<div class="tbox"><table class="tb${o.fig ? ' fig' : ''}"><caption>${title}</caption><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// a bullet: bold lead-in closed by a full stop, its words, then the tables it names, in the pack's order
+const list = (...items) => `<ul>${items.map(([lead, words, ...tables]) => `<li><b>${lead}.</b> ${words}${tables.join('')}</li>`).join('')}</ul>`;
+const pop = (name, body, o = {}) => `<div class="pop${o.alone ? ' alone' : ''}" role="dialog" aria-label="${name}"><div class="hd"><h2 class="t-name">${name}</h2><span class="x" role="button" aria-label="Close">${X}</span></div>${body}<div class="ef"><span class="btn pri" role="button">Pick</span></div></div>`;
+
+const T_GLIM = table('Glimmers known', ['Level', 'Glimmers'], [['1', '2'], ['2', '3'], ['3', '4'], ['4', '5']]);
+const T_LONG = table('Glimmers known', ['Level', 'Glimmers'], Array.from({ length: 12 }, (_, i) => [String(i + 1), String(i + 2)]));
+const T_BREATH = table('Held breath', ['Grit', 'Minutes under water'], [['3 to 8', '2'], ['9 to 12', '4'], ['13 to 18', '6']]);
+const T_REACH = table('Lamp’s reach', ['Lamp', 'Reach'], [['Rush light', '10 feet'], ['Horn lantern', '30 feet'], ['Warden’s lantern', '60 feet']]);
+const T_WIDE = table('Glimmers by level and kind', ['Level', 'Marsh', 'Hearth', 'Storm', 'Grave', 'Tide', 'Star'], [['1', '2', '1', '0', '0', '0', '0'], ['2', '2', '2', '1', '0', '0', '0'], ['3', '3', '2', '1', '1', '0', '0'], ['999', '999', '999', '999', '999', '999', '999']], { fig: true });
+const head = `<p>Keepers of the marsh lights, who walk ahead with a lamp and a word.</p>
+  ${ln('Requirement', 'Wits 9 or more. Yours: 12')}${ln('Prime requisite', 'Wits')}${ln('Hit die', 'd6')}${ln('Languages', 'Reed-speech')}`;
+const LAMP = ['Lamp-sight', 'In a lantern’s light you see what hides in the reeds.'];
+const ARMOUR = `${sh('Disadvantages')}${list(['Light armour only', 'A heavy coat smothers the lamp.'])}${source('Fen Rules', 22)}`;
+const GLIM = 'You know glimmers by your level.';
+const classBody = (...glimTables) => `${head}${sh('Advantages')}${list(['Glimmers', GLIM, ...glimTables], LAMP)}${ARMOUR}`;
+const kinBody = `<p>Small, patient folk of the drowned meadows.</p>${ln('Requirement', 'Grit 9 or more. Yours: 11')}${ln('Languages', 'Reed-speech, Common')}
+  ${sh('Advantages')}${list(['Held breath', 'You stay under water for a time set by your Grit.', T_BREATH], ['Small and quiet', 'You are hard to see in reeds and rushes.'])}
+  ${sh('Disadvantages')}${list(['Slow on stone', 'On paved ground you move as if loaded one step heavier.'])}${source('Fen Rules', 9)}`;
+
+const A1 = dev('tab', '74-A1-class-table-tablet', classes + pop('Lantern Warden', classBody(T_GLIM)));
+const A2 = dev('tab', '74-A2-kindred-table-tablet', kindreds + pop('Bog folk', kinBody));
+const card = (shot, name, body) => ground(shot, pop(name, body, { alone: true }));
+const A3a = card('74-A3a-table-hidden', 'Lantern Warden', classBody());
+const A3b = card('74-A3b-two-tables', 'Lantern Warden', classBody(T_GLIM, T_REACH));
+const P1 = dev('ph', '74-P1-class-table-375', classes + pop('Lantern Warden', classBody(T_GLIM)));
+const P2 = dev('ph', '74-P2-wide-table-375', classes + pop('Lantern Warden', classBody(T_WIDE)));
+const P3a = dev('ph', '74-P3-long-table-375-top', classes + pop('Lantern Warden', classBody(T_LONG)));
+const P3b = dev('ph', '74-P3-long-table-375-end', classes + pop('Lantern Warden', classBody(T_LONG)), '" data-scroll="end');
+
+// ================= sdq-3: the Update preview's find that matches nothing =================
+const ITEMS = ['Bog-iron lantern, hooded and shuttered, with a spare horn pane', 'Eel trap', 'Fen boots', 'Heron-feather cloak', 'Lamp oil, a flask'];
+const LONGQ = 'the lantern of the drowned reeve of the outer bar and all its panes';
+const findBox = (kind, typed) => `<div class="find" role="searchbox" aria-label="Find ${kind}">${FIND}<span${typed ? ' class="typed"' : ''}>${typed || `Find ${kind}`}</span></div>`;
+const noMatch = (kind, typed) => `<p class="nomatch" role="status">No ${kind} matches “${typed}”.</p>`;
+const upop = (title, body) => `<div class="upop" role="dialog" aria-label="${title}"><div class="hd"><p class="h2">${title}</p><span class="x" role="button" aria-label="Close">${X}</span></div>${body}<div class="pfoot"><span class="btn" role="button">Back</span></div></div>`;
+const lst = (rows) => `<ul class="lst">${rows.map((r) => `<li>${r}</li>`).join('')}</ul>`;
+const kindFull = upop('Items, 812 reworded', `${findBox('an item')}${lst(ITEMS)}<p class="more">807 more below, A to Z</p>`);
+const kindNone = upop('Items, 812 reworded', `${findBox('an item', 'quill')}${noMatch('item', 'quill')}`);
+const kindSome = upop('Items, 812 reworded', `${findBox('an item', 'lamp')}${lst(['Lamp oil, a flask', 'Lamp wick, a hank'])}`);
+const kindLong = upop('Items, 812 reworded', `${findBox('an item', LONGQ)}${noMatch('item', LONGQ)}`);
+const threeAll = upop('Classes, 2 removed, 30 new, 40 reworded', `${findBox('a class')}<p class="lab">Removed</p>${lst(['Lamp-bearer', 'Marsh scout'])}<p class="lab">New</p>${lst(['Causeway Warden', 'Eel-catcher'])}<p class="more">28 more New and 40 Reworded below</p>`);
+const threeOne = upop('Classes, 2 removed, 30 new, 40 reworded', `${findBox('a class', 'warden')}<p class="lab">New</p>${lst(['Causeway Warden'])}<p class="lab">Reworded</p>${lst(['Lantern Warden', 'Sluice Warden'])}`);
+const threeNone = upop('Classes, 2 removed, 30 new, 40 reworded', `${findBox('a class', 'quill')}${noMatch('class', 'quill')}`);
+const B1 = ground('74-B1-find-nothing-tablet', stack(['Before: nothing typed (58-4, as built)', kindFull], ['A find that matches nothing', kindNone]));
+const B2 = ground('74-B2-find-some-tablet', stack(['A find with matches: as built, no change', kindSome], ['Messy: a long find, nothing found; the line wraps', kindLong]));
+const B3 = ground('74-B3-three-lists-tablet', stack(['Before: three lists under their labels', threeAll], ['Some lists match: “Removed” has none, so it is not drawn', threeOne], ['No list matches: the one line, no labels', threeNone]));
+const P4 = dev('ph', '74-P4-find-nothing-375', `<div class="blank"></div><div class="scrim"></div>${kindNone}`);
+const P5 = dev('ph', '74-P5-find-long-375', `<div class="blank"></div><div class="scrim"></div>${kindLong}`);
+
+// ================= sdq-1: a person's coin, once sent =================
+const thing = (name, line) => `<div class="row" role="button"><span><b>${name}</b>${line ? `<small>${line}</small>` : ''}</span>${GO}</div>`;
+const sentThing = (name, words) => `<div class="row" role="button"><span><b>${name}</b><span class="sent">${TICK}${words}</span></span>${GO}</div>`;
+const editRow = `<div class="row" role="button">${QUILL}<span style="flex:1">Edit the piece’s words</span>${GO}</div>`;
+const SEDGE = '<p>A tall woman in a salt-stiff coat, a lantern on a pole at her side.</p>';
+const sheet = (rows, o = {}) => `<div class="psheet" role="dialog" aria-label="${o.who || 'Mother Sedge'}"><div class="hd"><span><span class="over">4. The Customs Shed</span><span class="stitle">${o.who || 'Mother Sedge'}</span></span><span class="x" role="button" aria-label="Close">${X}</span></div>${SEDGE}<p class="sclab">Carries</p>${rows}${editRow}</div>`;
+const toast = (words) => `<div class="toast" role="status"><span class="tm">${words}</span><span class="tu" role="button">${UNDO}Undo</span></div>`;
+const LAN = thing('Warden’s lantern', 'A lantern on a pole');
+const KEY = thing('Iron key', 'On a cord at her neck');
+const COIN = thing('240 herons', 'In a purse at her belt');
+const RINGS = thing('A string of rings', 'Worth about 160 herons');
+const NOTHING = '<p class="quiet">Nothing now.</p>';
+const pcard = (things) => `<div class="pcard"><b>Mother Sedge.</b> A tall woman in a salt-stiff coat.<span class="carry">${things ? `<b>Carries:</b> ${things}.` : '<b>Carries</b> nothing now.'}</span></div>`;
+const C1 = ground('74-C1-coin-sent-tablet', stack(['Before: the coin is a row (69-13 B, approved)', sheet(LAN + KEY + COIN + RINGS)], ['After “To the party stash”: the row has gone; the built toast, with Undo', sheet(LAN + KEY + RINGS) + toast('Put in the party stash: 240 herons.')]));
+const C2 = ground('74-C2-coin-states-tablet', stack(['Sent to a character: the same, with the built words', sheet(LAN + KEY + RINGS) + toast('Sent to Wren: 240 herons.')], ['A thing sent stays, as built; the coin has gone', sheet(sentThing('Warden’s lantern', 'Sent to Wren.') + KEY + RINGS)], ['The coin was all she carried', sheet(NOTHING)]));
+const C3 = ground('74-C3-carries-line-tablet', stack(['Her line on the place’s card, before', pcard('Warden’s lantern, Iron key, 240 herons, a string of rings')], ['After the coin is sent', pcard('Warden’s lantern, Iron key, a string of rings')], ['Messy: a large sum, a long name', sheet(thing('999,999 herons', 'In nine iron-bound chests on the cart, each sealed with the Reeve’s own wax and the mark of the Outer Bar') + thing('0 herons', 'An empty purse'), { who: 'Mother Sedge of the Customs Shed, Keeper of the Outer Bar’s Tally' })]));
+const P6 = dev('ph', '74-P6-coin-sent-375', `<div class="blank"></div><div class="scrim"></div>${sheet(LAN + KEY + RINGS)}${toast('Put in the party stash: 240 herons.')}`);
+const P7 = dev('ph', '74-P7-coin-all-375', `<div class="blank"></div><div class="scrim"></div>${sheet(NOTHING)}${toast('Sent to Wren: 240 herons.')}`);
+
+document.getElementById('out').innerHTML = `
+<h1>Page 74: three small design questions (sdq-1 to sdq-3)</h1>
+<div class="note"><p><b>Drawn 2026-12-08, after the rulings.</b> Francis ruled the three questions on 8 December 2026 from sketches (the five pictures <code>png/74-*.png</code>); this page draws them in full, with their states, light and dark. Rulings: <code>../../rulings/small-design-questions-2026-12-08.md</code>. Nothing here is built. The tablet frames are Francis’s to approve; the phone frames (74-P1 to P7) are Claude’s.</p>
+<p><b>What is new on each frame is little:</b> A, a built table block under a built bullet; B, one muted line; C, one row fewer and the built toast. Every other part is drawn as approved on pages 70, 58 and 69 (page 69 is on the branch <code>encounter-loop-b-sitting-a</code>).</p>
+<p><b>One thing drawn that no ruling covers yet</b> <span class="flag">⚑</span>: when the coin was all she carried, her sheet says “Nothing now.” under “Carries” (74-C2, 74-P7), after the place card’s built “Carries nothing now.”</p></div>
+
+<h1>A. A table named in Advantages, at creation (sdq-2; tablet landscape)</h1>
+${frame('74-A1', '<b>A class.</b> “Glimmers” names a table; it is drawn under that bullet as the built table block (the title bar, the head row, banded rows), at the bullet’s text width. The next bullet follows it. The card is the approved one of page 70 (70-D1), 720 px, centred.', pair(A1))}
+${frame('74-A2', '<b>A kindred.</b> The same, under “Held breath”.', pair(A2))}
+${frame('74-A3', '<b>States</b> (the card alone). Left: a table the viewer may not see draws nothing, title included; the bullet reads as it does today (hard rule 5, pp-9). Right: a bullet that names two tables draws both, in the pack’s order.', `${pair(A3a, 'A table not for this viewer, light', 'Dark')}${gap}${pair(A3b, 'Two tables, light', 'Dark')}`)}
+
+<h1>B. The Update preview’s find that matches nothing (sdq-3; tablet)</h1>
+${frame('74-B1', '<b>One kind, one list</b> (the pop-up alone, 440 px; the kind’s list of 58-4). Nothing found: one quiet line in the list’s place, “No item matches “quill”.”, with the word the find field uses. The find keeps what was typed; Back stays.', pair(B1))}
+${frame('74-B2', '<b>With matches, and messy.</b> A find with matches is as built. A long find that matches nothing: the field clips it, the line says it whole and wraps.', pair(B2))}
+${frame('74-B3', '<b>A kind with several lists.</b> While some lists match, a list with no match is not drawn, label included. When none matches: the one line, no labels.', pair(B3))}
+
+<h1>C. A person’s coin, once sent (sdq-1; tablet)</h1>
+${frame('74-C1', '<b>The send, and after.</b> The GM’s sheet of a person (only the GM sees it). Once the coin is sent, its row leaves her list. The toast is the built one of a send, with Undo.', pair(C1))}
+${frame('74-C2', '<b>States.</b> Sent to a character. A thing she sent stays on the list as “Sent to Wren.”, as built; only coin leaves. The coin was all she carried: “Nothing now.” (⚑ new words).', pair(C2))}
+${frame('74-C3', '<b>Her line on the place’s card, and messy data.</b> The Carries line stops naming the coin. A large sum, an empty purse, a long name.', pair(C3))}
+
+<h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
+${frame('74-P1, P2', '<b>The table under its bullet.</b> P1: the class’s sheet from the foot. P2: a wide table of figures does not shrink or wrap; it scrolls sideways inside its own box, as the built table block does; the sheet itself never scrolls sideways.', `${pair(P1)}${gap}${pair(P2)}`)}
+${frame('74-P3', '<b>A long table.</b> Twelve rows: the sheet passes its 90% cap and scrolls, as a long entry does today (70-F5). Left its top, right scrolled to its end, where Pick is.', `${pair(P3a, 'Top, light', 'Top, dark')}${gap}${pair(P3b, 'Scrolled to the end, light', 'Scrolled to the end, dark')}`)}
+${frame('74-P4, P5', '<b>The find that matches nothing.</b> The kind’s list is a sheet from the foot; it shrinks to the line. P5: a long find.', `${pair(P4)}${gap}${pair(P5)}`)}
+${frame('74-P6, P7', '<b>The coin, sent.</b> P6: the row gone; the toast sits just above the sheet’s top edge, as the build lifts it (K22d). P7: the coin was all she carried.', `${pair(P6)}${gap}${pair(P7)}`)}
+<h1>Critique (impeccable critique, run from the skill’s text)</h1>
+<p class="note"><b>How it was run.</b> <code>impeccable critique</code> on this page, by the drawer, on 8 December 2026, from the skill’s own text (a one-file port: no detector, linter or script of the skill ran). The numbers are measured by script on the rendered page (Chromium through Playwright, at 1x, light and dark). Facts about the build are read from its code, not seen running. <b>Mode:</b> Operate. <b>Walked as:</b> a GM at the table on a tablet, mid-scene, giving out a person’s coin; a first-time player on a phone, reading a class before Pick; a library owner checking a large Update, by keyboard and screen reader.</p>
+<table class="sc"><tr><th>Heuristic</th><th>0 to 4</th><th>Why</th></tr>
+<tr><td>Visibility of system status</td><td>3</td><td>The find says what it looked for and that nothing came back. The coin’s leaving is told only by a toast of six seconds.</td></tr>
+<tr><td>Match to the user’s language</td><td>4</td><td>“No item matches …” uses the find field’s own word; the toast is the built send’s.</td></tr>
+<tr><td>User control and freedom</td><td>3</td><td>Undo on the toast. After it, a wrong coin send is taken back from the log only (finding 1).</td></tr>
+<tr><td>Consistency</td><td>2</td><td>On one list a sent thing stays as “Sent to Wren.” and sent coin goes (finding 1). The no-match line follows the library’s and the place picker’s.</td></tr>
+<tr><td>Error prevention</td><td>3</td><td>Nothing new can be done wrongly; the send’s own steps are unchanged.</td></tr>
+<tr><td>Recognition over recall</td><td>3</td><td>The table is where its bullet speaks of it. After the send, her sheet no longer says she had coin.</td></tr>
+<tr><td>Flexibility and efficiency</td><td>3</td><td>No tap added. A long table adds scrolling before Pick on a phone (finding 3).</td></tr>
+<tr><td>Minimalist design</td><td>4</td><td>One line, one row fewer, one built block. No new part.</td></tr>
+<tr><td>Error recovery</td><td>3</td><td>The no-match line names the problem; the fix (change the find) is in view, though the line does not say it.</td></tr>
+<tr><td>Help and documentation</td><td>3</td><td>None needed for B and C. A hidden table leaves a bullet that may speak of a table the player cannot see (74-A3).</td></tr>
+<tr><th>Total</th><th>31 of 40</th><th></th></tr></table>
+<p class="note"><b>What works.</b> Each ruling is drawn with built parts only. The table sits at its bullet’s text width, so the bullet still owns it. The no-match line replaces empty labels and a blank pop-up. <b>Cognitive load:</b> low; the table is the only thing that adds reading, and only where the pack names one. <b>Hierarchy:</b> in A the table’s filled title bar is the strongest mark in the entry after the name; it is the built block’s look.</p>
+<table class="sc"><tr><th>#</th><th>Finding</th><th>Fix offered</th></tr>
+<tr><td>1</td><td><b>Medium. Two rules on one list</b> (74-C2). A thing she sent stays, marked “Sent to Wren.”, with “Take it back”; coin she sent goes. Once the toast has gone, her sheet gives no sign of the coin and no way back but the log.</td><td>Ruled (sdq-1, A): none here. The spec states both rules side by side. Other option, not chosen: the row stays as “Sent …”. (<code>clarify</code>)</td></tr>
+<tr><td>2</td><td><b>Medium. “Nothing now.” is new words</b> (74-C2, 74-P7). No ruling covers a person’s sheet whose list is empty; before sdq-1 a list could not empty, since sent things stay.</td><td><span class="flag">⚑</span> For Francis. A: “Nothing now.” under “Carries”, as drawn. B: neither the label nor a line. (<code>onboard</code>)</td></tr>
+<tr><td>3</td><td><b>Medium. On a phone a table pushes Pick below the edge</b> (74-P1, 74-P3). With a four-row table the class’s sheet is 779 px of content in 731; with twelve rows, 1043. Without a table this class fits. The cut is the only cue.</td><td>None here: it is the built sheet’s scrolling (page 70, finding 9; sweep row S-25). Said to Francis before he ruled.</td></tr>
+<tr><td>4</td><td><b>Low. A wide table’s title sits off-centre</b> (74-P2). The title bar is centred over the whole table (377 px in a 327 px box), so it reads as pushed right until the box is scrolled. A cut column is the only cue that it scrolls.</td><td>None here: the built block. Other option: the block’s “title at the start” variant inside a bullet. (<code>adapt</code>)</td></tr>
+<tr><td>5</td><td><b>Low. The no-match line must be spoken.</b> A screen reader user who types hears nothing unless the line is announced.</td><td>For the spec: the line is a status (drawn with <code>role="status"</code>).</td></tr>
+<tr><td>6</td><td><b>Low, drawing only. The screens behind B and C are not drawn.</b> The pop-ups stand alone on the page’s ground; the phone frames P4 to P7 stand over a blank page.</td><td>Nothing: the screens behind are pages 58 and 69’s, unchanged.</td></tr>
+</table>
+<p class="note"><b>Question for Francis:</b> finding 2 only.</p>
+
+<h1>The phone audit (impeccable audit on 74-P1 to P7, run from the skill’s text)</h1>
+<table class="sc"><tr><th>#</th><th>Head</th><th>Finding</th><th>Fix offered</th></tr>
+<tr><td>7</td><td>Responsive</td><td><b>Medium.</b> Finding 3, measured: P1 779 in 731; P3 1043 in 731. The sheet scrolls up and down only; no sheet scrolls sideways (measured on all seven).</td><td>As finding 3.</td></tr>
+<tr><td>8</td><td>Responsive</td><td><b>Low.</b> P2’s table is 377 px in a 327 px box and scrolls inside it, as built (<code>.book-table__box</code>, <code>overflow-x: auto</code>). Its figures stay on one line.</td><td>As finding 4.</td></tr>
+<tr><td>9</td><td>Responsive</td><td><b>Low, drawing fixed.</b> The first drawing put the toast over the sheet’s last rows. The build lifts a toast to just above the sheet’s top edge on a phone (K22d, <code>.toast-host--lifted</code> in <code>src/ui/parts.css</code>); P6 and P7 are drawn so.</td><td>Done on this page.</td></tr>
+<tr><td>10</td><td>Theming</td><td><b>Low.</b> Raw letter-spacing: .06em on the table’s title bar and .04em on the small capitals, as the build has them.</td><td>A tracking token, if wanted; not this page’s.</td></tr>
+<tr><td>11</td><td>Accessibility</td><td><b>Low.</b> Focus and spoken names cannot be seen in a drawing. Where focus lands when the coin’s row leaves is not drawn.</td><td>For the spec: focus goes to the next row, or to “Edit the piece’s words” when none is left.</td></tr>
+</table>
+<p class="note"><b>What passed, by script, light / dark.</b> <b>Contrast:</b> the no-match line 7.13 / 6.79; the list labels 7.13 / 6.79; the find’s words 17.89 / 14.44; the table’s title bar 10.43 / 6.42, its head row 17.89 / 13.01, a banded row 15.56 / 10.76; the toast 17.11 / 15.87; “Sent to Wren.” 17.89 / 13.01; “Nothing now.” 7.13 / 6.79; nothing under 4.5:1. <b>Targets:</b> ✕ 44 by 44; Back 62 by 44; Pick 58 by 44; Undo 86 by 44; a sheet’s row 46 high; the find field 44 high. <b>Type:</b> no words under 14 px. <b>Performance:</b> nothing to measure in a still drawing.</p>
+<p class="note"><b>Phone verdict (Claude, 2026-12-08): approved, P1 to P6.</b> They meet the 375 px rules: no word under 14 px, 44 px targets, nothing past an edge, the messy data holds. Finding 3 is the build’s scrolling and S-25’s to change. <b>P7 waits for finding 2.</b> Hallmark was not run on this page.</p>
+
+<h1>Self-review</h1>
+<table class="sc"><tr><th>Check</th><th>Found</th></tr>
+<tr><td>States</td><td><b>A:</b> a table hidden from the viewer, two tables, a wide table, a long table. A reference the reader cannot find draws as the hidden one does. Loading, error, offline: none of its own (the pack is loaded). <b>B:</b> nothing typed, matches, no match, some lists matching, a long find. <b>C:</b> sent to the stash, sent to a character, a thing sent beside it, the list emptied, large and zero sums, a long name. A send that fails or is made offline: the built send’s own, unchanged, not drawn.</td></tr>
+<tr><td>Contrast, targets, 375 px</td><td>As measured above.</td></tr>
+<tr><td>No disabled button; Undo over confirm</td><td>None drawn. The send keeps its Undo.</td></tr>
+<tr><td>One accent</td><td>Pick is the one accent in A. B and C have none.</td></tr>
+<tr><td>Colour alone</td><td>Nothing new rests on colour: the no-match line is words; the sent mark is a tick and words.</td></tr>
+<tr><td>Not checked</td><td>A screen reader; Larger text; WebKit (Chromium only); these frames beside the built screens; how the built find gives a priced lump; the PC (it does not differ: the same pop-ups, centred).</td></tr>
+</table>
+`;
+// a toast over a sheet on a phone sits just above the sheet's top edge (K22d)
+document.querySelectorAll('.ph').forEach((d) => { const t = d.querySelector('.toast'); const sh = d.querySelector('.psheet'); if (t && sh) t.style.bottom = `calc(${sh.offsetHeight}px + var(--space-2))`; });
+document.querySelectorAll('[data-scroll="end"] .pop').forEach((e) => { e.scrollTop = e.scrollHeight; });
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: three small design questions owed before build, ruled 2026-12-08 (sdq-1 to sdq-3): encounter loop B's sent coin, creation entry format's table in Advantages, the Update preview's empty find (#568 item 1)
-absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
+absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1; page 74, `december/74-small-design-questions.html`, drawn in full after the rulings, with its critique and phone audit). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
 supersedes: none. sdq-1 confirms the last clause of elb-8 (`encounter-loop-b-a-2026-12-06.md`, on the branch `encounter-loop-b-sitting-a`)
 ---
 
@@ -73,3 +73,11 @@ In the Update preview, a kind with more than 50 changes has a find field over it
 Picture: `74-B1` (375 px, light). Dark and the tablet pop-up are not drawn; the parts are built ones.
 
 **Docs to update:** #568 item 1 can now go to a builder (its mockup: `74-B1`, approved 2026-12-08); 06, the Update preview's row; `docs/specs/update-at-scale.md` if a loop takes it. 09: the sdq-3 line.
+
+## Open after the drawing (page 74)
+
+| ⚑ | Question | Options |
+|---|---|---|
+| Finding 2 | When the coin was all a person carried, what does her sheet show under "Carries"? | A: "Nothing now." (as drawn, 74-C2 and 74-P7). B: neither the label nor a line |
+
+For the spec, from the critique and the audit: the no-match line is a status a screen reader hears (finding 5); when the coin's row leaves, focus goes to the next row, or to "Edit the piece's words" (finding 11); on a phone the toast sits just above the sheet's top edge, as built (finding 9).
