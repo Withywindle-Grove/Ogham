@@ -6,6 +6,7 @@
 // of brings back what's left, and says how much was used (5b, ruled 2026-10-26). A thing that joined a same-name stack
 // (Q2, sw-4) comes back off it the same way, the stack never going below what it had; a whole line a move merged in
 // is made again (sw-9).
+import { whenQueueEmpty } from './commandQueue.ts';
 import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
 
@@ -174,6 +175,8 @@ export type UndoLatest =
  * The registry and the database come from the caller, as for `runCommand` (hard rule 6).
  */
 export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string): Promise<UndoLatest> {
+  // A tap shown at once may still wait for its answer (perf P7b): the newest change is looked for once the queue is empty.
+  await whenQueueEmpty(db, campaignId);
   // Any target: a toast's Undo of "the newest change of this kind" (arch1-4); a row's own change is undoChangeOn's.
   const found = await findLatestChange(db, campaignId, type, user.id, null);
   if (found.kind !== 'found') return found;
@@ -184,9 +187,10 @@ export async function undoLatest(registry: CommandRegistry, db: Db, user: Curren
 /**
  * Undo one row's own change (the encounter run's Back and its closing toast, review of #647 F4): the event of kind
  * `type` this person made on that row, undone as the log's Undo does. Not "the newest of that kind", which may be
- * another row's.
+ * another row's. It too looks once the queue is empty (perf P7b).
  */
 export async function undoChangeOn(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, targetTable: string, targetId: string): Promise<UndoLatest> {
+  await whenQueueEmpty(db, campaignId);
   const { data, error } = await db
     .from('events')
     .select('id')

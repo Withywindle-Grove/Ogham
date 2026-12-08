@@ -193,3 +193,62 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     expect(await screen.findByText(/^1 crowns?, 30 herons$/)).toBeTruthy();
   });
 });
+
+describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', () => {
+  /** Holds the database's answer to the next move until the test lets it go. */
+  function holdMove() {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown; abortSignal?: (s: AbortSignal) => unknown };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const real = rpc(name, args);
+      if (name !== 'move_into_stack') return real;
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
+        abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    return { release };
+  }
+  const stashRow = () => screen.getByRole('button', { name: /^Party stash/ });
+
+  // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
+  // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the
+  // stash's count (none beside it before); saved, the tag goes.
+  it('puts a thing in the stash at once, with the waiting tag on the stash’s count after a second', async () => {
+    const user = await openAsSam();
+    await user.click(tabButton(/^Pack\b/));
+    await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
+    const held = holdMove();
+    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    // The Party stash is the first place offered (the default).
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
+    await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));
+    expect(stashRow().querySelector('.sync-tag')).toBeNull();
+    await waitFor(() => expect(stashRow().querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
+    held.release();
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
+    await waitFor(() => expect(stashRow().querySelector('.sync-tag')).toBeNull());
+  });
+
+  // Purpose (A3; pst-1, pst-8): a Take refused because someone moved the thing first: the thing comes back to the
+  // stash at once, and the Take's toast turns into the error toast "Someone changed this first.", with no Undo.
+  it('turns a refused Take’s toast into the error toast and brings the thing back', async () => {
+    const user = await openAsSam();
+    await user.click(tabButton(/^Pack\b/));
+    await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
+    const stash = within(await screen.findByRole('region', { name: 'Party stash' }));
+    // Changed elsewhere meanwhile: the screen's copy is older than the database's.
+    world.tables.inventory_lines.find((l) => l.id === 'line-ewer')!.version = 2;
+    await user.click(stash.getByRole('button', { name: 'Take Silver ewer' }));
+    const refusal = await screen.findByRole('alert');
+    expect(refusal.textContent).toBe('Someone changed this first.');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(await stash.findByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-ewer')?.actor_id).toBeNull();
+  });
+});

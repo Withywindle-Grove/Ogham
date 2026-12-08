@@ -129,9 +129,10 @@ export class CampaignStore {
     return this.slices.get(screen)?.held.add(apply, () => this.reads) ?? NOT_HELD;
   }
 
-  /** How many reads the store has sent so far (a mark for `afterRead`), and the number of the screen's newest answered. */
+  /** How many reads the store has sent so far (a mark for `afterRead`), and the numbers of the screen's newest answered and sent. */
   readsSent = (): number => this.reads;
   answeredSeq = (screen: string): number => this.slices.get(screen)?.answeredSeq ?? 0;
+  sentSeq = (screen: string): number => this.slices.get(screen)?.afters.lastSent ?? 0;
 
   /**
    * The answer of the screen's first read sent after mark `after` (default: now); `ask`: send one (else none is added).
@@ -254,6 +255,7 @@ export class CampaignStore {
     slice.again = null;
     const generation = this.generation;
     const seq = ++this.reads;
+    slice.afters.sent(seq);
     let sent: Promise<StoreAnswer<unknown>>;
     try {
       sent = slice.reader(this.db, this.campaignId);

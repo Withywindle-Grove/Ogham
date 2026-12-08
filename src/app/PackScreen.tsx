@@ -4,7 +4,7 @@
 // fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot: the count and
 // Add item, the screen's one accent button. Tap an item for its sheet: its details and what you can do with it. After
 // any action on an item, or adding one, the item closes and the screen goes back to the top (ruled 2026-10-24).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
@@ -16,6 +16,8 @@ import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import {
+  carrierKey,
+  lineKey,
   loadCarriers,
   loadInventorySettings,
   loadInventory,
@@ -50,7 +52,8 @@ import { PurseSheet } from './PurseSheet.tsx';
 import { useSpendSheet } from './spendSheet.tsx';
 import { coinLine, denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { purchaseToast } from './purchaseToast.ts';
-import { loadPurse, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
+import { coinKey, loadPurse, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
+import { AtOnce, useTapState, useTapToast } from './tapShown.tsx';
 import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView, LightUse } from './LightSection.tsx';
 import { LitLightUse } from './LitLightUse.tsx';
@@ -122,7 +125,16 @@ const sameCarrier = (line: InventoryLine, carrier: NamedCarrier) =>
  */
 export function PackScreen(props: ComponentProps<typeof PackTab>) {
   const tab = <PackTab {...props} />;
-  return props.view === 'atHand' ? tab : <PackDress>{tab}</PackDress>;
+  // A player's own Pack tab on the campaign store shows a spend, a Take and a put-in at once (perf P7b, `AtOnce`).
+  const onStore = props.stored !== undefined;
+  const atOnce = useMemo(() => (onStore ? { db: props.db, campaignId: props.campaign.id } : null), [onStore, props.db, props.campaign.id]);
+  return props.view === 'atHand' ? (
+    tab
+  ) : (
+    <AtOnce.Provider value={atOnce}>
+      <PackDress>{tab}</PackDress>
+    </AtOnce.Provider>
+  );
 }
 
 function PackTab({
@@ -242,30 +254,6 @@ function PackTab({
     return { lines: [...stored.lines], carriers: [...stored.carriers], ...outside, hidden: new Map(), treasure: new Map(stored.treasure), finds: stored.pack?.finds ?? null };
   }, [stored, outside]);
   const loaded = stored !== undefined ? storeLoaded : ownLoaded;
-  // The store's answers as they come (P5): a take waits for the one that holds it, for its toast's load (below).
-  const latestStored = useRef(storeLoaded);
-  const waiting = useRef<((now: Loaded) => boolean)[]>([]);
-  useEffect(() => {
-    latestStored.current = storeLoaded;
-    if (storeLoaded && storeLoaded !== 'error') waiting.current = waiting.current.filter((done) => !done(storeLoaded));
-  }, [storeLoaded]);
-  /** The first answer of the store whose lines `holds` (at once if the last one does); null after 10 s with none. */
-  const storeHolding = (holds: (lines: readonly InventoryLine[]) => boolean) =>
-    new Promise<Loaded | null>((resolve) => {
-      const now = latestStored.current;
-      if (now && now !== 'error' && holds(now.lines)) return resolve(now);
-      const done = (next: Loaded) => {
-        if (!holds(next.lines)) return false;
-        clearTimeout(timer);
-        resolve(next);
-        return true;
-      };
-      const timer = setTimeout(() => {
-        waiting.current = waiting.current.filter((d) => d !== done);
-        resolve(null);
-      }, 10_000);
-      waiting.current.push(done);
-    });
   const answered = loaded !== null;
   useEffect(() => {
     if (answered) onRead?.();
@@ -422,6 +410,12 @@ function PackTab({
   // Only the purse read for the pack on screen (a switch of character never shows the last one's coin). On the store, as
   // its own read gave it: a purse the reader can't see (or none) is no coin.
   const purse = purseOf === null ? null : onPackStore ? (storedTab ? (storedTab.purses.get(purseOf) ?? {}) : null) : read?.of === purseOf ? read.coins : null;
+  // A tap shown at once (perf P7b): the coin line and the stash's count carry the waiting tag after a second (pst-2;
+  // none beside hit points, P7b ⚑ 2) and fade when a tap on them went back (pst-8).
+  const atOnce = useContext(AtOnce);
+  const coinTap = useTapState(atOnce?.db ?? null, campaign.id, purseOf ? [coinKey(purseOf)] : []);
+  const stashTap = useTapState(atOnce?.db ?? null, campaign.id, stash?.locationId ? [carrierKey(stash.locationId)] : []);
+  const tapToast = useTapToast();
   // The stash's coin (K13, pu-3): read while its own screen is open (every member may read it). Offline, the last read
   // stays, as the rest of the stash does.
   const stashCoinOf = stashShown && stash && own ? stash.locationId : null;
@@ -803,6 +797,8 @@ function PackTab({
     <StashRow
       name={stash.name}
       note={online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`}
+      waiting={stashTap.waiting}
+      returnedAt={stashTap.returnedAt}
       onOpen={() => {
         setOpen(null);
         setStash(true);
@@ -838,7 +834,7 @@ function PackTab({
       {coinShown && (
         // The coin line and the sheets it opens, in the tab's dress (K29) like the rest.
         <>
-          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} />
+          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} waiting={coinTap.waiting} returnedAt={coinTap.returnedAt} />
           {coinOpen && mine && purse && (
             <PurseSheet
               db={db}
@@ -870,35 +866,48 @@ function PackTab({
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast
      * says it in the log line's words with the taker's load after it, and Undo; past the limit it warns, never blocks.
      */
+    /** Take's Undo: the log's Undo of the newest move, then the stash and the pack read again. */
+    const undoTake = () =>
+      void (async () => {
+        const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
+        const back = await load();
+        if (back) setLoaded(back);
+        setStashVersion((v) => v + 1);
+        onChanged?.();
+        if (undone.kind !== 'undone') show({ text: 'There was nothing to undo.', error: true });
+        else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+      })();
     const take = async (line: InventoryLine, qty: number) => {
+      if (atOnce) return takeAtOnce(line, qty);
       if (busy) return;
       setBusy(true);
       setProblem(null);
       const done = await runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
       const fresh = done.ok || done.reason === 'stale' ? await load() : null;
       if (fresh) setLoaded(fresh);
-      // On the store (P5) the toast's load waits for the answer that holds the take (the stash's line changed or gone).
-      const taken = done.ok && onPackStore ? await storeHolding((lines) => lines.find((l) => l.id === line.id)?.version !== line.version) : null;
       setBusy(false);
       setStashVersion((v) => v + 1);
       if (!done.ok) return setProblem(done.message);
       onChanged?.();
-      const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? taken ?? loaded));
-      show({
-        text: said.text,
-        ...(said.warning ? { warning: said.warning } : {}),
-        // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-        undoIcon: true,
-        onUndo: () =>
-          void (async () => {
-            const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
-            const back = await load();
-            if (back) setLoaded(back);
-            setStashVersion((v) => v + 1);
-            onChanged?.();
-            if (undone.kind !== 'undone') show({ text: 'There was nothing to undo.', error: true });
-            else if (!undone.result.ok) show({ text: undone.result.message, error: true });
-          })(),
+      const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
+      // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake });
+    };
+    /**
+     * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
+     * it with the taker's load as the take leaves it, worked from what is on screen (the part taken counted on the
+     * taker), with Undo; refused or unanswered, the line comes back and the toast turns into the error toast (pst-1).
+     */
+    const takeAtOnce = (line: InventoryLine, qty: number) => {
+      setProblem(null);
+      const taken = { ...line, id: `${line.id}:taken`, qty, actorId: taker.actorId, locationId: null, containerLineId: null, equipped: false };
+      const after = { ...loaded, lines: [...loaded.lines.map((l) => (l.id === line.id ? { ...l, qty: l.qty - qty } : l)).filter((l) => l.qty > 0), taken] };
+      const said = takeToast(taker.name, line, qty, loadOf(taker, after));
+      const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
+      const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake }, { db, campaignId: campaign.id, keys }).then((done) => {
+        setStashVersion((v) => v + 1);
+        if (done.ok) onChanged?.();
       });
     };
     // The coin row first (K13; pu-3, PC6, PK4): the same row as a character's coin line, no button on it; it opens

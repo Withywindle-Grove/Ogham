@@ -6,6 +6,11 @@ import type { Db } from '../core/supabase.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
+import { registerStorePredictions } from './storePredictions.ts';
+
+// Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
+// that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
+registerStorePredictions();
 
 /** A screen's slice, and its Try again. */
 export type StoreRead<T> = ScreenState<T> & { retry: () => void };

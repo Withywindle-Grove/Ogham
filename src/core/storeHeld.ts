@@ -84,6 +84,13 @@ export class Predictions {
 /** The waits on one slice for the answer of the first read sent after a mark. */
 export class ReadWaits {
   private waits: { after: number; done: (read: ReadAnswer | null) => void }[] = [];
+  /** The number of the slice's newest read sent (0: none). */
+  lastSent = 0;
+
+  /** Read number `seq` of the slice was sent. */
+  sent(seq: number) {
+    this.lastSent = seq;
+  }
 
   /** Resolves with the answer of the first read numbered above `after`; null if cleared or `signal` aborts first. */
   add(after: number, signal?: AbortSignal): Promise<ReadAnswer | null> {

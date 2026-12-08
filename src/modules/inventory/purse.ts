@@ -73,6 +73,15 @@ export function tooMuchWords(name: string, coin: string, names?: CoinNames): str
   return `${name} can't hold more than 999,999,999 ${names?.[coin] ?? coin}.`;
 }
 
+/**
+ * What a purse holds now, read back from the "short" refusal's words for that purse ("Wren has 8 herons." → "8
+ * herons"), or null for any other words: a spend shown at once says it in its refusal (perf P7b, ⚑ 1: the value now).
+ */
+export function heldNow(message: string, name: string): string | null {
+  const head = `${name} has `;
+  return message.startsWith(head) && message.endsWith('.') && /^\d/.test(message.slice(head.length)) ? message.slice(head.length, -1) : null;
+}
+
 /** A database refusal as a result: "short" and "too much" in the approved words (the setting's coin name), the rest as usual. */
 export function purseResult(error: { code?: string; message: string; details?: string | null } | null, names?: CoinNames): CommandResult<null> {
   if (!error) return ok(null);

@@ -506,6 +506,9 @@ export interface MoveChange {
 /** The key a line (its count, its place) is known by while a tap on it waits or goes back (perf P7a). */
 export const lineKey = (lineId: string): string => `line:${lineId}`;
 
+/** The key a carrier's things (the Party stash's count) are known by while a move in or out of it waits (perf P7b). */
+export const carrierKey = (carrierId: string): string => `carrier:${carrierId}`;
+
 /**
  * Move some or all of a line: into a container, onto another of your carriers, into the Party stash, or to
  * another character (giving). Moving part of a stack splits it: the moved part becomes a new line. Shown at once
@@ -528,7 +531,8 @@ export const moveItem = defineCommand({
       to: { actorId: input.to.actorId, locationId: input.to.locationId },
       containerLineId: input.containerLineId ?? null,
     };
-    return { campaignId: input.line.carrier.campaignId, kind: 'inventory.move', values: [lineKey(input.line.id)], versioned: input.line.id, payload };
+    const carriers = [input.line.carrier, input.to].map((c) => c.actorId ?? c.locationId).filter((id): id is string => id !== null);
+    return { campaignId: input.line.carrier.campaignId, kind: 'inventory.move', values: [lineKey(input.line.id), ...carriers.map(carrierKey)], versioned: input.line.id, payload };
   },
   answered: (line: InventoryLine) => ({ key: line.id, version: line.version }),
   run: async (db, _user, given, meta): Promise<CommandResult<InventoryLine>> => {

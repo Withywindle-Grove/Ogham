@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+// A tap shown at once, as a screen shows it (perf P7b, #730; pst-1, pst-5, pst-9; ⚑ 1 of P7b, ruled C). Purposes:
+//   1. A tap that went back says one sentence per kind: someone changed it first (with the value now where known),
+//      no right, an archived campaign, no answer; any other failure keeps the command's own words.
+//   2. The tap's toast shows at once; refused, it turns into the error toast in its place, with no Undo; if it has gone,
+//      a fresh error toast shows.
+//   3. On something taken away (a silent go-back, pst-5), no toast at all.
+//   4. The toast's Undo waits for the tap's answer and does nothing when the tap went back.
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NO_ANSWER, type WentBack } from '../core/commandQueue.ts';
+import { notAllowed, ok, RETIRED, stale, type CommandResult } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { ToastHost, useToast } from '../ui/ToastHost.tsx';
+import { ARCHIVED_WORDS, NOT_ALLOWED_WORDS, STALE_WORDS, useTapToast, wentBackWords } from './tapShown.tsx';
+
+const went = vi.hoisted(() => ({ back: null as WentBack | null }));
+vi.mock('../core/commandQueue.ts', async (original) => ({ ...(await original<typeof import('../core/commandQueue.ts')>()), lastWentBack: () => went.back }));
+
+afterEach(() => {
+  cleanup();
+  went.back = null;
+});
+
+const db = {} as Db;
+const of = { db, campaignId: 'camp-reed', keys: ['coin:wren'] };
+
+describe('the words of a tap that went back', () => {
+  it('says one sentence per kind, with the value now on a stale refusal where it is known', () => {
+    const refused = (result: CommandResult<null>) => result as { reason: string; message: string };
+    expect(wentBackWords(refused(stale()))).toBe(STALE_WORDS);
+    expect(wentBackWords(refused(stale()), '20')).toBe("Someone changed this first. It's 20 now.");
+    expect(wentBackWords(refused(notAllowed()))).toBe(NOT_ALLOWED_WORDS);
+    expect(wentBackWords(refused(notAllowed(RETIRED)))).toBe(ARCHIVED_WORDS);
+    expect(wentBackWords({ reason: 'failed', message: NO_ANSWER })).toBe("Not saved: the server didn't answer.");
+    expect(wentBackWords({ reason: 'failed', message: 'Say how many: a whole number, 1 or more.' })).toBe('Say how many: a whole number, 1 or more.');
+  });
+});
+
+/** A screen that makes one tap whose answer the test gives, and can show another toast meanwhile. */
+function Tapper({ tap, onUndo }: { tap: Promise<CommandResult<null>>; onUndo: () => void }) {
+  const tapToast = useTapToast();
+  const show = useToast();
+  return (
+    <>
+      <button type="button" onClick={() => void tapToast(tap, { text: 'Wren spent 4 herons', onUndo }, of)}>
+        Spend
+      </button>
+      <button type="button" onClick={() => show({ text: 'Wren lit a reed lamp' })}>
+        Light
+      </button>
+    </>
+  );
+}
+
+function setUp() {
+  let answer: (result: CommandResult<null>) => void = () => undefined;
+  const tap = new Promise<CommandResult<null>>((done) => (answer = done));
+  const onUndo = vi.fn();
+  render(
+    <ToastHost>
+      <Tapper tap={tap} onUndo={onUndo} />
+    </ToastHost>,
+  );
+  return { answer: (result: CommandResult<null>) => act(async () => answer(result)), onUndo, user: userEvent.setup() };
+}
+
+describe("a tap's toast", () => {
+  it('shows at once and turns into the error toast in its place when refused, with no Undo', async () => {
+    const t = setUp();
+    await t.user.click(screen.getByRole('button', { name: 'Spend' }));
+    expect(screen.getByRole('status').textContent).toContain('Wren spent 4 herons');
+    await t.answer(notAllowed());
+    expect(screen.getByRole('alert').textContent).toBe(NOT_ALLOWED_WORDS);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByText('Wren spent 4 herons')).toBeNull();
+  });
+
+  it('shows a fresh error toast when another toast has taken its place', async () => {
+    const t = setUp();
+    await t.user.click(screen.getByRole('button', { name: 'Spend' }));
+    await t.user.click(screen.getByRole('button', { name: 'Light' }));
+    await t.answer({ reason: 'failed', message: NO_ANSWER, ok: false });
+    expect(screen.getByRole('alert').textContent).toBe(NO_ANSWER);
+  });
+
+  it('shows no toast for a tap that went back silently (pst-5)', async () => {
+    const t = setUp();
+    await t.user.click(screen.getByRole('button', { name: 'Spend' }));
+    went.back = { reason: 'refused', silent: true, message: 'No.', at: Date.now() };
+    await t.answer(notAllowed());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("waits for the tap's answer before its Undo runs, and runs none when the tap went back", async () => {
+    const saved = setUp();
+    await saved.user.click(screen.getByRole('button', { name: 'Spend' }));
+    await saved.user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(saved.onUndo).not.toHaveBeenCalled();
+    await saved.answer(ok(null));
+    expect(saved.onUndo).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const refused = setUp();
+    await refused.user.click(screen.getByRole('button', { name: 'Spend' }));
+    await refused.user.click(screen.getByRole('button', { name: 'Undo' }));
+    await refused.answer(stale());
+    expect(refused.onUndo).not.toHaveBeenCalled();
+  });
+});

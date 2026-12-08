@@ -7,7 +7,7 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { hpKey, setHp } from '../modules/characters/hp.ts';
 import type { PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
-import { lineKey, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { carrierKey, lineKey, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import type { PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { coinKey, spendCoin } from '../modules/inventory/purse.ts';
 import type { PlayerTab } from './playerTabForPlayers.ts';
@@ -55,7 +55,8 @@ describe('a move shown at once', () => {
   it("takes part of a stack off the line's count, and leaves where it goes to the read", () => {
     // Purpose: the stash's count drops on the Take; the taker's new line (or the stack it joins) comes with the read.
     const change = moveItem.change!({ line: { id: 'lamps', carrier: stash, version: 3 }, to: wren, qty: 2, of: 5 })!;
-    expect(change).toMatchObject({ campaignId: CAMPAIGN, values: [lineKey('lamps')], versioned: 'lamps' });
+    // The line, and the carriers it leaves and joins (the stash's count waits on its own key, pst-2; perf P7b).
+    expect(change).toMatchObject({ campaignId: CAMPAIGN, values: [lineKey('lamps'), carrierKey('stash-1'), carrierKey('wren')], versioned: 'lamps' });
     const shown = made(change, { [SCENE_SLICE]: scene([lamps]) });
     expect((shown[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([{ ...lamps, qty: 3 }]);
   });

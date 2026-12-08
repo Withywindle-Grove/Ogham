@@ -357,19 +357,50 @@ describe('runCommand with a tap shown at once (seam 2)', () => {
     d.stop();
   });
 
-  it('gives a queued take no answer at ten seconds when the only read after the tick was sent before the answer', async () => {
-    // Purpose: records the known gap (⚑ in pr-text): a tick whose read went out before the first answer leaves no read
-    // sent after it, so the second take waits out its ten seconds (option (b) adds no read).
+  it('asks one read after the answer when the only read after the tick was sent while the tap was out', async () => {
+    // Purpose: the tick-before-answer gap (P7a ⚑ 1, ruled (b)): a read of the slice sent while the tap was out may hold its
+    // write, and no read follows the answer by itself, so the store asks one; the second take sends that read's version.
     const d = await device<Record<string, number>>('scene', { lamp: 3 });
     void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
     const second = d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
     d.tick(2); // the tick's read goes out before the answer
     await d.calls[0]!.answer({ data: { id: 'lamp-copy', version: 1 }, error: null });
     await d.read.answer(1, { value: { lamp: 4, 'lamp-copy': 1 }, tick: 2 });
-    vi.advanceTimersByTime(TAP_LIMIT);
-    await flush();
-    await expect(second).resolves.toEqual({ ok: false, reason: 'failed', message: NO_ANSWER });
-    expect(d.calls).toHaveLength(1);
+    expect(d.read.calls).toHaveLength(3); // the first read, the tick's, and the one asked after the answer
+    await d.read.answer(2, { value: { lamp: 4, 'lamp-copy': 1 }, tick: 2 });
+    expect(d.calls.map((c) => c.args.seen)).toEqual([3, 4]);
+    await d.calls[1]!.answer({ data: { id: 'lamp-copy-2', version: 1 }, error: null });
+    await expect(second).resolves.toEqual(ok({ id: 'lamp-copy-2', version: 1 }));
+    d.stop();
+  });
+
+  it('asks no read after the answer when none of the slice was sent while the tap was out', async () => {
+    // Purpose: the common path adds no request: the answer comes before the tick, whose own read then holds the tap.
+    const d = await device('pack', 20);
+    const done = d.run(spend, { campaignId: CAMPAIGN, coins: 5 });
+    await d.calls[0]!.answer({ data: null, error: null });
+    await done;
+    expect(d.read.calls).toHaveLength(1);
+    d.tick(2);
+    expect(d.read.calls).toHaveLength(2);
+    await d.read.answer(1, { value: 15, tick: 2 });
+    expect(d.store.snapshot('pack').value).toBe(15);
+    expect(d.read.calls).toHaveLength(2);
+    d.stop();
+  });
+
+  it('shows an agreed spend once when the read sent while it was out already held it', async () => {
+    // Purpose: the double show of the gap: the read that held the spend is followed by an asked one, which ends the kept
+    // prediction, so the coin reads 15, not 10.
+    const d = await device('pack', 20);
+    const done = d.run(spend, { campaignId: CAMPAIGN, coins: 5 });
+    d.tick(2);
+    await d.read.answer(1, { value: 15, tick: 2 }); // the read held the write before the answer came
+    await d.calls[0]!.answer({ data: null, error: null });
+    await done;
+    expect(d.read.calls).toHaveLength(3);
+    await d.read.answer(2, { value: 15, tick: 2 });
+    expect(d.store.snapshot('pack').value).toBe(15);
     d.stop();
   });
 });

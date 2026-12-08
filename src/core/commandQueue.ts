@@ -225,6 +225,8 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       // Into an empty queue with nothing to wait for, the tap is sent now, in the tap's own moment.
       const wanted = versionAtSend(queue, job, change, map, controller.signal);
       const version = wanted instanceof Promise ? await Promise.race([wanted, deadline]) : wanted;
+      // The reads sent before the tap went out: a read sent after this, before the answer, was sent while it was out.
+      const outFrom = store.readsSent();
       const result = version === 'no answer' ? version : await Promise.race([job.send(controller.signal, version), deadline]);
       if (result === 'no answer') {
         controller.abort();
@@ -240,6 +242,10 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       if (result.ok) {
         queue.last = { store, mark: store.readsSent(), version: job.answered?.(result.value) ?? null };
         for (const { held: h } of held) h.keep();
+        // P7a ⚑ 1, ruled (b): a read of a slice sent while the tap was out may already hold its write, and its tick then
+        // sends none after the answer: one read is asked, which ends the kept prediction (and is the one a queued move
+        // waits for). Asked after the mark and the keep, so it counts as sent after the answer. None in the common path.
+        for (const { screen } of held) if (store.sentSeq(screen) > outFrom) void store.afterRead(screen, { ask: true });
         stopWaiting();
         return result;
       }
