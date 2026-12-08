@@ -35,3 +35,17 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-7: on the return to safety, all the treasure the setting counts goes into party XP: non-magical treasure, and magical treasure only when an optional rule says so (a pack source, lu-5).
 - ⚑ lu-8 (Q2 = A): the arrival card ("Back in safety") gains one line, "Share party XP · N"; the GM taps it and checks the split; nothing is shared by itself.
 - ⚑ lu-9 (Q3): one Safe mark serves both foe XP and treasure XP; a wayside inn is a very small settlement.
+
+## Step 3: the GM shares party XP
+**At the table:** the GM taps "Share party XP" on the arrival card.
+**Proposed:** the Award XP sheet (Who shares, equal shares, the prime bonus by tap, one accent button); players get "+N XP" and "▲ Ready to level".
+**Question 4:** a share past the pack's one-level-per-session limit: A the app applies the pack's rule, with Keep; B 05's Cap / Keep each time; C ignore.
+
+**Francis:** "clicking on the xp should show a table breakdown of sources (this way wren knows that here prime bonus was counted)."
+**Francis:** "There should be a table breaking down party distribution as well. Some retainers and followers get a share of xp based on setting/pack rules, and the players may forget this or be confused as to why they didnt get what they think is their full share. This is true of treasure as wel."
+**Francis:** on the limit: it is very rare for a character to gain enough in one session to pass two levels; a character one XP short of the next level who gains a large award stops one XP short of the level after it; model it, though it is rare. (His example used a book's XP table; paraphrased here.)
+**Francis:** "q4 a"
+
+- ⚑ lu-10: tapping a character's XP (player and GM) shows a table of where it came from: each bucket's part and each bonus (the prime bonus named).
+- ⚑ lu-11: a party table shows how the share-out was split: each character's share, and each retainer's or follower's part at the fraction the pack gives; the same table for treasure in Split Loot, so nobody wonders why their share is smaller.
+- ⚑ lu-12 (Q4 = A): the pack's one-level-per-session rule is applied by the app (the excess is lost as the pack says), shown as "Capped · N lost", with Keep for a house rule. Rare, but modelled.
