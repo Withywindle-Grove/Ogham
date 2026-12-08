@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: the kindred abilities line loop (#773), sitting A, held 2026-12-08 in a project thread: Francis answered Q1 to Q8 one at a time; page 73 drawn, not approved
+milestone: the kindred abilities line loop (#773), sitting A, held 2026-12-08 in a project thread: Francis answered Q1 to Q8 one at a time; page 73 approved the same day (ka-9, ka-10)
 absorbed-into: none yet. To absorb once page 73 is approved: 06 (the rule row, Components), 05 (campaign rules), through the spec
 supersedes: none
 ---
@@ -21,11 +21,12 @@ supersedes: none
 | ka-6 | **Where the row draws.** Both screens that draw the rule row: Rules for this campaign and step 3 of a new campaign, the chapter view included | Q6 "A" |
 | ka-7 | **"and N more ›" opens** the card pop-up (a sheet from the foot on the phone): titled "<rule> also gives", each kindred then each ability with its words from the pack. ✕ closes it; it changes nothing | Q7 "A" |
 | ka-8 | **A change in play.** A rule that already asks before a change mid-campaign (the "Change <rule>?" pop-up) adds one line: "<Kindred> characters gain …" or "… lose …". No new pop-up anywhere else; the toast is unchanged | Q8 "A" |
+| ka-9 | **The line's words** (the impeccable critique's C1 to C3): a colon after the kindred's name, no "the" before it, no ellipsis before "and N more ›". Kindreds are separated by a semicolon: "Also gives Fenfolk: Bog sight and Reed step." C4 to C6 are not applied | "Approve, with C1 to C3 words" |
+| ka-10 | **Page 73 approved**: the tablet frames 73-A1 to 73-A3 (the PC does not differ). The phone frames 73-P1, 73-P2 approved by Claude | same tap, 2026-12-08 |
 
-## Open (⚑ for Francis, with the approval of page 73)
+## Open
 
-- ⚑ ka-9: the impeccable critique's C1 to C3 change the line's words (a colon after the kindred; no "the"; no ellipsis before "and N more"). Recommended: all three, so the line reads "Also gives Fenfolk: Bog sight and Reed step." C4 and C5 are noted on the page.
-- ⚑ ka-10: approval of the tablet frames 73-A1 to 73-A3.
+- Nothing waits for a ruling.
 
 ## Notes for the spec
 

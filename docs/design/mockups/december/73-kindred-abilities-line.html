@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 73, a rule says which kindred abilities it gives (#773), sitting A. Drawn 2026-12-08; not yet approved</title>
+<title>December: page 73, a rule says which kindred abilities it gives (#773), sitting A. Drawn 2026-12-08; tablet approved by Francis 2026-12-08 (“Approve, with C1 to C3 words”), phones approved by Claude</title>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
@@ -104,7 +104,7 @@
 <body>
 <h1>Page 73: a rule says which kindred abilities it gives (#773)</h1>
 <div class="note">
-  <p><b>What this page asks you.</b> Approve the tablet frames 73-A1 to 73-A3. The PC does not differ: the rows and pop-ups are the same, only wider. The phone frames 73-P1 and 73-P2 are Claude's to approve (2026-12-03).</p>
+  <p><b>Approved 2026-12-08:</b> the tablet frames 73-A1 to 73-A3, by Francis, with the critique's C1 to C3 applied (ka-9). Asked: The PC does not differ: the rows and pop-ups are the same, only wider. The phone frames 73-P1 and 73-P2 are Claude's to approve (2026-12-03).</p>
   <h2>What was ruled in the sitting (2026-12-08, Francis, Q1 to Q8)</h2>
   <ol>
     <li>The words go on the rule's row, always visible, under its source line (Q1 A).</li>
@@ -158,11 +158,11 @@ const row = (name, src, ctrl, gives = '', phone = false, isSw = false) => `<div 
 const gives = (html, more = '') => `<span class="gives-line new"><span class="gives">${html}${more ? ` <span class="more" role="button">${more}</span>` : ''}</span></span>`;
 
 const rows = (phone) => [
-  row('Open lineages', 'Fen Rules · p. 12', sw(true), gives('Also gives the <b>Fenfolk</b> Bog sight and Reed step.'), phone, true),
-  row('Hill blood', 'Fen Rules · p. 13', sw(false), gives('Turning it on also gives the <b>Hillfolk</b> Stone sense.'), phone, true),
-  row('Old pacts', 'Fen Rules · p. 14', seg(['Closed', 'Some', 'Open'], 'Some'), gives('Choosing Open also gives the <b>Marsh-kin</b> Reed step and Lantern eye.'), phone),
+  row('Open lineages', 'Fen Rules · p. 12', sw(true), gives('Also gives <b>Fenfolk</b>: Bog sight and Reed step.'), phone, true),
+  row('Hill blood', 'Fen Rules · p. 13', sw(false), gives('Turning it on also gives <b>Hillfolk</b>: Stone sense.'), phone, true),
+  row('Old pacts', 'Fen Rules · p. 14', seg(['Closed', 'Some', 'Open'], 'Some'), gives('Choosing Open also gives <b>Marsh-kin</b>: Reed step and Lantern eye.'), phone),
   row('The drowned compact', 'Fen Rules · p. 15, <b>changed</b> (the book: Off)', sw(true),
-    gives('Also gives the <b>Children of the Drowned Lantern Marshes and Their Kin</b> Bog sight, Reed step, Lantern eye, and the <b>Fenfolk</b> Mire walk, Eel grip…', 'and 4 more ›'), phone, true),
+    gives('Also gives <b>Children of the Drowned Lantern Marshes and Their Kin</b>: Bog sight, Reed step, Lantern eye; <b>Fenfolk</b>: Mire walk, Eel grip,', 'and 4 more ›'), phone, true),
   row('Torch smoke', 'Fen Rules · p. 16', sw(false), '', phone, true),
 ];
 
