@@ -117,12 +117,16 @@ const result = ({ open = 5, turn = 3, move = 1, quiet = 100 } = {}) => ({
 });
 
 describe('the gate (pa-6: request counts only)', () => {
-  // Purpose: with no screen moved yet, the gate holds no target, so today's counts pass on main.
+  // Purpose: with no screen moved, the gate holds no target, whatever the counts.
   it('passes any count while no screen is moved', () => {
     expect(gate(result({ open: 130, turn: 134, move: 44 }), [])).toEqual([]);
-    // Today no screen is on the store (P2 to P5 add theirs), so the gate's own default holds nothing either.
-    expect(MOVED_SCREENS).toEqual([]);
-    expect(gate(result({ open: 130, turn: 134, move: 44 }))).toEqual([]);
+  });
+
+  // Purpose (story 40; review of #736, finding 3): the gate's own default holds the three screens this loop moved, and
+  // not the GM's Scene, so a burst on a moved screen fails it.
+  it("holds the three moved screens by default, not the GM's Scene", () => {
+    expect(MOVED_SCREENS).toEqual(['players-scene', 'player-tab', 'pack-tab']);
+    expect(gate(result({ open: 130, turn: 134, move: 44 })).length).toBeGreaterThan(0);
   });
 
   // Purpose: a moved screen over 2 requests on a tap fails the gate, naming the device, the tap and the count.

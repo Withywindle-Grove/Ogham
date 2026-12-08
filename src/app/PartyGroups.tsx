@@ -211,6 +211,7 @@ export function PartyGroups({
   actor,
   lead,
   player,
+  errorLine = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -233,6 +234,11 @@ export function PartyGroups({
    * that player, which the database answers for the campaign's GM only (ruling a2, 2026-11-22).
    */
   player?: string;
+  /**
+   * The host's Error line ("The server didn't answer", Try again; pst-4) shows over this Scene: the Scene's own failed
+   * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
+   */
+  errorLine?: boolean;
 }) {
   const show = useToast();
   const logVersion = useLogVersion();
@@ -624,7 +630,7 @@ export function PartyGroups({
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
                     {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
-                    <PlayersWhereTo read={ways} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
+                    <PlayersWhereTo read={ways} lineAbove={errorLine} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
                   <SomewhereNew group={cardGroup(n)}>
@@ -673,11 +679,12 @@ export function PartyGroups({
             // Read and none shared: nothing (or PL2's dashed frame). Not read yet: still bars (PL9). The first read
             // failed: says so with Try again (PL9), never "No map shared yet." on a guess. Not read at all (the GM's
             // view as another player): false, so neither a map nor the dashed frame.
+            // Under the host's Error line a failed read shows no card of its own (P8 #731 ⚑2).
             const card = mapsUnread ? false : map ? (
               <PlayersSceneCard key={`map-${n}`}>
                 <PlayersMapCard db={db} campaignId={campaign.id} map={map} label={label} />
               </PlayersSceneCard>
-            ) : playersMaps.maps ? null : (
+            ) : playersMaps.maps || (playersMaps.failed && errorLine) ? null : (
               <PlayersSceneCard key={`map-${n}`} label={label}>
                 {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
               </PlayersSceneCard>

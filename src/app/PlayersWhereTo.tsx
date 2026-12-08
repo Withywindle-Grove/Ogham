@@ -83,15 +83,19 @@ type Open = { destination: PlayersDestination; way: PlayersWay } | 'end' | null;
  * than one Area, each Area's name, or "Elsewhere", over its rows (sf-9; page 44, WT1 B and C, PS1, PS3 C). At a Location marked a way out (`wayOut`), "End expedition" is the last row (d5-2). With no way to show
  * and no such row, nothing at all: "Where to?" is left out (d5-1). While the first read is out, still bars under the
  * heading; a failed read keeps the last list, with a row that says so and Try again (PL9). `step` is the mode's count
- * now ("turn 14"), remembered with each good list for that row's words.
+ * now ("turn 14"), remembered with each good list for that row's words. `lineAbove`: the screen's Error line shows over
+ * the Scene ("The server didn't answer"), so the failed row is left out and the line stands alone (P8 #731 ⚑2).
  */
-export function PlayersWhereTo({ read, group, step, wayOut = false }: { read: WaysRead; group: number; step: string | null; wayOut?: boolean }) {
+export function PlayersWhereTo({ read, group, step, wayOut = false, lineAbove = false }: { read: WaysRead; group: number; step: string | null; wayOut?: boolean; lineAbove?: boolean }) {
   const [open, setOpen] = useState<Open>(null);
   // The step a good list was read at (PL9: "These are as they were at turn 13."): kept with that list.
   const [readAt, setReadAt] = useState<{ ways: readonly WayOn[] | null; step: string | null }>({ ways: null, step: null });
   if (read.ways !== readAt.ways) setReadAt({ ways: read.ways, step });
 
+  // Under the screen's Error line a failed read says nothing of its own (P8 #731 ⚑2): one message, not the same one twice.
+  const failed = read.failed && !lineAbove;
   if (read.ways === null) {
+    if (read.failed && lineAbove) return null;
     return (
       <WhereTo empty={false}>
         {read.failed ? <RefreshFailedRow words={WHERE_TO_WORDS.failed} onRetry={read.retry} /> : <SkeletonRows rows={2} label="Loading the ways" />}
@@ -99,12 +103,12 @@ export function PlayersWhereTo({ read, group, step, wayOut = false }: { read: Wa
     );
   }
   const destinations = playersDestinationsOf(read.ways, group);
-  if (destinations.length === 0 && !wayOut && !read.failed) return null;
+  if (destinations.length === 0 && !wayOut && !failed) return null;
   const tapped = open && open !== 'end' ? wayTapWords(open.destination, open.way) : null;
   return (
     <>
       <WhereTo empty={false}>
-        {read.failed && <RefreshFailedRow words={WHERE_TO_WORDS.stale(readAt.step)} onRetry={read.retry} />}
+        {failed && <RefreshFailedRow words={WHERE_TO_WORDS.stale(readAt.step)} onRetry={read.retry} />}
         <AreaRows rows={destinations} level={4}>
           {(d) => (
             <DestinationRow

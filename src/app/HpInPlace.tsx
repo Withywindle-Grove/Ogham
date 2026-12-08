@@ -96,7 +96,8 @@ export function HpInPlace({
     if (!result.ok) {
       shownRef.current = before;
       setHpShown(before);
-      setError(result.message);
+      // Ruling 1's sentences, once the answer is in (P7b ⚑ 4): the pop-up still waits for it.
+      setError(wentBackWords(result));
       return false;
     }
     onSaved?.();
@@ -239,7 +240,7 @@ export function HpInPlace({
   /** An Undo's answer: saved, the character is read again; refused, the error toast in the refusals' words (pst-1). */
   function undone(result: { ok: true } | { ok: false; reason?: string; message: string }) {
     if (result.ok) onSaved?.();
-    else toast({ text: wentBackWords({ reason: result.reason ?? 'failed', message: result.message }), error: true });
+    else toast({ text: wentBackWords(result), error: true });
   }
 
   async function submit(event: FormEvent) {

@@ -170,13 +170,15 @@ describe('the Player screen’s states (dec-13 C11)', () => {
   // on a phone too since tfr-5) are not shown.
   const shownOpening = () => screen.queryAllByText('Opening…').filter((e) => !e.closest('[hidden]'));
 
-  // Purpose: rules that can't be read are said once, with Try again, and no parts; Try again opens the screen.
+  // Purpose: rules that can't be read are said once, with Try again, and no parts; Try again opens the screen. Online,
+  // in the words of a store read with no answer (P8 #731 ⚑3).
   it('says once that it couldn’t open, and Try again opens it', async () => {
     rules.failing = true;
     const { user } = await brannoch();
-    const said = 'Couldn’t open this character. Check your connection and try again.';
+    const said = 'The server didn’t answer.';
     expect(await screen.findByText(said)).toBeTruthy();
-    expect(screen.getAllByRole('alert').filter((a) => a.textContent === said)).toHaveLength(1);
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+    expect(screen.getAllByText(said)).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
     expect(shownOpening()).toHaveLength(0);
     // The connection comes back.
@@ -191,12 +193,25 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     expect(screen.getByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
   });
 
+  // Purpose (P8 #731 ⚑3): offline, rules that can't be read keep the words as built: "Check your connection".
+  it('says “Check your connection” for rules that can’t be read while offline', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    try {
+      rules.failing = true;
+      await brannoch();
+      expect(await screen.findByText('Couldn’t open this character. Check your connection and try again.')).toBeTruthy();
+      expect(screen.queryByText('The server didn’t answer.')).toBeNull();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    }
+  });
+
   // Purpose (C11's review): a rules read that throws counts as one that failed: the error with Try again, never
   // Opening… for ever.
   it('says once that it couldn’t open when the rules read throws', async () => {
     rules.throwing = true;
     const { user } = await brannoch();
-    const said = 'Couldn’t open this character. Check your connection and try again.';
+    const said = 'The server didn’t answer.';
     expect(await screen.findByText(said)).toBeTruthy();
     expect(shownOpening()).toHaveLength(0);
     rules.throwing = false;

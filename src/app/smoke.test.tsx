@@ -5455,6 +5455,25 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: 'line-sack' }));
   });
 
+  // Purpose (P7b ⚑4, Francis: A): a move into a container or back to carried that the database refuses (here, the line
+  // changed since the screen read it) says ruling 1's sentence once the answer is in, and the line stays where it was.
+  it.each([
+    ['into a container', null, /^Sack/, 'Put in Sack'],
+    ['back to carried', 'line-sack', /^Carried/, 'Carry it'],
+  ])('a refused move %s says ruling 1’s sentence', async (_name, inside, where, verb) => {
+    const { wren, line } = packWorld('coin');
+    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
+    line(wren, 'Chalk', { id: 'line-chalk', container_line_id: inside });
+    const user = openApp();
+    await openPack(user);
+    // Someone changes the chalk after the screen read it.
+    world.tables.inventory_lines.find((l) => l.id === 'line-chalk')!.version = 7;
+    await user.click(screen.getByRole('button', { name: /^Chalk/ }));
+    await moveTo(user, 'Chalk', where, verb);
+    expect(await screen.findByText('Someone changed this first.')).toBeTruthy();
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-chalk')).toMatchObject({ container_line_id: inside });
+  });
+
   it("a container's explanation is one tap away, behind an ⓘ", async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });

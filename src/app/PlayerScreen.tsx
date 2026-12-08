@@ -661,8 +661,9 @@ export function PlayerScreen({
           <>
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11). */}
           {opening && <PlayerStateLine state={{ kind: 'opening' }} />}
-          {/* The store's read got no answer, online: page 71's words (pst-4); offline, or a read outside the store, as built. */}
-          {failed && <PlayerStateLine state={{ kind: noAnswer && settingRead !== 'failed' ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />}
+          {/* The store's read got no answer, online: page 71's words (pst-4); so does the setting rules' read that failed
+              online (P8 #731 ⚑3). Offline, or another read outside the store, as built ("Check your connection"). */}
+          {failed && <PlayerStateLine state={{ kind: (settingRead === 'failed' ? online : noAnswer) ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />}
           {/* Every part stays mounted, so its read runs, and hidden until the first open. */}
           <div className="player__opened" hidden={!opened}>
           {/* In one column the find card stands above the head, even with a long name (l4-4, 51-1 A). */}
@@ -766,7 +767,7 @@ export function PlayerScreen({
                   <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                 ],
                 light: lightView,
-                body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} />,
+                body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} />,
               }}
             />
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).

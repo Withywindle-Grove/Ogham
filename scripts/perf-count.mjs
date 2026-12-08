@@ -8,10 +8,10 @@
 export const SCREENS = ['gm-scene', 'players-scene', 'player-tab', 'pack-tab'];
 
 /**
- * The screens on the store. Each ticket that moves one adds it here (P2/P3 the players' Scene, P4 the Player tab, P5
- * the Pack tab); the gate holds the targets of these only, so with none it passes on main today.
+ * The screens on the store: the players' Scene (P2, P3), the Player tab (P4) and the Pack tab (P5). The gate holds the
+ * targets of these only (story 40). The GM's Scene is not moved in this loop (⚑ 17), so the 30 in all is not held yet.
  */
-export const MOVED_SCREENS = [];
+export const MOVED_SCREENS = ['players-scene', 'player-tab', 'pack-tab'];
 
 /** The targets of pa-6 the gate holds (request counts only, ruling B7). */
 export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };

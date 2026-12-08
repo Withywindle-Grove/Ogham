@@ -9,10 +9,12 @@ import { RETIRED, type CommandResult } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
 
-/** The refusals' words, one sentence per kind (P7b ⚑ 1, ruled C). */
+/** The refusals' words, one sentence per kind (P7b ⚑ 1, ruled C); "retired", as the rest of the app says (P7b ⚑ 2, A). */
 export const STALE_WORDS = 'Someone changed this first.';
 export const NOT_ALLOWED_WORDS = "You can't change this now.";
-export const ARCHIVED_WORDS = 'This campaign is archived.';
+export const RETIRED_WORDS = 'This campaign is retired.';
+/** Any other failure: none of the three kinds, and not "no answer" (P7b ⚑ 3, A). */
+export const NOT_SAVED_WORDS = 'Not saved. Try again.';
 
 /** How long a value waits before its dashed tag shows (pst-2, ⚑ 12 of sitting B). */
 export const WAITING_AFTER = 1000;
@@ -24,16 +26,22 @@ export const WAITING_AFTER = 1000;
 export const AtOnce = createContext<{ db: Db; campaignId: string } | null>(null);
 
 /**
- * The toast words of a tap that went back (pst-1, pst-9): the no-answer sentence; a campaign that is archived; no
- * right; someone changed it first, with the value now where the screen knows it ("Someone changed this first. It's 8
- * herons now."). Any other failure keeps the command's own words.
+ * The words of a tap that went back or was refused (pst-1, pst-9; P7b ⚑ 1 to ⚑ 4): the no-answer sentence; a campaign
+ * that is retired; no right; someone changed it first, with the value now where the screen knows it ("Someone changed
+ * this first. It's 8 herons now.", a spend refused as short too, ⚑ 1); any other failure, "Not saved. Try again." The
+ * one place for these sentences: the callers that wait for the answer use it on a refusal too (⚑ 4).
  */
-export function wentBackWords(result: { reason: string; message: string }, now: string | null = null): string {
+export function wentBackWords(result: { reason?: string; message: string }, now: string | null = null): string {
   if (result.message === NO_ANSWER) return NO_ANSWER;
-  if (result.message === RETIRED) return ARCHIVED_WORDS;
+  if (result.message === RETIRED) return RETIRED_WORDS;
   if (result.reason === 'not-allowed') return NOT_ALLOWED_WORDS;
   if (result.reason === 'stale') return now ? `${STALE_WORDS} It's ${now} now.` : STALE_WORDS;
-  return result.message;
+  return NOT_SAVED_WORDS;
+}
+
+/** A command's result with a failure in `wentBackWords`'s sentences, for a caller that waits for the answer (⚑ 4). */
+export function inRefusalWords<T>(result: CommandResult<T>): CommandResult<T> {
+  return result.ok ? result : { ...result, message: wentBackWords(result) };
 }
 
 /** Did the tap made at `at` go back silently on any of its values (pst-5: on something taken away)? */

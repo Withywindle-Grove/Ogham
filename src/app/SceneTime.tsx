@@ -32,6 +32,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoChange, undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { setHp } from '../modules/characters/hp.ts';
+import { wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
@@ -3569,7 +3570,8 @@ function FullRestPanel({
               const hp = heal ? (healing.hpMax === null ? was + amount : Math.max(was, Math.min(healing.hpMax, was + amount))) : was - amount;
               setHealing(null);
               const saved = await runCommand(registry, db, user, setHp, { character: healing.ref, hpCurrent: hp });
-              if (!saved.ok) show({ text: saved.message, error: true });
+              // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
+              if (!saved.ok) show({ text: wentBackWords(saved), error: true });
               else
                 show({
                   text: heal ? `Healed ${amount}, HP ${hp}` : `Took ${amount} damage, HP ${hp}`,

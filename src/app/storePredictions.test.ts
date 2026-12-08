@@ -1,8 +1,8 @@
 // How the three taps shown at once show on the campaign store's slices (perf P7a, #730; seam 2 of
 // docs/specs/performance-store.md), and the move's send-time version on the stand-in database. Invented names only.
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
-import { STALE } from '../core/commands.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { clearCampaignStores } from '../core/campaignStore.ts';
+import { createRegistry, runCommand, STALE, type CurrentUser } from '../core/commands.ts';
 import type { SheetCharacter } from '../core/characterSheet.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { hpKey, setHp } from '../modules/characters/hp.ts';
@@ -11,7 +11,7 @@ import { carrierKey, lineKey, moveItem, type CarrierRef, type InventoryLine } fr
 import type { PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { coinKey, spendCoin } from '../modules/inventory/purse.ts';
 import type { PlayerTab } from './playerTabForPlayers.ts';
-import { PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, storeMapping } from './storePredictions.ts';
+import { PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, registerStorePredictions, storeMapping } from './storePredictions.ts';
 
 const CAMPAIGN = 'camp-eel';
 const stash: CarrierRef = { campaignId: CAMPAIGN, actorId: null, locationId: 'stash-1', ownerUserId: null, archived: false };
@@ -116,5 +116,46 @@ describe("a move's seen version taken at send time, on the stand-in database", (
     expect(await moveItem.run(world.db, sam, input, { requestId: crypto.randomUUID() })).toMatchObject({ ok: false, message: STALE });
     expect(await moveItem.run(world.db, sam, input, { requestId: crypto.randomUUID(), seenVersion: 2 })).toMatchObject({ ok: true, value: { qty: 1, actorId: wrenOf.actorId } });
     expect(world.tables.inventory_lines.find((l) => l.id === 'lamps')).toMatchObject({ qty: 4 });
+  });
+});
+
+describe("a GM's later move of the same line, on a device with no Scene slice (review of #736, finding 1)", () => {
+  let world: FakeWorld;
+  let gm: CurrentUser;
+  let stashOf: CarrierRef;
+  let wrenOf: CarrierRef;
+  let unregister: () => void = () => undefined;
+  beforeEach(async () => {
+    world = createFakeDb();
+    const gmId = world.addPerson('priya@weirs.example', 'Priya');
+    const samId = world.addPerson('sam@weirs.example', 'Sam');
+    const campaign = world.addCampaign('The Eel Weirs', gmId);
+    const wrenId = world.addCharacter(campaign, 'Wren', { ownerId: samId });
+    world.addMember(campaign, samId, 'player', wrenId);
+    gm = { id: gmId, roles: { [campaign]: 'gm' } };
+    world.signInAs(gmId);
+    await world.db.from('purses' as never).select('*');
+    const stashId = world.tables.locations.find((l) => l.campaign_id === campaign && l.kind === 'stash')!.id as string;
+    stashOf = { campaignId: campaign, actorId: null, locationId: stashId, ownerUserId: null, archived: false };
+    wrenOf = { campaignId: campaign, actorId: wrenId, locationId: null, ownerUserId: samId, archived: false };
+    world.tables.inventory_lines.push({ id: 'rope', campaign_id: campaign, actor_id: null, location_id: stashId, name: 'Reed rope', qty: 1, approval: 'approved', container_line_id: null, item_data: {}, source_entry_id: null, version: 1, equipped: false });
+    unregister = registerStorePredictions();
+  });
+  afterEach(() => {
+    unregister();
+    clearCampaignStores(world.db, null);
+  });
+
+  it("sends its screen's copy's version when the line changed after its first move's answer", async () => {
+    // Purpose: the GM's store holds no Scene slice, so no read ever replaces the first answer's version: a second move of
+    // the same line, after the line changed again (an Undo, a player's move), is sent with its fresh copy, not refused.
+    const registry = createRegistry();
+    registry.register(moveItem as never);
+    const first = await runCommand(registry, world.db, gm, moveItem, { line: { id: 'rope', carrier: stashOf, version: 1 }, to: wrenOf, qty: 1, of: 1 });
+    expect(first).toMatchObject({ ok: true, value: { version: 2 } });
+    // The line changes again (back to the stash, as an Undo would): version 3, which the GM's screen re-reads.
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'rope')!, { actor_id: null, location_id: stashOf.locationId, version: 3 });
+    const second = await runCommand(registry, world.db, gm, moveItem, { line: { id: 'rope', carrier: stashOf, version: 3 }, to: wrenOf, qty: 1, of: 1 });
+    expect(second).toMatchObject({ ok: true, value: { actorId: wrenOf.actorId } });
   });
 });

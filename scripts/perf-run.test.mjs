@@ -202,7 +202,7 @@ describe('a run', () => {
     expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'time the read', 'close', 'stop serving', 'tear down']);
     expect(done.fails).toEqual([]);
     const report = readFileSync(join(out, 'report.md'), 'utf8');
-    expect(report).toContain('Gate: passes (screens moved: none).');
+    expect(report).toContain('Gate: passes (screens moved: players-scene, player-tab, pack-tab).');
     expect(report).toContain('scene_for_players, seven callers at once: slowest 120 ms; the first round, cold, 300 ms.');
   });
 

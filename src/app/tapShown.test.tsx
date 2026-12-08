@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A tap shown at once, as a screen shows it (perf P7b, #730; pst-1, pst-5, pst-9; ⚑ 1 of P7b, ruled C). Purposes:
 //   1. A tap that went back says one sentence per kind: someone changed it first (with the value now where known),
-//      no right, an archived campaign, no answer; any other failure keeps the command's own words.
+//      no right, a retired campaign (⚑ 2), no answer; any other failure "Not saved. Try again." (⚑ 3).
 //   2. The tap's toast shows at once; refused, it turns into the error toast in its place, with no Undo; if it has gone,
 //      a fresh error toast shows.
 //   3. On something taken away (a silent go-back, pst-5), no toast at all.
@@ -13,7 +13,7 @@ import { NO_ANSWER, type WentBack } from '../core/commandQueue.ts';
 import { notAllowed, ok, RETIRED, stale, type CommandResult } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { ToastHost, useToast } from '../ui/ToastHost.tsx';
-import { ARCHIVED_WORDS, NOT_ALLOWED_WORDS, STALE_WORDS, useTapState, useTapToast, wentBackWords } from './tapShown.tsx';
+import { inRefusalWords, NOT_ALLOWED_WORDS, NOT_SAVED_WORDS, RETIRED_WORDS, STALE_WORDS, useTapState, useTapToast, wentBackWords } from './tapShown.tsx';
 
 const went = vi.hoisted(() => ({ back: null as WentBack | null }));
 vi.mock('../core/commandQueue.ts', async (original) => ({ ...(await original<typeof import('../core/commandQueue.ts')>()), lastWentBack: () => went.back }));
@@ -32,9 +32,23 @@ describe('the words of a tap that went back', () => {
     expect(wentBackWords(refused(stale()))).toBe(STALE_WORDS);
     expect(wentBackWords(refused(stale()), '20')).toBe("Someone changed this first. It's 20 now.");
     expect(wentBackWords(refused(notAllowed()))).toBe(NOT_ALLOWED_WORDS);
-    expect(wentBackWords(refused(notAllowed(RETIRED)))).toBe(ARCHIVED_WORDS);
+    expect(wentBackWords(refused(notAllowed(RETIRED)))).toBe('This campaign is retired.');
+    expect(RETIRED_WORDS).toBe('This campaign is retired.');
     expect(wentBackWords({ reason: 'failed', message: NO_ANSWER })).toBe("Not saved: the server didn't answer.");
-    expect(wentBackWords({ reason: 'failed', message: 'Say how many: a whole number, 1 or more.' })).toBe('Say how many: a whole number, 1 or more.');
+    expect(wentBackWords({ reason: 'failed', message: 'Say how many: a whole number, 1 or more.' })).toBe('Not saved. Try again.');
+    expect(NOT_SAVED_WORDS).toBe('Not saved. Try again.');
+  });
+
+  // Purpose (⚑ 1, Francis: A): a spend refused as short reads as someone changing it first, with the coin now.
+  it('says a spend refused as short as changed first, with the value now', () => {
+    expect(wentBackWords({ reason: 'stale', message: 'Not enough herons.' }, '8 herons')).toBe("Someone changed this first. It's 8 herons now.");
+  });
+
+  // Purpose (⚑ 4): a caller that waits for the answer gets the same sentences on a refusal, and an agreed result as it was.
+  it("puts a waiting caller's refusal in the same sentences", () => {
+    expect(inRefusalWords(notAllowed(RETIRED))).toMatchObject({ ok: false, message: RETIRED_WORDS });
+    expect(inRefusalWords(stale())).toMatchObject({ ok: false, reason: 'stale', message: STALE_WORDS });
+    expect(inRefusalWords(ok(3))).toEqual({ ok: true, value: 3 });
   });
 });
 

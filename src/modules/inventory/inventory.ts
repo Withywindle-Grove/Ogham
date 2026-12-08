@@ -512,7 +512,8 @@ export const carrierKey = (carrierId: string): string => `carrier:${carrierId}`;
 /**
  * Move some or all of a line: into a container, onto another of your carriers, into the Party stash, or to
  * another character (giving). Moving part of a stack splits it: the moved part becomes a new line. Shown at once
- * (perf P7a): queued behind another tap, it sends the line's version taken at send time (`meta.seenVersion`).
+ * (perf P7a): queued behind another tap, it sends the line's version taken at send time (`meta.seenVersion`), or its
+ * copy's when that is newer.
  */
 export const moveItem = defineCommand({
   name: 'inventory.move',
@@ -536,7 +537,10 @@ export const moveItem = defineCommand({
   },
   answered: (line: InventoryLine) => ({ key: line.id, version: line.version }),
   run: async (db, _user, given, meta): Promise<CommandResult<InventoryLine>> => {
-    const input = meta?.seenVersion === undefined ? given : { ...given, line: { ...given.line, version: meta.seenVersion } };
+    // A line's version only grows (one per change), so the newer of the two is sent: the one taken at send time, or the
+    // screen's copy when it was read after that (a device with no Scene slice keeps the last answer's; review of #736).
+    const version = meta?.seenVersion === undefined ? given.line.version : Math.max(meta.seenVersion, given.line.version ?? meta.seenVersion);
+    const input = version === given.line.version ? given : { ...given, line: { ...given.line, version } };
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
     // A same-name stack where it lands takes it (Q2, sw-6): part of a stack is counted over, a whole line merged in
     // and removed, the log keeping its copy (sw-9). Nothing joined: moved as before.

@@ -277,7 +277,8 @@ async function takenAway(
 }
 
 /**
- * The seen version a versioned tap sends, taken at send time; undefined: the tap's own (its screen's copy). After a
+ * The seen version a versioned tap sends, taken at send time; undefined: the tap's own (its screen's copy). The command
+ * sends the newer of this and its copy's: on a device with no slice of the version, this stays the last answer's. After a
  * command of the queue answered, and before a read sent after that answer has answered: the answer's version when it is
  * of the same row, else the version in the first read sent after it. Undefined when that read has no such row.
  */

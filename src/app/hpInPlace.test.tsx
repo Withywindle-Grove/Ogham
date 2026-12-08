@@ -272,6 +272,22 @@ describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () =>
     expect(hpChanges()).toHaveLength(0);
   });
 
+  // Purpose (P7b ⚑4, Francis: A): a value typed in the pop-up and refused says ruling 1's sentence, once the answer is in.
+  it('says the refusal in its sentence when a typed value is refused', async () => {
+    const { wren } = table({ current: 7, max: 9 });
+    const user = await openPlayer();
+    const write = refuseNextHpWrite();
+    write.open();
+    await user.click(screen.getByRole('button', { name: 'Hit points 7 of 9. Type a value' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hit points' }));
+    const box = sheet.getByLabelText('Current HP (max 9)');
+    await user.clear(box);
+    await user.type(box, '4');
+    await user.click(sheet.getByRole('button', { name: 'Set' }));
+    expect(await sheet.findByText("You can't change this now.")).toBeTruthy();
+    expect(hpOf(wren)).toBe(7);
+  });
+
   // Purpose: an Undo tapped while the burst is out waits for its answer; the burst refused, the Undo sends nothing, so
   // it never reaches an earlier change or writes the figure again.
   it('lets an Undo tapped while the burst is out do nothing when the burst is refused', async () => {

@@ -49,7 +49,7 @@ import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
-import { AtOnce, useTapToast } from './tapShown.tsx';
+import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
 import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
@@ -345,8 +345,9 @@ export function ItemSheet(props: ItemSheetProps) {
       return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
     }
     if (place.kind === 'equip') return void putOnOrOff();
-    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }), true);
-    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }), true);
+    // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4).
+    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), true);
+    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }).then(inRefusalWords), true);
   }
   /** Once it's on: gear that stops casting says so in a toast, with Undo (takes it off again; B25). */
   function afterOn(check: EquipCheck, done: boolean) {
