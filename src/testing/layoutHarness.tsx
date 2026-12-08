@@ -196,7 +196,8 @@ world.tables.library_entries.push(
 world.tables.campaign_packs.push({ id: 'campaign-pack-river', campaign_id: campaign, pack_id: 'pack-river', option_choices: { 'lantern-oil': 'off', 'ac-style': 'desc' }, priority: 1 });
 // Page 73's rules (the kindred abilities line, ticket #781; mockup december/73), only with ?kindreds=1: a switch on, a
 // switch off, three choices, a long line with a 52-letter kindred (cut, "and 4 more ›"), and a rule that gives nothing,
-// with the kindreds they give to, in River Rules.
+// with the kindreds they give to, in River Rules. Open lineages and the long rule ask first, for the "Change <rule>?"
+// pop-up's paragraph (ticket #782, frame 73-A3).
 if (new URLSearchParams(window.location.search).get('kindreds') === '1') {
   const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
   const words: Record<string, string> = {
@@ -211,10 +212,10 @@ if (new URLSearchParams(window.location.search).get('kindreds') === '1') {
   const ability = (name: string) => (words[name] ? { name, note: words[name] } : { name });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: 'pack-river', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   world.tables.library_entries.push(
-    entry('option', 'open-lineages', 'Open lineages', { default: 'off', changeLater: 'allow', source: 'p. 12', choices: onOff }),
+    entry('option', 'open-lineages', 'Open lineages', { default: 'off', changeLater: 'warn', source: 'p. 12', choices: onOff }),
     entry('option', 'hill-blood', 'Hill blood', { default: 'off', changeLater: 'allow', source: 'p. 13', choices: onOff }),
     entry('option', 'old-pacts', 'Old pacts', { default: 'closed', changeLater: 'allow', source: 'p. 14', choices: [{ id: 'closed', name: 'Closed' }, { id: 'some', name: 'Some' }, { id: 'open', name: 'Open' }] }),
-    entry('option', 'drowned-compact', 'The drowned compact', { default: 'off', changeLater: 'allow', source: 'p. 15', choices: onOff }),
+    entry('option', 'drowned-compact', 'The drowned compact', { default: 'off', changeLater: 'warn', source: 'p. 15', choices: onOff }),
     entry('option', 'torch-smoke', 'Torch smoke', { default: 'off', changeLater: 'allow', source: 'p. 16', choices: onOff }),
     entry('race', 'drowned-kin', 'Children of the Drowned Lantern Marshes and Their Kin', { optionalAbilities: { whenOption: 'drowned-compact=on', abilities: ['Bog sight', 'Reed step', 'Lantern eye'].map(ability) } }),
     entry('race', 'fenfolk', 'Fenfolk', {
