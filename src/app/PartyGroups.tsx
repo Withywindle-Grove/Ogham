@@ -14,7 +14,7 @@ import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } 
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup, memberRowOf } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
@@ -390,9 +390,9 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  /** Undoes this person's newest change of a kind on one character's group row (#711; the same Undo as the log). */
+  const undoNewest = async (type: string, actorId: string) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, await memberRowOf(db, actorId)));
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -413,20 +413,22 @@ export function PartyGroups({
     // With one group left, the database makes everyone the party again.
     const after = new Map(members).set(marcher.id, result.value);
     const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup') });
+    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', marcher.id) });
   }
 
   /** Join up: one group joins another, at once, with Undo. */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
+    // One of the joining group (#711): Undo takes back this join, not another group's.
+    const joiner = groups.find((g) => g.number === from)?.ids[0] ?? '';
     setBusy(true);
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp') });
+    show({ text, onUndo: () => void undoNewest('party.joinUp', joiner) });
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order

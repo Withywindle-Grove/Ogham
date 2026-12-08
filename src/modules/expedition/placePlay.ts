@@ -694,6 +694,15 @@ const pieceShowing = (name: string, show: boolean) =>
     },
   });
 
+/**
+ * A piece's show row on a visit (#711): what an eye's toast Undo is on, so Undo on one piece's eye (or a magic item's)
+ * leaves another piece's. Its id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ */
+export async function pieceShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'piece_shows'; id: string }> {
+  const found = await db.from('piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
+  return { table: 'piece_shows', id: (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? '' };
+}
+
 /** Show players, one piece: that group's players see it, after what they already see. */
 export const showPiece = pieceShowing('place.showPiece', true);
 /** Hide from players, one piece. */

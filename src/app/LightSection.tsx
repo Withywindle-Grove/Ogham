@@ -183,9 +183,9 @@ export function useCharacterLight({
     return result.value;
   }
 
-  /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoNewest = (type: string) => async () => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type));
+  /** Undoes this person's newest change of a kind on this character's light (#711; the same Undo as the log). */
+  const undoNewest = (type: string, lightId: string) => async () => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type, { table: 'character_lights', id: lightId }));
     setVersion((v) => v + 1);
     stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
@@ -195,7 +195,7 @@ export function useCharacterLight({
 
   async function lightIt(option: LightOption) {
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light')() });
+    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.id)() });
     return !!lit;
   }
 
@@ -207,13 +207,13 @@ export function useCharacterLight({
 
   async function refill() {
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
+    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
   }
 
   async function refillAndLight(option: LightOption) {
     const left = fuelLeft(lines, option.type.fuel);
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
+    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
     return !!done;
   }
 
@@ -260,12 +260,12 @@ export function useCharacterLight({
     refillAndLight,
     douse: async () => {
       const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse')() });
+      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse', done.id)() });
     },
     keepLit: async (on: boolean) => {
       const done = await run(keepLightLit, { character, light: row, keep: on });
       // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit')() });
+      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.id)() });
     },
     reload: () => {
       setVersion((v) => v + 1);

@@ -229,7 +229,7 @@ export function PlaceRulesSheet({
     setBusy(false);
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name) });
+    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name, result.value) });
   }
 
   return (
@@ -326,8 +326,9 @@ export function useStandInCheck({
     setVersion((v) => v + 1);
     onChanged();
   };
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));
+  /** Undoes this person's newest change of a kind on one switch row (#711): one rule's switch, not another's. */
+  const undoNewest = async (type: string, switchId: string | null) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, { table: 'place_rule_switches', id: switchId ?? '' }));
     reread();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -351,7 +352,7 @@ export function useStandInCheck({
     if (!result.ok) return show({ text: result.message, error: true });
     show({
       text: on ? `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is in force again.` : `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is off. ${capital(setting)} applies here.`,
-      onUndo: () => void undoNewest(setCheckInForce.name),
+      onUndo: () => void undoNewest(setCheckInForce.name, result.value),
     });
   }
 
