@@ -47,6 +47,12 @@ export interface CampaignSetting {
    * hand: read as none.
    */
   xpTables?: ResolvedEntry[];
+  /**
+   * The kindreds after stacking (one per id: the copy the stack keeps) with their fields as the pack wrote them, before
+   * any option is read (kindred abilities line, ka-2): the rule row's line compares them under each choice
+   * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
+   */
+  racesAsWritten?: ResolvedEntry[];
   /** The rules sets with their optional rules applied, lowest in the stack first. */
   rulesSets: Record<string, unknown>[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -301,6 +307,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     calendar: calendar && typeof calendar === 'object' && !Array.isArray(calendar) ? (calendar as Record<string, unknown>) : null,
     all: resolved,
     traitListsInFull: inFull.filter((e) => e.kind === 'traitList').map(titled),
+    racesAsWritten: stacked.filter((e) => e.kind === 'race'),
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,

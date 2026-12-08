@@ -2,7 +2,7 @@
 // #780). Invented packs only (hard rule 2): Fen Rules' rules "Open lineages", "Hill blood", "Old pacts" and "The
 // drowned compact"; kindreds Fenfolk, Hillfolk, Marsh-kin; abilities Bog sight, Reed step, Lantern eye, Stone sense.
 import { describe, expect, it } from 'vitest';
-import { kindredAbilityLines, kindredChanges, kindredChangeWords, kindredLineWords, kindredPopUpTitle, kindredsAllowedAt, kindredsOf, joinNames, LINE_CUT, type KindredInput, type RuleInput } from './kindredLines.ts';
+import { abilityWords, kindredAbilityLines, kindredChanges, kindredChangeWords, kindredLineWords, kindredPopUpTitle, kindredsAllowedAt, kindredsOf, joinNames, LINE_CUT, setupKindredReading, type KindredInput, type RuleInput } from './kindredLines.ts';
 import { raceInPlay } from './raceOptions.ts';
 
 const ability = (name: string) => ({ name, effect: `${name}: the pack's words.` });
@@ -211,5 +211,34 @@ describe('the "Change <rule>?" pop-up: gained and lost (ka-8)', () => {
     });
     const changes = kindredChanges([k], { 'old-pacts': 'open', 'pact-gifts': 'on' }, { 'old-pacts': 'closed', 'pact-gifts': 'off' });
     expect(kindredChangeWords(changes)).toEqual(['Marsh-kin characters gain Stone sense.', 'Marsh-kin characters lose Reed step and Lantern eye.']);
+  });
+});
+
+describe('the rows’ reading (ticket #781)', () => {
+  // Purpose: the pop-up shows an ability's note, plain or in blocks, else its blurb, else nothing (C5: the name alone).
+  it('an ability’s words', () => {
+    expect(abilityWords({ name: 'Bog sight', note: ' Sees through mist. ' })).toBe('Sees through mist.');
+    expect(abilityWords({ name: 'Bog sight', note: { blocks: [{ p: 'Sees through mist.' }] } })).toBe('Sees through mist.');
+    expect(abilityWords({ name: 'Reed step', blurb: 'Moves through reeds.' })).toBe('Moves through reeds.');
+    expect(abilityWords({ name: 'Lantern eye' })).toBe('');
+  });
+
+  // Purpose: set-up step 3 reads its draft choices as an attached campaign would: a rule with no choice made at its
+  // default, under its bare id and its pack's keys, so a second pack's cross-pack key counts on it (cl-1); a kindred the
+  // pack's gate keeps out gives no line (ka-4).
+  it('set-up step 3: the draft choices, the pack keys and the allowed kindreds', () => {
+    const opt = (id: string) => ({ kind: 'option', packEntryId: id, name: 'Open lineages', data: { id, name: 'Open lineages', default: 'off', choices: onOff } });
+    const race = (id: string, name: string, data: Record<string, unknown>) => ({ kind: 'race', packEntryId: id, name, data: { id, name, ...data } });
+    const fen = { packId: 'row-fen', kind: 'setting' as const, metaId: 'fen-rules', refId: 'fen-rules', optionChoices: {}, entries: [opt('open-lineages'), race('fenfolk', 'Fenfolk', fenfolk.data)] };
+    const zine = { packId: 'row-zine', kind: 'homebrew' as const, metaId: 'reed-zine', optionChoices: {}, entries: [race('hillfolk', 'Hillfolk', { byOption: { 'fen-rules:open-lineages=on': { abilities: [ability('Stone sense')] } } })] };
+    const rule = { id: 'open-lineages', name: 'Open lineages', choices: onOff };
+    const text = (packs: (typeof fen | typeof zine)[], current: string) => setupKindredReading(packs).lines('row-fen', rule, current).map((l) => l.words.text);
+    expect(text([zine, fen], 'off')).toEqual(['Turning it on also gives Hillfolk: Stone sense; Fenfolk: Bog sight and Reed step.']);
+    expect(setupKindredReading([zine, fen]).lines('row-fen', rule, 'on')[0]!.title).toBe('Open lineages also gives');
+    // A kindred the gate keeps out (a pick list it is off) is left out.
+    const groups = [{ id: 'kin-list', name: 'Kindreds', mode: 'pickMany' as const, of: 'races' as const }];
+    const listed = zine.entries.map((e) => ({ ...e, data: { ...e.data, group: 'kin-list' } }));
+    const gated = { ...zine, groups, entries: listed, optionChoices: { '$pick:hillfolk': 'off' } };
+    expect(text([gated, fen], 'off')).toEqual(['Turning it on also gives Fenfolk: Bog sight and Reed step.']);
   });
 });

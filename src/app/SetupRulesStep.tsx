@@ -26,6 +26,7 @@ import {
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
 import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
+import type { KindredReading } from '../modules/library/kindredLines.ts';
 import { CreationStep } from '../ui/creation.tsx';
 import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
@@ -64,6 +65,7 @@ export const changedTotal = (sources: readonly RuleSource[]) => offeredSources(s
 export function SetupRulesStep({
   sources,
   kindsAllowed,
+  kindreds,
   noPacks,
   encumbrance,
   onChoices,
@@ -86,6 +88,8 @@ export function SetupRulesStep({
    * them: a list's "nobody can make a character" counts every pack ("Count every pack", ruled 4 December).
    */
   kindsAllowed?: ReadonlySet<PickOf>;
+  /** The kindred abilities each rule gives (ka-6): the picked packs' allowed kindreds and draft choices (`setupKindredReading`). */
+  kindreds?: KindredReading;
   /** True when no pack was picked. */
   noPacks: boolean;
   /**
@@ -150,6 +154,7 @@ export function SetupRulesStep({
       manual={rule.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(rule)}
+      gives={kindreds?.lines(source.packId, { id: rule.id, name: rule.name, choices: own.choices ?? rule.choices }, decidedAbove(clashes, source.packId, rule) ? null : choiceOf(rule, source.choices))}
       onChoose={(choiceId) => choose(source, rule.id, choiceId)}
     />
   );
