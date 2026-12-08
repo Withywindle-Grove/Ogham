@@ -49,3 +49,16 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-10: tapping a character's XP (player and GM) shows a table of where it came from: each bucket's part and each bonus (the prime bonus named).
 - ⚑ lu-11: a party table shows how the share-out was split: each character's share, and each retainer's or follower's part at the fraction the pack gives; the same table for treasure in Split Loot, so nobody wonders why their share is smaller.
 - ⚑ lu-12 (Q4 = A): the pack's one-level-per-session rule is applied by the app (the excess is lost as the pack says), shown as "Capped · N lost", with Keep for a house rule. Rare, but modelled.
+
+## Step 4: Ready to level, and the gate
+**At the table:** Odo taps "▲ Ready to level"; training is on.
+**Proposed:** a short card in place of the preview names what is still needed, one row each with Rules ›; with no gate the preview opens at once. The place gate sits on the XP award; the time and requirement gates sit on taking the level.
+**Question 5:** is that split right? **Question 6:** while a gate holds the level: A the badge stays and the card explains; B the badge changes; C both.
+
+**Francis:** "ready to level should appear as a notice. If the mentor rule is on, or some other rule that requires downtime that should be explicit and the notification should also appear at the downtime screen (when we build it)"
+**Francis:** "5. correct (remember that other settings may have different gates or no gate)"
+**Francis:** "6. A"
+
+- ⚑ lu-13: "Ready to level" is a notice in the player's Notices box; when a rule needs downtime (a mentor, or another), the notice says so plainly, and it shows on the downtime screen too, once that screen is built.
+- ⚑ lu-14 (Q5): the place gate holds the XP award; the time and requirement gates hold taking the level. Each setting has its own gates, or none: the pack says.
+- ⚑ lu-15 (Q6 = A): one badge; the card names what is still needed.
