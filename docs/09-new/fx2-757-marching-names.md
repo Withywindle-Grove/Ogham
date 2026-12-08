@@ -1,1 +1,0 @@
-- 2026-12-07 — [ui] On a phone the marching order keeps its ranks: each rank a box, two places a line, not frame 72-P4's four cards in one grid with no ranks (FX2-16 #757 ⚑1, Claude, phone layouts being Claude's to approve) — dropping the ranks would remove ranks and hold-to-move-a-rank on a phone, and no ruling of this loop changes them.

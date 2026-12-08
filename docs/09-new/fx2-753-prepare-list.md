@@ -1,1 +1,0 @@
-- 2026-12-07 — [words] Prepare with nothing chosen keeps the built line, "Level 1, 3 a day. None chosen", not frame 72-P6's and story 62's "0 of 3 prepared" (#753 review, Francis: A) — one style on every screen, as built.
