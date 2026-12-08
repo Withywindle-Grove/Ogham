@@ -453,6 +453,32 @@ export const endSession = defineCommand({
   run: (db, _user, input) => rpcRow(db.rpc('end_session', { session: input.session.id, seen_version: input.session.version }), toSession),
 });
 
+/**
+ * Set the session number (FX2-14, item 12; fx2-2, fx2-25, B28): the GM's, on the running session, else the latest. A
+ * whole number of 1 or more; one used before is allowed (both stay in the log, each with its date). The next session
+ * started takes the latest's number plus 1. Logged; Undo is the log's reversing event.
+ */
+export const setSessionNumber = defineCommand({
+  name: 'session.setNumber',
+  target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input) => rpcRow(db.rpc('set_session_number', { campaign: input.campaignId, new_number: input.number }), toSession),
+});
+
+/** One session's number and when it started (the numbers' pop-up reads them to say a number is used; fx2-25). */
+export interface SessionNumberRow {
+  id: string;
+  number: number;
+  startedAt: string;
+}
+
+/** The campaign's sessions (not undone), newest first; null if they couldn't be loaded. */
+export async function loadSessionNumbers(db: Db, campaignId: string): Promise<SessionNumberRow[] | null> {
+  const { data, error } = await db.from('sessions').select('id, number, started_at').eq('campaign_id', campaignId).eq('undone', false).order('started_at', { ascending: false });
+  if (error) return null;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ id: String(r.id), number: Number(r.number), startedAt: String(r.started_at) }));
+}
+
 /** Start expedition's answer: the expedition, and how many pieces came back shown at its Where? (0: none, or new). */
 export type Started = Expedition & { backShown: number };
 
@@ -738,7 +764,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

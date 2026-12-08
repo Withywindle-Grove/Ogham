@@ -1216,6 +1216,15 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // The afternoon of day 2 (the morning starts at 06:00 and a part is 8 hours): past the first day, so the date line is no longer the tap that sets the hour.
   world.tables.campaign_clocks.find((c) => c.campaign_id === quay)!.seconds = (24 + 14) * HOUR;
   sessionUnderWay(quay);
+  // The session number (FX2-14, #755; page 72, 72-G2 and G3), only with ?sessionNo=N: the running session is session N,
+  // after sessions 1 to 3 (ended, one a day earlier each), so the pop-up can say a number is used; N=999 the messy case.
+  const sessionNo = Number(new URLSearchParams(window.location.search).get('sessionNo') ?? 0);
+  if (sessionNo >= 1) {
+    for (const n of [1, 2, 3]) {
+      world.tables.sessions.push({ id: `session-quay-${n}`, campaign_id: quay, number: n, started_at: `2026-10-2${n}T09:00:00Z`, ended_at: `2026-10-2${n}T13:00:00Z`, started_by: gm, ended_by: gm, undone: false, version: 1 });
+    }
+    world.tables.sessions.find((s) => s.id === `session-${quay}`)!.number = sessionNo;
+  }
   // The Depart sheet's Where? with Locations (plan scene-point-to-point B7; page 24, DP1), only with ?places=isle: an
   // adventure pack of two Areas and their Locations, one name long enough to wrap. Names are invented. The Harbour's
   // Locations are out of order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a).

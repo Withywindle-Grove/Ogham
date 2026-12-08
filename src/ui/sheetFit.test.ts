@@ -58,7 +58,7 @@ describe('pop-ups fit the screen (FX2-7)', () => {
   });
 
   it("the phone's sheet from the foot is at most 90% high, as built", () => {
-    expect(css).toMatch(/\.dialog--sheet,\n\s+\.dialog--sheet\.dialog--wide \{[^}]*max-height: 90dvh;/);
+    expect(css).toMatch(/\.dialog--sheet,\r?\n\s+\.dialog--sheet\.dialog--wide \{[^}]*max-height: 90dvh;/);
   });
 
   it('the head and the foot stay in view while the words scroll, on the card’s own colour', () => {
