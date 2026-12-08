@@ -227,8 +227,7 @@ describe('an ability gated by its option, on the screens (plf-11)', () => {
     // Steady flame is the only pinned one shown: its pop-up has no Move up or Move down (no hidden one to step to).
     await user.click(within(list).getByRole('button', { name: /^Steady flame/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Steady flame' }));
-    expect(sheet.queryByRole('button', { name: 'Move up' })).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Move down' })).toBeNull();
+    expect(sheet.queryByRole('group', { name: 'Order in At hand' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Close' }));
     await openFullSheetFromMenu(user);
     const abilities = await screen.findByRole('region', { name: 'Abilities' });

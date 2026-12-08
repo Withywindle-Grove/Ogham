@@ -2284,8 +2284,22 @@ function SheetView({
   // On the Player tab a pinned ability or trait is in the right column's list (row P3; pg28-3, ⚑ 26): it leaves its
   // foot row's line, so each thing shows once; the row still opens every one, a pinned one with the Pinned mark.
   const pinnedHere = new Set(hosted && pins ? pins.names : []);
-  // Every ability and trait the foot's rows hold: an entry of one of them is pinnable (euf-2).
-  const pinnableNames = new Set([...abilityRows, ...traitsRows].map((r) => r.name));
+  // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
+  // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
+  // none (B1).
+  const pickedRows: PinnableRow[] = pickedGroups.flatMap((g) =>
+    g.entries.map((e) => ({ key: `picked:${e.key}`, name: e.name, onOpen: () => setEntry(e) })),
+  );
+  const pinnableRows: PinnableRow[] = [
+    ...[...abilityRows, ...traitsRows].map((r) => ({
+      key: r.key,
+      name: r.name,
+      ...(r.onOpen ? { onOpen: r.onOpen } : {}),
+      ...(r.roll ? { roll: r.roll } : {}),
+    })),
+    ...pickedRows,
+  ];
+  const pinnableNames = new Set(pinnableRows.map((r) => r.name));
   const footLine = (rows: readonly { name: string }[]) => {
     const left = rows.filter((r) => !pinnedHere.has(r.name));
     return left.length > 0 ? summaryLine(left.map((r) => r.name)) : "All pinned: they are in the list above";
@@ -2687,12 +2701,7 @@ function SheetView({
             : null,
       },
       rest: [abilitiesBlock, traitsBlock, patronBlock, magicBlock, notes],
-      pinnable: [...abilityRows, ...traitsRows].map((r) => ({
-        key: r.key,
-        name: r.name,
-        ...(r.onOpen ? { onOpen: r.onOpen } : {}),
-        ...(r.roll ? { roll: r.roll } : {}),
-      })),
+      pinnable: pinnableRows,
     })
   ) : (
     <>
@@ -2753,7 +2762,7 @@ function SheetView({
           backLabel="Got it"
           asSheet
           // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with Move up and Move down (pg28-7, frame M4e).
+          // and a pinned one's ends with the moves, "Order in At hand" (pg28-7; fx2-1 item 4, frame 72-B1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
           {...(pins && pinnedHere.has(entry.name)
             ? { extra: pins.moves(entry.name, [...pinnableNames]) }

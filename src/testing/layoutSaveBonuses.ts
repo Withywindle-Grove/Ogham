@@ -195,3 +195,13 @@ export function withTraitBonuses(head: string, kind: string, data: Record<string
   const byLevel: Record<number, number> = { 1: 11, 3: 12 };
   return { ...data, progression: (data.progression as Record<string, unknown>[]).map((row) => (typeof row.level === 'number' && byLevel[row.level] ? { ...row, armourClass: byLevel[row.level] } : row)) };
 }
+
+// The star and the moves heads (FX2-6, #747; page 72, frame 72-B1, approved 2026-12-07; used by layoutP1Character.ts),
+// with the two gifts picked as `traits` picks them: `starmoves`, three pinned, Oath of light, the 48-letter picked gift
+// (the long name in the middle, so its pop-up has both moves) and Steady flame; `starfull`, the pins at their limit
+// (24, spells no longer in the book, so the list shows none of them), so a star says why it can't pin.
+export const isStarHead = (head: string): boolean => head === 'starmoves' || head === 'starfull';
+export const starPins = (head: string) =>
+  head === 'starfull'
+    ? Array.from({ length: 24 }, (_, i) => ({ kind: 'spell', key: `p1-gone-spell-${i}` }))
+    : [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: P1_LONG_TRAIT }, { kind: 'trait', key: 'Steady flame' }];

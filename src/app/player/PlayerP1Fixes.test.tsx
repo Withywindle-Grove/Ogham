@@ -340,8 +340,8 @@ describe('the Player screen brought to frame P1', () => {
     // Its own pop-up (the entry) ends with Move up, the last pinned one having no Move down.
     await user.click(row);
     const entry = await screen.findByRole('dialog', { name: 'Oath of light' });
-    expect(within(entry).queryByRole('button', { name: 'Move down' })).toBeNull();
-    await user.click(within(entry).getByRole('button', { name: 'Move up' }));
+    expect(within(entry).queryByRole('button', { name: 'Move Oath of light down in At hand' })).toBeNull();
+    await user.click(within(entry).getByRole('button', { name: 'Move Oath of light up in At hand' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === id)!.pins).toEqual([
       { kind: 'trait', key: 'Oath of light' },
       { kind: 'trait', key: 'Steady flame' },
