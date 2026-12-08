@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 75, the level-up loop, sitting A (party XP, the share-out, the gate, training, the preview, the GM's exception). Drawn 2026-12-08; pass 2 the same day on the built app's parts, after Francis's notes; not yet approved</title>
+<title>December: page 75, the level-up loop, sitting A (party XP, the share-out, the gate, training, the preview, the GM's exception). Drawn 2026-12-08, pass 2 the same day on the built app's parts; tablet approved by Francis 2026-12-08 ("approved", pass 2; dice entry A); phones approved by Claude after the audit</title>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
@@ -424,6 +424,7 @@
   .who { align-items:flex-start; }
   .who .mop { width:calc(var(--space-8) + var(--space-6) + var(--space-2)); }
   .who .mop .nm2 { overflow-wrap:break-word; }
+  .pop .seg3 { display:inline-flex; }
 </style>
 </head>
 <body>
@@ -699,7 +700,7 @@ const P5 = phoneDev('75-P5-give-to-375', 'Scene', 'Fenwatch keep', '', { pop: to
 const P6 = phoneDev('75-P6-give-xp-375', 'Scene', 'Fenwatch keep', '', { pop: givePop(false), tabs: ['Scene', 'Players', 'Rules'] });
 const F = '<span class="flag">⚑</span>';
 const qs = [
-  ['1', 'Entering a roll made at the table', 'Three ways, side by side in R: <b>A</b> the stepper creation uses for hit points (−, the average, +; type to change it); <b>B</b> an Enter roll button that opens the shared roll pop-up; <b>C</b> an empty field beside the roll line. The other frames draw A.', 'A: one tap when the roll is near the average, no pop-up, and the same part creation already uses.'],
+  ['1', 'Entering a roll made at the table', 'Three ways, side by side in R: <b>A</b> the stepper creation uses for hit points (−, the average, +; type to change it); <b>B</b> an Enter roll button that opens the shared roll pop-up; <b>C</b> an empty field beside the roll line. The other frames draw A.', '<b>Ruled, Francis 8 Dec: A.</b>'],
   ['2', 'Who shares: people who never share', 'Ash, a hireling, is drawn left out with “No share: a hireling”, so the GM sees why. The other way: hirelings not shown at all.', 'Show them, left out, as drawn.'],
   ['3', 'Party XP in “Give to”', 'One sheet: Party XP is a circle beside the people; picking it clears them (G2).', 'As drawn.'],
   ['4', 'The preview’s shape', 'A whole-screen sheet, as Prepare is built: hit points and what changes at the left, abilities and choices at the right, Confirm in the foot (E1).', 'As drawn.'],
@@ -724,7 +725,7 @@ const critTable = `<table class="sc"><tr><th>Heuristic</th><th>0 to 4</th><th>Wh
 document.getElementById('out').innerHTML = `
 <h1>Page 75: the level-up loop, sitting A</h1>
 <div class="note">
-<p><b>Pass 2, drawn 2026-12-08, not yet approved.</b> Ruling: <code>../../rulings/level-up-loop-a-2026-12-08.md</code> (lu-1 to lu-32); the walk: <code>../../notes/level-up-dry-run-notes.md</code>; the intent: <code>../../../intents/level-up-loop-2026-12-08.md</code>.</p>
+<p><b>The tablet frames: approved by Francis, 2026-12-08</b> (“huge improvement. dice roll A”, then “approved”, on pass 2). The ⚑ below are settled as drawn; ⚑ 1 is A. <b>The phone frames: approved by Claude, 2026-12-08</b>, after the audit at the end of this page.</p><p><b>Pass 2, drawn 2026-12-08.</b> Ruling: <code>../../rulings/level-up-loop-a-2026-12-08.md</code> (lu-1 to lu-32); the walk: <code>../../notes/level-up-dry-run-notes.md</code>; the intent: <code>../../../intents/level-up-loop-2026-12-08.md</code>.</p>
 <p><b>What pass 2 changed, from Francis’s notes on pass 1:</b> every frame now sits on the built app as page 72 draws it (the Player tab, the GM’s Scene, the book pop-ups, the Prepare sheet), not on page 68’s creation shell; every table is a book table (the accent caption, banded rows, the character’s own row bold); the pack’s own words show in italics with the book’s page, where the pack has them; Who trains is a sheet in stages (Alone or With a mentor, then the mentors in a pop-up); new abilities are the Player tab’s rows; Give XP has an XP or A level toggle, and “To” opens a sheet where the party is picked; Who shares and Give to use the marching order’s circles; the dice tiles are gone, with three ways to enter a roll for Francis to pick from ${F} 1.</p>
 <p><b>Invented data</b> (hard rule 2). Wren, a Bog folk Lantern Warden at level 3 (6,380 of 6,400 XP); Odo, a hedge caster; Sister Hale, a priest of the Heron Mother; Pip, Odo’s retainer at a half share; Ash, a hireling. The village is Brindle, the coin herons, the book “Fen Almanac”. The italic lines stand for the pack’s own words and are invented here. Tablet landscape first (Francis approves), then messy data, then the phone (Claude’s to approve, after <code>impeccable audit</code>). Light on the left, dark on the right.</p>
 </div>
@@ -756,7 +757,7 @@ ${frame('75-E2', '<b>All done.</b> The roll changed to 3; the knack picked, with
 ${frame('75-E3', '<b>Sister Hale at level 10.</b> A set gain, no roll, the reason said; the garb tier into her pack, free (lu-27); nothing to choose.', pair(E3))}
 
 <h1>R. Entering a roll: three ways ${F} 1</h1>
-<div class="note"><p>Francis did not like the tiles. Each way below keeps the roll at the table and the number in the app. <b>A</b> (recommended): the stepper creation already uses for hit points and starting coin: it opens on the average and says so; − and + for a near roll, or type it. <b>B</b>: an Enter roll button that opens the shared roll pop-up (RollPrompt): one more tap, and the sheet shows “?” until then. <b>C</b>: an empty field beside the roll line: a tap and the keypad, nothing pre-filled, so nothing is taken by accident.</p></div>
+<div class="note"><p>Francis did not like the tiles. Each way below keeps the roll at the table and the number in the app. <b>A</b> (Francis chose A, 8 Dec): the stepper creation already uses for hit points and starting coin: it opens on the average and says so; − and + for a near roll, or type it. <b>B</b>: an Enter roll button that opens the shared roll pop-up (RollPrompt): one more tap, and the sheet shows “?” until then. <b>C</b>: an empty field beside the roll line: a tap and the keypad, nothing pre-filled, so nothing is taken by accident.</p></div>
 ${frame('75-RA', '<b>A. The stepper, on the average.</b>', pair(RA))}
 ${frame('75-RB', '<b>B. Enter roll, then the shared pop-up.</b>', pair(RB) + '<div style="height:var(--space-4)"></div>' + pair(RBpop))}
 ${frame('75-RC', '<b>C. A field beside the roll.</b>', pair(RC))}
@@ -775,7 +776,7 @@ ${frame('75-G4', '<b>The player.</b> The notice “Level 4 · From the GM”; th
 ${frame('75-M1', '<b>A big share-out, the one-level limit, a 45-letter name.</b> Wren capped: “Capped · 1,781 lost” under her name, Keep beside her total (lu-12).', pair(M1))}
 ${frame('75-M2', '<b>Nothing waiting.</b> The empty sheet says what fills it.', pair(M2))}
 
-<h1>P. The phone, 375 by 812 (Claude’s to approve, after the audit)</h1>
+<h1>P. The phone, 375 by 812: approved by Claude, 8 Dec, after the impeccable audit</h1>
 ${frame('75-P1, P2', '<b>The whole-screen sheets in one column.</b> Share party XP, then the preview; the foot stays.', pair(P1) + '<div style="height:var(--space-4)"></div>' + pair(P2))}
 ${frame('75-P3, P4', '<b>Training as a bottom sheet;</b> the mentors over it.', pair(P3) + '<div style="height:var(--space-4)"></div>' + pair(P4))}
 ${frame('75-P5, P6', '<b>Give to, then Give XP or a level.</b>', pair(P5) + '<div style="height:var(--space-4)"></div>' + pair(P6))}
@@ -792,6 +793,15 @@ ${critTable}
 <li><b>Low. Leaving a person out says nothing after the tap</b> (B2). The circle goes dashed and the split changes. Fix offered: the split table’s row goes away and its sum changes, which is enough; no toast. (<code>clarify</code>)</li>
 <li><b>Low. A cost above the purse is not drawn</b> (D3). Fix offered: the cost line says “Wren has 210 herons: 390 short”, and Ask the GM stays tappable (the GM may lend). (<code>harden</code>)</li>
 </ol></div>
+<h1>Phone audit (impeccable)</h1>
+<div class="note"><p><b><code>audit</code> on P1 to P6</b> (the 375 px rules, Hallmark’s rules where they fit), by the drawer, 8 Dec, light and dark. Measured by script: every frame 375 by 812, nothing past either edge; words 14 px or more; every button and row 44 px or more; no script errors.</p>
+<ol start="5">
+<li><b>Low. The XP or A level control ran the sheet’s full width with its two buttons at the left</b> (P6, G1). Fixed in this pass: the control is as wide as its buttons.</li>
+<li><b>Low. Give to wraps to two rows on a phone</b> (P5): Pip alone on the second. Right as drawn: the circles keep their size and the names stay whole.</li>
+<li><b>Low. The preview’s choices are below the fold</b> (P2). The foot stays, says what is left, and Confirm stays tappable (rule 10), so nothing is missed. As drawn.</li>
+<li><b>Low. A long mentor name takes two lines</b> (P4). Whole, not cut, as the marching order does. As drawn.</li>
+</ol>
+<p><b>Phone verdict:</b> approvable; approved. Findings 1 to 4 (tablet) go to the spec as build notes: the whole split row opens where-from (1); a cost above the purse says how short (4).</p></div>
 `;
 </script>
 </body>
