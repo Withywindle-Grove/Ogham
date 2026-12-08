@@ -2957,23 +2957,24 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
     { id: 'jewellery', name: 'Jewellery' },
   ];
   rules.itemQualities = [
-    { name: 'Missile', text: 'Thrown or shot: short range +1 to hit, long range −1 to hit. Uses sling stones.' },
-    { name: 'Blunt', text: 'Strikes without an edge: may be used by those who shed no blood.' },
+    { name: 'Missile', text: 'Close: +1 to hit. Far: −2 to hit.' },
+    { name: 'Blunt', text: 'Strikes without an edge.' },
+    { name: 'Quiet', text: 'Makes no sound.' },
+    { name: 'Snag', text: 'Catches in brush.' },
     { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
     { name: 'Melee', text: 'Used hand to hand.' },
-    { name: 'Brace', text: 'Set against a charge, it strikes first and deals double damage.' },
   ];
   const stones = { id: 'sling-stone', name: 'Sling stones', category: 'ammunition', unitName: 'sling stone', pluralName: 'sling stones', weightCoin: 1 };
   line('line-sling-stones', wren, 'Sling stones', { category: 'ammunition', qty: 12, stack: 20, weight_coin: 1, source_entry_id: 'sling-stone', item_data: stones });
   line('line-reed-sling', wren, 'Reed sling', {
     category: 'weapon',
-    weight_coin: 20,
+    weight_coin: 15,
     equipped: true,
     item_data: {
-      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 20, value: { heron: 2 }, source: 'Fen Almanac, p. 58',
+      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 15, value: { heron: 3 }, source: 'Fen Almanac, p. 58',
       blurb: 'A fen child’s sling.',
       description: 'A cord of twisted reed and a leather cup; a fen child’s first weapon, and a poacher’s last.',
-      weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
+      weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt', 'Quiet', 'Snag'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
       weaponTags: ['Missile', 'Blunt'],
     },
   });
@@ -2999,7 +3000,7 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
     item_data: {
       id: 'eel-spear', name: spear, category: 'weapon', slot: 'hand', hands: 2, weightCoin: 999, value: { heron: 999 },
       description: 'Black bog-oak, iron-shod, with a barbed hook behind the blade for pulling eels and ferrymen out of the water.',
-      weapon: { damage: '1d10', qualities: ['Melee', 'Brace', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
+      weapon: { damage: '1d10', qualities: ['Melee', 'Snag', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
       weaponTags: ['Melee', 'Missile'],
     },
   });

@@ -18,7 +18,7 @@ const fenRules = {
     { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
   ],
 };
-const homebrew = { id: 'reed-homebrew', itemQualities: [{ name: 'Blunt', text: 'May be used by those who shed no blood.' }] };
+const homebrew = { id: 'reed-homebrew', itemQualities: [{ name: 'Blunt', text: 'Makes no sound.' }] };
 const rulesSets = [fenRules, homebrew];
 
 /** Every label the reader gives, in its order: no raw field may be among them. */
@@ -36,10 +36,10 @@ describe('the item fields reader', () => {
         slot: 'hand',
         blurb: 'A cord of twisted reed.',
         description: 'A cord of twisted reed and a leather cup.',
-        weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'] },
+        weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt'] },
         weaponTags: ['Missile', 'blunt'],
-        value: { heron: 2 },
-        weightCoin: 20,
+        value: { heron: 3 },
+        weightCoin: 15,
         source: 'p. 58',
       },
     };
@@ -48,17 +48,17 @@ describe('the item fields reader', () => {
     expect(f.paragraphs).toEqual(['A cord of twisted reed and a leather cup.']);
     expect(f.lines).toEqual([
       { label: 'Weapon', value: 'Reed sling' },
-      { label: 'Damage', value: '1d4' },
+      { label: 'Damage', value: '1d3' },
     ]);
     expect(f.qualities).toEqual([
-      { label: 'Missile', value: '40/80/160. Thrown or shot; uses sling stones.' },
+      { label: 'Missile', value: '30/60/90. Thrown or shot; uses sling stones.' },
       // The highest rules set that names a quality gives its words (B22), matched without regard to case.
-      { label: 'Blunt', value: 'May be used by those who shed no blood.' },
+      { label: 'Blunt', value: 'Makes no sound.' },
     ]);
     expect(f.ammunition).toEqual({ label: 'Ammunition', value: '12 sling stones' });
     expect(f.figures).toEqual([
-      { label: 'Cost', value: '2 herons' },
-      { label: 'Weight', value: '20 coins' },
+      { label: 'Cost', value: '3 herons' },
+      { label: 'Weight', value: '15 coins' },
     ]);
     expect(f.source).toBe('p. 58');
     for (const raw of RAW) expect(labels(f)).not.toContain(raw);
@@ -144,7 +144,7 @@ describe('a quality line', () => {
   it('matches a name in any case, and a quality with figures by its first word', () => {
     expect(qualityLine('BLUNT', [fenRules])).toEqual({ label: 'BLUNT', value: 'Strikes without an edge.' });
     expect(qualityLine('Missile 5-20/21-40', [fenRules])).toEqual({ label: 'Missile', value: '5-20/21-40. Thrown or shot; uses sling stones.' });
-    expect(qualityLine('Missile (40/80/160)', [])).toEqual({ label: 'Missile (40/80/160)' });
+    expect(qualityLine('Missile (30/60/90)', [])).toEqual({ label: 'Missile (30/60/90)' });
     expect(qualityLine('Hooked', rulesSets)).toEqual({ label: 'Hooked' });
   });
 });

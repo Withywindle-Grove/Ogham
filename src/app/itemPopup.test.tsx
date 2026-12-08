@@ -96,7 +96,7 @@ function Sheet({ item, lines = [] }: { item: InventoryLine; lines?: InventoryLin
 
 const fieldLines = (root: ParentNode) => [...root.querySelectorAll('.item-fields .book-line, .item-fields .book-subhead')].map((l) => l.textContent);
 
-const SLING = { category: 'weapon', slot: 'hand', blurb: 'A twisted cord.', description: 'A cord of twisted reed and a leather cup.', weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'] }, weaponTags: ['Missile', 'Blunt'], value: { heron: 2 }, weightCoin: 20 };
+const SLING = { category: 'weapon', slot: 'hand', blurb: 'A twisted cord.', description: 'A cord of twisted reed and a leather cup.', weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt'] }, weaponTags: ['Missile', 'Blunt'], value: { heron: 3 }, weightCoin: 15 };
 const COAT = { category: 'armour', slot: 'armour', armour: { aac: 13, type: 'light' }, qualities: ['Floats'], value: { heron: 30 }, weightCoin: 150 };
 const LANTERN = { category: 'light', description: 'Shuttered on three sides.', fields: { Burns: '4 turns a refill of oil' }, value: { heron: 10 }, weightCoin: 30 };
 const BROOCH = { category: 'jewellery', description: 'A heron in flight.', value: { heron: 40 }, weightCoin: 1 };
@@ -105,7 +105,7 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
   // Purpose: a player reads the same lines for a weapon, armour, gear and treasure in the Pack's pop-up as in Add item's,
   // the stock table's and the weapon skills step's entry, with no raw field.
   it.each([
-    ['Reed sling', SLING, ['Weapon Reed sling', 'Damage 1d4', 'Qualities', 'Missile 40/80/160. Thrown or shot; uses sling stones.', 'Blunt Strikes without an edge.', 'Cost 2 herons', 'Weight 20 coins']],
+    ['Reed sling', SLING, ['Weapon Reed sling', 'Damage 1d3', 'Qualities', 'Missile 30/60/90. Thrown or shot; uses sling stones.', 'Blunt Strikes without an edge.', 'Cost 3 herons', 'Weight 15 coins']],
     ['Reed-plate coat', COAT, ['Armour Light', 'Armour class 13', 'Qualities', 'Floats Worn in water, it keeps its wearer up.', 'Cost 30 herons', 'Weight 150 coins']],
     ['Storm lantern', LANTERN, ['Gear Light', 'Burns 4 turns a refill of oil', 'Cost 10 herons', 'Weight 30 coins']],
     ['Silver heron brooch', BROOCH, ['Treasure Jewellery', 'Value 40 herons', 'Weight 1 coin']],
@@ -125,7 +125,7 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     const stones = line('Sling stones', 'ammunition', { pluralName: 'sling stones' }, { qty: 12, stack: 20, sourceEntryId: 'sling-stone' });
     render(<Sheet item={sling} lines={[stones]} />);
     const lines = fieldLines(screen.getByRole('region', { name: 'Reed sling' }));
-    expect(lines.slice(-3)).toEqual(['Ammunition 12 sling stones', 'Cost 2 herons', 'Weight 20 coins']);
+    expect(lines.slice(-3)).toEqual(['Ammunition 12 sling stones', 'Cost 3 herons', 'Weight 15 coins']);
   });
 
   // Purpose: the item's rows are as built: Give to…, Put in… and Drop, Drop last.

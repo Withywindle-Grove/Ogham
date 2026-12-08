@@ -9,7 +9,7 @@ const words = [
   { name: 'Missile', text: 'Thrown or shot.' },
   { name: 'blunt', text: 'Strikes without an edge.' },
 ];
-const sling = { id: 'reed-sling', name: 'Reed sling', category: 'weapon', weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'] }, weaponTags: ['Missile', 'BLUNT'] };
+const sling = { id: 'reed-sling', name: 'Reed sling', category: 'weapon', weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt'] }, weaponTags: ['Missile', 'BLUNT'] };
 const club = { id: 'reed-club', name: 'Reed club', category: 'weapon', weapon: { damage: '1d4' }, weaponTags: ['Blunt', 'Hooked'] };
 const hook = { id: 'eel-hook', name: 'Eel hook', category: 'weapon', qualities: ['Hooked', 'Barbed'] };
 
