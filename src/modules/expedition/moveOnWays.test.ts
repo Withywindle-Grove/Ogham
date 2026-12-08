@@ -271,6 +271,18 @@ describe('the GM’s read', () => {
     expect(open?.map((r) => r.route.id)).toEqual(['jetty-loft']);
   });
 
+  // Purpose (EB1, #798): a way that waits for the GM to open it (`onlyAfter`) is not among the GM's open routes, with or
+  // without another route waiting for a visit; the routes beside it are as built.
+  it('keeps a way that waits for the GM closed', async () => {
+    const t = await mere();
+    const plain: Route = { id: 'jetty-loft', from: 'jetty', to: 'loft', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }] };
+    const waits: Route = { ...plain, id: 'jetty-crypt', to: 'crypt', onlyAfter: { note: 'Once the bell is rung.' } };
+    const visit: Route = { ...plain, id: 'jetty-attic', opensAfter: 'islet' };
+    const db = t.world.db as unknown as Db;
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: plain }, { route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-loft']);
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }, { route: visit }], new Map()))?.map((r) => r.route.id)).not.toContain('jetty-crypt');
+  });
+
   // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in
   // the pack's order of its links, then by number as numbers (0 before 2, 2 before 10).
   it('orders the GM’s rows by map number, those with none first', async () => {

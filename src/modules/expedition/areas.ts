@@ -4,6 +4,7 @@
 // checker does (scripts/pack-areas.mjs), and the loops that play an Area's mode and its arrival place will.
 // An Area's knowledge is its own `gm.sections` (⚑ B-1 ruled B, 2026-12-01), read as any place's (placeFacts.ts).
 
+import { isPointToPoint, POINT_TO_POINT_ID, type Mode } from './modes.ts';
 import { isArea, isLocation, placeTypeOf, type PackPlace } from './placeTree.ts';
 
 /** The ways an Area is played (lb-19), as a pack writes them. */
@@ -29,6 +30,26 @@ export function readArea(data: unknown, formatVersion: number): AreaFields | nul
   if (!isRecord(data) || !isArea({ type: placeTypeOf(data.type, formatVersion) })) return null;
   const mode = (AREA_MODES as readonly unknown[]).includes(data.mode) ? (data.mode as AreaMode) : null;
   return { mode, arrivalId: words(data.arrivalId) || null };
+}
+
+/**
+ * The method an Area is played by (EB1; spec encounter-loop-b, Solution's table; the spec's one shared rule: Depart,
+ * a crossing and the distance's unit all read it): the id of one of `modes` (the campaign's, as `readExploration` gives
+ * them), or point to point's (`POINT_TO_POINT_ID`).
+ *   - `dungeon`: the mode the pack marks `forArea: "dungeon"`; with no mark, the first mode whose step is a turn (`pace`); with
+ *     none, point to point.
+ *   - `pointToPoint`: the mode marked `forArea: "pointToPoint"`; with no mark, point to point.
+ *   - `settlement` (until the settlement sitting), no mode, or no Area: point to point, as built (p2p-5).
+ * Two modes marked for one kind: the first wins (pack:check names the second). Pure.
+ */
+export function methodOfArea(mode: AreaMode | null | undefined, modes: readonly Mode[]): string {
+  const own = modes.filter((m) => !isPointToPoint(m));
+  if (mode === 'dungeon' || mode === 'pointToPoint') {
+    const marked = own.find((m) => m.forArea === mode);
+    if (marked) return marked.id;
+  }
+  if (mode === 'dungeon') return own.find((m) => m.pace === 'turn')?.id ?? POINT_TO_POINT_ID;
+  return POINT_TO_POINT_ID;
 }
 
 /** A place as the Area rules read it: a pack place's few fields, its type in the new words, its arrival place if an Area. */

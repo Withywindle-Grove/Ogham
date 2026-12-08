@@ -1,6 +1,7 @@
 // The one walk of a pack's references to other entries (spec setting-format A-D10, ticket #363; One shared rule, one
 // function): a kit line (with its oneOf and ifSize swaps, and a kit roll's lines), a trait list's item and spell, a
-// kindred's startingItems, a pick-many member's group, a patch's match.ids, a holds line's itemId and itemRef, and a
+// kindred's startingItems, a pick-many member's group, a patch's match.ids, a holds line's itemId and itemRef, a
+// `statBlockRef` / `itemRef` on a contents line, a treasure line or a person (ZS-T9, EB1), a route's lock's key, and a
 // spell list's spells. The checker's stack check (scripts/pack-stack.mjs) reads it; the importer's resolving of an old
 // id (A-D12) and the core-names-toolkit note below read it too. No other walk of references is written. Pure.
 import { partOf, readParts } from './supplementParts.ts';
@@ -31,7 +32,7 @@ const objects = (value: unknown): [Record<string, unknown>, number][] =>
   Array.isArray(value) ? value.flatMap((v, i): [Record<string, unknown>, number][] => (isObject(v) ? [[v, i]] : [])) : [];
 const texts = (value: unknown): [string, number][] => (Array.isArray(value) ? value.flatMap((v, i): [string, number][] => (isText(v) ? [[v.trim(), i]] : [])) : []);
 
-/** Every reference a pack file makes, in the walk's order (kits, trait lists, kindreds, groups, patches, holds, spell lists). */
+/** Every reference a pack file makes, in the walk's order (kits, trait lists, kindreds, groups, patches, holds, places' and people's setting entries, keys, spell lists). */
 export function packReferences(file: unknown): PackReference[] {
   const refs: PackReference[] = [];
   if (!isObject(file)) return refs;
@@ -89,6 +90,28 @@ export function packReferences(file: unknown): PackReference[] {
       }
     }
   }
+  // A setting entry named from a place's contents line, a person or a treasure line (07 ZS-T9, G-277; EB1, #798), and a
+  // route's key (`locked.keyItemId`, G-173): the stack check names one no pack of the stack has.
+  const named = (owner: PackReference['owner'], at: string, kind: string, value: unknown, path: Path) => {
+    if (!isText(value)) return;
+    const ref = value.trim();
+    const colon = ref.indexOf(':');
+    if (colon < 0) push(owner, at, kind, ref, path);
+    else if (ref.slice(colon + 1).trim()) push(owner, at, kind, ref.slice(colon + 1).trim(), path, { pack: ref.slice(0, colon).trim() });
+  };
+  const settingRefs = (owner: PackReference['owner'], at: string, line: Record<string, unknown>, path: Path) => {
+    named(owner, at, 'statBlock', line.statBlockRef, [...path, 'statBlockRef']);
+    named(owner, at, 'item', line.itemRef, [...path, 'itemRef']);
+  };
+  for (const [place, p] of objects(file.locations)) {
+    const owner = { part: 'locations', id: label(place) };
+    for (const [line, i] of objects(place.contents)) settingRefs(owner, `locations: "${label(place)}": contents line ${i + 1}`, line, ['locations', p, 'contents', i]);
+    for (const [line, i] of objects(place.treasure)) settingRefs(owner, `locations: "${label(place)}": treasure line ${i + 1}`, line, ['locations', p, 'treasure', i]);
+  }
+  for (const [person, n] of objects(file.npcs)) settingRefs({ part: 'npcs', id: label(person) }, `npcs: "${label(person)}"`, person, ['npcs', n]);
+  for (const [route, r] of objects(file.routes))
+    if (isObject(route.locked) && isText(route.locked.keyItemId))
+      push({ part: 'routes', id: label(route) }, `routes: "${label(route)}": locked.keyItemId`, 'item', route.locked.keyItemId.trim(), ['routes', r, 'locked', 'keyItemId']);
   for (const [list, l] of objects(file.spellLists))
     for (const [level, v] of objects(list.levels))
       for (const [id, j] of texts(level.spells))

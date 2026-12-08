@@ -9,7 +9,7 @@
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { withHiddenFields } from '../library/library.ts';
-import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
+import { obstacleOf, readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
@@ -60,7 +60,8 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
   const now = (id: string) => renames.get(id) ?? id;
   const waitedFor = new Set(routes.flatMap(({ route }) => (route.opensAfter ? [now(route.opensAfter)] : [])));
-  if (waitedFor.size === 0) return [...routes];
+  // A way that waits for the GM to open it (`onlyAfter`, EB1) is closed until opened; the opening is EB8's.
+  if (waitedFor.size === 0) return routes.filter(({ route }) => routeOpen(route, new Set()));
   // A place made before its entry was renamed keeps the old id (#315 part c): the ids those entries had count too.
   const madeAs = [...waitedFor, ...[...renames].flatMap(([old, id]) => (waitedFor.has(id) ? [old] : []))];
   const places = await allRows((from, to) =>
@@ -80,7 +81,7 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   if (!live) return null;
   const liveIds = new Set(live.map((e) => String(e.id)));
   const visited = new Set(visits.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
-  return routes.filter(({ route }) => routeOpen(route.opensAfter ? { opensAfter: now(route.opensAfter) } : route, visited));
+  return routes.filter(({ route }) => routeOpen(route.opensAfter ? { ...route, opensAfter: now(route.opensAfter) } : route, visited));
 }
 
 /**
@@ -288,7 +289,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     packId,
     whole.flatMap((r) => {
       const route = readRoute(r.entryId, r.data);
-      return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
+      return route ? [{ route, barrier: obstacleOf(route, readBarrier(r.data.barrier, 'gm')) }] : [];
     }),
     renames,
   );

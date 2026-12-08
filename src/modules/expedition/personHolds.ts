@@ -37,10 +37,35 @@ export interface HeldThing {
   magic?: { name: string; text: string; noticed: string };
 }
 
+/**
+ * Coin or a priced lump she carries (07 AS-T4, G-290; EB1): a held line in the hoard's shape, with no `itemId` or
+ * `itemRef`. Coin when it gives `coins`; a priced lump when it gives a `value` and no `coins`. Never counted missing.
+ */
+export interface HeldTreasure {
+  kind: 'coin' | 'lump';
+  /**
+   * Its held key in the log (`heldKey`): the person's id and `lineId`, so a send (EB4) can name it as a thing's key does.
+   * Stable while the pack's lines keep their order; never a row id.
+   */
+  key: string;
+  /** Its id from the pack: its place in her `holds` list, counted from 1 ("holds-3"). */
+  lineId: string;
+  /** The line's words as written, trimmed; '' when none. */
+  text: string;
+  /** The book's note; null when none. */
+  note: string | null;
+  /** Coin: its whole amounts by coin key, as written (hard rule 8; an amount that isn't whole is left out). Null for a lump. */
+  coins: Record<string, number> | null;
+  /** What it is worth (`value`), the GM's alone (pg-1): whole amounts by coin key; null when none. */
+  worth: Record<string, number> | null;
+}
+
 /** Her things, in the pack's order, and how many lines name an item no attached pack has (finding 6: never named). */
 export interface PersonHolds {
   personId: string;
   things: HeldThing[];
+  /** Her coin and priced lumps (EB1, `heldTreasureOf`), in the pack's order; never part of `missing`. */
+  treasure: HeldTreasure[];
   missing: number;
 }
 
@@ -81,6 +106,31 @@ function ranked<T extends { packId: string }>(entries: readonly T[], order: read
   return [...entries].sort((a, b) => rank(a.packId) - rank(b.packId));
 }
 
+const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+/** A coin map's whole amounts, by key; null when it gives none. */
+function amountsOf(value: unknown): Record<string, number> | null {
+  if (!isObject(value)) return null;
+  const out = Object.fromEntries(Object.entries(value).filter(([, n]) => whole(n)));
+  return Object.keys(out).length > 0 ? (out as Record<string, number>) : null;
+}
+
+/** A held line's id from the pack (EB1): its place in her `holds` list, counted from 1. */
+export const heldLineId = (index: number): string => `holds-${index + 1}`;
+
+/**
+ * A held line as coin or a priced lump (07 AS-T4; EB1), or null when it is neither: a line naming an item (`itemId`,
+ * `itemRef`), or one with no `coins` object and no `value` object. `index` is its place in her list; `personId` her id.
+ */
+export function heldTreasureOf(line: unknown, index: number, personId: string): HeldTreasure | null {
+  if (!isObject(line) || text(line.itemId) || text(line.itemRef)) return null;
+  const hasCoins = isObject(line.coins);
+  if (!hasCoins && !isObject(line.value)) return null;
+  const lineId = heldLineId(index);
+  const key = heldKey(personId, lineId);
+  if (!key) return null;
+  return { kind: hasCoins ? 'coin' : 'lump', key, lineId, text: text(line.text), note: text(line.note) || null, coins: hasCoins ? (amountsOf(line.coins) ?? {}) : null, worth: amountsOf(line.value) };
+}
+
 /** The person a piece names ("NPC: <id>"), found by her pack id in the place's own pack first, then the packs' order. */
 export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: string, order: readonly string[], placePack: string | null): T | null {
   return ranked(entries.filter((e) => e.kind === 'npc' && e.packEntryId === personId), order, placePack)[0] ?? null;
@@ -90,7 +140,8 @@ export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: 
  * What she carries (dg-10, dg-15): each `holds` line's item (`itemId` in her own pack only; `itemRef` with its pack
  * dropped, as a shop's stock line, found in her own pack first and then in the packs' order); `qty` a whole number of 1 or more, else 1 (the
  * checker warns); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
- * item twice on her is one thing, the first line kept. Null when she holds nothing.
+ * item twice on her is one thing, the first line kept. A line in the hoard's shape is her coin or a priced lump
+ * (`treasure`, EB1), never counted. Null when she holds nothing.
  */
 export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], order: readonly string[]): PersonHolds | null {
   const lines = isObject(person.data) && Array.isArray(person.data.holds) ? person.data.holds : [];
@@ -103,8 +154,15 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   );
   const own = items.filter((e) => e.packId === person.packId);
   const things: HeldThing[] = [];
+  const treasure: HeldTreasure[] = [];
   let missing = 0;
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    // Coin or a priced lump (AS-T4, EB1): read as such, never counted missing.
+    const lump = heldTreasureOf(line, index, person.packEntryId);
+    if (lump) {
+      treasure.push(lump);
+      continue;
+    }
     const itemId = isObject(line) ? text(line.itemId) : '';
     const id = itemId || (isObject(line) ? bare(text(line.itemRef)) : '');
     const pool = itemId ? own : items;
@@ -122,7 +180,7 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const magic = isObject(line) ? magicItemOf(line) : null;
     things.push({ key, itemId: id, name: text(found.name) || id, qty, note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
   }
-  return { personId: person.packEntryId, things, missing };
+  return { personId: person.packEntryId, things, treasure, missing };
 }
 
 /** Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends). */
