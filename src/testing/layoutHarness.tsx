@@ -539,9 +539,10 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
   // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
-  // stepper). Invented names.
+  // stepper); none: level 1 as given, nothing chosen (72-P6, its line as built, "None chosen"; #753 review, Francis: A).
+  // Invented names.
   const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
-  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long')) {
+  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long' || prepareListFlag === 'none')) {
     (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
     const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
     const one = lore.levels.find((l) => l.level === 1)!;
@@ -550,6 +551,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       for (let n = one.spells.length + 1; n <= 999; n += 1) spell(`fen-chant-${n}`, `Fen chant ${n}`, { range: '30 ft', duration: '1 turn' });
       one.spells.push(...Array.from({ length: 999 - one.spells.length }, (_, i) => `fen-chant-${one.spells.length + i + 1}`));
       row.chosen = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }];
+    } else if (prepareListFlag === 'none') {
+      row.chosen = [];
     } else {
       spell('reed-crown', 'The reed crown of the drowned abbot that sings beneath the black water', { range: 'self', duration: '1 hour' });
       one.spells.push('reed-crown');
@@ -2829,6 +2832,14 @@ if (playersTownFlag !== null) {
     (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
       name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
+}
+
+// ?importFails=1 (FX2-15; the #764 review, V3): the pack's save (`import_pack`) comes back as a dropped connection does,
+// so the Rules library's import card shows its failed state.
+if (new URLSearchParams(window.location.search).get('importFails') === '1') {
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
