@@ -209,8 +209,9 @@ describe("the players' town: Places you know (K1)", () => {
     const real = world.db.rpc.bind(world.db);
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
+    // The town's own read on a player's Scene since perf P3c: its pictures (the pieces come in the store's one read).
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-      name === 'scene_town_pieces' ? held.then(() => real(name as never, args as never)) : real(name as never, args as never)) as never);
+      name === 'scene_town_pictures' ? held.then(() => real(name as never, args as never)) : real(name as never, args as never)) as never);
     open(t);
     const list = await known();
     expect(within(list).getByRole('status', { name: 'Loading the places you know' })).toBeTruthy();
@@ -245,8 +246,9 @@ describe("the players' town: Places you know (K1)", () => {
     const t = await table();
     t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
     const real = world.db.rpc.bind(world.db);
+    // The town's own read on a player's Scene since perf P3c: its pictures (the pieces come in the store's one read).
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-      name === 'scene_town_pieces' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
+      name === 'scene_town_pictures' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     open(t);
     const list = await known();
     expect(await within(list).findByText('Couldn’t load the places you know.')).toBeTruthy();
@@ -338,8 +340,9 @@ describe("the players' town: a place's sheet (K1)", () => {
     const row = await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' });
     await within(await known()).findByText('A squat stone chapel with a brass lantern over its door.');
     const real = world.db.rpc.bind(world.db);
+    // The sheet's own read on a player's Scene since perf P3c: the pictures (the pieces come in the store's one read).
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-      name === 'scene_town_pieces' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
+      name === 'scene_town_pictures' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     await userEvent.click(row);
     const sheet = await sheetOf('1. The Lantern Chapel');
     expect(await within(sheet).findByText('Couldn’t open what you know of this place.')).toBeTruthy();

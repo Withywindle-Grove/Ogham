@@ -220,6 +220,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'mark_spent', timing: 'after' },
       // M5 step 4: the tier line, worked out once at the end of the change (deferred).
       { name: 'settle_load_tier', timing: 'after' },
+      // Perf P1 (#723): the campaign's content-free tick, once per transaction (deferred; it writes only campaign_ticks).
+      { name: 'tick_campaign', timing: 'after' },
     ]);
     expect((await world.playerA.db.rpc('inventory_line_triggers')).error).not.toBeNull();
   });

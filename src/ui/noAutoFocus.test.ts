@@ -28,6 +28,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/TopRow.tsx': 1,
   // Back to the phone's Log tab when the log closes (slice E): a button.
   '/src/app/PlayerScreen.tsx': 1,
+  // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
+  // announcement; never a field.
+  '/src/app/player/PlayerStates.tsx': 1,
   // Back to the GM's Log tab when the log closes (Design on #549): a button.
   '/src/app/GmCampaign.tsx': 1,
   // Back to the Reference button on close; a phone's panel heading on open (never the search field).

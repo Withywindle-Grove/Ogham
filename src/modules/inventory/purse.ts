@@ -73,6 +73,15 @@ export function tooMuchWords(name: string, coin: string, names?: CoinNames): str
   return `${name} can't hold more than 999,999,999 ${names?.[coin] ?? coin}.`;
 }
 
+/**
+ * What a purse holds now, read back from the "short" refusal's words for that purse ("Wren has 8 herons." → "8
+ * herons"), or null for any other words: a spend shown at once says it in its refusal (perf P7b, ⚑ 1: the value now).
+ */
+export function heldNow(message: string, name: string): string | null {
+  const head = `${name} has `;
+  return message.startsWith(head) && message.endsWith('.') && /^\d/.test(message.slice(head.length)) ? message.slice(head.length, -1) : null;
+}
+
 /** A database refusal as a result: "short" and "too much" in the approved words (the setting's coin name), the rest as usual. */
 export function purseResult(error: { code?: string; message: string; details?: string | null } | null, names?: CoinNames): CommandResult<null> {
   if (!error) return ok(null);
@@ -108,7 +117,11 @@ export async function loadStashCoin(db: Db, campaignId: string, locationId: stri
 /** A purse row's coins as whole numbers of 1 or more (anything else left out); null for no row or an error. */
 function wholeCoins({ data, error }: { data: { coins: Json } | null; error: unknown }): Coins | null {
   if (error || !data) return null;
-  const coins = data.coins;
+  return coinsOf(data.coins);
+}
+
+/** A purse's stored coins as whole numbers of 1 or more, anything else left out (the campaign store's purses too, perf P5). Pure. */
+export function coinsOf(coins: unknown): Coins {
   if (typeof coins !== 'object' || coins === null || Array.isArray(coins)) return {};
   const whole: Record<string, number> = {};
   for (const [key, n] of Object.entries(coins)) if (typeof n === 'number' && Number.isInteger(n) && n > 0) whole[key] = n;
@@ -154,10 +167,26 @@ export const removeCoin = defineCommand({
   },
 });
 
+/** A spend shown at once (perf P7a): the character whose purse it comes out of, and the coin. */
+export interface SpendChange {
+  actorId: string;
+  coins: Coins;
+}
+
+/** The key a character's coin is known by while a tap on it waits or goes back (perf P7a). */
+export const coinKey = (actorId: string): string => `coin:${actorId}`;
+
 export const spendCoin = defineCommand({
   name: 'purse.spend',
   target: (input: { from: PurseRef; coins: Coins; whatFor?: string; names?: CoinNames }) => input.from,
   allowed: owns,
+  // Shown at once (perf P7a): the coin out of the character's purse.
+  change: (input) => {
+    const { actorId, campaignId } = input.from;
+    if (actorId === null || !isAmount(input.coins)) return null;
+    const payload: SpendChange = { actorId, coins: input.coins };
+    return { campaignId, kind: 'purse.spend', values: [coinKey(actorId)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const whatFor = input.whatFor?.trim().slice(0, 500) ?? '';

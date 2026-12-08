@@ -25,6 +25,7 @@
     "seed:test": "node scripts/seed-test-campaigns.mjs",
     "bench:setup": "node scripts/bench-setup.mjs",
     "bench:run": "node scripts/bench-run.mjs",
+    "perf:count": "node scripts/perf-run.mjs",
     "db:types": "supabase gen types typescript --linked --schema public > src/core/database.types.ts",
     "test:layout": "playwright test",
     "db:backup": "node scripts/db-backup.mjs",

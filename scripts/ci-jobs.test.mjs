@@ -573,7 +573,27 @@ describe('the workflow uses the plan', () => {
     const images = [...workflow.matchAll(/image: mcr\.microsoft\.com\/playwright:v([^\s-]+)-(\w+)/g)];
     expect(images.map(([, v, base]) => `${v}-${base}`)).toEqual([`${version}-noble`]);
     expect(workflow).not.toContain('install-deps');
-    expect(workflow).not.toContain('playwright install');
+    // Only the layout shards must do without an install; the request counter's step in database shard 1 installs
+    // Chromium itself (ticket #722), so look at the layout shards' part of the file.
+    const layoutShards = workflow.slice(workflow.indexOf('\n  layout-shard:'), workflow.indexOf('\n  layout:'));
+    expect(layoutShards.length).toBeGreaterThan(1000);
+    expect(layoutShards).not.toContain('playwright install');
+  });
+
+  // The request counter's gate (ticket #722, Francis 6 Dec): it runs in database shard 1 only, after that shard's
+  // database tests, and shards 2 and 3 skip a pull request that changes only screen files.
+  it('runs the request counter in database shard 1 only, after its database tests', () => {
+    const shard = workflow.slice(workflow.indexOf('\n  database-shard:'), workflow.indexOf('\n  database:'));
+    const tests = shard.indexOf('npm run test:db -- --shard=');
+    const install = shard.indexOf('playwright install --with-deps chromium');
+    const count = shard.indexOf('npm run perf:count');
+    expect(tests).toBeGreaterThan(0);
+    expect(install).toBeGreaterThan(tests);
+    expect(count).toBeGreaterThan(install);
+    expect(shard.match(/npm run perf:count/g)).toHaveLength(1);
+    expect(shard.match(/if: matrix\.shard == 1/g)).toHaveLength(2);
+    expect(shard).toContain("\n    if: needs.changes.outputs.database_plan == 'run'\n");
+    expect(shard).toContain("shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}");
   });
 });
 

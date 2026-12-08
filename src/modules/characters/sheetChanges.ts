@@ -64,7 +64,12 @@ export async function loadSheetChanges(db: Db, campaignId: string, options: { ac
   if (options.waiting) query = query.eq('status', 'waiting');
   const { data, error } = await query.order('created_at', { ascending: false }).limit(100);
   if (error) return null;
-  return (data ?? []).filter(isRecord).map(toSheetChange);
+  return sheetChangesOf(data ?? []);
+}
+
+/** The changes as `loadSheetChanges` gives them, from its rows (or the campaign store's part, perf P4, #728). Pure. */
+export function sheetChangesOf(rows: readonly unknown[]): SheetChange[] {
+  return rows.filter(isRecord).map(toSheetChange);
 }
 
 /** "Muscle 16 → 17" (the figure before left out when there was none). */

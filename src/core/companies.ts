@@ -10,6 +10,11 @@ export interface Company {
 export async function loadCompanies(db: Db, campaignId: string): Promise<Company[] | null> {
   const { data, error } = await db.from('companies').select('id, name').eq('campaign_id', campaignId);
   if (error) return null;
+  return companiesOf(data);
+}
+
+/** The companies as `loadCompanies` gives them, from its rows (or the campaign store's part, perf P4, #728). Pure. */
+export function companiesOf(data: readonly { id: string; name: string }[]): Company[] {
   return data
     .map((row) => ({ id: row.id, name: row.name }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));

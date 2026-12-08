@@ -349,6 +349,30 @@ describe('the time strip (M5 step 5)', () => {
     expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(7);
   });
 
+  // Purpose (P7b ⚑4, Francis: A): a heal from the Damage or heal pad that the database refuses (no row matched: the
+  // access rules) says ruling 1's sentence in the error toast once the answer is in, and the hit points stay.
+  it("says a refused heal in ruling 1's sentence", async () => {
+    const { gm, wren } = restTable();
+    const user = await openRestPrompt(gm);
+    await user.click(within(await screen.findByRole('dialog', { name: "A night's rest" })).getByRole('button', { name: 'Apply rest' }));
+    const before = world.tables.actors.find((a) => a.id === wren)!.hp_current;
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      const query = from(name as never) as unknown as { update: (patch: unknown) => unknown; then: unknown };
+      if (name !== 'actors') return query;
+      query.update = () => {
+        query.then = (done?: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(done);
+        return query;
+      };
+      return query;
+    }) as never);
+    await user.click(await screen.findByRole('button', { name: 'Heal Wren' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Damage or heal' })).getByRole('button', { name: 'Heal 1' }));
+    expect((await screen.findByText("You can't change this now.")).closest('.toast')).toBeTruthy();
+    expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(before);
+    vi.restoreAllMocks();
+  });
+
   // Purpose (dec-8 piece D, mp-5): Full rest asks who gets their magic back; a caster left on ✓ gets the spells chosen
   // for the next rest ready with no casts and their once-a-rest uses back, in one log line for the spells; a caster the
   // GM switches off keeps today's spells, casts and once-a-rest uses as they were, but still gets once-a-day uses back

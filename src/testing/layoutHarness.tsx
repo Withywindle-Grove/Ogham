@@ -2828,9 +2828,10 @@ if (playersTownFlag !== null) {
   const fail = query.get('fail');
   if (fail === 'list' || fail === 'sheet') {
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    // `sheet`: only the reads made while a sheet is open fail.
+    // `sheet`: only the reads made while a sheet is open fail. The read that fails is the town's own on a player's
+    // Scene since perf P3c (#733): its pictures (the pieces come in the campaign store's one read).
     (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+      name === 'scene_town_pictures' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
 }
 
@@ -3054,11 +3055,72 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &send=offline  the send fails as it does when the connection drops: the device reads offline, the send errors.
 //                  The device stays offline for the page's life, so Try again never succeeds in this world.
 //   &slow=1        every answer from the database waits 600 ms, past the 300 ms before creation's loading state shows
+//   &reads=…       the campaign store's read functions (scene_for_players, player_tab_for_players, pack_for_players;
+//                  page 71, perf P8) from the first: `none` gets no answer, `offline` too with the device offline (for
+//                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
+//                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
+//                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
+//   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
+//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
+//                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
+const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
+/** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+function tapsAnswered(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessTaps?: string };
+  w.harnessTaps = first === 'live' ? undefined : first;
+  const refusal = (mode: string, args: unknown) =>
+    mode === 'refuse'
+      ? { code: '42501', message: "You don't have permission to do that." }
+      : mode === 'stale'
+        ? { code: 'GR409', message: 'Saved from an old copy.' }
+        : { code: 'GR422', message: 'Short.', details: JSON.stringify({ name: world.tables.actors.find((a) => a.id === (args as { actor?: string }).actor)?.name ?? 'Wren', coin: 'heron', has: 8 }) };
+  // A request's stand-in: its headers and signal taken and dropped, its answer the mode's (`hold`: none ever).
+  const answered = (mode: string, args: unknown) => {
+    const answer = mode === 'hold' ? new Promise<never>(() => undefined) : Promise.resolve({ data: null, error: refusal(mode, args) });
+    const request = { setHeader: () => request, abortSignal: () => request, then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => answer.then(done, fail) };
+    return request;
+  };
+  const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => (TAP_RPCS.has(name) && w.harnessTaps ? answered(w.harnessTaps, args) : rpc(name, args));
+  // Hit points: the update of `actors` (setHp's one write) is answered in its place.
+  const from = db.from.bind(db) as (table: string) => { update: (patch: unknown) => unknown };
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    const update = query.update.bind(query);
+    query.update = (patch: unknown) => {
+      const mode = w.harnessTaps;
+      if (!mode) return update(patch);
+      const stand = answered(mode === 'short' ? 'refuse' : mode, null);
+      const chain: Record<string, unknown> = { then: stand.then, eq: () => chain, select: () => chain, setHeader: () => chain, abortSignal: () => chain };
+      return chain;
+    };
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
   const slow = params.get('slow') === '1';
+  const reads = params.get('reads');
+  if (reads) {
+    const w = window as unknown as { harnessReads?: string };
+    w.harnessReads = reads === 'live' ? undefined : reads;
+    if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
+      const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
+      if (mode === 'hold') return new Promise(() => undefined);
+      if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+      if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
+      return rpc(name, args);
+    };
+  }
+  if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

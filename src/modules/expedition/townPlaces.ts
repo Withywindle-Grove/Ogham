@@ -126,8 +126,13 @@ export interface SceneTown {
 export async function loadSceneTowns(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, SceneTown> | null> {
   const { data, error } = await db.rpc('scene_town', readsAs(campaignId, asPlayer));
   if (error) return null;
+  return readSceneTowns(data ?? []);
+}
+
+/** The rows of public.scene_town (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readSceneTowns(rows: readonly Record<string, unknown>[]): Map<number, SceneTown> {
   const out = new Map<number, SceneTown>();
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const group = Number(row.group_number);
     const town = out.get(group) ?? { group, name: String(row.place_name ?? ''), places: [] };
     town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false, mapNumber: row.map_number ? String(row.map_number) : null });

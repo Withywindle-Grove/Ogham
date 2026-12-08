@@ -72,5 +72,10 @@ export function placesYouKnow(town: SceneTown | null | undefined, pieces: readon
 export async function loadTownsHere(db: Db, campaignId: string, asPlayer?: string): Promise<Set<number> | null> {
   const { data, error } = await db.rpc('scene_town_here', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return new Set((data ?? []).map((row: { group_number: number }) => Number(row.group_number)));
+  return readTownsHere(data ?? []);
+}
+
+/** The rows of public.scene_town_here (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readTownsHere(rows: readonly { group_number: unknown }[]): Set<number> {
+  return new Set(rows.map((row) => Number(row.group_number)));
 }

@@ -82,6 +82,8 @@ jobs:
   # src/gallery/, src/app/ screens (.tsx) and styles, CSS, tests/layout/, public/, the pages, the pack scripts,
   # and the CI files other than this one). The tests import src/core/, src/modules/, src/testing/ and three
   # src/app/ .ts files, none of which import screen code.
+  # database_all is the old rule; database is it plus screen-only src/ui/ and src/app/*.tsx changes, which still run
+  # database shard 1 (the request counter, ticket #722) while shards 2 and 3 skip them.
   # Then (step plan) scripts/ci-jobs.mjs turns that into check_plan, database_plan and layout_plan (run, skip,
   # reuse, deferred for check and layout when DEFER_BY_DAY is on (cq-3, off since rvw-6), or for layout wait: no
   # "ready" label yet, and night: a push to main, whose pictures the night run checks).
@@ -99,6 +101,7 @@ jobs:
       kind: ${{ steps.what.outputs.kind }}
       screens: ${{ steps.what.outputs.screens }}
       database: ${{ steps.what.outputs.database }}
+      database_all: ${{ steps.what.outputs.database_all }}
       check_plan: ${{ steps.plan.outputs.check_plan }}
       database_plan: ${{ steps.plan.outputs.database_plan }}
       layout_plan: ${{ steps.plan.outputs.layout_plan }}
@@ -196,7 +199,15 @@ jobs:
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "screens=false" >> "$GITHUB_OUTPUT"
           fi
+          # database_all: the database tests (shards 2 and 3 too) can be reached. database: shard 1 must run, which is
+          # also so when only screen files (src/ui/, src/app/*.tsx) changed, because shard 1 runs the request counter
+          # (perf:count, ticket #722, Francis 2026-12-06). Shards 2 and 3 keep the skip for screen-only changes.
           if [ -z "$files" ] || echo "$files" | grep -qvE '^(docs/|design/|packs/|[^/]+\.md$|src/ui/|src/gallery/|src/app/[^/]+\.(tsx|css)$|.+\.css$|tests/layout/|public/|index\.html$|gallery\.html$|playwright\.config\.|scripts/pack-|\.github/workflows/(preview|review|changelog-draft)\.yml$)'; then
+            echo "database_all=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "database_all=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$files" ] || echo "$files" | grep -qvE '^(docs/|design/|packs/|[^/]+\.md$|src/gallery/|src/app/[^/]+\.css$|.+\.css$|tests/layout/|public/|index\.html$|gallery\.html$|playwright\.config\.|scripts/pack-|\.github/workflows/(preview|review|changelog-draft)\.yml$)'; then
             echo "database=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing the database tests reach changed: database is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -328,6 +339,9 @@ jobs:
   # and database already passed for this commit (database_plan is run, skip or reuse).
   database-shard:
     needs: [pick, changes]
+    # Shard 1 also runs for screen-only changes (it holds the request counter); shards 2 and 3 skip them. The matrix
+    # can't be read in a job-level if (GitHub then rejects the whole file and starts no job), so the shard list itself
+    # is chosen from the changes job's answer: [1] for screen-only changes, [1, 2, 3] otherwise.
     if: needs.changes.outputs.database_plan == 'run'
     name: database shard ${{ matrix.shard }}/3
     # On GitHub's own machines (cq-4, Francis 2026-11-13: "built, with a [amount removed] limit to start"): each shard gets a fresh
@@ -338,7 +352,7 @@ jobs:
       # All three finish even when one fails, so one run shows every failing file.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}
     steps:
       # retro-3 (2026-11-27): on GitHub's fresh machines 6 of 196 shards failed to bind 54322 ("address already in
       # use") seconds after `supabase start` had pulled its images, though nothing listened there a moment before.
@@ -420,6 +434,24 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Run this shard's database tests
         run: npm run test:db -- --shard=${{ matrix.shard }}/3
+      # The request counter gate (ticket #722, Francis 2026-12-06): shard 1 only. It reads the three Supabase settings
+      # the step above exported; the browser is Playwright's own Chromium. Its first real run is on the spec's pull request.
+      - name: Install Chromium for the request counter
+        if: matrix.shard == 1
+        run: npx playwright install --with-deps chromium
+      - name: Count the requests (perf:count)
+        if: matrix.shard == 1
+        run: npm run perf:count
+      # When the counter stops, it saves one picture per device in test-results/perf-count/ (and prints each page's
+      # address and first lines); kept for a day to read the same day.
+      - name: Keep the request counter's pictures
+        if: failure() && matrix.shard == 1
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-count
+          path: test-results/perf-count/
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Stop the local Supabase
         if: always()
         run: npx supabase stop --no-backup
@@ -456,7 +488,7 @@ jobs:
             echo "::error::A database shard didn't pass ($SHARDS). Open the red 'database shard N/3' job for the failing test."
             exit 1
           fi
-          echo "All three database shards passed." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Every database shard that was due passed." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Layout checks in a real browser (WebKit) at phone and tablet widths, against the stand-in database.
   # Twelve shards (three from 2026-11-05, Francis: "let's try it"; twelve since 2026-12-04, when the slowest of six took 22

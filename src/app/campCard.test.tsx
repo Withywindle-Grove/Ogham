@@ -162,8 +162,8 @@ const nightRules = {
 };
 const nightExploration = readExploration([nightRules]);
 
-function showNight(entries: CampEntry[] = [], user: CurrentUser = player, forcedMarch = false) {
-  const db = { rpc, from: () => table() } as unknown as Db;
+function showNight(entries: CampEntry[] = [], user: CurrentUser = player, forcedMarch = false, from: () => unknown = table) {
+  const db = { rpc, from } as unknown as Db;
   const info = campInfo({ setting: { ...setting, rulesSets: [nightRules] } as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: user === gmUser })!;
   const hurt = members.map((m) => ({ ...m, hpCurrent: 3, hpMax: 8 }));
   return render(
@@ -226,6 +226,22 @@ describe('the camp card at night (M5b step 4, part 2)', () => {
     showNight([], gmUser);
     await userEvent.click(within(screen.getByRole('group', { name: "How hard is Moss of the Bog Lights’ sleep?" })).getByRole('button', { name: 'Easy' }));
     expect(rpc).toHaveBeenCalledWith('camp_sleep', { camp: 'camp-1', actor: 'moss', difficulty: 'easy', roll: undefined, outcome: undefined });
+  });
+});
+
+describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
+  // Purpose: a heal the database refuses (no row matched: the access rules) says ruling 1's sentence in the error toast,
+  // once the answer is in, not the command's own words.
+  it("says the refusal in ruling 1's sentence", async () => {
+    const refusing = () => {
+      const chain = table();
+      chain.update = () => chain;
+      chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
+      return chain;
+    };
+    showNight([entry('sleep', { actorId: 'reed', outcome: 'good' })], gmUser, false, refusing);
+    await userEvent.click(screen.getByRole('button', { name: 'Heal 1' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("You can't change this now.");
   });
 });
 

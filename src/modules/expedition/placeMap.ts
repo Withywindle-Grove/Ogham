@@ -274,5 +274,10 @@ export interface PlayersMap {
 export async function loadPlayersMaps(db: Db, campaignId: string): Promise<Map<number, PlayersMap> | null> {
   const { data, error } = await db.rpc('map_for_players', { campaign: campaignId });
   if (error) return null;
-  return new Map((data ?? []).map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
+  return readPlayersMaps(data ?? []);
+}
+
+/** The rows of public.map_for_players (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id: unknown; title?: unknown }[]): Map<number, PlayersMap> {
+  return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
 }
