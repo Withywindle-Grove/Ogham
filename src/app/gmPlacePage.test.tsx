@@ -253,7 +253,24 @@ describe('the GM’s place page', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book's format with no "Pieces" heading: the
+  // Purpose (#711): a piece's eye toast Undo hides that piece again, not another piece shown after it.
+  it('Undo on one piece’s show leaves a later show of another piece', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    const description = wordsOf(await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` }));
+    await user.click(within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }));
+    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    // Meanwhile the GM shows the ring (another piece, the same kind of change), after the description.
+    const ring = world.tables.place_pieces.find((p) => String(p.body).startsWith('Green copper'))!;
+    expect(await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: { id: String(ring.id) } })).toMatchObject({ ok: true });
+    const shownIds = () => world.tables.piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
+    expect(shownIds()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(shownIds()).toEqual([ring.id]));
+  });
+
+  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book’s format with no "Pieces" heading: the
   // description once, first, the words in it that name another piece bold and underlined; each further piece led by
   // its own word in bold, a piece with none by its words alone, and no kind word anywhere; each with its bare eye. The
   // count and Hide all stand at the foot, beside "+ Piece" (hx-2: Hide all only while something is shown). No

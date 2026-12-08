@@ -148,7 +148,7 @@ export function RevealPopup({
         text: words,
         onUndo: () =>
           void run(async () => {
-            return undoRunResult(await undoLatest(registry, db, user, campaign.id, 'inventory.tell'));
+            return undoRunResult(await undoLatest(registry, db, user, campaign.id, 'inventory.tell', { table: 'inventory_lines', id: line.id }));
           }),
       });
     });

@@ -231,6 +231,29 @@ describe('statuses on characters', () => {
     await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([2]));
   });
 
+  // Purpose (#711): the status toast's Undo takes Weary off Wren, not a status added to Ash after it.
+  it('Undo on Wren’s new status leaves a later status added to Ash', async () => {
+    const t = table();
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
+    const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
+    await user.type(within(add).getByRole('searchbox'), 'wea');
+    await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
+    expect(await screen.findByText('Added Weary to Wren')).toBeTruthy();
+    // Meanwhile the GM adds a typed status to Ash (another row, the same kind of change), after Wren's.
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { addStatus } = await import('../modules/expedition/statusPlay.ts');
+    const ash = { id: t.ash, campaignId: t.campaign, ownerUserId: t.jo };
+    expect(await runCommand(createAppRegistry(), world.db, t.users.gm, addStatus, { target: { campaignId: t.campaign, characters: [ash], secret: false }, status: { name: 'Mud in the eyes', condition: null, timer: null, secret: false } })).toMatchObject({ ok: true });
+    await user.click(await toastUndo('Added Weary to Wren'));
+    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
+    expect(statusesOn(t.ash)).toHaveLength(1);
+  });
+
   it('levels step up and down in the sheet; down from the first ends it', async () => {
     const t = table();
     marching(t, 'gm');

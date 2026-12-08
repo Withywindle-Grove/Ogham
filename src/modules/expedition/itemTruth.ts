@@ -81,16 +81,6 @@ export async function loadRevealed(db: Db, pieces: readonly string[]): Promise<S
 }
 
 /**
- * The show row a magic item's eye made or changed on this visit (#711): what its toast's Undo is on, so Undo on one
- * item's eye leaves another's. Null when there is none, or it couldn't be read.
- */
-export async function truthShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'piece_shows'; id: string } | null> {
-  const found = await db.from('piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
-  const id = found.error ? null : (found.data as { id: string }[])[0]?.id;
-  return id ? { table: 'piece_shows', id } : null;
-}
-
-/**
  * Who holds each of these lines now (the eye's toast, HM3): the character's or hireling's id, or null for the party
  * stash; a line no longer there is left out. Null if it couldn't be read.
  */
