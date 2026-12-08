@@ -421,6 +421,19 @@ A race's `classMaxLevels` as an empty table (`{}`) means no class limits: every 
 
 *What the app does with it* (classes, version 2): creation offers a class by its `creationMethods` and `requirements`, shows `race` on the Race row, the prime requisites' XP modifier (`primeXp`, `primeRequisiteNote`) and its `firstSpells`; the sheet fills its figures from `progression` at the character's level, its powers' dots from `abilities[].uses`, its skills from `skills`; the equip check reads `armourAllowed`, `weaponsAllowed` and `spellcasting.blockedBy` (`statusName`); magic reads `spellcasting` (`learnByLevel`, `scrollCopy`, `known`). Nothing reads a row's `hpGain` yet (level-up asks for the roll), nor an ability's `turningTableId`, nor `trackingByLevel`; the rules browser shows them as written.
 
+**A class's and a kindred's spread** (optional; fx2-18, fx2-19, fx2-23, fx2-29; FX2-10, #751), on a class entry and on a kindred (`races`) entry:
+- `spread`: `{ "blocks": [ … ] }`, the entry's spread as the book prints it, in the book's order, as [rule text in blocks](#rule-text-set-out-like-the-book-pf-18): the header block is the run of `lead` blocks it opens with, then the words, the tables (`table`, or `tableRef`) and the boxes; its `source` block names the pages.
+- `afterLevel`: `[{ "level": 8, "text": "…" }]`, the text that holds from that level; `level` a whole number of 1 or more, one entry a level; `text` plain words or blocks. The app adds the sub-heading "After reaching level 8" itself, so the spread does not hold that text too.
+
+```json
+{ "id": "lantern-warden", "name": "Lantern Warden",
+  "spread": { "blocks": [ { "lead": "Requirement", "text": "None." }, { "lead": "Hit dice", "text": "1d8." },
+    { "h": "Keeping the lamps" }, { "p": "A lantern warden tends the lamps of the fen road." }, { "source": "pp. 18 to 19" } ] },
+  "afterLevel": [ { "level": 5, "text": "The warden lights a lamp with a word." } ] }
+```
+
+*What the app does with it* (spread): the importer keeps both fields as written; the rules browser and today's class and kindred pop-up never list them as fields. The page function (`src/modules/library/spreadPages.ts`) breaks the spread into pages by the clean-break rule (fx2-29), ending with each `afterLevel` text in level order under its "After reaching level N" heading; no screen shows the pages yet (FX2-11a, #752, and FX2-11b, #758). An entry with no `spread` keeps today's pop-up, and its `afterLevel` is not shown (B5). The spread is the book's words, so it lives in private packs only (hard rule 2). `pack:check` runs both fields through the rule text checks and notes their levels ([`pack-checker.md`](pack-checker.md)).
+
 **spells** and **spellLists**
 ```json
 { "id": "glimmer", "name": "Glimmer", "lists": { "lantern-warden": 1 }, "range": "30 ft",
