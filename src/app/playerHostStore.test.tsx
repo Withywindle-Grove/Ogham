@@ -225,7 +225,7 @@ describe("the Player screen's host and the status book on the campaign store (P3
 
   // Purpose 7: an answer that came while another part of the app listened (the messages, which subscribe first while the
   // page's piece still loads) is current: the page opens on it, and never waits on "Opening…" for an answer no one sends.
-  it.fails('opens on an answer another listener got before the page mounted', async () => {
+  it('opens on an answer another listener got before the page mounted', async () => {
     world.signInAs(sam);
     const user = userEvent.setup();
     render(<Root db={world.db} />);

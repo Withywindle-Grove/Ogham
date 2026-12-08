@@ -78,7 +78,7 @@ import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
 import { Breakdown, ChoiceCard, StackedButton, Stepper } from '../ui/parts.tsx';
@@ -2465,9 +2465,11 @@ export function PlayerCampaign({
   const onStore = !isGm(user, campaign.id);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
   // The store keeps a slice's last content while nothing shows it (making a character, the campaigns list) and reads
-  // again when it is next shown: an answer already there when this page opens is from before, so the page waits for
-  // the next one ("Opening…", as its own read did) rather than open on characters that may have changed.
-  const [openedOn] = useState(() => fromStore.value);
+  // again when it is next shown: an answer kept from before when this page opens makes the page wait for the next one
+  // ("Opening…", as its own read did) rather than open on characters that may have changed. An answer another part of
+  // the app got while it listened (the messages, which subscribe while this page's piece still loads) is current: the
+  // page opens on it, as no next answer may come (#736).
+  const [openedOn] = useState(() => (onStore && playersSceneFromBefore(db, user.id, campaign.id) ? fromStore.value : null));
   const fresh = fromStore.value !== openedOn || openedOn === null;
   const shared = onStore && fresh ? (fromStore.value?.shared ?? null) : null;
   const storeTime = onStore ? (fromStore.value?.time ?? null) : null;

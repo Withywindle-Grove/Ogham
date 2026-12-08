@@ -63,7 +63,7 @@ interface Slice {
   wakeRead: boolean;
   /** One more read is wanted after this one, up to this tick (Infinity: unknown); null: none. */
   again: number | null;
-  /** Ticks went unheard (nothing listened): read again when it is next shown. */
+  /** Ticks went unheard (nothing listened): read again when it is next shown; until a read then answers, from before. */
   stale: boolean;
   /** A read with last content on screen has been out for CATCHING_UP_AFTER (pst-3). */
   catchingUp: boolean;
@@ -107,10 +107,7 @@ export class CampaignStore {
     slice.listeners.add(listener);
     this.shown += 1;
     if (this.shown === 1) this.listen();
-    if (slice.listeners.size === 1 && (slice.state.status === 'unread' || slice.stale)) {
-      slice.stale = false;
-      this.request(slice, Infinity);
-    }
+    if (slice.listeners.size === 1 && (slice.state.status === 'unread' || slice.stale)) this.request(slice, Infinity);
     return () => {
       if (!slice.listeners.delete(listener)) return;
       if (slice.listeners.size === 0) slice.stale = true;
@@ -133,6 +130,8 @@ export class CampaignStore {
   readsSent = (): number => this.reads;
   answeredSeq = (screen: string): number => this.slices.get(screen)?.answeredSeq ?? 0;
   sentSeq = (screen: string): number => this.slices.get(screen)?.afters.lastSent ?? 0;
+  /** Whether the content was kept while nothing showed it, not read again since (an answer got while shown is current). */
+  fromBefore = (screen: string): boolean => (this.slices.get(screen)?.stale ?? false) && this.snapshot(screen).status === 'read';
 
   /**
    * The answer of the screen's first read sent after mark `after` (default: now); `ask`: send one (else none is added).
@@ -268,6 +267,7 @@ export class CampaignStore {
         if (generation !== this.generation) return;
         slice.reading = false;
         slice.answeredSeq = Math.max(slice.answeredSeq, seq);
+        if (answer !== null && slice.listeners.size > 0) slice.stale = false;
         if (answer === 'refused') {
           slice.tick = -1;
           this.set(slice, { status: 'refused', value: null, failed: false });

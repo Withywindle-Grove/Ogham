@@ -70,6 +70,14 @@ export function usePlayersScene(db: Db, userId: string | null, campaignId: strin
 }
 
 /**
+ * Whether the players' Scene of `userId`'s store holds content from before: kept while nothing showed it, and not yet
+ * read again while shown (a page that must not open on it waits for the next answer). Read once, as a page opens.
+ */
+export function playersSceneFromBefore(db: Db, userId: string, campaignId: string): boolean {
+  return campaignStore(db, userId, campaignId).fromBefore('scene_for_players');
+}
+
+/**
  * The Player tab's own parts (public.player_tab_for_players) from the store of `userId`: the signed-in player, on their
  * own Player tab (perf P4, #728). What the Scene's read already holds is taken from `usePlayersScene`. Null: not on the
  * store (the GM, the GM's view as a player, ⚑ 17; another tab), and nothing is read.
