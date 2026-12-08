@@ -67,6 +67,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // After a send that leaves things (Francis picked A, 24 Nov), the hoard's first row not sent, a button, never a field.
   // (Back to the hoard's piece as its sheet closes is the Dialog's own rule now.)
   '/src/app/HoardSheet.tsx': 1,
+  // After a person's coin leaves her list (EB4, #801; page 74, finding 11): the row after it, else "Edit the piece's
+  // words"; both buttons, never a field.
+  '/src/app/PersonSheetView.tsx': 1,
   // After "Got it" folds a call (P7, impeccable audit finding 1): the next card's "Got it", else the folded row; both
   // buttons, never a field. And after the find card's "Got it" in the calls' place (K18d), where focus fell to the page:
   // the waiting call's "Got it", a button, never a field.

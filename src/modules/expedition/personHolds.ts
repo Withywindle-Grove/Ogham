@@ -3,6 +3,7 @@
 // which is GM-only (kind `npc`), so it never reaches a player. What she still holds is read from the GM's log at every
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
+import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { resolveReplaced } from '../library/stack.ts';
 import { heldKey } from './findSend.ts';
 import { magicItemOf } from './placeFromPack.ts';
@@ -35,6 +36,16 @@ export interface HeldThing {
    * when the line gives a name and words; never part of a send.
    */
   magic?: { name: string; text: string; noticed: string };
+  /**
+   * Her coin or a priced lump as a row of her sheet (EB4; `heldStates`): coin is sent as coin (`coins`, the setting's
+   * keys only) and leaves her list once sent (sdq-1); a lump is a thing by its words (its `worth` the GM's, never sent as
+   * coin) and stays as sent, as any thing. Left out for a thing of the packs.
+   */
+  treasure?: 'coin' | 'lump';
+  /** Coin: what is sent, by the setting's coin keys (hard rule 8). */
+  coins?: Record<string, number>;
+  /** A lump: what it is worth, the GM's alone (pg-1). */
+  worth?: Record<string, number> | null;
 }
 
 /**
@@ -183,13 +194,68 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   return { personId: person.packEntryId, things, treasure, missing };
 }
 
-/** Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends). */
-export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>): HeldState[] {
-  return holds.things.map((thing) => ({ ...thing, sent: sent.get(thing.key) ?? null }));
+/**
+ * Coin's words, in the setting's coin names and order ("240 herons", "0 herons": an amount at 0 kept as the pack wrote
+ * it); a key the setting doesn't list as written ("7 zz"). '' when it names no amount.
+ */
+export function heldCoinWords(coins: Readonly<Record<string, number>>, denominations: readonly Denomination[]): string {
+  const listed = denominations.filter((d) => Object.hasOwn(coins, d.key));
+  const known = new Set(denominations.map((d) => d.key));
+  return [
+    ...listed.flatMap((d) => amountWords(d, coins[d.key]!) ?? []),
+    ...Object.entries(coins)
+      .filter(([key]) => !known.has(key))
+      .map(([key, n]) => `${n.toLocaleString('en')} ${key}`),
+  ].join(', ');
 }
+
+/** A priced lump's worth on its row (69-13 B): "Worth about 160 herons."; null when it names no coin. */
+export const worthWords = (worth: Readonly<Record<string, number>> | null | undefined, denominations: readonly Denomination[]): string | null => {
+  const said = worth ? priceWords(denominations, worth) : '';
+  return said ? `Worth about ${said}` : null;
+};
+
+/** Coin or a lump as a row of her sheet: a thing by its words, qty 1, no library entry. */
+function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]): HeldThing {
+  if (t.kind === 'lump') {
+    // A thing by its words (sitting B, Francis, 8 Dec): the line's text, else its note, else its worth.
+    const name = t.text || t.note || (t.worth ? priceWords(denominations, t.worth) : '');
+    return { key: t.key, itemId: t.lineId, name, qty: 1, note: t.text ? t.note : null, libraryEntryId: null, treasure: 'lump', worth: t.worth };
+  }
+  const all = t.coins ?? {};
+  // Only the setting's coins are sent (the database refuses any other); with no coins read, as written.
+  const coins = denominations.length > 0 ? Object.fromEntries(Object.entries(all).filter(([key]) => denominations.some((d) => d.key === key))) : { ...all };
+  const said = heldCoinWords(all, denominations);
+  const name = said || t.text || 'No coin';
+  // The line's own words under the amount when they say more (07 AS-T4: "A strongbox of herons and some rings").
+  const note = t.note ?? (t.text && t.text !== name ? t.text : null);
+  return { key: t.key, itemId: t.lineId, name, qty: 1, note, libraryEntryId: null, treasure: 'coin', coins };
+}
+
+/**
+ * Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends), then her coin and priced
+ * lumps (EB4) in the pack's order. Coin once sent leaves her list (sdq-1): it is not returned, here or "Sent before".
+ * A lump stays as a sent thing does.
+ */
+export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = []): HeldState[] {
+  const things: HeldState[] = holds.things.map((thing) => ({ ...thing, sent: sent.get(thing.key) ?? null }));
+  const treasure: HeldState[] = (holds.treasure ?? []).flatMap((t) => {
+    const went = sent.get(t.key) ?? null;
+    if (t.kind === 'coin' && went) return [];
+    const thing = treasureThing(t, denominations);
+    return thing.name ? [{ ...thing, sent: went }] : [];
+  });
+  return [...things, ...treasure];
+}
+
+/** Whether she carries anything her sheet lists: a thing of the packs, coin or a priced lump. */
+export const carriesAnything = (holds: PersonHolds): boolean => holds.things.length > 0 || (holds.treasure ?? []).length > 0;
 
 /** A thing's words, as its row names it: "Oil flask ×999", or the name alone for one. */
 export const heldThingWords = (thing: Pick<HeldThing, 'name' | 'qty'>): string => (thing.qty > 1 ? `${thing.name} ×${thing.qty}` : thing.name);
+
+/** "A string of rings" reads "a string of rings" inside a list; any other first word is kept as written. */
+const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words);
 
 const whom = (to: string | null, nameOf: (id: string) => string): string => (to === null ? 'the party stash' : nameOf(to));
 
@@ -202,7 +268,9 @@ export function carriesWords(states: readonly HeldState[], nameOf: (id: string) 
   const held = states.filter((s) => s.sent === null);
   if (held.length === 0) return { lead: 'Carries', rest: 'nothing now.' };
   const sent = states.flatMap((s) => (s.sent ? [`${capitalised(heldThingWords(s))} sent to ${whom(s.sent.to, nameOf)}.`] : []));
-  return { lead: 'Carries:', rest: [`${held.map((s) => heldThingWords(s)).join(', ')}.`, ...sent].join(' ') };
+  // A lump's words read on in the list ("…, 240 herons, a string of rings."; 74-C3); a thing keeps the pack's capitals.
+  const inList = (s: HeldState, at: number) => (s.treasure === 'lump' && at > 0 ? lowerArticle(heldThingWords(s)) : heldThingWords(s));
+  return { lead: 'Carries:', rest: [`${held.map(inList).join(', ')}.`, ...sent].join(' ') };
 }
 
 /** A row sent from here (page 50): "Sent to Wren." or "Sent to the party stash.". */
@@ -223,6 +291,10 @@ export const sentThereWords = (to: string | null, nameOf: (id: string) => string
 /** The send's toast (page 50): "Warden’s lantern sent to Wren.". */
 export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
   `${capitalised(heldThingWords(thing))} sent to ${whom(to, nameOf)}.`;
+
+/** Coin's send toast, as a find's (74-C1, 74-C2): "Sent to Wren: 240 herons." or "Put in the party stash: 240 herons.". */
+export const heldCoinSentWords = (coin: Pick<HeldThing, 'name'>, to: string | null, nameOf: (id: string) => string): string =>
+  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${coin.name}.`;
 
 /** Take it back's toast, as TR1's, the name as the pack writes it (sb4-12, #228): "Taken back from Wren: Warden’s lantern.". */
 export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>

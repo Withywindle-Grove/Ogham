@@ -2133,6 +2133,9 @@ if (p1Page && p1Head) {
 //                lantern sent to Wren at the jetty, before the party came here (50-3 A); `messy`: a long-named lantern,
 //                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C); `before-messy` (#228):
 //                `messy`'s things, the long-named lantern and the oil flask ×999 sent to Wren at the jetty.
+//   &carries=coin|coin-only|coin-messy  with wreck (EB4, #801; 69-13 B, 74-C1 to 74-C3, 74-P7): her lantern, key, 240
+//                herons and a string of rings worth 160 (`coin`); her 240 herons alone (`coin-only`); 999,999 herons with a
+//                long note, 0 herons, the rings and a long name (`coin-messy`).
 //   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
 //                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
 //                Ferryman's block (the fold's short row); `own`: Old Harl with a block of his own; `messy`: a long name,
@@ -2314,14 +2317,28 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckView = (spots[1] as unknown as { playerView: Record<string, unknown> }).playerView;
       wreckView.people = [{ npcId: 'reed-mother-sedge', description: 'A tall woman in a salt-stiff coat, a lantern on a pole at her side.' }];
       const messy = carries === 'messy' || carries === 'before-messy';
-      const holds = [
+      // EB4 (#801; 69-13 B, 74-C1 to 74-C3, 74-P7): her coin and a priced lump; `coin-only` her coin alone; `coin-messy`
+      // 999,999 herons with a long note, 0 herons and a long name.
+      const purse = { text: '240 herons', coins: { heron: 240 }, note: 'In a purse at her belt' };
+      const rings = { text: 'A string of rings', value: { heron: 160 } };
+      const coinHolds: Record<string, unknown[]> = {
+        coin: [{ itemId: 'reed-wardens-lantern', note: 'A lantern on a pole' }, { itemId: 'reed-iron-key', note: 'On a cord at her neck' }, purse, rings],
+        'coin-only': [purse],
+        'coin-messy': [
+          { text: '999,999 herons', coins: { heron: 999_999 }, note: 'In nine iron-bound chests on the cart, each sealed with the Reeve’s own wax and the mark of the Outer Bar' },
+          { text: '0 herons', coins: { heron: 0 }, note: 'An empty purse' },
+          rings,
+        ],
+      };
+      const holds = coinHolds[carries] ?? [
         { itemId: 'reed-wardens-lantern', note: messy ? 'Carried on a pole; it never goes out' : 'A lantern on a pole' },
         ...(messy ? [{ itemId: 'reed-oil-flask', qty: 999, note: 'In a crate under the desk' }] : []),
         { itemId: 'reed-iron-key', note: 'On a cord at her neck' },
         ...(messy ? [{ itemId: 'reed-moon-bell' }] : []),
       ];
+      const sedgeName = carries === 'coin-messy' ? 'Mother Sedge of the Customs Shed, Keeper of the Outer Bar’s Tally' : 'Mother Sedge';
       for (const [kind, id, name, data] of [
-        ['npc', 'reed-mother-sedge', 'Mother Sedge', { id: 'reed-mother-sedge', name: 'Mother Sedge', holds }],
+        ['npc', 'reed-mother-sedge', sedgeName, { id: 'reed-mother-sedge', name: sedgeName, holds }],
         ['item', 'reed-wardens-lantern', messy ? 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay' : 'Warden’s lantern', {}],
         ['item', 'reed-iron-key', 'Iron key', {}],
         ['item', 'reed-oil-flask', 'Oil flask', {}],
