@@ -14,6 +14,7 @@ import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { gateOf, groupsWithRequired, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, packChoiceKey, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
+import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
 import { applyPatches, deltaAt, patchesInPlay, patchMatches, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -564,3 +565,9 @@ export function forgetCampaignSetting(campaignId?: string): void {
   for (const [key, read] of [...keptRows]) if (named(key) && (read.started || campaignId === undefined)) keptRows.delete(key);
   if (campaignId === undefined) runningRows.clear();
 }
+
+// An Update, or its Undo, changes every campaign using the pack, open or not (#574): each campaign's kept setting
+// rules are forgotten, as after a change the GM makes in it, so the next read has the pack's parts as they are now.
+onPackUpdated(() => {
+  for (const key of new Set([...kept.keys(), ...keptRows.keys()])) forgetCampaignSetting(key.slice(key.indexOf(':') + 1));
+});
